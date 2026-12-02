@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261202-1327-30e00fa798';
-import { fullThink } from './ai/levels.js?v=20261202-1327-30e00fa798';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261202-1327-30e00fa798';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261202-1327-30e00fa798';
-import { playBattle, playSummon, rarityOf } from './fx.js?v=20261202-1327-30e00fa798';
-import { playSignature, sigKey } from './sig.js?v=20261202-1327-30e00fa798';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261202-1327-30e00fa798';
-import { firstEntrance } from './aces.js?v=20261202-1327-30e00fa798';
-import { RULINGS } from './data/rulings.js?v=20261202-1327-30e00fa798';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261202-1327-30e00fa798';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261202-1327-30e00fa798';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261202-1327-30e00fa798';
-import { joinSiteRoom } from './net/site-room.js?v=20261202-1327-30e00fa798';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261202-2057-a6d15ed871';
+import { fullThink } from './ai/levels.js?v=20261202-2057-a6d15ed871';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261202-2057-a6d15ed871';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261202-2057-a6d15ed871';
+import { playBattle, playSummon, rarityOf } from './fx.js?v=20261202-2057-a6d15ed871';
+import { playSignature, sigKey } from './sig.js?v=20261202-2057-a6d15ed871';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261202-2057-a6d15ed871';
+import { firstEntrance } from './aces.js?v=20261202-2057-a6d15ed871';
+import { RULINGS } from './data/rulings.js?v=20261202-2057-a6d15ed871';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261202-2057-a6d15ed871';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261202-2057-a6d15ed871';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261202-2057-a6d15ed871';
+import { joinSiteRoom } from './net/site-room.js?v=20261202-2057-a6d15ed871';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261202-1327-30e00fa798';
-import { CARD_POOL } from './data/cardpool.js?v=20261202-1327-30e00fa798';
-import { DECKS } from './data/decks.js?v=20261202-1327-30e00fa798';
-import { SCRIPTS } from './cards/index.js?v=20261202-1327-30e00fa798';
+} from './engine/game.js?v=20261202-2057-a6d15ed871';
+import { CARD_POOL } from './data/cardpool.js?v=20261202-2057-a6d15ed871';
+import { DECKS } from './data/decks.js?v=20261202-2057-a6d15ed871';
+import { SCRIPTS } from './cards/index.js?v=20261202-2057-a6d15ed871';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -353,7 +353,7 @@ function resolveSeg(next, x) {
   return all.filter(y => y.seq > x.seq && (!nx || y.seq < nx.seq));
 }
 /** 専用演出のあるカードの空振り：壊す・無効にする・呼び出す相手がもういなくて、何も起きなかった時（うその演出は出さない） */
-const FX_NEEDS = { destroy: ['hole', 'vortex', 'torrent', 'mirror', 'storm', 'cyclone', 'harpie', 'night', 'judgment', 'warning', 'pit'], summon: ['revive', 'burial', 'call'] };
+const FX_NEEDS = { destroy: ['hole', 'vortex', 'torrent', 'mirror', 'storm', 'cyclone', 'harpie', 'night', 'judgment', 'warning', 'pit', 'bribe'], summon: ['revive', 'burial', 'call'] };
 function sigFizzled(next, x) {
   const c = next.cards[x.uid]; if (!c || !x.act) return false;
   const key = sigKey(defOf(next, x.uid).name), seg = resolveSeg(next, x);
@@ -503,7 +503,9 @@ function sigInfo(prev, next, x, fresh) {
   const traps = [0, 1].flatMap(pp => prev.players[pp].szone).filter(u => u !== null && u !== x.uid && (!prev.cards[u].faceUp || defOf(prev, u).kind === 'trap')).map(cardOf).filter(Boolean);
   // 強欲な壺：ドローしたカードは壺から飛ばすので、いつもの移動はしない
   const drawn = next.players[p].hand.filter(u => prev.cards[u] && prev.cards[u].zone === 'deck');
-  const skip = [...dest.map(c => c.uid), ...(key === 'greed' ? drawn : [])];
+  // 魔宮の賄賂：賄賂を受けた相手のドローも、演出の中で山札から飛ばすので、いつもの移動はしない
+  const oppDrawn = key === 'bribe' ? next.players[1 - p].hand.filter(u => prev.cards[u] && prev.cards[u].zone === 'deck') : [];
+  const skip = [...dest.map(c => c.uid), ...(key === 'greed' ? drawn : []), ...oppDrawn];
   // 蘇生などで呼び出したモンスターが降りる場所（今の盤面の、そのマス）
   let land = null;
   const nt = tgtU !== undefined ? next.cards[tgtU] : null;
@@ -515,7 +517,8 @@ function sigInfo(prev, next, x, fresh) {
     hide: [self, ...dest, att].filter(Boolean).map(c => c.el),
     info: { key, name: d.name, kind: d.kind, subtype: d.subtype, me, speed: fxMode() === 'short' ? 2 : 1, board, mat: matCanvas(),
       self, dest, att, target, opp, mons, traps, drawn: drawn.length, land,
-      deck: center(pileEl(p, 'deck')), gy: center(pileEl(tgtOwner, 'gy')), hand: center(q(p === mySeat ? '#hand0' : '#hand1')) },
+      deck: center(pileEl(p, 'deck')), gy: center(pileEl(tgtOwner, 'gy')), hand: center(q(p === mySeat ? '#hand0' : '#hand1')),
+      oppDeck: center(pileEl(1 - p, 'deck')), oppHand: center(q(p === mySeat ? '#hand1' : '#hand0')) },
   };
 }
 function battleInfo(prev, next, x) {
@@ -560,7 +563,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261202-1327-30e00fa798', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261202-2057-a6d15ed871', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1559,7 +1562,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261202-1327-30e00fa798';
+const DUEL_BUILD = '20261202-2057-a6d15ed871';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
