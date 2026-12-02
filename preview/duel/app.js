@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261202-2217-e10675a008';
-import { fullThink } from './ai/levels.js?v=20261202-2217-e10675a008';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261202-2217-e10675a008';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261202-2217-e10675a008';
-import { playBattle, playSummon, rarityOf } from './fx.js?v=20261202-2217-e10675a008';
-import { playSignature, sigKey } from './sig.js?v=20261202-2217-e10675a008';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261202-2217-e10675a008';
-import { firstEntrance } from './aces.js?v=20261202-2217-e10675a008';
-import { RULINGS } from './data/rulings.js?v=20261202-2217-e10675a008';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261202-2217-e10675a008';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261202-2217-e10675a008';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261202-2217-e10675a008';
-import { joinSiteRoom } from './net/site-room.js?v=20261202-2217-e10675a008';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261203-0009-7eaa833382';
+import { fullThink } from './ai/levels.js?v=20261203-0009-7eaa833382';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261203-0009-7eaa833382';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261203-0009-7eaa833382';
+import { playBattle, playSummon, rarityOf } from './fx.js?v=20261203-0009-7eaa833382';
+import { playSignature, sigKey } from './sig.js?v=20261203-0009-7eaa833382';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261203-0009-7eaa833382';
+import { firstEntrance } from './aces.js?v=20261203-0009-7eaa833382';
+import { RULINGS } from './data/rulings.js?v=20261203-0009-7eaa833382';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261203-0009-7eaa833382';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261203-0009-7eaa833382';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261203-0009-7eaa833382';
+import { joinSiteRoom } from './net/site-room.js?v=20261203-0009-7eaa833382';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261202-2217-e10675a008';
-import { CARD_POOL } from './data/cardpool.js?v=20261202-2217-e10675a008';
-import { DECKS } from './data/decks.js?v=20261202-2217-e10675a008';
-import { SCRIPTS } from './cards/index.js?v=20261202-2217-e10675a008';
+} from './engine/game.js?v=20261203-0009-7eaa833382';
+import { CARD_POOL } from './data/cardpool.js?v=20261203-0009-7eaa833382';
+import { DECKS } from './data/decks.js?v=20261203-0009-7eaa833382';
+import { SCRIPTS } from './cards/index.js?v=20261203-0009-7eaa833382';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -245,7 +245,8 @@ function queueBattleFx(prev, next) {
   // 2つ以上の処理が続くチェーンの一部かどうか（待たせる前に印をつけておく）
   const inChain = fresh.filter(x => x.kind === 'resolve').length >= 2 || (prev.chain || []).length >= 2;
   fresh = fresh.map(x => x.kind === 'resolve' && inChain ? { ...x, multi: true } : x);
-  if (next.pending) { const last = fresh.filter(x => x.kind === 'resolve').pop(); if (last && (next.chain || []).some(l => l.uid === last.uid)) { heldAnims.push(last); fresh = fresh.filter(x => x !== last); } }
+  // 先輩 12-02：強欲で謙虚な壺の専用演出は、選んだカードに関係なく流れるので、待たせずに先に流す（選ぶ画面は演出の後に出る）
+  if (next.pending) { const last = fresh.filter(x => x.kind === 'resolve').pop(); if (last && (next.chain || []).some(l => l.uid === last.uid) && !['humble'].includes(sigKey(defOf(next, last.uid).name))) { heldAnims.push(last); fresh = fresh.filter(x => x !== last); } }
   else if (heldAnims.length) { fresh = [...heldAnims, ...fresh]; heldAnims = []; }
   // 召喚（通常・アドバンス・反転・決まった手順の特殊召喚）は、カードを場に置いた時にすぐ召喚の演出をする。
   // 召喚が成功した時（相手の応答の後）に、もう一度演出してカードが2回出てくるように見えないようにする
@@ -563,7 +564,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261202-2217-e10675a008', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261203-0009-7eaa833382', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1562,7 +1563,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261202-2217-e10675a008';
+const DUEL_BUILD = '20261203-0009-7eaa833382';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');

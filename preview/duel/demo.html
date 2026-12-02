@@ -189,12 +189,12 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "M 
 <div id="ackThink" role="status" hidden>🤔 相手が考えています…</div>
 <div id="ackCut" role="status" aria-live="assertive" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261202-2217-e10675a008';
-import { ATTR, RACE_CHAR, SPELL_MARK, TRAP_MARK, FRAME_NAME } from './fx.js?v=20261202-2217-e10675a008';
-import { unlock } from './sound.js?v=20261202-2217-e10675a008';
-import { CARD_POOL } from './data/cardpool.js?v=20261202-2217-e10675a008';
-import { createGame, legalActions } from './engine/game.js?v=20261202-2217-e10675a008';
-import { answerCandidates } from './ai/cpu.js?v=20261202-2217-e10675a008';
+import { mountDuel } from './embed.js?v=20261203-0009-7eaa833382';
+import { ATTR, RACE_CHAR, SPELL_MARK, TRAP_MARK, FRAME_NAME } from './fx.js?v=20261203-0009-7eaa833382';
+import { unlock } from './sound.js?v=20261203-0009-7eaa833382';
+import { CARD_POOL } from './data/cardpool.js?v=20261203-0009-7eaa833382';
+import { createGame, legalActions } from './engine/game.js?v=20261203-0009-7eaa833382';
+import { answerCandidates } from './ai/cpu.js?v=20261203-0009-7eaa833382';
 
 const host = document.getElementById('duel-host');
 // 名札の帯：試作版（/preview/）の時だけ出す。版の名前は version.json（作る時に書く）から読む
