@@ -842,15 +842,12 @@ body.rt.has-sub .totop{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 @media (max-width:370px){.hub-tag{display:none}}
 .tile.big .i{font-size:32px}.tile.big b{font-size:20px}.tile.big small{color:#fff;opacity:.9}
 .tile.rules{background:var(--info-bg)}
-/* ホームの3つ並び（12-02 先輩）：ライフ電卓・CPU対戦・オンライン対戦を横に。スマホの縦でも並ぶ。オンライン対戦は黄色 */
-.duel-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
-.duel-row .tile.big{grid-column:auto;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:10px 4px}
-.duel-row .tile.big b{font-size:14px;white-space:nowrap}
-.duel-row .tile.big .i{font-size:26px}
-.duel-row .tile.big small,.duel-row .tile.big br{display:none}
-@media (min-width:560px){.duel-row .tile.big small{display:block}.duel-row .tile.big b{font-size:17px}}
+/* ホームとデュエルのページの3つ（12-02 先輩）：ライフ電卓・CPU対戦・オンライン対戦を、1つずつ幅いっぱいの横長にして縦に積む。オンライン対戦は黄色 */
+.duel-row{display:flex;flex-direction:column;gap:12px}
+.duel-row .tile.big{grid-column:auto;width:100%;box-sizing:border-box}
 .duel-row .tile.big.net{background:var(--ra);color:var(--ink)}
 .duel-row .tile.big.net small{color:var(--ink)}
+@media (max-width:559px){.duel-row .tile.big small,.duel-row .tile.big br{display:none}}
 /* 検索 */
 .srch{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:25;display:flex;flex-direction:column;gap:8px}
 .srch-box{display:flex;align-items:center;gap:8px;background:var(--surface);border:3px solid var(--edge);border-radius:999px;padding:4px 6px 4px 14px;box-shadow:3px 3px 0 var(--edge)}
