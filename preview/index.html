@@ -844,13 +844,13 @@ body.rt.has-sub .totop{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .tile.rules{background:var(--info-bg)}
 /* ホームの3つ並び（12-02 先輩）：ライフ電卓・CPU対戦・オンライン対戦を横に。スマホの縦でも並ぶ。オンライン対戦は黄色 */
 .duel-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
-#home-hub .duel-row .tile.big{grid-column:auto;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:10px 4px}
-#home-hub .duel-row .tile.big b{font-size:14px;white-space:nowrap}
-#home-hub .duel-row .tile.big .i{font-size:26px}
-#home-hub .duel-row .tile.big small,#home-hub .duel-row .tile.big br{display:none}
-@media (min-width:560px){#home-hub .duel-row .tile.big small{display:block}#home-hub .duel-row .tile.big b{font-size:17px}}
-#home-hub .tile.big.net{background:var(--ra);color:var(--ink)}
-#home-hub .tile.big.net small{color:var(--ink)}
+.duel-row .tile.big{grid-column:auto;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:10px 4px}
+.duel-row .tile.big b{font-size:14px;white-space:nowrap}
+.duel-row .tile.big .i{font-size:26px}
+.duel-row .tile.big small,.duel-row .tile.big br{display:none}
+@media (min-width:560px){.duel-row .tile.big small{display:block}.duel-row .tile.big b{font-size:17px}}
+.duel-row .tile.big.net{background:var(--ra);color:var(--ink)}
+.duel-row .tile.big.net small{color:var(--ink)}
 /* 検索 */
 .srch{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:25;display:flex;flex-direction:column;gap:8px}
 .srch-box{display:flex;align-items:center;gap:8px;background:var(--surface);border:3px solid var(--edge);border-radius:999px;padding:4px 6px 4px 14px;box-shadow:3px 3px 0 var(--edge)}
@@ -2113,7 +2113,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   <div class="duel-row">
   <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
   <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
-  <button type="button" class="tile big net" data-go="net-open" id="net-tile" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
+  <button type="button" class="tile big net net-tile" data-go="net-open" id="net-tile" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
   </div>
   <a class="pv-demo" id="pv-demo" href="./duel/demo.html" hidden>🎬 デモ版を開く<small>（演出の見本・試作版だけ）</small></a>
   <div class="srch" id="srch" role="search">
@@ -2200,6 +2200,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 <!-- デュエル -->
 <section id="life">
   <div class="sec-h"><span>DUEL</span><h2>🧮 デュエル</h2><p class="note">ライフ計算・リンク対戦・リザルトログ</p></div>
+  <div class="duel-row">
+  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
+  <button type="button" class="tile big net net-tile" data-go="net-open" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
+  </div>
 
   <button type="button" class="start-btn" id="duel-open">⚔️ デュエルを始める</button>
 
@@ -2249,6 +2254,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 <!-- CPU対戦 -->
 <section id="cpu">
   <div class="sec-h"><span>VS CPU</span><h2>🤖 CPU対戦</h2><p class="note">カードの効果を自動で処理するデュエル卓。1人でCPUと練習できます</p></div>
+  <div class="duel-row">
+  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
+  <button type="button" class="tile big net net-tile" data-go="net-open" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
+  </div>
 
   <button type="button" class="start-btn" id="cpu-open">🤖 CPUと対戦する</button>
   <p class="status" id="cpu-st" role="status"></p>
@@ -6280,7 +6290,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   /* 招待の通知で［受ける］を押した時：卓を開いて、子としてつなぐ */
   window.YGO_openDuelVs=function(k){vsKey=k;if(!host.hidden&&window.__duel){close();}btn.click();};
   /* ホームの［👥 オンライン対戦］：同じ卓を開いて、そのままオンラインの準備へ（?online-test の時だけ出す）。CPUの入口は entry:'cpu' */
-  var entry='cpu';if(/online-test/.test(location.search)){var nt=document.getElementById('net-tile');if(nt)nt.style.display='';}
+  var entry='cpu';if(/online-test/.test(location.search)){[].forEach.call(document.querySelectorAll('.net-tile'),function(nt){nt.style.display='';});}
   window.YGO_openDuelNet=function(){entry='net';if(!host.hidden&&window.__duel){close();}btn.click();};
   btn.addEventListener('click',async function(){
     if(busy)return;busy=true;btn.textContent='読み込み中…';st.textContent='';st.className='status';
