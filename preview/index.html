@@ -842,6 +842,15 @@ body.rt.has-sub .totop{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 @media (max-width:370px){.hub-tag{display:none}}
 .tile.big .i{font-size:32px}.tile.big b{font-size:20px}.tile.big small{color:#fff;opacity:.9}
 .tile.rules{background:var(--info-bg)}
+/* ホームの3つ並び（12-02 先輩）：ライフ電卓・CPU対戦・オンライン対戦を横に。スマホの縦でも並ぶ。オンライン対戦は黄色 */
+.duel-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+#home-hub .duel-row .tile.big{grid-column:auto;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:10px 4px}
+#home-hub .duel-row .tile.big b{font-size:14px;white-space:nowrap}
+#home-hub .duel-row .tile.big .i{font-size:26px}
+#home-hub .duel-row .tile.big small,#home-hub .duel-row .tile.big br{display:none}
+@media (min-width:560px){#home-hub .duel-row .tile.big small{display:block}#home-hub .duel-row .tile.big b{font-size:17px}}
+#home-hub .tile.big.net{background:var(--ra);color:var(--ink)}
+#home-hub .tile.big.net small{color:var(--ink)}
 /* 検索 */
 .srch{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:25;display:flex;flex-direction:column;gap:8px}
 .srch-box{display:flex;align-items:center;gap:8px;background:var(--surface);border:3px solid var(--edge);border-radius:999px;padding:4px 6px 4px 14px;box-shadow:3px 3px 0 var(--edge)}
@@ -2101,10 +2110,12 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       <a href="#players" data-go="players"><span>🧑‍🤝‍🧑</span><b>プレイヤー</b></a>
     </nav>
   </div>
-  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>デュエルを始める</b><em class="hub-tag">対面・電卓</em><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <div class="duel-row">
+  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
+  <button type="button" class="tile big net" data-go="net-open" id="net-tile" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
+  </div>
   <a class="pv-demo" id="pv-demo" href="./duel/demo.html" hidden>🎬 デモ版を開く<small>（演出の見本・試作版だけ）</small></a>
-  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPUと対戦する</b><em class="hub-tag">1人で練習</em><br><small>カードの効果を自動で処理するデュエル卓で、1人で練習</small></span></button>
-  <button type="button" class="tile big cpu" data-go="net-open" id="net-tile" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><em class="hub-tag">人と対戦</em><br><small>キー番号・招待でほかの人と、同じデュエル卓で対戦</small></span></button>
   <div class="srch" id="srch" role="search">
     <div class="srch-box"><button type="button" class="srch-back" id="srch-back" aria-label="1つ前のページに戻る" hidden>←</button><span aria-hidden="true">🔎</span><input type="search" id="srch-q" placeholder="カード・ルール・機能を検索" autocomplete="off" aria-label="ルールブック内を検索"><button type="button" id="srch-x" aria-label="検索をクリア" hidden>✕</button></div>
     <div class="srch-pop" id="srch-pop" hidden>
@@ -5505,7 +5516,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var ix=subs.map(function(s){return s[0];}).indexOf(id);
     if(subs.length>1&&e){step.innerHTML='';if(ix>0)step.appendChild(stepBtn(subs[ix-1],false));if(ix<subs.length-1)step.appendChild(stepBtn(subs[ix+1],true));e.insertAdjacentElement('afterend',step);step.hidden=false;}else step.hidden=true;
     /* 検索：ホームではプロフィール・デュエルの下、ほかのページでは一番上 */
-    var hd=t.k==='home'&&(document.querySelector('#home-hub > .tile.big.cpu')||document.querySelector('#home-hub > .tile.big'));
+    var hd=t.k==='home'&&(document.querySelector('#home-hub .duel-row')||document.querySelector('#home-hub > .tile.big'));
     if(hd){if(hd.nextElementSibling!==srch)hd.insertAdjacentElement('afterend',srch);}
     else if(header.nextElementSibling!==srch)header.insertAdjacentElement('afterend',srch);
     [].forEach.call(bar.children,function(b){if(b.dataset.tab===t.k)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
