@@ -2104,6 +2104,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>デュエルを始める</b><em class="hub-tag">対面・電卓</em><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
   <a class="pv-demo" id="pv-demo" href="./duel/demo.html" hidden>🎬 デモ版を開く<small>（演出の見本・試作版だけ）</small></a>
   <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPUと対戦する</b><em class="hub-tag">1人で練習</em><br><small>カードの効果を自動で処理するデュエル卓で、1人で練習</small></span></button>
+  <button type="button" class="tile big cpu" data-go="net-open" id="net-tile" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><em class="hub-tag">人と対戦</em><br><small>キー番号・招待でほかの人と、同じデュエル卓で対戦</small></span></button>
   <div class="srch" id="srch" role="search">
     <div class="srch-box"><button type="button" class="srch-back" id="srch-back" aria-label="1つ前のページに戻る" hidden>←</button><span aria-hidden="true">🔎</span><input type="search" id="srch-q" placeholder="カード・ルール・機能を検索" autocomplete="off" aria-label="ルールブック内を検索"><button type="button" id="srch-x" aria-label="検索をクリア" hidden>✕</button></div>
     <div class="srch-pop" id="srch-pop" hidden>
@@ -5526,7 +5527,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var t=h&&$(h);if(t){var s=t.closest('section[id]');if(s&&SEC[s.id]){go(s.id,{noScroll:true});var d=t.closest('details');if(d)d.open=true;setTimeout(function(){siv.call(t,{block:'start'});},first?300:0);return;}}
     go('home-hub');}
   /* ホームのボタン */
-  [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.addEventListener('click',function(e){e.preventDefault();var id=b.getAttribute('data-go');if(id==='duel-open'){go('life',{push:true});var d=$('duel-open');if(d)d.click();return;}if(id==='cpu-open'){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();return;}if(!SEC[id]){var t=$(id);if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({block:'start'});}return;}go(id,{push:true});});});
+  [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.addEventListener('click',function(e){e.preventDefault();var id=b.getAttribute('data-go');if(id==='duel-open'){go('life',{push:true});var d=$('duel-open');if(d)d.click();return;}if(id==='net-open'){go('cpu',{push:true});if(window.YGO_openDuelNet)window.YGO_openDuelNet();return;}if(id==='cpu-open'){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();return;}if(!SEC[id]){var t=$(id);if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({block:'start'});}return;}go(id,{push:true});});});
   /* 管理者メニューが出たらサブメニューを作り直す */
   var adm=$('admin');if(adm&&window.MutationObserver)new MutationObserver(function(){if(cur&&SEC[cur].tab.k==='more')go(cur,{noScroll:true});}).observe(adm,{attributes:true,attributeFilter:['hidden']});
 
@@ -6267,6 +6268,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   if(vsKey&&window.YGO&&YGO.ready)YGO.ready.then(function(u){if(u)setTimeout(function(){btn.click();},300);});
   /* 招待の通知で［受ける］を押した時：卓を開いて、子としてつなぐ */
   window.YGO_openDuelVs=function(k){vsKey=k;if(!host.hidden&&window.__duel){close();}btn.click();};
+  /* ホームの［👥 オンライン対戦］：同じ卓を開いて、そのままオンラインの準備へ（?online-test の時だけ出す）。CPUの入口は entry:'cpu' */
+  var entry='cpu';if(/online-test/.test(location.search)){var nt=document.getElementById('net-tile');if(nt)nt.style.display='';}
+  window.YGO_openDuelNet=function(){entry='net';if(!host.hidden&&window.__duel){close();}btn.click();};
   btn.addEventListener('click',async function(){
     if(busy)return;busy=true;btn.textContent='読み込み中…';st.textContent='';st.className='status';
     try{
@@ -6275,14 +6279,14 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       host.hidden=false;document.documentElement.style.overflow='hidden';
       var Yg=window.YGO||{},pv=location.pathname.indexOf('/preview/')>=0,rm=null;
       try{if(Yg.user&&Yg.db&&window.claude&&window.claude.use)rm=await window.claude.use('room');}catch(e){rm=null;}
-      m.mountDuel(host,{onClose:close,isOpen:function(){return !host.hidden;},/* ホーム画面の［📊 戦績］：卓を閉じて戦績の欄へ */onRecords:function(){close();setTimeout(function(){location.hash='#results';},0);},storageKey:KEY,menuFirst:true,onResult:function(r){try{if(window.YGO&&YGO.app&&YGO.app.addCpu)YGO.app.addCpu(r,pv);}catch(e){console.warn(e);}},
+      m.mountDuel(host,{onClose:close,isOpen:function(){return !host.hidden;},/* ホーム画面の［📊 戦績］：卓を閉じて戦績の欄へ */onRecords:function(){close();setTimeout(function(){location.hash='#results';},0);},storageKey:KEY,menuFirst:true,entry:entry,onResult:function(r){try{if(window.YGO&&YGO.app&&YGO.app.addCpu)YGO.app.addCpu(r,pv);}catch(e){console.warn(e);}},
         /* オンライン対戦（人どうし）：ログインしている時だけ部屋とアカウントを渡す */room:rm,uid:Yg.user?Yg.user.uid:null,userName:(YGO.app&&YGO.app.pf&&YGO.app.pf().name)||'',
         onNetResult:function(r){try{if(YGO.app&&YGO.app.addNet)YGO.app.addNet(r,pv);}catch(e){console.warn(e);}},/* お試し版は addNet が戦績に書かないので、卓の決着の文も「記録しません」にする（t21） */netTrial:pv,
         /* 👥 招待する：電卓の招待と同じしくみ（相手の画面に通知が出る）。kind:'table' でデュエル卓の招待と分かるようにする */inviteApi:Yg.user?{members:function(){var M=YGO.members||{},me=Yg.user.uid;return Object.keys(M).filter(function(u){return u!==me&&M[u].name;}).map(function(u){return {uid:u,name:String(M[u].name)};}).sort(function(a,b){return a.name.localeCompare(b.name,'ja');});},
           send:async function(uid,key,onDecline){var room=rm||await window.claude.use('room');var s=await room.join('ygo2-inv-'+uid),id=Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);var un=s.onPeers(function(ch){if(ch.peers.some(function(q){return q.uid===uid&&q.presence&&q.presence.decline===id;})&&onDecline)onDecline();},function(){});
             await s.presence({app:'ygo',kind:'table',name:(YGO.app&&YGO.app.pf&&YGO.app.pf().name)||'',key:key,id:id,at:Date.now()});return {cancel:function(){try{un();}catch(e){}try{s.leave();}catch(e){}}};}}:null,
         /* 招待リンク（?vs=キー）で開いた時は、子としてすぐつなぐ。招待リンクの作り方もサイトのURLに合わせる */netJoin:vsKey||null,inviteUrl:function(k){return location.origin+location.pathname+'?vs='+k+(location.search.indexOf('online-test')>=0?'&online-test':'')+'#cpu';}});
-      vsKey=null;
+      vsKey=null;entry='cpu';
     }catch(e){console.error(e);st.className='status err';st.textContent='デュエル卓を読み込めませんでした。ページを開き直してください。';}
     finally{busy=false;label();}
   });

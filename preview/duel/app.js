@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261202-1307-afc7485aa4';
-import { fullThink } from './ai/levels.js?v=20261202-1307-afc7485aa4';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261202-1307-afc7485aa4';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261202-1307-afc7485aa4';
-import { playBattle, playSummon, rarityOf } from './fx.js?v=20261202-1307-afc7485aa4';
-import { playSignature, sigKey } from './sig.js?v=20261202-1307-afc7485aa4';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261202-1307-afc7485aa4';
-import { firstEntrance } from './aces.js?v=20261202-1307-afc7485aa4';
-import { RULINGS } from './data/rulings.js?v=20261202-1307-afc7485aa4';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261202-1307-afc7485aa4';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261202-1307-afc7485aa4';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261202-1307-afc7485aa4';
-import { joinSiteRoom } from './net/site-room.js?v=20261202-1307-afc7485aa4';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261202-1327-30e00fa798';
+import { fullThink } from './ai/levels.js?v=20261202-1327-30e00fa798';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261202-1327-30e00fa798';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261202-1327-30e00fa798';
+import { playBattle, playSummon, rarityOf } from './fx.js?v=20261202-1327-30e00fa798';
+import { playSignature, sigKey } from './sig.js?v=20261202-1327-30e00fa798';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261202-1327-30e00fa798';
+import { firstEntrance } from './aces.js?v=20261202-1327-30e00fa798';
+import { RULINGS } from './data/rulings.js?v=20261202-1327-30e00fa798';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261202-1327-30e00fa798';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261202-1327-30e00fa798';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261202-1327-30e00fa798';
+import { joinSiteRoom } from './net/site-room.js?v=20261202-1327-30e00fa798';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261202-1307-afc7485aa4';
-import { CARD_POOL } from './data/cardpool.js?v=20261202-1307-afc7485aa4';
-import { DECKS } from './data/decks.js?v=20261202-1307-afc7485aa4';
-import { SCRIPTS } from './cards/index.js?v=20261202-1307-afc7485aa4';
+} from './engine/game.js?v=20261202-1327-30e00fa798';
+import { CARD_POOL } from './data/cardpool.js?v=20261202-1327-30e00fa798';
+import { DECKS } from './data/decks.js?v=20261202-1327-30e00fa798';
+import { SCRIPTS } from './cards/index.js?v=20261202-1327-30e00fa798';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -560,7 +560,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261202-1307-afc7485aa4', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261202-1327-30e00fa798', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -946,9 +946,7 @@ function renderSetup() {
       + `</div><p class="su-note">🤖 CPUは、いつも全力で戦います</p>`
       + `<button type="button" class="su-start" data-su="start">▶ デュエル開始</button>`
       + `<button type="button" class="su-more" data-su="more">⚙️ 発動の聞き方・演出・CPUの速さ</button>`;
-  }  // スイッチ ONLINE が入っている時だけ、最初のページに「👥 人と対戦」
-  // オンライン対戦の入口：ホーム画面のスイッチが付いている時はホームに。付いていない時は今までどおり、最初のページに「👥 人と対戦」
-  if (!HOME_ON && ONLINE && (p === 'p0own' || (p === 'p0deck' && skipOwner()))) el.insertAdjacentHTML('afterbegin', '<button type="button" class="su-opt su-net" data-su="net"><span>👥</span><b>人と対戦（オンライン）</b><small>キー番号でつなぐ・電卓のリンク対戦と同じ</small></button>');
+  }
 }
 /** 準備画面の「🏫 在校生・🌏 留学生とは？」：2行の説明と、ルールブックの「🌏 留学生デッキ」への案内（サイトの中の時だけ） */
 function ryuHelp() {
@@ -1561,7 +1559,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261202-1307-afc7485aa4';
+const DUEL_BUILD = '20261202-1327-30e00fa798';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -3862,7 +3860,8 @@ export function boot(root, opts = {}) {
     const joinVs = () => {
       if (netResumeOnOpen()) return; // 読み直した・閉じて開き直した時：対戦の続きがあれば、そちらに戻る（招待リンクより先）
       const vs = opts.netJoin || (ONLINE ? (() => { try { return new URLSearchParams(location.search).get('vs'); } catch { return null; } })() : null); // 卓だけのページは、URLの ?vs=キー も見る
-      if (ONLINE && vs && /^\d{4}$/.test(String(vs))) { if (setupOpen()) closeSetup(); openNet(); netUi.key = String(vs); netConnect(false); }
+      if (ONLINE && vs && /^\d{4}$/.test(String(vs))) { if (setupOpen()) closeSetup(); openNet(); netUi.key = String(vs); netConnect(false); return; }
+      if (opts.entry === 'net') openNetEntry(); // サイトの［オンライン対戦］から来た時は、そのままオンラインの準備（キー・招待）へ
     };
     if (opts.demo) { $('#mode').value = 'hot'; $('#hideOppRow').hidden = false; newDuel(true); joinVs(); return; }
     // 全力のCPUとすぐ対戦する DEMO（cpu-demo.html）：opts.quick = [あなたのデッキ, CPUのデッキ]。先攻・後攻はランダム
@@ -3881,7 +3880,7 @@ export function boot(root, opts = {}) {
     // ルールページでは、最初に準備画面（デッキ選び → 先攻・後攻 → デュエル開始）を開く。後ろの仮の対戦では、開始の帯もセリフも出さない
     const first = opts.menuFirst && cpuMode();
     newDuel(first);
-    if (opts.menuFirst) { if (cpuMode()) { placeholder = true; openSetup(); } else openMenu(); }
+    if (opts.menuFirst) { if (cpuMode()) { placeholder = true; openSetup(opts.entry === 'cpu' ? 'p0own' : undefined); } else openMenu(); } // 入口を分ける（12-02 先輩）：サイトの［CPU対戦］から来た時は、ホームを飛ばして CPU の準備画面から
     else maybeGuide(); // 準備画面を出さない時（対戦卓だけのページ）は、すぐにガイド
     // 招待（サイトの招待・招待リンクから）：opts.netJoin＝相手のキー番号。窓を開いて、すぐ子として［つなぐ］（スイッチ ONLINE が入っている時だけ）
     joinVs();
@@ -3896,12 +3895,16 @@ export function boot(root, opts = {}) {
 /** 画面を開き直した時：止めていたCPUの手番を再開する */
 /** 招待を受けて［受ける］を押した時（t？ 12-02）：卓がもう開いたことのあるページでは、mountDuel が boot をやり直さず resume だけ呼ぶ。
  *  招待のキーが捨てられて、子としてつながらずCPU戦のままだった。ここで受けたキーでつなぐ（対戦中は何もしない） */
-function joinInvite(vs) {
-  if (!ONLINE || !/^\d{4}$/.test(String(vs)) || netMode()) return false;
+function openNetEntry(key) {
+  if (!ONLINE || netMode()) return false;
   if (setupOpen()) closeSetup();
   if ($('#menu') && !$('#menu').hidden) closeMenu();
   if (netUi) closeNet();
-  openNet(); netUi.key = String(vs); netConnect(false);
+  openNet(); if (key) { netUi.key = String(key); netConnect(false); }
   return true;
 }
-export function resume(opts = {}) { if (S) render(); if (opts && opts.netJoin) joinInvite(opts.netJoin); }
+function joinInvite(vs) {
+  if (!ONLINE || !/^\d{4}$/.test(String(vs)) || netMode()) return false;
+  return openNetEntry(vs);
+}
+export function resume(opts = {}) { if (S) render(); if (opts && opts.netJoin) joinInvite(opts.netJoin); else if (opts && opts.entry === 'net') openNetEntry(); }
