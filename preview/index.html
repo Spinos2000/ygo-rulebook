@@ -2198,19 +2198,19 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 <section id="life">
   <div class="sec-h"><span>DUEL</span><h2>🧮 デュエル</h2><p class="note">ライフ計算・リンク対戦・リザルトログ</p></div>
   <div class="duel-row">
-  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b id="duel-open-lbl">ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
   <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
   <button type="button" class="tile big net net-tile" data-go="net-open" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
   </div>
 
-  <button type="button" class="start-btn" id="duel-open">⚔️ デュエルを始める</button>
+  <button type="button" class="start-btn" id="duel-open" hidden style="display:none">⚔️ デュエルを始める</button>
 
   <details class="fold-in">
     <summary>📖 使い方・できること</summary>
     <div class="fold-body">
     <ol class="steps seq">
       <li><span class="n">1</span><div><strong>プロフィールを登録</strong><span class="note">ニックネームとデッキテーマ。最初の1回だけでOK</span></div></li>
-      <li><span class="n">2</span><div><strong>「⚔️ デュエルを始める」でテーマと先攻・後攻を選ぶ</strong></div></li>
+      <li><span class="n">2</span><div><strong>「⚔️ ライフ電卓」でテーマと先攻・後攻を選ぶ</strong></div></li>
       <li><span class="n">3</span><div><strong>相手とリンク（任意）</strong><span class="note">片方が「🔑 キーを作る」→ もう片方がその4けたを入力</span></div></li>
       <li><span class="n">4</span><div><strong>「▶ デュエル開始」で全画面に</strong></div></li>
       <li><span class="n">5</span><div><strong>終わったら「終了」→ 勝因・敗因を選んで保存</strong></div></li>
@@ -4452,7 +4452,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       b.addEventListener('click',function(){var i=why.indexOf(w);if(i>=0)why.splice(i,1);else why.push(w);renderRes();});box.appendChild(b);});
   }
   [].forEach.call(document.querySelectorAll('.seg3 button'),function(b){b.addEventListener('click',function(){if(resLock)return;res=b.getAttribute('data-r');var all=res==='win'?WHY.win:res==='lose'?WHY.lose:WHY.win.concat(WHY.lose);why=why.filter(function(w){return all.indexOf(w)>=0;});renderRes();pushPresence();});});
-  function finish(keep){if(D&&D.myTheme!=null)S2.theme=D.myTheme;D=null;saveD();if(sub&&opp){show('setup');S2.hist=[];S2.start=S2.start;S2.page=role==='host'?'go':'wait';renderSetup();pushPresence();}else{leave();closeOverlay();}renderLog();$('duel-open').textContent=getM()?'🏆 マッチの次のデュエルへ':'⚔️ デュエルを始める';}
+  function setDuelLbl(){var l=$('duel-open-lbl');if(!l)return;l.textContent=(D&&D.phase==='play')?'デュエルを再開する':(getM()?'🏆 マッチの次のデュエルへ':'ライフ電卓');}
+  function finish(keep){if(D&&D.myTheme!=null)S2.theme=D.myTheme;D=null;saveD();if(sub&&opp){show('setup');S2.hist=[];S2.start=S2.start;S2.page=role==='host'?'go':'wait';renderSetup();pushPresence();}else{leave();closeOverlay();}renderLog();setDuelLbl();}
   function matchMsg(t,sub2,res){var m=$('match-msg');$('match-msg-t').textContent=t;$('match-msg-s').textContent=sub2;m.className='match-msg'+(res?' '+res:'');m.hidden=false;}
   $('match-msg-ok').addEventListener('click',function(){$('match-msg').hidden=true;});
   $('rs-save').addEventListener('click',function(){
@@ -4487,7 +4488,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   YGO.app={/* オンライン対戦（人どうし、デュエル卓）の結果を、人どうしの戦績📊に足す（公式試合だけ。お試し版の時は記録しない） */addNet:function(r,local){if(local||!r)return;var rec={at:Date.now(),result:r.result,why:[],memo:'🌐 オンライン対戦（デュエル卓）',myName:pf.name||'',myTheme:r.myTheme||null,oppName:r.oppName||null,oppTheme:r.oppTheme||null,myLp:r.myLp,oppLp:r.oppLp,turn:r.turn,first:!!r.first,linked:true,online:true,ryu:(pf.kinds||{})[r.myTheme]==='ryu',fmt:'bo1'};pf.log.push(rec);if(CL){CL.results.add(cleanRec(rec)).catch(function(){});}savePf();renderLog();},addCpu:function(r,local){pf.cpuLog=Array.isArray(pf.cpuLog)?pf.cpuLog:[];var o=JSON.parse(JSON.stringify(r||{}));if(local)o.preview=true;pf.cpuLog.push(o);if(CL&&!local){CL.ref.set({cpuLog:firebase.firestore.FieldValue.arrayUnion(o)},{merge:true}).catch(function(){});}else if(!local)savePf();renderLog();},role:function(){return role;},linked:function(){return !!(sub&&opp);},saveD:function(){saveD();},push:function(){pushPresence();},saveAch:function(o){if(CL)CL.ref.set({ach:o},{merge:true}).catch(function(){});},cloud:function(){return !!CL;},pf:function(){return pf;},opp:function(){return opp||null;},D:function(){return D;},
     editLog:function(r,patch){Object.assign(r,patch);if(CL&&r._id){CL.results.doc(r._id).set(cleanRec(r)).catch(function(){alert('保存できませんでした。通信状態を確認してください。');});}else savePf();renderLog();}};
   if(D&&D.phase==='result'){D.phase='play';saveD();}
-  if(D&&D.phase==='play'){$('duel-open').textContent='⚔️ デュエルを再開する';}else if(getM()){$('duel-open').textContent='🏆 マッチの次のデュエルへ';}
+  setDuelLbl();
 })();
 (function(){
   var folds=[].slice.call(document.querySelectorAll('section.fold'));
@@ -5581,7 +5582,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(st>0)f.appendChild(document.createTextNode('…'));f.appendChild(document.createTextNode(text.slice(st,a)));f.appendChild(el('mark','',text.slice(a,z)));f.appendChild(document.createTextNode(text.slice(z,en)));if(en<text.length)f.appendChild(document.createTextNode('…'));return f;}
   function flash(n){if(!n)return;requestAnimationFrame(function(){siv.call(n,{block:'center',behavior:reduce?'auto':'smooth'});n.classList.add('hit-flash');setTimeout(function(){n.classList.remove('hit-flash');},2200);});}
   /* 候補の集め方 */
-  var FEAT=[{t:'🤖 CPU対戦',s:'カードの効果を自動で処理するデュエル卓で、CPUと1人で練習',k:'CPU 対戦 練習 1人 ひとり コンピューター 自動 エンジン 対戦卓 デュエル卓',run:function(){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();}},{t:'📖 デッキの回し方',s:'人のデッキを借りて使うときの説明。自分のデッキの回し方も書ける',k:'回し方 デッキ 使い方 借りる 説明 コンボ 勝ち筋',run:function(){if(window.YGO_GUIDE)YGO_GUIDE.list();}},{t:'⚔️ デュエルを始める',s:'ライフ計算・リンク対戦・先攻後攻の抽選',k:'デュエル 開始 始める ライフ 計算 リンク 対戦 抽選 先攻 後攻 コイン サイコロ',run:function(){go('life',{push:true});var d=$('duel-open');if(d)d.click();}}];
+  var FEAT=[{t:'🤖 CPU対戦',s:'カードの効果を自動で処理するデュエル卓で、CPUと1人で練習',k:'CPU 対戦 練習 1人 ひとり コンピューター 自動 エンジン 対戦卓 デュエル卓',run:function(){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();}},{t:'📖 デッキの回し方',s:'人のデッキを借りて使うときの説明。自分のデッキの回し方も書ける',k:'回し方 デッキ 使い方 借りる 説明 コンボ 勝ち筋',run:function(){if(window.YGO_GUIDE)YGO_GUIDE.list();}},{t:'⚔️ ライフ電卓',s:'ライフ計算・リンク対戦・先攻後攻の抽選',k:'デュエル 開始 始める ライフ 計算 リンク 対戦 抽選 先攻 後攻 コイン サイコロ',run:function(){go('life',{push:true});var d=$('duel-open');if(d)d.click();}}];
   function collect(ws){var G={page:[],card:[],text:[]},listed={};
     FEAT.forEach(function(f){var m=hit(f.t+' '+f.k,ws);if(m)G.page.push({icon:'',title:f.t,sub:f.s,m:hit(f.t,ws),score:hit(f.t,ws)?2:1,run:f.run});});
     Object.keys(SEC).forEach(function(id){var s=$(id);if(!s||id==='home-hub'||(id==='admin'&&s.hidden))return;
