@@ -189,12 +189,12 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "M 
 <div id="ackThink" role="status" hidden>🤔 相手が考えています…</div>
 <div id="ackCut" role="status" aria-live="assertive" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261203-1215-67d44d4a17';
-import { ATTR, RACE_CHAR, SPELL_MARK, TRAP_MARK, FRAME_NAME } from './fx.js?v=20261203-1215-67d44d4a17';
-import { unlock } from './sound.js?v=20261203-1215-67d44d4a17';
-import { CARD_POOL } from './data/cardpool.js?v=20261203-1215-67d44d4a17';
-import { createGame, legalActions } from './engine/game.js?v=20261203-1215-67d44d4a17';
-import { answerCandidates } from './ai/cpu.js?v=20261203-1215-67d44d4a17';
+import { mountDuel } from './embed.js?v=20261203-1335-9c99a3a37d';
+import { ATTR, RACE_CHAR, SPELL_MARK, TRAP_MARK, FRAME_NAME } from './fx.js?v=20261203-1335-9c99a3a37d';
+import { unlock } from './sound.js?v=20261203-1335-9c99a3a37d';
+import { CARD_POOL } from './data/cardpool.js?v=20261203-1335-9c99a3a37d';
+import { createGame, legalActions } from './engine/game.js?v=20261203-1335-9c99a3a37d';
+import { answerCandidates } from './ai/cpu.js?v=20261203-1335-9c99a3a37d';
 
 const host = document.getElementById('duel-host');
 // 名札の帯：試作版（/preview/）の時だけ出す。版の名前は version.json（作る時に書く）から読む
@@ -218,19 +218,15 @@ let busy = false;
  * 「自分が発動」＝下の人（P1）、「相手が発動」＝上の人（P2。CPU側と同じ見え方） */
 const C = { reinforce: '5328', sarco: '6161', judge: '4861', warn: '9008', valley: '5533', reborn: '4842', bomber: '7094', dmagic: '5752', bm: '4041', skilled: '5649', mirror: '4887', torrent: '5114', thunder: '5544', hole: '4342', vortex: '5217', pit: '5400', witch: '4580', humble: '8993', bribe: '7349', a: '5503', b: '5504', c: '6471', d: '7193' };
 const PIT_STEP = (a, S) => a.type === 'activate' && S.cards[a.card].code === C.pit;
-const setHumble = v => { try { localStorage.setItem('humbleBg', v); } catch (e) { /* 覚えられなくても、今の画面では切りかわらないだけ */ } };
-const humbleScene = p => ({ tp: p, hand: { [p]: [C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.humble] });
 // 増援・封印の黄金櫃（先輩 12/03）：発動→専用演出→選ぶ画面（選ぶのは見ている人）
 const pickScene = code => p => ({ tp: p, hand: { [p]: [code] }, deck: { [p]: ['5503', '5504', '6471'] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === code] });
 const SCENES = [
-  // 強欲で謙虚な壺の背景3案（先輩 12/02）。押すとその案に切りかえて発動する（?humble が無くても見られる）
-  ['🏺 壺：月夜', '案1・静かな夜と月の光', p => { setHumble('1'); return humbleScene(p); }],
-  ['🏺 壺：金継ぎ', '案2・割れた壺を金でつなぐ', p => { setHumble('2'); return humbleScene(p); }],
-  ['🏺 壺：山札の札', '案3・山札から札がめくれる', p => { setHumble('3'); return humbleScene(p); }],
-  // 魔宮の賄賂（先輩 12/02）：相手の魔法の発動に賄賂でチェーン→金貨の袋が当たって無効→相手が1枚引く
+  // 強欲で謙虚な壺（先輩 12/03）：炎と渦の中で山札から3枚→選ぶ画面
+  ['🏺 壺：炎と渦', '赤黒の炎と青白の渦の中で3枚から選ぶ', pickScene(C.humble)],
+  // 魔宮の賄賂（先輩 12/03）：相手の魔法の発動に賄賂でチェーン→金貨3枚を受け取らせる→無効にしたカードが破壊→相手が1枚引く
   ['💰 賄賂：無効にして1枚', '相手の壺の発動を無効にして、相手が1枚ドロー', p => ({ tp: 1 - p, set: { [p]: [C.bribe] }, hand: { [1 - p]: [C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.humble, (a, S) => a.type === 'activate' && S.cards[a.card].code === C.bribe] })],
-  ['⚔️ 増援：演出と選ぶ画面', 'デッキから戦士を自分で選ぶ', pickScene(C.reinforce)],
-  ['⚱️ 黄金櫃：演出と選ぶ画面', 'デッキから1枚を自分で選ぶ', pickScene(C.sarco)],
+  ['⚔️ 増援：演出と選ぶ画面', 'デッキから戦士を自分で選ぶ', p => pickScene(C.reinforce)(p)],
+  ['⚱️ 黄金櫃：演出と選ぶ画面', 'デッキから1枚を自分で選ぶ', p => pickScene(C.sarco)(p)],
   // 奈落の落とし穴の専用演出（先輩 11/25）。余分な1体は、関係ないモンスターに出ないことを見るため
   ['🕳️ 奈落：召喚', '通常召喚に。となりの1体は関係なし', p => ({ tp: 1 - p, set: { [p]: [C.pit] }, mons: { [1 - p]: [C.a] }, hand: { [1 - p]: [C.b] }, steps: [a => a.type === 'normalSummon', PIT_STEP] })],
   ['🕳️ 奈落：反転召喚', '裏側守備から表になった時', p => ({ tp: 1 - p, set: { [p]: [C.pit] }, setMons: { [1 - p]: [C.c] }, steps: [a => a.type === 'flipSummon', PIT_STEP] })],

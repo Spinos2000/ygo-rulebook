@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261203-1215-67d44d4a17';
+import { cardImg, backImg } from './fx.js?v=20261203-1335-9c99a3a37d';
 const TAU = Math.PI * 2;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
@@ -452,40 +452,43 @@ const FX = {
     S.end = 2600 + S.dest.length * 200;
   },
 
-  /* 魔宮の賄賂：金貨の袋が相手の魔法・罠に投げ込まれ、金貨が散って発動が打ち消される。賄賂を受けた相手は1枚引く */
+  /* 魔宮の賄賂：発動した側から金貨が3枚、ポーカーチップのように投げられる → 相手が受け取る → そのあと無効にした魔法・罠が破壊される → 相手は1枚引く */
   bribe(S) {
     const B = S.B, U = S.U, o = S.I.oppHand || { x: B.cx, y: S.I.me ? B.top : B.bottom }, od = S.I.oppDeck || { x: B.right, y: o.y };
     const T = S.dest[0] || { x: B.cx, y: B.oppMonY };
-    const x0 = S.self.x, y0 = S.self.y, FLY = 850, HIT = 450 + FLY;
+    // 受け取る場所：相手側の盤面の端（盤面の外は描かれないので、中に置く）
+    const R = { x: B.cx, y: S.I.me ? B.top + 46 * U : B.bottom - 46 * U };
+    const x0 = S.self.x, y0 = S.self.y, FIRST = 450, GAP = 230, FLY = 620, GOT = FIRST + GAP * 2 + FLY, HIT = GOT + 520;
+    S.coins = [];
     at(S, 300, () => { S.dark = .5; });
-    // 袋が手元から現れ、くるくる回りながら山なりに飛んでいく
-    at(S, 450, () => {
-      S.bag = { x: x0, y: y0, rot: 0, s: .2, a: 1, t: S.t };
-      const t0 = S.t;
+    for (let i = 0; i < 3; i++) at(S, FIRST + GAP * i, () => {
+      const c = { x: x0, y: y0, spin: 0, rot: 0, a: 1 }, to = { x: R.x + (i - 1) * 40 * U, y: R.y + (i === 1 ? -6 : 4) * U }, t0 = S.t;
+      S.coins.push(c);
       hook(S, t => {
-        if (!S.bag) return false;
-        const p = Math.min(1, (t - t0) / FLY), e = ease(p), b = S.bag;
-        b.x = x0 + (T.x - x0) * e; b.y = y0 + (T.y - y0) * e - Math.sin(p * Math.PI) * 90 * U; b.rot = p * TAU * 1.5; b.s = .35 + .65 * Math.sin(Math.min(1, p * 1.4) * Math.PI / 2);
-        if (Math.random() < .8) P(S, { x: b.x, y: b.y, vx: (Math.random() - .5) * 1.4, vy: (Math.random() - .5) * 1.4 + .5, life: 22, sz: 2.2 * U, c: Math.random() < .5 ? '#ffd75a' : '#fff2b0', grav: .08 });
-        return p < 1;
+        const p = Math.min(1, (t - t0) / FLY), e = ease(p);
+        c.x = x0 + (to.x - x0) * e; c.y = y0 + (to.y - y0) * e - Math.sin(p * Math.PI) * (70 + i * 14) * U; c.spin = p * TAU * 2.5; c.rot = (1 - p) * (i - 1) * .6;
+        if (p >= 1) { c.spin = 0; c.rot = (i - 1) * .12; S.rings.push({ x: to.x, y: to.y, r: 6, v: 2.6 * U, a: .9, c: '#ffd75a', lw: 2 }); burst(S, to.x, to.y, 10, ['#ffd75a', '#fff2b0', '#ffffff'], 3, 24, 1.8); S.shake = Math.max(S.shake, 3 * U); return false; }
+        return true;
       });
     });
-    // 命中：袋が口を開けて金貨が降りそそぎ、相手の魔法・罠は打ち消される
+    // 3枚そろって、相手が受け取る：金貨が光り、相手の手元へ引き取られる
+    at(S, GOT + 160, () => {
+      S.rings.push({ x: R.x, y: R.y, r: 20, v: 4 * U, a: 1, c: '#fff2b0', lw: 3 });
+      S.coins.forEach(c => { const f = { x: c.x, y: c.y }, t0 = S.t; hook(S, t => { const p = Math.min(1, Math.max(0, (t - t0 - 120) / 320)); c.x = f.x + (R.x - f.x) * p * .8; c.y = f.y + (S.I.me ? -1 : 1) * 30 * U * p * p; c.a = 1 - p; return p < 1; }); });
+    });
+    // 受け取ったあとで、無効にした魔法・罠が破壊される
     at(S, HIT, () => {
-      fxHit(S); S.bag = null; S.flash = Math.max(S.flash, .55); S.flashC = '255,225,120'; S.shake = Math.max(S.shake, 10 * U);
+      fxHit(S); S.flash = Math.max(S.flash, .5); S.flashC = '255,225,120'; S.shake = Math.max(S.shake, 10 * U);
       S.rings.push({ x: T.x, y: T.y, r: 8, v: 9 * U, a: 1, c: '#ffffff', lw: 4 }, { x: T.x, y: T.y, r: 4, v: 6 * U, a: 1, c: '#ffd75a', lw: 7 });
-      burst(S, T.x, T.y, 70, ['#ffd75a', '#fff2b0', '#ffffff', '#c98a14'], 9, 46, 3.2); burst(S, T.x, T.y, 18, ['#ffffff'], 13, 22, 1.8, 'streak');
       S.dest.forEach(c => { impact(S, c.x, c.y, .7, '#ffd75a'); explode(S, c, '#ffd75a'); });
-      // 金貨のシャワー（上から降る）
-      for (let i = 0; i < 40; i++) P(S, { x: T.x + (Math.random() - .5) * 120 * U, y: T.y - (50 + Math.random() * 90) * U, vx: (Math.random() - .5) * 1.6, vy: 1 + Math.random() * 2, life: 50 + Math.random() * 20, sz: 3 * U, c: '#ffd75a', grav: .16, drag: .99 });
     });
     // 賄賂を受けた相手が、山札から1枚引く
-    at(S, HIT + 750, () => {
+    at(S, HIT + 700, () => {
       const c = newCard(S, backImg(), od.x, od.y, { s: .8, a: .9 });
       move(S, c, { x: o.x, y: o.y }, 600, { arc: 40 * U, s: 1, a: .2 });
       burst(S, od.x, od.y, 12, ['#ffd75a', '#ffffff'], 4, 26, 2);
     });
-    S.end = HIT + 750 + 1100;
+    S.end = HIT + 700 + 1100;
   },
 
   /* 奈落の落とし穴：足元に底の見えない穴が開き、影に引きずり込まれて落ちる。穴の底で砕け、閉じた穴から異次元の裂け目へ消える（破壊して除外） */
@@ -570,13 +573,16 @@ const FX = {
     S.end = 2300 + n * 250;
   },
 
-  /* 強欲で謙虚な壺：橙の壺から、デッキの上のカードが立ちのぼる */
+  /* 強欲で謙虚な壺：背景の炎と渦の中へ、山札から3枚が出てきて並ぶ（壺の絵は出さない）。途中で選ぶ画面が透けて重なる */
   humble(S) {
-    const B = S.B;
-    at(S, 400, () => { S.pot = { x: B.cx, y: B.cy, t: S.t, c: '#ffb070' }; });
-    for (let i = 0; i < 3; i++) at(S, 950 + i * 150, () => { const c = newCard(S, backImg(), B.cx, B.cy, { s: .6 }); move(S, c, { x: B.cx + (i - 1) * 70 * S.U, y: B.cy - 80 * S.U }, 500, { s: 1, a: .9 }); });
-    at(S, 1900, () => { S.pot = null; S.cards.forEach(c => { if (c !== S.self && !S.dest.includes(c)) move(S, c, S.I.deck || { x: B.right, y: B.cy }, 500, { a: 0, s: .5 }); }); });
-    S.end = 2600;
+    const B = S.B, U = S.U, dk = S.I.deck || { x: B.right, y: B.cy };
+    at(S, 300, () => { S.dark = .45; });
+    for (let i = 0; i < 3; i++) at(S, 450 + i * 160, () => {
+      const c = newCard(S, backImg(), dk.x, dk.y, { s: .6, a: .95 });
+      move(S, c, { x: B.cx + (i - 1) * 74 * U, y: B.cy + (i === 1 ? -14 : 0) * U }, 650, { arc: 70 * U, s: 1.05, a: 1, rot: (i - 1) * .08 });
+      burst(S, dk.x, dk.y, 12, i === 1 ? ['#ffffff', '#ffd75a'] : i ? ['#8fd0ff', '#ffffff'] : ['#ff5a3a', '#ffb070'], 4, 28, 2.2);
+    });
+    S.end = 2800;
   },
 
   /* 増援：デッキから金色の光が差し、戦士を呼ぶ */
@@ -802,54 +808,6 @@ const MAT = {
 function matFill(x, w, h, cols, diag) { const g = diag ? x.createLinearGradient(0, 0, w, h) : x.createLinearGradient(0, 0, 0, h); cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c)); x.fillStyle = g; x.fillRect(0, 0, w, h); }
 /** 盤面の中の座標に直す */
 const loc = (S, p) => ({ x: p.x - S.mat.ox, y: p.y - S.mat.oy });
-/** 強欲で謙虚な壺の背景の案（1・2・3）。URLに ?humble=2 を付けると切りかわり、そのブラウザに覚える（?humble=1 で戻る） */
-function humbleVariant() {
-  let v = null;
-  try { v = new URLSearchParams(location.search).get('humble'); if (v) localStorage.setItem('humbleBg', v); else v = localStorage.getItem('humbleBg'); } catch (e) { /* 覚えられない時は1 */ }
-  return HUMBLE_BG[v] ? v : '1';
-}
-const HUMBLE_BG = {
-  /* 案1「月夜の静けさ」：深い藍の夜。大きなぼんやりした月の光と、ゆっくり昇る淡い青白い粒。静かで控えめ */
-  1(S, x, w, h, t) {
-    matFill(x, w, h, ['#0a1430', '#16305a', '#08122a']);
-    const g = x.createRadialGradient(w / 2, h * .22, 0, w / 2, h * .22, Math.max(w, h) * .55); g.addColorStop(0, 'rgba(220,235,255,.55)'); g.addColorStop(.3, 'rgba(150,185,235,.22)'); g.addColorStop(1, 'rgba(80,120,190,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    x.globalCompositeOperation = 'lighter';
-    S.mat.seed.slice(0, 60).forEach(([a, b, s], i) => { const py = (b * h - t * (.02 + s * .035) + h * 4) % h, px = a * w + Math.sin(t / 900 + i) * 7, al = .25 + .5 * Math.abs(Math.sin(t / 700 + s * 9)); x.fillStyle = `rgba(200,225,255,${al})`; x.beginPath(); x.arc(px, py, .8 + s * 2, 0, TAU); x.fill(); });
-    // 低いところをゆるやかに流れる水面のうねり
-    x.strokeStyle = 'rgba(160,200,255,.14)'; x.lineWidth = 1.2;
-    for (let k = 0; k < 4; k++) { x.beginPath(); for (let px = 0; px <= w; px += 10) { const py = h * (.72 + k * .06) + Math.sin(px / 40 + t / 900 + k) * 4; px ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
-  },
-  /* 案2「金継ぎの器」：やわらかい生成りの陶器の色。割れ目にそって、金の線がゆっくり伸びていく（壊れても、美しく直す） */
-  2(S, x, w, h, t) {
-    matFill(x, w, h, ['#e9e0cf', '#cfc2a8', '#a89b82'], true);
-    S.mat.seed.slice(0, 70).forEach(([a, b, s]) => { x.fillStyle = `rgba(120,100,70,${.05 + s * .06})`; x.fillRect(a * w, b * h, 1 + s * 2, 1 + s * 2); }); // 陶器のつぶ
-    const grow = Math.min(1, t / 1600);
-    S.mat.seed.slice(0, 6).forEach(([a, b, s], i) => {
-      let px = a * w, py = b * h * .5; const ang0 = (s + i) * 2.4;
-      x.beginPath(); x.moveTo(px, py);
-      const n = Math.floor(14 * grow);
-      for (let j = 0; j < n; j++) { const a2 = ang0 + Math.sin(j * 1.7 + i * 3) * .9; px += Math.cos(a2) * 14; py += Math.abs(Math.sin(a2)) * 12 + 3; x.lineTo(px, py); }
-      x.strokeStyle = 'rgba(120,80,10,.35)'; x.lineWidth = 4; x.lineCap = 'round'; x.stroke();
-      x.strokeStyle = `rgba(214,168,52,${.8 + .2 * Math.sin(t / 300 + i)})`; x.lineWidth = 1.8; x.stroke();
-    });
-    x.globalCompositeOperation = 'lighter'; const sw = ((t / 2400) % 1) * (w + h) * 1.2 - h * .4, g = x.createLinearGradient(sw - 70, 0, sw + 70, h * .5); g.addColorStop(0, 'rgba(255,240,200,0)'); g.addColorStop(.5, 'rgba(255,240,200,.28)'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  },
-  /* 案3「山札の流れ」：暗い青緑の地に、半透明の札が山札のほうから静かに立ちのぼる（デッキの上のカードを取り出す効果の絵） */
-  3(S, x, w, h, t) {
-    matFill(x, w, h, ['#0b1e24', '#17414a', '#07161b']);
-    const cols = 6, cw = Math.max(18, Math.min(34, w / (cols * 1.8))), ch = cw * 86 / 59;
-    for (let k = 0; k < cols; k++) {
-      const px = (k + .5) / cols * w;
-      for (let j = 0; j < 4; j++) {
-        const f = ((t / 4200) * (.7 + (k % 3) * .22) + j / 4 + k * .13) % 1, py = h + ch - f * (h + ch * 2), al = Math.sin(f * Math.PI) * .6, sway = Math.sin(t / 800 + k + j) * 5;
-        x.save(); x.translate(px + sway, py); x.rotate(Math.sin(t / 1100 + k * 2 + j) * .18); x.globalAlpha = al;
-        x.fillStyle = 'rgba(70,130,150,.55)'; x.strokeStyle = 'rgba(255,214,120,.9)'; x.lineWidth = 1.4; rr(x, -cw / 2, -ch / 2, cw, ch, 3); x.fill(); x.stroke();
-        x.strokeStyle = 'rgba(255,214,120,.5)'; x.strokeRect(-cw / 2 + 4, -ch / 2 + 4, cw - 8, ch - 8); x.restore();
-      }
-    }
-    x.globalCompositeOperation = 'lighter'; const g = x.createLinearGradient(0, h, 0, 0); g.addColorStop(0, 'rgba(255,200,100,.16)'); g.addColorStop(.5, 'rgba(255,200,100,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  },
-};
 /** 中心から放射状に光の筋 */
 function matRays(x, cx, cy, n, len, col, rot) { x.save(); x.translate(cx, cy); x.rotate(rot); x.fillStyle = col; for (let i = 0; i < n; i++) { x.rotate(TAU / n); x.beginPath(); x.moveTo(0, 0); x.lineTo(len, -len * .06); x.lineTo(len, len * .06); x.closePath(); x.fill(); } x.restore(); }
 /** 中心のまわりを回る弧（風・渦） */
@@ -929,8 +887,35 @@ Object.assign(MAT, {
     matFill(x, w, h, ['#0e3b22', '#1f6b3c', '#0b2c1a']);
     S.mat.seed.slice(0, 50).forEach(([a, b, s]) => { const tw = Math.abs(Math.sin(t / 300 + s * 12)); x.fillStyle = `rgba(255,220,110,${.6 * tw})`; x.beginPath(); x.arc(a * w, (b * h - t * .02 * s + h) % h, 1 + 2 * tw, 0, TAU); x.fill(); });
   },
-  /* 強欲で謙虚な壺：先輩 12-02「茶色〜橙に回る光の筋は良くない」→ 方向のちがう3案（試作版で切りかえて見比べる。選ばれたら1つにする） */
-  humble(S, x, w, h, t) { (HUMBLE_BG[humbleVariant()] || HUMBLE_BG[1])(S, x, w, h, t); },
+  /* 強欲で謙虚な壺：赤と黒の炎（強欲）と、青と白の渦（謙虚）が、融合のように中心へ向かってゆっくり回る（先輩 12-03） */
+  humble(S, x, w, h, t) {
+    const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) * .6;
+    matFill(x, w, h, ['#0c0710', '#140a16', '#07060c']);
+    x.save(); x.translate(cx, cy); x.lineCap = 'round';
+    const rot = t / 2600;
+    // 6本の腕を交互に：偶数は強欲の赤と黒の炎、奇数は謙虚の青と白の渦
+    for (let k = 0; k < 6; k++) {
+      const greed = k % 2 === 0, a0 = k / 6 * TAU + rot;
+      const arm = (col, lw, off, flick) => {
+        x.strokeStyle = col; x.lineWidth = lw; x.beginPath();
+        for (let q = 0; q <= 1.001; q += .04) { const r = 10 + q * R, a = a0 + off + q * 3.2 + (flick ? Math.sin(t / 140 + q * 16 + k) * .09 * q : 0); const px = Math.cos(a) * r, py = Math.sin(a) * r * .72; q ? x.lineTo(px, py) : x.moveTo(px, py); }
+        x.stroke();
+      };
+      if (greed) { arm('rgba(0,0,0,.75)', 26, .3, true); arm('rgba(150,14,14,.55)', 22, 0, true); arm('rgba(255,60,30,.6)', 9, -.06, true); arm('rgba(255,170,90,.5)', 2.5, -.1, true); }
+      else { arm('rgba(24,60,160,.55)', 22, 0); arm('rgba(70,160,255,.6)', 9, -.06); arm('rgba(230,245,255,.75)', 2.5, -.12); }
+    }
+    // 中心へ吸い込まれる火の粉と光の粒
+    x.globalCompositeOperation = 'lighter';
+    S.mat.seed.slice(0, 80).forEach(([a, b, s], i) => {
+      const f = ((t / 3200) * (.6 + s * .8) + b) % 1, r = (1 - f) * R, ang = a * TAU + f * 3.5 + rot, al = Math.sin(f * Math.PI) * .85;
+      x.fillStyle = i % 2 ? `rgba(160,215,255,${al})` : `rgba(255,${90 + (s * 80 | 0)},50,${al})`;
+      x.beginPath(); x.arc(Math.cos(ang) * r, Math.sin(ang) * r * .72, 1 + s * 2.2, 0, TAU); x.fill();
+    });
+    // 中心：2つの色がまざる光
+    const rr0 = Math.min(w, h) * (.2 + .03 * Math.sin(t / 300)), g = x.createRadialGradient(0, 0, 0, 0, 0, rr0);
+    g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(.35, 'rgba(200,120,255,.4)'); g.addColorStop(1, 'rgba(120,60,200,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, rr0, 0, TAU); x.fill();
+    x.restore();
+  },
   /* 魔宮の賄賂：宮殿の紫の闇に、金貨がきらめきながら降りそそぐ */
   bribe(S, x, w, h, t) {
     matFill(x, w, h, ['#241038', '#4a1f5e', '#170826']);
@@ -1240,17 +1225,18 @@ function draw(S) {
     if (ch.lock) { ctx.fillStyle = '#ffd75a'; ctx.fillRect(-7, 10, 14, 12); ctx.strokeStyle = '#ffd75a'; ctx.beginPath(); ctx.arc(0, 10, 6, Math.PI, 0); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `500 14px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('2回目のスタンバイに手札へ', 0, 62); ctx.textAlign = 'left'; }
     ctx.restore();
   }
-  // 魔宮の賄賂：金貨の袋（口をしばった茶色の袋に、金色の「金」の印）
-  if (S.bag) {
-    const g = S.bag; ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.rot); ctx.scale(g.s * U * 1.2, g.s * U * 1.2); ctx.globalAlpha = g.a;
-    ctx.fillStyle = '#9a6a2c'; ctx.strokeStyle = '#3a2208'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-9, -20); ctx.quadraticCurveTo(-34, -2, -28, 18); ctx.quadraticCurveTo(-22, 32, 0, 32); ctx.quadraticCurveTo(22, 32, 28, 18); ctx.quadraticCurveTo(34, -2, 9, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#c9a050'; ctx.beginPath(); ctx.moveTo(-10, -20); ctx.quadraticCurveTo(-16, -34, -8, -32); ctx.lineTo(8, -32); ctx.quadraticCurveTo(16, -34, 10, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#7a1c1c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-11, -20); ctx.lineTo(11, -20); ctx.stroke();
-    ctx.fillStyle = '#ffd75a'; ctx.strokeStyle = '#7a5410'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 8, 12, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#7a5410'; ctx.font = `700 14px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('金', 0, 9);
+  // 魔宮の賄賂：金貨（ポーカーチップのように回りながら飛ぶ。ふちに白い目印）
+  (S.coins || []).forEach(c => {
+    if (c.a <= 0) return;
+    const r = 15 * U, sq = Math.max(.18, Math.abs(Math.cos(c.spin)));
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.scale(1, sq); ctx.globalAlpha = Math.max(0, c.a);
+    ctx.fillStyle = '#8a5f0e'; ctx.beginPath(); ctx.arc(0, 3 * U, r, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffd75a'; ctx.strokeStyle = '#7a5410'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#fff8dc'; ctx.lineWidth = 3.5 * U; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(0, 0, r - 2.4 * U, k / 6 * TAU, k / 6 * TAU + .38); ctx.stroke(); }
+    ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r * .6, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#7a5410'; ctx.font = `700 ${11 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('金', 0, 1);
     ctx.restore();
-  }
+  });
   if (S.scroll) {
     const k2 = Math.min(1, (t - S.scroll.t) / 600), sw = 200 * U, sh = 130 * U, y0 = B.cy - sh / 2;
     ctx.fillStyle = '#f3e6c4'; ctx.strokeStyle = '#8a6a1a'; ctx.lineWidth = 2; ctx.fillRect(B.cx - sw / 2 * k2, y0, sw * k2, sh); ctx.strokeRect(B.cx - sw / 2 * k2, y0, sw * k2, sh);
