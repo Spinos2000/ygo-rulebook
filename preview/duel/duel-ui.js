@@ -304,8 +304,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* 先輩 12-03：専用演出の後ろで流し続けたまま選ぶ時は、まわりを透かして背景を見せる（カードと文字は読みやすいまま） */
 .droot.fx-behind::after { display: none }
 .fan-layer.behind { background: rgba(6,20,14,.16); transition: background .5s }
-.fan-layer.topreveal.behind { background: rgba(11,15,20,.1) }
-.fan-layer.topreveal.behind .hb-bg { opacity: 0; transition: opacity .5s }
+.fan-layer.topreveal.behind { background: transparent }
 .fan-layer.behind .fan-head { background: rgba(0,0,0,.55); border-radius: 10px; padding: 6px 12px; text-shadow: 0 1px 3px #000 }
 .fan-layer.hand-add { background: rgba(6,20,14,.55) }
 .fan-area .card.new { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px 6px rgba(255,224,138,.65) }
@@ -816,27 +815,13 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .tg-line.opp, .tg-ring.opp { stroke: #ff6b6b } .tg-head.opp { fill: #ff6b6b }
 .tg-line.me, .tg-ring.me { stroke: var(--accent) } .tg-head.me { fill: var(--accent) }
 .tg-ring { fill: none; stroke-width: 3; stroke-dasharray: 6 4; animation: aimDash .6s linear infinite }
-.fan-layer.topreveal { background: #0b0f14; justify-content: center; overflow: hidden }
-.hb-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
-.hb-bg i { position: absolute; top: -20%; bottom: -20%; width: 70%; display: block }
-.hb-flame::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(98deg, transparent 0 34px, rgba(255,110,90,.35) 34px 52px, transparent 52px 80px); filter: blur(5px); animation: hbTongue 2.2s linear infinite }
-@keyframes hbTongue { from { transform: translateY(8%) } to { transform: translateY(-8%) } }
+/* 背景は、壺の渦（sig.js の startSwirl）。選ぶ画面は透明で、その上に重なる */
+.hb-vortex { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 25; pointer-events: none; animation: hbBorn .6s ease-out }
+@keyframes hbBorn { from { opacity: 0; transform: scale(.2) rotate(-60deg) } to { opacity: 1; transform: none } }
+.fan-layer.topreveal { background: transparent; justify-content: center; overflow: hidden }
+.topreveal .fan-head { background: rgba(0,0,0,.6); border-radius: 10px; padding: 6px 12px }
 .fan-layer.topreveal > .fan-head { margin-top: auto }
 .fan-layer.topreveal > .fan-btns { margin-bottom: auto }
-.hb-flame { left: -10%; background:
-  radial-gradient(14% 34% at 22% 72%, rgba(255,150,110,.85), transparent 70%),
-  radial-gradient(11% 30% at 44% 58%, rgba(255,85,75,.8), transparent 70%),
-  radial-gradient(16% 38% at 30% 32%, rgba(235,55,75,.75), transparent 70%),
-  radial-gradient(10% 26% at 56% 24%, rgba(255,125,95,.65), transparent 70%),
-  radial-gradient(12% 30% at 12% 45%, rgba(255,70,70,.7), transparent 70%),
-  linear-gradient(90deg, #4a0810, #8e1626 50%, transparent);
-  filter: blur(9px); animation: hbFlame 1.4s ease-in-out infinite alternate;
-  -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent); mask-image: linear-gradient(90deg, #000 55%, transparent) }
-.hb-swirl { right: -10%; background: repeating-radial-gradient(circle at 60% 50%, rgba(170,225,205,.55) 0 6px, rgba(60,140,120,.35) 6px 14px, rgba(120,200,180,.15) 14px 22px);
-  animation: hbSwirl 9s linear infinite;
-  -webkit-mask-image: linear-gradient(270deg, #000 50%, transparent); mask-image: linear-gradient(270deg, #000 50%, transparent) }
-@keyframes hbFlame { 0% { transform: translateY(0) skewY(-4deg) scale(1) } 100% { transform: translateY(-6%) skewY(4deg) scale(1.08) } }
-@keyframes hbSwirl { 0% { transform: scale(1) rotate(0deg) } 50% { transform: scale(1.15) rotate(180deg) } 100% { transform: scale(1) rotate(360deg) } }
 .topreveal .fan-head, .topreveal .hb-row, .topreveal .fan-btns, .topreveal .fan-info { position: relative; z-index: 1 }
 .hb-row { display: flex; gap: clamp(10px, 3vw, 22px); justify-content: center; align-items: center; margin: 22px 0 }
 .hb-card { position: relative; width: clamp(92px, 27vw, 150px); aspect-ratio: 59 / 86; perspective: 900px; cursor: pointer; display: block }
@@ -1127,7 +1112,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">🏳 降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261203-1335</p>
+    <p class="menu-note ver">版：20261203-1407</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261203-1335-9c99a3a37d';
+import { cardImg, backImg } from './fx.js?v=20261203-1407-b6416e7bf6';
 const TAU = Math.PI * 2;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
@@ -18,6 +18,57 @@ const SIG = {
 const norm = s => String(s || '').replace(/[\s－\-]/g, '');
 /** カード名から専用演出の種類を返す（無ければ null） */
 export function sigKey(name) { return SIG[norm(name)] || null; }
+
+/* ---------- 強欲で謙虚な壺の渦（先輩 12-03）：発動した時に生まれ、そのまま3枚を選ぶ画面の背景になる（途中で切りかえない・消さない） ----------
+ * 左半分は濃い緑と黒（強欲）、右半分は薄緑と白（謙虚）。中心へゆっくり巻きこまれて混ざり合う。全画面で、専用演出（z26）と選ぶ画面（z28）の下 */
+let swirl = null;
+export function startSwirl(root) {
+  if (swirl && swirl.cv.isConnected) return;
+  stopSwirl();
+  const c = document.createElement('canvas'); c.className = 'hb-vortex';
+  (root.querySelector('.droot') || root).appendChild(c);
+  const me = swirl = { cv: c, t0: null };
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const seed = Array.from({ length: 120 }, () => [Math.random(), Math.random(), Math.random()]);
+  const step = now => {
+    if (swirl !== me || !c.isConnected) return;
+    if (me.t0 === null) me.t0 = now;
+    const w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight, dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawSwirl(x, w, h, still ? 4000 : now - me.t0, seed);
+    if (!still) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+export function stopSwirl() { if (swirl) { swirl.cv.remove(); swirl = null; } }
+/** 左の色→右の色の、画面に固定した横の色の移り変わり */
+function sideGrad(x, w, left, mid, right) { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, left); g.addColorStop(.3, left); g.addColorStop(.5, mid); g.addColorStop(.7, right); g.addColorStop(1, right); return g; }
+function drawSwirl(x, w, h, t, seed) {
+  const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) * .56, rot = t / 2600;
+  x.fillStyle = sideGrad(x, w, '#06200f', '#3f7d52', '#c4ecc9'); x.fillRect(0, 0, w, h);
+  x.lineCap = 'round';
+  // 渦の腕：色は画面の左右で決まるので、回って中心を越えると相手の色へ移り変わる
+  const arm = (k, off, lw, style, al) => {
+    x.strokeStyle = style; x.globalAlpha = al; x.lineWidth = lw; x.beginPath();
+    for (let q = 0; q <= 1.001; q += .035) { const r = 8 + q * R, a = k / 5 * TAU + rot + off + q * 3.4 + Math.sin(t / 420 + q * 9 + k) * .06 * q; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; q ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke();
+  };
+  const deep = sideGrad(x, w, '#000000', '#0f3a20', '#8fd6a0'), main = sideGrad(x, w, '#0f5c2c', '#5fb878', '#ffffff'), line = sideGrad(x, w, '#2f9a55', '#d6ffe0', '#ffffff');
+  const big = Math.max(18, Math.min(w, h) * .09);
+  for (let k = 0; k < 5; k++) { arm(k, .45, big, deep, .8); arm(k, 0, big * .6, main, .75); arm(k, -.1, 3, line, .65); }
+  x.globalAlpha = 1;
+  // 中心へ吸いこまれる粒
+  const dot = [sideGrad(x, w, '#4fcf7a', '#c8ffd6', '#ffffff'), sideGrad(x, w, '#000000', '#1f6b3a', '#7fd697')];
+  seed.forEach(([a, b, s], i) => {
+    const f = ((t / 3600) * (.6 + s * .8) + b) % 1, r = (1 - f) * R, ang = a * TAU + f * 3.6 + rot;
+    x.globalAlpha = Math.sin(f * Math.PI) * .9; x.fillStyle = dot[i % 2]; x.beginPath(); x.arc(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, 1 + s * 2.4, 0, TAU); x.fill();
+  });
+  x.globalAlpha = 1;
+  // 中心：2つの色が混ざる光
+  const rc = Math.min(w, h) * (.24 + .02 * Math.sin(t / 340)), g = x.createRadialGradient(cx, cy, 0, cx, cy, rc);
+  g.addColorStop(0, 'rgba(214,255,222,.8)'); g.addColorStop(.4, 'rgba(95,184,120,.4)'); g.addColorStop(1, 'rgba(95,184,120,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rc, 0, TAU); x.fill();
+}
 
 /* ---------- 下ごしらえ ---------- */
 function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
@@ -573,14 +624,12 @@ const FX = {
     S.end = 2300 + n * 250;
   },
 
-  /* 強欲で謙虚な壺：背景の炎と渦の中へ、山札から3枚が出てきて並ぶ（壺の絵は出さない）。途中で選ぶ画面が透けて重なる */
+  /* 強欲で謙虚な壺：背景は全画面の渦（startSwirl。選び終わるまで残る）。自分が発動した時の3枚は選ぶ画面が出す。相手が発動した時だけ、ここで3枚を出す */
   humble(S) {
     const B = S.B, U = S.U, dk = S.I.deck || { x: B.right, y: B.cy };
-    at(S, 300, () => { S.dark = .45; });
-    for (let i = 0; i < 3; i++) at(S, 450 + i * 160, () => {
+    if (!S.I.me) for (let i = 0; i < 3; i++) at(S, 450 + i * 160, () => {
       const c = newCard(S, backImg(), dk.x, dk.y, { s: .6, a: .95 });
       move(S, c, { x: B.cx + (i - 1) * 74 * U, y: B.cy + (i === 1 ? -14 : 0) * U }, 650, { arc: 70 * U, s: 1.05, a: 1, rot: (i - 1) * .08 });
-      burst(S, dk.x, dk.y, 12, i === 1 ? ['#ffffff', '#ffd75a'] : i ? ['#8fd0ff', '#ffffff'] : ['#ff5a3a', '#ffb070'], 4, 28, 2.2);
     });
     S.end = 2800;
   },
@@ -886,35 +935,6 @@ Object.assign(MAT, {
   greed(S, x, w, h, t) {
     matFill(x, w, h, ['#0e3b22', '#1f6b3c', '#0b2c1a']);
     S.mat.seed.slice(0, 50).forEach(([a, b, s]) => { const tw = Math.abs(Math.sin(t / 300 + s * 12)); x.fillStyle = `rgba(255,220,110,${.6 * tw})`; x.beginPath(); x.arc(a * w, (b * h - t * .02 * s + h) % h, 1 + 2 * tw, 0, TAU); x.fill(); });
-  },
-  /* 強欲で謙虚な壺：赤と黒の炎（強欲）と、青と白の渦（謙虚）が、融合のように中心へ向かってゆっくり回る（先輩 12-03） */
-  humble(S, x, w, h, t) {
-    const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) * .6;
-    matFill(x, w, h, ['#0c0710', '#140a16', '#07060c']);
-    x.save(); x.translate(cx, cy); x.lineCap = 'round';
-    const rot = t / 2600;
-    // 6本の腕を交互に：偶数は強欲の赤と黒の炎、奇数は謙虚の青と白の渦
-    for (let k = 0; k < 6; k++) {
-      const greed = k % 2 === 0, a0 = k / 6 * TAU + rot;
-      const arm = (col, lw, off, flick) => {
-        x.strokeStyle = col; x.lineWidth = lw; x.beginPath();
-        for (let q = 0; q <= 1.001; q += .04) { const r = 10 + q * R, a = a0 + off + q * 3.2 + (flick ? Math.sin(t / 140 + q * 16 + k) * .09 * q : 0); const px = Math.cos(a) * r, py = Math.sin(a) * r * .72; q ? x.lineTo(px, py) : x.moveTo(px, py); }
-        x.stroke();
-      };
-      if (greed) { arm('rgba(0,0,0,.75)', 26, .3, true); arm('rgba(150,14,14,.55)', 22, 0, true); arm('rgba(255,60,30,.6)', 9, -.06, true); arm('rgba(255,170,90,.5)', 2.5, -.1, true); }
-      else { arm('rgba(24,60,160,.55)', 22, 0); arm('rgba(70,160,255,.6)', 9, -.06); arm('rgba(230,245,255,.75)', 2.5, -.12); }
-    }
-    // 中心へ吸い込まれる火の粉と光の粒
-    x.globalCompositeOperation = 'lighter';
-    S.mat.seed.slice(0, 80).forEach(([a, b, s], i) => {
-      const f = ((t / 3200) * (.6 + s * .8) + b) % 1, r = (1 - f) * R, ang = a * TAU + f * 3.5 + rot, al = Math.sin(f * Math.PI) * .85;
-      x.fillStyle = i % 2 ? `rgba(160,215,255,${al})` : `rgba(255,${90 + (s * 80 | 0)},50,${al})`;
-      x.beginPath(); x.arc(Math.cos(ang) * r, Math.sin(ang) * r * .72, 1 + s * 2.2, 0, TAU); x.fill();
-    });
-    // 中心：2つの色がまざる光
-    const rr0 = Math.min(w, h) * (.2 + .03 * Math.sin(t / 300)), g = x.createRadialGradient(0, 0, 0, 0, 0, rr0);
-    g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(.35, 'rgba(200,120,255,.4)'); g.addColorStop(1, 'rgba(120,60,200,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, rr0, 0, TAU); x.fill();
-    x.restore();
   },
   /* 魔宮の賄賂：宮殿の紫の闇に、金貨がきらめきながら降りそそぐ */
   bribe(S, x, w, h, t) {
