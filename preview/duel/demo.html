@@ -274,6 +274,12 @@ async function driveScene(sc) {
     else if (S.pending) { const c = answerCandidates(S, S.pending.request, 4); a = c.length ? { type: 'answer', value: c[0] } : null; }
     else if (S.window && S.window.respondDue && !S.chain.length) a = { type: 'offer' }; // 召喚の後：相手に応答の機会を渡す（本物の卓は約0.5秒後に自動で渡す）
     else a = L.find(x => x.type === 'offer') || L.find(x => x.type === 'pass');
+    // 先輩 12/03：下の席（自分）がチェーンして発動する場面（賄賂など）は、自動で押さず、自分で「発動する／しない」を選ぶ
+    if (a && a.type === 'activate' && S.chain.length && S.cards[a.card].controller === 0) {
+      waitingUser = true;
+      while (run === sceneRun && D.state === S) await new Promise(r => setTimeout(r, 200));
+      waitingUser = false; guard--; continue;
+    }
     if (!a) return;
     try { D.act(a); } catch (err) { console.warn('場面の手順を進められませんでした', a, err); return; }
     await new Promise(r => setTimeout(r, 350));
