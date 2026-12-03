@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261203-1430-43319a47ee';
+import { partnerLine } from './lines.js?v=20261203-2239-caf798595b';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -70,6 +70,8 @@ function spr(c) {
   g.addColorStop(0, '#fff'); g.addColorStop(.18, c); g.addColorStop(.5, hexA(c, .35)); g.addColorStop(1, hexA(c, 0));
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (SPR[c] = o);
 }
+/** 2つの色を混ぜる（t は前の色の割合） */
+function mixHex(a, b, t) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = s => Math.round((p >> s & 255) * t + (q >> s & 255) * (1 - t)); return '#' + ((1 << 24) + (m(16) << 16) + (m(8) << 8) + m(0)).toString(16).slice(1); }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 const FRAME = { normal: '#f1d98a', effect: '#e9a36f', ritual: '#9cb8ec', fusion: '#b9a3e0', spell: '#5dbfa1', trap: '#d98bb2' };
 export const ATTR = { 闇: '#534ab7', 光: '#b8902a', 地: '#8a6a3a', 水: '#2f6fb0', 炎: '#c4473a', 風: '#2e8b57', 神: '#a9841f' };
@@ -155,10 +157,15 @@ export function cardImg(d, atk, def, full = false) {
   }
   // 中央：正方形のイラスト枠（種族の一文字、魔法・罠は記号）
   const aW = CW * (full ? .78 : .76), aX = (CW - aW) / 2, aY = full ? CH * .205 : CH * .2;
-  const ag = x.createLinearGradient(aX, aY, aX + aW * .6, aY + aW); ag.addColorStop(0, '#3a3f52'); ag.addColorStop(1, '#1c2030');
-  x.fillStyle = ag; x.fillRect(aX, aY, aW, aW);
+  // 先輩 12-03：手札から場へ動く時の絵と、場に置いた後の絵をそろえる（場のカードの .art と同じ：色の光と、白く光る一文字・記号）
+  const atc = mon ? (ATTR[d.attribute] || '#6a6e7e') : kind === 'spell' ? '#14d6a8' : '#ff4fae';
+  x.save(); x.beginPath(); x.rect(aX, aY, aW, aW); x.clip();
+  x.translate(aX + aW / 2, aY + aW * .38); x.scale(1, .857);
+  const ag = x.createRadialGradient(0, 0, 0, 0, 0, aW * .7); ag.addColorStop(0, atc); ag.addColorStop(.45, mixHex(atc, '#000000', .85)); ag.addColorStop(1, '#06070c'); x.fillStyle = ag; x.fillRect(-aW, -aW, aW * 2, aW * 2.4);
+  x.restore();
   const ch = mon ? (RACE_CHAR[d.race] || (d.race || '？').charAt(0)) : ((kind === 'spell' ? SPELL_MARK : TRAP_MARK)[d.subtype] || (kind === 'spell' ? '✦' : '◆'));
-  x.fillStyle = 'rgba(255,255,255,.22)'; x.font = `400 ${aW * .55}px ${CARD_DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, CW / 2, aY + aW / 2 + 1);
+  x.save(); x.shadowColor = atc; x.shadowBlur = 9; x.fillStyle = mixHex(atc, '#ffffff', .3); x.font = `800 ${aW * .6}px 'Shippori Mincho B1',${CARD_DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, CW / 2, aY + aW / 2 + 1); x.restore();
+  const gl = x.createLinearGradient(aX, aY, aX + aW, aY + aW * .7); gl.addColorStop(.35, 'rgba(255,255,255,0)'); gl.addColorStop(.47, 'rgba(255,255,255,.22)'); gl.addColorStop(.58, 'rgba(255,255,255,0)'); x.fillStyle = gl; x.fillRect(aX, aY, aW, aW);
   // ウルトラ・シークレット：イラストに鈍く光るホロ
   if (rar === 'ur' || rar === 'sec') {
     x.save(); x.beginPath(); x.rect(aX, aY, aW, aW); x.clip(); x.globalCompositeOperation = 'overlay';

@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261203-1430-43319a47ee';
-import { fullThink } from './ai/levels.js?v=20261203-1430-43319a47ee';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261203-1430-43319a47ee';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261203-1430-43319a47ee';
-import { playBattle, playSummon, rarityOf } from './fx.js?v=20261203-1430-43319a47ee';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding } from './sig.js?v=20261203-1430-43319a47ee';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261203-1430-43319a47ee';
-import { firstEntrance } from './aces.js?v=20261203-1430-43319a47ee';
-import { RULINGS } from './data/rulings.js?v=20261203-1430-43319a47ee';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261203-1430-43319a47ee';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261203-1430-43319a47ee';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261203-1430-43319a47ee';
-import { joinSiteRoom } from './net/site-room.js?v=20261203-1430-43319a47ee';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261203-2239-caf798595b';
+import { fullThink } from './ai/levels.js?v=20261203-2239-caf798595b';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261203-2239-caf798595b';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261203-2239-caf798595b';
+import { playBattle, playSummon, rarityOf } from './fx.js?v=20261203-2239-caf798595b';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding } from './sig.js?v=20261203-2239-caf798595b';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261203-2239-caf798595b';
+import { firstEntrance } from './aces.js?v=20261203-2239-caf798595b';
+import { RULINGS } from './data/rulings.js?v=20261203-2239-caf798595b';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261203-2239-caf798595b';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261203-2239-caf798595b';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261203-2239-caf798595b';
+import { joinSiteRoom } from './net/site-room.js?v=20261203-2239-caf798595b';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261203-1430-43319a47ee';
-import { CARD_POOL } from './data/cardpool.js?v=20261203-1430-43319a47ee';
-import { DECKS } from './data/decks.js?v=20261203-1430-43319a47ee';
-import { SCRIPTS } from './cards/index.js?v=20261203-1430-43319a47ee';
+} from './engine/game.js?v=20261203-2239-caf798595b';
+import { CARD_POOL } from './data/cardpool.js?v=20261203-2239-caf798595b';
+import { DECKS } from './data/decks.js?v=20261203-2239-caf798595b';
+import { SCRIPTS } from './cards/index.js?v=20261203-2239-caf798595b';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -546,7 +546,7 @@ function sigInfo(prev, next, x, fresh) {
     sig: true, seq: x.seq, skip,
     hide: [self, ...dest, att].filter(Boolean).map(c => c.el),
     info: { key, name: d.name, kind: d.kind, subtype: d.subtype, me, speed: fxMode() === 'short' ? 2 : 1, board, mat: matCanvas(),
-      self, dest, att, target, opp, mons, traps, drawn: drawn.length, land,
+      d, self, dest, att, target, opp, mons, traps, drawn: drawn.length, land,
       deck: center(pileEl(p, 'deck')), gy: center(pileEl(tgtOwner, 'gy')), hand: center(q(p === mySeat ? '#hand0' : '#hand1')),
       oppDeck: center(pileEl(1 - p, 'deck')), oppHand: center(q(p === mySeat ? '#hand1' : '#hand0')) },
   };
@@ -593,7 +593,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261203-1430-43319a47ee', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261203-2239-caf798595b', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1592,7 +1592,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261203-1430-43319a47ee';
+const DUEL_BUILD = '20261203-2239-caf798595b';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -2681,6 +2681,17 @@ function ghost(m, rect) {
   flyLayer().appendChild(el);
   return el;
 }
+/** 行き先が盤面のマスの時の、置いた後と同じ見た目の写し（大きさは行き先、位置は出発点の真ん中） */
+function placedGhost(destEl, toR, start) {
+  const z = destEl && destEl.closest && destEl.closest('#board .zone'); if (!z) return null;
+  const wrap = document.createElement('div'); wrap.className = `${z.className} fly-zone`;
+  const c = destEl.cloneNode(true);
+  c.classList.remove('sel', 'can', 'picked'); c.style.visibility = ''; c.removeAttribute('data-uid'); c.removeAttribute('aria-label'); c.setAttribute('aria-hidden', 'true');
+  wrap.appendChild(c);
+  Object.assign(wrap.style, { position: 'fixed', left: (start.left + start.width / 2 - toR.width / 2) + 'px', top: (start.top + start.width * 86 / 59 / 2 - toR.height / 2) + 'px', width: toR.width + 'px', height: toR.height + 'px', margin: 0, zIndex: 2 });
+  flyLayer().appendChild(wrap);
+  return wrap;
+}
 /** カード1枚を、前の場所から今の場所へ飛ばす */
 async function flyOne(m, P, i) {
   // これから召喚の演出をするカードは、ここでは飛ばさない（演出が始まるまで見えないままにする）
@@ -2697,7 +2708,8 @@ async function flyOne(m, P, i) {
   // 盤面のカードと同じ大きさの写しを作る（山札などのマスから出る時は、カードの大きさにそろえる）
   const w = destEl ? toR.width : Math.min(fromR.width, toR.width) * .72;
   const start = { left: fromR.left + (fromR.width - w) / 2, top: fromR.top + (fromR.height - w * 86 / 59) / 2, width: w };
-  const g = ghost(m, start);
+  // 先輩 12-03：場へ動くカードは、置いた後のカードと同じ絵にする（行き先のカードの写しを動かす）
+  const g = placedGhost(destEl, toR, start) || ghost(m, start);
   if (destEl) destEl.style.visibility = 'hidden';
   await wait(i * 45);
   // 無効：赤い×印

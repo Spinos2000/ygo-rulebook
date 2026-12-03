@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261203-1430-43319a47ee';
+import { cardImg, backImg } from './fx.js?v=20261203-2239-caf798595b';
 const TAU = Math.PI * 2;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
@@ -22,6 +22,7 @@ export function sigKey(name) { return SIG[norm(name)] || null; }
 /* ---------- 強欲で謙虚な壺の渦（先輩 12-03）：発動した時に生まれ、そのまま3枚を選ぶ画面の背景になる（途中で切りかえない・消さない） ----------
  * 左半分は濃い緑と黒（強欲）、右半分は薄い青と白（謙虚）。中心へゆっくり巻きこまれて混ざり合う。全画面で、専用演出（z26）と選ぶ画面（z28）の下 */
 let swirl = null;
+const SWIRL_BORN = 800;
 export function startSwirl(root) {
   if (swirl && swirl.cv.isConnected) return;
   stopSwirl();
@@ -68,6 +69,64 @@ function drawSwirl(x, w, h, t, seed) {
   // 中心：2つの色が混ざる光
   const rc = Math.min(w, h) * (.24 + .02 * Math.sin(t / 340)), g = x.createRadialGradient(cx, cy, 0, cx, cy, rc);
   g.addColorStop(0, 'rgba(222,248,255,.8)'); g.addColorStop(.4, 'rgba(100,185,180,.4)'); g.addColorStop(1, 'rgba(100,185,180,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rc, 0, TAU); x.fill();
+  // 先輩 12-03：四角く始まらないように、真ん中から丸く広がって出てくる（ふちはぼかす）
+  if (t < SWIRL_BORN) {
+    const k = Math.max(0, t) / SWIRL_BORN, r = 4 + (1 - Math.pow(1 - k, 2)) * Math.hypot(w, h) * .85, m = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    m.addColorStop(0, '#000'); m.addColorStop(.6, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
+    x.save(); x.globalCompositeOperation = 'destination-in'; x.fillStyle = m; x.fillRect(0, 0, w, h); x.restore();
+  }
+}
+
+/* ---------- 封印の黄金櫃の絵（先輩 12-03：真上から見た形。蓋は横へ滑って開き、中は真っ黒。蓋にエジプトの目と模様） ----------
+ * 土台と蓋を別々の絵にして、場の上の演出（canvas）と、選んだ後の演出（DOM）の両方で同じ絵を使う */
+const CHEST_W = 150, CHEST_H = 108, CHEST_SLIDE = 112;
+const CHEST_GOLD = id => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".3" stop-color="#dcab34"/><stop offset=".55" stop-color="#a4761a"/><stop offset=".75" stop-color="#e9c052"/><stop offset="1" stop-color="#6e4a08"/></linearGradient></defs>`;
+const times = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const CHEST_BASE = CHEST_GOLD('chG1')
+  + '<rect x="2" y="2" width="146" height="104" rx="9" fill="url(#chG1)" stroke="#3a2604" stroke-width="2.5"/><rect x="7" y="7" width="136" height="94" rx="6" fill="none" stroke="#fff2b0" stroke-width="1"/>'
+  + times(15, i => `<rect x="${14 + i * 8.4}" y="9" width="4" height="4" fill="${i % 2 ? '#1c4fa8' : '#a82a20'}"/><rect x="${14 + i * 8.4}" y="95" width="4" height="4" fill="${i % 2 ? '#a82a20' : '#1c4fa8'}"/>`)
+  + [[10, 11], [140, 11], [10, 97], [140, 97]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="url(#chG1)" stroke="#3a2604"/><circle cx="${x}" cy="${y}" r="1.6" fill="#3a2604"/>`).join('')
+  + '<rect x="15" y="16" width="120" height="76" rx="3" fill="#5a3c06" stroke="#fff2b0" stroke-width="1"/><rect x="19" y="20" width="112" height="68" rx="2" fill="#000"/>';
+const CHEST_LID = CHEST_GOLD('chG2')
+  + '<rect x="12" y="13" width="126" height="82" rx="5" fill="url(#chG2)" stroke="#3a2604" stroke-width="2.2"/><rect x="17" y="18" width="116" height="72" rx="3" fill="none" stroke="#5a3c06" stroke-width="2.5"/><rect x="19.5" y="20.5" width="111" height="67" rx="2" fill="none" stroke="#fff2b0" stroke-width=".8"/>'
+  + `<path d="M22 28 ${times(26, i => `L${22 + i * 4.1 + 2} ${i % 2 ? 28 : 23} `)}" fill="none" stroke="#5a3c06" stroke-width="1.3"/><path d="M22 80 ${times(26, i => `L${22 + i * 4.1 + 2} ${i % 2 ? 80 : 85} `)}" fill="none" stroke="#5a3c06" stroke-width="1.3"/>`
+  + times(5, i => `<rect x="23" y="${33 + i * 9}" width="7" height="6" fill="${i % 2 ? '#a82a20' : '#1c4fa8'}" stroke="#3a2604" stroke-width=".8"/><rect x="120" y="${33 + i * 9}" width="7" height="6" fill="${i % 2 ? '#a82a20' : '#1c4fa8'}" stroke="#3a2604" stroke-width=".8"/>`)
+  + '<circle cx="75" cy="54" r="24" fill="none" stroke="#5a3c06" stroke-width="1.5"/>' + times(16, i => `<path d="M75 27 L75 22" transform="rotate(${i * 22.5} 75 54)" stroke="#5a3c06" stroke-width="1.2"/>`)
+  // エジプトの目（ホルスの目）：眉・目の形・瞳・下に伸びる線と渦
+  + '<g fill="none" stroke="#2a1a02" stroke-linecap="round"><path d="M52 44 Q72 31 99 43" stroke-width="3.6"/><path d="M54 53 Q73 39 94 52 Q74 63 54 53 Z" fill="#fff3c0" stroke-width="2.6"/><path d="M94 52 L103 51" stroke-width="2.6"/><path d="M72 60 L69 75" stroke-width="3.4"/><path d="M80 59 Q86 74 97 70 Q102 66 97 63 Q93 62 93 66" stroke-width="2.4"/></g><circle cx="74" cy="51" r="6.5" fill="#1c4fa8" stroke="#2a1a02" stroke-width="1.5"/><circle cx="74" cy="51" r="2.8" fill="#000"/><circle cx="72" cy="49" r="1.4" fill="#fff"/>';
+const svgBox = inner => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CHEST_W} ${CHEST_H}" width="${CHEST_W * 3}" height="${CHEST_H * 3}">${inner}</svg>`;
+let chestImgs = null;
+function chestArt() {
+  if (!chestImgs) chestImgs = [CHEST_BASE, CHEST_LID].map(s => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgBox(s)); return im; });
+  return chestImgs;
+}
+
+/* ---------- 魔宮の賄賂の霧（先輩 12-03：怪しい空気。お互いの手札とフィールドに薄い霧がかかる） ---------- */
+function bribeFog(root) {
+  const rects = ['#board', '#hand0', '#hand1'].map(q => root.querySelector(q)).filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  const c = document.createElement('canvas'); c.className = 'bribe-fog'; c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:25;pointer-events:none';
+  (root.querySelector('.droot') || root).appendChild(c);
+  const seed = Array.from({ length: 16 * rects.length }, () => [Math.random(), Math.random(), Math.random()]);
+  return {
+    draw(t, al) {
+      const w = c.clientWidth || window.innerWidth, h = c.clientHeight || window.innerHeight;
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const x = c.getContext('2d'); x.clearRect(0, 0, w, h);
+      if (al <= 0) return;
+      rects.forEach((r, n) => {
+        x.save(); x.beginPath(); x.rect(r.left - 4, r.top - 4, r.width + 8, r.height + 8); x.clip();
+        x.globalAlpha = al; x.fillStyle = 'rgba(60,40,80,.18)'; x.fillRect(r.left - 4, r.top - 4, r.width + 8, r.height + 8);
+        for (let i = 0; i < 16; i++) {
+          const [a, b, s] = seed[n * 16 + i], R = Math.max(30, Math.min(r.width, 420) * (.16 + s * .2));
+          const px = r.left - R + ((a * (r.width + R * 2) + t * (.008 + s * .018) * (i % 2 ? 1 : -1)) % (r.width + R * 2) + (r.width + R * 2)) % (r.width + R * 2), py = r.top + b * r.height + Math.sin(t / 900 + i) * 8;
+          const g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, i % 3 ? 'rgba(206,196,226,.2)' : 'rgba(150,190,160,.18)'); g.addColorStop(1, 'rgba(190,180,215,0)');
+          x.fillStyle = g; x.beginPath(); x.arc(px, py, R, 0, TAU); x.fill();
+        }
+        x.restore();
+      });
+    },
+    remove() { c.remove(); },
+  };
 }
 
 /* ---------- 下ごしらえ ---------- */
@@ -189,44 +248,58 @@ export async function playPickLanding(root, info) {
   const sp = info.speed || 1, ms = v => v / sp, nap = v => new Promise(r => setTimeout(r, ms(v)));
   const run = (el, frames, dur, opt = {}) => el.animate(frames, { duration: ms(dur), fill: 'forwards', ...opt }).finished;
   const box = (html, x, y, w, h, z = 1) => { const el = document.createElement('div'); el.style.cssText = `position:absolute;left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px;z-index:${z}`; el.innerHTML = html; layer.appendChild(el); return el; };
-  const card = (x, y, z) => { const el = box('', x, y, cw, ch, z), img = cardImg(info.d), c = document.createElement('canvas'); c.width = img.width || cw * 2; c.height = img.height || ch * 2; c.style.cssText = 'width:100%;height:100%;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))'; try { c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); } catch (e) { /* 絵がまだ読めない時は空のまま */ } el.appendChild(c); return el; };
+  const card = (x, y, z, w = cw, h = ch) => { const el = box('', x, y, w, h, z), img = cardImg(info.d), c = document.createElement('canvas'); c.width = img.width || w * 2; c.height = img.height || h * 2; c.style.cssText = 'width:100%;height:100%;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))'; try { c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); } catch (e) { /* 絵がまだ読めない時は空のまま */ } el.appendChild(c); return el; };
   const hand = info.hand || { x: cx, y: b.top + b.height };
   try {
     if (info.key === 'reinforce') {
       const tilt = 13;
-      const c = card(cx, cy, 2);
+      // 先輩 12-03：カードは小さく（手札の見た目くらい）
+      const w = cw * .68, h = w * 86 / 59;
+      const c = card(cx, cy, 2, w, h);
       // 雑に落ちる：高い所から回りながら落ちて、少し跳ねて、傾いたまま止まる
-      await run(c, [{ transform: `translate(${-cw * .3}px,${-b.height * .75}px) rotate(-38deg) scale(1.5)`, opacity: .2 }, { transform: `rotate(${tilt + 8}deg) scale(1)`, opacity: 1, offset: .74 }, { transform: `translateY(-12px) rotate(${tilt - 3}deg)`, offset: .87 }, { transform: `rotate(${tilt}deg)`, opacity: 1 }], 620, { easing: 'cubic-bezier(.45,.05,.8,.6)' });
-      await nap(180);
-      // 西洋の剣が斜めに突き刺さる（剣先はカードの中ほど。刺さった先は見えない）
-      const sw = cw * .62, sh = ch * 1.45;
-      const sword = box(`<svg viewBox="0 0 60 180" width="100%" height="100%" style="filter:drop-shadow(0 6px 8px rgba(0,0,0,.6))"><circle cx="30" cy="10" r="9" fill="#d9a93a" stroke="#5a3c0a" stroke-width="2"/><rect x="25" y="17" width="10" height="30" rx="3" fill="#6a2f1c" stroke="#2c1208" stroke-width="2"/><path d="M4 46 Q30 40 56 46 L56 56 Q30 52 4 56 Z" fill="#e2b445" stroke="#5a3c0a" stroke-width="2"/><path d="M21 55 L39 55 L37 152 L30 178 L23 152 Z" fill="#dfe6ee" stroke="#4a5568" stroke-width="2"/><path d="M30 58 L30 160" stroke="#8fa0b4" stroke-width="3"/></svg>`, cx + sh * .2, cy - sh * .42, sw, sh, 3);
-      const stuck = 'rotate(34deg)';
-      sword.style.clipPath = 'inset(-20% -40% 14% -40%)';
-      await run(sword, [{ transform: `translate(${b.width * .32}px,${-b.height * .6}px) ${stuck}`, opacity: .6 }, { transform: stuck, opacity: 1 }], 260, { easing: 'cubic-bezier(.6,0,1,.6)' });
-      const ring = box('', cx, cy, cw, cw, 4); ring.style.cssText += ';border:4px solid #fff2b0;border-radius:50%';
-      run(ring, [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], 420);
-      run(layer, [{ transform: 'none' }, { transform: 'translate(-8px,6px)' }, { transform: 'translate(6px,-4px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'none' }], 260, { fill: 'none' });
-      run(c, [{ transform: `rotate(${tilt}deg)` }, { transform: `rotate(${tilt - 4}deg) scale(.95)` }, { transform: `rotate(${tilt}deg)` }], 240);
-      await nap(850);
+      await run(c, [{ transform: `translate(${-w * .5}px,${-b.height * .75}px) rotate(-38deg) scale(1.6)`, opacity: .2 }, { transform: `rotate(${tilt + 8}deg) scale(1)`, opacity: 1, offset: .74 }, { transform: `translateY(-10px) rotate(${tilt - 3}deg)`, offset: .87 }, { transform: `rotate(${tilt}deg)`, opacity: 1 }], 620, { easing: 'cubic-bezier(.45,.05,.8,.6)' });
+      await nap(220);
+      // 西洋の剣が、勢いよく斜めに突き刺さる。刺さる点（剣の下から16%）をカードの真ん中に合わせる
+      const sh = Math.max(h * 2.5, cw * 1.9), sw = sh / 3, deg = 34, vx = Math.sin(deg * Math.PI / 180), vy = -Math.cos(deg * Math.PI / 180), D = Math.max(b.width, b.height) * .8;
+      const sword = box(`<svg viewBox="0 0 80 240" width="100%" height="100%" style="filter:drop-shadow(0 6px 8px rgba(0,0,0,.6))"><defs><linearGradient id="plSteelL" x1="0" x2="1"><stop offset="0" stop-color="#8494a8"/><stop offset=".6" stop-color="#eef4fa"/><stop offset="1" stop-color="#ffffff"/></linearGradient><linearGradient id="plSteelR" x1="0" x2="1"><stop offset="0" stop-color="#b9c6d6"/><stop offset="1" stop-color="#5b6a7e"/></linearGradient><linearGradient id="plGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".45" stop-color="#e2b13a"/><stop offset="1" stop-color="#7a5208"/></linearGradient></defs><circle cx="40" cy="13" r="11" fill="url(#plGold)" stroke="#4a3004" stroke-width="1.5"/><circle cx="40" cy="13" r="5" fill="#c11f3a" stroke="#ffe9a0" stroke-width="1.2"/><circle cx="38" cy="11" r="1.6" fill="#fff"/><path d="M34 23 H46 L44 28 H36 Z" fill="url(#plGold)" stroke="#4a3004"/><rect x="35" y="28" width="10" height="34" fill="#4a1d10" stroke="#1e0a05" stroke-width="1.2"/><path d="M35 31 L45 37 M35 38 L45 44 M35 45 L45 51 M35 52 L45 58 M45 31 L35 37 M45 38 L35 44 M45 45 L35 51 M45 52 L35 58" stroke="#c9904a" stroke-width="1"/><path d="M40 60 C52 60 58 66 66 64 C74 62 78 56 76 51 C80 56 80 68 70 74 C62 78 52 72 40 76 C28 72 18 78 10 74 C0 68 0 56 4 51 C2 56 6 62 14 64 C22 66 28 60 40 60 Z" fill="url(#plGold)" stroke="#4a3004" stroke-width="1.5"/><path d="M12 69 Q26 71 33 66 M68 69 Q54 71 47 66" fill="none" stroke="#7a5208" stroke-width="1.2"/><path d="M40 61 L46 68 L40 76 L34 68 Z" fill="#1f5fd0" stroke="#ffe9a0" stroke-width="1.5"/><circle cx="38.5" cy="66" r="1.3" fill="#fff"/><path d="M29 75 L40 75 L40 236 L31 205 Z" fill="url(#plSteelL)"/><path d="M40 75 L51 75 L49 205 L40 236 Z" fill="url(#plSteelR)"/><path d="M29 75 L51 75 L49 205 L40 236 L31 205 Z" fill="none" stroke="#2f3a4a" stroke-width="1.5"/><path d="M37.5 82 L42.5 82 L41 188 L40 196 L39 188 Z" fill="#7b8ba0" stroke="#4a586c" stroke-width=".8"/><path d="M40 88 l2 5 -2 5 -2 -5 Z M40 104 l2 5 -2 5 -2 -5 Z M40 120 l2 5 -2 5 -2 -5 Z" fill="#e8c35a"/><path d="M32.5 80 L34 200 L40 228" fill="none" stroke="#fff" stroke-width="1" opacity=".85"/></svg>`, cx, cy - sh * .34, sw, sh, 3);
+      sword.style.transformOrigin = '50% 84%'; sword.style.clipPath = 'inset(-20% -60% 16% -60%)';
+      const stuck = `rotate(${deg}deg)`, from = k => `translate(${vx * D * k}px,${vy * D * k}px) ${stuck}`;
+      // 剣の通った後に光の筋
+      const trail = box('', cx + vx * D / 2, cy + vy * D / 2, 10, D, 2); trail.style.cssText += ';background:linear-gradient(180deg,rgba(255,255,255,0),rgba(210,235,255,.95));border-radius:5px;filter:blur(2px);opacity:0';
+      run(trail, [{ opacity: 0, transform: `rotate(${deg}deg) scaleX(.4)` }, { opacity: 1, transform: `rotate(${deg}deg) scaleX(1.6)`, offset: .35 }, { opacity: 0, transform: `rotate(${deg}deg) scaleX(.1)` }], 330);
+      await run(sword, [{ transform: from(1), opacity: .4 }, { transform: from(.82), opacity: 1, offset: .35 }, { transform: stuck, opacity: 1 }], 190, { easing: 'cubic-bezier(.7,0,1,.4)' });
+      const flash = box('', cx, cy, w * 6, w * 6, 4); flash.style.cssText += ';border-radius:50%;background:radial-gradient(circle,#fff 0 12%,rgba(255,240,170,.85) 30%,rgba(255,220,120,0) 70%)';
+      run(flash, [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 0 }], 300);
+      for (const [size, dur] of [[w * 1.6, 420], [w * 2.6, 620]]) { const ring = box('', cx, cy, size, size, 4); ring.style.cssText += ';border:4px solid #fff2b0;border-radius:50%'; run(ring, [{ transform: 'scale(.15)', opacity: 1 }, { transform: 'scale(1.8)', opacity: 0 }], dur, { easing: 'ease-out' }); }
+      for (let i = 0; i < 22; i++) { const a = Math.random() * Math.PI * 2, r = w * (1 + Math.random() * 2.2), p = box('', cx, cy, 3, 8 + Math.random() * 12, 4); p.style.cssText += `;background:${i % 2 ? '#fff' : '#ffd75a'};border-radius:2px`; run(p, [{ transform: `rotate(${a + Math.PI / 2}rad)`, opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) rotate(${a + Math.PI / 2}rad) scale(.3)`, opacity: 0 }], 380 + Math.random() * 240, { easing: 'ease-out' }); }
+      run(layer, [{ transform: 'none' }, { transform: 'translate(-18px,14px)' }, { transform: 'translate(14px,-10px)' }, { transform: 'translate(-9px,6px)' }, { transform: 'translate(5px,-3px)' }, { transform: 'none' }], 380, { fill: 'none' });
+      run(sword, [{ transform: stuck }, { transform: `rotate(${deg + 5}deg)` }, { transform: `rotate(${deg - 3.5}deg)` }, { transform: `rotate(${deg + 2}deg)` }, { transform: stuck }], 420);
+      run(c, [{ transform: `rotate(${tilt}deg)` }, { transform: `rotate(${tilt - 7}deg) scale(.86)` }, { transform: `rotate(${tilt}deg)` }], 260);
+      await nap(800);
+      // 刺さった剣は光の玉になって消えていく
+      const ox = cx + vx * sh * .3, oy = cy + vy * sh * .3;
+      const orb = box('', ox, oy, sh * .55, sh * .55, 5); orb.style.cssText += ';border-radius:50%;background:radial-gradient(circle,#fff 0 28%,rgba(255,245,190,.9) 46%,rgba(255,210,110,0) 72%);opacity:0';
+      run(sword, [{ transform: stuck, opacity: 1, filter: 'brightness(1)' }, { transform: stuck, opacity: 1, filter: 'brightness(3) drop-shadow(0 0 12px #fff2b0)', offset: .45 }, { transform: `${stuck} scale(.1)`, opacity: 0, filter: 'brightness(4)' }], 460, { easing: 'ease-in' });
+      await run(orb, [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1 }], 460);
+      for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2, r = sh * (.15 + Math.random() * .3), p = box('', ox, oy, 6, 6, 5); p.style.cssText += ';border-radius:50%;background:#fff6c8;box-shadow:0 0 8px 3px #ffd75a'; run(p, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r - sh * .25}px) scale(.2)`, opacity: 0 }], 600 + Math.random() * 300, { easing: 'ease-out' }); }
+      await run(orb, [{ transform: 'scale(1.1)', opacity: 1 }, { transform: `translateY(${-sh * .25}px) scale(.05)`, opacity: 0 }], 520, { easing: 'ease-in' });
       // そのあとで、手札に加わる
-      await run(sword, [{ transform: stuck, opacity: 1 }, { transform: `translate(${cw * .5}px,${-ch * .6}px) ${stuck}`, opacity: 0 }], 240);
-      await run(c, [{ transform: `rotate(${tilt}deg)`, opacity: 1 }, { transform: `translate(${hand.x - cx}px,${hand.y - cy}px) rotate(0deg) scale(.6)`, opacity: .3 }], 520, { easing: 'cubic-bezier(.5,0,.3,1)' });
+      await run(c, [{ transform: `rotate(${tilt}deg)`, opacity: 1 }, { transform: `translate(${hand.x - cx}px,${hand.y - cy}px) rotate(0deg) scale(1)`, opacity: .5 }], 520, { easing: 'cubic-bezier(.5,0,.3,1)' });
     } else {
-      const w = cw * 1.5, h = cw * 1.2;
+      const w = cw * 1.9, h = w * CHEST_H / CHEST_W, slid = `translateX(${CHEST_SLIDE}px)`;
       // 櫃の後ろ（プレイマットの真ん中）に、紫の粒が出る真っ黒な穴
-      const hole = box('', cx, cy, w * 1.9, w * 1.9, 1); hole.style.cssText += ';border-radius:50%;background:radial-gradient(circle,#000 0 46%,rgba(20,0,40,.95) 56%,rgba(140,70,230,.75) 66%,rgba(90,30,170,0) 74%);opacity:0';
-      const chest = box(`<svg viewBox="0 0 90 72" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(0 8px 8px rgba(0,0,0,.6))"><rect x="6" y="30" width="78" height="40" rx="5" fill="#8a6a1a" stroke="#ffd75a" stroke-width="3"/><rect x="38" y="40" width="14" height="14" fill="#ffd75a"/><path d="M14 36 H76 M14 62 H76" stroke="#ffd75a" stroke-width="1.5"/><g class="lid" style="transform-origin:6px 30px;transform:rotate(-68deg)"><path d="M6 30 V20 Q45 2 84 20 V30 Z" fill="#a07c20" stroke="#ffd75a" stroke-width="3"/></g></svg>`, cx, cy + h * .12, w, h, 3);
-      const lid = chest.querySelector('.lid');
+      const hole = box('', cx, cy, w * 1.5, w * 1.5, 1); hole.style.cssText += ';border-radius:50%;background:radial-gradient(circle,#000 0 46%,rgba(20,0,40,.95) 56%,rgba(140,70,230,.75) 66%,rgba(90,30,170,0) 74%);opacity:0';
+      const chest = box(`<svg viewBox="0 0 ${CHEST_W} ${CHEST_H}" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(0 8px 8px rgba(0,0,0,.6))">${CHEST_BASE}<g class="lid">${CHEST_LID}</g></svg>`, cx, cy, w, h, 3);
+      const lid = chest.querySelector('.lid'); lid.style.transform = slid;
       const c = card(cx, cy - ch * .9, 4);
       await run(c, [{ transform: 'scale(1.4)', opacity: 0 }, { transform: 'scale(1.2)', opacity: 1 }], 220);
       await nap(150);
-      // 選んだカードが小さくなりながら櫃の中へ
-      await run(c, [{ transform: 'scale(1.2)', opacity: 1 }, { transform: `translate(0,${ch * .75}px) rotate(14deg) scale(.4)`, opacity: 1, offset: .75 }, { transform: `translate(0,${ch * 1.05}px) rotate(20deg) scale(.1)`, opacity: 0 }], 650, { easing: 'ease-in' });
-      // 勢いよく口を閉じる
-      await run(lid, [{ transform: 'rotate(-68deg)' }, { transform: 'rotate(0deg)' }], 130, { easing: 'cubic-bezier(.7,0,1,.5)' });
-      run(layer, [{ transform: 'none' }, { transform: 'translate(0,9px)' }, { transform: 'translate(0,-5px)' }, { transform: 'none' }], 220, { fill: 'none' });
-      await nap(300);
+      // 選んだカードが小さくなりながら、真っ黒な中へ沈む
+      await run(c, [{ transform: 'scale(1.2)', opacity: 1 }, { transform: `translate(0,${ch * .9}px) rotate(10deg) scale(.45)`, opacity: 1, offset: .7 }, { transform: `translate(0,${ch * .9}px) rotate(16deg) scale(.15)`, opacity: 0 }], 750, { easing: 'ease-in' });
+      // 蓋が横から滑ってきて閉まる
+      await run(lid, [{ transform: slid }, { transform: 'translateX(0px)' }], 320, { easing: 'cubic-bezier(.6,0,.9,.6)' });
+      run(layer, [{ transform: 'none' }, { transform: 'translate(-8px,0)' }, { transform: 'translate(4px,0)' }, { transform: 'none' }], 220, { fill: 'none' });
+      await nap(450);
       await run(hole, [{ opacity: 0, transform: 'scale(.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1) rotate(90deg)' }], 380);
       const dots = setInterval(() => { for (let i = 0; i < 3; i++) { const a = Math.random() * Math.PI * 2, r = w * (.4 + Math.random() * .55), d = box('', cx, cy, 7, 7, 2); d.style.cssText += ';border-radius:50%;background:#c58bff;box-shadow:0 0 8px 3px #8b46e0'; d.animate([{ transform: `translate(${Math.cos(a) * r * .5}px,${Math.sin(a) * r * .5}px) scale(1)`, opacity: 1 }, { transform: `translate(${Math.cos(a) * r * 1.4}px,${Math.sin(a) * r * 1.4 - 24}px) scale(.2)`, opacity: 0 }], { duration: ms(700), fill: 'forwards' }).finished.then(() => d.remove(), () => {}); } }, ms(60));
       // 櫃が、転がりながら穴へ落ちていく
@@ -242,6 +315,7 @@ export function playSignature(root, info) {
   ensureCanvas(root); setClip(root);
   return new Promise(resolve => {
     const S = setup(info);
+    const fog = info.key === 'bribe' ? bribeFog(root) : null;
     S.boardEl = root.querySelector('#board'); // No.34：演出の途中で盤面が動いても、写しをマスについていかせる（draw で毎回ずらす）
     cv.style.display = 'block';
     const step = now => {
@@ -250,6 +324,7 @@ export function playSignature(root, info) {
       // カード名の帯が読み終われるまでは終わらない。最後の0.5秒で画面全体をだんだん消す
       const end = S.title ? Math.max(S.end, S.title.t + 160 + TITLE_HOLD + TITLE_OUT + 1000) : S.end, left = end - S.t;
       cv.style.opacity = left < 1000 ? String(Math.max(0, left / 1000)) : '';
+      if (fog) { fog.draw(S.t, Math.max(0, Math.min(1, S.t / 600, left / 800))); if (S.t > end) fog.remove(); }
       if (S.t > end) { cv.style.opacity = ''; S.done = true; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; if (S.mat) S.mat.ctx.clearRect(0, 0, S.mat.w, S.mat.h); resolve(); return; }
       requestAnimationFrame(step);
     };
@@ -268,7 +343,7 @@ function setup(I) {
   if (!S.self) {
     // 手札から直接発動した時など、フィールドに見当たらない時は手札の辺りから出す
     const h = I.hand || { x: B.cx, y: I.me ? B.bottom : B.top }, w = 60 * S.U;
-    S.self = { img: cardImg({ name: I.name, kind: I.kind, subtype: I.subtype }), x: h.x, y: h.y, w, h: w * 86 / 59, rot: 0, base: 0, s: 1, sy: 1, a: 1, flip: 1, glow: 0, gc: '#fff' };
+    S.self = { img: cardImg(I.d || { name: I.name, kind: I.kind, subtype: I.subtype }), x: h.x, y: h.y, w, h: w * 86 / 59, rot: 0, base: 0, s: 1, sy: 1, a: 1, flip: 1, glow: 0, gc: '#fff' };
   }
   S.cards.push(S.self);
   const add = c => { const o = mk(c); if (o) S.cards.push(o); return o; };
@@ -692,6 +767,8 @@ const FX = {
   /* 強欲で謙虚な壺：背景は全画面の渦（startSwirl。選び終わるまで残る）。自分が発動した時の3枚は選ぶ画面が出す。相手が発動した時だけ、ここで3枚を出す */
   humble(S) {
     const B = S.B, U = S.U, dk = S.I.deck || { x: B.right, y: B.cy };
+    // 先輩 12-03：自分が発動した時は、選ぶ画面の「ひとつ戻す」の下に壺のカードが小さく残らないように、発動を見せたら消す
+    if (S.I.me) { const self = S.self; hook(S, t => { self.a = Math.max(0, 1 - Math.max(0, t - 500) / 300); return t < 800; }); }
     if (!S.I.me) for (let i = 0; i < 3; i++) at(S, 450 + i * 160, () => {
       const c = newCard(S, backImg(), dk.x, dk.y, { s: .6, a: .95 });
       move(S, c, { x: B.cx + (i - 1) * 74 * U, y: B.cy + (i === 1 ? -14 : 0) * U }, 650, { arc: 70 * U, s: 1.05, a: 1, rot: (i - 1) * .08 });
@@ -1012,18 +1089,13 @@ Object.assign(MAT, {
   },
   /* 魔宮の賄賂：宮殿の紫の闇に、金貨がきらめきながら降りそそぐ */
   bribe(S, x, w, h, t) {
-    matFill(x, w, h, ['#241038', '#4a1f5e', '#170826']);
-    // 宮殿の柱の影（縦の濃淡）
-    for (let k = 0; k < 5; k++) { const px = (k + .5) / 5 * w, g = x.createLinearGradient(px - 22, 0, px + 22, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - 22, 0, 44, h); }
-    x.globalCompositeOperation = 'lighter';
-    // 金貨：横に細くなりながら回って降る
-    S.mat.seed.slice(0, 46).forEach(([a, b, s], i) => {
-      const py = (b * h + t * (.05 + s * .09)) % (h + 30) - 15, px = a * w + Math.sin(t / 600 + i) * 8, sx = Math.abs(Math.cos(t / (160 + s * 140) + i)), r = 4 + s * 4;
-      x.fillStyle = `rgba(255,${200 + (s * 40 | 0)},90,.75)`; x.beginPath(); x.ellipse(px, py, Math.max(.8, r * sx), r, 0, 0, TAU); x.fill();
-      if (sx > .85) { x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(px - 1, py - r, 1.6, r * 1.2); }
+    // 先輩 12-03：金貨の感じはなくし、怪しい空気に（暗い紫と沼の緑。薄い霧は手札にもかけるので bribeFog）
+    matFill(x, w, h, ['#150d22', '#241a33', '#0b1210']);
+    S.mat.seed.slice(0, 18).forEach(([a, b, s], i) => {
+      const R = 40 + s * 90, px = ((a * w + t * (.006 + s * .014) * (i % 2 ? 1 : -1)) % (w + R * 2) + w + R * 2) % (w + R * 2) - R, py = b * h + Math.sin(t / 1100 + i) * 12;
+      const g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, i % 3 ? 'rgba(150,120,190,.22)' : 'rgba(90,160,120,.2)'); g.addColorStop(1, 'rgba(120,100,160,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, R, 0, TAU); x.fill();
     });
-    // 床に広がる金のにじみ
-    const g = x.createRadialGradient(w / 2, h, 0, w / 2, h, Math.max(w, h) * .6); g.addColorStop(0, 'rgba(255,200,80,.22)'); g.addColorStop(1, 'rgba(255,200,80,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const v = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .25, w / 2, h / 2, Math.hypot(w, h) * .6); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = v; x.fillRect(0, 0, w, h);
   },
   /* 増援：山札から差す金色の朝の光 */
   reinforce(S, x, w, h, t) {
@@ -1312,11 +1384,11 @@ function draw(S) {
     ctx.restore();
   }
   if (S.chest) {
-    const ch = S.chest, o = ch.close ? Math.max(0, 1 - (t - ch.close) / 300) : Math.min(1, (t - ch.t) / 400), z = U * 1.3;
-    ctx.save(); ctx.translate(ch.x, ch.y); ctx.scale(z, z); ctx.fillStyle = '#8a6a1a'; ctx.strokeStyle = '#ffd75a'; ctx.lineWidth = 2;
-    rr(ctx, -36, 0, 72, 40, 4); ctx.fill(); ctx.stroke();
-    ctx.save(); ctx.translate(-36, 0); ctx.rotate(-1.2 * o); rr(ctx, 0, -16, 72, 16, 4); ctx.fill(); ctx.stroke(); ctx.restore();
-    if (ch.lock) { ctx.fillStyle = '#ffd75a'; ctx.fillRect(-7, 10, 14, 12); ctx.strokeStyle = '#ffd75a'; ctx.beginPath(); ctx.arc(0, 10, 6, Math.PI, 0); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `500 14px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('2回目のスタンバイに手札へ', 0, 62); ctx.textAlign = 'left'; }
+    // 真上から見た櫃。蓋が横へ滑って、真っ黒な中が現れる
+    const ch = S.chest, k = Math.min(1, (t - ch.t) / 300), o = ease(Math.max(0, Math.min(1, (t - ch.t - 350) / 600))), z = U * 1.15 * (.6 + .4 * ease(k)), [base, lid] = chestArt();
+    ctx.save(); ctx.translate(ch.x, ch.y); ctx.scale(z, z); ctx.globalAlpha = k;
+    if (base.complete && base.naturalWidth) ctx.drawImage(base, -CHEST_W / 2, -CHEST_H / 2, CHEST_W, CHEST_H);
+    if (lid.complete && lid.naturalWidth) ctx.drawImage(lid, -CHEST_W / 2 + CHEST_SLIDE * o, -CHEST_H / 2, CHEST_W, CHEST_H);
     ctx.restore();
   }
   // 魔宮の賄賂：金貨（ポーカーチップのように回りながら飛ぶ。ふちに白い目印）

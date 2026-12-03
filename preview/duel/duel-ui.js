@@ -816,8 +816,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .tg-line.me, .tg-ring.me { stroke: var(--accent) } .tg-head.me { fill: var(--accent) }
 .tg-ring { fill: none; stroke-width: 3; stroke-dasharray: 6 4; animation: aimDash .6s linear infinite }
 /* 背景は、壺の渦（sig.js の startSwirl）。選ぶ画面は透明で、その上に重なる */
-.hb-vortex { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 25; pointer-events: none; animation: hbBorn .6s ease-out }
-@keyframes hbBorn { from { opacity: 0; transform: scale(.2) rotate(-60deg) } to { opacity: 1; transform: none } }
+.hb-vortex { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 25; pointer-events: none }
 .fan-layer.topreveal { background: transparent; justify-content: center; overflow: hidden }
 .topreveal .fan-head { background: rgba(0,0,0,.6); border-radius: 10px; padding: 6px 12px }
 .fan-layer.topreveal > .fan-head { margin-top: auto }
@@ -1112,7 +1111,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">🏳 降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261203-1430</p>
+    <p class="menu-note ver">版：20261203-2239</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
