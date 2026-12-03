@@ -189,12 +189,12 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "M 
 <div id="ackThink" role="status" hidden>🤔 相手が考えています…</div>
 <div id="ackCut" role="status" aria-live="assertive" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261203-2239-caf798595b';
-import { ATTR, RACE_CHAR, SPELL_MARK, TRAP_MARK, FRAME_NAME } from './fx.js?v=20261203-2239-caf798595b';
-import { unlock } from './sound.js?v=20261203-2239-caf798595b';
-import { CARD_POOL } from './data/cardpool.js?v=20261203-2239-caf798595b';
-import { createGame, legalActions } from './engine/game.js?v=20261203-2239-caf798595b';
-import { answerCandidates } from './ai/cpu.js?v=20261203-2239-caf798595b';
+import { mountDuel } from './embed.js?v=20261203-2344-53c72ef456';
+import { ATTR, RACE_CHAR, SPELL_MARK, TRAP_MARK, FRAME_NAME } from './fx.js?v=20261203-2344-53c72ef456';
+import { unlock } from './sound.js?v=20261203-2344-53c72ef456';
+import { CARD_POOL } from './data/cardpool.js?v=20261203-2344-53c72ef456';
+import { createGame, legalActions } from './engine/game.js?v=20261203-2344-53c72ef456';
+import { answerCandidates } from './ai/cpu.js?v=20261203-2344-53c72ef456';
 
 const host = document.getElementById('duel-host');
 // 名札の帯：試作版（/preview/）の時だけ出す。版の名前は version.json（作る時に書く）から読む
@@ -216,7 +216,7 @@ let busy = false;
 /* ---------- 順番の確かめ（No.7）：場面を作って、本物の対戦と同じ流れで発動まで進める ----------
  * 発動の演出 → チェーンの効果 → 結果の移動（墓地へ）の順に見えるかを、直す前と直した後で同じボタンで比べる。
  * 「自分が発動」＝下の人（P1）、「相手が発動」＝上の人（P2。CPU側と同じ見え方） */
-const C = { reinforce: '5328', sarco: '6161', judge: '4861', warn: '9008', valley: '5533', reborn: '4842', bomber: '7094', dmagic: '5752', bm: '4041', skilled: '5649', mirror: '4887', torrent: '5114', thunder: '5544', hole: '4342', vortex: '5217', pit: '5400', witch: '4580', humble: '8993', bribe: '7349', a: '5503', b: '5504', c: '6471', d: '7193' };
+const C = { reinforce: '5328', sarco: '6161', judge: '4861', warn: '9008', valley: '5533', reborn: '4842', bomber: '7094', dmagic: '5752', bm: '4041', skilled: '5649', mirror: '4887', torrent: '5114', thunder: '5544', hole: '4342', vortex: '5217', pit: '5400', witch: '4580', humble: '8993', bribe: '7349', terra: '5537', foolish: '5236', erase: '4821', sever: '7389', prison: '7400', dimmagic: '5752', a: '5503', b: '5504', c: '6471', d: '7193' };
 const PIT_STEP = (a, S) => a.type === 'activate' && S.cards[a.card].code === C.pit;
 // 増援・封印の黄金櫃（先輩 12/03）：発動→専用演出→選ぶ画面（選ぶのは見ている人）
 const pickScene = code => p => ({ tp: p, hand: { [p]: [code] }, deck: { [p]: ['5503', '5504', '6471'] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === code] });
@@ -227,6 +227,13 @@ const SCENES = [
   ['💰 賄賂：無効にして1枚', '相手の壺の発動を無効にして、相手が1枚ドロー', p => ({ tp: 1 - p, set: { [p]: [C.bribe] }, hand: { [1 - p]: [C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.humble, (a, S) => a.type === 'activate' && S.cards[a.card].code === C.bribe] })],
   ['⚔️ 増援：演出と選ぶ画面', 'デッキから戦士を自分で選ぶ', p => pickScene(C.reinforce)(p)],
   ['⚱️ 黄金櫃：演出と選ぶ画面', 'デッキから1枚を自分で選ぶ', p => pickScene(C.sarco)(p)],
+  // 先輩 12-03：新しい6枚
+  ['⛰️ テラ・フォーミング', '大地が隆起してフィールド魔法を自分で選ぶ', p => ({ tp: p, hand: { [p]: [C.terra] }, deck: { [p]: [C.valley, '6759', '6668'] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.terra] })],
+  ['🪦 おろかな埋葬', '選んだモンスターが墓へ沈む', p => ({ tp: p, hand: { [p]: [C.foolish] }, deck: { [p]: [C.bm, C.dmagic, C.b, C.c] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.foolish] })],
+  ['🌪️ 手札抹殺', 'お互いの手札を消し飛ばして引き直す', p => ({ tp: p, hand: { [p]: [C.erase, C.bm, C.b, C.c], [1 - p]: [C.a, C.d, C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.erase] })],
+  ['🗡️ 手札断殺', '2枚ずつ両断して引く（自分の2枚は自分で選ぶ）', p => ({ tp: p, hand: { [p]: [C.sever, C.bm, C.b, C.c], [1 - p]: [C.a, C.d, C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.sever] })],
+  ['⛓️ 次元幽閉', '攻撃モンスターを異次元へ', p => ({ tp: 1 - p, set: { [p]: [C.prison] }, mons: { [1 - p]: [C.bm] }, steps: [a => a.type === 'nextPhase' && a.to === 'battle', a => a.type === 'attack', (a, S) => a.type === 'activate' && S.cards[a.card].code === C.prison] })],
+  ['🎩 ディメンション・マジック', '箱に入れて呼び出し、1体を破壊（選ぶのは自分）', p => ({ tp: p, mons: { [p]: [C.skilled], [1 - p]: [C.a] }, hand: { [p]: [C.dimmagic, C.bm] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.dimmagic] })],
   // 奈落の落とし穴の専用演出（先輩 11/25）。余分な1体は、関係ないモンスターに出ないことを見るため
   ['🕳️ 奈落：召喚', '通常召喚に。となりの1体は関係なし', p => ({ tp: 1 - p, set: { [p]: [C.pit] }, mons: { [1 - p]: [C.a] }, hand: { [1 - p]: [C.b] }, steps: [a => a.type === 'normalSummon', PIT_STEP] })],
   ['🕳️ 奈落：反転召喚', '裏側守備から表になった時', p => ({ tp: 1 - p, set: { [p]: [C.pit] }, setMons: { [1 - p]: [C.c] }, steps: [a => a.type === 'flipSummon', PIT_STEP] })],
@@ -275,7 +282,7 @@ async function driveScene(sc) {
     else if (S.window && S.window.respondDue && !S.chain.length) a = { type: 'offer' }; // 召喚の後：相手に応答の機会を渡す（本物の卓は約0.5秒後に自動で渡す）
     else a = L.find(x => x.type === 'offer') || L.find(x => x.type === 'pass');
     // 先輩 12/03：下の席（自分）がチェーンして発動する場面（賄賂など）は、自動で押さず、自分で「発動する／しない」を選ぶ
-    if (a && a.type === 'activate' && S.chain.length && S.cards[a.card].controller === 0) {
+    if (a && a.type === 'activate' && (S.chain.length || S.battle) && S.cards[a.card].controller === 0) {
       waitingUser = true;
       while (run === sceneRun && D.state === S) await new Promise(r => setTimeout(r, 200));
       waitingUser = false; guard--; continue;
