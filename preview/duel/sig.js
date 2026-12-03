@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261204-0708-bdf09f4b26';
+import { cardImg, backImg } from './fx.js?v=20261204-0722-fdec9de770';
 const TAU = Math.PI * 2;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
@@ -1050,8 +1050,28 @@ const FX = {
       for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 55 + t / 60) % 360},48%,80%,.17)`);
       c.globalAlpha = k * (.6 + .4 * b); c.fillStyle = g; c.fillRect(B.left, B.top, w, h);
       const r = c.createRadialGradient(B.cx, B.cy, 0, B.cx, B.cy, Math.max(w, h) * (.55 + .2 * b)); r.addColorStop(0, `rgba(255,252,240,${.14 + .3 * b})`); r.addColorStop(1, 'rgba(255,255,235,0)'); c.globalAlpha = k; c.fillStyle = r; c.fillRect(B.left, B.top, w, h);
+      // 天から差す柔らかな光（幅の広い光の帯が、ゆっくり揺れる）と、白金の後光
+      c.beginPath(); c.rect(B.left, B.top, w, h); c.clip(); c.globalCompositeOperation = 'lighter';
+      [[.18, .2, 0], [.38, .12, 1.7], [.52, .3, 3.1], [.68, .14, 4.4], [.84, .18, 5.6]].forEach(([px, wd, ph]) => {
+        const top = B.cx + (px - .5) * w * .45 + Math.sin(t / 1500 + ph) * 8 * U, bot = B.left + px * w + Math.sin(t / 1100 + ph) * 14 * U, half = wd * w / 2;
+        const al = k * (.7 + .3 * Math.sin(t / 700 + ph)) * (.8 + .45 * b);
+        // 同じ帯を幅を変えて重ね、ふちをぼかす
+        for (const [m, a] of [[1, .07], [.65, .08], [.32, .1]]) {
+          const g2 = c.createLinearGradient(0, B.top, 0, B.top + h); g2.addColorStop(0, `rgba(255,248,222,${a * 2.1})`); g2.addColorStop(.6, `rgba(255,244,214,${a})`); g2.addColorStop(1, 'rgba(255,244,214,0)');
+          c.globalAlpha = Math.min(1, al); c.fillStyle = g2; c.beginPath(); c.moveTo(top - half * m * .3, B.top); c.lineTo(top + half * m * .3, B.top); c.lineTo(bot + half * m, B.top + h); c.lineTo(bot - half * m, B.top + h); c.closePath(); c.fill();
+        }
+      });
+      const R = Math.min(w, h) * (.4 + .04 * b);
+      const core = c.createRadialGradient(B.cx, B.cy, 0, B.cx, B.cy, R * 1.5); core.addColorStop(0, `rgba(255,255,250,${.5 + .35 * b})`); core.addColorStop(.28, `rgba(255,240,200,${.22 + .18 * b})`); core.addColorStop(.62, 'rgba(240,232,255,.1)'); core.addColorStop(1, 'rgba(255,240,210,0)');
+      c.globalAlpha = k; c.fillStyle = core; c.fillRect(B.left, B.top, w, h);
+      // 後光の輪（にじんだ二重の輪）
+      for (const [rr1, a] of [[1, .32], [1.32, .16]]) { const ring = c.createRadialGradient(B.cx, B.cy, R * rr1 * .82, B.cx, B.cy, R * rr1 * 1.18); ring.addColorStop(0, 'rgba(255,236,190,0)'); ring.addColorStop(.5, `rgba(255,240,200,${a * (.7 + .6 * b)})`); ring.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = ring; c.fillRect(B.left, B.top, w, h); }
+      // 天の入口のまぶしさ
+      const sky = c.createRadialGradient(B.cx, B.top, 0, B.cx, B.top, w * .6); sky.addColorStop(0, `rgba(255,253,240,${.6 + .25 * b})`); sky.addColorStop(1, 'rgba(255,248,220,0)'); c.fillStyle = sky; c.fillRect(B.left, B.top, w, h);
       c.restore();
     }];
+    // 白金のきらめき（十字の小さな光が、ところどころで瞬く）
+    const glints = Array.from({ length: 22 }, () => ({ x: B.left + Math.random() * w, y: B.top + Math.random() * h, born: 1100 + Math.random() * 2800, r: (5 + Math.random() * 7) * U }));
     const orbs = Array.from({ length: 80 }, () => ({ x: B.left + Math.random() * w, y: B.top + h * (.2 + Math.random() * .85), born: 900 + Math.random() * 2400, v: (.03 + Math.random() * .05) * U, amp: (4 + Math.random() * 10) * U, f: 260 + Math.random() * 260, ph: Math.random() * TAU, r: (1.6 + Math.random() * 2.2) * U, hue: Math.random() * 360 }));
     S.over = [(c, t) => {
       const k = power(t); if (!k) return; const b = beat(t);
@@ -1062,6 +1082,13 @@ const FX = {
         c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 3 + 7 * b; c.lineWidth = 1.1; rr(c, z.left, z.top, z.width, z.height, 6); c.stroke();
       });
       c.shadowBlur = 0;
+      c.globalCompositeOperation = 'lighter';
+      glints.forEach(q => {
+        const p = (t - q.born) / 700; if (p < 0 || p > 1) return;
+        const a = Math.sin(p * Math.PI), r = q.r * a; c.globalAlpha = k * a; c.fillStyle = '#fffbea';
+        c.beginPath(); c.moveTo(q.x, q.y - r); c.quadraticCurveTo(q.x, q.y, q.x + r, q.y); c.quadraticCurveTo(q.x, q.y, q.x, q.y + r); c.quadraticCurveTo(q.x, q.y, q.x - r, q.y); c.quadraticCurveTo(q.x, q.y, q.x, q.y - r); c.fill();
+      });
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = k;
       // 小さいオーブが、左右に揺れながら昇る
       orbs.forEach(o => {
         const age = t - o.born; if (age < 0) return;
