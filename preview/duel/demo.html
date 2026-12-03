@@ -216,10 +216,12 @@ let busy = false;
 /* ---------- 順番の確かめ（No.7）：場面を作って、本物の対戦と同じ流れで発動まで進める ----------
  * 発動の演出 → チェーンの効果 → 結果の移動（墓地へ）の順に見えるかを、直す前と直した後で同じボタンで比べる。
  * 「自分が発動」＝下の人（P1）、「相手が発動」＝上の人（P2。CPU側と同じ見え方） */
-const C = { judge: '4861', warn: '9008', valley: '5533', reborn: '4842', bomber: '7094', dmagic: '5752', bm: '4041', skilled: '5649', mirror: '4887', torrent: '5114', thunder: '5544', hole: '4342', vortex: '5217', pit: '5400', witch: '4580', humble: '8993', bribe: '7349', a: '5503', b: '5504', c: '6471', d: '7193' };
+const C = { reinforce: '5328', sarco: '6161', judge: '4861', warn: '9008', valley: '5533', reborn: '4842', bomber: '7094', dmagic: '5752', bm: '4041', skilled: '5649', mirror: '4887', torrent: '5114', thunder: '5544', hole: '4342', vortex: '5217', pit: '5400', witch: '4580', humble: '8993', bribe: '7349', a: '5503', b: '5504', c: '6471', d: '7193' };
 const PIT_STEP = (a, S) => a.type === 'activate' && S.cards[a.card].code === C.pit;
 const setHumble = v => { try { localStorage.setItem('humbleBg', v); } catch (e) { /* 覚えられなくても、今の画面では切りかわらないだけ */ } };
 const humbleScene = p => ({ tp: p, hand: { [p]: [C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.humble] });
+// 増援・封印の黄金櫃（先輩 12/03）：発動→専用演出→選ぶ画面で止まる（hold：選ぶのは見ている人）
+const pickScene = code => p => ({ tp: p, hold: true, hand: { [p]: [code] }, deck: { [p]: ['5503', '5504', '6471'] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === code] });
 const SCENES = [
   // 強欲で謙虚な壺の背景3案（先輩 12/02）。押すとその案に切りかえて発動する（?humble が無くても見られる）
   ['🏺 壺：月夜', '案1・静かな夜と月の光', p => { setHumble('1'); return humbleScene(p); }],
@@ -227,6 +229,8 @@ const SCENES = [
   ['🏺 壺：山札の札', '案3・山札から札がめくれる', p => { setHumble('3'); return humbleScene(p); }],
   // 魔宮の賄賂（先輩 12/02）：相手の魔法の発動に賄賂でチェーン→金貨の袋が当たって無効→相手が1枚引く
   ['💰 賄賂：無効にして1枚', '相手の壺の発動を無効にして、相手が1枚ドロー', p => ({ tp: 1 - p, set: { [p]: [C.bribe] }, hand: { [1 - p]: [C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.humble, (a, S) => a.type === 'activate' && S.cards[a.card].code === C.bribe] })],
+  ['⚔️ 増援：演出と選ぶ画面', 'デッキから戦士を選ぶところで止まる', pickScene(C.reinforce)],
+  ['⚱️ 黄金櫃：演出と選ぶ画面', 'デッキから1枚選ぶところで止まる', pickScene(C.sarco)],
   // 奈落の落とし穴の専用演出（先輩 11/25）。余分な1体は、関係ないモンスターに出ないことを見るため
   ['🕳️ 奈落：召喚', '通常召喚に。となりの1体は関係なし', p => ({ tp: 1 - p, set: { [p]: [C.pit] }, mons: { [1 - p]: [C.a] }, hand: { [1 - p]: [C.b] }, steps: [a => a.type === 'normalSummon', PIT_STEP] })],
   ['🕳️ 奈落：反転召喚', '裏側守備から表になった時', p => ({ tp: 1 - p, set: { [p]: [C.pit] }, setMons: { [1 - p]: [C.c] }, steps: [a => a.type === 'flipSummon', PIT_STEP] })],
@@ -263,6 +267,7 @@ async function driveScene(sc) {
     await fxIdle();
     const S = D.state; if (!S || S.winner !== null) return;
     if (k >= sc.steps.length && !S.chain.length && !S.pending) return; // 発動して、チェーンが全部解決したら終わり
+    if (sc.hold && k >= sc.steps.length && S.pending) return; // 選ぶ画面で止める（見ている人が選ぶ）
     const L = legalActions(S);
     let a = k < sc.steps.length ? L.find(x => sc.steps[k](x, S)) : null;
     if (a) k++;
