@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261204-0744-6fe3c8bd22';
+import { partnerLine } from './lines.js?v=20261204-0827-e65350d435';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -663,15 +663,15 @@ const SUM_MAT = {
     for (let i = 0; i < 3; i++) { const q = a + i * TAU / 3; x.beginPath(); x.arc(c.x + Math.cos(q) * R, c.y + Math.sin(q) * R, 3, 0, TAU); x.fill(); }
     x.shadowBlur = 0;
   },
-  /* 融合：紫・ピンク・水色の渦の模様が、中心へ流れ込む */
+  /* 融合：濃い赤と青の渦の模様が、中心へ流れ込む */
   fusion(S, x, w, h, t) {
     const c = mloc(S, S.C.x, S.C.y), R = Math.hypot(w, h) * .8, spin = t / 900 + (t / 2600) ** 2 * 3;
     x.fillStyle = '#0d0618'; x.fillRect(0, 0, w, h);
-    const g = x.createRadialGradient(c.x, c.y, 0, c.x, c.y, R * .7); g.addColorStop(0, 'rgba(201,167,255,.55)'); g.addColorStop(.35, 'rgba(120,60,190,.3)'); g.addColorStop(1, 'rgba(20,10,40,.1)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const cols = ['rgba(180,92,255,', 'rgba(255,138,216,', 'rgba(107,208,255,'];
+    const g = x.createRadialGradient(c.x, c.y, 0, c.x, c.y, R * .7); g.addColorStop(0, 'rgba(190,130,240,.55)'); g.addColorStop(.35, 'rgba(100,20,130,.4)'); g.addColorStop(1, 'rgba(20,6,34,.1)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const cols = ['rgba(230,20,50,', 'rgba(30,70,255,', 'rgba(150,20,190,'];
     x.save(); x.globalCompositeOperation = 'lighter';
     for (let v = 0; v < 9; v++) {
-      x.strokeStyle = cols[v % 3] + '.45)'; x.lineWidth = 10 - (v % 3) * 2.5; x.beginPath();
+      x.strokeStyle = cols[v % 3] + '.85)'; x.lineWidth = 13 - (v % 3) * 3; x.beginPath();
       for (let r = 8; r < R; r *= 1.06) { const ang = Math.log(r) * 1.9 - spin * 2.2 + v / 9 * TAU; const px = c.x + Math.cos(ang) * r, py = c.y + Math.sin(ang) * r * .75; r === 8 ? x.moveTo(px, py) : x.lineTo(px, py); }
       x.stroke();
     }
@@ -757,8 +757,8 @@ export function playSummon(root, info) {
     }
     if (A && !big) { S.chip = { label: `★${A.label}`, c: A.c || ACE_COLOR[info.d.attribute] || '#ffd27a' }; S.end = Math.max(S.end, S.L + 750); }
     S.onLand = info.onLand || null; S.landed = false;
-    // 融合の渦の中心：召喚するマスと画面の中央の間
-    if (how === 'fusion') S.C = { x: (S.x + W / 2) / 2, y: (S.y + H / 2) / 2 };
+    // 融合の渦の中心：プレイマットの真ん中（先輩 12-04：マスに寄せると左へずれて見えた）
+    if (how === 'fusion') { const br = root.querySelector('#board')?.getBoundingClientRect(); S.C = br && br.width ? { x: br.left + br.width / 2, y: br.top + br.height / 2 } : { x: W / 2, y: H / 2 }; }
     if (S.soul) S.soul0 = { x: S.soul.x, y: S.soul.y };
     // 終わり方：いきなり明るくせず、最後に画面全体（暗さ・光の粒・帯）をだんだん消していく。切り札は少し長めに
     S.fade = A ? 1400 : 500; if (A && !S.fx) S.end += 400;
