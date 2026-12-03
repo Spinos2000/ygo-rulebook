@@ -301,6 +301,12 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
   padding: calc(env(safe-area-inset-top, 0px) + 14px) 12px calc(env(safe-area-inset-bottom, 0px) + 16px) }
 .fan-layer.cpu { background: rgba(6,20,14,.38); pointer-events: none; justify-content: center }
 .fan-layer.done { pointer-events: none }
+/* 先輩 12-03：専用演出の後ろで流し続けたまま選ぶ時は、まわりを透かして背景を見せる（カードと文字は読みやすいまま） */
+.droot.fx-behind::after { display: none }
+.fan-layer.behind { background: rgba(6,20,14,.16); transition: background .5s }
+.fan-layer.topreveal.behind { background: rgba(11,15,20,.1) }
+.fan-layer.topreveal.behind .hb-bg { opacity: 0; transition: opacity .5s }
+.fan-layer.behind .fan-head { background: rgba(0,0,0,.55); border-radius: 10px; padding: 6px 12px; text-shadow: 0 1px 3px #000 }
 .fan-layer.hand-add { background: rgba(6,20,14,.55) }
 .fan-area .card.new { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px 6px rgba(255,224,138,.65) }
 .fan-head { color: #fff; text-align: center; display: flex; flex-direction: column; gap: 2px; margin: 6px 0 4px; max-width: 640px }
@@ -1121,7 +1127,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">🏳 降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261203-0703</p>
+    <p class="menu-note ver">版：20261203-1215</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

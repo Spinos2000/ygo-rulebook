@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261203-0703-a7ea90b730';
-import { fullThink } from './ai/levels.js?v=20261203-0703-a7ea90b730';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261203-0703-a7ea90b730';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261203-0703-a7ea90b730';
-import { playBattle, playSummon, rarityOf } from './fx.js?v=20261203-0703-a7ea90b730';
-import { playSignature, sigKey } from './sig.js?v=20261203-0703-a7ea90b730';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261203-0703-a7ea90b730';
-import { firstEntrance } from './aces.js?v=20261203-0703-a7ea90b730';
-import { RULINGS } from './data/rulings.js?v=20261203-0703-a7ea90b730';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261203-0703-a7ea90b730';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261203-0703-a7ea90b730';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261203-0703-a7ea90b730';
-import { joinSiteRoom } from './net/site-room.js?v=20261203-0703-a7ea90b730';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261203-1215-67d44d4a17';
+import { fullThink } from './ai/levels.js?v=20261203-1215-67d44d4a17';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261203-1215-67d44d4a17';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261203-1215-67d44d4a17';
+import { playBattle, playSummon, rarityOf } from './fx.js?v=20261203-1215-67d44d4a17';
+import { playSignature, sigKey } from './sig.js?v=20261203-1215-67d44d4a17';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261203-1215-67d44d4a17';
+import { firstEntrance } from './aces.js?v=20261203-1215-67d44d4a17';
+import { RULINGS } from './data/rulings.js?v=20261203-1215-67d44d4a17';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261203-1215-67d44d4a17';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261203-1215-67d44d4a17';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261203-1215-67d44d4a17';
+import { joinSiteRoom } from './net/site-room.js?v=20261203-1215-67d44d4a17';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261203-0703-a7ea90b730';
-import { CARD_POOL } from './data/cardpool.js?v=20261203-0703-a7ea90b730';
-import { DECKS } from './data/decks.js?v=20261203-0703-a7ea90b730';
-import { SCRIPTS } from './cards/index.js?v=20261203-0703-a7ea90b730';
+} from './engine/game.js?v=20261203-1215-67d44d4a17';
+import { CARD_POOL } from './data/cardpool.js?v=20261203-1215-67d44d4a17';
+import { DECKS } from './data/decks.js?v=20261203-1215-67d44d4a17';
+import { SCRIPTS } from './cards/index.js?v=20261203-1215-67d44d4a17';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -280,6 +280,7 @@ function queueBattleFx(prev, next) {
   const sigs = fresh.filter(x => x.kind === 'resolve').map(x => {
     const j = sigFizzled(next, x) ? resolveInfo(prev, next, x, fresh, true) : sigInfo(prev, next, x, fresh) || resolveInfo(prev, next, x, fresh, false);
     if (j) j.skip.forEach(u => sigSkip.add(u));
+    if (j && j.sig && next.pending && earlySig.has(x.uid)) j.behind = true; // 先輩 12-03：選ぶ画面は、専用演出の後ろで流しながら出す
     return j;
   }).filter(Boolean);
   // 専用演出の前に光らせるカードの場所（盤面か手札。演出が始まる前の画面で覚えておく）
@@ -340,7 +341,9 @@ function queueBattleFx(prev, next) {
       if (j.sig) fxRec('sig', j.glow ? j.glow.uid : j.info.self ? j.info.self.uid : null, { key: j.info.key, dest: (j.info.dest || []).map(c => c.uid) }); else fxRec('battle', null);
       if (j.sig) for (const k of ['mons', 'opp', 'traps']) if (j.info[k]) j.info[k] = j.info[k].filter(c => !gone.has(c.uid)); // 先に壊れたカードは巻きこまない
       if (j.sig) followBoard(j.info); // No.26：場所を測った後に盤面が動いていたら、その分だけ写しの場所をずらす
+      const behindT = j.behind ? setTimeout(behindOpen, 900) : null;
       try { await (j.sig ? playSignature(ROOT, j.info) : playBattle(ROOT, j.info)); } catch (e) { console.error(e); }
+      if (behindT) { clearTimeout(behindT); behindClose(); }
       if (brd) brd.classList.remove('skin-on');
       if (j.sig) (j.info.dest || []).forEach(c => { gone.add(c.uid); hidden.push(c.el); });
       countGone(j.sig ? (j.info.dest || []).map(c => c.uid) : j.bump);
@@ -568,7 +571,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261203-0703-a7ea90b730', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261203-1215-67d44d4a17', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1567,7 +1570,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261203-0703-a7ea90b730';
+const DUEL_BUILD = '20261203-1215-67d44d4a17';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -2020,6 +2023,16 @@ function renderChoice() {
 
 /** これから再生する演出があるか（ある時は、選ぶ画面やシートを演出の後に開く） */
 const fxSoon = () => !!pendingMoves || pendingSummons.length > 0;
+/** 先輩 12-03：壺・増援・封印の黄金櫃は、専用演出の後ろで流し続けたまま、選ぶ画面を出す（まわりを透かして背景を見せる） */
+function behindOpen() {
+  if (!S.pending || isRemote(S.pending.request.player) || !isDeckPick(S.pending.request)) return;
+  const r = ROOT.querySelector('.droot'); if (r) r.classList.add('fx-behind');
+  openFan(); if (fan) fan.layer.classList.add('behind');
+}
+function behindClose() {
+  const r = ROOT.querySelector('.droot'); if (r) r.classList.remove('fx-behind');
+  if (fan) fan.layer.classList.remove('behind');
+}
 function renderDetail() {
   const el = $('#detail');
   if (S.pending && isRemote(S.pending.request.player)) { el.innerHTML = `<h3>${netMode() ? `${esc(NAME(OPP()))}が選んでいます…` : 'CPUが考え中…'}</h3><p class="prompt">${esc(S.pending.request.prompt)}</p>`; return; }
