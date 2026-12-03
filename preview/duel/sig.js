@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261203-1407-b6416e7bf6';
+import { cardImg, backImg } from './fx.js?v=20261203-1412-3ed5408760';
 const TAU = Math.PI * 2;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
@@ -509,17 +509,22 @@ const FX = {
     const T = S.dest[0] || { x: B.cx, y: B.oppMonY };
     // 受け取る場所：相手側の盤面の端（盤面の外は描かれないので、中に置く）
     const R = { x: B.cx, y: S.I.me ? B.top + 46 * U : B.bottom - 46 * U };
-    const x0 = S.self.x, y0 = S.self.y, FIRST = 450, GAP = 230, FLY = 620, GOT = FIRST + GAP * 2 + FLY, HIT = GOT + 520;
+    const x0 = S.self.x, y0 = S.self.y, FIRST = 450, SLOW = 920, GOT = FIRST + SLOW, HIT = GOT + 520;
     S.coins = [];
     at(S, 300, () => { S.dark = .5; });
-    for (let i = 0; i < 3; i++) at(S, FIRST + GAP * i, () => {
-      const c = { x: x0, y: y0, spin: 0, rot: 0, a: 1 }, to = { x: R.x + (i - 1) * 40 * U, y: R.y + (i === 1 ? -6 : 4) * U }, t0 = S.t;
-      S.coins.push(c);
-      hook(S, t => {
-        const p = Math.min(1, (t - t0) / FLY), e = ease(p);
-        c.x = x0 + (to.x - x0) * e; c.y = y0 + (to.y - y0) * e - Math.sin(p * Math.PI) * (70 + i * 14) * U; c.spin = p * TAU * 2.5; c.rot = (1 - p) * (i - 1) * .6;
-        if (p >= 1) { c.spin = 0; c.rot = (i - 1) * .12; S.rings.push({ x: to.x, y: to.y, r: 6, v: 2.6 * U, a: .9, c: '#ffd75a', lw: 2 }); burst(S, to.x, to.y, 10, ['#ffd75a', '#fff2b0', '#ffffff'], 3, 24, 1.8); S.shake = Math.max(S.shake, 3 * U); return false; }
-        return true;
+    // 3枚を同時に投げる。飛ぶ高さ・速さ・回り方・落ちる場所は1枚ずつばらばら（先輩 12-03）
+    at(S, FIRST, () => {
+      const rnd = (a, b) => a + Math.random() * (b - a), t0 = S.t;
+      [-1, 0, 1].forEach(k => {
+        const c = { x: x0, y: y0, spin: 0, rot: 0, a: 1 }, to = { x: R.x + (k * rnd(34, 80) + rnd(-16, 16)) * U, y: R.y + rnd(-22, 26) * U };
+        const fly = rnd(560, SLOW), arc = rnd(30, 140) * U, turns = rnd(1.5, 4), tilt = rnd(-1.4, 1.4), end = rnd(-.5, .5);
+        S.coins.push(c);
+        hook(S, t => {
+          const q = Math.min(1, (t - t0) / fly);
+          c.x = x0 + (to.x - x0) * ease(q); c.y = y0 + (to.y - y0) * q * q * (3 - 2 * q) - Math.sin(q * Math.PI) * arc; c.spin = q * TAU * turns; c.rot = tilt * Math.sin(q * Math.PI) + end * q;
+          if (q >= 1) { c.spin = 0; S.rings.push({ x: to.x, y: to.y, r: 6, v: 2.6 * U, a: .9, c: '#ffd75a', lw: 2 }); burst(S, to.x, to.y, 10, ['#ffd75a', '#fff2b0', '#ffffff'], 3, 24, 1.8); S.shake = Math.max(S.shake, 3 * U); return false; }
+          return true;
+        });
       });
     });
     // 3枚そろって、相手が受け取る：金貨が光り、相手の手元へ引き取られる
@@ -1254,7 +1259,6 @@ function draw(S) {
     ctx.fillStyle = '#ffd75a'; ctx.strokeStyle = '#7a5410'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = '#fff8dc'; ctx.lineWidth = 3.5 * U; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(0, 0, r - 2.4 * U, k / 6 * TAU, k / 6 * TAU + .38); ctx.stroke(); }
     ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r * .6, 0, TAU); ctx.stroke();
-    ctx.fillStyle = '#7a5410'; ctx.font = `700 ${11 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('金', 0, 1);
     ctx.restore();
   });
   if (S.scroll) {
