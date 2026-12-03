@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261204-0722-fdec9de770';
+import { cardImg, backImg } from './fx.js?v=20261204-0744-6fe3c8bd22';
 const TAU = Math.PI * 2;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
@@ -11,7 +11,7 @@ const TITLE_OUT = 250;
 const SIG = {
   'ブラック・ホール': 'hole', 'ライトニング・ボルテックス': 'vortex', '激流葬': 'torrent', '聖なるバリアミラーフォース': 'mirror',
   '大嵐': 'storm', 'サイクロン': 'cyclone', 'ハーピィの羽根帚': 'harpie', 'ナイト・ショット': 'night', '神の宣告': 'judgment', '神の警告': 'warning', '奈落の落とし穴': 'pit', '魔宮の賄賂': 'bribe',
-  '強欲な壺': 'greed', '強欲で謙虚な壺': 'humble', '増援': 'reinforce', '封印の黄金櫃': 'sarco', 'テラ・フォーミング': 'terra', 'おろかな埋葬': 'foolish', '手札抹殺': 'erase', '手札断殺': 'sever', '次元幽閉': 'prison', 'ディメンション・マジック': 'dimmagic', '死者蘇生': 'revive',
+  '強欲な壺': 'greed', '強欲で謙虚な壺': 'humble', '増援': 'reinforce', '封印の黄金櫃': 'sarco', 'テラ・フォーミング': 'terra', 'おろかな埋葬': 'foolish', '手札抹殺': 'erase', '手札断殺': 'sever', '次元幽閉': 'prison', 'ディメンション・マジック': 'dimmagic', '混沌帝龍終焉の使者': 'emperor', '融合': 'fusion', 'エネミーコントローラー': 'controller', '死皇帝の陵墓': 'tomb', '死者蘇生': 'revive',
   '早すぎた埋葬': 'burial', 'リビングデッドの呼び声': 'call', '超融合': 'superfusion', '未来融合フューチャー・フュージョン': 'future',
   '洗脳ブレインコントロール': 'brain', '光の護封剣': 'swords', '王宮のお触れ': 'decree', 'スキルドレイン': 'drain',
 };
@@ -657,6 +657,195 @@ function finishRest(S, t, col, rb) { at(S, t, () => S.dest.forEach(c => { if (c.
 
 /* ---------- カードごとの演出 ---------- */
 const FX = {
+  /* ---------- 先輩 12-04：混沌帝龍／融合／エネミーコントローラー／死皇帝の陵墓 ---------- */
+  /* 混沌帝龍：闇と光の渦が龍の上にふくらみ、衝撃が広がると、お互いの手札と場のカードが吹き飛んで墓地へ落ちる */
+  emperor(S) {
+    const B = S.B, U = S.U, T = S.I.thrown || [], me = S.self, ox = me.x, oy = me.y - me.h * .75; // 珠は龍の頭の上にふくらむ
+    S.full = true;
+    const BOOM = 1700, SPD = .55 * U, far = Math.max(B.right - B.left, B.bottom - B.top) * 1.3;
+    const END = BOOM + far / SPD + 2200;
+    const power = t => Math.min(1, t / 900) * Math.min(1, Math.max(0, (END - t) / 900));
+    S.floor = [(c, t) => {
+      const k = power(t); if (!k) return;
+      c.save();
+      c.globalAlpha = k * .55; c.fillStyle = '#0a0612'; c.fillRect(B.left, B.top, B.right - B.left, B.bottom - B.top);
+      c.restore();
+      const w = (t - BOOM) * SPD;
+      if (w > 0 && w < far) { c.save(); for (const [d, col, lw] of [[0, 'rgba(235,225,200,.85)', 5], [22, 'rgba(90,40,120,.75)', 20], [52, 'rgba(10,4,18,.6)', 30]]) { if (w - d * U <= 0) continue; c.strokeStyle = col; c.lineWidth = lw * U; c.beginPath(); c.arc(ox, oy, w - d * U, 0, TAU); c.stroke(); } c.restore(); }
+    }];
+    S.over = [(c, t) => {
+      const k = power(t); if (!k) return;
+      c.save();
+      // 闇と光が半分ずつ回る珠
+      const g = Math.min(1, t / BOOM), R = (18 + 46 * g * g) * U * (t < BOOM ? 1 : Math.max(0, 1 - (t - BOOM) / 500));
+      if (R > 0) {
+        c.globalAlpha = k; c.translate(ox, oy); c.rotate(t / (420 - 260 * g));
+        const halo = c.createRadialGradient(0, 0, R * .6, 0, 0, R * 2.4); halo.addColorStop(0, 'rgba(210,190,150,.55)'); halo.addColorStop(.4, 'rgba(70,30,90,.6)'); halo.addColorStop(1, 'rgba(30,0,45,0)'); c.fillStyle = halo; c.beginPath(); c.arc(0, 0, R * 2.4, 0, TAU); c.fill();
+        c.fillStyle = '#08040e'; c.beginPath(); c.arc(0, 0, R, 0, Math.PI); c.arc(-R / 2, 0, R / 2, Math.PI, TAU); c.arc(R / 2, 0, R / 2, Math.PI, 0, true); c.fill();
+        c.fillStyle = '#e8dfc4'; c.beginPath(); c.arc(0, 0, R, Math.PI, TAU); c.arc(R / 2, 0, R / 2, 0, Math.PI); c.arc(-R / 2, 0, R / 2, 0, Math.PI, true); c.fill();
+      }
+      c.restore();
+    }];
+    for (let i = 0; i < 70; i++) at(S, 200 + Math.random() * (BOOM - 400), () => { const a = Math.random() * TAU, r = (90 + Math.random() * 130) * U; P(S, { x: ox + Math.cos(a) * r, y: oy + Math.sin(a) * r, vx: -Math.cos(a) * r / 38, vy: -Math.sin(a) * r / 38, life: 36, sz: 2.4 * U, c: i % 2 ? '#d8cca8' : '#6a3a8a', drag: 1 }); });
+    at(S, BOOM, () => { S.flash = .55; S.flashC = '235,225,205'; S.shake = 16 * U; });
+    const cs = T.map(q => newCard(S, q.faceUp ? cardImg(q.d) : backImg(), q.x, q.y, { w: q.w / U, rot: q.rot || 0 }));
+    const blow = (c, face, gy, dist) => at(S, BOOM + dist / SPD, () => {
+      const t0 = S.t, x0 = c.x, y0 = c.y, r0 = c.rot, a = Math.atan2(y0 - oy, x0 - ox) + (Math.random() - .5) * .5, push = (50 + Math.random() * 60) * U, spin = (Math.random() - .5) * 7, to = gy || { x: B.right, y: B.cy };
+      const mx = x0 + Math.cos(a) * push, my = y0 + Math.sin(a) * push - 30 * U;
+      burst(S, x0, y0, 8, ['#e8dfc4', '#6a3a8a'], 3, 26, 2);
+      hook(S, t => {
+        // 衝撃で吹き飛び、回りながら墓地へ落ちていく
+        const p = Math.min(1, (t - t0) / 420), f = Math.max(0, Math.min(1, (t - t0 - 420) / 850));
+        c.x = x0 + (mx - x0) * ease(p) + (to.x - mx) * f * f; c.y = y0 + (my - y0) * ease(p) + (to.y - my) * f * f;
+        c.rot = r0 + spin * (p * .5 + f); c.flip = Math.max(.08, Math.abs(Math.cos(f * 6 + p * 2))); c.img = Math.cos(f * 6 + p * 2) < 0 ? backImg() : face;
+        c.s = 1 + .15 * Math.sin(p * Math.PI) - .45 * f; c.burn = Math.min(.8, p * .5 + f * .5); c.a = 1 - Math.max(0, f - .7) / .3;
+        return t - t0 < 1270;
+      });
+    });
+    cs.forEach((c, i) => blow(c, c.img, T[i].gy, Math.hypot(c.x - ox, c.y - oy)));
+    // 龍自身も最後に墓地へ
+    if (S.I.selfGy) blow(me, me.img, S.I.selfGy, 260 * U);
+    S.end = END;
+  },
+
+  /* 融合：深い青と琥珀の2つの流れが渦を巻いて、中心で1つに溶ける */
+  fusion(S) {
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 3200;
+    const power = t => Math.min(1, t / 800) * Math.min(1, Math.max(0, (END - t) / 900));
+    const bits = Array.from({ length: 110 }, (_, i) => [i % 2, Math.random(), Math.random()]);
+    S.floor = [(c, t) => {
+      const k = power(t); if (!k) return;
+      const R = Math.max(w, h) * .55;
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
+      c.globalAlpha = k * .45; c.fillStyle = '#0c0a1c'; c.fillRect(B.left, B.top, w, h);
+      c.translate(B.cx, B.cy); c.lineCap = 'round';
+      for (const side of [0, 1]) for (let arm = 0; arm < 3; arm++) {
+        const a0 = side * Math.PI + arm * .34 + t / 750;
+        for (let s = 0; s < 26; s++) {
+          const pt = v => { const r = R * Math.pow(1 - v, 1.25), a = a0 + v * 4.2; return [Math.cos(a) * r, Math.sin(a) * r]; };
+          const v = s / 26;
+          c.strokeStyle = side ? `rgba(214,140,70,${.1 + .34 * v})` : `rgba(70,110,200,${.12 + .38 * v})`; c.lineWidth = (3 + 16 * (1 - v)) * U * (arm === 1 ? 1 : .5);
+          c.globalAlpha = k; c.beginPath(); c.moveTo(...pt(v)); c.lineTo(...pt((s + 1) / 26)); c.stroke();
+        }
+      }
+      bits.forEach(([side, a, b]) => { const v = (b + t / (1700 + a * 900)) % 1, r = R * Math.pow(1 - v, 1.25), g = side * Math.PI + a * 1.1 + v * 4.2 + t / 750; c.globalAlpha = k * Math.sin(v * Math.PI); c.fillStyle = side ? '#f0c08a' : '#a8c4f0'; c.beginPath(); c.arc(Math.cos(g) * r, Math.sin(g) * r, (1.2 + a * 1.8) * U, 0, TAU); c.fill(); });
+      const m = Math.min(1, t / 2200), core = c.createRadialGradient(0, 0, 0, 0, 0, (30 + 60 * m) * U); core.addColorStop(0, 'rgba(255,248,235,.95)'); core.addColorStop(.4, 'rgba(180,150,220,.6)'); core.addColorStop(1, 'rgba(120,90,180,0)');
+      c.globalAlpha = k * m; c.fillStyle = core; c.beginPath(); c.arc(0, 0, (30 + 60 * m) * U, 0, TAU); c.fill();
+      c.restore();
+    }];
+    at(S, 2100, () => { S.flash = .4; S.flashC = '245,235,255'; S.rings.push({ x: B.cx, y: B.cy, r: 10, v: 8 * U, a: 1, c: '#e8d8ff', lw: 3 }); });
+    S.end = END;
+  },
+
+  /* エネミーコントローラー：コントローラーが落ちてきて、コードが相手モンスターに巻きつく。コマンドを打つと、向きが変わる／引き寄せて奪う */
+  controller(S) {
+    const B = S.B, U = S.U, K = S.I.ctrl; if (!K) { S.end = 1600; return; }
+    const q = K.from, steal = K.stolen, mineY = S.I.me ? B.bottom - 62 * U : B.top + 62 * U;
+    S.full = true;
+    const card = newCard(S, q.img, q.x, q.y, { w: q.w / U, rot: q.rot });
+    const px = B.cx, HIT = 600, WRAP0 = 900, WRAP1 = 1700, KEY0 = 1850, ACT = KEY0 + 6 * 170 + 150, END = ACT + 2100;
+    const power = t => Math.min(1, t / 600) * Math.min(1, Math.max(0, (END - t) / 700));
+    const KEYS = ['←', '↑', '→', '↓', 'A', 'B'];
+    const padY = t => { if (t < HIT) { const p = Math.max(0, (t - 100) / (HIT - 100)); return B.top - 90 * U + (mineY - B.top + 90 * U) * p * p; } const u = t - HIT; return mineY - Math.abs(Math.sin(u / 110)) * 22 * U * Math.max(0, 1 - u / 450); };
+    at(S, HIT, () => { S.shake = 8 * U; burst(S, px, mineY + 20 * U, 16, ['#cfc8b8', '#8a8478'], 3, 24, 2); });
+    S.floor = [(c, t) => {
+      const k = power(t); if (!k) return;
+      c.save(); c.globalAlpha = k * .42; c.fillStyle = '#0a1018'; c.fillRect(B.left, B.top, B.right - B.left, B.bottom - B.top);
+      // 古いゲーム画面のような、うすい走査線
+      c.globalAlpha = k * .16; c.fillStyle = '#9ab8c8'; for (let y = B.top + (t / 40) % 7; y < B.bottom; y += 7) c.fillRect(B.left, y, B.right - B.left, 1);
+      c.restore();
+    }];
+    S.over = [(c, t) => {
+      const k = power(t); if (!k || t < 100) return;
+      const y = padY(t), n = Math.floor((t - KEY0) / 170);
+      c.save(); c.globalAlpha = k;
+      // コード：コントローラーからのび、カードのまわりを2周する
+      const w = Math.min(1, Math.max(0, (t - WRAP0) / (WRAP1 - WRAP0)));
+      if (w > 0) {
+        const cw = card.w * card.s * .62, ch = card.h * card.s * .5, pts = [];
+        const sx = px, sy = y - 26 * U, ex = card.x, ey = card.y + ch * .6;
+        for (let i = 0; i <= 30; i++) { const v = i / 30, u = 1 - v; pts.push([u * u * sx + 2 * u * v * (sx + (ex - sx) * .1 + 60 * U) + v * v * ex, u * u * sy + 2 * u * v * ((sy + ey) / 2) + v * v * ey]); }
+        for (let i = 1; i <= 60; i++) { const v = i / 60, a = Math.PI / 2 + v * TAU * 2; pts.push([card.x + Math.cos(a) * cw, card.y + ch * .6 - v * ch * 1.15 + Math.sin(a) * ch * .22]); }
+        const upto = Math.max(2, Math.floor(pts.length * w));
+        for (const [col, lw] of [['#15171c', 5.5], ['#565c68', 2.6]]) { c.strokeStyle = col; c.lineWidth = lw * U; c.lineJoin = c.lineCap = 'round'; c.beginPath(); pts.slice(0, upto).forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); }
+      }
+      // コントローラー本体
+      c.translate(px, y); c.scale(U, U);
+      c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 12; c.shadowOffsetY = 6;
+      c.fillStyle = '#8b8f99'; c.strokeStyle = '#2c2f37'; c.lineWidth = 2; rr(c, -62, -28, 124, 56, 18); c.fill(); c.shadowColor = 'transparent'; c.stroke();
+      c.fillStyle = '#a7abb4'; rr(c, -54, -22, 108, 20, 10); c.fill();
+      const lit = i => n === i && t < ACT;
+      c.fillStyle = '#2c2f37'; c.fillRect(-48, -4, 30, 10); c.fillRect(-38, -14, 10, 30);
+      c.fillStyle = '#ffe8a0'; if (lit(0)) c.fillRect(-48, -4, 10, 10); if (lit(1)) c.fillRect(-38, -14, 10, 10); if (lit(2)) c.fillRect(-28, -4, 10, 10); if (lit(3)) c.fillRect(-38, 6, 10, 10);
+      [[24, 6, 4], [43, -4, 5]].forEach(([bx, by, i]) => { c.fillStyle = lit(i) ? '#ffe8a0' : '#7a2a34'; c.beginPath(); c.arc(bx, by, 8, 0, TAU); c.fill(); c.stroke(); });
+      c.restore();
+      // 打ったコマンドが上に並ぶ
+      if (n >= 0) { c.save(); c.globalAlpha = k; c.font = `bold ${Math.round(17 * U)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; KEYS.slice(0, n + 1).forEach((key, i) => { const x = px + (i - 2.5) * 27 * U, ky = mineY - 52 * U * (S.I.me ? 1 : -1); c.fillStyle = 'rgba(12,16,24,.85)'; rr(c, x - 12 * U, ky - 12 * U, 24 * U, 24 * U, 5); c.fill(); c.strokeStyle = '#9aa4b4'; c.lineWidth = 1; c.stroke(); c.fillStyle = '#f4ecd0'; c.fillText(key, x, ky); }); c.restore(); }
+    }];
+    for (let i = 0; i < KEYS.length; i++) at(S, KEY0 + i * 170, () => { S.shake = 3 * U; });
+    // 巻きつくと小刻みに震える
+    at(S, WRAP1 - 150, () => { const t0 = S.t, x0 = card.x; hook(S, t => { if (t >= ACT) { return false; } card.x = x0 + Math.sin((t - t0) / 18) * 2 * U; return true; }); });
+    at(S, ACT, () => {
+      S.shake = 10 * U; S.rings.push({ x: card.x, y: card.y, r: 10, v: 6 * U, a: 1, c: '#f4ecd0', lw: 3 });
+      const t0 = S.t, x0 = q.x, y0 = q.y, r0 = q.rot, to = K.to || { x: q.x, y: q.y };
+      const r1 = K.newDef === K.oldDef ? r0 : r0 + (K.newDef ? Math.PI / 2 : -Math.PI / 2);
+      hook(S, t => {
+        if (steal) {
+          // コードに引っぱられ、持ち上がって自分の場へ置かれる
+          const p = Math.min(1, (t - t0) / 900), e = p < .5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
+          card.x = x0 + (to.x - x0) * e; card.y = y0 + (to.y - y0) * e - Math.sin(p * Math.PI) * 26 * U; card.s = 1 + .18 * Math.sin(p * Math.PI); card.rot = r0 + (r1 - r0) * e + Math.sin(p * Math.PI * 3) * .12 * (1 - p);
+          if (p >= 1) { S.shake = 7 * U; burst(S, to.x, to.y + card.h / 3, 14, ['#cfc8b8', '#f4ecd0'], 3, 24, 2); return false; }
+          return true;
+        }
+        const p = Math.min(1, (t - t0) / 520), over = p < 1 ? Math.sin(p * Math.PI * 2.5) * .14 * (1 - p) : 0;
+        card.x = x0; card.y = y0 - Math.sin(p * Math.PI) * 14 * U; card.rot = r0 + (r1 - r0) * ease(p) + over;
+        return p < 1;
+      });
+    });
+    S.end = END;
+  },
+
+  /* 死皇帝の陵墓：地面から石の柱と墓の門がせり上がり、かがり火が灯る。砂と小石が落ちる */
+  tomb(S) {
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 3600;
+    const power = t => Math.min(1, t / 800) * Math.min(1, Math.max(0, (END - t) / 900));
+    const base = B.cy + h * .2;
+    const pillars = [[.1, 1], [.27, .78], [.73, .78], [.9, 1]];
+    S.floor = [(c, t) => {
+      const k = power(t); if (!k) return;
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
+      const sky = c.createLinearGradient(0, B.top, 0, B.bottom); sky.addColorStop(0, 'rgba(24,12,34,.62)'); sky.addColorStop(.6, 'rgba(92,52,30,.45)'); sky.addColorStop(1, 'rgba(30,18,12,.55)');
+      c.globalAlpha = k; c.fillStyle = sky; c.fillRect(B.left, B.top, w, h);
+      const up = p => { const v = Math.max(0, Math.min(1, p)); return v * v * (3 - 2 * v); };
+      const stone = (x, top, wd, bottom) => { const g = c.createLinearGradient(x - wd / 2, 0, x + wd / 2, 0); g.addColorStop(0, '#3c342c'); g.addColorStop(.4, '#94866e'); g.addColorStop(1, '#41382e'); c.fillStyle = g; c.fillRect(x - wd / 2, top, wd, bottom - top); c.strokeStyle = 'rgba(30,22,16,.7)'; c.lineWidth = 1; for (let y = top + 18 * U; y < bottom; y += 18 * U) { c.beginPath(); c.moveTo(x - wd / 2, y); c.lineTo(x + wd / 2, y); c.stroke(); } };
+      c.globalAlpha = k * .9;
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, base - B.top); c.clip();
+      // 門（中は光の届かない闇）
+      const g = up((t - 500) / 1300), gh = h * .34, gw = w * .3, gy = base - gh * g;
+      c.fillStyle = '#5c5144'; c.beginPath(); c.moveTo(B.cx - gw / 2 - 16 * U, gy); c.lineTo(B.cx, gy - 34 * U); c.lineTo(B.cx + gw / 2 + 16 * U, gy); c.closePath(); c.fill();
+      stone(B.cx - gw / 2, gy, 22 * U, gy + gh); stone(B.cx + gw / 2, gy, 22 * U, gy + gh);
+      const dark = c.createLinearGradient(0, gy, 0, gy + gh); dark.addColorStop(0, '#000'); dark.addColorStop(1, '#1c0e08'); c.fillStyle = dark; c.fillRect(B.cx - gw / 2 + 11 * U, gy + 6 * U, gw - 22 * U, gh);
+      stone(B.cx, gy - 2 * U, gw + 44 * U, gy + 12 * U);
+      pillars.forEach(([fx, tall], i) => { const p = up((t - 250 - (i === 1 || i === 2 ? 350 : 0)) / 1200), ph = h * .42 * tall, x = B.left + w * fx, top = base - ph * p; stone(x, top, 24 * U, top + ph); c.fillStyle = '#a2947a'; c.fillRect(x - 17 * U, top - 8 * U, 34 * U, 9 * U); });
+      c.restore();
+      // かがり火
+      c.globalCompositeOperation = 'lighter';
+      pillars.forEach(([fx, tall], i) => {
+        const lit = up((t - 1700 - i * 120) / 300); if (!lit) return;
+        const x = B.left + w * fx, y = base - h * .42 * tall - 16 * U, f = 1 + Math.sin(t / 60 + i * 2) * .12 + Math.sin(t / 37 + i) * .08;
+        const glow = c.createRadialGradient(x, y, 0, x, y, 46 * U * f); glow.addColorStop(0, 'rgba(255,190,90,.75)'); glow.addColorStop(1, 'rgba(255,120,40,0)'); c.globalAlpha = k * lit; c.fillStyle = glow; c.beginPath(); c.arc(x, y, 46 * U * f, 0, TAU); c.fill();
+        c.fillStyle = '#ffd890'; c.beginPath(); c.moveTo(x - 6 * U, y + 7 * U); c.quadraticCurveTo(x - 7 * U, y - 3 * U, x + Math.sin(t / 90 + i) * 3 * U, y - 16 * U * f); c.quadraticCurveTo(x + 7 * U, y - 3 * U, x + 6 * U, y + 7 * U); c.closePath(); c.fill();
+      });
+      c.globalCompositeOperation = 'source-over';
+      // 足もとの砂ぼこり
+      for (let i = 0; i < 9; i++) { const x = B.left + w * (i + .5) / 9 + Math.sin(t / 600 + i) * 10 * U, r = (34 + (i % 3) * 12) * U, d = c.createRadialGradient(x, base, 0, x, base, r); d.addColorStop(0, 'rgba(190,160,120,.3)'); d.addColorStop(1, 'rgba(190,160,120,0)'); c.globalAlpha = k; c.fillStyle = d; c.beginPath(); c.arc(x, base, r, 0, TAU); c.fill(); }
+      c.restore();
+    }];
+    at(S, 250, () => { S.shake = 10 * U; }); at(S, 900, () => { S.shake = 9 * U; }); at(S, 1700, () => { S.shake = 6 * U; });
+    for (let i = 0; i < 60; i++) at(S, 250 + Math.random() * 1700, () => P(S, { x: B.left + Math.random() * w, y: base - Math.random() * h * .3, vx: (Math.random() - .5) * .8, vy: Math.random(), life: 45, sz: (1.5 + Math.random() * 2) * U, c: '#c8ac80', drag: .99, grav: .09 }));
+    S.end = END;
+  },
+
   generic(S) { finishRest(S, 700, '#ff8a3c'); S.end = 1800; },
 
   /* ブラック・ホール：フィールドの中央に穴が開き、モンスターを全て吸い込んで爆ぜる */
@@ -1371,6 +1560,30 @@ function drawMat(S) {
   x.save(); x.globalAlpha = al; m.fn(S, x, m.w, m.h, S.t); x.restore();
 }
 const MAT = {
+  /* 混沌帝龍：闇と、うすい光の裂け目 */
+  emperor(S, x, w, h, t) {
+    matFill(x, w, h, ['rgba(12,6,22,.62)', 'rgba(34,14,46,.5)', 'rgba(6,3,12,.62)']);
+    S.mat.seed.slice(0, 34).forEach(([a, b, s]) => { const py = (b * h + t * (.012 + s * .02)) % h; x.fillStyle = s > .5 ? 'rgba(222,210,176,.55)' : 'rgba(120,80,150,.55)'; x.beginPath(); x.arc(a * w, py, 1 + s * 2, 0, TAU); x.fill(); });
+  },
+  /* 融合：青と琥珀のうすい渦 */
+  fusion(S, x, w, h, t) {
+    matFill(x, w, h, ['rgba(30,48,100,.5)', 'rgba(40,24,60,.42)', 'rgba(120,76,36,.45)']);
+    x.save(); x.translate(w / 2, h / 2); x.rotate(t / 3400); x.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { x.rotate(TAU / 6); x.strokeStyle = i % 2 ? 'rgba(230,170,110,.35)' : 'rgba(130,170,240,.35)'; x.beginPath(); x.arc(w * .12, 0, w * .2 + i * 4, 0, Math.PI * 1.2); x.stroke(); }
+    x.restore();
+  },
+  /* エネミーコントローラー：暗いゲーム画面の格子 */
+  controller(S, x, w, h, t) {
+    matFill(x, w, h, ['rgba(10,18,28,.5)', 'rgba(16,28,40,.38)', 'rgba(8,14,22,.5)']);
+    x.strokeStyle = 'rgba(150,185,200,.16)'; x.lineWidth = 1;
+    for (let px = 0; px < w; px += 26) { x.beginPath(); x.moveTo(px, 0); x.lineTo(px, h); x.stroke(); }
+    for (let py = (t / 60) % 26; py < h; py += 26) { x.beginPath(); x.moveTo(0, py); x.lineTo(w, py); x.stroke(); }
+  },
+  /* 死皇帝の陵墓：夕闇と砂 */
+  tomb(S, x, w, h, t) {
+    matFill(x, w, h, ['rgba(28,14,36,.55)', 'rgba(104,60,32,.42)', 'rgba(36,22,12,.55)']);
+    S.mat.seed.slice(0, 40).forEach(([a, b, s]) => { const px = (a * w + t * (.015 + s * .03)) % w; x.fillStyle = 'rgba(214,184,136,.4)'; x.fillRect(px, b * h, 1.5 + s * 2, 1.2); });
+  },
   /* ブラック・ホール：宇宙。星が渦を巻いて中心の穴へ流れ込む */
   hole(S, x, w, h, t) {
     const m = S.mat, cx = S.B.cx - m.ox, cy = S.B.cy - m.oy, R = Math.hypot(w, h) / 2;
