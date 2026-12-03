@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-0027-7425f48562';
-import { fullThink } from './ai/levels.js?v=20261204-0027-7425f48562';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-0027-7425f48562';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-0027-7425f48562';
-import { playBattle, playSummon, rarityOf } from './fx.js?v=20261204-0027-7425f48562';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-0027-7425f48562';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-0027-7425f48562';
-import { firstEntrance } from './aces.js?v=20261204-0027-7425f48562';
-import { RULINGS } from './data/rulings.js?v=20261204-0027-7425f48562';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-0027-7425f48562';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-0027-7425f48562';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-0027-7425f48562';
-import { joinSiteRoom } from './net/site-room.js?v=20261204-0027-7425f48562';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-0637-9bb140df38';
+import { fullThink } from './ai/levels.js?v=20261204-0637-9bb140df38';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-0637-9bb140df38';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-0637-9bb140df38';
+import { playBattle, playSummon, rarityOf } from './fx.js?v=20261204-0637-9bb140df38';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-0637-9bb140df38';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-0637-9bb140df38';
+import { firstEntrance } from './aces.js?v=20261204-0637-9bb140df38';
+import { RULINGS } from './data/rulings.js?v=20261204-0637-9bb140df38';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-0637-9bb140df38';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-0637-9bb140df38';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-0637-9bb140df38';
+import { joinSiteRoom } from './net/site-room.js?v=20261204-0637-9bb140df38';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261204-0027-7425f48562';
-import { CARD_POOL } from './data/cardpool.js?v=20261204-0027-7425f48562';
-import { DECKS } from './data/decks.js?v=20261204-0027-7425f48562';
-import { SCRIPTS } from './cards/index.js?v=20261204-0027-7425f48562';
+} from './engine/game.js?v=20261204-0637-9bb140df38';
+import { CARD_POOL } from './data/cardpool.js?v=20261204-0637-9bb140df38';
+import { DECKS } from './data/decks.js?v=20261204-0637-9bb140df38';
+import { SCRIPTS } from './cards/index.js?v=20261204-0637-9bb140df38';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -360,7 +360,7 @@ function queueBattleFx(prev, next) {
       // 強欲で謙虚な壺：発動した時点で渦が生まれる。選ぶ画面が閉じるまで残る（先輩 12-03）
       if (j.sig && j.info.key === 'humble') { swirlFx = true; startSwirl(ROOT); }
       if (j.sig && j.info.key === 'dimmagic' && j.info.seal) dimSeal(ROOT, { ...j.info.seal, speed: j.info.speed });
-      const behindT = j.behind ? setTimeout(behindOpen, j.info.key === 'humble' ? 900 : j.info.key === 'terra' ? 2600 : j.info.key === 'foolish' ? 1900 : 1300) : null;
+      const behindT = j.behind ? setTimeout(behindOpen, j.info.key === 'humble' ? 900 : j.info.key === 'terra' ? 4000 : j.info.key === 'foolish' ? 3200 : 1300) : null;
       try { await (j.sig ? playSignature(ROOT, j.info) : playBattle(ROOT, j.info)); } catch (e) { console.error(e); }
       if (behindT) { clearTimeout(behindT); behindClose(); }
       if (swirlFx) { swirlFx = false; swirlSync(); }
@@ -486,7 +486,12 @@ function playPendingSummons() {
       el.style.visibility = 'hidden';
       const flipFace = j.how === 'flip';
       // ディメンション・マジック：棺から呼び出してから、いつもの特殊召喚の演出を続ける
-      if (typeof dimSealed === 'function' && dimSealed() && j.how !== 'flip') { try { await dimOpen(ROOT, { rect: el.getBoundingClientRect(), d: j.d }); } catch (e) { console.error(e); } }
+      if (typeof dimSealed === 'function' && dimSealed() && j.how !== 'flip') {
+        let landed = false;
+        try { landed = await dimOpen(ROOT, { rect: el.getBoundingClientRect(), d: j.d, noLand: !!(j.ace && j.ace.big && !j.ace.fallback) }); } catch (e) { console.error(e); }
+        // 棺から場へ置いた時は、いつもの召喚の演出を重ねない（2度置いて見えないように）
+        if (landed) { el.style.visibility = ''; fxRec('summon', j.uid); if (j.ace && j.ace.cls === 'partner' && !j.faceDown) play(['aceBond']); continue; }
+      }
       try {
         const bigAce = j.ace && j.ace.big && !j.ace.fallback;
         // 相棒：場の仲間（同じ側の表側のモンスター）の位置を渡す（絆の光がそこから集まる）
@@ -628,7 +633,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261204-0027-7425f48562', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261204-0637-9bb140df38', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1627,7 +1632,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261204-0027-7425f48562';
+const DUEL_BUILD = '20261204-0637-9bb140df38';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');

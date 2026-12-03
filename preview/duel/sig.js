@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261204-0027-7425f48562';
+import { cardImg, backImg } from './fx.js?v=20261204-0637-9bb140df38';
 const TAU = Math.PI * 2;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
@@ -46,26 +46,68 @@ function coffinDoor(side) {
   const half = side < 0 ? 'M30 2 H50 V158 H24 L2 42 Z' : 'M50 2 H70 L98 42 L76 158 H50 Z', mirror = side < 0 ? '' : 'transform="translate(100 0) scale(-1 1)"';
   return coffinSvg(`<path d="${half}" fill="#221016" stroke="#c9a24a" stroke-width="2.5"/><g ${mirror}><path d="M31 8 H46 V151 H28 L9 43 Z" fill="none" stroke="#6e1a26" stroke-width="2"/><path d="M47 26 V132 M36 54 H47" stroke="#c9a24a" stroke-width="2.4"/><path d="M42 62 C30 56 20 62 12 52 C16 70 24 70 26 66 C28 74 34 74 36 70 C38 76 42 74 46 72 Z" fill="#7a1020" stroke="#c9a24a" stroke-width=".8"/><circle cx="43" cy="92" r="3.4" fill="#c9a24a"/><circle cx="19" cy="45" r="2.2" fill="#c9a24a"/><circle cx="33" cy="14" r="2.2" fill="#c9a24a"/><circle cx="29" cy="145" r="2.2" fill="#c9a24a"/><path d="M20 100 Q34 112 28 130 M26 108 Q38 104 42 116" fill="none" stroke="#8a6a2a" stroke-width="1.2"/></g>`);
 }
-/** 鎖1本（横向き）。置いた後で斜めに回す */
-function chainSvg(len) {
-  const n = Math.max(4, Math.round(len / 11));
-  let s = ''; for (let i = 0; i < n; i++) { const x = (i + .5) * len / n; s += i % 2 ? `<rect x="${x - 8}" y="7" width="16" height="4" rx="2" fill="#aab0bc" stroke="#33373f" stroke-width="1"/>` : `<ellipse cx="${x}" cy="9" rx="8.5" ry="6.5" fill="none" stroke="#33373f" stroke-width="5"/><ellipse cx="${x}" cy="9" rx="8.5" ry="6.5" fill="none" stroke="#c8ced8" stroke-width="2.6"/>`; }
-  return `<svg viewBox="0 0 ${len} 18" width="${len}" height="18" style="overflow:visible;filter:drop-shadow(0 4px 3px rgba(0,0,0,.7))">${s}</svg>`;
-}
 const KNIFE = '<svg viewBox="0 0 20 80" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(3px 5px 3px rgba(0,0,0,.65))"><circle cx="10" cy="5" r="4.5" fill="#c9a24a" stroke="#4a3004"/><rect x="7" y="8" width="6" height="21" fill="#2a0d12" stroke="#000"/><path d="M7 11 L13 15 M7 17 L13 21 M7 23 L13 27" stroke="#c9a24a" stroke-width="1"/><path d="M1 30 Q10 26 19 30 L17 34 H3 Z" fill="#c9a24a" stroke="#4a3004"/><path d="M5 34 H10 V80 Z" fill="#eef3f8"/><path d="M10 34 H15 L10 80 Z" fill="#7c8a9c"/></svg>';
-/** 2本の鎖を、真ん中で交差させて巻きつける。wrap(ms) で巻きつき、unwrap(ms) で外れる */
-function chains(k, cx, cy, w, h) {
-  const len = Math.hypot(w, h) * 1.08, deg = Math.atan2(h, w) * 180 / Math.PI;
-  const els = [deg, -deg].map((a, i) => { const el = k.box(chainSvg(len), cx, cy, len, 18, 5 + i); el.style.opacity = '0'; return { el, a, s: i ? 1 : -1 }; });
+/** 棺の形（viewBox 100×160）の、高さ v での左のふち */
+const coffinEdge = v => v < 42 ? 30 - Math.max(0, v - 2) / 40 * 28 : 2 + Math.min(116, v - 42) / 116 * 22;
+/** 2本の鎖を、背後から回して形（棺かカード）のふちに沿わせて交差させる。wrap(ms) で巻きつき、unwrap(ms) でジャリジャリ巻き取られて外れる */
+function chains(k, cx, cy, w, h, coffinShape) {
+  const NS = 'http://www.w3.org/2000/svg', left = cx - w / 2, top = cy - h / 2;
+  const link = Math.max(7, w * .11), gap = link * .78;
+  const edge = fy => coffinShape ? coffinEdge(fy * 160) / 100 * w : 0;
+  const svg = z => { const holder = k.box('', cx, cy, w, h, z), s = document.createElementNS(NS, 'svg'); s.setAttribute('width', w); s.setAttribute('height', h); s.style.cssText = 'overflow:visible;filter:drop-shadow(0 3px 2px rgba(0,0,0,.75))'; holder.appendChild(s); return s; };
+  const back = svg(1), front = svg(7);
+  const bands = [1, -1].map((side, n) => {
+    const fy0 = .24 + n * .03, fy1 = .72 + n * .03, x0 = edge(fy0), x1 = w - edge(fy1);
+    const X = x => side > 0 ? x : w - x;
+    const pts = [], quad = (a, c, b, steps) => { for (let i = pts.length ? 1 : 0; i <= steps; i++) { const t = i / steps, u = 1 - t; pts.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); } };
+    // 背後から回りこんで、ふちへ
+    quad([X(w * .5), h * (fy0 - .2)], [X(x0 - w * .5), h * (fy0 - .16)], [X(x0), h * fy0], 16);
+    const tail = pts.length - 1;
+    quad([X(x0), h * fy0], [X(w * .5), h * ((fy0 + fy1) / 2 + .07)], [X(x1), h * fy1], 24);
+    // 反対側のふちから、また背後へ
+    quad([X(x1), h * fy1], [X(x1 + w * .1), h * (fy1 + .07)], [X(w * .5), h * (fy1 + .06)], 10);
+    const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const len = acc[acc.length - 1], frontFrom = acc[tail], frontTo = acc[tail + 24];
+    const at = s => { let i = 1; while (i < acc.length - 1 && acc[i] < s) i++; const a = pts[i - 1], b = pts[i], t = (s - acc[i - 1]) / ((acc[i] - acc[i - 1]) || 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI]; };
+    const links = Array.from({ length: Math.ceil(len / gap) }, (_, i) => {
+      const g = document.createElementNS(NS, 'g'), rx = link * .56, ry = link * .4;
+      g.innerHTML = i % 2 ? `<rect x="${-rx}" y="${-ry * .32}" width="${rx * 2}" height="${ry * .64}" rx="${ry * .32}" fill="#aab0bc" stroke="#33373f" stroke-width="1"/>` : `<ellipse rx="${rx}" ry="${ry}" fill="none" stroke="#33373f" stroke-width="${link * .3}"/><ellipse rx="${rx}" ry="${ry}" fill="none" stroke="#c8ced8" stroke-width="${link * .15}"/>`;
+      g.style.display = 'none'; return g;
+    });
+    return { len, frontFrom, frontTo, at, links };
+  });
+  /** 道の上を鎖が滑る。head = 先頭の位置、tail = 後ろの端の位置 */
+  const draw = (b, tail, head, jit) => b.links.forEach((g, i) => {
+    const s = head - i * gap;
+    if (s < tail || s < 0 || s > b.len) { g.style.display = 'none'; return; }
+    const [x, y, deg] = b.at(s), parent = s >= b.frontFrom && s <= b.frontTo ? front : back;
+    if (g.parentNode !== parent) parent.appendChild(g);
+    g.style.display = '';
+    g.setAttribute('transform', `translate(${x + (Math.random() - .5) * jit} ${y + (Math.random() - .5) * jit}) rotate(${deg + (Math.random() - .5) * jit * 6})`);
+  });
+  const anim = (dur, stagger, f) => new Promise(done => {
+    const t0 = performance.now(), total = k.ms(dur), lag = k.ms(stagger);
+    const step = () => {
+      if (!front.isConnected) return done();
+      const now = performance.now() - t0;
+      bands.forEach((b, n) => f(b, Math.max(0, Math.min(1, (now - n * lag) / total))));
+      if (now < total + lag) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
   return {
-    wrap: dur => Promise.all(els.map(({ el, a, s }, i) => k.run(el, [{ transform: `translateX(${s * len * .9}px) rotate(${a}deg) scaleX(.2)`, opacity: 0 }, { transform: `rotate(${a}deg) scaleX(1.12)`, opacity: 1, offset: .8 }, { transform: `rotate(${a}deg)`, opacity: 1 }], dur, { delay: k.ms(i * 160), easing: 'cubic-bezier(.5,0,.4,1)', fill: 'both' }))),
-    unwrap: dur => Promise.all(els.map(({ el, a, s }, i) => k.run(el, [{ transform: `rotate(${a}deg)`, opacity: 1 }, { transform: `rotate(${a + s * 7}deg) scale(1.15)`, opacity: 1, offset: .35 }, { transform: `translate(${s * w * .8}px,${h * .8}px) rotate(${a + s * 55}deg) scale(1.15)`, opacity: 0 }], dur, { delay: k.ms(i * 220), easing: 'ease-in' }))),
+    wrap: dur => anim(dur, 220, (b, p) => draw(b, 0, b.len * (p < .5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p)), p < 1 ? 1.6 : 0)),
+    // 先頭の側へ引っぱられ、道に沿ったまま背後へ巻き取られていく
+    unwrap: dur => anim(dur, 200, (b, p) => { const q = p * p * .4 + p * .6; draw(b, q * b.len * 1.02, b.len + q * b.len, p > 0 && p < 1 ? 3.4 : 0); }),
   };
 }
-/** ナイフ4本が、手前（大きい）から奥へ向かって立体的に刺さる。onHit は1本ごと */
+/** ナイフ4本が、ばらばらの場所へ手前（大きい）から奥へ向かって刺さる。onHit は1本ごと */
 async function knives(k, cx, cy, w, h, onHit) {
-  const size = Math.max(h * .5, 52), out = [];
-  const spots = [[-.26, -.24, -50], [.27, -.16, 48], [-.24, .2, -125], [.23, .26, 132]];
+  const size = Math.max(h * .5, 52), out = [], spots = [];
+  for (let n = 0; spots.length < 4 && n < 200; n++) {
+    const sx = (Math.random() - .5) * .62, sy = (Math.random() - .5) * .66;
+    if (spots.every(q => Math.hypot(q[0] - sx, q[1] - sy) > (n < 100 ? .24 : .12))) spots.push([sx, sy, (Math.random() - .5) * 290]);
+  }
   for (const [sx, sy, deg] of spots) {
     // 刃先（下の端）を刺さる点に合わせる
     const el = k.box(KNIFE, cx + sx * w, cy + sy * h - size / 2, size / 4, size, 8); el.style.transformOrigin = '50% 100%';
@@ -95,10 +137,10 @@ export function dimSeal(root, info) {
     me.doors = doors; me.card = card;
     card.style.transform = 'translateY(0)';
     const aura = k.box('', cx, cy, w * 2.2, h * 1.5, 1); aura.style.cssText += ';border-radius:50%;background:radial-gradient(closest-side,rgba(140,10,40,.75),rgba(40,0,30,.5) 55%,rgba(40,0,30,0))';
-    k.run(aura, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], 500);
+    k.run(aura, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], 1500);
     // 棺はモンスターの背後（奥）から現れる。モンスターは手前にいる
     card.style.zIndex = '4';
-    await k.run(body, [{ transform: 'translateY(40px) scale(.5)', opacity: 0, filter: 'brightness(.2)' }, { transform: 'none', opacity: 1, filter: 'brightness(1)' }], 650, { easing: 'cubic-bezier(.2,.8,.3,1)' });
+    await k.run(body, [{ transform: 'translateY(44px) scale(.5)', opacity: 0, filter: 'brightness(.1)' }, { transform: 'translateY(14px) scale(.82)', opacity: .65, filter: 'brightness(.45)', offset: .55 }, { transform: 'none', opacity: 1, filter: 'brightness(1)' }], 1600, { easing: 'cubic-bezier(.4,0,.4,1)' });
     await k.nap(150);
     // 中へ引きこまれる
     await k.run(card, [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(.82)', filter: 'brightness(.55)' }], 420, { easing: 'ease-in' });
@@ -106,8 +148,8 @@ export function dimSeal(root, info) {
     await Promise.all(doors.map(({ el, s }) => k.run(el, [{ transform: `rotateY(${s * 112}deg)` }, { transform: 'rotateY(0deg)' }], 420, { easing: 'cubic-bezier(.7,0,1,.6)' })));
     k.run(body, [{ transform: 'none' }, { transform: 'translateY(6px)' }, { transform: 'translateY(-3px)' }, { transform: 'none' }], 200, { fill: 'none' });
     await k.nap(180);
-    me.chains = chains(k, cx, cy, w * .96, h * .72);
-    await me.chains.wrap(520);
+    me.chains = chains(k, cx, cy, w, h, true);
+    await me.chains.wrap(900);
     const shake = () => k.run(body, [{ transform: 'none' }, { transform: 'translate(-7px,3px) rotate(-3.5deg)' }, { transform: 'translate(6px,-2px) rotate(3deg)' }, { transform: 'translate(-3px,1px) rotate(-1.5deg)' }, { transform: 'none' }], 230, { fill: 'none' });
     me.knives = await knives(k, cx, cy, w, h, shake);
     await k.nap(250);
@@ -121,30 +163,32 @@ export async function dimOpen(root, info) {
   if (coffin !== me || !me.layer.isConnected) return;
   const { k, cx, cy, w, h, body } = me, r = info.rect, tx = r.left + r.width / 2, ty = r.top + r.height / 2;
   try {
-    // 闇と光の5つの光が、扉のすき間に1つずつ灯る
-    const dots = [];
-    for (let i = 0; i < 5; i++) {
-      const dark = i % 2 === 0, s = w * .36, el = k.box('', cx, cy - h * .32 + i * h * .16, s, s, 10);
-      el.style.cssText += `;border-radius:50%;background:radial-gradient(circle,${dark ? '#000 0 22%,#7a2bd6 40%,rgba(60,0,120,0) 70%' : '#fff 0 22%,#ffe08a 40%,rgba(255,215,90,0) 70%'})`;
-      dots.push(el);
-      await k.run(el, [{ transform: 'scale(.1)', opacity: 0 }, { transform: 'scale(1.7)', opacity: 1, offset: .6 }, { transform: 'scale(1)', opacity: 1 }], 260);
-    }
-    await k.nap(200);
     (me.knives || []).forEach(el => k.run(el, [{ opacity: 1 }, { opacity: 0 }], 500));
-    await k.nap(350);
-    if (me.chains) await me.chains.unwrap(800);
+    await k.nap(450);
+    if (me.chains) await me.chains.unwrap(1100);
+    // 扉のすき間が光り、そこから四方へ光が散る
+    const R = h * 1.5, rays = Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2 + (Math.random() - .5) * .18, d = .02 + Math.random() * .045, L = 55 + Math.random() * 45, y = (Math.random() - .5) * 30, c = i % 5 === 2 ? 'url(#dimRayV)' : 'url(#dimRay)'; return `<path d="M0 ${y * .5} L${Math.cos(a - d) * L} ${Math.sin(a - d) * L + y} L${Math.cos(a + d) * L} ${Math.sin(a + d) * L + y} Z" fill="${c}"/>`; }).join('');
+    const light = k.box(`<svg viewBox="-100 -100 200 200" width="100%" height="100%" style="overflow:visible"><defs><radialGradient id="dimRay" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#ffe9a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffd25a" stop-opacity="0"/></radialGradient><radialGradient id="dimRayV" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#c9a7ff" stop-opacity=".8"/><stop offset="1" stop-color="#6a2bd6" stop-opacity="0"/></radialGradient></defs>${rays}</svg>`, cx, cy, R * 2, R * 2, 10);
+    light.style.mixBlendMode = 'screen';
+    const seam = k.box('', cx, cy, w * .3, h * .96, 11); seam.style.cssText += ';border-radius:50%;background:radial-gradient(closest-side,#fff 0 30%,rgba(255,236,170,.85) 55%,rgba(255,215,90,0));mix-blend-mode:screen';
+    k.run(seam, [{ transform: 'scaleX(.05) scaleY(.2)', opacity: 0 }, { transform: 'scaleX(.22) scaleY(1)', opacity: 1, offset: .45 }, { transform: 'scaleX(1) scaleY(1)', opacity: 1 }], 1300);
+    await k.run(light, [{ transform: 'scale(.05) rotate(-6deg)', opacity: 0 }, { transform: 'scale(.55) rotate(0deg)', opacity: .85, offset: .5 }, { transform: 'scale(1) rotate(7deg)', opacity: 1 }], 1300, { easing: 'ease-in' });
+    const dots = [light, seam];
     // 魔法陣が足もとに開く
     const circle = k.box(`<svg viewBox="-50 -50 100 100" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(0 0 6px #c9a7ff)"><g fill="none" stroke="#e6d4ff" stroke-width="1.6"><circle r="48"/><circle r="39"/><circle r="12"/><path d="M0 -39 L33.8 19.5 H-33.8 Z M0 39 L33.8 -19.5 H-33.8 Z"/></g>${Array.from({ length: 12 }, (_, i) => `<rect x="-2" y="-46" width="4" height="4" fill="#ffe08a" transform="rotate(${i * 30})"/>`).join('')}</svg>`, cx, cy + h * .42, w * 2, w * 2, 1);
     k.run(circle, [{ transform: 'scaleY(.36) scale(.1) rotate(0deg)', opacity: 0 }, { transform: 'scaleY(.36) scale(1) rotate(120deg)', opacity: 1, offset: .35 }, { transform: 'scaleY(.36) scale(1.05) rotate(400deg)', opacity: 1, offset: .85 }, { transform: 'scaleY(.36) scale(1.2) rotate(460deg)', opacity: 0 }], 2000);
     const pillar = k.box('', cx, cy - h * .1, w * 1.1, h * 1.5, 1); pillar.style.cssText += ';background:linear-gradient(90deg,rgba(201,167,255,0),rgba(255,240,200,.85),rgba(201,167,255,0))';
     k.run(pillar, [{ opacity: 0, transform: 'scaleY(0)' }, { opacity: 1, transform: 'scaleY(1)', offset: .4 }, { opacity: 0, transform: 'scaleX(.2)' }], 1300);
     me.card.firstChild.replaceWith(cardCanvas(info.d));
-    await Promise.all([...me.doors.map(({ el, s }) => k.run(el, [{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${s * 112}deg)` }], 520, { easing: 'ease-out' })), ...dots.map(el => k.run(el, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.6)' }], 450))]);
+    await Promise.all([...me.doors.map(({ el, s }) => k.run(el, [{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${s * 112}deg)` }], 520, { easing: 'ease-out' })), ...dots.map(el => k.run(el, [{ opacity: 1 }, { opacity: 0 }], 900))]);
     me.card.style.zIndex = '12';
     await k.run(me.card, [{ transform: 'scale(.82)', filter: 'brightness(.55)' }, { transform: 'scale(1.35)', filter: 'brightness(2.2) drop-shadow(0 0 14px #fff2b0)' }], 450, { easing: 'ease-out' });
     k.run(body.firstChild, [{ opacity: 1 }, { opacity: 0 }], 500); me.doors.forEach(({ el }) => k.run(el, [{ opacity: 1 }, { opacity: 0 }], 500));
     [...k.layer.children].forEach(el => { if (el !== body && el !== circle && el !== pillar) k.run(el, [{ opacity: 0 }], 400, { fill: 'forwards' }); });
+    // 大きな切り札はこの後の召喚の演出で場に出るので、ここでは置かずに光へ溶かす（2度置いて見えないように）
+    if (info.noLand) { await k.run(me.card, [{ transform: 'scale(1.35)', filter: 'brightness(2.2)', opacity: 1 }, { transform: 'scale(1.7)', filter: 'brightness(6)', opacity: 0 }], 420); return false; }
     await k.run(me.card, [{ transform: 'scale(1.35)', filter: 'brightness(2.2)' }, { transform: `translate(${tx - cx}px,${ty - cy}px) scale(${r.width / (parseFloat(me.card.style.width) || r.width)})`, filter: 'brightness(1.2)' }], 560, { easing: 'cubic-bezier(.5,0,.3,1)' });
+    return true;
   } finally { if (coffin === me) dimClear(); }
 }
 
@@ -386,7 +430,7 @@ export async function playPickLanding(root, info) {
       const c = card(tx, ty, 2, r.width, r.height);
       el.style.visibility = 'hidden';
       const tremble = c.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-2px,1px) rotate(-1.2deg)' }, { transform: 'translate(2px,-1px) rotate(1.2deg)' }, { transform: 'translate(0,0)' }], { duration: ms(90), iterations: Infinity });
-      await chains(k, tx, ty, w * 1.1, h * .8).wrap(520);
+      await chains(k, tx, ty, r.width, r.height, false).wrap(700);
       await nap(250);
       await knives(k, tx, ty, w, h, () => run(layer, [{ transform: 'none' }, { transform: 'translate(-5px,3px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'none' }], 160, { fill: 'none' }));
       await nap(350);
@@ -402,38 +446,39 @@ export async function playPickLanding(root, info) {
       const halo = box('', cx, cy, cw * 3, cw * 3, 1); halo.style.cssText += ';border-radius:50%;background:conic-gradient(#ff5a5a,#ffb43c,#fff04a,#5ae07a,#4ac8ff,#7a6cff,#ff6cd8,#ff5a5a);-webkit-mask:radial-gradient(closest-side,#000 30%,transparent);mask:radial-gradient(closest-side,#000 30%,transparent)';
       run(halo, [{ transform: 'scale(.2) rotate(0deg)', opacity: 0 }, { transform: 'scale(1) rotate(140deg)', opacity: 1, offset: .3 }, { transform: 'scale(1.1) rotate(420deg)', opacity: 1, offset: .8 }, { transform: 'scale(1.5) rotate(500deg)', opacity: 0 }], 2100);
       const c = card(cx, cy, 2, w, h);
-      for (let i = 0; i < 34; i++) { const dx = (Math.random() - .5) * cw * 2.8, s = 8 + Math.random() * 12, p = box('', cx + dx, cy + Math.random() * ch, s, s, 3), hue = Math.random() * 360; p.style.cssText += `;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,hsl(${hue},95%,65%) 55%,hsla(${hue},95%,65%,0) 72%);opacity:0`; run(p, [{ transform: 'none', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: `translateY(${-ch * (1 + Math.random())}px)`, opacity: 0 }], 900 + Math.random() * 700, { delay: ms(Math.random() * 600), easing: 'ease-out' }); }
+      for (let i = 0; i < 40; i++) { const dx = (Math.random() - .5) * cw * 2.8, s = 5 + Math.random() * 5, sway = 6 + Math.random() * 10, p = box('', cx + dx, cy + Math.random() * ch, s, s, 3), hue = Math.random() * 360; p.style.cssText += `;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,hsl(${hue},95%,65%) 55%,hsla(${hue},95%,65%,0) 72%);opacity:0`; const up = ch * (1 + Math.random()); run(p, [{ transform: 'none', opacity: 0 }, { transform: `translate(${sway}px,${-up * .25}px)`, opacity: 1, offset: .25 }, { transform: `translate(${-sway}px,${-up * .5}px)`, opacity: .9, offset: .5 }, { transform: `translate(${sway}px,${-up * .75}px)`, opacity: .6, offset: .75 }, { transform: `translate(0,${-up}px)`, opacity: 0 }], 900 + Math.random() * 700, { delay: ms(Math.random() * 600), easing: 'ease-out' }); }
       await run(c, [{ transform: 'translateY(40px) scale(.5)', opacity: 0, filter: 'brightness(3)' }, { transform: 'scale(1.08)', opacity: 1, filter: 'brightness(1.6) drop-shadow(0 0 16px #fff)', offset: .8 }, { transform: 'none', opacity: 1, filter: 'brightness(1) drop-shadow(0 0 10px #fff)' }], 800, { easing: 'ease-out' });
       await nap(800);
       await run(c, [{ transform: 'none', opacity: 1 }, { transform: `translate(${hand.x - cx}px,${hand.y - cy}px) scale(.8)`, opacity: .3 }], 600, { easing: 'cubic-bezier(.5,0,.3,1)' });
     } else if (info.key === 'foolish') {
-      // おろかな埋葬（先輩 12-04）：夜と霧の場へ選んだカードを雑に投げ、十字架の墓標が思いきり突き刺さり、真っ黒なオーブになって消える
-      const w = cw * .85, h = w * 86 / 59, tilt = -17;
-      const night = box('', b.left + b.width / 2, b.top + b.height / 2, b.width, b.height, 0); night.style.cssText += ';background:rgba(3,4,10,.9);border-radius:12px;overflow:hidden';
-      for (let i = 0; i < 12; i++) { const f = document.createElement('div'), s = b.width * (.35 + Math.random() * .35); f.style.cssText = `position:absolute;left:${Math.random() * b.width - s / 2}px;top:${Math.random() * b.height - s / 2}px;width:${s}px;height:${s * .6}px;border-radius:50%;background:radial-gradient(closest-side,rgba(180,190,215,.2),rgba(180,190,215,0))`; night.appendChild(f); f.animate([{ transform: 'translateX(-30px)' }, { transform: 'translateX(30px)' }], { duration: ms(1800 + Math.random() * 900), direction: 'alternate', iterations: Infinity }); }
-      await run(night, [{ opacity: 0 }, { opacity: 1 }], 360);
+      // おろかな埋葬（先輩 12-04）：半透明の夜と霧の場へ、手札と同じ大きさのカードを雑に投げ、飾りのない石の十字架がまっすぐ落ちて刺さる。上の方から小さい黒いオーブに分かれて消える
+      const hands = [...root.querySelectorAll('#hand0 [data-uid], #hand1 [data-uid]')].map(e => e.offsetWidth).filter(v => v > 0);
+      const w = hands.length ? Math.max(...hands) : cw * .6, h = w * 86 / 59, tilt = -17;
+      const night = box('', b.left + b.width / 2, b.top + b.height / 2, b.width, b.height, 0); night.style.cssText += ';background:rgba(3,4,10,.5);border-radius:12px;overflow:hidden';
+      for (let i = 0; i < 12; i++) { const f = document.createElement('div'), s = b.width * (.35 + Math.random() * .35); f.style.cssText = `position:absolute;left:${Math.random() * b.width - s / 2}px;top:${Math.random() * b.height - s / 2}px;width:${s}px;height:${s * .6}px;border-radius:50%;background:radial-gradient(closest-side,rgba(180,190,215,.24),rgba(180,190,215,0));opacity:0`; night.appendChild(f); f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms(1100), delay: ms(i * 90), fill: 'forwards' }); f.animate([{ transform: 'translateX(-24px)' }, { transform: 'translateX(24px)' }], { duration: ms(2600 + Math.random() * 900), direction: 'alternate', iterations: Infinity }); }
+      await run(night, [{ opacity: 0 }, { opacity: 1 }], 1300);
       const c = card(cx, cy, 2, w, h);
-      await run(c, [{ transform: `translate(${b.width * .28}px,${b.height * .55}px) rotate(150deg) scale(1.5)`, opacity: .3 }, { transform: `translate(${b.width * .05}px,${-14}px) rotate(${tilt - 22}deg) scale(1.05)`, opacity: 1, offset: .68 }, { transform: `translate(-6px,6px) rotate(${tilt + 7}deg)`, offset: .86 }, { transform: `rotate(${tilt}deg)`, opacity: 1 }], 620, { easing: 'cubic-bezier(.3,.6,.5,1)' });
-      await nap(300);
-      const sh = h * 2.1, sw = sh * .62;
-      const cross = box('<svg viewBox="0 0 62 100" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(0 7px 6px rgba(0,0,0,.8))"><path d="M24 2 H38 V24 H58 V38 H38 V86 L31 100 L24 86 V38 H4 V24 H24 Z" fill="#9a9fab" stroke="#2a2c34" stroke-width="2.5"/><path d="M27 5 H31 V90 L27 83 Z M7 27 H55 V30 H7 Z" fill="#c6cbd6"/><path d="M35 40 L33 52 L37 58 L34 70 M12 34 L20 31" stroke="#4a4e59" stroke-width="1.2" fill="none"/><circle cx="31" cy="31" r="6" fill="#6a6f7c" stroke="#2a2c34" stroke-width="1.5"/></svg>', cx, cy - sh * .36, sw, sh, 3);
-      cross.style.transformOrigin = '50% 86%'; cross.style.clipPath = 'inset(-20% -30% 11% -30%)';
-      await run(cross, [{ transform: `translateY(${-b.height * .7}px) rotate(5deg) scale(1.7)`, opacity: .4 }, { transform: 'rotate(6deg) scale(1)', opacity: 1 }], 220, { easing: 'cubic-bezier(.7,0,1,.45)' });
-      const flash = box('', cx, cy, w * 4, w * 4, 4); flash.style.cssText += ';border-radius:50%;background:radial-gradient(circle,rgba(230,235,255,.95) 0 12%,rgba(160,170,220,.55) 34%,rgba(120,130,200,0) 70%)';
-      run(flash, [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 0 }], 320);
-      for (let i = 0; i < 22; i++) { const a = -Math.random() * Math.PI, d = w * (.8 + Math.random() * 2), p = box('', cx, cy + h * .15, 7, 7, 4); p.style.cssText += `;background:${i % 2 ? '#3a2f28' : '#6a6f7c'};border-radius:2px`; run(p, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(200deg)`, opacity: 0 }], 480 + Math.random() * 300, { easing: 'ease-out' }); }
-      run(layer, [{ transform: 'none' }, { transform: 'translate(-14px,16px)' }, { transform: 'translate(11px,-11px)' }, { transform: 'translate(-6px,6px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'none' }], 420, { fill: 'none' });
-      run(c, [{ transform: `rotate(${tilt}deg)` }, { transform: `rotate(${tilt + 6}deg) scale(.88)` }, { transform: `rotate(${tilt}deg) scale(.96)` }], 240);
+      await run(c, [{ transform: `translate(${b.width * .28}px,${b.height * .55}px) rotate(150deg) scale(1.3)`, opacity: .3 }, { transform: `translate(${b.width * .05}px,${-14}px) rotate(${tilt - 22}deg) scale(1.05)`, opacity: 1, offset: .68 }, { transform: `translate(-6px,6px) rotate(${tilt + 7}deg)`, offset: .86 }, { transform: `rotate(${tilt}deg)`, opacity: 1 }], 620, { easing: 'cubic-bezier(.3,.6,.5,1)' });
+      await nap(450);
+      const sh = h * 1.7, sw = sh * .64;
+      const cross = box('<svg viewBox="0 0 64 100" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(0 6px 5px rgba(0,0,0,.7))"><path d="M23 2 L41 3 L40 24 L61 23 L62 40 L41 41 L42 100 L22 100 L23 41 L2 40 L3 23 L23 24 Z" fill="#7d7f84" stroke="#3a3c41" stroke-width="1.5" stroke-linejoin="round"/><g fill="#6a6c72"><circle cx="29" cy="12" r="2.4"/><circle cx="12" cy="32" r="1.8"/><circle cx="36" cy="52" r="2"/><circle cx="28" cy="70" r="1.5"/><circle cx="50" cy="29" r="1.4"/></g><g fill="#94979c"><circle cx="34" cy="20" r="1.6"/><circle cx="27" cy="46" r="1.9"/><circle cx="19" cy="28" r="1.2"/></g></svg>', cx, cy - sh * .36, sw, sh, 3);
+      await run(cross, [{ transform: `translateY(${-b.height * .75}px)`, opacity: .6, clipPath: 'inset(-20% -30% 11% -30%)' }, { transform: 'none', opacity: 1, clipPath: 'inset(-20% -30% 11% -30%)' }], 300, { easing: 'cubic-bezier(.7,0,1,.6)' });
+      for (let i = 0; i < 18; i++) { const a = -Math.random() * Math.PI, d = w * (.7 + Math.random() * 1.4), p = box('', cx, cy + h * .15, 5, 5, 4); p.style.cssText += `;background:${i % 2 ? '#4a4038' : '#7d7f84'};border-radius:2px`; run(p, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(200deg)`, opacity: 0 }], 480 + Math.random() * 300, { easing: 'ease-out' }); }
+      run(layer, [{ transform: 'none' }, { transform: 'translate(0,12px)' }, { transform: 'translate(0,-6px)' }, { transform: 'translate(0,3px)' }, { transform: 'none' }], 360, { fill: 'none' });
+      run(c, [{ transform: `rotate(${tilt}deg)` }, { transform: `rotate(${tilt + 5}deg) scale(.9)` }, { transform: `rotate(${tilt}deg) scale(.97)` }], 240);
       await nap(850);
-      // 十字架もカードも、真っ黒なオーブになって消える
-      const orb = (x, y, s) => { const o = box('', x, y, s, s, 5); o.style.cssText += ';border-radius:50%;background:radial-gradient(circle,#000 0 48%,rgba(20,0,40,.95) 60%,rgba(90,50,150,.55) 70%,rgba(40,0,80,0) 76%);opacity:0'; return o; };
-      const big = [orb(cx, cy, h * 1.3), orb(cx, cy - sh * .36, sw * 1.3)];
-      run(c, [{ filter: 'brightness(1)', opacity: 1 }, { filter: 'brightness(0)', opacity: 0 }], 520);
-      run(cross, [{ filter: 'brightness(1)', opacity: 1 }, { filter: 'brightness(0)', opacity: 0 }], 520);
-      await Promise.all(big.map(o => run(o, [{ transform: 'scale(.15)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 480)));
-      for (let i = 0; i < 18; i++) { const o = orb(cx + (Math.random() - .5) * w, cy - Math.random() * sh * .6 + h * .3, 12 + Math.random() * 18); run(o, [{ transform: 'none', opacity: 1 }, { transform: `translate(${(Math.random() - .5) * 90}px,${-50 - Math.random() * 110}px) scale(.1)`, opacity: 0 }], 700 + Math.random() * 400, { easing: 'ease-out' }); }
-      await Promise.all(big.map(o => run(o, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }], 600, { easing: 'ease-in' })));
-      await run(night, [{ opacity: 1 }, { opacity: 0 }], 520);
+      // 上の方から削れて、小さい黒いオーブに分かれて昇りながら消える
+      const topY = cy - sh * .36 - sh / 2, botY = cy + h / 2, span = botY - topY, DUR = 1700;
+      const eat = (el, y0, hh) => { const a = Math.max(0, (y0 - topY) / span), z = Math.min(1, (y0 + hh - topY) / span); run(el, [{ clipPath: 'inset(0% -30% 0% -30%)' }, { clipPath: 'inset(100% -30% 0% -30%)' }], DUR * (z - a), { delay: ms(DUR * a), easing: 'linear' }); };
+      cross.style.clipPath = 'inset(0% -30% 11% -30%)';
+      eat(cross, cy - sh * .36 - sh / 2, sh * .89); eat(c, cy - h / 2, h);
+      for (let i = 0; i < 90; i++) {
+        const f = i / 90, y = topY + f * span, half = y < cy - h / 2 ? sw / 2 * (Math.abs((y - topY) / sh - .31) < .1 ? 1 : .32) : w / 2, s = 5 + Math.random() * 7;
+        const o = box('', cx + (Math.random() - .5) * half * 2, y, s, s, 5); o.style.cssText += ';border-radius:50%;background:radial-gradient(circle,#000 0 45%,rgba(25,0,45,.95) 58%,rgba(110,70,180,.6) 70%,rgba(40,0,80,0) 76%);opacity:0';
+        run(o, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'translate(0,-6px) scale(1)', opacity: 1, offset: .2 }, { transform: `translate(${(Math.random() - .5) * 50}px,${-30 - Math.random() * 70}px) scale(.15)`, opacity: 0 }], 700 + Math.random() * 500, { delay: ms(f * DUR), easing: 'ease-out' });
+      }
+      await nap(DUR + 900);
+      await run(night, [{ opacity: 1 }, { opacity: 0 }], 700);
     } else if (info.key === 'reinforce') {
       const tilt = 13;
       // 先輩 12-03：カードは小さく（手札の見た目くらい）
@@ -991,48 +1036,57 @@ const FX = {
   /* ---------- 先輩 12-03：テラ・フォーミング／おろかな埋葬／手札抹殺／手札断殺／次元幽閉／ディメンション・マジック ---------- */
   /* テラ・フォーミング（先輩 12-04 一新）：場全体が神々しく虹色に光り、置き場の線が虹色に輝き、虹のオーブが浮かび上がる → だんだん消える */
   terra(S) {
-    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 3400;
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 4800;
     let zones = null; // 盤面は演出の始まりの後に分かるので、描く時に測る
-    at(S, 100, () => { S.dark = .4; });
-    const power = t => Math.min(1, Math.max(0, (t - 150) / 700)) * Math.min(1, Math.max(0, (END - 300 - t) / 1000));
+    at(S, 100, () => { S.dark = .3; });
+    const power = t => { const a = Math.min(1, Math.max(0, (t - 100) / 2000)), z = Math.min(1, Math.max(0, (END - 200 - t) / 1000)); return a * a * (3 - 2 * a) * z; };
+    // 心臓の鼓動（ドクン、ドクン）：強い拍と少し弱い拍の組を、くり返す
+    const beat = t => { const u = t - 1500; if (u < 0) return 0; const p = u % 920, one = (at0, k) => p < at0 ? 0 : Math.exp(-(p - at0) / 110) * k * Math.min(1, (p - at0) / 40); return Math.min(1, one(0, 1) + one(240, .7)); };
     S.floor = [(c, t) => {
-      const k = power(t); if (!k) return;
+      const k = power(t); if (!k) return; const b = beat(t);
       c.save(); c.globalCompositeOperation = 'lighter';
       const g = c.createLinearGradient(B.left, B.top, B.right, B.bottom);
       for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 60 + t / 7) % 360},95%,62%,.28)`);
-      c.globalAlpha = k; c.fillStyle = g; c.fillRect(B.left, B.top, w, h);
-      const r = c.createRadialGradient(B.cx, B.cy, 0, B.cx, B.cy, Math.max(w, h) * .65); r.addColorStop(0, 'rgba(255,255,235,.6)'); r.addColorStop(1, 'rgba(255,255,235,0)'); c.fillStyle = r; c.fillRect(B.left, B.top, w, h);
-      c.translate(B.cx, B.cy); c.rotate(t / 5000);
-      for (let i = 0; i < 14; i++) { c.rotate(TAU / 14); c.fillStyle = `hsla(${(i * 26 + t / 9) % 360},90%,75%,.14)`; c.beginPath(); c.moveTo(0, 0); c.lineTo(h, -h * .06); c.lineTo(h, h * .06); c.closePath(); c.fill(); }
+      c.globalAlpha = k * (.6 + .4 * b); c.fillStyle = g; c.fillRect(B.left, B.top, w, h);
+      const r = c.createRadialGradient(B.cx, B.cy, 0, B.cx, B.cy, Math.max(w, h) * (.55 + .2 * b)); r.addColorStop(0, `rgba(255,255,235,${.25 + .55 * b})`); r.addColorStop(1, 'rgba(255,255,235,0)'); c.globalAlpha = k; c.fillStyle = r; c.fillRect(B.left, B.top, w, h);
       c.restore();
     }];
+    const orbs = Array.from({ length: 80 }, () => ({ x: B.left + Math.random() * w, y: B.top + h * (.2 + Math.random() * .85), born: 900 + Math.random() * 2400, v: (.03 + Math.random() * .05) * U, amp: (4 + Math.random() * 10) * U, f: 260 + Math.random() * 260, ph: Math.random() * TAU, r: (1.6 + Math.random() * 2.2) * U, hue: Math.random() * 360 }));
     S.over = [(c, t) => {
-      const k = power(t); if (!k) return;
+      const k = power(t); if (!k) return; const b = beat(t);
       if (!zones) zones = S.boardEl ? [...S.boardEl.querySelectorAll('.zone, [data-pile]')].map(e => e.getBoundingClientRect()) : [];
       c.save(); c.globalAlpha = k;
       zones.forEach(z => {
-        const col = `hsl(${((z.left - B.left) / w * 300 + (z.top - B.top) / h * 160 + t / 5) % 360},100%,55%)`;
-        c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 18; c.lineWidth = 4.5 * U; rr(c, z.left, z.top, z.width, z.height, 6); c.stroke(); c.stroke();
-        c.shadowBlur = 0; c.strokeStyle = '#ffffff'; c.lineWidth = 1.4; rr(c, z.left, z.top, z.width, z.height, 6); c.stroke();
+        const col = `hsl(${((z.left - B.left) / w * 300 + (z.top - B.top) / h * 160 + t / 5) % 360},100%,60%)`;
+        c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 5 + 10 * b; c.lineWidth = 1.3; rr(c, z.left, z.top, z.width, z.height, 6); c.stroke();
+      });
+      c.shadowBlur = 0;
+      // 小さいオーブが、左右に揺れながら昇る
+      orbs.forEach(o => {
+        const age = t - o.born; if (age < 0) return;
+        const x = o.x + Math.sin(age / o.f + o.ph) * o.amp, y = o.y - age * o.v, R = o.r * (1 + .35 * b) * 2.6;
+        const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, '#fff'); g.addColorStop(.38, `hsla(${o.hue},95%,68%,.95)`); g.addColorStop(1, `hsla(${o.hue},95%,65%,0)`);
+        c.globalAlpha = k * Math.min(1, age / 600); c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill();
       });
       c.restore();
     }];
-    for (let i = 0; i < 90; i++) at(S, 500 + Math.random() * 1700, () => P(S, { x: B.left + Math.random() * w, y: B.top + h * (.15 + Math.random() * .85), vx: (Math.random() - .5) * .7, vy: -.8 - Math.random() * 1.8, life: 55 + Math.random() * 40, sz: (5 + Math.random() * 9) * U, hue: Math.random() * 360, drag: .995, grav: -.006 }));
-    at(S, 700, () => { S.flash = .5; S.flashC = '255,250,225'; S.rings.push({ x: B.cx, y: B.cy, r: 10, v: 9 * U, a: 1, c: '#ffffff', lw: 4 }); });
     S.end = END;
   },
 
   /* おろかな埋葬（先輩 12-04 一新）：場が夜の黒になり、薄い霧が覆う → 扇形の選ぶ画面へ（選んだ後は playPickLanding） */
   foolish(S) {
-    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 2800;
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 4000;
     const fog = Array.from({ length: 26 }, () => [Math.random(), Math.random(), Math.random()]);
     S.floor = [(c, t) => {
-      const k = Math.min(1, Math.max(0, (t - 100) / 800)) * Math.min(1, Math.max(0, (END - t) / 600)); if (!k) return;
+      const out = Math.min(1, Math.max(0, (END - t) / 600)), dim = Math.min(1, Math.max(0, (t - 100) / 2000)) * out; if (!dim) return;
       c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
-      c.globalAlpha = k * .94; c.fillStyle = '#03040a'; c.fillRect(B.left, B.top, w, h); c.globalAlpha = k;
+      // 半透明の夜：デッキもプレイマットも透けて見える
+      c.globalAlpha = dim * .52; c.fillStyle = '#03040a'; c.fillRect(B.left, B.top, w, h);
       fog.forEach(([a, b, s], i) => {
-        const R = (50 + s * 80) * U, px = B.left - R + ((a * (w + R * 2) + t * (.015 + s * .03) * (i % 2 ? 1 : -1)) % (w + R * 2) + w + R * 2) % (w + R * 2), py = B.top + b * h + Math.sin(t / 700 + i) * 10 * U;
-        const g = c.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, 'rgba(190,200,225,.26)'); g.addColorStop(1, 'rgba(180,190,215,0)'); c.fillStyle = g; c.fillRect(px - R, py - R, R * 2, R * 2);
+        const R = (50 + s * 80) * U, px = B.left - R + ((a * (w + R * 2) + t * (.008 + s * .016) * (i % 2 ? 1 : -1)) % (w + R * 2) + w + R * 2) % (w + R * 2), py = B.top + b * h + Math.sin(t / 900 + i) * 8 * U;
+        // 霧は一つずつ、ゆっくりかかっていく
+        const k = Math.min(1, Math.max(0, (t - 200 - i * 70) / 1400)) * out; if (!k) return;
+        const g = c.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, 'rgba(190,200,225,.2)'); g.addColorStop(1, 'rgba(180,190,215,0)'); c.globalAlpha = k; c.fillStyle = g; c.fillRect(px - R, py - R, R * 2, R * 2);
       });
       c.restore();
     }];
@@ -1043,28 +1097,40 @@ const FX = {
   erase(S) {
     const B = S.B, U = S.U, T = S.I.thrown || [], D = S.I.draws || [];
     S.full = true;
-    const R = Math.min(125 * U, (B.right - B.left) * .34), FALL = 800, last = FALL + T.length * 150 + 900, SHUT = last + 100;
+    const R = Math.min(125 * U, (B.right - B.left) * .34), FALL = 800, last = FALL + T.length * 190 + 1500, SHUT = last + 100;
     at(S, 200, () => { S.dark = .45; });
+    // ただ大きくて深い穴：ぎざぎざの岩の口、奥へ行くほど暗い岩壁、底は光が届かない。まわりに禍々しい気配
+    const jag = Array.from({ length: 40 }, (_, i) => .9 + Math.random() * .18 + (i % 5 === 0 ? .06 : 0));
+    const ring = (c, s, dy) => { c.beginPath(); jag.forEach((j, i) => { const a = i / jag.length * TAU, rr0 = R * s * (1 + (j - 1) * (1.2 - s * .2)), x = Math.cos(a) * rr0, y = Math.sin(a) * rr0 * .66 + dy; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); };
     S.floor = [(c, t) => {
-      const o = ease(Math.max(0, Math.min(1, (t - 250) / 550))) * Math.max(0, 1 - Math.max(0, t - SHUT) / 350); if (o <= 0) return;
-      c.save(); c.translate(B.cx, B.cy); c.scale(o, o * .66);
-      const g = c.createRadialGradient(0, 0, 0, 0, 0, R * 1.35); g.addColorStop(0, '#000'); g.addColorStop(.68, '#000'); g.addColorStop(.76, '#24103a'); g.addColorStop(.84, 'rgba(150,90,230,.8)'); g.addColorStop(1, 'rgba(80,30,140,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 1.35, 0, TAU); c.fill();
-      c.strokeStyle = 'rgba(190,140,255,.35)'; c.lineWidth = 3;
-      for (let i = 0; i < 5; i++) { const r = R * (.95 - i * .17), a = t / (300 - i * 40) + i * 1.7; c.beginPath(); c.arc(0, 0, r, a, a + 2.2); c.stroke(); }
+      const o = ease(Math.max(0, Math.min(1, (t - 250) / 650))) * Math.max(0, 1 - Math.max(0, t - SHUT) / 350); if (o <= 0) return;
+      c.save(); c.translate(B.cx, B.cy); c.scale(o, o);
+      const haze = c.createRadialGradient(0, 0, R * .6, 0, 0, R * 1.5); haze.addColorStop(0, 'rgba(70,0,25,.75)'); haze.addColorStop(.55, 'rgba(45,0,40,.45)'); haze.addColorStop(1, 'rgba(20,0,25,0)');
+      c.fillStyle = haze; c.beginPath(); c.arc(0, 0, R * 1.5, 0, TAU); c.fill();
+      c.strokeStyle = '#0b0508'; c.lineWidth = 2;
+      for (let i = 0; i < jag.length; i += 3) { const a = i / jag.length * TAU, x = Math.cos(a) * R, y = Math.sin(a) * R * .66; c.beginPath(); c.moveTo(x * .98, y * .98); c.lineTo(x * 1.14 + (jag[(i + 7) % 40] - 1) * R, y * 1.12); c.lineTo(x * (1.2 + jag[(i + 3) % 40] * .12), y * 1.3 + (jag[(i + 11) % 40] - 1) * R * .5); c.stroke(); }
+      ring(c, 1, 0); c.fillStyle = '#3a2b2c'; c.fill(); c.strokeStyle = 'rgba(190,150,140,.55)'; c.lineWidth = 1.6; c.stroke();
+      c.save(); ring(c, .98, 0); c.clip();
+      // 下の段ほど小さく、下へずれて、暗くなる
+      for (let i = 1; i <= 9; i++) { const s = 1 - i * .085, v = Math.max(0, 1 - i / 6); ring(c, s, i * R * .045); c.fillStyle = `rgb(${Math.round(38 * v * v)},${Math.round(24 * v * v)},${Math.round(27 * v * v)})`; c.fill(); }
+      const deep = c.createRadialGradient(0, R * .3, 0, 0, R * .3, R * .8); deep.addColorStop(0, '#000'); deep.addColorStop(.55, 'rgba(0,0,0,.96)'); deep.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = deep; c.fillRect(-R, -R, R * 2, R * 2);
+      c.restore();
+      for (let i = 0; i < 7; i++) { const p = ((t / 2600 + i / 7) % 1), x = Math.cos(i * 2.4) * R * .6 + Math.sin(t / 500 + i) * 8 * U, y = R * .2 - p * R * .9, s = R * (.14 + p * .2); const g = c.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, `rgba(40,0,22,${.5 * Math.sin(p * Math.PI)})`); g.addColorStop(1, 'rgba(40,0,22,0)'); c.fillStyle = g; c.fillRect(x - s, y - s, s * 2, s * 2); }
       c.restore();
     }];
     at(S, 300, () => { S.shake = 12 * U; });
     const order = T.map((_, i) => i).sort(() => Math.random() - .5);
     order.forEach((qi, n) => {
-      const q = T[qi], c = newCard(S, cardImg(q.d), q.x, q.y, { w: 52 });
-      at(S, FALL + n * 150, () => {
-        const t0 = S.t, x0 = c.x, y0 = c.y, ex = B.cx + (Math.random() - .5) * R * .9, ey = B.cy + (Math.random() - .5) * R * .35, spin = (Math.random() - .5) * 9, lift = (30 + Math.random() * 90) * U;
+      const q = T[qi], face = cardImg(q.d), c = newCard(S, face, q.x, q.y, { w: 52 });
+      at(S, FALL + n * 190, () => {
+        const t0 = S.t, x0 = c.x, y0 = c.y, ex = B.cx + (Math.random() - .5) * R * .9, ey = B.cy - R * (.55 + Math.random() * .35), turns = 2.5 + Math.random() * 1.5, tilt = (Math.random() - .5) * 1.6;
         hook(S, t => {
-          const a = Math.min(1, (t - t0) / 480), f = Math.max(0, Math.min(1, (t - t0 - 480) / 420));
-          c.x = x0 + (ex - x0) * ease(a) + (B.cx - ex) * f; c.y = y0 + (ey - y0) * ease(a) - Math.sin(a * Math.PI) * lift + (B.cy + 14 * U - ey) * f * f;
-          c.rot = spin * (a * .5 + f * .5); c.s = 1 - .92 * f * f; c.sy = 1 - .45 * f; c.a = 1 - Math.max(0, f - .65) / .35;
-          return t - t0 < 920;
+          // 穴の真上まで運ばれて、裏表にくるくる回りながら落ち、だんだん闇に見えなくなる
+          const a = Math.min(1, (t - t0) / 420), f = Math.max(0, Math.min(1, (t - t0 - 420) / 1000)), turn = Math.cos((a * .3 + f) * turns * TAU);
+          c.x = x0 + (ex - x0) * ease(a) + (B.cx - ex) * f * .8; c.y = y0 + (ey - y0) * ease(a) + (B.cy + R * .3 - ey) * f * f;
+          c.flip = Math.max(.05, Math.abs(turn)); c.img = turn < 0 ? backImg() : face; c.rot = tilt * (a * .4 + f);
+          c.s = 1 + .15 * Math.sin(a * Math.PI) - .8 * f; c.burn = Math.min(1, f * 1.5); c.a = 1 - Math.pow(f, 1.6);
+          return t - t0 < 1420;
         });
       });
     });
@@ -1461,13 +1527,13 @@ Object.assign(MAT, {
   },
   /* おろかな埋葬：夜の黒と、薄い霧 */
   foolish(S, x, w, h, t) {
-    matFill(x, w, h, ['#02030a', '#080a14', '#020308']);
+    matFill(x, w, h, ['rgba(2,3,10,.55)', 'rgba(8,10,20,.45)', 'rgba(2,3,8,.55)']);
     S.mat.seed.slice(0, 16).forEach(([a, b, s], i) => { const R = 50 + s * 80, px = ((a * w + t * (.008 + s * .02)) % (w + R * 2)) - R, py = b * h + Math.sin(t / 900 + i) * 8, g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, 'rgba(170,185,220,.13)'); g.addColorStop(1, 'rgba(170,185,220,0)'); x.fillStyle = g; x.fillRect(px - R, py - R, R * 2, R * 2); });
   },
   /* 手札抹殺：ひび割れた暗い地面 */
   erase(S, x, w, h, t) {
     matFill(x, w, h, ['#141018', '#221a2c', '#0a080e']);
-    x.strokeStyle = 'rgba(160,110,230,.35)'; x.lineWidth = 1.4;
+    x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 1.6;
     for (let i = 0; i < 11; i++) { let px = w / 2, py = h / 2; const a = i / 11 * TAU; x.beginPath(); x.moveTo(px, py); for (let k = 1; k < 9; k++) { const [u, v] = S.mat.seed[(i * 9 + k) % S.mat.seed.length]; px += Math.cos(a + (u - .5) * 1.2) * w * .09; py += Math.sin(a + (v - .5) * 1.2) * h * .07; x.lineTo(px, py); } x.stroke(); }
   },
   /* 手札断殺：墨色の地に、走る刀の筋 */
