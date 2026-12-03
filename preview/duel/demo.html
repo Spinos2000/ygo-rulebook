@@ -189,12 +189,12 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "M 
 <div id="ackThink" role="status" hidden>🤔 相手が考えています…</div>
 <div id="ackCut" role="status" aria-live="assertive" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261204-0827-e65350d435';
-import { ATTR, RACE_CHAR, SPELL_MARK, TRAP_MARK, FRAME_NAME } from './fx.js?v=20261204-0827-e65350d435';
-import { unlock } from './sound.js?v=20261204-0827-e65350d435';
-import { CARD_POOL } from './data/cardpool.js?v=20261204-0827-e65350d435';
-import { createGame, legalActions } from './engine/game.js?v=20261204-0827-e65350d435';
-import { answerCandidates } from './ai/cpu.js?v=20261204-0827-e65350d435';
+import { mountDuel } from './embed.js?v=20261204-0839-fac8330cf2';
+import { ATTR, RACE_CHAR, SPELL_MARK, TRAP_MARK, FRAME_NAME } from './fx.js?v=20261204-0839-fac8330cf2';
+import { unlock } from './sound.js?v=20261204-0839-fac8330cf2';
+import { CARD_POOL } from './data/cardpool.js?v=20261204-0839-fac8330cf2';
+import { createGame, legalActions } from './engine/game.js?v=20261204-0839-fac8330cf2';
+import { answerCandidates } from './ai/cpu.js?v=20261204-0839-fac8330cf2';
 
 const host = document.getElementById('duel-host');
 // 名札の帯：試作版（/preview/）の時だけ出す。版の名前は version.json（作る時に書く）から読む
@@ -221,19 +221,12 @@ const PIT_STEP = (a, S) => a.type === 'activate' && S.cards[a.card].code === C.p
 // 増援・封印の黄金櫃（先輩 12/03）：発動→専用演出→選ぶ画面（選ぶのは見ている人）
 const pickScene = code => p => ({ tp: p, hand: { [p]: [code] }, deck: { [p]: ['5503', '5504', '6471'] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === code] });
 const SCENES = [
-  // 強欲で謙虚な壺（先輩 12/03）：炎と渦の中で山札から3枚→選ぶ画面
-  ['🏺 壺：炎と渦', '赤黒の炎と青白の渦の中で3枚から選ぶ', pickScene(C.humble)],
-  // 魔宮の賄賂（先輩 12/03）：相手の魔法の発動に賄賂でチェーン→金貨3枚を受け取らせる→無効にしたカードが破壊→相手が1枚引く
-  ['💰 賄賂：無効にして1枚', '相手の壺の発動を無効にして、相手が1枚ドロー', p => ({ tp: 1 - p, set: { [p]: [C.bribe] }, hand: { [1 - p]: [C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.humble, (a, S) => a.type === 'activate' && S.cards[a.card].code === C.bribe] })],
-  ['⚔️ 増援：演出と選ぶ画面', 'デッキから戦士を自分で選ぶ', p => pickScene(C.reinforce)(p)],
-  ['⚱️ 黄金櫃：演出と選ぶ画面', 'デッキから1枚を自分で選ぶ', p => pickScene(C.sarco)(p)],
+  ['⚱️ 黄金櫃：演出と選ぶ画面', '🌙消え方の見本・デッキから1枚を自分で選ぶ', p => pickScene(C.sarco)(p)],
   // 先輩 12-03：新しい6枚
   ['⛰️ テラ・フォーミング', '大地が隆起してフィールド魔法を自分で選ぶ', p => ({ tp: p, hand: { [p]: [C.terra] }, deck: { [p]: [C.valley, '6759', '6668'] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.terra] })],
   ['🪦 おろかな埋葬', '選んだモンスターが墓へ沈む', p => ({ tp: p, hand: { [p]: [C.foolish] }, deck: { [p]: [C.bm, C.dmagic, C.b, C.c] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.foolish] })],
-  ['🌪️ 手札抹殺', 'お互いの手札を消し飛ばして引き直す', p => ({ tp: p, hand: { [p]: [C.erase, C.bm, C.b, C.c], [1 - p]: [C.a, C.d, C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.erase] })],
-  ['🗡️ 手札断殺', '2枚ずつ両断して引く（自分の2枚は自分で選ぶ）', p => ({ tp: p, hand: { [p]: [C.sever, C.bm, C.b, C.c], [1 - p]: [C.a, C.d, C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.sever] })],
-  ['⛓️ 次元幽閉', '攻撃モンスターを異次元へ', p => ({ tp: 1 - p, set: { [p]: [C.prison] }, mons: { [1 - p]: [C.bm] }, steps: [a => a.type === 'nextPhase' && a.to === 'battle', a => a.type === 'attack', (a, S) => a.type === 'activate' && S.cards[a.card].code === C.prison] })],
-  ['🎩 ディメンション・マジック', '箱に入れて呼び出し、1体を破壊（選ぶのは自分）', p => ({ tp: p, mons: { [p]: [C.skilled], [1 - p]: [C.a] }, hand: { [p]: [C.dimmagic, C.bm] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.dimmagic] })],
+  ['🌪️ 手札抹殺', '🌙消え方の見本・お互いの手札を消し飛ばして引き直す', p => ({ tp: p, hand: { [p]: [C.erase, C.bm, C.b, C.c], [1 - p]: [C.a, C.d, C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.erase] })],
+  ['🎩 ディメンション・マジック', '🌙消え方の見本・箱に入れて呼び出し、1体を破壊（選ぶのは自分）', p => ({ tp: p, mons: { [p]: [C.skilled], [1 - p]: [C.a] }, hand: { [p]: [C.dimmagic, C.bm] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.dimmagic] })],
   // 先輩 12-04：演出を足した4枚
   ['🐉 混沌帝龍', 'お互いの手札と場を全部墓地へ（起動効果）', p => ({ tp: p, mons: { [p]: [C.emperor, C.b], [1 - p]: [C.a, C.d] }, set: { [1 - p]: [C.mirror] }, hand: { [p]: [C.bm, C.c], [1 - p]: [C.a, C.d, C.humble] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.emperor] })],
   ['🌀 融合', '融合モンスターと素材を自分で選ぶ', p => ({ tp: p, hand: { [p]: [C.fusion, C.bm, C.buster] }, extra: { [p]: [C.paladin] }, steps: [(a, S) => a.type === 'activate' && S.cards[a.card].code === C.fusion] })],

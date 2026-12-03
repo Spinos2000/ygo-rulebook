@@ -1,7 +1,12 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261204-0827-e65350d435';
+import { cardImg, backImg } from './fx.js?v=20261204-0839-fac8330cf2';
 const TAU = Math.PI * 2;
+/** なだらかな終わり方（先輩 12-04 の見本）：この長さをかけて、ゆっくり始まりゆっくり終わる形で消える */
+const SOFT_OUT = 1800;
+const soft = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+/** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
+const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
 /** 文字は、見せ終わったら速く消す（そのあとで画面がゆっくり消える） */
@@ -439,8 +444,10 @@ export async function playPickLanding(root, info) {
       const ring = box('', tx, ty, w * 3, w * 3, 12); ring.style.cssText += ';border-radius:50%;background:radial-gradient(circle,#fff 0 12%,rgba(194,60,120,.9) 38%,rgba(90,0,60,0) 70%)';
       run(ring, [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.4)', opacity: 0 }], 520);
       for (let i = 0; i < 28; i++) { const a = Math.random() * Math.PI * 2, d = w * (.9 + Math.random() * 1.8), p = box('', tx + (Math.random() - .5) * w * .6, ty + (Math.random() - .5) * h * .6, 6, 11, 12); p.style.cssText += `;background:${['#fff', '#c23c78', '#1a0a14', '#aab0bc'][i % 4]}`; run(p, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(320deg) scale(.3)`, opacity: 0 }], 520 + Math.random() * 300, { easing: 'ease-out' }); }
-      [...layer.children].forEach(x => { if (x !== ring && x.style.zIndex !== '12') run(x, [{ opacity: 1 }, { opacity: 0 }], 260); });
-      await nap(750);
+      // 鎖とナイフは、砕けた余韻を残してなだらかに消える
+      c.style.visibility = 'hidden';
+      await nap(450);
+      await softOut(layer, sp);
     } else if (info.key === 'terra') {
       // テラ・フォーミング（先輩 12-04）：選んだカードが虹の光とオーブに包まれて現れ、手札へ
       const w = cw * .9, h = w * 86 / 59;
@@ -535,7 +542,7 @@ export async function playPickLanding(root, info) {
       await run(chest, [{ transform: 'none', opacity: 1, filter: 'brightness(1)' }, { transform: `translate(${w * .22}px,${-h * .18}px) rotate(40deg) scale(.92)`, offset: .2 }, { transform: `translate(${-w * .14}px,${-h * .1}px) rotate(420deg) scale(.5)`, offset: .62, filter: 'brightness(.6)' }, { transform: `translate(0,${-h * .12}px) rotate(900deg) scale(0)`, opacity: 0, filter: 'brightness(.2)' }], 1100, { easing: 'cubic-bezier(.4,0,.7,.6)' });
       clearInterval(dots);
       await nap(150);
-      await run(hole, [{ opacity: 1, transform: 'scale(1) rotate(90deg)' }, { opacity: 0, transform: 'scale(0) rotate(200deg)' }], 340);
+      await run(hole, [{ opacity: 1, transform: 'scale(1) rotate(90deg)' }, { opacity: 0, transform: 'scale(.55) rotate(170deg)' }], SOFT_OUT, { easing: 'cubic-bezier(.45,0,.55,1)' });
     }
   } finally { layer.remove(); }
 }
@@ -549,10 +556,11 @@ export function playSignature(root, info) {
     cv.style.display = 'block';
     const step = now => {
       if (S.done) return;
-      tick(S, now); if (!S.full) maskToBoard(); veilOutside(S.dark > .01 ? `rgba(0,0,0,${S.dark * .65})` : null); drawMat(S);
+      tick(S, now); if (!S.full) maskToBoard(); veilOutside(S.dark > .01 ? `rgba(0,0,0,${S.dark * .65 * (S.softOut ? soft((S.end - S.t) / SOFT_OUT) : 1)})` : null); drawMat(S);
       // カード名の帯が読み終われるまでは終わらない。最後の0.5秒で画面全体をだんだん消す
       const end = S.title ? Math.max(S.end, S.title.t + 160 + TITLE_HOLD + TITLE_OUT + 1000) : S.end, left = end - S.t;
-      cv.style.opacity = left < 1000 ? String(Math.max(0, left / 1000)) : '';
+      const outMs = S.softOut ? SOFT_OUT : 1000;
+      cv.style.opacity = left < outMs ? String(S.softOut ? soft(left / outMs) : Math.max(0, left / outMs)) : '';
       if (fog) { fog.draw(S.t, Math.max(0, Math.min(1, S.t / 600, left / 800))); if (S.t > end) fog.remove(); }
       if (S.t > end) { cv.style.opacity = ''; S.done = true; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; if (S.mat) S.mat.ctx.clearRect(0, 0, S.mat.w, S.mat.h); resolve(); return; }
       requestAnimationFrame(step);
@@ -1319,8 +1327,10 @@ const FX = {
     // 真上から見た底なしのワームホール：まるい口から中心へ、輪と筋が渦を巻いて吸いこまれ、奥は光が届かない
     const motes = Array.from({ length: 46 }, () => [Math.random(), Math.random(), Math.random()]);
     S.floor = [(c, t) => {
-      const o = ease(Math.max(0, Math.min(1, (t - 250) / 650))) * Math.max(0, 1 - Math.max(0, t - SHUT) / 350); if (o <= 0) return;
-      c.save(); c.translate(B.cx, B.cy); c.scale(o, o);
+      const o = ease(Math.max(0, Math.min(1, (t - 250) / 650))) * (1 - soft((t - SHUT) / SOFT_OUT)); if (o <= 0) return;
+      // 閉じる時は、縮みきらずに、だんだん薄くなって消える
+      const z = t > SHUT ? .75 + .25 * o : o;
+      c.save(); c.globalAlpha = t > SHUT ? o : 1; c.translate(B.cx, B.cy); c.scale(z, z);
       const haze = c.createRadialGradient(0, 0, R * .8, 0, 0, R * 1.5); haze.addColorStop(0, 'rgba(80,0,40,.8)'); haze.addColorStop(.5, 'rgba(45,0,55,.45)'); haze.addColorStop(1, 'rgba(20,0,25,0)');
       c.fillStyle = haze; c.beginPath(); c.arc(0, 0, R * 1.5, 0, TAU); c.fill();
       const wall = c.createRadialGradient(0, 0, 0, 0, 0, R); wall.addColorStop(0, '#000'); wall.addColorStop(.4, '#000'); wall.addColorStop(.7, '#12030f'); wall.addColorStop(.92, '#3a0c2e'); wall.addColorStop(1, '#5a1440');
@@ -1359,7 +1369,8 @@ const FX = {
       });
     });
     D.forEach((q, i) => at(S, SHUT + 350 + i * 170, () => { const c = newCard(S, backImg(), q.from.x, q.from.y, { w: 48, glow: 1, gc: '#c9a7ff' }); move(S, c, q.to, 520, { arc: 60 * U }); at(S, S.t + 560, () => { c.a = 0; burst(S, q.to.x, q.to.y, 10, ['#ffffff', '#c9a7ff'], 3, 24, 2); }); }));
-    S.end = SHUT + 1300 + D.length * 170;
+    S.softOut = true; // 画面全体（暗さ・背景）も、なだらかに消す
+    S.end = SHUT + SOFT_OUT + 200 + D.length * 170;
   },
 
   /* 手札断殺：お互いの2枚が前に出て並び、一太刀で両断 → 墓地へ → 2枚ずつ引く */
@@ -1551,7 +1562,7 @@ function sizeMat(S) {
   m.seed = Array.from({ length: 140 }, () => [Math.random(), Math.random(), Math.random()]);
 }
 /** 柄の濃さ：始まりで現れ、終わりで消える */
-function matAlpha(S) { const t = S.t; return Math.min(1, Math.max(0, (t - 150) / 450)) * (t > S.end - 650 ? Math.max(0, (S.end - t) / 650) : 1); }
+function matAlpha(S) { const t = S.t; return Math.min(1, Math.max(0, (t - 150) / 450)) * (S.softOut ? soft((S.end - t) / SOFT_OUT) : t > S.end - 650 ? Math.max(0, (S.end - t) / 650) : 1); }
 function drawMat(S) {
   const m = S.mat; if (!m) return;
   const x = m.ctx, al = matAlpha(S);
