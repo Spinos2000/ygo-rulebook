@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261204-0839-fac8330cf2';
+import { cardImg, backImg, fusionVortex } from './fx.js?v=20261204-0848-6ee11ffd06';
 const TAU = Math.PI * 2;
 /** なだらかな終わり方（先輩 12-04 の見本）：この長さをかけて、ゆっくり始まりゆっくり終わる形で消える */
 const SOFT_OUT = 1800;
@@ -716,32 +716,17 @@ const FX = {
     S.end = END;
   },
 
-  /* 融合：濃い青と赤の2つの流れが渦を巻いて、中心で1つに溶ける */
+  /* 融合（先輩 12-04）：「融合」のカードの絵の色の渦（水色と濃い青の帯・橙の炎の筋）が中心へ巻きこむ */
   fusion(S) {
     const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 3200;
     const power = t => Math.min(1, t / 800) * Math.min(1, Math.max(0, (END - t) / 900));
-    const bits = Array.from({ length: 110 }, (_, i) => [i % 2, Math.random(), Math.random()]);
     S.floor = [(c, t) => {
       const k = power(t); if (!k) return;
-      const R = Math.max(w, h) * .55;
       c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
-      c.globalAlpha = k * .45; c.fillStyle = '#0c0a1c'; c.fillRect(B.left, B.top, w, h);
-      c.translate(B.cx, B.cy); c.lineCap = 'round';
-      for (const side of [0, 1]) for (let arm = 0; arm < 3; arm++) {
-        const a0 = side * Math.PI + arm * .34 + t / 750;
-        for (let s = 0; s < 26; s++) {
-          const pt = v => { const r = R * Math.pow(1 - v, 1.25), a = a0 + v * 4.2; return [Math.cos(a) * r, Math.sin(a) * r]; };
-          const v = s / 26;
-          c.strokeStyle = side ? `rgba(215,20,45,${.35 + .55 * v})` : `rgba(25,60,230,${.4 + .55 * v})`; c.lineWidth = (3 + 16 * (1 - v)) * U * (arm === 1 ? 1 : .5);
-          c.globalAlpha = k; c.beginPath(); c.moveTo(...pt(v)); c.lineTo(...pt((s + 1) / 26)); c.stroke();
-        }
-      }
-      bits.forEach(([side, a, b]) => { const v = (b + t / (1700 + a * 900)) % 1, r = R * Math.pow(1 - v, 1.25), g = side * Math.PI + a * 1.1 + v * 4.2 + t / 750; c.globalAlpha = k * Math.sin(v * Math.PI); c.fillStyle = side ? '#ff5566' : '#5a8cff'; c.beginPath(); c.arc(Math.cos(g) * r, Math.sin(g) * r, (1.2 + a * 1.8) * U, 0, TAU); c.fill(); });
-      const m = Math.min(1, t / 2200), core = c.createRadialGradient(0, 0, 0, 0, 0, (30 + 60 * m) * U); core.addColorStop(0, 'rgba(255,248,235,.95)'); core.addColorStop(.4, 'rgba(180,150,220,.6)'); core.addColorStop(1, 'rgba(120,90,180,0)');
-      c.globalAlpha = k * m; c.fillStyle = core; c.beginPath(); c.arc(0, 0, (30 + 60 * m) * U, 0, TAU); c.fill();
+      c.globalAlpha = k * .8; fusionVortex(c, B.cx, B.cy, Math.hypot(w, h) * .56, t);
       c.restore();
     }];
-    at(S, 2100, () => { S.flash = .4; S.flashC = '245,235,255'; S.rings.push({ x: B.cx, y: B.cy, r: 10, v: 8 * U, a: 1, c: '#e8d8ff', lw: 3 }); });
+    at(S, 2100, () => { S.flash = .4; S.flashC = '215,245,255'; S.rings.push({ x: B.cx, y: B.cy, r: 10, v: 8 * U, a: 1, c: '#bdefff', lw: 3 }); });
     S.end = END;
   },
 
@@ -1576,12 +1561,9 @@ const MAT = {
     matFill(x, w, h, ['rgba(12,6,22,.62)', 'rgba(34,14,46,.5)', 'rgba(6,3,12,.62)']);
     S.mat.seed.slice(0, 34).forEach(([a, b, s]) => { const py = (b * h + t * (.012 + s * .02)) % h; x.fillStyle = s > .5 ? 'rgba(222,210,176,.55)' : 'rgba(120,80,150,.55)'; x.beginPath(); x.arc(a * w, py, 1 + s * 2, 0, TAU); x.fill(); });
   },
-  /* 融合：青と赤の渦 */
+  /* 融合：藍色の地（渦は手前で描く） */
   fusion(S, x, w, h, t) {
-    matFill(x, w, h, ['rgba(14,34,150,.66)', 'rgba(46,10,70,.5)', 'rgba(150,10,34,.66)']);
-    x.save(); x.translate(w / 2, h / 2); x.rotate(t / 3400); x.lineWidth = 2;
-    for (let i = 0; i < 6; i++) { x.rotate(TAU / 6); x.strokeStyle = i % 2 ? 'rgba(240,50,70,.6)' : 'rgba(60,100,255,.6)'; x.beginPath(); x.arc(w * .12, 0, w * .2 + i * 4, 0, Math.PI * 1.2); x.stroke(); }
-    x.restore();
+    matFill(x, w, h, ['rgba(22,26,92,.84)', 'rgba(34,40,138,.8)', 'rgba(22,26,92,.84)']);
   },
   /* エネミーコントローラー：暗いゲーム画面の格子 */
   controller(S, x, w, h, t) {

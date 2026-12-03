@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261204-0839-fac8330cf2';
+import { partnerLine } from './lines.js?v=20261204-0848-6ee11ffd06';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -586,11 +586,33 @@ const TEXT_OUT = 250;
 const textFade = (S, t) => Math.max(0, Math.min(1, (S.textEnd - t) / TEXT_OUT));
 /* 融合：素材が渦の中心へ集まる → 渦に巻き込まれて回りながら混ざる → 光って融合モンスターが現れる → 自分のマスへ降りる */
 const FU = { gather: 450, mix: 1750, born: 1950 };
-const FU_COLS = ['#c9a7ff', '#7f77dd', '#ff8ad8', '#6bd0ff', '#ffffff', '#b45cff'];
+const FU_COLS = ['#5fd8ff', '#2fb8ec', '#bdefff', '#38c8f4', '#ffb347', '#f0642a'];
 const lerp = (a, b, k) => a + (b - a) * k;
 
 /* ---------- プレイマットの柄：大きな召喚（エース・儀式・融合・神）の間だけ、盤面の地を召喚に合わせた柄に変える。
    カードを置く枠は盤面の上に残る。短い召喚（通常・セット・アドバンス・特殊・反転）は変えない ---------- */
+/** 融合の渦（先輩 12-04：「融合」のカードの絵の色と渦の形）。ぼかさず、平らな塗りの帯：水色と濃い青が交互に中心へ巻きこみ、
+ *  中心ほど速く回る。外側は橙の炎の筋2本が逆向きに回る。(cx,cy) 中心・R 半径・t 経過ミリ秒。濃さは呼ぶ側の globalAlpha */
+export function fusionVortex(x, cx, cy, R, t) {
+  const T = Math.PI * 2, N = 30, base = x.globalAlpha;
+  const turn = q => t / 1300 + (1 - q) * (1 - q) * (3.6 + Math.min(t, 4000) / 900); // q = 中心からの割合
+  const band = (q0, q1, ang, half, col) => {
+    x.fillStyle = col; x.beginPath();
+    const pt = (i, side) => { const q = q0 + (q1 - q0) * i / N, a = ang(q) + side * half(q, i / N); return [cx + Math.cos(a) * q * R, cy + Math.sin(a) * q * R]; };
+    for (let i = 0; i <= N; i++) { const [px, py] = pt(i, -1); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    for (let i = N; i >= 0; i--) x.lineTo(...pt(i, 1));
+    x.closePath(); x.fill();
+  };
+  x.save();
+  const cols = ['#2fb8ec', '#1b2fa8', '#38c8f4', '#1b2fa8', '#5fd8ff', '#1b2fa8'];
+  cols.forEach((col, k) => band(.04, 1.05, q => k / cols.length * T + turn(q), q => .27 + .1 * q, col));
+  // 炎の筋（渦と逆向き）。先が細く、ゆらめく
+  for (let k = 0; k < 2; k++) for (const [col, wide] of [['#f0642a', 1], ['#ffb347', .42]]) band(.5, 1, q => k * Math.PI - t / 900 - (q - .5) * 4.2, (q, v) => wide * (.2 * Math.sin(Math.PI * Math.min(1, v * .92 + .04)) * (1 + .3 * Math.sin(v * 17 - t / 110 + k * 3))), col);
+  // 真ん中はほぼ白い水色
+  for (const [r, col, a] of [[.17, '#5fd8ff', .75], [.12, '#8fe4ff', .9], [.07, '#bdefff', 1]]) { x.globalAlpha = base * a; x.fillStyle = col; x.beginPath(); x.arc(cx, cy, R * r * (1 + .06 * Math.sin(t / 130)), 0, T); x.fill(); }
+  for (let k = 0; k < 3; k++) { x.globalAlpha = base; band(0, .24, q => k / 3 * T + t / 260 + (1 - q / .24) * 3, q => .3, '#bdefff'); }
+  x.restore();
+}
 function sumMatStart(S, root, cvEl) {
   if (!cvEl || !SUM_MAT[S.how]) return;
   const r = cvEl.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), x = cvEl.getContext('2d');
@@ -663,24 +685,12 @@ const SUM_MAT = {
     for (let i = 0; i < 3; i++) { const q = a + i * TAU / 3; x.beginPath(); x.arc(c.x + Math.cos(q) * R, c.y + Math.sin(q) * R, 3, 0, TAU); x.fill(); }
     x.shadowBlur = 0;
   },
-  /* 融合：濃い赤と青の渦の模様が、中心へ流れ込む */
+  /* 融合：藍色の地に、水色と濃い青の渦・橙の炎の筋。盤面は少し透ける */
   fusion(S, x, w, h, t) {
-    const c = mloc(S, S.C.x, S.C.y), R = Math.hypot(w, h) * .8, spin = t / 900 + (t / 2600) ** 2 * 3;
-    x.fillStyle = '#0d0618'; x.fillRect(0, 0, w, h);
-    const g = x.createRadialGradient(c.x, c.y, 0, c.x, c.y, R * .7); g.addColorStop(0, 'rgba(190,130,240,.55)'); g.addColorStop(.35, 'rgba(100,20,130,.4)'); g.addColorStop(1, 'rgba(20,6,34,.1)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const cols = ['rgba(230,20,50,', 'rgba(30,70,255,', 'rgba(150,20,190,'];
-    x.save(); x.globalCompositeOperation = 'lighter';
-    for (let v = 0; v < 9; v++) {
-      x.strokeStyle = cols[v % 3] + '.85)'; x.lineWidth = 13 - (v % 3) * 3; x.beginPath();
-      for (let r = 8; r < R; r *= 1.06) { const ang = Math.log(r) * 1.9 - spin * 2.2 + v / 9 * TAU; const px = c.x + Math.cos(ang) * r, py = c.y + Math.sin(ang) * r * .75; r === 8 ? x.moveTo(px, py) : x.lineTo(px, py); }
-      x.stroke();
-    }
-    // 渦に沿って中心へ流れ込む光の粒
-    S.mat.seed.slice(0, 90).forEach(([a, b, q], i) => {
-      const f = ((t / 1400) * (.6 + q) + b) % 1, r = (1 - f) * R * .75 + 6, ang = Math.log(r) * 1.9 - spin * 2.2 + a * TAU;
-      x.fillStyle = cols[i % 3] + (.9 * f).toFixed(2) + ')'; x.beginPath(); x.arc(c.x + Math.cos(ang) * r, c.y + Math.sin(ang) * r * .75, 1.4 + q * 2, 0, TAU); x.fill();
-    });
-    x.restore();
+    const c = mloc(S, S.C.x, S.C.y), a = x.globalAlpha;
+    x.globalAlpha = a * .84; const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#161a5c'); g.addColorStop(1, '#22288a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.globalAlpha = a * .8; fusionVortex(x, c.x, c.y, Math.hypot(w, h) * .56, t);
+    x.globalAlpha = a;
   },
   /* 神：神ごとの色（オシリスは赤、オベリスクは青、ラーは金、ホルアクティは七色）の雷雲が渦巻く */
   god(S, x, w, h, t) {
@@ -950,12 +960,7 @@ function summonDraw(S) {
   if (k === 'fusion' && t < FU.born + 500) {
     const C = S.C, fa = Math.min(1, t / 350) * (t > FU.mix ? Math.max(0, 1 - (t - FU.mix) / 500) : 1);
     const p = Math.min(1, t / FU.mix), spin = t / 1000 * (2 + p * 9);
-    for (let v = 0; v < 6; v++) {
-      ctx.strokeStyle = FU_COLS[v]; ctx.globalAlpha = fa * .65; ctx.lineWidth = (5 - v * .5) * U; ctx.beginPath();
-      for (let a = 0; a < TAU * 1.6; a += .1) { const r3 = (10 + a * 15) * U * (1 - p * .25), ang = a + spin + v / 6 * TAU; const xx = C.x + Math.cos(ang) * r3, yy = C.y + Math.sin(ang) * r3 * .55; if (a) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); }
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1; glow(C.x, C.y, (60 + 60 * p) * U, '#c9a7ff', .8 * fa); glow(C.x, C.y, 26 * U * (1 + p), '#ffffff', fa);
+    ctx.globalAlpha = 1; glow(C.x, C.y, (60 + 60 * p) * U, '#5fd8ff', .8 * fa); glow(C.x, C.y, 26 * U * (1 + p), '#ffffff', fa);
   }
   if (k === 'god') {
     if (S.bolt && t - S.bolt.t < 120) {
