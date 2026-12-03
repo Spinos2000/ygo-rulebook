@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg } from './fx.js?v=20261203-1412-3ed5408760';
+import { cardImg, backImg } from './fx.js?v=20261203-1418-09d50cc8f6';
 const TAU = Math.PI * 2;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
 const TITLE_HOLD = 1600;
@@ -20,7 +20,7 @@ const norm = s => String(s || '').replace(/[\s－\-]/g, '');
 export function sigKey(name) { return SIG[norm(name)] || null; }
 
 /* ---------- 強欲で謙虚な壺の渦（先輩 12-03）：発動した時に生まれ、そのまま3枚を選ぶ画面の背景になる（途中で切りかえない・消さない） ----------
- * 左半分は濃い緑と黒（強欲）、右半分は薄緑と白（謙虚）。中心へゆっくり巻きこまれて混ざり合う。全画面で、専用演出（z26）と選ぶ画面（z28）の下 */
+ * 左半分は濃い緑と黒（強欲）、右半分は薄い青と白（謙虚）。中心へゆっくり巻きこまれて混ざり合う。全画面で、専用演出（z26）と選ぶ画面（z28）の下 */
 let swirl = null;
 export function startSwirl(root) {
   if (swirl && swirl.cv.isConnected) return;
@@ -46,7 +46,7 @@ export function stopSwirl() { if (swirl) { swirl.cv.remove(); swirl = null; } }
 function sideGrad(x, w, left, mid, right) { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, left); g.addColorStop(.3, left); g.addColorStop(.5, mid); g.addColorStop(.7, right); g.addColorStop(1, right); return g; }
 function drawSwirl(x, w, h, t, seed) {
   const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) * .56, rot = t / 2600;
-  x.fillStyle = sideGrad(x, w, '#06200f', '#3f7d52', '#c4ecc9'); x.fillRect(0, 0, w, h);
+  x.fillStyle = sideGrad(x, w, '#06200f', '#4a8a8a', '#bcdcff'); x.fillRect(0, 0, w, h);
   x.lineCap = 'round';
   // 渦の腕：色は画面の左右で決まるので、回って中心を越えると相手の色へ移り変わる
   const arm = (k, off, lw, style, al) => {
@@ -54,12 +54,12 @@ function drawSwirl(x, w, h, t, seed) {
     for (let q = 0; q <= 1.001; q += .035) { const r = 8 + q * R, a = k / 5 * TAU + rot + off + q * 3.4 + Math.sin(t / 420 + q * 9 + k) * .06 * q; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; q ? x.lineTo(px, py) : x.moveTo(px, py); }
     x.stroke();
   };
-  const deep = sideGrad(x, w, '#000000', '#0f3a20', '#8fd6a0'), main = sideGrad(x, w, '#0f5c2c', '#5fb878', '#ffffff'), line = sideGrad(x, w, '#2f9a55', '#d6ffe0', '#ffffff');
+  const deep = sideGrad(x, w, '#000000', '#14404a', '#7fb8f0'), main = sideGrad(x, w, '#0f5c2c', '#6fc0b0', '#ffffff'), line = sideGrad(x, w, '#2f9a55', '#dcf6ff', '#ffffff');
   const big = Math.max(18, Math.min(w, h) * .09);
   for (let k = 0; k < 5; k++) { arm(k, .45, big, deep, .8); arm(k, 0, big * .6, main, .75); arm(k, -.1, 3, line, .65); }
   x.globalAlpha = 1;
   // 中心へ吸いこまれる粒
-  const dot = [sideGrad(x, w, '#4fcf7a', '#c8ffd6', '#ffffff'), sideGrad(x, w, '#000000', '#1f6b3a', '#7fd697')];
+  const dot = [sideGrad(x, w, '#4fcf7a', '#cdf0ff', '#ffffff'), sideGrad(x, w, '#000000', '#2a6070', '#7ab8f5')];
   seed.forEach(([a, b, s], i) => {
     const f = ((t / 3600) * (.6 + s * .8) + b) % 1, r = (1 - f) * R, ang = a * TAU + f * 3.6 + rot;
     x.globalAlpha = Math.sin(f * Math.PI) * .9; x.fillStyle = dot[i % 2]; x.beginPath(); x.arc(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, 1 + s * 2.4, 0, TAU); x.fill();
@@ -67,7 +67,7 @@ function drawSwirl(x, w, h, t, seed) {
   x.globalAlpha = 1;
   // 中心：2つの色が混ざる光
   const rc = Math.min(w, h) * (.24 + .02 * Math.sin(t / 340)), g = x.createRadialGradient(cx, cy, 0, cx, cy, rc);
-  g.addColorStop(0, 'rgba(214,255,222,.8)'); g.addColorStop(.4, 'rgba(95,184,120,.4)'); g.addColorStop(1, 'rgba(95,184,120,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rc, 0, TAU); x.fill();
+  g.addColorStop(0, 'rgba(222,248,255,.8)'); g.addColorStop(.4, 'rgba(100,185,180,.4)'); g.addColorStop(1, 'rgba(100,185,180,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rc, 0, TAU); x.fill();
 }
 
 /* ---------- 下ごしらえ ---------- */
