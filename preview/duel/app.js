@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261203-1418-09d50cc8f6';
-import { fullThink } from './ai/levels.js?v=20261203-1418-09d50cc8f6';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261203-1418-09d50cc8f6';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261203-1418-09d50cc8f6';
-import { playBattle, playSummon, rarityOf } from './fx.js?v=20261203-1418-09d50cc8f6';
-import { playSignature, sigKey, startSwirl, stopSwirl } from './sig.js?v=20261203-1418-09d50cc8f6';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261203-1418-09d50cc8f6';
-import { firstEntrance } from './aces.js?v=20261203-1418-09d50cc8f6';
-import { RULINGS } from './data/rulings.js?v=20261203-1418-09d50cc8f6';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261203-1418-09d50cc8f6';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261203-1418-09d50cc8f6';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261203-1418-09d50cc8f6';
-import { joinSiteRoom } from './net/site-room.js?v=20261203-1418-09d50cc8f6';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261203-1430-43319a47ee';
+import { fullThink } from './ai/levels.js?v=20261203-1430-43319a47ee';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261203-1430-43319a47ee';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261203-1430-43319a47ee';
+import { playBattle, playSummon, rarityOf } from './fx.js?v=20261203-1430-43319a47ee';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding } from './sig.js?v=20261203-1430-43319a47ee';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261203-1430-43319a47ee';
+import { firstEntrance } from './aces.js?v=20261203-1430-43319a47ee';
+import { RULINGS } from './data/rulings.js?v=20261203-1430-43319a47ee';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261203-1430-43319a47ee';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261203-1430-43319a47ee';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261203-1430-43319a47ee';
+import { joinSiteRoom } from './net/site-room.js?v=20261203-1430-43319a47ee';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261203-1418-09d50cc8f6';
-import { CARD_POOL } from './data/cardpool.js?v=20261203-1418-09d50cc8f6';
-import { DECKS } from './data/decks.js?v=20261203-1418-09d50cc8f6';
-import { SCRIPTS } from './cards/index.js?v=20261203-1418-09d50cc8f6';
+} from './engine/game.js?v=20261203-1430-43319a47ee';
+import { CARD_POOL } from './data/cardpool.js?v=20261203-1430-43319a47ee';
+import { DECKS } from './data/decks.js?v=20261203-1430-43319a47ee';
+import { SCRIPTS } from './cards/index.js?v=20261203-1430-43319a47ee';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -248,6 +248,7 @@ function queueBattleFx(prev, next) {
   fresh = fresh.map(x => x.kind === 'resolve' && inChain ? { ...x, multi: true } : x);
   // 先輩 12-02：強欲で謙虚な壺の専用演出は、選んだカードに関係なく流れるので、待たせずに先に流す（選ぶ画面は演出の後に出る）
   // 先輩 12-03：増援・封印の黄金櫃も同じ。選び直しで処理をやり直すたびに「処理」が出し直されるので、一度流したカードの2回目以降は捨てる
+  const picks = pickLandings(prev, next, fresh); // 増援・封印の黄金櫃：選んだ後の演出（先輩 12-03）
   fresh = fresh.filter(x => !(x.kind === 'resolve' && earlySig.has(x.uid)));
   for (const u of [...earlySig]) if (!(next.chain || []).some(l => l.uid === u) && !next.pending) earlySig.delete(u);
   if (next.pending) { const last = fresh.filter(x => x.kind === 'resolve').pop(); if (last && (next.chain || []).some(l => l.uid === last.uid)) { if (['humble', 'reinforce', 'sarco'].includes(sigKey(defOf(next, last.uid).name))) earlySig.add(last.uid); else { heldAnims.push(last); fresh = fresh.filter(x => x !== last); } } }
@@ -265,7 +266,7 @@ function queueBattleFx(prev, next) {
   }
   fresh = fresh.filter(x => !(x.kind === 'summon' && earlySummon.delete(x.uid)));
   for (const u of [...earlySummon]) { const c = next.cards[u]; if (!c || c.zone !== 'mzone' || !c.summoning) earlySummon.delete(u); }
-  if (!fresh.length) return;
+  if (!fresh.length && !picks.length) return;
   // 融合・儀式の素材：召喚の前に墓地へ送られるので、元の場所（手札・場）を覚えておき、いつもの移動の演出はしない
   for (const u of next.animMats || []) {
     if (matRects.has(u)) continue;
@@ -298,10 +299,11 @@ function queueBattleFx(prev, next) {
     }).filter(Boolean);
     j.costs.forEach(c => { sigSkip.add(c.u); costShown.add(c.u); });
   }
-  const jobs = [...battles, ...sigs].sort((p, q) => p.seq - q.seq);
+  const jobs = [...battles, ...sigs, ...picks].sort((p, q) => p.seq - q.seq);
+  picks.forEach(k => sigSkip.add(k.uid));
   // 召喚：素材のカードの位置は今のうちに覚えておき、召喚されたカードの位置は画面を更新してから調べる
   pendingSummons.push(...fresh.filter(x => x.kind === 'summon').map(x => summonInfo(prev, next, x)).filter(Boolean));
-  pendingSummons.push(...fresh.filter(x => x.kind === 'search' && isRemote(x.player)).map(x => ({ search: true, uid: x.uid, p: x.player, d: defOf(next, x.uid) })));
+  pendingSummons.push(...fresh.filter(x => x.kind === 'search' && isRemote(x.player) && !picks.some(k => k.uid === x.uid)).map(x => ({ search: true, uid: x.uid, p: x.player, d: defOf(next, x.uid) })));
   for (const p of [0, 1]) {
     const gone = fresh.filter(x => x.kind === 'discard' && x.player === p && !x.cost && !fanDoneUids.has(x.uid)).map(x => x.uid); // コストで捨てた手札は、光った後にふつうの移動で飛ばす
     if (!gone.length) continue;
@@ -323,6 +325,14 @@ function queueBattleFx(prev, next) {
     });
     for (const j of jobs) {
       fxStage(true);
+      if (j.pick) {
+        const inHand = ROOT.querySelector(`#hand0 [data-uid="${j.uid}"], #hand1 [data-uid="${j.uid}"]`);
+        if (inHand) { inHand.style.visibility = 'hidden'; hidden.push(inHand); }
+        const b = ROOT.querySelector('#board'), h = ROOT.querySelector(j.p === ME() ? '#hand0' : '#hand1');
+        fxRec('pick', j.uid, { key: j.pick });
+        try { if (b) await playPickLanding(ROOT, { key: j.pick, d: j.d, board: b.getBoundingClientRect(), hand: h ? centerOf(rectOf(h)) : null, speed: fxMode() === 'short' ? 2 : 1 }); } catch (e) { console.error(e); }
+        continue;
+      }
       if (j.res) {
         try {
           await preGlow(gone.has(j.glow.uid) ? { ...j.glow, rect: null } : j.glow, null, 0);
@@ -343,7 +353,7 @@ function queueBattleFx(prev, next) {
       if (j.sig) followBoard(j.info); // No.26：場所を測った後に盤面が動いていたら、その分だけ写しの場所をずらす
       // 強欲で謙虚な壺：発動した時点で渦が生まれる。選ぶ画面が閉じるまで残る（先輩 12-03）
       if (j.sig && j.info.key === 'humble') { swirlFx = true; startSwirl(ROOT); }
-      const behindT = j.behind ? setTimeout(behindOpen, 900) : null;
+      const behindT = j.behind ? setTimeout(behindOpen, j.info.key === 'humble' ? 900 : 1300) : null;
       try { await (j.sig ? playSignature(ROOT, j.info) : playBattle(ROOT, j.info)); } catch (e) { console.error(e); }
       if (behindT) { clearTimeout(behindT); behindClose(); }
       if (swirlFx) { swirlFx = false; swirlSync(); }
@@ -357,6 +367,15 @@ function queueBattleFx(prev, next) {
     fxN = Math.max(0, fxN - 1); fxBlock();
     render();
   })();
+}
+/** 増援（手札に加えたカード）・封印の黄金櫃（除外したカード）で、いま選ばれたカード。CPU・オンラインでも同じ（先輩 12-03） */
+function pickLandings(prev, next, fresh) {
+  const src = [...(prev.chain || []).map(l => l.uid), ...fresh.filter(x => x.kind === 'resolve').map(x => x.uid)];
+  const keys = new Set(src.filter(u => next.cards[u]).map(u => sigKey(defOf(next, u).name)));
+  const out = [], last = fresh.length ? fresh[fresh.length - 1].seq : (next.animSeq ?? 0);
+  if (keys.has('reinforce')) for (const x of fresh) if (x.kind === 'search' && prev.cards[x.uid] && prev.cards[x.uid].zone === 'deck') out.push({ pick: 'reinforce', uid: x.uid, p: x.player, d: defOf(next, x.uid), seq: x.seq });
+  if (keys.has('sarco')) for (const p of [0, 1]) for (const u of prev.players[p].deck) if (next.cards[u] && next.cards[u].zone === 'banished') out.push({ pick: 'sarco', uid: u, p, d: defOf(next, u), seq: last + .5 });
+  return out.slice(0, 1);
 }
 /** その効果の処理の間の記録（次の効果の処理が始まるまで） */
 function resolveSeg(next, x) {
@@ -574,7 +593,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261203-1418-09d50cc8f6', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261203-1430-43319a47ee', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1573,7 +1592,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261203-1418-09d50cc8f6';
+const DUEL_BUILD = '20261203-1430-43319a47ee';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -2145,11 +2164,12 @@ function openFan() {
   const layer = document.createElement('div');
   layer.className = 'fan-layer';
   const range = r.min === r.max ? `${r.min}枚選ぶ` : `${r.min}〜${r.max}枚選ぶ`;
+  const pickFx = src === 'deck' && r.max === 1 && (S.chain || []).some(l => ['reinforce', 'sarco'].includes(sigKey(defOf(S, l.uid).name)));
   layer.innerHTML = `<div class="fan-head"><b>${esc(r.prompt)}</b><span>${src === 'hand' ? '手札' : '山札'} ${all.length}枚から${range}（明るいカードが選べます）</span></div><div class="fan-area"></div>`
     + `<div class="fan-btns">${history.length ? '<button class="btn ghost" data-fanundo aria-label="ひとつ戻す">↶ ひとつ戻す</button>' : ''}${r.min === 0 ? '<button class="btn" data-fanskip>選ばない</button>' : ''}${r.max > 1 ? '<button class="btn primary" data-fanok disabled>決定</button>' : ''}</div>`;
   $('.droot').appendChild(layer);
   const area = layer.querySelector('.fan-area');
-  area.innerHTML = all.map(u => fanCardHtml(u, false)).join('');
+  area.innerHTML = (pickFx ? sortForFan(r.options) : all).map(u => fanCardHtml(u, false)).join('');
   const els = [...area.children];
   els.forEach(el => { if (!r.options.includes(Number(el.dataset.fan))) el.classList.add('dim'); });
   // 引いた直後に手札から選ぶ時（暗黒界の取引など）：引いたカードを右、残りの手札を左の扇に置く
@@ -2161,14 +2181,16 @@ function openFan() {
     added.forEach(el => el.classList.add('new'));
     area.append(...kept, ...added);
     layoutHandAdd(area, kept, added);
-  } else layoutFan(area, els, src === 'hand');
-  fan = { key, layer, sel: [], req: r, p, src };
+  } else layoutFan(area, els, src === 'hand' || (pickFx && els.length <= 12));
+  fan = { key, layer, sel: [], req: r, p, src, pickFx };
+  if (pickFx) { const tip = layer.querySelector('.fan-head span'); if (tip) tip.textContent = narrow() ? `${els.length}枚から選ぶ（1回目で効果、もう1回で決定）` : `${els.length}枚から選ぶ`; }
   // 山札（または手札）の場所から、カードが扇の形に開く
   const from = src === 'hand' ? handEl(p) : pileEl(p, 'deck');
   if (src !== 'hand') glowPile(p);
   const opened = from ? flyIn(els, centerOf(rectOf(from))) : Promise.resolve();
   // デッキから選ぶ時（サーチ）：開き終わったら、選べるカードを墓地と同じ「扇の左右スクロール」にまとめる（No.4 ボスの注文）。
   // 真ん中のカードが大きくなって効果が下に出る。真ん中のカードを押すと選ぶ、ほかのカードを押すと真ん中に来る
+  if (pickFx) return; // 扇のまま選ぶ
   if (src === 'deck') { opened.then(() => { if (fan && fan.layer === layer) fanCarousel(layer, els); }); return; }
   // 開き終わったら、選べるカードを下の段にまとめる（押しやすいように）
   if (src !== 'hand' && els.some(el => el.classList.contains('dim'))) opened.then(() => {
@@ -2285,6 +2307,14 @@ async function fanFinish(sel) {
   fan.busy = true;
   const r = fan.req, p = fan.p, layer = fan.layer;
   layer.classList.add('done');
+  if (fan.pickFx) { // 増援・黄金櫃：行き先へは飛ばさない（このあと専用の演出）
+    layer.querySelectorAll('[data-fan]').forEach(el => { if (sel.includes(Number(el.dataset.fan))) el.classList.add('picked'); });
+    await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fanDur(260), delay: fanDur(160), fill: 'forwards' }).finished;
+    closeFan();
+    fanDoneUids = new Set(sel);
+    run({ type: 'answer', value: sel });
+    return;
+  }
   const dest = /除外/.test(r.prompt) ? pileEl(p, 'banished') : /墓地|捨て/.test(r.prompt) ? pileEl(p, 'gy') : /特殊召喚|フィールド/.test(r.prompt) ? $('#board') : handEl(p);
   const to = dest ? centerOf(rectOf(dest)) : { x: innerWidth / 2, y: innerHeight };
   const pile = fan.src === 'hand' ? handEl(p) : pileEl(p, 'deck'), back = pile ? centerOf(rectOf(pile)) : to;
