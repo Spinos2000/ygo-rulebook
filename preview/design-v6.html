@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>あのころ遊戯王 ｜ 独自環境ルール</title>
+<title>MASTER RULE CLASSIC ｜ 独自環境ルール</title>
 <meta name="description" content="GX時代の遊戯王をもう一度遊ぶためのルールブックとデュエルツール">
 <meta name="theme-color" content="#4a7fcc">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1987,7 +1987,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 .cpu-decks{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap">
-<link rel="stylesheet" href="./design/site.css?v=4">
+<link rel="stylesheet" href="./design/site.css?v=302100">
 <meta name="robots" content="noindex">
 </head>
 <body>
@@ -2000,7 +2000,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 .pv-demo{display:block;margin:2px 0 0;text-align:center;font:700 14px/1.4 "Zen Maru Gothic","M PLUS Rounded 1c",sans-serif;color:var(--ink);background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-decoration:none}
 .pv-demo[hidden]{display:none}
 </style>
-<div class="pv-band" id="pv-band" role="note" hidden>🧪 試作版<b id="pv-ver"></b><a href="./duel/demo.html">🎬 デモ版を開く</a></div>
+<div class="pv-band" id="pv-band" role="note" hidden>🧪 試作版<b id="pv-ver"></b><a href="./duel/demo3d.html">🎬 3Dデモを開く</a></div>
 <script>
 (function(){if(location.pathname.indexOf('/preview/')<0)return;var b=document.getElementById('pv-band');b.hidden=false;
 fetch('./duel/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(v){if(v&&v.ver)document.getElementById('pv-ver').textContent='版'+String(v.ver).slice(-4);}).catch(function(){});
@@ -2148,7 +2148,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 <div class="wrap">
 
 <header class="hd">
-  <h1 class="sr-only">あのころ遊戯王 独自環境ルール</h1>
+  <h1 class="mrc-logo"><span class="mrc-w">MASTER RULE <em>CLASSIC</em></span><span class="sr-only"> 独自環境ルール</span></h1>
   <p class="hd-sub"><span class="hd-chip">独自環境ルール</span><span class="hd-upd">📅 <span id="last-upd">2026年10月19日</span> 更新</span></p>
 </header>
 
@@ -2168,7 +2168,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
   <button type="button" class="tile big net net-tile" data-go="net-open" id="net-tile" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
   </div>
-  <a class="pv-demo" id="pv-demo" href="./duel/demo.html" hidden>🎬 デモ版を開く<small>（演出の見本・試作版だけ）</small></a>
+  <a class="pv-demo" id="pv-demo" href="./duel/demo3d.html" hidden>🎬 3Dデモを開く<small>（3Dの演出の見本・試作版だけ）</small></a>
   <div class="srch" id="srch" role="search">
     <div class="srch-box"><button type="button" class="srch-back" id="srch-back" aria-label="1つ前のページに戻る" hidden>←</button><span aria-hidden="true">🔎</span><input type="search" id="srch-q" placeholder="カード・ルール・機能を検索" autocomplete="off" aria-label="ルールブック内を検索"><button type="button" id="srch-x" aria-label="検索をクリア" hidden>✕</button></div>
     <div class="srch-pop" id="srch-pop" hidden>
@@ -5544,16 +5544,15 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
   var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var TABS=[
-    {k:'home',i:'🏠',l:'ホーム',subs:[['home-hub','🏠 ホーム']]},
-    {k:'duel',i:'⚔️',l:'デュエル',subs:[['life','🧮 デュエル'],['cpu','🤖 CPU対戦']]},
-    {k:'rec',i:'📊',l:'戦績',subs:[['results','📊 戦績・リザルト'],['players','🧑‍🤝‍🧑 プレイヤー'],['ach','🏆 実績']]},
-    {k:'rules',i:'📜',l:'ルール',subs:[['reg-mo','👾 モンスターの規制',{show:['mlist','allow','watch'],kind:'mo'}],['reg-st','🪄 魔法・罠の規制',{show:['list','allow','watch'],kind:'st'}],['deck','🛠️ デッキ構築'],['owners','👥 テーマ一覧'],['board','🃏 デッキごとの規制'],['why','🔥 大義'],['base','📜 基盤'],['pool','🗃️ カードプール'],['basic','⚔️ 基本ルール'],['cmp','🕰️ GXとの違い'],['flow','🔁 対戦の流れ'],['balance','⚖️ 強さの判定'],['tune','🔧 調整'],['faq','❓ よくある質問']]},
-    {k:'more',i:'⚙️',l:'設定ほか',subs:[['account','⚙️ アカウント設定'],['app','📲 アプリとして使う'],['log','🗒️ 更新履歴'],['data','💾 データ'],['admin','🛠️ 管理者']]}
+    {k:'home',i:'⚔️',l:'対戦',subs:[['home-hub','🏠 ホーム'],['life','🧮 デュエル'],['cpu','🤖 CPU対戦']]},
+    {k:'cards',i:'🃏',l:'カード',subs:[['reg-mo','👾 モンスターの規制',{show:['mlist','allow','watch'],kind:'mo'}],['reg-st','🪄 魔法・罠の規制',{show:['list','allow','watch'],kind:'st'}],['board','🃏 デッキごとの規制'],['deck','🛠️ デッキ構築'],['owners','👥 テーマ一覧'],['pool','🗃️ カードプール']]},
+    {k:'rules',i:'📜',l:'ルール',subs:[['basic','⚔️ 基本ルール'],['flow','🔁 対戦の流れ'],['cmp','🕰️ GXとの違い'],['faq','❓ よくある質問'],['why','🔥 大義'],['base','📜 基盤'],['balance','⚖️ 強さの判定'],['tune','🔧 調整']]},
+    {k:'more',i:'👤',l:'自分',subs:[['account','⚙️ アカウント設定'],['results','📊 戦績・リザルト'],['players','🧑‍🤝‍🧑 プレイヤー'],['ach','🏆 実績'],['app','📲 アプリとして使う'],['log','🗒️ 更新履歴'],['data','💾 データ'],['admin','🛠️ 管理者']]}
   ];
   var SEC={},LAST={};
   TABS.forEach(function(t){t.subs.forEach(function(s){SEC[s[0]]={tab:t,label:s[1],opt:s[2]||null};});});
   /* 規制の各リストは「モンスター」「魔法・罠」のページの中に表示（直接のリンクもそのページへ） */
-  (function(){var R=TABS[3];[['list','🪄 魔法・罠の規制リスト','reg-st'],['mlist','👾 モンスター規制リスト','reg-mo'],['allow','🟢 許可リスト',null],['watch','👀 見直し候補',null]].forEach(function(a){SEC[a[0]]={tab:R,label:a[1],alias:a[2],opt:null};});})();
+  (function(){var R=TABS[1];[['list','🪄 魔法・罠の規制リスト','reg-st'],['mlist','👾 モンスター規制リスト','reg-mo'],['allow','🟢 許可リスト',null],['watch','👀 見直し候補',null]].forEach(function(a){SEC[a[0]]={tab:R,label:a[1],alias:a[2],opt:null};});})();
   var header=document.querySelector('.wrap > header'),subnav=$('subnav'),toc=$('toc'),srch=$('srch'),bar=$('tabbar-in');
   if(!header||!toc||!bar)return;
   document.body.classList.add('rt');
@@ -6369,6 +6368,6 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   window.addEventListener('popstate',close);
 })();
 </script>
-<script src="./design/site.js?v=4"></script>
+<script src="./design/site.js?v=302100"></script>
 </body>
 </html>

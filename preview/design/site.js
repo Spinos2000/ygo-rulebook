@@ -66,3 +66,18 @@
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
 })();
+/* 並べ方 v6：「カード規制を登録」をカードのタブへ */
+(function(){
+  function place(){
+    var btn=document.getElementById('cr-open'),bar=document.getElementById('tabbar-in'); if(!btn||!bar) return;
+    var on=bar.querySelector('[aria-current="page"]'), k=on&&on.dataset.tab;
+    var hub=document.getElementById('home-hub');
+    if(k==='cards'){
+      var first=[].filter.call(document.querySelectorAll('.wrap > section[id]'),function(s){return !s.classList.contains('rt-off')&&!s.hidden&&s.id!=='home-hub';})[0];
+      if(first&&btn.nextElementSibling!==first){ first.insertAdjacentElement('beforebegin',btn); btn.classList.add('v6-moved'); }
+    }else if(hub&&btn.parentElement!==hub){ hub.appendChild(btn); btn.classList.remove('v6-moved'); }
+  }
+  function start(){ var bar=document.getElementById('tabbar-in'); if(!bar) return; place();
+    new MutationObserver(place).observe(bar,{attributes:true,subtree:true,attributeFilter:['aria-current']}); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+})();

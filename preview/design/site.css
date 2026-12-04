@@ -146,3 +146,19 @@ html body:not(#_) .tabbar button{outline-color:var(--sig)!important}
 /* 太い濃い線は site.js が細い線に直す（.v6-thin） */
 html body:not(#_) .v6-thin:not(#_){border-width:1px!important;border-color:var(--line)!important}
 html body:not(#_) *:not(#_){-webkit-text-stroke:0!important;text-shadow:none!important}
+
+/* =====================================================================
+   並べ方 v6：下のメニュー4つ（対戦・カード・ルール・自分）
+   ===================================================================== */
+/* 名前 */
+html body:not(#_) .mrc-logo{margin:0 0 6px;line-height:1}
+html body:not(#_) .mrc-w{display:inline-flex;align-items:baseline;gap:.28em;font-family:var(--latin);font-weight:700;font-size:30px;letter-spacing:.02em;color:var(--ink);font-style:italic}
+html body:not(#_) .mrc-w em{font-style:italic;color:var(--sig)}
+html body:not(#_) .mrc-w::before{content:"";align-self:center;width:6px;height:24px;background:var(--sig);transform:skewX(-14deg);margin-right:4px}
+/* ホーム：対戦をすぐ始める所に。タブと同じ入口（プロフィール等・規制/デッキ構築/ルールの開閉）は外す */
+html body:not(#_) #home-hub .me-links,html body:not(#_) #home-hub .hacc{display:none!important}
+/* ホームではサブメニュー（ホーム・デュエル・CPU対戦）を出さない */
+body:has(#home-hub:not(.rt-off)) .subnav{display:none!important}
+body.has-sub:has(#home-hub:not(.rt-off)){padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+/* カード規制を登録：カードのタブの一番上へ（site.js が動かす） */
+html body:not(#_) .cr-open.v6-moved{margin:0 0 4px}
