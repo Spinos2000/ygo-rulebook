@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-0929-bf831d502d';
+import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-0941-07fb1d8a02';
 const TAU = Math.PI * 2;
 /** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
 const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
@@ -13,7 +13,7 @@ const TITLE_OUT = 250;
 const SIG = {
   'ブラック・ホール': 'hole', 'ライトニング・ボルテックス': 'vortex', '激流葬': 'torrent', '聖なるバリアミラーフォース': 'mirror',
   '大嵐': 'storm', 'サイクロン': 'cyclone', 'ハーピィの羽根帚': 'harpie', 'ナイト・ショット': 'night', '神の宣告': 'judgment', '神の警告': 'warning', '奈落の落とし穴': 'pit', '魔宮の賄賂': 'bribe',
-  '強欲な壺': 'greed', '強欲で謙虚な壺': 'humble', '増援': 'reinforce', '封印の黄金櫃': 'sarco', 'テラ・フォーミング': 'terra', 'おろかな埋葬': 'foolish', '手札抹殺': 'erase', '手札断殺': 'sever', '次元幽閉': 'prison', 'ディメンション・マジック': 'dimmagic', '混沌帝龍終焉の使者': 'emperor', '融合': 'fusion', 'エネミーコントローラー': 'controller', '死皇帝の陵墓': 'tomb', '死者蘇生': 'revive',
+  '強欲な壺': 'greed', '強欲で謙虚な壺': 'humble', '増援': 'reinforce', '封印の黄金櫃': 'sarco', 'テラ・フォーミング': 'terra', 'おろかな埋葬': 'foolish', '手札抹殺': 'erase', '手札断殺': 'sever', '次元幽閉': 'prison', 'ディメンション・マジック': 'dimmagic', '混沌帝龍終焉の使者': 'emperor', '融合': 'fusion', 'エネミーコントローラー': 'controller', '死皇帝の陵墓': 'tomb', '月の書': 'moon', '魔法の筒': 'cylinder', '砂塵のバリアダスト・フォース': 'dust', '死者蘇生': 'revive',
   '早すぎた埋葬': 'burial', 'リビングデッドの呼び声': 'call', '超融合': 'superfusion', '未来融合フューチャー・フュージョン': 'future',
   '洗脳ブレインコントロール': 'brain', '光の護封剣': 'swords', '王宮のお触れ': 'decree', 'スキルドレイン': 'drain',
 };
@@ -755,7 +755,136 @@ function finishRest(S, t, col, rb) { at(S, t, () => S.dest.forEach(c => { if (c.
 /* ---------- カードごとの演出 ---------- */
 /** 手札から発動したカードは、光った後で消す（盤面の下の端に小さく残らないように） */
 function hideSelfSoon(S) { if (S.I.self) return; const self = S.self; hook(S, t => { self.a = Math.max(0, 1 - Math.max(0, t - 500) / 400); return t < 900; }); }
+/** にじんだ丸（水・煙・光のもと） */
+function puff(c, x, y, r, rgb, a) { if (r <= 0 || a <= 0) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+const fadeIn = (t, from, ms) => soft((t - from) / ms);
+/** 場のモンスターを裏側守備にする：写しが持ち上がって裏返り、横向きになって置かれる（本物はその間かくしておく） */
+function flipDown(S, f, when) {
+  const q = f.from, c = newCard(S, q.img, q.x, q.y, { w: q.w / S.U, rot: q.rot });
+  at(S, when, () => {
+    const t0 = S.t;
+    hook(S, t => {
+      const p = Math.min(1, (t - t0) / 700), turn = Math.cos(p * Math.PI);
+      c.flip = Math.max(.05, Math.abs(turn)); c.img = turn < 0 ? backImg() : q.img;
+      c.y = q.y - Math.sin(p * Math.PI) * 24 * S.U; c.rot = q.rot + (Math.PI / 2 - q.rot) * soft(p);
+      if (p >= 1) { S.shake = 5 * S.U; return false; }
+      return true;
+    });
+  });
+}
 const FX = {
+  /* ---------- 先輩 12-04 の10枚（第1弾）：月の書／魔法の筒／砂塵のバリア ---------- */
+  /* 月の書：夜になり、三日月の光が差す。古い本が開いてページがめくれ、月の光を浴びたモンスターが裏返って眠る */
+  moon(S) {
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, F = (S.I.flips || [])[0];
+    S.full = true;
+    const to = F ? F.from : { x: B.cx, y: B.cy }, bx = B.cx, by = B.cy + (to.y > B.cy ? -40 : 40) * U;
+    hideSelfSoon(S);
+    S.floor = [(c, t) => {
+      const k = fadeIn(t, 0, 1100);
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
+      c.globalAlpha = k * .5; c.fillStyle = '#050a24'; c.fillRect(B.left, B.top, w, h); c.globalAlpha = 1;
+      for (let i = 0; i < 6; i++) puff(c, B.left + w * ((i * .23 + t / 14000) % 1), B.top + h * (.2 + (i % 3) * .3), 90 * U, '110,140,220', .14 * k);
+      // 三日月
+      const mx = B.right - w * .2, my = B.top + h * .16, R = 30 * U;
+      puff(c, mx, my, R * 3.4, '200,215,255', .45 * k);
+      c.globalAlpha = k; c.fillStyle = '#eef0d8'; c.beginPath(); c.arc(mx, my, R, -Math.PI * .5, Math.PI * .5); c.quadraticCurveTo(mx + R * .45, my, mx, my - R); c.fill();
+      // 月から落ちる、やわらかい光の柱
+      const beam = fadeIn(t, 900, 900);
+      if (beam) for (const [m, a] of [[1, .1], [.55, .14], [.25, .2]]) { const g = c.createLinearGradient(mx, my, to.x, to.y); g.addColorStop(0, `rgba(220,232,255,${a * beam})`); g.addColorStop(1, `rgba(190,210,255,${a * .7 * beam})`); c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.moveTo(mx - 6 * U, my); c.lineTo(mx + 6 * U, my); c.lineTo(to.x + 46 * U * m, to.y + 20 * U); c.lineTo(to.x - 46 * U * m, to.y + 20 * U); c.closePath(); c.fill(); puff(c, to.x, to.y, 60 * U * m, '215,228,255', a * 1.5 * beam); }
+      c.restore();
+    }];
+    S.over = [(c, t) => {
+      const k = fadeIn(t, 250, 700); if (!k) return;
+      const open = fadeIn(t, 500, 800), bw = 46 * U, bh = 62 * U, y = by - Math.sin(t / 600) * 4 * U;
+      c.save(); c.globalAlpha = k * (1 - fadeIn(t, 2500, 700)); c.translate(bx, y);
+      c.shadowColor = 'rgba(160,185,255,.9)'; c.shadowBlur = 18;
+      for (const side of [-1, 1]) {
+        c.save(); c.scale(side * (.12 + .88 * open), 1);
+        c.fillStyle = '#2a2550'; c.fillRect(0, -bh / 2 - 4 * U, bw + 4 * U, bh + 8 * U);
+        c.shadowBlur = 0; c.fillStyle = '#e9e2c8'; c.fillRect(0, -bh / 2, bw, bh);
+        c.fillStyle = 'rgba(70,60,110,.55)'; for (let i = 0; i < 7; i++) c.fillRect(6 * U, -bh / 2 + (8 + i * 7.4) * U, bw - 13 * U, 1.6 * U);
+        c.restore();
+      }
+      // めくれるページ
+      for (let i = 0; i < 3; i++) { const p = ((t - 900) / 520 - i * .33) % 1; if (t < 900 + i * 170 || p < 0) continue; const s = Math.cos(p * Math.PI); c.fillStyle = 'rgba(245,240,220,.92)'; c.beginPath(); c.moveTo(0, -bh / 2); c.quadraticCurveTo(bw * s * .6, -bh / 2 - 14 * U * Math.sin(p * Math.PI), bw * s, -bh / 2); c.lineTo(bw * s, bh / 2); c.quadraticCurveTo(bw * s * .6, bh / 2 - 14 * U * Math.sin(p * Math.PI), 0, bh / 2); c.closePath(); c.fill(); }
+      c.restore();
+    }];
+    if (F) flipDown(S, F, 1750);
+    for (let i = 0; i < 40; i++) at(S, 800 + Math.random() * 1500, () => P(S, { x: to.x + (Math.random() - .5) * 80 * U, y: to.y - Math.random() * 90 * U, vx: (Math.random() - .5) * .3, vy: .5 + Math.random() * .6, life: 55, sz: (1 + Math.random() * 1.8) * U, c: '#dfe8ff', drag: 1 }));
+    S.end = 3000;
+  },
+
+  /* 魔法の筒：2本の筒が現れ、攻撃の光が手前の筒に吸いこまれ、もう1本から相手へ撃ち返される */
+  cylinder(S) {
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, A = S.I.target && S.I.target.rect;
+    const mine = S.I.me ? 1 : -1, ax = A ? A.left + A.width / 2 : B.cx, ay = A ? A.top + A.height / 2 : B.cy - mine * h * .2;
+    const y = B.cy + mine * h * .14, p1 = { x: B.cx - w * .2, y }, p2 = { x: B.cx + w * .2, y }, hit = { x: B.cx, y: B.cy - mine * h * .48 };
+    S.full = true;
+    const SUCK = 1100, SHOT = 2150;
+    S.floor = [(c, t) => {
+      const k = fadeIn(t, 0, 900);
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
+      c.globalAlpha = k * .46; c.fillStyle = '#1a0820'; c.fillRect(B.left, B.top, w, h); c.globalAlpha = 1;
+      puff(c, p1.x, p1.y, 120 * U, '150,60,150', .28 * k); puff(c, p2.x, p2.y, 120 * U, '190,120,60', .25 * k);
+      c.restore();
+    }];
+    const tube = (c, p, aim, k, glow) => {
+      c.save(); c.translate(p.x, p.y); c.rotate(Math.atan2(aim.y - p.y, aim.x - p.x) + Math.PI / 2); c.globalAlpha = k;
+      const tw = 40 * U, th = 76 * U, g = c.createLinearGradient(-tw / 2, 0, tw / 2, 0); g.addColorStop(0, '#2a0a10'); g.addColorStop(.42, '#a8323c'); g.addColorStop(1, '#3a0e16');
+      c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 10; c.fillStyle = g; c.fillRect(-tw / 2, -th / 2, tw, th); c.shadowBlur = 0;
+      c.fillStyle = '#c9a24a'; for (const yy of [-th / 2, -th * .12, th / 2 - 8 * U]) c.fillRect(-tw / 2 - 3 * U, yy, tw + 6 * U, 8 * U);
+      c.fillStyle = '#0a0206'; c.beginPath(); c.ellipse(0, -th / 2, tw / 2, 8 * U, 0, 0, TAU); c.fill(); c.strokeStyle = '#e8c870'; c.lineWidth = 2.5 * U; c.stroke();
+      if (glow > 0) { c.globalCompositeOperation = 'lighter'; puff(c, 0, -th / 2, 46 * U, '255,215,150', glow); }
+      c.restore();
+    };
+    S.over = [(c, t) => {
+      const k = fadeIn(t, 200, 600), drop = (1 - fadeIn(t, 200, 700)) * 50 * U;
+      const a1 = t < SUCK ? 0 : Math.max(0, 1 - Math.abs(t - SUCK - 450) / 600), a2 = Math.max(0, 1 - Math.abs(t - SHOT - 120) / 450);
+      const kick = t > SHOT && t < SHOT + 260 ? Math.sin((t - SHOT) / 260 * Math.PI) * 14 * U : 0;
+      tube(c, { x: p1.x, y: p1.y - drop }, { x: ax, y: ay }, k, a1); tube(c, { x: p2.x, y: p2.y - drop + mine * kick }, hit, k, a2);
+      c.save(); c.globalCompositeOperation = 'lighter';
+      // 吸いこまれる光
+      const s = (t - SUCK) / 750; if (s > 0 && s < 1) for (let i = 0; i < 14; i++) { const v = Math.min(1, Math.max(0, s * 1.5 - i * .035)); if (v <= 0 || v >= 1) continue; const e = v * v, x = ax + (p1.x - ax) * e + Math.sin(v * 7 + i) * 14 * U * (1 - v), yy = ay + (p1.y - 34 * U - ay) * e; puff(c, x, yy, (30 - i) * U, i % 3 ? '255,170,90' : '255,245,220', .75 * (1 - i / 18)); }
+      // 撃ち返し
+      const q = (t - SHOT) / 380; if (q > 0 && q < 1.6) { const head = Math.min(1, q * q), tail = Math.max(0, q - .5); for (let i = 0; i <= 22; i++) { const v = tail + (head - tail) * i / 22; if (v > 1 || head <= tail) continue; puff(c, p2.x + (hit.x - p2.x) * v, p2.y - mine * 34 * U + (hit.y - p2.y + mine * 34 * U) * v, (14 + 20 * i / 22) * U, '255,200,120', .55 * Math.max(0, 1 - (q - 1) / .6)); } }
+      c.restore();
+    }];
+    if (A) at(S, SUCK, () => S.tints.push({ r: A, c: '#ffb060', t: S.t }));
+    at(S, SHOT, () => { S.shake = 12 * U; S.flash = .35; S.flashC = '255,220,170'; });
+    at(S, SHOT + 330, () => { S.shake = 14 * U; burst(S, hit.x, hit.y, 40, ['#ffd9a0', '#c8505a', '#fff4e0'], 6, 40, 3); S.rings.push({ x: hit.x, y: hit.y, r: 10, v: 8 * U, a: 1, c: '#ffd9a0', lw: 4 }); });
+    S.end = 3100;
+  },
+
+  /* 砂塵のバリア：自分の側から砂嵐がにじむように押し寄せ、相手の攻撃表示モンスターが飲まれて裏返る */
+  dust(S) {
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, F = S.I.flips || [];
+    const mine = S.I.me ? 1 : -1;
+    S.full = true;
+    const seeds = Array.from({ length: 70 }, () => [Math.random(), Math.random(), Math.random()]);
+    const front = t => B.cy + mine * h * .52 - mine * soft((t - 400) / 1700) * h * .95;
+    S.floor = [(c, t) => {
+      const k = fadeIn(t, 0, 900);
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
+      c.globalAlpha = k * .36; c.fillStyle = '#2c1c0c'; c.fillRect(B.left, B.top, w, h); c.globalAlpha = 1;
+      c.restore();
+    }];
+    S.over = [(c, t) => {
+      const k = fadeIn(t, 300, 600), f = front(t);
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
+      seeds.forEach(([a, b, s], i) => {
+        const x = B.left + ((a * w + t * (.05 + s * .12) * (i % 2 ? 1 : -1)) % w + w) % w, y = f + mine * (b * h * .45 - 20 * U) + Math.sin(t / 380 + i) * 9 * U, r = (28 + s * 46) * U;
+        puff(c, x, y, r, i % 4 === 0 ? '120,84,48' : i % 3 ? '196,160,106' : '226,200,150', k * (.34 - b * .18));
+      });
+      c.strokeStyle = 'rgba(240,220,175,.35)'; c.lineWidth = 1.4 * U; c.lineCap = 'round';
+      seeds.slice(0, 36).forEach(([a, b, s], i) => { const x = B.left + (a * w + t * (.3 + s * .3)) % w, y = f + mine * (b * h * .35 - 30 * U), len = (14 + s * 26) * U; c.globalAlpha = k * .7; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + len / 2, y - 5 * U * Math.sin(t / 200 + i), x + len, y); c.stroke(); });
+      c.restore();
+    }];
+    at(S, 700, () => { S.shake = 9 * U; });
+    F.forEach((fl, i) => flipDown(S, fl, 1500 + i * 130));
+    S.end = 3300 + F.length * 130;
+  },
+
   /* ---------- 先輩 12-04：混沌帝龍／融合／エネミーコントローラー／死皇帝の陵墓 ---------- */
   /* 混沌帝龍：闇と光の渦が龍の上にふくらみ、衝撃が広がると、お互いの手札と場のカードが吹き飛んで墓地へ落ちる */
   emperor(S) {
@@ -1591,6 +1720,9 @@ function drawMat(S) {
   x.save(); x.globalAlpha = al; m.fn(S, x, m.w, m.h, S.t); x.restore();
 }
 const MAT = {
+  moon(S, x, w, h) { matFill(x, w, h, ['rgba(8,14,44,.5)', 'rgba(24,36,84,.34)', 'rgba(6,10,30,.5)']); },
+  cylinder(S, x, w, h) { matFill(x, w, h, ['rgba(36,10,44,.46)', 'rgba(80,20,36,.3)', 'rgba(30,10,24,.46)']); },
+  dust(S, x, w, h) { matFill(x, w, h, ['rgba(110,78,40,.4)', 'rgba(160,124,76,.26)', 'rgba(70,48,24,.4)']); },
   /* 混沌帝龍：闇と、うすい光の裂け目 */
   emperor(S, x, w, h, t) {
     matFill(x, w, h, ['rgba(12,6,22,.62)', 'rgba(34,14,46,.5)', 'rgba(6,3,12,.62)']);
