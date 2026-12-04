@@ -1,8 +1,8 @@
 // エネミーコントローラー（3D）。赤黒い闇に赤い稲妻の亀裂 → 立体のコントローラーが手元にせり上がる → コードがニョロニョロ伸びて相手につながる
 // → 電気が流れてカードとコントローラーが震える → 表示形式が変わる／奪う（「もう一度」を押すと交互）。カードの絵は貼らず、形で作る
 import { THREE } from './lab-3d.js';
-import { seg, io, out, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261204204445';
 
 const CORD0 = 1150, CORD1 = 2500, ACT = 3800;
 
@@ -75,8 +75,9 @@ function buildPad() {
   return { g, keys };
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const bg = hell(scene);
   const back = tex(cardBack());
   const real = movingCards()[0];
@@ -92,9 +93,7 @@ function main() {
   scene.add(plug);
   const bolts = Array.from({ length: 7 }, () => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 6 }, () => V(0, 0, 0))), new THREE.LineBasicMaterial({ color: new THREE.Color(.7, 1.5, 2.8), transparent: true, blending: THREE.AdditiveBlending })); l.frustumCulled = false; scene.add(l); return l; });
   const ps = st.particles(360);
-  let steal = new URLSearchParams(location.search).get('mode') === 'steal';
-  document.getElementById('again').addEventListener('click', () => { steal = !steal; });
-  const say = document.getElementById('say');
+  let steal = false; // 卓の操作では下の状態で決まる
   const PAD = { x: 0, y: -2.7 }, FROM = { x: .7, y: 1.7 }, TO = { x: -.7, y: -.5 };
 
   // 卓で使った時：本物の対象の場所から始めて、結果（奪う／表示形式の変更）の場所と向きで終わる
@@ -107,7 +106,7 @@ function main() {
     startTurn = real.side ? Math.PI / 2 : 0; endTurn = now.position === 'def' ? Math.PI / 2 : 0;
   }
   const pop = debris(scene, { at: CORD1, shape: 'splinter', colors: [0xff3040, 0x6080ff, 0xf0d040], glow: .5, size: .11 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     bg(.86 * io(seg(t, 0, 800)) * end, clock);
     ps.begin();
@@ -173,9 +172,8 @@ function main() {
     // 赤い火の粉
     for (let k = 0; k < 80; k++) { const [a, b, c] = SEEDS[k + 300], f = (clock * (.06 + c * .1) + b) % 1; ps.put((a - .5) * 6 + Math.sin(clock * 2 + k) * .15, -4.4 + f * 8.8, .3 + c, .03 + c * .06, [1.6, .22, .08], Math.sin(f * Math.PI) * .75 * io(seg(t, 200, 900)) * end); }
     ps.end();
-    say.textContent = steal ? '奪う（「もう一度」で表示形式の変更）' : '表示形式の変更（「もう一度」で奪う）';
     pop(t, 0, 1);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

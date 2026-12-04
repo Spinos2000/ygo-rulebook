@@ -1,7 +1,7 @@
 // 増援（3D）。合格した2Dの流れ：山札が光って震える → 扇形に開いて選ぶ → 選んだ1枚が雑に落ちる → 剣が勢いよく刺さる → 剣は光の玉になって消え、カードは手札へ
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE, fail } from './lab-common.js';
-import { crack3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE } from './lab-common.js';
+import { begin, crack3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204204445';
 
 const OPEN = 1700, PICKABLE = 2500;
 
@@ -54,8 +54,9 @@ function sword() {
 }
 /** カードに入るひびと、刃が入った裂け目 */
 
-function main() {
-  const st = stage(), { scene, camera, renderer } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene, camera, renderer } = st;
   const fog = mist(scene, 0x0a1430, 0x6a4a10);
   const back = tex(cardBack());
   const DECK = { x: 2.15, y: -2.6 };
@@ -65,23 +66,11 @@ function main() {
   const fan = codes.map(n => { const c = makeCard(tex(cardFace(n)), back); scene.add(c); return c; });
   const sw = sword(); scene.add(sw);
   // 卓の上に重ねる時（?board=1）はタップできないので、選んだカードが無くても自動で進める
-  const chosenCode = (table && table.fx3dPicked()) || (new URLSearchParams(location.search).has('board') ? 'auto' : null);
+  const chosenCode = (table && table.fx3dPicked()) || null;
   if (chosenCode) { fan[2].children[1].material.map = tex(cardFace(chosenCode)); }
   const crack = crack3d(scene);
   const cardShadow = shadow(scene, st.dot), swordShadow = shadow(scene, st.dot);
   const ps = st.particles(420);
-
-  const say = document.getElementById('say'), hud = document.getElementById('ms');
-  const params = new URLSearchParams(location.search), fixed = params.get('t'), fixedPick = params.get('pick');
-  let t0 = null, now = 0, pick = -1, pickAt = 0;
-  const time = () => fixed === null ? now - t0 : Number(fixed);
-  document.getElementById('again').addEventListener('click', () => { t0 = null; pick = -1; });
-  const ray = new THREE.Raycaster();
-  renderer.domElement.addEventListener('pointerdown', e => {
-    if (pick >= 0 || t0 === null || time() < PICKABLE) return;
-    ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
-    const hit = ray.intersectObjects(fan, true)[0]; if (hit) { pick = fan.indexOf(hit.object.parent); pickAt = time(); }
-  });
 
   const pop = debris(scene, { at: 1680, shape: 'rock', colors: [0x8a8070, 0xb0a890, 0x504838], size: .15 }); // 威力の飛び出し
   const draw = (t, picked, since) => {
@@ -154,25 +143,12 @@ function main() {
     }
     for (let n = 0; n < 50; n++) { const [a, b, c] = SEEDS[320 + n], f = (clock * (.03 + c * .05) + b) % 1; ps.put((a - .5) * 5.6, -4.2 + f * 8.4, .3 + c, .03 + c * .05, [2, 1.6, .7], Math.sin(f * Math.PI) * .5 * io(seg(t, 200, 900)) * (1 - end)); }
     ps.end();
-    say.textContent = !chosen && t >= PICKABLE ? '加える戦士族をタップで選ぶ' : '';
     pop(since, LAND.x, LAND.y);
     st.render(shake);
   };
 
   draw(900, -1, 0);
-  let prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0, told = false;
-  const tick = stamp => {
-    now = stamp; if (t0 === null) { t0 = stamp; worst = 0; }
-    if (chosenCode && pick < 0) { pick = 2; pickAt = time(); t0 -= 0; }
-    const t = chosenCode ? time() + PICKABLE : time(), p = fixedPick === null ? pick : 2, since = fixedPick === null ? (chosenCode ? time() - pickAt : t - pickAt) : Number(fixedPick);
-    // 卓の上で開いている時は、終わったら知らせて閉じてもらう
-    if (!told && fixed === null && p >= 0 && since >= 4300 + FADE && parent !== window) { told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
-    const a = performance.now(); draw(t, p, since); const ms = performance.now() - a;
-    if (prev && stamp - prev < 500) { work += ms; gap += stamp - prev; n++; if (t > 100) worst = Math.max(worst, stamp - prev); }
-    prev = stamp;
-    if (stamp - shown > 400 && n) { hud.textContent = `1コマ：計算 ${(work / n).toFixed(1)}ms ／ 間隔 ${(gap / n).toFixed(1)}ms（いちばん遅い ${worst.toFixed(0)}ms）`; work = gap = n = 0; shown = stamp; }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  // 卓で使った時は選び終わっているので、扇を飛ばして選んだ1枚から始める。見本では扇を見せてから自動で1枚選ぶ
+  const part = t => (chosenCode ? draw(t + PICKABLE, 2, t) : draw(t, t >= PICKABLE ? 2 : -1, t - PICKABLE));
+  return { layout: st.layout, draw: part, end: (chosenCode ? 0 : PICKABLE) + 4300 + FADE };
 }
-try { main(); } catch (e) { fail(e); }

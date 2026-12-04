@@ -1,8 +1,8 @@
 // 光の護封剣（3D・手作り）。天が白く裂け → 大きな光の剣が相手の場へ次々と勢いよく突き刺さり、剣どうしを光の帯が結んで檻になる
 // → 裏側のモンスターは表になって、檻の中で動けない
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 const FIRST = 800, STEP = 330, BIND = 2800, FLIP = 3200;
 function sword() {
@@ -20,8 +20,9 @@ function sword() {
   g.opacity = a => { light.opacity = core.opacity = a; g.visible = a > 0; };
   return g;
 }
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const sky = mist(scene, 0x101030, 0xc8b060);
   let foes = [];
   if (table) { const S = table.__duel.state; foes = S.players[1].mzone.filter(u => u !== null).map(u => ({ code: S.cards[u].code, p: at3d(rectIn(`#board [data-uid="${u}"]`)) })).filter(f => f.p); }
@@ -37,7 +38,7 @@ function main() {
   const ps = st.particles(560);
 
   const pop = debris(scene, { at: FIRST + 4 * STEP, shape: 'gem', colors: [0xfff0a0, 0xffd050], glow: .8, size: .12 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     sky(.5 * io(seg(t, 0, 800)) * end, clock);
     ps.begin();
@@ -76,6 +77,6 @@ function main() {
     ps.end();
     pop(t, 0, cy);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

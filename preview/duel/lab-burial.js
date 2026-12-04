@@ -1,8 +1,8 @@
 // 早すぎた埋葬（3D・手作り）。命（800LP）の赤い光が墓へ吸われる → 土が割れて古い墓石がせり上がり → 土の中から腕のような根がカードを
 // つかんで無理やり引き上げる → 土を振りまきながら場へ放り出す
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 const PAY = 300, CRACK = 1200, DRAG = 2300, THROW = 3500, LAND = 4200;
 function stoneCanvas() {
@@ -11,8 +11,9 @@ function stoneCanvas() {
   x.strokeStyle = '#2e3038'; x.lineWidth = 3; for (let k = 0; k < 4; k++) { let px = 40 + k * 58, py = 0; x.beginPath(); x.moveTo(px, py); for (let n = 0; n < 6; n++) { px += (SEEDS[k * 9 + n][0] - .5) * 40; py += 22 + SEEDS[k * 9 + n][1] * 24; x.lineTo(px, py); } x.stroke(); }
   return c;
 }
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const night = mist(scene, 0x07040e, 0x2c3a30);
   let gy = { x: 1.25, y: -.9 }, to = { x: -.4, y: -.5, w: CW }, code = '4983';
   if (table) {
@@ -45,7 +46,7 @@ function main() {
   const heart = (table && at3d(rectIn('#hand0'))) || { x: 0, y: -3.8 };
 
   const pop = debris(scene, { at: CRACK, shape: 'rock', colors: [0x5a4430, 0x8a8478, 0x302418] }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     night(.62 * io(seg(t, 0, 900)) * end, clock);
     ps.begin();
@@ -99,6 +100,6 @@ function main() {
     ps.end();
     pop(t, 0, -.6);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

@@ -1,7 +1,7 @@
 // ハーピィの羽根帚（3D・手作り）。桃色の風の中、大きな羽根帚が舞い降りて相手の場を二度掃き、伏せカードが舞い上がって墓地へ飛んでいく
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 /** 羽根1枚の絵：軸と、細かい羽枝。先へ向かって色が変わる */
 function featherCanvas(root, tip) {
@@ -50,8 +50,9 @@ function duster(maps) {
   return { g, feathers };
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const wind = mist(scene, 0x3a0a2a, 0xa05a86);
   const maps = [['#b0306a', '#ff8ac0'], ['#7a2a8a', '#e8a0f0'], ['#d85a8a', '#ffd0e4']].map(([a, b]) => tex(featherCanvas(a, b)));
   const broom = duster(maps); scene.add(broom.g);
@@ -74,7 +75,7 @@ function main() {
   const T0 = 450, T1 = 3500;
 
   const pop = debris(scene, { at: 2100, shape: 'splinter', colors: [0xff9ac8, 0xffd9ea, 0xe0a840], size: .12 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     wind(.5 * io(seg(t, 0, 800)) * end, clock * 3);
     ps.begin();
@@ -118,6 +119,6 @@ function main() {
     ps.end();
     pop(t, 0, 2);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

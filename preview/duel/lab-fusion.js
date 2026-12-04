@@ -1,8 +1,8 @@
 // 融合（3D・手作り）。藍の渦（水色と濃い青、外に橙の炎。先輩が合格した2Dの色）が盤に開く → 素材2体が渦のふちを回りながら
 // 中心へ引きこまれて混ざる → 素材の属性の2色の光が選んだ場所に広がり、融合モンスターが立ち上がる
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261204204445';
 
 const OPEN = 200, GATHER = 800, MIX = 2700, BORN = 3000, LAND = 4200;
 function vortex(scene) {
@@ -39,8 +39,9 @@ function vortex(scene) {
   m.position.z = .06; m.renderOrder = -2; scene.add(m);
   return { u, m };
 }
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const v = vortex(scene);
   let to = { x: 0, y: -1.2, w: CW }, born = '5628', mats = ['4041', '4983'];
   if (table) { const S = table.__duel.state, u = S.players[0].mzone.find(u => u !== null && S.cards[u].enteredTurn === S.turn); if (u !== undefined && u !== null) { born = S.cards[u].code; const p = at3d(rectIn(`#board [data-uid="${u}"]`)); if (p) to = p; } const gy = S.players[0].gy.map(x => S.cards[x].code).filter(c => c !== '4837').slice(-2); if (gy.length === 2) mats = gy; }
@@ -60,7 +61,7 @@ function main() {
   const ps = st.particles(620);
 
   const pop = debris(scene, { at: MIX, shape: 'gem', colors: [0x50d0ff, 0xff9a40, 0xb080ff], glow: .8 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     v.u.time.value = clock; v.u.grow.value = out(seg(t, OPEN, OPEN + 1000)); v.u.alpha.value = .9 * end * (1 - seg(t, BORN + 200, BORN + 900) * .75);
     ps.begin();
@@ -95,6 +96,6 @@ function main() {
     ps.end();
     pop(t, 0, .2);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

@@ -1,7 +1,7 @@
 // 魔宮の賄賂（3D）。合格した2Dの流れ：霧の闇 → 金貨3枚を同時に投げる → 相手が受け取る → 無効にした魔法が砕ける → 相手が1枚引く
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, TOTAL, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, TOTAL, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204204445';
 
 const THROW = 700, TAKE = 2500, HIT = 3050, DRAW = 3850;
 
@@ -16,8 +16,9 @@ function coinFace() {
   return c;
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const fog = mist(scene, 0x1c0628, 0x1c4a2c);
   const face = tex(coinFace()), R = .42;
   const side = new THREE.MeshStandardMaterial({ color: 0xd9a032, metalness: 1, roughness: .28 });
@@ -66,7 +67,7 @@ function main() {
   const TARGET = { x: 0, y: .9 };
 
   const pop = debris(scene, { at: HIT, shape: 'coin', colors: [0xffcf50, 0xc8902a] }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, out2 = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     fog(.72 * io(seg(t, 0, 900)) * out2, clock);
     ps.begin();
@@ -126,6 +127,6 @@ function main() {
     ps.end();
     pop(t, TARGET.x, TARGET.y);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

@@ -1,8 +1,8 @@
 // 黒き森のウィッチ（3D・手作り）。黒い森の木々がせり上がる → ウィッチが墓地へ沈み、第三の目がゆっくり開く
 // → 目の光が地に魔法陣を描き、選んだモンスターが召喚されるように現れて手札へ
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 const SINK = 900, EYE = 1700, CIRCLE = 2600, RISE = 3100, HAND = 4300;
 /** ねじれた黒い木：幹と枝を先細りの管で */
@@ -26,8 +26,9 @@ function eye() {
   g.opacity = a => { g.traverse(o => { if (o.material) o.material.opacity = a; }); g.visible = a > 0; };
   return { g, lids, iris, pupil };
 }
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const fog = mist(scene, 0x04100a, 0x2a5a3a);
   const wood = new THREE.MeshStandardMaterial({ color: 0x120c0a, roughness: .9, metalness: .1, transparent: true });
   const trees = [[-2.7, -3.6], [-2.2, -1.4], [-2.85, .7], [2.7, -3.3], [2.25, -.9], [2.9, 1.2], [-1.5, 1.9], [1.7, 2.1]].map(([x, y], i) => { const g = tree(i, wood); scene.add(g); return { g, x, y, i }; });
@@ -43,7 +44,7 @@ function main() {
   const ps = st.particles(460);
 
   const pop = debris(scene, { at: RISE, shape: 'gem', colors: [0xb080ff, 0x70ffa0], glow: .6, size: .12 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     // 卓ではこの間に選ぶ画面が出るので、暗がりは薄くして読めるようにする
     fog((table ? .26 * (1 - .6 * io(seg(t, CIRCLE, RISE))) : .66) * io(seg(t, 0, 900)) * end, clock);
@@ -83,6 +84,6 @@ function main() {
     ps.end();
     pop(t, 0, -.65);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

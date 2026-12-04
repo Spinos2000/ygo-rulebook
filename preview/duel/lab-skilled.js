@@ -1,8 +1,8 @@
 // 熟練の黒魔術師（3D・手作り）。黒魔術師の杖が立ち、魔力カウンターの球が1つずつ集まって3つになる → 3つが陣を描いて回り、
 // 砕けて魔力があふれ → 熟練の黒魔術師が光に溶けて、ブラック・マジシャンが陣の中から現れる
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 const ORB = 500, SPIN = 2300, BURST = 3200, CALL = 3500;
 /** 黒魔術の杖：ねじれた柄、三日月の金具、大きな緑の宝玉 */
@@ -22,8 +22,9 @@ function staff() {
   g.opacity = a => { g.traverse(o => { if (o.material) o.material.opacity = a; }); g.visible = a > 0; };
   return { g, gem, orb };
 }
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const veil = mist(scene, 0x0a0422, 0x3a1a6a);
   let at = { x: 0, y: -.6, w: CW }, born = '4041';
   if (table) { const S = table.__duel.state, u = S.players[0].mzone.find(u => u !== null && S.cards[u].code === '4041'); if (u !== undefined && u !== null) { const p = at3d(rectIn(`#board [data-uid="${u}"]`)); if (p) at = p; } }
@@ -38,7 +39,7 @@ function main() {
   const C = V(at.x, at.y + .1, .5);
 
   const pop = debris(scene, { at: BURST, shape: 'gem', colors: [0xb070ff, 0x60ffb0, 0xe0c8ff], glow: .7, size: .14 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT + 300, FADE_AT + 300 + FADE));
     veil(.62 * io(seg(t, 0, 800)) * end, clock);
     ps.begin();
@@ -76,6 +77,6 @@ function main() {
     ps.end();
     pop(t, C.x, C.y);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

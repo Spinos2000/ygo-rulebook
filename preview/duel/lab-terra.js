@@ -1,12 +1,13 @@
 // テラ・フォーミング（3D・手作り）。盤面に光のひび → 六角の大地が下からせり上がり、岩山・結晶・木が生える → 中央の光から
 // 選んだフィールド魔法が昇って手札へ。色は淡く神々しく（派手な虹色にしない：先輩の好み）
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 const GROW = 300, CARD = 2500;
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const air = mist(scene, 0x0c1c18, 0x8a8a5a);
   const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .8, metalness: .05, flatShading: true, transparent: true, ...o });
   const rock = mat(0x8a7458), grass = mat(0x4f8a4a), leaf = mat(0x6ab06a), trunk = mat(0x5a3a22), snow = mat(0xeef4ff);
@@ -34,7 +35,7 @@ function main() {
   const ps = st.particles(480);
 
   const pop = debris(scene, { at: 750, shape: 'rock', colors: [0x7a5a38, 0x4a7a3a, 0x9a8a70], size: .17 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     air(.5 * io(seg(t, 0, 900)) * end, clock);
     ps.begin();
@@ -65,6 +66,6 @@ function main() {
     ps.end();
     pop(t, 0, 0);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

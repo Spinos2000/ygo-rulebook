@@ -1,8 +1,8 @@
 // 暗黒界の取引（3D・手作り）。闇の中に黒い契約書が開き、赤い紋が焼きつく → お互いの山札から1枚ずつ引かれ →
 // 影の手が手札から1枚ずつ抜き取って、闇の炎の中へ（お互い1枚引いて1枚捨てる）
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 const SEAL = 1000, DRAW = 1800, TAKE = 3000;
 function scrollCanvas() {
@@ -32,8 +32,9 @@ function hand() {
   g.opacity = a => { m.opacity = a; g.visible = a > 0; };
   return g;
 }
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const dark = mist(scene, 0x07020e, 0x3a0a30);
   const back = tex(cardBack());
   const scroll = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.66, 20, 24), new THREE.MeshStandardMaterial({ map: tex(scrollCanvas()), roughness: .8, side: THREE.DoubleSide, transparent: true })); scene.add(scroll);
@@ -49,7 +50,7 @@ function main() {
   const ps = st.particles(460);
 
   const pop = debris(scene, { at: TAKE, shape: 'shard', colors: [0x200a10, 0xb01830, 0x401020], size: .15 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     dark(.68 * io(seg(t, 0, 800)) * end, clock);
     ps.begin();
@@ -92,6 +93,6 @@ function main() {
     ps.end();
     pop(t, 0, 0);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

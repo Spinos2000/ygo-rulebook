@@ -1,8 +1,8 @@
 // ブラック・ホール（3D・手作り）。空間が歪んで暗くなり、光の円盤が渦を巻く黒い穴が開く → 場のモンスターが引きはがされ、
 // 引き伸ばされながら渦を回って吸い込まれる → 穴が一点につぶれ、衝撃の輪が走る
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204204445';
 
 const OPEN = 400, PULL = 1500, CRUSH = 4100;
 
@@ -40,8 +40,9 @@ function disk(scene) {
   return { m, u };
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const space = mist(scene, 0x020006, 0x1c0634);
   const back = tex(cardBack());
   const hole = disk(scene);
@@ -62,7 +63,7 @@ function main() {
   const ps = st.particles(560);
 
   const pop = debris(scene, { at: CRUSH, shape: 'rock', colors: [0x3a1a5a, 0x6a3aa8, 0x16081f], n: 48, size: .2, glow: .4 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     space(.78 * io(seg(t, 0, 900)) * (1 - seg(t, CRUSH + 300, CRUSH + 1200)), clock * 1.5);
     ps.begin();
@@ -102,6 +103,6 @@ function main() {
     ps.end();
     pop(t, 0, 0);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

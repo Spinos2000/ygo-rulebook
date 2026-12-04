@@ -1,8 +1,8 @@
 // 激流葬（3D・手作り）。盤の奥に水がたまって盛り上がり → 大波が立体の壁になって手前へなだれ込む → 場のモンスターが波にのまれ、
 // もみくちゃに回りながら押し流される → 泡と水しぶきを残して引いていく
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204204445';
 
 const SWELL = 350, SURGE = 1500, PASS = 3900;
 /** 波：うねる水の面。先頭 front の所で高く巻き、後ろは薄くなる。泡は白 */
@@ -33,8 +33,9 @@ function wave(scene) {
   m.renderOrder = 2; m.frustumCulled = false; scene.add(m);
   return u;
 }
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const air = mist(scene, 0x020c1c, 0x1c5a7a);
   const real = movingCards().map(m => ({ code: m.code, p: at3d(m.rect), side: m.side })).filter(m => m.p);
   const list = table || real.length ? real : [['4041', -1.2, 1.7], ['4983', .1, 1.7], ['5504', 1.4, 1.7], ['5503', -.7, -1.6], ['5559', .8, -1.6]].map(([code, x, y]) => ({ code, p: { x, y, w: CW }, side: false }));
@@ -44,7 +45,7 @@ function main() {
   const ps = st.particles(640);
 
   const pop = debris(scene, { at: SURGE + 600, shape: 'drop', colors: [0x60c8ff, 0xd8f4ff, 0x2080c0], n: 52, size: .16 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     air(.5 * io(seg(t, 0, 800)) * end, clock * 2);
     ps.begin();
@@ -75,6 +76,6 @@ function main() {
     ps.end();
     pop(t, 0, -.6);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

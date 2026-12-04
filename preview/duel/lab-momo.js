@@ -1,5 +1,5 @@
-// MOMOの3Dページで共通：舞台（盤面・カメラ・光のにじみ）、カード、光の粒、にじむ霧
-import { THREE, BOARD, LIGHT, environment, bloomPipeline } from './lab-3d.js';
+// MOMOの3Dで共通：舞台（盤面・カメラ・影）、カード、光の粒、にじむ霧。描く場・景色・にじみは土台（lab-stage.js）が持つ
+import { THREE, BOARD, LIGHT } from './lab-3d.js';
 import { boardCanvas, dotCanvas, SEEDS } from './lab-common.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -11,9 +11,9 @@ export const CW = .9, CH = CW * 344 / 236;
 let real = null;
 try { const [fx, pool] = await Promise.all([import('./fx.js'), import('./data/cardpool.js')]); real = { fx, pool: pool.CARD_POOL }; } catch (e) { console.warn('本番の札の絵が読めません', e); }
 /** code の札の表の絵 */
-export const cardFace = code => { const d = real && real.pool[code]; return d ? real.fx.cardImg(d) : faceCanvas('カード', '#1d9e74', 200); };
+export const cardFace = code => { if (host && host.fx3dCard) return host.fx3dCard(code); const d = real && real.pool[code]; return d ? real.fx.cardImg(d) : faceCanvas('カード', '#1d9e74', 200); };
 /** 札の裏の絵（本番と同じ） */
-export const cardBack = () => (real ? real.fx.backImg() : backCanvas());
+export const cardBack = () => (host && host.fx3dBack ? host.fx3dBack() : real ? real.fx.backImg() : backCanvas());
 
 export function faceCanvas(name, frame, hue) {
   const c = canvas(236, 344), x = c.getContext('2d');
@@ -56,7 +56,7 @@ function realShadows(renderer, scene, sun) {
 }
 
 /** 卓の上に重ねる時の、本物の盤面の四角（親の画面から受け取る）。単体で開いた時は null */
-export const tableRect = () => { try { return BOARD && parent !== window && parent.fx3dBoard ? parent.fx3dBoard().board : null; } catch (e) { return null; } };
+export const tableRect = () => { try { return BOARD && host && host.fx3dBoard ? host.fx3dBoard().board : null; } catch (e) { return null; } };
 /** 盤面に合わせる：横5.8×縦7.6が盤面に収まる大きさ（px／1単位）と、盤面の中心がずれている分のカメラの位置 */
 export function fitTable(W, H, unitsW = 5.8, unitsH = 7.6) {
   const r = tableRect(); if (!r || !r.width) return null;
@@ -67,8 +67,13 @@ export function fitTable(W, H, unitsW = 5.8, unitsH = 7.6) {
 export const FEATHER = BOARD ? 'float feather = smoothstep(3.25, 2.5, abs(p.x)) * smoothstep(4.5, 3.4, abs(p.y));' : 'float feather = 1.;';
 
 /* ---------- 卓で本物のカードを使った時（3Dデモの「卓で使う」）。親の卓から札の場所と番号を読む ---------- */
-/** 卓で使った時だけ親。見本の再生（卓の操作なし）の時は null */
-export const table = (() => { try { return BOARD && parent !== window && parent.__duel && parent.fx3dPicked && parent.fx3dPicked() != null ? parent : null; } catch (e) { return null; } })();
+/** 土台から渡る卓の窓口（卓の中では卓のページ自身）。描く準備や単体の見本では null。table は実際の操作で使った時だけ */
+export let host = null, table = null;
+/** 部品の build の最初に呼ぶ */
+export function begin(ctx) {
+  host = ctx.host || null; table = null;
+  try { if (host && host.__duel && host.fx3dPicked && host.fx3dPicked() != null) table = host; } catch (e) { /* 卓の外 */ }
+}
 const tableRoot = () => table.document.getElementById('duel-host').shadowRoot;
 /** 画面の四角 → 3Dの場所（z=0 の面）と大きさ */
 export function at3d(r) {
@@ -87,8 +92,6 @@ export function movingCards() {
     return c && /:(mz|emz)/.test(zone) ? { uid, code: c.code, card: c, rect: r, side: r.width > r.height } : null;
   }).filter(Boolean);
 }
-if (table) { const st = document.createElement('style'); st.textContent = '.bar.bottom{display:none!important}'; document.head.appendChild(st); } // 卓で使う時は、見本用の言葉とボタンは出さない
-export const done = () => { if (parent !== window) parent.postMessage({ fx3d: 'done' }, location.origin); };
 
 /** 立体の霧：起伏のある雲の面（くぼみは奥へ沈み、斜面に光が当たる）と、手前の空中に浮かぶ霧のかたまり。set(濃さ, 時計) */
 export function mist(scene, colorA, colorB, z = .05) {
@@ -199,51 +202,31 @@ export function crack3d(scene) {
   g.material = { set opacity(v) { lip.opacity = dark.opacity = v; } }; scene.add(g); return g;
 }
 
-/** 舞台を作る。盤面は横5.8×縦8.4の範囲が必ず画面に入る */
-export function stage() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(LIGHT ? 1 : 1.75, devicePixelRatio || 1));
-  document.body.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 200);
-  scene.environment = environment(renderer);
-  const post = bloomPipeline(renderer);
+/** 舞台を作る。ctx は土台の build の引数。盤面は横5.8×縦8.4の範囲が必ず画面に入る */
+export function stage(ctx) {
+  const { renderer, scene, camera } = ctx;
   scene.add(new THREE.AmbientLight(0xffffff, .4));
   const sun = new THREE.DirectionalLight(0xfff4e0, 1.5); sun.position.set(-2, 3, 5); scene.add(sun);
   const casters = realShadows(renderer, scene, sun);
   let marked = false;
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 8.4), new THREE.MeshBasicMaterial({ map: tex(boardCanvas(580, 840)) }));
-  board.position.z = -2; board.scale.setScalar(1.2); // 立体の霧のくぼみより奥に置く
-  if (!BOARD) scene.add(board);
+  if (!BOARD) { const board = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 8.4), new THREE.MeshBasicMaterial({ map: tex(boardCanvas(580, 840)) })); board.position.z = -2; board.scale.setScalar(1.2); scene.add(board); }
   const dot = tex(dotCanvas());
   const points = [];
-  let W = 0, H = 0, dist = 10, ox = 0, oy = 0;
-  const layout = () => {
-    W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
-    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), fit = fitTable(W, H), viewH = fit ? fit.viewH : Math.max(9.6, 6 * H / W);
-    ox = fit ? fit.x : 0; oy = fit ? fit.y : 0;
-    dist = viewH / 2 / tan; camera.position.set(ox, oy, dist); camera.updateProjectionMatrix();
-    const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y);
-    for (const p of points) p.u.px.value = buf.y / 2 / tan;
-  };
-  // 影の設定と、途中で初めて出る物の下準備。動き始める前（最初のコマより先）に済ませて、再生中のカクつきを防ぐ
-  const prepare = () => {
-    if (marked) return; marked = true; casters(); layout();
-    const keep = []; scene.traverse(o => { keep.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
-    post.render(scene, camera);
-    for (const [o, v, c] of keep) { o.visible = v; o.frustumCulled = c; }
-  };
-  queueMicrotask(prepare);
+  let dist = 10, ox = 0, oy = 0, scale = 1;
   return {
     renderer, scene, camera, dot, SEEDS,
-    particles(n, additive) { const p = particles(scene, n, dot, additive); points.push(p); W = 0; return p; },
-    /** shake は画面の揺れの大きさ */
+    particles(n, additive) { const p = particles(scene, n, dot, additive); points.push(p); p.u.px.value = scale; return p; },
+    layout(W, H, buf) {
+      const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), fit = fitTable(W, H), viewH = fit ? fit.viewH : Math.max(9.6, 6 * H / W);
+      ox = fit ? fit.x : 0; oy = fit ? fit.y : 0;
+      dist = viewH / 2 / tan; camera.position.set(ox, oy, dist);
+      scale = buf.y / 2 / tan; for (const p of points) p.u.px.value = scale;
+    },
+    /** 描くのは土台。ここは影の対象を決めて、画面の揺れ（shake）の分だけカメラを動かす */
     render(shake = 0) {
-      if (innerWidth !== W || innerHeight !== H) layout();
+      if (!marked) { marked = true; casters(); }
       const t = performance.now();
       camera.position.set(ox + Math.sin(t / 17) * shake, oy + Math.cos(t / 13) * shake, dist);
-      if (!marked) prepare();
-      post.render(scene, camera);
     },
   };
 }

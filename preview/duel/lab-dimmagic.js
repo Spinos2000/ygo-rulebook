@@ -1,8 +1,8 @@
 // ディメンション・マジック（3D・手作り）。背後から両開きの棺が現れて魔法使いを封じ、鎖が棺に沿って巻きつき、ナイフが刺さる
 // → すき間から光が四方に散り、鎖が巻き取られて扉が開き、呼ばれた魔法使いが出る（鎖は先輩が「完璧」と言った2Dの動きに合わせる）
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, movingCards, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, movingCards, V } from './lab-momo.js?v=20261204204445';
 
 const RISE = 300, SHUT = 1500, CHAIN = 2000, KNIFE = 2800, OPEN = 4100, OUT = 4500;
 const OUTLINE = [[-.28, 1.15], [.28, 1.15], [.7, .45], [.34, -1.2], [-.34, -1.2], [-.7, .45]];
@@ -70,8 +70,9 @@ function knife() {
   return g;
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const veil = mist(scene, 0x12020c, 0x4a1048);
   let from = { x: -1.1, y: -.7 }, code = '4041', old = '5649';
   if (table) {
@@ -90,7 +91,7 @@ function main() {
   const K = 1.28, O = V(from.x * .5, from.y * .4 + .3, .75);
 
   const pop = debris(scene, { at: OPEN, shape: 'splinter', colors: [0x7a4a28, 0xd8a840, 0x3a2010], size: .2 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT + 400, FADE_AT + 400 + FADE));
     veil(.62 * io(seg(t, 0, 900)) * end, clock);
     ps.begin();
@@ -139,11 +140,11 @@ function main() {
     ps.end();
     pop(t, O.x, O.y);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
 function rayCanvas() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 256, 0, 0);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.55, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.beginPath(); x.moveTo(30, 256); x.lineTo(2, 0); x.lineTo(62, 0); x.lineTo(34, 256); x.fill(); return c;
 }
-try { main(); } catch (e) { fail(e); }

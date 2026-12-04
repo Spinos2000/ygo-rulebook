@@ -1,8 +1,8 @@
 // 死者蘇生（3D・手作り）。墓地に光の穴と古代の文字の輪が開く → 金のアンク（生命の鍵）が天から降りて光る → 魂が昇り、
 // 死者が金の光の翼に包まれて墓地から浮かび上がり、場へ降り立つ
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 const SKY = 700, TOUCH = 1900, RISE = 2300, LAND = 3900;
 
@@ -55,8 +55,9 @@ function featherCanvas() {
   return c;
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const dusk = mist(scene, 0x120a26, 0x6a4a14);
   // 墓地と、降り立つ場所。卓で使った時は本物の墓地と、いま呼び出したモンスターのマス
   let gy = { x: 2.35, y: -.7 }, to = { x: 0, y: -.35, w: CW }, code = '4041';
@@ -79,7 +80,7 @@ function main() {
   const ps = st.particles(520);
 
   const pop = debris(scene, { at: LAND, shape: 'gem', colors: [0xffd860, 0xfff2c0], glow: .6, size: .14 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     dusk(.55 * io(seg(t, 0, 900)) * end, clock);
     ps.begin();
@@ -123,6 +124,6 @@ function main() {
     ps.end();
     pop(t, to.x, to.y);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

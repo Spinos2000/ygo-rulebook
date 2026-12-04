@@ -1,8 +1,8 @@
 // チキンレース（3D・手作り）。夕暮れの荒野に崖が口を開け、赤と青の改造車が左右から向かい合って突っ込む →
 // ぎりぎりで急ブレーキ、火花と土煙 → 車体が前のめりになって止まる
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, mist, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, mist, V } from './lab-momo.js?v=20261204204445';
 
 const GO = 900, BRAKE = 2200, STOP = 3200;
 function flameNumberCanvas(n, color) {
@@ -41,8 +41,9 @@ function car(color, n) {
   return { g, wheels };
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const dusk = mist(scene, 0x2a0e1a, 0xc8642a);
   // 崖の裂け目（中央を縦に走る）と、ぎざぎざの岩のふち
   const rockM = new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: .9, flatShading: true, transparent: true });
@@ -53,7 +54,7 @@ function main() {
   const ps = st.particles(420), smoke = st.particles(200, false);
 
   const pop = debris(scene, { at: STOP, shape: 'splinter', colors: [0xd83a30, 0x3060d8, 0xc0c8d0], n: 40 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     dusk(.52 * io(seg(t, 0, 800)) * end, clock);
     ps.begin(); smoke.begin();
@@ -89,6 +90,6 @@ function main() {
     ps.end(); smoke.end();
     pop(t, 0, 0);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

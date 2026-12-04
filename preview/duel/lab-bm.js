@@ -1,8 +1,8 @@
 // ブラック・マジシャン（3D・手作り。召喚の登場）。紫の闇に二重の黒魔術の陣 → 帽子のとがりを思わせる黒紫の布の帯が渦を巻いて柱になる
 // → 緑の宝玉の杖が回りながら現れ、一閃 → 帯がほどけて中からブラック・マジシャンが降り立つ
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
 const WRAP = 700, SLASH = 2700, LAND = 3600;
 function staff() {
@@ -17,8 +17,9 @@ function staff() {
   g.opacity = a => { dark.opacity = gold.opacity = gem.opacity = a; g.visible = a > 0; };
   return g;
 }
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const night = mist(scene, 0x07021a, 0x3a1060);
   let at = { x: 0, y: -.5, w: CW };
   if (table) { const S = table.__duel.state, u = S.players[0].mzone.find(u => u !== null && S.cards[u].code === '4041'); if (u !== undefined && u !== null) { const p = at3d(rectIn(`#board [data-uid="${u}"]`)); if (p) at = p; } }
@@ -39,7 +40,7 @@ function main() {
   const ps = st.particles(520);
 
   const pop = debris(scene, { at: SLASH, shape: 'shard', colors: [0x7030c0, 0x2a0a58, 0x60ffb0], glow: .5, size: .2 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     night(.66 * io(seg(t, 0, 800)) * end, clock);
     ps.begin();
@@ -79,6 +80,6 @@ function main() {
     ps.end();
     pop(t, at.x, at.y);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

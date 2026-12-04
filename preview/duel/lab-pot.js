@@ -1,8 +1,8 @@
 // 強欲で謙虚な壺（3D）。合格した2Dの流れ（左が緑と黒・右が青と白の渦 → 山札の上の3枚が右から表に → 1枚選ぶ）はそのまま、真ん中に立体の壺を足した（顔は付けず、形と金の装飾を作り込む：先輩 12-04）
 import { solidify } from './lab-solid.js';
-import { THREE, BOARD, environment, bloomPipeline, LIGHT } from './lab-3d.js';
-import { debris, fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js?v=20261204202640';
-import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, fail } from './lab-common.js';
+import { THREE, BOARD, LIGHT } from './lab-3d.js';
+import { begin, debris, fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js?v=20261204204445';
+import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -89,14 +89,9 @@ function buildPot() {
   return { pot, mats: [body, gold, old, gemG, gemB, gemG] };
 }
 
-async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
-  document.body.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
-  scene.environment = environment(renderer);
-  const post = bloomPipeline(renderer);
+export function build(ctx) {
+  const { renderer, scene, camera } = ctx;
+  begin(ctx);
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
   // 背景の渦：左は濃い緑と黒（強欲）、右は薄い青と白（謙虚）。全部その場で描く
@@ -162,27 +157,15 @@ async function main() {
     g.add(f, b); scene.add(g); return g;
   });
 
-  let W = 0, H = 0, viewH = 4, t0 = null, pick = -1, pickAt = 0;
-  const layout = () => {
-    W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
+  let W = 0, H = 0, viewH = 4, told = false;
+  const layout = (w, h, buf) => {
+    W = w; H = h;
     const fit = fitTable(W, H, 2.7, 3.9), px = fit ? fit.px : Math.min(W / 2.6, H / 4.4), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); viewH = H / px;
-    camera.position.set(fit ? fit.x : 0, fit ? fit.y : 0, viewH / 2 / tan); camera.updateProjectionMatrix(); bu.aspect.value = W / H;
+    camera.position.set(fit ? fit.x : 0, fit ? fit.y : 0, viewH / 2 / tan); bu.aspect.value = W / H;
     const r = tableRect();
     if (r) { bu.center.value.set((r.left + r.width / 2) / W, 1 - (r.top + r.height / 2) / H); bu.area.value.set(r.left / W, 1 - (r.top + r.height) / H, (r.left + r.width) / W, 1 - r.top / H); }
-    const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
+    pu.px.value = buf.y / 2 / tan;
   };
-
-  const say = document.getElementById('say'), hud = document.getElementById('ms');
-  const params = new URLSearchParams(location.search), fixed = params.get('t'), fixedPick = params.get('pick');
-  let now = 0;
-  const time = () => fixed === null ? now - t0 : Number(fixed);
-  document.getElementById('again').addEventListener('click', () => { t0 = null; pick = -1; });
-  const ray = new THREE.Raycaster();
-  renderer.domElement.addEventListener('pointerdown', e => {
-    if (pick >= 0 || t0 === null || time() < READY) return;
-    ray.setFromCamera(new THREE.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2), camera);
-    const i = cards.findIndex(c => ray.intersectObject(c, true).length); if (i >= 0) { pick = i; pickAt = time(); }
-  });
 
   const draw = (t, picked, since) => {
     const clock = performance.now() / 1000, end = table ? io(seg(t, 2300, 3300)) : picked >= 0 ? io(seg(since, 900, 2700)) : 0;
@@ -232,31 +215,12 @@ async function main() {
     if (burst > 0 && burst < 1) for (let i = 150; i < 260; i++) { const [a, b, c] = SEEDS[i], d = out(burst) * (.4 + b * 1.3), g = (a - .5) * 2.6; put(Math.sin(g) * d, pot.position.y + .6 + Math.cos(g) * d - burst * burst * b, (c - .5) * .8, .03 + c * .08, i % 2 ? [.5, 2.6, 1] : [2, 2.4, 3], 1 - burst); }
     points.geometry.setDrawRange(0, n);
     for (const k of ['position', 'color', 'size']) pg.attributes[k].needsUpdate = true;
-    if (table && !draw.told && t >= 3300) { draw.told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
-    say.textContent = !table && picked < 0 && t >= READY ? '3枚から1枚をタップで選ぶ' : '';
     pop(t, pot.position.x, pot.position.y + .5);
-    post.render(scene, camera);
   };
 
   const pop = debris(scene, { at: 1500, shape: 'gem', colors: [0xf0c860, 0x60e0a0, 0xa0c8ff], glow: .6, size: .1, spread: 1.8, near: 6 }); // 壺の口からの飛び出し
   if (!LIGHT) solidify(renderer, scene, { floor: -.6, opacity: .25 }); // スマホ用は影を省いて軽く
-  else renderer.setPixelRatio(1);
-  layout();
-  // 途中で初めて出る物も、全部見える状態で一度描いて準備しておく
-  { const keep = []; scene.traverse(o => { keep.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); post.render(scene, camera); for (const [o, v, c] of keep) { o.visible = v; o.frustumCulled = c; } }
-  draw(1800, -1, 0); // 先に一度描いて、途中で引っかからないようにする
-  let prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0, told = false;
-  const tick = stamp => {
-    now = stamp; if (t0 === null) { t0 = stamp; worst = 0; }
-    if (innerWidth !== W || innerHeight !== H) layout();
-    const t = time(), p = fixedPick === null ? pick : 1, since = fixedPick === null ? t - pickAt : Number(fixedPick);
-    if (!told && fixed === null && p >= 0 && since >= 2900 && parent !== window) { told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
-    const a = performance.now(); draw(t, p, since); const ms = performance.now() - a;
-    if (prev && stamp - prev < 500) { work += ms; gap += stamp - prev; n++; if (t > 100) worst = Math.max(worst, stamp - prev); }
-    prev = stamp;
-    if (stamp - shown > 400 && n) { hud.textContent = `1コマ：計算 ${(work / n).toFixed(1)}ms ／ 間隔 ${(gap / n).toFixed(1)}ms（いちばん遅い ${worst.toFixed(0)}ms）`; work = gap = n = 0; shown = stamp; }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  // 卓で使った時は3枚を出して知らせるまで。見本では自動で1枚選ぶところまで
+  const part = t => (table ? draw(t, -1, 0) : draw(t, t >= READY ? 1 : -1, t - READY));
+  return { layout, draw: part, end: table ? 3300 : READY + 2900 };
 }
-main().catch(fail);

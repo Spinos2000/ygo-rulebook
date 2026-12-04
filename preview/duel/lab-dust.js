@@ -1,8 +1,8 @@
 // 砂塵のバリア（3D）。砂漠の自然のご加護：砂丘が盛り上がり、太陽の紋が昇る → 砂が巻き上がって半球の守りの壁になる
 // → 攻め込んだ相手の3体が壁にぶつかって弾かれ、壁がほどけた砂嵐に飲まれて、順に裏返って横向きになる
 import { THREE, BOARD } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js?v=20261204204445';
 
 const WALL = 600, CLASH = 2300, BLOW = 2650, FLIPS = 3050;
 const BASE = -1.9, RAD = 2.75;
@@ -53,8 +53,9 @@ function dome(scene) {
   return { u, g };
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const fog = mist(scene, 0x3a2408, 0xa87c40);
   const back = tex(cardBack());
   // 卓で使った時は、裏返る本物のモンスター（場所・大きさ・向き）に合わせる
@@ -80,7 +81,7 @@ function main() {
   smoke.u.map.value = tex(puffCanvas());
 
   const pop = debris(scene, { at: CLASH, shape: 'rock', colors: [0xd8b070, 0xa87c40, 0xf0d8a0], n: 46, size: .13 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT + 300, FADE_AT + 300 + FADE));
     fog(.46 * io(seg(t, 0, 900)) * end, clock * 1.6);
     smoke.begin(); grain.begin();
@@ -130,6 +131,6 @@ function main() {
     smoke.end(); grain.end();
     pop(t, 0, .4);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }

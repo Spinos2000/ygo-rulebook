@@ -1,8 +1,8 @@
 // 聖なるバリア －ミラーフォース－（3D・手作り）。六角の鏡の板が一枚ずつ飛んできて組み上がり、天の光を受けて虹に輝く壁になる
 // → 相手の攻撃がぶつかり、壁が受け止めて光を溜める → はね返した光の槍が、攻撃表示の相手を1体ずつ貫いて砕く
 import { THREE } from './lab-3d.js';
-import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204202640';
+import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204204445';
 
 const BUILD = 250, CHARGE = 1500, STRIKE = 2100, BACK = 2750;
 const WALL_Y = -.55;
@@ -16,8 +16,9 @@ function facetCanvas() {
   return c;
 }
 
-function main() {
-  const st = stage(), { scene } = st;
+export function build(ctx) {
+  begin(ctx);
+  const st = stage(ctx), { scene } = st;
   const sky = mist(scene, 0x101a40, 0x6a7ac0);
   const map = tex(facetCanvas());
   // 六角の鏡：少し丸く反った壁に、すき間なく並べる
@@ -64,7 +65,7 @@ function main() {
   const mid = foes.reduce((a, f) => a + f.p.x, 0) / Math.max(1, foes.length);
 
   const pop = debris(scene, { at: STRIKE, shape: 'shard', colors: [0xdfeeff, 0x9ac4ff, 0xffffff], n: 44, size: .22 }); // 威力の飛び出し
-  run(t => {
+  const draw = t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     sky(.55 * io(seg(t, 0, 800)) * end, clock);
     ps.begin();
@@ -120,6 +121,6 @@ function main() {
     ps.end();
     pop(t, 0, 1.4);
     st.render(shake);
-  });
+  };
+  return { layout: st.layout, draw, end: FADE_AT + FADE };
 }
-try { main(); } catch (e) { fail(e); }
