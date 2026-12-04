@@ -2,7 +2,7 @@
 // 引き伸ばされながら渦を回って吸い込まれる → 穴が一点につぶれ、衝撃の輪が走る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204184510';
 
 const OPEN = 400, PULL = 1500, CRUSH = 4100;
 
@@ -54,6 +54,7 @@ function main() {
   const rings = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .018 + (2 - i) * .012, 8, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(i === 1 ? 1.1 : 1.8, .8, 2.4), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; });
   const ps = st.particles(560);
 
+  const pop = debris(scene, { at: CRUSH, shape: 'rock', colors: [0x3a1a5a, 0x6a3aa8, 0x16081f], n: 48, size: .2, glow: .4 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     space(.78 * io(seg(t, 0, 900)) * (1 - seg(t, CRUSH + 300, CRUSH + 1200)), clock * 1.5);
@@ -92,6 +93,7 @@ function main() {
     if (crush > 0 && boom < 1) ps.put(C.x, C.y, .5, .4 + 1.8 * Math.sin(Math.PI * seg(t, CRUSH + 250, CRUSH + 800)), [2.2, 1.5, 3], .75 * (1 - boom));
     if (boom > 0 && boom < 1) { shake = Math.max(shake, .12 * (1 - boom)); for (let n = 0; n < 120; n++) { const [a, b, c] = SEEDS[260 + n], g = a * 6.28, r = out(boom) * (.6 + b * 3.4); ps.put(C.x + Math.cos(g) * r, C.y + Math.sin(g) * r * .8, .2 + (c - .3) * r * .4, .05 + c * .11, n % 2 ? [2.8, 1.6, 3.2] : [3, 2.8, 3], 1 - boom); } }
     ps.end();
+    pop(t, 0, 0);
     st.render(shake);
   });
 }

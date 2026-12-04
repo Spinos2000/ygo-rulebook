@@ -2,7 +2,7 @@
 // 影の手が手札から1枚ずつ抜き取って、闇の炎の中へ（お互い1枚引いて1枚捨てる）
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 const SEAL = 1000, DRAW = 1800, TAKE = 3000;
 function scrollCanvas() {
@@ -48,6 +48,7 @@ function main() {
   ].map(s => { const drawn = makeCard(back, back), lost = makeCard(back, back); scene.add(drawn, lost); const h = hand(); scene.add(h); return { ...s, drawn, lost, h }; });
   const ps = st.particles(460);
 
+  const pop = debris(scene, { at: TAKE, shape: 'shard', colors: [0x200a10, 0xb01830, 0x401020], size: .15 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     dark(.68 * io(seg(t, 0, 800)) * end, clock);
@@ -89,6 +90,7 @@ function main() {
     });
     for (let i = 0; i < 60; i++) { const [a, b, c] = SEEDS[300 + i], f = (clock * (.05 + c * .08) + b) % 1; ps.put((a - .5) * 6, -4.3 + f * 8.6, .3 + c, .04 + c * .07, [1.5, .4, 1.8], Math.sin(f * Math.PI) * .7 * io(seg(t, 200, 900)) * end); }
     ps.end();
+    pop(t, 0, 0);
     st.render(shake);
   });
 }

@@ -1,7 +1,7 @@
 // ハーピィの羽根帚（3D・手作り）。桃色の風の中、大きな羽根帚が舞い降りて相手の場を二度掃き、伏せカードが舞い上がって墓地へ飛んでいく
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 /** 羽根1枚の絵：軸と、細かい羽枝。先へ向かって色が変わる */
 function featherCanvas(root, tip) {
@@ -73,6 +73,7 @@ function main() {
   const path = new THREE.CatmullRomCurve3([V(4.2, cy + 2.6, 2.2), V(2.6, cy + .5, 1.2), V(.2, cy - .35, .9), V(-2.4, cy + .35, 1.1), V(-2.9, cy + 1.2, 1.7), V(-1.2, cy + .1, 1), V(1.2, cy - .3, .9), V(2.8, cy + .6, 1.4), V(4.8, cy + 3.2, 2.4)], false, 'catmullrom', .5);
   const T0 = 450, T1 = 3500;
 
+  const pop = debris(scene, { at: 2100, shape: 'splinter', colors: [0xff9ac8, 0xffd9ea, 0xe0a840], size: .12 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     wind(.5 * io(seg(t, 0, 800)) * end, clock * 3);
@@ -115,6 +116,7 @@ function main() {
       if (hit > 0 && hit < 1) { shake = Math.max(shake, .06 * (1 - hit)); for (let n = 0; n < 24; n++) { const [p, q, r] = SEEDS[240 + i * 24 + n], g = p * 6.28, d = out(hit) * (.3 + q); ps.put(card.p.x + Math.cos(g) * d, card.p.y + Math.sin(g) * d, .2 + r, .05 + r * .1, [2.8, 1.2, 2], 1 - hit); } }
     });
     ps.end();
+    pop(t, 0, 2);
     st.render(shake);
   });
 }

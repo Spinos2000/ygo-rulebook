@@ -2,7 +2,7 @@
 // つかんで無理やり引き上げる → 土を振りまきながら場へ放り出す
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 const PAY = 300, CRACK = 1200, DRAG = 2300, THROW = 3500, LAND = 4200;
 function stoneCanvas() {
@@ -40,6 +40,7 @@ function main() {
   const ps = st.particles(420);
   const heart = (table && at3d(rectIn('#hand0'))) || { x: 0, y: -3.8 };
 
+  const pop = debris(scene, { at: CRACK, shape: 'rock', colors: [0x5a4430, 0x8a8478, 0x302418] }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     night(.62 * io(seg(t, 0, 900)) * end, clock);
@@ -92,6 +93,7 @@ function main() {
     // 墓の上をただよう青白い鬼火
     for (let i = 0; i < 12; i++) { const [a, b, c] = SEEDS[i + 300]; ps.put(gy.x + (a - .5) * 3 + Math.sin(clock * (1 + c) + i) * .3, gy.y + (b - .5) * 2.6 + Math.cos(clock * (.8 + a) + i) * .25, .8, .2 + c * .18, [.5, 1.6, 2.2], .7 * io(seg(t, 600, 1500)) * end); }
     ps.end();
+    pop(t, 0, -.6);
     st.render(shake);
   });
 }

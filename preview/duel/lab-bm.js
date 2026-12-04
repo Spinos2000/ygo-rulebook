@@ -2,7 +2,7 @@
 // → 緑の宝玉の杖が回りながら現れ、一閃 → 帯がほどけて中からブラック・マジシャンが降り立つ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 const WRAP = 700, SLASH = 2700, LAND = 3600;
 function staff() {
@@ -38,6 +38,7 @@ function main() {
   const sh = shadow(scene, st.dot);
   const ps = st.particles(520);
 
+  const pop = debris(scene, { at: SLASH, shape: 'shard', colors: [0x7030c0, 0x2a0a58, 0x60ffb0], glow: .5, size: .2 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     night(.66 * io(seg(t, 0, 800)) * end, clock);
@@ -76,6 +77,7 @@ function main() {
     if (land > 0 && land < 1) { shake = Math.max(shake, .08 * (1 - land)); for (let n = 0; n < 70; n++) { const [a, b, c] = SEEDS[n + 40], g = a * 6.28, r = out(land) * (.6 + b * 1.6); ps.put(at.x + Math.cos(g) * r, at.y + Math.sin(g) * r * .65, .1 + c * .5, .05 + c * .1, [2, 1.3, 3], 1 - land); } }
     for (let i = 0; i < 90; i++) { const [a, b, c] = SEEDS[i + 300 - 90], f = (clock * (.25 + c * .35) + b) % 1, g = a * 6.28 + clock + f * 3, r = (.8 + c * 1.3) * k; ps.put(at.x + Math.cos(g) * r, at.y - .9 + f * 3.4, .4 + Math.sin(g) * .5, .035 + c * .07, [1.7, 1, 3], Math.sin(f * Math.PI) * .75 * io(seg(t, 300, 1200)) * end); }
     ps.end();
+    pop(t, at.x, at.y);
     st.render(shake);
   });
 }

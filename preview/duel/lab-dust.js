@@ -2,7 +2,7 @@
 // → 攻め込んだ相手の3体が壁にぶつかって弾かれ、壁がほどけた砂嵐に飲まれて、順に裏返って横向きになる
 import { THREE, BOARD } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js?v=20261204184510';
 
 const WALL = 600, CLASH = 2300, BLOW = 2650, FLIPS = 3050;
 const BASE = -1.9, RAD = 2.75;
@@ -79,6 +79,7 @@ function main() {
   const smoke = st.particles(260, false), grain = st.particles(700, true);
   smoke.u.map.value = tex(puffCanvas());
 
+  const pop = debris(scene, { at: CLASH, shape: 'rock', colors: [0xd8b070, 0xa87c40, 0xf0d8a0], n: 46, size: .13 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT + 300, FADE_AT + 300 + FADE));
     fog(.46 * io(seg(t, 0, 900)) * end, clock * 1.6);
@@ -127,6 +128,7 @@ function main() {
     const spark = seg(t, CLASH, CLASH + 600);
     if (spark > 0 && spark < 1) for (let n = 0; n < 90; n++) { const [a, b, d] = SEEDS[n + 200], g = a * 6.28, r = out(spark) * (.3 + b * 2); grain.put(Math.cos(g) * r, BASE + RAD * .95 + Math.sin(g) * r * .45, 1 + d, .06 + d * .1, [3, 2.4, 1], 1 - spark); }
     smoke.end(); grain.end();
+    pop(t, 0, .4);
     st.render(shake);
   });
 }

@@ -2,7 +2,7 @@
 // → 相手の攻撃がぶつかり、壁が受け止めて光を溜める → はね返した光の槍が、攻撃表示の相手を1体ずつ貫いて砕く
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204184510';
 
 const BUILD = 250, CHARGE = 1500, STRIKE = 2100, BACK = 2750;
 const WALL_Y = -.55;
@@ -63,6 +63,7 @@ function main() {
   const ps = st.particles(600);
   const mid = foes.reduce((a, f) => a + f.p.x, 0) / foes.length;
 
+  const pop = debris(scene, { at: STRIKE, shape: 'shard', colors: [0xdfeeff, 0x9ac4ff, 0xffffff], n: 44, size: .22 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     sky(.55 * io(seg(t, 0, 800)) * end, clock);
@@ -117,6 +118,7 @@ function main() {
     const holy = io(seg(t, 300, 1200)) * end;
     for (let i = 0; i < 80; i++) { const [a, b, c] = SEEDS[300 + i], f = (clock * (.1 + c * .12) + b) % 1; ps.put((a - .5) * 5.6, 4.4 - f * 6.4, .5 + c, .03 + c * .08, [2.4, 2.4, 2.8], holy * Math.sin(f * Math.PI) * .7); }
     ps.end();
+    pop(t, 0, 1.4);
     st.render(shake);
   });
 }

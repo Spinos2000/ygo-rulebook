@@ -2,7 +2,7 @@
 // 選んだフィールド魔法が昇って手札へ。色は淡く神々しく（派手な虹色にしない：先輩の好み）
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 const GROW = 300, CARD = 2500;
 function main() {
@@ -33,6 +33,7 @@ function main() {
   const ring = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(.78 + i * .22, .016, 8, 90), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.1), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; });
   const ps = st.particles(480);
 
+  const pop = debris(scene, { at: 750, shape: 'rock', colors: [0x7a5a38, 0x4a7a3a, 0x9a8a70], size: .17 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     air(.5 * io(seg(t, 0, 900)) * end, clock);
@@ -60,6 +61,7 @@ function main() {
     card.rotation.set((1 - up) * 1.2, (1 - up) * Math.PI * 2 + Math.sin(clock * 1.4) * .12, 0);
     card.scale.setScalar(lerp(.4, 1.5, up) - go * .6);
     ps.end();
+    pop(t, 0, 0);
     st.render(shake);
   });
 }

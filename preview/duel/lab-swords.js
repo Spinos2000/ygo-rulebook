@@ -2,7 +2,7 @@
 // → 裏側のモンスターは表になって、檻の中で動けない
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 const FIRST = 800, STEP = 330, BIND = 2800, FLIP = 3200;
 function sword() {
@@ -36,6 +36,7 @@ function main() {
   const bands2 = bands.map(m => { const c = m.clone(); c.material = m.material.clone(); scene.add(c); return c; });
   const ps = st.particles(560);
 
+  const pop = debris(scene, { at: FIRST + 4 * STEP, shape: 'gem', colors: [0xfff0a0, 0xffd050], glow: .8, size: .12 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     sky(.5 * io(seg(t, 0, 800)) * end, clock);
@@ -73,6 +74,7 @@ function main() {
     });
     for (let i = 0; i < 110; i++) { const [a, b, c] = SEEDS[200 + i], f = (clock * (.1 + c * .15) + b) % 1; ps.put((a - .5) * 5.4, cy - 1.5 + f * 3.6, .4 + c, .03 + c * .06, [2.8, 2.4, 1.2], Math.sin(f * Math.PI) * .8 * io(seg(t, 600, 1500)) * end); }
     ps.end();
+    pop(t, 0, cy);
     st.render(shake);
   });
 }

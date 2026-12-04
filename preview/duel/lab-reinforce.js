@@ -1,7 +1,7 @@
 // 増援（3D）。合格した2Dの流れ：山札が光って震える → 扇形に開いて選ぶ → 選んだ1枚が雑に落ちる → 剣が勢いよく刺さる → 剣は光の玉になって消え、カードは手札へ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204184510';
 
 const OPEN = 1700, PICKABLE = 2500;
 
@@ -93,6 +93,7 @@ function main() {
     const hit = ray.intersectObjects(fan, true)[0]; if (hit) { pick = fan.indexOf(hit.object.parent); pickAt = time(); }
   });
 
+  const pop = debris(scene, { at: 1680, shape: 'rock', colors: [0x8a8070, 0xb0a890, 0x504838], size: .15 }); // 威力の飛び出し
   const draw = (t, picked, since) => {
     const clock = performance.now() / 1000, chosen = picked >= 0;
     const end = chosen ? io(seg(since, 4300, 4300 + FADE)) : 0;
@@ -164,6 +165,7 @@ function main() {
     for (let n = 0; n < 50; n++) { const [a, b, c] = SEEDS[320 + n], f = (clock * (.03 + c * .05) + b) % 1; ps.put((a - .5) * 5.6, -4.2 + f * 8.4, .3 + c, .03 + c * .05, [2, 1.6, .7], Math.sin(f * Math.PI) * .5 * io(seg(t, 200, 900)) * (1 - end)); }
     ps.end();
     say.textContent = !chosen && t >= PICKABLE ? '加える戦士族をタップで選ぶ' : '';
+    pop(since, LAND.x, LAND.y);
     st.render(shake);
   };
 

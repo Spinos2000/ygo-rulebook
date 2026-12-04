@@ -2,7 +2,7 @@
 // 中心へ引きこまれて混ざる → 素材の属性の2色の光が選んだ場所に広がり、融合モンスターが立ち上がる
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261204184510';
 
 const OPEN = 200, GATHER = 800, MIX = 2700, BORN = 3000, LAND = 4200;
 function vortex(scene) {
@@ -53,6 +53,7 @@ function main() {
   const rings = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .035, 8, 90), new THREE.MeshBasicMaterial({ color: i % 2 ? new THREE.Color(1.8, .8, 3) : new THREE.Color(3, 2.3, .9), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; });
   const ps = st.particles(620);
 
+  const pop = debris(scene, { at: MIX, shape: 'gem', colors: [0x50d0ff, 0xff9a40, 0xb080ff], glow: .8 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     v.u.time.value = clock; v.u.grow.value = out(seg(t, OPEN, OPEN + 1000)); v.u.alpha.value = .9 * end * (1 - seg(t, BORN + 200, BORN + 900) * .75);
@@ -86,6 +87,7 @@ function main() {
     const land = seg(t, LAND, LAND + 650);
     if (land > 0 && land < 1) { shake = Math.max(shake, .08 * (1 - land)); for (let n = 0; n < 60; n++) { const [a, b, c] = SEEDS[n + 60], g = a * 6.28, r = out(land) * (.6 + b * 1.6); ps.put(to.x + Math.cos(g) * r, to.y + Math.sin(g) * r * .65, .1 + c * .5, .05 + c * .1, n % 2 ? [1.8, 1, 3] : [3, 2.2, .9], 1 - land); } }
     ps.end();
+    pop(t, 0, .2);
     st.render(shake);
   });
 }

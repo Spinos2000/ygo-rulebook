@@ -1,7 +1,7 @@
 // 魔宮の賄賂（3D）。合格した2Dの流れ：霧の闇 → 金貨3枚を同時に投げる → 相手が受け取る → 無効にした魔法が砕ける → 相手が1枚引く
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, TOTAL, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204184510';
 
 const THROW = 700, TAKE = 2500, HIT = 3050, DRAW = 3850;
 
@@ -65,6 +65,7 @@ function main() {
   const ps = st.particles(420);
   const TARGET = { x: 0, y: .9 };
 
+  const pop = debris(scene, { at: HIT, shape: 'coin', colors: [0xffcf50, 0xc8902a] }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, out2 = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     fog(.72 * io(seg(t, 0, 900)) * out2, clock);
@@ -123,6 +124,7 @@ function main() {
     // 宙にただよう金の粉
     for (let n = 0; n < 70; n++) { const [a, b, c] = SEEDS[300 + n], f = (clock * (.03 + c * .04) + b) % 1; ps.put((a - .5) * 5.6 + Math.sin(clock + n) * .15, 4.2 - f * 8.4, .3 + c, .03 + c * .05, [2, 1.5, .5], Math.sin(f * Math.PI) * .6 * io(seg(t, 300, 1200)) * out2); }
     ps.end();
+    pop(t, TARGET.x, TARGET.y);
     st.render(shake);
   });
 }

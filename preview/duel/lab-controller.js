@@ -2,7 +2,7 @@
 // → 電気が流れてカードとコントローラーが震える → 表示形式が変わる／奪う（「もう一度」を押すと交互）。カードの絵は貼らず、形で作る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261204184510';
 
 const CORD0 = 1150, CORD1 = 2500, ACT = 3800;
 
@@ -97,6 +97,7 @@ function main() {
     const z = steal ? at3d(rectIn(`#board [data-zone="0:mz:${now.index}"]`)) : null; if (z) { TO.x = z.x; TO.y = z.y; }
     startTurn = real.side ? Math.PI / 2 : 0; endTurn = now.position === 'def' ? Math.PI / 2 : 0;
   }
+  const pop = debris(scene, { at: CORD1, shape: 'splinter', colors: [0xff3040, 0x6080ff, 0xf0d040], glow: .5, size: .11 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     bg(.86 * io(seg(t, 0, 800)) * end, clock);
@@ -164,6 +165,7 @@ function main() {
     for (let k = 0; k < 80; k++) { const [a, b, c] = SEEDS[k + 300], f = (clock * (.06 + c * .1) + b) % 1; ps.put((a - .5) * 6 + Math.sin(clock * 2 + k) * .15, -4.4 + f * 8.8, .3 + c, .03 + c * .06, [1.6, .22, .08], Math.sin(f * Math.PI) * .75 * io(seg(t, 200, 900)) * end); }
     ps.end();
     say.textContent = steal ? '奪う（「もう一度」で表示形式の変更）' : '表示形式の変更（「もう一度」で奪う）';
+    pop(t, 0, 1);
     st.render(shake);
   });
 }

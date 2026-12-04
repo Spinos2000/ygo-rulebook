@@ -2,7 +2,7 @@
 // → 目の光が地に魔法陣を描き、選んだモンスターが召喚されるように現れて手札へ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 const SINK = 900, EYE = 1700, CIRCLE = 2600, RISE = 3100, HAND = 4300;
 /** ねじれた黒い木：幹と枝を先細りの管で */
@@ -39,6 +39,7 @@ function main() {
   const e = eye(); scene.add(e.g);
   const ps = st.particles(460);
 
+  const pop = debris(scene, { at: RISE, shape: 'gem', colors: [0xb080ff, 0x70ffa0], glow: .6, size: .12 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     fog(.66 * io(seg(t, 0, 900)) * end, clock);
@@ -76,6 +77,7 @@ function main() {
     // 森を漂う鬼火
     for (let i = 0; i < 18; i++) { const [a, b, c] = SEEDS[300 + i]; ps.put((a - .5) * 5.6 + Math.sin(clock * (.7 + c) + i) * .4, (b - .5) * 8 + Math.cos(clock * (.6 + a) + i) * .3, .8, .12 + c * .16, i % 2 ? [.7, 2.4, 1] : [1.8, 1, 2.6], .65 * io(seg(t, 500, 1500)) * end); }
     ps.end();
+    pop(t, 0, -.65);
     st.render(shake);
   });
 }

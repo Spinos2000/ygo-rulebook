@@ -2,7 +2,7 @@
 // 砕けて魔力があふれ → 熟練の黒魔術師が光に溶けて、ブラック・マジシャンが陣の中から現れる
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 const ORB = 500, SPIN = 2300, BURST = 3200, CALL = 3500;
 function circleCanvas() {
@@ -45,6 +45,7 @@ function main() {
   const ps = st.particles(560);
   const C = V(at.x, at.y + .1, .5);
 
+  const pop = debris(scene, { at: BURST, shape: 'gem', colors: [0xb070ff, 0x60ffb0, 0xe0c8ff], glow: .7, size: .14 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT + 300, FADE_AT + 300 + FADE));
     veil(.62 * io(seg(t, 0, 800)) * end, clock);
@@ -81,6 +82,7 @@ function main() {
     const pillar = io(seg(t, BURST, CALL)) * (1 - seg(t, CALL + 800, CALL + 1500));
     for (let i = 0; i < 90; i++) { const [a, b, c] = SEEDS[i], f = (clock * (.35 + c * .5 + pillar) + b) % 1, g = a * 6.28 + clock * 2 + f * 4, r = (.5 + c * .9) * (1 - f * .5) * k; ps.put(at.x + Math.cos(g) * r, at.y - .3 + f * 3, .4 + Math.sin(g) * .5, .035 + c * .07, [1.7, 1.1, 3], Math.sin(f * Math.PI) * (.35 * io(seg(t, 400, 1200)) + pillar * .65) * end); }
     ps.end();
+    pop(t, C.x, C.y);
     st.render(shake);
   });
 }

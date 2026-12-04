@@ -2,7 +2,7 @@
 // ぎりぎりで急ブレーキ、火花と土煙 → 車体が前のめりになって止まる
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, mist, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, mist, V } from './lab-momo.js?v=20261204184510';
 
 const GO = 900, BRAKE = 2200, STOP = 3200;
 function flameNumberCanvas(n, color) {
@@ -52,6 +52,7 @@ function main() {
   const red = car('#c0182c', '7'), blue = car('#1648b0', '3'); scene.add(red.g, blue.g); blue.g.rotation.z = Math.PI;
   const ps = st.particles(420), smoke = st.particles(200, false);
 
+  const pop = debris(scene, { at: STOP, shape: 'splinter', colors: [0xd83a30, 0x3060d8, 0xc0c8d0], n: 40 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     dusk(.52 * io(seg(t, 0, 800)) * end, clock);
@@ -86,6 +87,7 @@ function main() {
     if (clash > 0 && clash < 1) { shake = Math.max(shake, .08 * (1 - clash)); for (let n = 0; n < 70; n++) { const [a, b] = SEEDS[n + 20], g = a * 6.28, r = out(clash) * (.2 + b * 1.6); ps.put(Math.cos(g) * r, Math.sin(g) * r, .5, .06 + b * .08, [3, 2.4, 1], 1 - clash); } }
     for (let n = 0; n < 16; n++) { const [a, b, c] = SEEDS[n + 320], f = (clock * (.5 + c * .5) + a) % 1; ps.put((b - .5) * .9 * (1 - f * .6), (c - .5) * 7, .1 - f * .05, .09 * (1 - f), [.9, .6, .35], open * end * (1 - f)); }
     ps.end(); smoke.end();
+    pop(t, 0, 0);
     st.render(shake);
   });
 }

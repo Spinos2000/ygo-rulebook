@@ -2,7 +2,7 @@
 // もみくちゃに回りながら押し流される → 泡と水しぶきを残して引いていく
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204184510';
 
 const SWELL = 350, SURGE = 1500, PASS = 3900;
 /** 波：うねる水の面。先頭 front の所で高く巻き、後ろは薄くなる。泡は白 */
@@ -43,6 +43,7 @@ function main() {
   const water = wave(scene);
   const ps = st.particles(640);
 
+  const pop = debris(scene, { at: SURGE + 600, shape: 'drop', colors: [0x60c8ff, 0xd8f4ff, 0x2080c0], n: 52, size: .16 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     air(.5 * io(seg(t, 0, 800)) * end, clock * 2);
@@ -72,6 +73,7 @@ function main() {
     const calm = io(seg(t, PASS - 600, PASS + 200)) * end;
     for (let i = 0; i < 70; i++) { const [a, b, c] = SEEDS[300 + i], f = (clock * (.25 + c * .3) + b) % 1; ps.put((a - .5) * 5.8 + Math.sin(clock * 2 + i) * .1, -4.2 + f * 8, .3 + c, .03 + c * .08, [1.5, 2.2, 2.7], calm * Math.sin(f * Math.PI) * .6); }
     ps.end();
+    pop(t, 0, -.6);
     st.render(shake);
   });
 }

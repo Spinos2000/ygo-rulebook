@@ -2,7 +2,7 @@
 // 死者が金の光の翼に包まれて墓地から浮かび上がり、場へ降り立つ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
 
 const SKY = 700, TOUCH = 1900, RISE = 2300, LAND = 3900;
 
@@ -98,6 +98,7 @@ function main() {
   wings.forEach((w, i) => { w.g.scale.x = i ? -1 : 1; scene.add(w.g); });
   const ps = st.particles(520);
 
+  const pop = debris(scene, { at: LAND, shape: 'gem', colors: [0xffd860, 0xfff2c0], glow: .6, size: .14 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     dusk(.55 * io(seg(t, 0, 900)) * end, clock);
@@ -140,6 +141,7 @@ function main() {
     // ただよう金の砂
     for (let i = 0; i < 60; i++) { const [a, b, c] = SEEDS[340 + i], f = (clock * (.04 + c * .05) + b) % 1; ps.put((a - .5) * 5.8, -4.2 + f * 8.4, .3 + c, .03 + c * .05, [2.4, 1.8, .8], Math.sin(f * Math.PI) * .55 * io(seg(t, 200, 1000)) * end); }
     ps.end();
+    pop(t, to.x, to.y);
     st.render(shake);
   });
 }

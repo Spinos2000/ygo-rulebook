@@ -2,7 +2,7 @@
 // → すき間から光が四方に散り、鎖が巻き取られて扉が開き、呼ばれた魔法使いが出る（鎖は先輩が「完璧」と言った2Dの動きに合わせる）
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, movingCards, V } from './lab-momo.js?v=20261204162411';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, movingCards, V } from './lab-momo.js?v=20261204184510';
 
 const RISE = 300, SHUT = 1500, CHAIN = 2000, KNIFE = 2800, OPEN = 4100, OUT = 4500;
 const OUTLINE = [[-.28, 1.15], [.28, 1.15], [.7, .45], [.34, -1.2], [-.34, -1.2], [-.7, .45]];
@@ -89,6 +89,7 @@ function main() {
   const ps = st.particles(420);
   const K = 1.28, O = V(from.x * .5, from.y * .4 + .3, .75);
 
+  const pop = debris(scene, { at: OPEN, shape: 'splinter', colors: [0x7a4a28, 0xd8a840, 0x3a2010], size: .2 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT + 400, FADE_AT + 400 + FADE));
     veil(.62 * io(seg(t, 0, 900)) * end, clock);
@@ -136,6 +137,7 @@ function main() {
     born.rotation.y = (1 - out(appear)) * Math.PI * 2; born.scale.setScalar(lerp(.7, 1, a) + Math.sin(a * Math.PI) * .5);
     for (let i = 0; i < 90; i++) { const [x, y, c] = SEEDS[i + 200], f = (clock * (.2 + c * .25) + y) % 1, g = x * 6.28 + f * 3; ps.put(O.x + Math.cos(g) * (1.3 + c), O.y - 1.4 + f * 3.2, O.z + Math.sin(g) * .6, .03 + c * .06, i % 3 ? [1.8, .7, 2.6] : [2.8, 1, 1.4], io(seg(t, 500, 1400)) * end * Math.sin(f * Math.PI) * .8); }
     ps.end();
+    pop(t, O.x, O.y);
     st.render(shake);
   });
 }
