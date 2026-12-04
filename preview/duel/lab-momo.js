@@ -1,0 +1,112 @@
+// MOMOの3Dページで共通：舞台（盤面・カメラ・光のにじみ）、カード、光の粒、にじむ霧
+import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { boardCanvas, dotCanvas, SEEDS } from './lab-common.js';
+
+export const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+export const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const CW = .9, CH = CW * 344 / 236;
+
+export function faceCanvas(name, frame, hue) {
+  const c = canvas(236, 344), x = c.getContext('2d');
+  x.fillStyle = frame; x.fillRect(0, 0, 236, 344); x.strokeStyle = '#1a1206'; x.lineWidth = 8; x.strokeRect(4, 4, 228, 336);
+  x.fillStyle = '#f4efd8'; x.fillRect(16, 16, 204, 36); x.fillStyle = '#111'; x.font = 'bold 21px sans-serif'; x.textAlign = 'center'; x.fillText(name, 118, 42);
+  const g = x.createRadialGradient(118, 160, 5, 118, 160, 120); g.addColorStop(0, `hsl(${hue},80%,82%)`); g.addColorStop(.5, `hsl(${hue},50%,42%)`); g.addColorStop(1, '#150a26'); x.fillStyle = g; x.fillRect(24, 66, 188, 188);
+  x.fillStyle = '#f4efd8'; x.fillRect(16, 266, 204, 62); x.fillStyle = '#777'; for (let i = 0; i < 4; i++) x.fillRect(26, 276 + i * 12, 184 - i * 14, 4);
+  return c;
+}
+export function backCanvas() {
+  const c = canvas(236, 344), x = c.getContext('2d');
+  x.fillStyle = '#6b3a14'; x.fillRect(0, 0, 236, 344); x.strokeStyle = '#1c0c02'; x.lineWidth = 10; x.strokeRect(5, 5, 226, 334);
+  for (let i = 9; i > 0; i--) { x.fillStyle = i % 2 ? '#1c0c02' : '#a8641e'; x.beginPath(); x.ellipse(118, 172, i * 9, i * 13, 0, 0, Math.PI * 2); x.fill(); }
+  return c;
+}
+
+/** 厚みのあるカード（表と裏と、ふち） */
+export function makeCard(face, back) {
+  const g = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(CW, CH);
+  const f = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: face, transparent: true })); f.position.z = .012;
+  const b = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: back, transparent: true })); b.rotation.y = Math.PI; b.position.z = -.012;
+  const e = new THREE.Mesh(new THREE.BoxGeometry(CW * .995, CH * .995, .022), new THREE.MeshStandardMaterial({ color: 0xcdbb92, roughness: .5, transparent: true }));
+  g.add(e, f, b);
+  g.opacity = a => { for (const m of g.children) m.material.opacity = a; g.visible = a > 0; };
+  return g;
+}
+
+/** やわらかい影 */
+export function shadow(scene, map) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false }));
+  m.position.z = .01; scene.add(m);
+  return (x, y, w, h, a) => { m.position.x = x; m.position.y = y; m.scale.set(w, h, 1); m.material.opacity = a; m.visible = a > 0; };
+}
+
+/** にじむ霧（1枚の板に描く）。set(濃さ, 時計) */
+export function mist(scene, colorA, colorB, z = .05) {
+  const u = { time: { value: 0 }, alpha: { value: 0 }, a: { value: new THREE.Color(colorA) }, b: { value: new THREE.Color(colorB) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec2 p; uniform float time, alpha; uniform vec3 a, b;
+      float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+      void main(){
+        float n = noise(p * .55 + vec2(time * .12, -time * .05)) * .55 + noise(p * 1.3 - time * .17) * .3 + noise(p * 2.9 + time * .2) * .15;
+        vec3 c = mix(a, b, smoothstep(.3, .75, n));
+        gl_FragColor = vec4(c, alpha * (.45 + .55 * smoothstep(.25, .8, n)));
+      }` }));
+  m.position.z = z; m.renderOrder = 1; scene.add(m);
+  return (alpha, time) => { u.alpha.value = alpha; u.time.value = time; m.visible = alpha > 0; };
+}
+
+/** 光の粒（足し算で光る）。begin() → put(...) → end() */
+export function particles(scene, N, map, additive = true) {
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 4), size = new Float32Array(N), u = { map: { value: map }, px: { value: 1 } };
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('rgba', new THREE.BufferAttribute(col, 4)); g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    vertexShader: 'attribute float size; attribute vec4 rgba; uniform float px; varying vec4 c; void main(){ c = rgba; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = size * px / -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform sampler2D map; varying vec4 c; void main(){ gl_FragColor = vec4(c.rgb, c.a * texture2D(map, gl_PointCoord).a); }' }));
+  pts.frustumCulled = false; pts.renderOrder = 3; scene.add(pts);
+  let n = 0;
+  return {
+    u,
+    begin() { n = 0; },
+    put(x, y, z, s, rgb, a) { if (n >= N || a <= 0) return; pos.set([x, y, z], n * 3); col.set([rgb[0], rgb[1], rgb[2], Math.min(1, a)], n * 4); size[n++] = s; },
+    end() { g.setDrawRange(0, n); for (const k of ['position', 'rgba', 'size']) g.attributes[k].needsUpdate = true; },
+  };
+}
+
+/** 舞台を作る。盤面は横5.8×縦8.4の範囲が必ず画面に入る */
+export function stage() {
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 200);
+  scene.environment = environment(renderer);
+  const post = bloomPipeline(renderer);
+  scene.add(new THREE.AmbientLight(0xffffff, .4));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 1.5); sun.position.set(-2, 3, 5); scene.add(sun);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 8.4), new THREE.MeshBasicMaterial({ map: tex(boardCanvas(580, 840)) }));
+  scene.add(board);
+  const dot = tex(dotCanvas());
+  const points = [];
+  let W = 0, H = 0, dist = 10;
+  const layout = () => {
+    W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), viewH = Math.max(9.6, 6 * H / W);
+    dist = viewH / 2 / tan; camera.position.set(0, 0, dist); camera.updateProjectionMatrix();
+    const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y);
+    for (const p of points) p.u.px.value = buf.y / 2 / tan;
+  };
+  return {
+    renderer, scene, camera, dot, SEEDS,
+    particles(n, additive) { const p = particles(scene, n, dot, additive); points.push(p); W = 0; return p; },
+    /** shake は画面の揺れの大きさ */
+    render(shake = 0) {
+      if (innerWidth !== W || innerHeight !== H) layout();
+      const t = performance.now();
+      camera.position.set(Math.sin(t / 17) * shake, Math.cos(t / 13) * shake, dist);
+      post.render(scene, camera);
+    },
+  };
+}
