@@ -6,7 +6,7 @@ export { THREE };
 export const BOARD = new URLSearchParams(location.search).has('board');
 if (BOARD) {
   const st = document.createElement('style');
-  st.textContent = 'html,body{background:transparent!important}.bar.top{display:none!important}:root{color-scheme:normal}';
+  st.textContent = 'html,body{background:transparent!important}.bar{display:none!important}:root{color-scheme:normal}';
   document.head.appendChild(st);
 }
 
