@@ -2,7 +2,7 @@
 // もみくちゃに回りながら押し流される → 泡と水しぶきを残して引いていく
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204162126';
+import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204162411';
 
 const SWELL = 350, SURGE = 1500, PASS = 3900;
 /** 波：うねる水の面。先頭 front の所で高く巻き、後ろは薄くなる。泡は白 */

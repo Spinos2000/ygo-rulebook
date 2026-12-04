@@ -2,7 +2,7 @@
 // → 相手の攻撃がぶつかり、壁が受け止めて光を溜める → はね返した光の槍が、攻撃表示の相手を1体ずつ貫いて砕く
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204162126';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204162411';
 
 const BUILD = 250, CHARGE = 1500, STRIKE = 2100, BACK = 2750;
 const WALL_Y = -.55;

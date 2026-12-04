@@ -2,7 +2,7 @@
 // 死者が金の光の翼に包まれて墓地から浮かび上がり、場へ降り立つ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162126';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162411';
 
 const SKY = 700, TOUCH = 1900, RISE = 2300, LAND = 3900;
 
