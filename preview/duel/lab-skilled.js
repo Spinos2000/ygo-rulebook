@@ -1,6 +1,6 @@
 // 熟練の黒魔術師（3D・手作り）。黒魔術師の杖が立ち、魔力カウンターの球が1つずつ集まって3つになる → 3つが陣を描いて回り、
 // 砕けて魔力があふれ → 熟練の黒魔術師が光に溶けて、ブラック・マジシャンが陣の中から現れる
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
@@ -78,5 +78,5 @@ export function build(ctx) {
     pop(t, C.x, C.y);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

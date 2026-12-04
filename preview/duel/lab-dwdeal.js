@@ -1,6 +1,6 @@
 // 暗黒界の取引（3D・手作り）。闇の中に黒い契約書が開き、赤い紋が焼きつく → お互いの山札から1枚ずつ引かれ →
 // 影の手が手札から1枚ずつ抜き取って、闇の炎の中へ（お互い1枚引いて1枚捨てる）
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, canvas, makeCard, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
@@ -94,5 +94,5 @@ export function build(ctx) {
     pop(t, 0, 0);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

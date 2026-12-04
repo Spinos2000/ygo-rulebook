@@ -1,6 +1,6 @@
 // テラ・フォーミング（3D・手作り）。盤面に光のひび → 六角の大地が下からせり上がり、岩山・結晶・木が生える → 中央の光から
 // 選んだフィールド魔法が昇って手札へ。色は淡く神々しく（派手な虹色にしない：先輩の好み）
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
@@ -67,5 +67,5 @@ export function build(ctx) {
     pop(t, 0, 0);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

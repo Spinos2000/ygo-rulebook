@@ -1,5 +1,5 @@
 // 増援（3D）。合格した2Dの流れ：山札が光って震える → 扇形に開いて選ぶ → 選んだ1枚が雑に落ちる → 剣が勢いよく刺さる → 剣は光の玉になって消え、カードは手札へ
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE } from './lab-common.js';
 import { begin, crack3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204204445';
 
@@ -150,5 +150,5 @@ export function build(ctx) {
   draw(900, -1, 0);
   // 卓で使った時は選び終わっているので、扇を飛ばして選んだ1枚から始める。見本では扇を見せてから自動で1枚選ぶ
   const part = t => (chosenCode ? draw(t + PICKABLE, 2, t) : draw(t, t >= PICKABLE ? 2 : -1, t - PICKABLE));
-  return { layout: st.layout, draw: part, end: (chosenCode ? 0 : PICKABLE) + 4300 + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw: part, end: (chosenCode ? 0 : PICKABLE) + 4300 + FADE };
 }

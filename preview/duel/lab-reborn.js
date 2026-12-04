@@ -1,6 +1,6 @@
 // 死者蘇生（3D・手作り）。墓地に光の穴と古代の文字の輪が開く → 金のアンク（生命の鍵）が天から降りて光る → 魂が昇り、
 // 死者が金の光の翼に包まれて墓地から浮かび上がり、場へ降り立つ
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
@@ -125,5 +125,5 @@ export function build(ctx) {
     pop(t, to.x, to.y);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

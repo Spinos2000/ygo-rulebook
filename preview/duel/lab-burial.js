@@ -1,6 +1,6 @@
 // 早すぎた埋葬（3D・手作り）。命（800LP）の赤い光が墓へ吸われる → 土が割れて古い墓石がせり上がり → 土の中から腕のような根がカードを
 // つかんで無理やり引き上げる → 土を振りまきながら場へ放り出す
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
@@ -101,5 +101,5 @@ export function build(ctx) {
     pop(t, 0, -.6);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

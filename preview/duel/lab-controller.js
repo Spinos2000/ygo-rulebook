@@ -1,6 +1,6 @@
 // エネミーコントローラー（3D）。赤黒い闇に赤い稲妻の亀裂 → 立体のコントローラーが手元にせり上がる → コードがニョロニョロ伸びて相手につながる
 // → 電気が流れてカードとコントローラーが震える → 表示形式が変わる／奪う（「もう一度」を押すと交互）。カードの絵は貼らず、形で作る
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261204204445';
 
@@ -175,5 +175,5 @@ export function build(ctx) {
     pop(t, 0, 1);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

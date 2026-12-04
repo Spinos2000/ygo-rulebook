@@ -222,5 +222,5 @@ export function build(ctx) {
   if (!LIGHT) solidify(renderer, scene, { floor: -.6, opacity: .25 }); // スマホ用は影を省いて軽く
   // 卓で使った時は3枚を出して知らせるまで。見本では自動で1枚選ぶところまで
   const part = t => (table ? draw(t, -1, 0) : draw(t, t >= READY ? 1 : -1, t - READY));
-  return { layout, draw: part, end: table ? 3300 : READY + 2900 };
+  return { ratio: LIGHT ? 1 : 1.75, layout, draw: part, end: table ? 3300 : READY + 2900 };
 }

@@ -1,6 +1,6 @@
 // チキンレース（3D・手作り）。夕暮れの荒野に崖が口を開け、赤と青の改造車が左右から向かい合って突っ込む →
 // ぎりぎりで急ブレーキ、火花と土煙 → 車体が前のめりになって止まる
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, canvas, mist, V } from './lab-momo.js?v=20261204204445';
 
@@ -91,5 +91,5 @@ export function build(ctx) {
     pop(t, 0, 0);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

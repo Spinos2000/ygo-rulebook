@@ -1,6 +1,6 @@
 // 黒き森のウィッチ（3D・手作り）。黒い森の木々がせり上がる → ウィッチが墓地へ沈み、第三の目がゆっくり開く
 // → 目の光が地に魔法陣を描き、選んだモンスターが召喚されるように現れて手札へ
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, canvas, makeCard, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
 
@@ -85,5 +85,5 @@ export function build(ctx) {
     pop(t, 0, -.65);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

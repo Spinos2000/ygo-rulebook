@@ -1,6 +1,6 @@
 // ブラック・ホール（3D・手作り）。空間が歪んで暗くなり、光の円盤が渦を巻く黒い穴が開く → 場のモンスターが引きはがされ、
 // 引き伸ばされながら渦を回って吸い込まれる → 穴が一点につぶれ、衝撃の輪が走る
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204204445';
 
@@ -104,5 +104,5 @@ export function build(ctx) {
     pop(t, 0, 0);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

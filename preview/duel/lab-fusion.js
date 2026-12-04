@@ -1,6 +1,6 @@
 // 融合（3D・手作り）。藍の渦（水色と濃い青、外に橙の炎。先輩が合格した2Dの色）が盤に開く → 素材2体が渦のふちを回りながら
 // 中心へ引きこまれて混ざる → 素材の属性の2色の光が選んだ場所に広がり、融合モンスターが立ち上がる
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261204204445';
 
@@ -97,5 +97,5 @@ export function build(ctx) {
     pop(t, 0, .2);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

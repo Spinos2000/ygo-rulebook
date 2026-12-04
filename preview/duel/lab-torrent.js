@@ -1,6 +1,6 @@
 // 激流葬（3D・手作り）。盤の奥に水がたまって盛り上がり → 大波が立体の壁になって手前へなだれ込む → 場のモンスターが波にのまれ、
 // もみくちゃに回りながら押し流される → 泡と水しぶきを残して引いていく
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204204445';
 
@@ -77,5 +77,5 @@ export function build(ctx) {
     pop(t, 0, -.6);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }

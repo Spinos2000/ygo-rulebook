@@ -1,6 +1,6 @@
 // ディメンション・マジック（3D・手作り）。背後から両開きの棺が現れて魔法使いを封じ、鎖が棺に沿って巻きつき、ナイフが刺さる
 // → すき間から光が四方に散り、鎖が巻き取られて扉が開き、呼ばれた魔法使いが出る（鎖は先輩が「完璧」と言った2Dの動きに合わせる）
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, movingCards, V } from './lab-momo.js?v=20261204204445';
 
@@ -141,7 +141,7 @@ export function build(ctx) {
     pop(t, O.x, O.y);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }
 function rayCanvas() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 256, 0, 0);

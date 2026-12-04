@@ -1,6 +1,6 @@
 // 聖なるバリア －ミラーフォース－（3D・手作り）。六角の鏡の板が一枚ずつ飛んできて組み上がり、天の光を受けて虹に輝く壁になる
 // → 相手の攻撃がぶつかり、壁が受け止めて光を溜める → はね返した光の槍が、攻撃表示の相手を1体ずつ貫いて砕く
-import { THREE } from './lab-3d.js';
+import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
 import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204204445';
 
@@ -122,5 +122,5 @@ export function build(ctx) {
     pop(t, 0, 1.4);
     st.render(shake);
   };
-  return { layout: st.layout, draw, end: FADE_AT + FADE };
+  return { ratio: LIGHT ? 1 : 1.75, layout: st.layout, draw, end: FADE_AT + FADE };
 }
