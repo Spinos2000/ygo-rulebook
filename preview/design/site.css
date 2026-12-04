@@ -254,3 +254,24 @@ html body:not(#_) .pfi-emo button,html body:not(#_) .pfi-reset{border-radius:var
 html body:not(#_) .btn:not(#_),html body:not(#_) .dv-play:not(#_) .apply .dmg:not(#_),html body:not(#_) #home-hub .tile.big.cpu:not(#_),html body:not(#_) .v6-tag{background:var(--sig-fill)!important}
 html body:not(#_) :is(.sec-h > span,.news-more,.cr-open i,.plan a,a.pl-jump span){color:var(--sig-text)!important}
 html body:not(#_) a:not([class]){color:var(--obelisk)}
+/* ルールの目次 */
+body.v6-rules .subnav{display:none!important}
+html body:not(#_) .v6-toc-btn{display:flex;align-items:center;gap:10px;width:calc(100% - 16px);max-width:704px;margin:6px auto;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;
+  box-shadow:0 2px 0 rgba(15,27,51,.12),0 6px 14px -4px rgba(15,27,51,.3)!important}
+.v6-toc-btn .n{font-family:var(--num);font-weight:700;font-size:13px;color:var(--sig-text)}
+.v6-toc-btn .t{flex:1;text-align:left;font-weight:900;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v6-toc-btn .m{font-size:12px;font-weight:700;color:var(--muted)}
+.v6-toc-btn .m::after{content:" ▴"}
+.v6-toc{position:fixed;inset:0;z-index:80;background:rgba(15,27,51,.45);display:flex;align-items:flex-end;justify-content:center}
+.v6-toc[hidden]{display:none}
+.v6-toc-in{width:100%;max-width:560px;max-height:80vh;overflow:auto;background:var(--bg);border-radius:16px 16px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.v6-toc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.v6-toc-h b{font-size:17px;font-weight:900}
+.v6-toc-x{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:20px;color:var(--ink);cursor:pointer}
+.v6-toc ol{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.v6-toc li+li{border-top:1px solid var(--line)}
+.v6-toc li button{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:0;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;min-height:52px}
+.v6-toc li button .n{font-family:var(--num);font-weight:700;color:var(--sig-text);width:22px}
+.v6-toc li button .t{font-weight:700;font-size:15px}
+.v6-toc li button.on{background:color-mix(in srgb,var(--sig) 10%,var(--surface))}
+.v6-toc li button.on .t{font-weight:900}

@@ -129,3 +129,35 @@
     var st=document.createElement('style'); st.setAttribute('data-v6',''); st.textContent=CSS; r.appendChild(st); }
   setInterval(function(){ inject(); var h=document.querySelector('.cpu-host'); if(h&&h.shadowRoot&&window.v6Run&&!h.hidden) window.v6Run(h.shadowRoot); },1000);
 })();
+/* ルールの読みもの：横に流れるボタンのかわりに「番号つきの目次」 */
+(function(){
+  var btn,sheet;
+  function build(){
+    if(btn) return;
+    btn=document.createElement('button'); btn.type='button'; btn.className='v6-toc-btn';
+    sheet=document.createElement('div'); sheet.className='v6-toc'; sheet.hidden=true;
+    sheet.innerHTML='<div class="v6-toc-in" role="dialog" aria-label="ルールの目次"><div class="v6-toc-h"><b>ルールの目次</b><button type="button" class="v6-toc-x" aria-label="閉じる">×</button></div><ol></ol></div>';
+    document.body.appendChild(sheet);
+    btn.addEventListener('click',function(){ fill(); sheet.hidden=false; });
+    sheet.addEventListener('click',function(e){ if(e.target===sheet||e.target.closest('.v6-toc-x')) sheet.hidden=true; });
+  }
+  function links(){ return [].slice.call(document.querySelectorAll('#toc a')); }
+  function fill(){ var ol=sheet.querySelector('ol'); ol.innerHTML='';
+    links().forEach(function(a,i){ var li=document.createElement('li'); var b=document.createElement('button'); b.type='button';
+      b.innerHTML='<span class="n">'+String(i+1).padStart(2,'0')+'</span><span class="t"></span>'; b.querySelector('.t').textContent=a.textContent.trim();
+      if(a.classList.contains('on')) b.className='on';
+      b.addEventListener('click',function(){ sheet.hidden=true; a.click(); }); li.appendChild(b); ol.appendChild(li); }); }
+  function update(){
+    var on=document.querySelector('#tabbar-in [aria-current="page"]'), rules=on&&on.dataset.tab==='rules';
+    document.body.classList.toggle('v6-rules',!!rules); build();
+    if(!rules){ btn.remove(); sheet.hidden=true; return; }
+    var ls=links(), cur=ls.findIndex(function(a){return a.classList.contains('on');});
+    btn.innerHTML='<span class="n">'+String(cur+1).padStart(2,'0')+' / '+String(ls.length).padStart(2,'0')+'</span><span class="t"></span><span class="m">目次</span>';
+    btn.querySelector('.t').textContent=cur>=0?ls[cur].textContent.trim():'';
+    var bar=document.querySelector('.tabbar'); if(bar&&btn.parentElement!==bar) bar.insertBefore(btn,bar.firstChild);
+  }
+  function start(){ var bar=document.getElementById('tabbar-in'), toc=document.getElementById('toc'); if(!bar) return; update();
+    new MutationObserver(update).observe(bar,{attributes:true,subtree:true,attributeFilter:['aria-current']});
+    if(toc) new MutationObserver(update).observe(toc,{childList:true,subtree:true,attributes:true,attributeFilter:['class']}); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+})();
