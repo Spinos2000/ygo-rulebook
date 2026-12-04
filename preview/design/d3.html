@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>中継・速報テロップ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
+<style>
+/* 中継・速報テロップ：斜めの帯・大きな斜体・流れるテロップ。勢いを最大に */
+:root{
+  --bg:#EEF0F3; --card:#FFFFFF; --line:#D5D9E0;
+  --navy:#0E1A30; --text2:#58627A;
+  --sig:#FF5A1F; --lime:#D7F25A;
+  --obelisk:#2F6BD8; --ra:#E0A100; --slifer:#D8423B; --ok:#1E9E6A;
+  --head:"Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+  --num:"Oswald","Zen Kaku Gothic New",sans-serif;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--bg);color:var(--navy);font-family:var(--head);font-size:16px;line-height:1.7;padding-bottom:84px;overflow-x:hidden}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ticker{background:var(--navy);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;display:flex}
+.ticker em{font-style:normal;background:var(--sig);padding:6px 10px;font-family:var(--num);letter-spacing:.06em;flex:none;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);padding-right:18px}
+.ticker span{padding:6px 12px;animation:run 22s linear infinite}
+@keyframes run{from{transform:translateX(30%)}to{transform:translateX(-100%)}} @media (prefers-reduced-motion:reduce){.ticker span{animation:none}}
+.hero{position:relative;padding:20px 0 14px}
+.hero h1{margin:0;font-size:34px;font-weight:900;font-style:italic;line-height:1.05;letter-spacing:-.01em}
+.hero h1 small{display:block;font-family:var(--num);font-size:13px;font-style:normal;letter-spacing:.2em;color:var(--sig)}
+.me{display:flex;align-items:stretch;margin-top:14px;background:var(--navy);color:#fff;transform:skewX(-8deg);border-radius:3px;overflow:hidden}
+.me > *{transform:skewX(8deg)}
+.me .av{background:var(--sig);width:64px;display:grid;place-items:center;font-weight:900;font-size:22px;margin-left:-6px;padding-left:6px}
+.me .nm{padding:10px 14px;flex:1} .me .nm b{font-size:17px;display:block;line-height:1.3} .me .nm span{font-size:12px;color:#AEB8CF}
+.me .sc{padding:8px 16px;text-align:right;background:#18284A} .me .sc b{font-family:var(--num);font-size:30px;line-height:1;display:block;color:var(--lime)} .me .sc span{font-size:11px;color:#AEB8CF}
+h2{font-family:var(--num);font-size:15px;letter-spacing:.14em;margin:26px 0 10px;display:flex;align-items:baseline;gap:10px}
+h2 small{font-family:var(--head);font-size:12px;letter-spacing:.1em;color:var(--text2);font-weight:700}
+.main{display:flex;align-items:center;justify-content:space-between;text-decoration:none;color:#fff;background:var(--sig);padding:20px 18px;clip-path:polygon(0 0,100% 0,100% 72%,94% 100%,0 100%)}
+.main b{font-size:30px;font-weight:900;font-style:italic;line-height:1.1;display:block} .main span{font-size:13px}
+.main .vs{font-family:var(--num);font-size:44px;font-style:italic;opacity:.35;line-height:1}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.row a{background:var(--card);padding:12px 14px;text-decoration:none;color:inherit;border-bottom:3px solid var(--navy)}
+.row b{display:block;font-size:17px;font-weight:900;font-style:italic} .row span{font-size:12px;color:var(--text2)}
+.search{display:flex;gap:10px;align-items:center;margin-top:10px;padding:11px 14px;background:var(--card);color:var(--text2);font-size:15px;border-bottom:3px solid var(--line)}
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs3 a{background:var(--c);color:#fff;padding:14px 10px;text-decoration:none;font-weight:900;font-style:italic;font-size:15px;display:flex;flex-direction:column;gap:4px;transform:skewX(-8deg)}
+.tabs3 a > *{transform:skewX(8deg)}
+.news{list-style:none;margin:0;padding:0;background:var(--card)}
+.news li{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.55}
+.news time{font-family:var(--num);font-size:15px;min-width:40px;font-weight:700}
+.tg{font-size:11px;font-weight:900;color:#fff;padding:1px 6px;margin-right:6px}
+nav.tab{position:fixed;left:0;right:0;bottom:0;background:var(--navy);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav.tab a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;font-size:11px;color:#8E9AB6;text-decoration:none;font-weight:700}
+nav.tab a.on{color:var(--navy);background:var(--lime)}
+.plan{font-size:12px;color:var(--text2);text-align:center;padding:18px 0 6px} .plan a{color:var(--sig)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></symbol>
+  <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></symbol>
+  <symbol id="deck" viewBox="0 0 24 24"><rect x="4" y="6" width="11" height="15" rx="1"/><path d="M8 3h11v15"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2"/><path d="M20 4v14h-7"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9H3z"/></symbol>
+  <symbol id="swords" viewBox="0 0 24 24"><path d="M4 4l10 10M20 4L10 14M7 17l-3 3M17 17l3 3"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+</svg>
+<div class="ticker"><em>速報</em><span>「おろかな埋葬」制限 → 無制限　／　「暗黒ブラキ」を許可に　／　もぎ さんが「バニラサクリファイスマジシャン」を追加</span></div>
+<div class="wrap">
+  <header class="hero">
+    <h1><small>ANOKORO DUEL NETWORK</small>あのころ<br>遊戯王</h1>
+    <div class="me"><div class="av">も</div><div class="nm"><b>もぎ</b><span>管理者・トゥーン・墓守 ほか</span></div><div class="sc"><b>61.7</b><span>勝率% / 128戦</span></div></div>
+  </header>
+  <h2>DUEL <small>デュエル</small></h2>
+  <a class="main" href="#"><div><b>CPU対戦</b><span>ひとりで練習・デッキの試運転 →</span></div><div class="vs">VS</div></a>
+  <div class="row">
+    <a href="#"><b>オンライン対戦</b><span>合言葉で友だちと</span></a>
+    <a href="#"><b>ライフ電卓</b><span>紙のカードで遊ぶとき</span></a>
+  </div>
+  <div class="search"><svg class="i"><use href="#find"/></svg>カード・ルール・規制を検索</div>
+  <h2>RULES <small>ルールと規制</small></h2>
+  <div class="tabs3">
+    <a href="#" style="--c:var(--slifer)"><svg class="i"><use href="#ban"/></svg><span>規制</span></a>
+    <a href="#" style="--c:var(--ra)"><svg class="i"><use href="#deck"/></svg><span>デッキ構築</span></a>
+    <a href="#" style="--c:var(--obelisk)"><svg class="i"><use href="#book"/></svg><span>ルール</span></a>
+  </div>
+  <h2>NEWS <small>ニュース</small></h2>
+  <ul class="news">
+    <li><time>11/19</time><div><span class="tg" style="background:var(--ok)">緩和</span>「おろかな埋葬」制限 → 無制限</div></li>
+    <li><time>11/19</time><div><span class="tg" style="background:var(--obelisk)">許可</span>「暗黒ブラキ」を許可に（モンスター）</div></li>
+    <li><time>10/25</time><div><span class="tg" style="background:var(--slifer)">強化</span>「人造人間サイコショッカー」無制限 → 制限</div></li>
+  </ul>
+  <p class="plan">デュエル中継・速報テロップ　<a href="./">一覧へ</a></p>
+</div>
+<nav class="tab">
+  <a class="on" href="#"><svg class="i"><use href="#home"/></svg>ホーム</a>
+  <a href="#"><svg class="i"><use href="#swords"/></svg>デュエル</a>
+  <a href="#"><svg class="i"><use href="#chart"/></svg>戦績</a>
+  <a href="#"><svg class="i"><use href="#book"/></svg>ルール</a>
+  <a href="#"><svg class="i"><use href="#gear"/></svg>設定</a>
+</nav>
+</body>
+</html>

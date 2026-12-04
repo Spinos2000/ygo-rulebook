@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>中継・デュエル画面</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
+<style>
+/* デュエル中の画面：中継の得点板で上下をはさみ、真ん中は3Dの舞台 */
+:root{
+  --stage:#0A1222; --navy:#0F1B33; --navy2:#18284A; --line:#2A3B60;
+  --text:#F2F4F8; --text2:#93A0BC;
+  --sig:#FF5A1F; --lime:#D7F25A; --cpu:#4C8DFF;
+  --head:"Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+  --num:"Oswald","Zen Kaku Gothic New",sans-serif;
+}
+*{box-sizing:border-box} html,body{margin:0;height:100%}
+body{background:var(--stage);color:var(--text);font-family:var(--head);display:flex;flex-direction:column;min-height:100vh}
+.sb{display:grid;grid-template-columns:auto 1fr auto;align-items:stretch;background:var(--navy);border-bottom:1px solid var(--line)}
+.sb .side{width:8px;background:var(--c)}
+.sb .who{padding:8px 12px} .sb .who b{display:block;font-size:15px;font-weight:900;line-height:1.3} .sb .who span{font-size:11px;color:var(--text2)}
+.sb .lp{display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--navy2);clip-path:polygon(10% 0,100% 0,100% 100%,0 100%);padding-left:26px}
+.sb .lp small{font-family:var(--num);font-size:12px;color:var(--text2);letter-spacing:.1em}
+.sb .lp b{font-family:var(--num);font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.bar{height:4px;background:#1C2A47} .bar i{display:block;height:100%;background:var(--c)}
+.phase{display:flex;justify-content:center;gap:2px;padding:8px 0;font-family:var(--num);font-size:12px;letter-spacing:.08em}
+.phase span{padding:3px 9px;background:var(--navy);color:var(--text2);transform:skewX(-12deg)}
+.phase span.on{background:var(--sig);color:#fff}
+.stage{flex:1;position:relative;margin:0 12px;border-radius:6px;background:radial-gradient(80% 60% at 50% 45%,#16284A,var(--stage));border:1px solid var(--line);display:grid;grid-template-rows:1fr 1fr;padding:14px;gap:16px;min-height:360px}
+.zone{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-content:center}
+.zone i{aspect-ratio:59/86;border:1px dashed rgba(147,160,188,.35);border-radius:3px}
+.zone i.card{border:0;background:linear-gradient(160deg,#2B3C63,#1A2744);box-shadow:0 8px 16px -6px rgba(0,0,0,.7)}
+.zone i.mine{background:linear-gradient(160deg,#FF7A45,#C9441A)}
+.tag3d{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:12px;color:var(--text2);background:rgba(10,18,34,.8);padding:4px 10px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
+.dmg{position:absolute;right:18px;top:38%;font-family:var(--num);font-size:30px;font-weight:700;font-style:italic;color:var(--sig);text-shadow:0 2px 0 #000}
+.act{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;padding:10px 12px}
+.act a{display:grid;place-items:center;padding:12px 4px;font-weight:900;font-size:14px;text-decoration:none;color:var(--text);background:var(--navy);border:1px solid var(--line);border-radius:4px}
+.act a.go{background:var(--sig);border-color:var(--sig);color:#fff;font-style:italic;font-size:16px}
+.plan{font-size:12px;color:var(--text2);text-align:center;padding:4px 0 12px} .plan a{color:#FF8A55}
+</style>
+</head>
+<body>
+<div class="sb" style="--c:var(--cpu)"><div class="side"></div><div class="who"><b>CPU・墓守の長</b><span>手札 4 ／ デッキ 27</span></div><div class="lp"><small>LP</small><b>5300</b></div></div>
+<div class="bar" style="--c:var(--cpu)"><i style="width:66%"></i></div>
+<div class="phase"><span>DP</span><span>SP</span><span>M1</span><span class="on">BATTLE</span><span>M2</span><span>EP</span></div>
+<div class="stage">
+  <div class="zone"><i></i><i class="card"></i><i class="card"></i><i></i><i></i><i></i><i class="card"></i><i></i><i></i><i></i></div>
+  <div class="zone"><i class="card mine"></i><i></i><i class="card mine"></i><i class="card mine"></i><i></i><i></i><i class="card"></i><i></i><i class="card"></i><i></i></div>
+  <div class="tag3d">ここが3Dの舞台（カードの演出）</div>
+  <div class="dmg">−1800</div>
+</div>
+<div class="bar" style="--c:var(--sig);margin-top:10px"><i style="width:80%"></i></div>
+<div class="sb" style="--c:var(--sig)"><div class="side"></div><div class="who"><b>もぎ</b><span>手札 3 ／ デッキ 25</span></div><div class="lp"><small>LP</small><b>6400</b></div></div>
+<div class="act"><a href="#">手札</a><a href="#">墓地</a><a class="go" href="#">ターン終了</a></div>
+<p class="plan">デュエル中継・デュエル中の画面　<a href="./">一覧へ</a></p>
+</body>
+</html>
