@@ -193,7 +193,7 @@ async function main() {
   const { chest, lid, latch, metals } = buildChest(); scene.add(chest);
   const base = metals.map(m => m.color.clone());
 
-  const card = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36 * 344 / 236), new THREE.MeshBasicMaterial({ map: tex(cardCanvas()), transparent: true, side: THREE.DoubleSide }));
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36 * 344 / 236), new THREE.MeshBasicMaterial({ map: tex(BOARD && parent !== window && parent.fx3dCard ? parent.fx3dCard('4041') : cardCanvas()), transparent: true, side: THREE.DoubleSide }));
   card.renderOrder = 3; scene.add(card);
 
   const dot = tex(dotCanvas());
