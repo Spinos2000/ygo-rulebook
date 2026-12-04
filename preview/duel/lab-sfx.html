@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>効果音の見本（3D）</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a1c15;color:#fff;font-family:system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+.head{padding:8px 12px;font-size:13px;line-height:1.5;background:#000a}
+#stage{flex:1;min-height:0;position:relative}
+#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.keys{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#000a}
+button{flex:1;min-height:52px;font-size:14px;font-weight:700;border-radius:8px;border:1px solid #ffd75a;background:#2a1e08;color:#ffe08a;white-space:nowrap;padding:0 4px}
+button.on{background:#ffd75a;color:#2a1e08}
+button:disabled{opacity:.45}
+</style></head>
+<body>
+<div class="head"><b>効果音の見本</b>　ボタンを押すと映像と音が出ます。iPhoneは消音スイッチを切ってください。<div id="say">音を準備しています…</div></div>
+<div id="stage"></div>
+<div class="keys"><button type="button" data-k="sever" disabled>手札断殺</button><button type="button" data-k="reinforce" disabled>増援</button><button type="button" data-k="prison" disabled>次元幽閉</button></div>
+<script type="module" src="lab-sfx.js?v=20261204163648"></script>
+</body></html>
