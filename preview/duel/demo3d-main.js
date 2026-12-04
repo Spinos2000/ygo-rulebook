@@ -94,7 +94,7 @@ function stop() { clearTimeout(timer); clearTimeout(guard); frame?.remove(); fra
 function overlay(file) {
   stop();
   frame = document.createElement('iframe'); frame.id = 'stage'; frame.setAttribute('allowtransparency', 'true');
-  frame.src = `./${file}.html?board=1`;
+  frame.src = `./${file}.html?board=1&v=${Date.now()}`;
   document.body.appendChild(frame);
   guard = setTimeout(stop, 15000); // 終わりの知らせが来ないページでも閉じる
 }
