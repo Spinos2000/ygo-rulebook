@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261204-0916-439635e21d';
+import { partnerLine } from './lines.js?v=20261204-0929-bf831d502d';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -595,26 +595,77 @@ const lerp = (a, b, k) => a + (b - a) * k;
 
 /* ---------- プレイマットの柄：大きな召喚（エース・儀式・融合・神）の間だけ、盤面の地を召喚に合わせた柄に変える。
    カードを置く枠は盤面の上に残る。短い召喚（通常・セット・アドバンス・特殊・反転）は変えない ---------- */
-/** 融合の渦（先輩 12-04：「融合」のカードの絵の色と渦の形）。ぼかさず、平らな塗りの帯：水色と濃い青が交互に中心へ巻きこみ、
- *  中心ほど速く回る。外側は橙の炎の筋2本が逆向きに回る。(cx,cy) 中心・R 半径・t 経過ミリ秒。濃さは呼ぶ側の globalAlpha */
-export function fusionVortex(x, cx, cy, R, t) {
-  const T = Math.PI * 2, N = 84, base = x.globalAlpha, now = performance.now() * (window.__fxSlow || 1); // 回る角度は共通の時計（発動→召喚の画面で飛ばないように）
-  const turn = q => now / 1300 + (1 - q) * (1 - q) * (3.6 + 3 * (1 - Math.exp(-t / 2600))); // 巻きこみは、だんだんゆるやかに // q = 中心からの割合
-  const band = (q0, q1, ang, half, col) => {
-    x.fillStyle = col; x.beginPath();
-    const pt = (i, side) => { const q = q0 + (q1 - q0) * i / N, a = ang(q) + side * half(q, i / N); return [cx + Math.cos(a) * q * R, cy + Math.sin(a) * q * R]; };
-    for (let i = 0; i <= N; i++) { const [px, py] = pt(i, -1); i ? x.lineTo(px, py) : x.moveTo(px, py); }
-    for (let i = N; i >= 0; i--) x.lineTo(...pt(i, 1));
-    x.closePath(); x.fill();
+/** 融合の渦（先輩 12-04：「融合」のカードの絵の色。水・煙・炎がにじんで混ざり合う）。
+ *  iPhoneで重くならないように、にじんだ絵は最初に1回だけ小さく作り（拡大でさらにやわらかくなる）、毎フレームは回して重ねるだけ */
+const FV_SIZE = 256;
+let fvTex = null;
+function fvNoise() {
+  const N = 64, g = Array.from({ length: N * N }, (_, i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); });
+  const at = (x, y) => g[((y % N + N) % N) * N + ((x % N + N) % N)];
+  const one = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - q) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * q; };
+  return (x, y) => one(x, y) * .57 + one(x * 2.1 + 9, y * 2.1 + 3) * .29 + one(x * 4.3 + 21, y * 4.3 + 17) * .14;
+}
+function fvTextures() {
+  if (fvTex) return fvTex;
+  const noise = fvNoise(), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, step = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const make = paint => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = FV_SIZE;
+    const x = cv.getContext('2d'), img = x.createImageData(FV_SIZE, FV_SIZE), d = img.data;
+    for (let j = 0, p = 0; j < FV_SIZE; j++) for (let i = 0; i < FV_SIZE; i++, p += 4) {
+      const u = i / FV_SIZE * 2 - 1, v = j / FV_SIZE * 2 - 1, r = Math.hypot(u, v);
+      if (r >= 1) continue;
+      const [col, al] = paint(r, Math.atan2(v, u));
+      d[p] = col[0]; d[p + 1] = col[1]; d[p + 2] = col[2]; d[p + 3] = clamp(al) * 255;
+    }
+    x.putImageData(img, 0, 0); return cv;
   };
-  x.save();
-  const cols = ['#2fb8ec', '#1b2fa8', '#38c8f4', '#1b2fa8', '#5fd8ff', '#1b2fa8'];
-  cols.forEach((col, k) => band(.04, 1.05, q => k / cols.length * T + turn(q), q => .27 + .1 * q, col));
-  // 炎の筋（渦と逆向き）。先が細く、ゆらめく
-  for (let k = 0; k < 2; k++) for (const [col, wide] of [['#f0642a', 1], ['#ffb347', .42]]) band(.5, 1, q => k * Math.PI - now / 900 - (q - .5) * 4.2, (q, v) => wide * (.2 * Math.sin(Math.PI * Math.min(1, v * .92 + .04)) * (1 + .3 * Math.sin(v * 11 - now / 210 + k * 3))), col);
-  // 真ん中はほぼ白い水色
-  for (const [r, col, a] of [[.17, '#5fd8ff', .75], [.12, '#8fe4ff', .9], [.07, '#bdefff', 1]]) { x.globalAlpha = base * a; x.fillStyle = col; x.beginPath(); x.arc(cx, cy, R * r * (1 + .04 * Math.sin(now / 260)), 0, T); x.fill(); }
-  for (let k = 0; k < 3; k++) { x.globalAlpha = base; band(0, .24, q => k / 3 * T + now / 330 + (1 - q / .24) * 3, q => .3, '#bdefff'); }
+  const NAVY = [27, 47, 168], SKY = [47, 184, 236], LIGHT = [95, 216, 255], WHITE = [189, 239, 255], ORANGE = [240, 100, 42], AMBER = [255, 179, 71];
+  // 巻きこんだ座標で雑音を引くと、流れに沿ってたなびく（角度の切れ目も出ない）
+  const warp = (r, a, tw, f, off) => { const th = a + (1 - r) * (1 - r) * tw; return [th, noise(Math.cos(th) * r * f + off, Math.sin(th) * r * f + off)]; };
+  const water = make((r, an) => {
+    const [th, n] = warp(r, an, 6.4, 3.4, 11), n2 = warp(r, an, 5, 7, 31)[1];
+    const w = Math.sin(th * 3 + (n - .5) * 5.2) * .5 + .5;
+    let col = mix(NAVY, SKY, step(.2, .8, w)); col = mix(col, LIGHT, step(.62, 1, w) * step(.35, .75, n2)); col = mix(col, NAVY, step(.55, .8, n2) * .35);
+    return [col, (1 - step(.78, 1, r)) * (.86 + .14 * w)];
+  });
+  const smoke = make((r, an) => {
+    const [th, n] = warp(r, an, 8, 4.6, 53);
+    const s = step(.42, .8, n) * (.55 + .45 * Math.sin(th * 2 + n * 6));
+    return [mix(LIGHT, WHITE, n), s * .75 * (1 - step(.6, .98, r)) * step(.04, .2, r)];
+  });
+  const flame = make((r, an) => {
+    const [th, n] = warp(r, an, -5.2, 5.2, 71);
+    const band = Math.pow(clamp(Math.cos(th * 2 + (n - .5) * 4.2)), 5) * step(.4, .62, r) * (1 - step(.8, 1, r));
+    const k = band * (.45 + 1.1 * n);
+    return [mix(ORANGE, AMBER, step(.55, 1.05, k)), k * 1.15];
+  });
+  const core = make((r, an) => {
+    const [th, n] = warp(r, an, 4.4, 2.6, 97);
+    const arm = Math.pow(Math.sin(th * 3 + (n - .5) * 2.4) * .5 + .5, 1.6), glow = 1 - step(0, .62, r);
+    return [mix(LIGHT, WHITE, clamp(glow * 1.3 + arm * .5)), clamp(glow * glow * 1.25 + arm * .8 * (1 - step(.2, 1, r)))];
+  });
+  fvTex = { water, smoke, flame, core };
+  return fvTex;
+}
+// 最初の発動で引っかからないように、開いて少ししたら先に作っておく
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.createElement) setTimeout(() => { try { fvTextures(); } catch (e) { /* 使う時に作る */ } }, 2500);
+/** (cx,cy) 中心・R 半径・t 経過ミリ秒。濃さは呼ぶ側の globalAlpha */
+export function fusionVortex(x, cx, cy, R, t) {
+  const tex = fvTextures(), base = x.globalAlpha, now = performance.now() * (window.__fxSlow || 1); // 回る角度は共通の時計（発動→召喚の画面で飛ばないように）
+  const layer = (img, r, rot, al, op) => {
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.globalAlpha = base * al; if (op) x.globalCompositeOperation = op;
+    x.drawImage(img, -r, -r, r * 2, r * 2); x.restore();
+  };
+  x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  const breath = 1 + .025 * Math.sin(now / 700);
+  layer(tex.water, R * 1.12 * breath, now / 1700, 1);
+  layer(tex.water, R * .74 / breath, now / 1050 + 2.1, .5); // 内側は速く：重ねて、色どうしを溶かす
+  layer(tex.smoke, R * .96, now / 1250 + 1, .7);
+  layer(tex.smoke, R * .66 * breath, now / 760 + 4, .55, 'lighter');
+  layer(tex.flame, R * 1.08, -now / 1150, .92);
+  layer(tex.flame, R * .92 * breath, -now / 800 + 1.7, .4, 'lighter');
+  layer(tex.core, R * .36 * breath, now / 620, .95);
   x.restore();
 }
 function sumMatStart(S, root, cvEl) {

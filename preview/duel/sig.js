@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-0916-439635e21d';
+import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-0929-bf831d502d';
 const TAU = Math.PI * 2;
 /** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
 const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
@@ -753,6 +753,8 @@ function newCard(S, img, x, y, o = {}) {
 function finishRest(S, t, col, rb) { at(S, t, () => S.dest.forEach(c => { if (c.a > 0) { impact(S, c.x, c.y, .6, col); explode(S, c, col, rb); } })); }
 
 /* ---------- カードごとの演出 ---------- */
+/** 手札から発動したカードは、光った後で消す（盤面の下の端に小さく残らないように） */
+function hideSelfSoon(S) { if (S.I.self) return; const self = S.self; hook(S, t => { self.a = Math.max(0, 1 - Math.max(0, t - 500) / 400); return t < 900; }); }
 const FX = {
   /* ---------- 先輩 12-04：混沌帝龍／融合／エネミーコントローラー／死皇帝の陵墓 ---------- */
   /* 混沌帝龍：闇と光の渦が龍の上にふくらみ、衝撃が広がると、お互いの手札と場のカードが吹き飛んで墓地へ落ちる */
@@ -812,9 +814,10 @@ const FX = {
     S.floor = [(c, t) => {
       const k = power(t); if (!k) return;
       c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
-      c.globalAlpha = k * .8; fusionVortex(c, B.cx, B.cy, Math.hypot(w, h) * .56, t);
+      c.globalAlpha = k * .84; fusionVortex(c, B.cx, B.cy, Math.hypot(w, h) * .56, t);
       c.restore();
     }];
+    hideSelfSoon(S); // 手札の辺りに小さな融合のカードが残らないように（先輩 12-04）
     at(S, 2100, () => { S.flash = .4; S.flashC = '215,245,255'; S.rings.push({ x: B.cx, y: B.cy, r: 10, v: 8 * U, a: 1, c: '#bdefff', lw: 3 }); });
     S.end = END;
   },
@@ -892,6 +895,7 @@ const FX = {
     const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 3600;
     const power = t => Math.min(1, t / 800);
     const base = B.cy + h * .2;
+    hideSelfSoon(S);
     const pillars = [[.1, 1], [.27, .78], [.73, .78], [.9, 1]];
     S.floor = [(c, t) => {
       const k = power(t); if (!k) return;
