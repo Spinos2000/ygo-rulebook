@@ -1,7 +1,7 @@
 // 魔宮の賄賂（3D）。合格した2Dの流れ：霧の闇 → 金貨3枚を同時に投げる → 相手が受け取る → 無効にした魔法が砕ける → 相手が1枚引く
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, TOTAL, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, faceCanvas, backCanvas, shadow, mist, CW, CH } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack } from './lab-momo.js';
 
 const THROW = 700, TAKE = 2500, HIT = 3050, DRAW = 3850;
 
@@ -38,11 +38,11 @@ function main() {
     scene.add(g);
     return { g, sh: shadow(scene, st.dot), ...k };
   });
-  const back = tex(backCanvas());
-  const spell = makeCard(tex(faceCanvas('相手の魔法', '#1d9e74', 280)), back); scene.add(spell);
+  const back = tex(cardBack());
+  const spell = makeCard(tex(cardFace('4342')), back); scene.add(spell);
   const draw1 = makeCard(back, back); scene.add(draw1);
   // 砕けるかけら：魔法カードを三角に割る
-  const faceT = tex(faceCanvas('相手の魔法', '#1d9e74', 280));
+  const faceT = tex(cardFace('4342'));
   const shards = [];
   const nx = 4, ny = 5, P = [];
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const s = SEEDS[40 + j * (nx + 1) + i]; P.push([(i / nx - .5) * CW + (i && i < nx ? (s[0] - .5) * CW / nx * .7 : 0), (j / ny - .5) * CH + (j && j < ny ? (s[1] - .5) * CH / ny * .7 : 0)]); }

@@ -7,6 +7,14 @@ export const canvas = (w, h) => { const c = document.createElement('canvas'); c.
 export const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 export const CW = .9, CH = CW * 344 / 236;
 
+/* 本番の卓と同じ札の絵（デュエル卓の fx.js の描き方）。読めない所で開いた時だけ、仮の絵にする */
+let real = null;
+try { const [fx, pool] = await Promise.all([import('./fx.js'), import('./data/cardpool.js')]); real = { fx, pool: pool.CARD_POOL }; } catch (e) { console.warn('本番の札の絵が読めません', e); }
+/** code の札の表の絵 */
+export const cardFace = code => { const d = real && real.pool[code]; return d ? real.fx.cardImg(d) : faceCanvas('カード', '#1d9e74', 200); };
+/** 札の裏の絵（本番と同じ） */
+export const cardBack = () => (real ? real.fx.backImg() : backCanvas());
+
 export function faceCanvas(name, frame, hue) {
   const c = canvas(236, 344), x = c.getContext('2d');
   x.fillStyle = frame; x.fillRect(0, 0, 236, 344); x.strokeStyle = '#1a1206'; x.lineWidth = 8; x.strokeRect(4, 4, 228, 336);

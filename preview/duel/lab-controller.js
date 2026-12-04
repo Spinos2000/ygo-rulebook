@@ -2,7 +2,7 @@
 // → 電気が流れてカードとコントローラーが震える → 表示形式が変わる／奪う（「もう一度」を押すと交互）。カードの絵は貼らず、形で作る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, faceCanvas, backCanvas, shadow, V, CW, CH, FEATHER } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack } from './lab-momo.js';
 
 const CORD0 = 1150, CORD1 = 2500, ACT = 3800;
 
@@ -70,8 +70,8 @@ function buildPad() {
 function main() {
   const st = stage(), { scene } = st;
   const bg = hell(scene);
-  const back = tex(backCanvas());
-  const card = makeCard(tex(faceCanvas('相手の戦士', '#c99d4c', 8)), back); scene.add(card);
+  const back = tex(cardBack());
+  const card = makeCard(tex(cardFace('4983')), back); scene.add(card);
   const cardShadow = shadow(scene, st.dot), padShadow = shadow(scene, st.dot);
   const pad = buildPad(); scene.add(pad.g);
   const cordMat = new THREE.MeshStandardMaterial({ color: 0x15131c, metalness: .7, roughness: .3, transparent: true });

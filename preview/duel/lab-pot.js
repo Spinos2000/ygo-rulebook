@@ -1,62 +1,91 @@
-// 強欲で謙虚な壺（3D）。合格した2Dの流れ（左が緑と黒・右が青と白の渦 → 山札の上の3枚が右から表に → 1枚選ぶ）はそのまま、真ん中に立体の壺を足した
+// 強欲で謙虚な壺（3D）。合格した2Dの流れ（左が緑と黒・右が青と白の渦 → 山札の上の3枚が右から表に → 1枚選ぶ）はそのまま、真ん中に立体の壺を足した（顔は付けず、形と金の装飾を作り込む：先輩 12-04）
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { fitTable, tableRect } from './lab-momo.js';
+import { fitTable, tableRect, cardFace, cardBack } from './lab-momo.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, fail } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const FLIP = 2600, READY = 3700;
 
-function face(name, hue) {
-  const c = cv(236, 344), x = c.getContext('2d');
-  x.fillStyle = '#1d9e74'; x.fillRect(0, 0, 236, 344); x.strokeStyle = '#04261b'; x.lineWidth = 8; x.strokeRect(4, 4, 228, 336);
-  x.fillStyle = '#f4efd8'; x.fillRect(16, 16, 204, 36); x.fillStyle = '#111'; x.font = 'bold 22px sans-serif'; x.textAlign = 'center'; x.fillText(name, 118, 42);
-  const g = x.createRadialGradient(118, 160, 5, 118, 160, 120); g.addColorStop(0, `hsl(${hue},90%,80%)`); g.addColorStop(.5, `hsl(${hue},60%,40%)`); g.addColorStop(1, '#150a26'); x.fillStyle = g; x.fillRect(24, 66, 188, 188);
-  x.fillStyle = '#f4efd8'; x.fillRect(16, 266, 204, 62); x.fillStyle = '#777'; for (let i = 0; i < 4; i++) x.fillRect(26, 276 + i * 12, 184 - i * 14, 4);
-  return c;
-}
-function backFace() {
-  const c = cv(236, 344), x = c.getContext('2d');
-  x.fillStyle = '#6b3a14'; x.fillRect(0, 0, 236, 344); x.strokeStyle = '#1c0c02'; x.lineWidth = 10; x.strokeRect(5, 5, 226, 334);
-  for (let i = 9; i > 0; i--) { x.fillStyle = i % 2 ? '#1c0c02' : '#a8641e'; x.beginPath(); x.ellipse(118, 172, i * 9, i * 13, 0, 0, Math.PI * 2); x.fill(); }
-  return c;
-}
-
-/* ---- 壺：左半分は強欲（濃い緑・つり上がった目と歯をむいた笑い）、右半分は謙虚（青白・閉じた目と小さな笑み） ---- */
-const PROFILE = [[.001, -.5], [.22, -.5], [.25, -.46], [.22, -.42], [.34, -.34], [.45, -.2], [.5, -.02], [.47, .16], [.36, .29], [.23, .36], [.21, .42], [.27, .47], [.3, .5], [.25, .52]];
-const radius = y => { for (let i = 1; i < PROFILE.length; i++) { const [r0, y0] = PROFILE[i - 1], [r1, y1] = PROFILE[i]; if (y <= y1 && y1 > y0) return lerp(r0, r1, clamp((y - y0) / (y1 - y0))); } return .25; };
-/** 壺の表面の点。a は正面から右回りの角度 */
+/* ---- 壺：台座・くびれ・ふくらんだ胴・肩・細い首・反り返った口。右半分は青白（謙虚）、左半分は深い緑（強欲）の釉薬に、金の彫り飾り ---- */
+const PROFILE = [[.001, -.62], [.27, -.62], [.31, -.59], [.3, -.555], [.2, -.53], [.14, -.48], [.15, -.45], [.2, -.43], [.3, -.38], [.43, -.28], [.52, -.14], [.55, -.01], [.53, .11], [.46, .22], [.35, .3], [.24, .35], [.185, .41], [.175, .47], [.2, .53], [.29, .59], [.35, .62], [.33, .64], [.27, .62]];
+/** 高さ y の太さ（胴の一番ふくらむ所まわりで使う） */
+const radius = y => { for (let i = 1; i < PROFILE.length; i++) { const [r0, y0] = PROFILE[i - 1], [r1, y1] = PROFILE[i]; if (y <= y1 && y1 > y0) return lerp(r0, r1, clamp((y - y0) / (y1 - y0))); } return .27; };
 const surf = (y, a, off = 0) => { const r = radius(y) + off; return V(Math.sin(a) * r, y, Math.cos(a) * r); };
+/** 胴の模様。bump=true の時は盛り上がり用の白黒 */
+function glazeCanvas(curve, bump) {
+  const W = 2048, H = 1024, c = cv(W, H), x = c.getContext('2d');
+  // curve の何番目がその高さか → 絵の中の縦の位置
+  const vy = y => { for (let i = 1; i < curve.length; i++) if (curve[i].y >= y && curve[i - 1].y < y) return H * (1 - (i - 1 + (y - curve[i - 1].y) / (curve[i].y - curve[i - 1].y)) / (curve.length - 1)); return y < 0 ? H : 0; };
+  const half = (x0, top, bottom) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, top); g.addColorStop(1, bottom); x.fillStyle = bump ? '#404040' : g; x.fillRect(x0, 0, W / 2, H); };
+  half(0, '#e4f2ff', '#7ea8d8'); half(W / 2, '#1f8a4c', '#06301c');
+  // 釉薬のまだら
+  if (!bump) for (let i = 0; i < 380; i++) { const [a, b, d] = SEEDS[i], px = a * W, py = b * H, r = 20 + d * 90, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, px < W / 2 ? 'rgba(255,255,255,.18)' : (i % 2 ? 'rgba(120,230,150,.14)' : 'rgba(0,10,5,.22)')); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
+  const gold = bump ? '#ffffff' : '#e8bc54', deep = bump ? '#a0a0a0' : '#8a6414';
+  x.strokeStyle = gold; x.fillStyle = gold; x.lineCap = 'round'; x.lineJoin = 'round';
+  const band = (y0, y1) => { const a = vy(y1), b = vy(y0); x.lineWidth = 6; for (const y of [a, b]) { x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); } return [a, b, (a + b) / 2, b - a]; };
+  // 肩：唐草（つるが巻く）
+  { const [, , m, h] = band(.13, .27); x.lineWidth = 5; for (let i = 0; i < 16; i++) { const px = i * W / 16; x.beginPath(); x.moveTo(px, m + h * .3); x.bezierCurveTo(px + 40, m - h * .55, px + 100, m - h * .35, px + 86, m + h * .05); x.bezierCurveTo(px + 76, m + h * .28, px + 48, m + h * .12, px + 62, m - h * .06); x.stroke(); x.beginPath(); x.moveTo(px + 86, m + h * .05); x.quadraticCurveTo(px + 105, m + h * .45, px + 128, m + h * .3); x.stroke(); x.beginPath(); x.ellipse(px + 28, m - h * .22, 9, 18, .8, 0, 7); x.fill(); } }
+  // 胴の中ほど：ひし形の格子と丸い飾り
+  { const [a, b, m, h] = band(-.12, .09); x.lineWidth = 4; x.strokeStyle = deep; for (let i = 0; i < 32; i++) { const px = i * W / 32; x.beginPath(); x.moveTo(px, a + 8); x.lineTo(px + W / 32, b - 8); x.moveTo(px + W / 32, a + 8); x.lineTo(px, b - 8); x.stroke(); }
+    x.strokeStyle = gold; for (let i = 0; i < 8; i++) { const px = i * W / 8 + W / 16; x.fillStyle = bump ? '#202020' : (px < W / 2 ? '#bcd8f4' : '#0c4a2a'); x.beginPath(); x.arc(px, m, h * .42, 0, 7); x.fill(); x.lineWidth = 7; x.stroke(); x.lineWidth = 3; x.beginPath(); x.arc(px, m, h * .31, 0, 7); x.stroke(); x.fillStyle = gold; for (let k = 0; k < 8; k++) { const g = k / 8 * Math.PI * 2; x.beginPath(); x.ellipse(px + Math.cos(g) * h * .16, m + Math.sin(g) * h * .16, h * .13, h * .05, g, 0, 7); x.fill(); } x.beginPath(); x.arc(px, m, h * .06, 0, 7); x.fill(); } }
+  // 胴の下：立ち上がる蓮の花びら
+  { const b = vy(-.43), t = vy(-.17); x.lineWidth = 5; for (let i = 0; i < 24; i++) { const px = i * W / 24, w = W / 24; for (const [k, hh] of [[.04, 1], [.22, .7]]) { x.beginPath(); x.moveTo(px + w * k, b); x.quadraticCurveTo(px + w * k, b - (b - t) * hh * .65, px + w / 2, b - (b - t) * hh); x.quadraticCurveTo(px + w * (1 - k), b - (b - t) * hh * .65, px + w * (1 - k), b); x.stroke(); } x.beginPath(); x.arc(px, t + 14, 6, 0, 7); x.fill(); } }
+  // 首：縦の筋と雷文
+  { const [a, b, m, h] = band(.38, .48); x.lineWidth = 4; for (let i = 0; i < 40; i++) { const px = i * W / 40, w = W / 40; x.beginPath(); x.moveTo(px, m + h * .3); x.lineTo(px, m - h * .3); x.lineTo(px + w * .7, m - h * .3); x.lineTo(px + w * .7, m + h * .1); x.lineTo(px + w * .35, m + h * .1); x.stroke(); } }
+  // 台座の帯
+  { const [, , m] = band(-.61, -.56); for (let i = 0; i < 48; i++) { x.beginPath(); x.arc(i * W / 48, m, 6, 0, 7); x.fill(); } }
+  return c;
+}
 function buildPot() {
   const pot = new THREE.Group();
-  const glaze = (color, o = {}) => new THREE.MeshStandardMaterial({ color, metalness: .55, roughness: .2, side: THREE.DoubleSide, ...o });
-  const green = glaze(0x14703a), pale = glaze(0xcfe8ff, { metalness: .35 }), gold = glaze(0xffc45a, { metalness: 1, roughness: .26 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc45a, metalness: 1, roughness: .24 });
+  const old = new THREE.MeshStandardMaterial({ color: 0xa87420, metalness: 1, roughness: .38 });
   const dark = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+  const gemG = new THREE.MeshStandardMaterial({ color: 0x063018, metalness: .3, roughness: .08, emissive: 0x18c860, emissiveIntensity: 1.2 });
+  const gemB = new THREE.MeshStandardMaterial({ color: 0x082040, metalness: .3, roughness: .08, emissive: 0x4aa0ff, emissiveIntensity: 1.2 });
   const add = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); pot.add(o); return o; };
-  const pts = PROFILE.map(([r, y]) => new THREE.Vector2(r, y)), curve = new THREE.SplineCurve(pts).getPoints(70);
-  add(new THREE.LatheGeometry(curve, 40, Math.PI, Math.PI), green); add(new THREE.LatheGeometry(curve, 40, 0, Math.PI), pale);
-  add(new THREE.CircleGeometry(.245, 40), dark, 0, .49, 0).rotation.x = -Math.PI / 2;
-  for (const [y, t] of [[.515, .028], [.355, .018], [-.34, .018], [-.47, .022]]) add(new THREE.TorusGeometry(radius(y) + .004, t, 12, 64), gold, 0, y, 0).rotation.x = Math.PI / 2;
-  const tube = (list, r, m, off = .012) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(list.map(([y, a]) => surf(y, a, off))), 40, r, 8), m);
-  // 境目の金の帯
-  for (const a of [0, Math.PI]) tube([-.4, -.2, 0, .18, .32].map(y => [y, a]), .012, gold, .004);
-  // 取っ手
-  for (const s of [-1, 1]) { const h = add(new THREE.TorusGeometry(.17, .032, 12, 36, Math.PI * 1.15), gold, s * .38, .17, 0); h.rotation.z = s < 0 ? Math.PI * .42 : -Math.PI * .57; }
-  // 強欲の顔（左）
-  const eyeG = new THREE.SphereGeometry(.062, 24, 16), lit = new THREE.MeshStandardMaterial({ color: 0x302000, emissive: 0xffc81e, emissiveIntensity: 2.6 });
-  const eye = add(eyeG, lit); eye.position.copy(surf(.06, -.55, -.012)); eye.scale.set(1.25, .8, .7); eye.lookAt(eye.position.x * 2, eye.position.y, eye.position.z * 2);
-  const slit = add(new THREE.SphereGeometry(.02, 12, 10), dark); slit.position.copy(surf(.06, -.55, .033)); slit.scale.set(.5, 1.5, .5);
-  tube([[.19, -.95], [.15, -.62], [.1, -.28]], .026, gold);
-  tube([[-.08, -.95], [-.2, -.6], [-.23, -.28], [-.19, -.04]], .022, gold);
-  tube([[-.08, -.95], [-.12, -.6], [-.13, -.3], [-.19, -.04]], .014, gold);
-  const tooth = new THREE.ConeGeometry(.024, .06, 8), white = glaze(0xfff6dc, { metalness: .1 });
-  [[-.135, -.78], [-.155, -.6], [-.163, -.42], [-.17, -.25]].forEach(([y, a]) => { const t = add(tooth, white); t.position.copy(surf(y, a, .012)); t.rotation.z = Math.PI; });
-  // 謙虚の顔（右）
-  const blue = glaze(0x2f6fb4, { metalness: .6 });
-  tube([[.08, .32], [.035, .55], [.08, .8]], .022, blue);
-  tube([[.17, .3], [.2, .55], [.17, .84]], .014, blue);
-  tube([[-.15, .2], [-.2, .4], [-.15, .6]], .018, blue);
-  return { pot, mats: [green, pale, gold, white, blue, lit] };
+  const curve = new THREE.SplineCurve(PROFILE.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(160);
+  const map = new THREE.CanvasTexture(glazeCanvas(curve, false)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const bumpMap = new THREE.CanvasTexture(glazeCanvas(curve, true));
+  const body = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 5, metalness: .55, roughness: .22, side: THREE.DoubleSide });
+  add(new THREE.LatheGeometry(curve, 96), body);
+  add(new THREE.CircleGeometry(.27, 48), dark, 0, .6, 0).rotation.x = -Math.PI / 2;
+  const ring = (y, r, t, m = gold) => { add(new THREE.TorusGeometry(r, t, 14, 80), m, 0, y, 0).rotation.x = Math.PI / 2; };
+  ring(.63, .342, .022); ring(.53, .202, .016); ring(.355, .238, .024); ring(.1, radius(.1) + .006, .016); ring(-.13, radius(-.13) + .006, .016); ring(-.43, .2, .022); ring(-.505, .163, .02, old); ring(-.6, .31, .026);
+  // 粒の列（ふち・肩・台座）
+  const bead = new THREE.SphereGeometry(1, 10, 8);
+  const beads = (y, r, n, s, m = gold) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, o = add(bead, m, Math.sin(a) * r, y, Math.cos(a) * r); o.scale.setScalar(s); } };
+  beads(.607, .34, 48, .014); beads(.335, .27, 40, .017); beads(-.575, .322, 44, .015); beads(-.465, .17, 26, .014, old);
+  // 口の反り返った花びら飾り
+  const petal = new THREE.ConeGeometry(.032, .1, 4);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, o = add(petal, gold, Math.sin(a) * .362, .668, Math.cos(a) * .362); o.rotation.set(Math.cos(a) * .55, 0, -Math.sin(a) * .55); }
+  // 胴の下の縦の浮き彫り（リブ）
+  for (let i = 0; i < 24; i++) { const a = (i + .5) / 24 * Math.PI * 2; add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-.42, -.36, -.3, -.24, -.19].map(y => surf(y, a, .004))), 12, .008, 6), old); }
+  // 肩の宝石（右は青、左は緑）と、その台座
+  for (let i = 0; i < 12; i++) {
+    const a = (i + .5) / 12 * Math.PI * 2, p = surf(.29, a, .016), m = Math.sin(a) > 0 ? gemB : gemG;
+    const j = add(new THREE.OctahedronGeometry(.032, 1), m, p.x, p.y, p.z); j.scale.set(1, 1.25, .7); j.lookAt(p.x * 2, p.y + .3, p.z * 2);
+    const s = add(new THREE.TorusGeometry(.038, .008, 8, 20), gold, p.x, p.y, p.z); s.lookAt(p.x * 2, p.y + .3, p.z * 2);
+  }
+  // 正面と背面の大きな紋章：金の輪と光芒の中に、緑と青を合わせた大きな宝石
+  for (const a of [0, Math.PI]) {
+    const g = new THREE.Group(); const p = surf(-.015, a, .02); g.position.copy(p); g.lookAt(p.x * 2, p.y, p.z * 2); pot.add(g);
+    const put = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    put(new THREE.TorusGeometry(.12, .018, 12, 48), gold); put(new THREE.TorusGeometry(.086, .008, 10, 40), old, 0, 0, .012);
+    for (let i = 0; i < 12; i++) { const r = i / 12 * Math.PI * 2, c = put(new THREE.ConeGeometry(.016, i % 3 ? .05 : .085, 6), gold, Math.cos(r) * .15, Math.sin(r) * .15, -.012); c.rotation.z = r - Math.PI / 2; }
+    for (const [side, m] of [[1, gemB], [-1, gemG]]) { const half = put(new THREE.SphereGeometry(.07, 20, 16, side > 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI), m, 0, 0, .004); half.scale.z = .55; }
+    put(new THREE.BoxGeometry(.012, .15, .014), gold, 0, 0, .045);
+  }
+  // 取っ手：肩から大きく弧を描いて首へ。両端はくるりと巻く
+  for (const s of [-1, 1]) {
+    const path = new THREE.CatmullRomCurve3([[.47, .13], [.57, .12], [.58, .18], [.52, .2], [.5, .16], [.58, .09], [.68, .2], [.67, .38], [.55, .5], [.38, .53], [.24, .5], [.22, .47]].map(([x, y]) => V(s * x, y, 0)), false, 'catmullrom', .4);
+    add(new THREE.TubeGeometry(path, 90, .026, 12), gold);
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.69, .22], [.74, .3], [.71, .36], [.67, .33], [.69, .29]].map(([x, y]) => V(s * x, y, 0))), 30, .014, 8), old);
+    for (const [x, y, r] of [[.66, .41, .04], [.575, .485, .028]]) { const b = add(bead, gold, s * x, y, 0); b.scale.setScalar(r); }
+    const j = add(new THREE.OctahedronGeometry(.034, 1), s > 0 ? gemB : gemG, s * .675, .26, .02); j.scale.set(1, 1.4, 1);
+  }
+  return { pot, mats: [body, gold, old, gemG, gemB, gemG] };
 }
 
 async function main() {
@@ -115,10 +144,10 @@ async function main() {
     fragmentShader: 'uniform sampler2D map; varying vec3 c; void main(){ gl_FragColor = vec4(c, texture2D(map, gl_PointCoord).a); }' }));
   points.frustumCulled = false; scene.add(points);
 
-  const back = tex(backFace()), geo = new THREE.PlaneGeometry(.72, .72 * 344 / 236);
-  const cards = [['カード1', 20], ['カード2', 200], ['カード3', 280]].map(([name, hue]) => {
+  const back = tex(cardBack()), geo = new THREE.PlaneGeometry(.72, .72 * 344 / 236);
+  const cards = ['4342', '4861', '5503'].map(code => {
     const g = new THREE.Group();
-    const f = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex(face(name, hue)), transparent: true }));
+    const f = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex(cardFace(code)), transparent: true }));
     const b = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: back, transparent: true })); b.rotation.y = Math.PI;
     g.add(f, b); scene.add(g); return g;
   });
@@ -158,7 +187,7 @@ async function main() {
     pot.rotation.set(.3, (1 - rise) * Math.PI * 3 + Math.sin(clock * .9) * .22 + end * 3, shake);
     const s = rise * lerp(1.35, .85, step) * (1 - end);
     pot.scale.set(s * (1 + squash), s * (1 - squash), s * (1 + squash));
-    mats[5].emissiveIntensity = 1.6 + 2 * Math.abs(Math.sin(clock * 2.4));
+    mats[3].emissiveIntensity = .8 + 1.4 * Math.abs(Math.sin(clock * 2.4)); mats[4].emissiveIntensity = .8 + 1.4 * Math.abs(Math.cos(clock * 2.4));
 
     cards.forEach((c, i) => {
       const x = (i - 1) * .8, start = 1550 + i * 170, fly = seg(t, start, start + 750), e = out(fly);

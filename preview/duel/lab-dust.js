@@ -2,7 +2,7 @@
 // → 攻め込んだ相手の3体が壁にぶつかって弾かれ、壁がほどけた砂嵐に飲まれて、順に裏返って横向きになる
 import { THREE, BOARD } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, faceCanvas, backCanvas, shadow, mist, CW, CH } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack } from './lab-momo.js';
 
 const WALL = 600, CLASH = 2300, BLOW = 2650, FLIPS = 3050;
 const BASE = -1.9, RAD = 2.75;
@@ -56,9 +56,9 @@ function dome(scene) {
 function main() {
   const st = stage(), { scene } = st;
   const fog = mist(scene, 0x3a2408, 0xa87c40);
-  const back = tex(backCanvas());
-  const cards = [['相手A', 20, 280], ['相手B', 200, 30], ['相手C', 280, 160]].map(([n, h], i) => {
-    const card = makeCard(tex(faceCanvas(n, '#c99d4c', h)), back); scene.add(card);
+  const back = tex(cardBack());
+  const cards = ['4041', '4983', '5504'].map((code, i) => {
+    const card = makeCard(tex(cardFace(code)), back); scene.add(card);
     return { card, sh: shadow(scene, st.dot), x: (i - 1) * 1.25, y: 2.1 };
   });
   const sun = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), new THREE.MeshBasicMaterial({ map: tex(sunCanvas()), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));

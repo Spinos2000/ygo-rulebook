@@ -1,7 +1,7 @@
 // 増援（3D）。合格した2Dの流れ：山札が光って震える → 扇形に開いて選ぶ → 選んだ1枚が雑に落ちる → 剣が勢いよく刺さる → 剣は光の玉になって消え、カードは手札へ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, faceCanvas, backCanvas, shadow, mist, CW, CH } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack } from './lab-momo.js';
 
 const OPEN = 1700, PICKABLE = 2500;
 
@@ -67,12 +67,12 @@ function crackCanvas() {
 function main() {
   const st = stage(), { scene, camera, renderer } = st;
   const fog = mist(scene, 0x0a1430, 0x6a4a10);
-  const back = tex(backCanvas());
+  const back = tex(cardBack());
   const DECK = { x: 2.15, y: -2.6 };
   const deck = Array.from({ length: 14 }, (_, i) => { const c = makeCard(back, back); c.scale.setScalar(.85); scene.add(c); return c; });
   const deckShadow = shadow(scene, st.dot);
-  const names = ['戦士A', '戦士B', '戦士C', '戦士D', '戦士E'];
-  const fan = names.map((n, i) => { const c = makeCard(tex(faceCanvas(n, '#c99d4c', 20 + i * 62)), back); scene.add(c); return c; });
+  const codes = ['5503', '5559', '4983', '4368', '5503']; // 戦士族
+  const fan = codes.map(n => { const c = makeCard(tex(cardFace(n)), back); scene.add(c); return c; });
   const sw = sword(); scene.add(sw);
   const crack = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: tex(crackCanvas()), transparent: true, depthWrite: false })); crack.renderOrder = 2; scene.add(crack);
   const cardShadow = shadow(scene, st.dot), swordShadow = shadow(scene, st.dot);
