@@ -153,6 +153,29 @@ export function particles(scene, N, map, additive = true) {
   };
 }
 
+/** 威力の飛び出し：立体の破片が画面の手前へ飛んでくる（1秒足らずで抜けて、札や数字をふさぎ続けない）。
+ *  shape：'shard' 割れた板 'rock' 石 'splinter' 細い破片 'drop' しずく 'gem' 結晶 'coin' 硬貨。戻り値 pop(t, x, y) */
+export function debris(scene, { at, shape = 'shard', colors = [0xffffff], n = 34, size = .17, spread = 2.6, near = 8.5, dur = 950, glow = .25 }) {
+  const geo = { shard: () => new THREE.TetrahedronGeometry(1).scale(1, .8, .22), rock: () => new THREE.DodecahedronGeometry(.8), splinter: () => new THREE.BoxGeometry(.28, 1.8, .2), drop: () => new THREE.SphereGeometry(.55, 10, 8).scale(.8, 1.35, .8), gem: () => new THREE.OctahedronGeometry(.85).scale(.7, 1.25, .7), coin: () => new THREE.CylinderGeometry(.8, .8, .18, 20) }[shape]();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: colors[0], emissiveIntensity: glow, metalness: shape === 'rock' ? .05 : .55, roughness: shape === 'rock' ? .85 : .25, flatShading: true, transparent: true, depthWrite: false });
+  const mesh = new THREE.InstancedMesh(geo, mat, n); mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.visible = false; scene.add(mesh);
+  const col = new THREE.Color(); for (let i = 0; i < n; i++) mesh.setColorAt(i, col.set(colors[i % colors.length]));
+  const o = new THREE.Object3D();
+  return (t, x = 0, y = 0) => {
+    const p = (t - at) / dur; mesh.visible = p > 0 && p < 1; if (!mesh.visible) return;
+    const e = 1 - (1 - p) ** 2;
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = SEEDS[(i * 7 + 11) % 400], g = a * Math.PI * 2, far = i % 4 === 0; // 4つに1つは大きく手前まで
+      const rad = spread * (.25 + b) * e;
+      o.position.set(x + Math.cos(g) * rad, y + Math.sin(g) * rad - p * p * 1.1, .2 + (far ? near * (.55 + c * .45) : c * 2.6) * e);
+      o.rotation.set(p * (4 + d * 9), p * (3 + a * 8), g + p * b * 6);
+      o.scale.setScalar(size * (.45 + d * .9) * (far ? 1.8 : 1) * Math.min(1, p * 8) * (1 - Math.max(0, p - .7) / .3));
+      o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true; mat.opacity = 1 - Math.max(0, p - .65) / .35;
+  };
+}
+
 /** 舞台を作る。盤面は横5.8×縦8.4の範囲が必ず画面に入る */
 export function stage() {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
