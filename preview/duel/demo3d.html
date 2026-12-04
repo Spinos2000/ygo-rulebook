@@ -37,22 +37,33 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const USE = {
+  'lab-pot': { card: '8993', on: 'sig', key: 'humble' },
+  'lab-reinforce': { card: '5328', on: 'pick', key: 'reinforce', deck0: ['5503', '5503', '5719'] },
+  'lab-controller': { card: '5505', on: 'sig', key: 'controller' },
+  'lab-harpie': { card: '4678', on: 'sig', key: 'harpie' },
+  /* 下の2枚は相手の番。opp は相手が自動で進める手順（opp: 1回ずつ、当てはまる手を探して打つ） */
+  'lab-bribe': { card: '7349', on: 'sig', key: 'bribe', tp: 1, set0: ['7349'], gy1: ['4041'], opp: [(a, S) => a.type === 'activate' && S.cards[a.card].code === '4842'] },
+  'lab-dust': { card: '12184', on: 'sig', key: 'dust', tp: 1, set0: ['12184'], opp: [a => a.type === 'nextPhase' && a.to === 'battle', a => /attack/i.test(a.type)] },
   'lab-erase': { card: '4821', on: 'sig', key: 'erase' },
   'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
 };
 const FX = [
   ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
-  ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['エネミーコントローラー', 'lab-controller'],
+  ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['エネミーコントローラー', 'lab-controller'],
 ];
 const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
 const host = $('duel-host');
 mountDuel(host, { demo: true });
 
 /* 見本の盤面：お互いのモンスター・伏せカード・手札がある、ふつうの中盤 */
-function board() {
-  const sc = { mons: { 0: ['4041', '7094'], 1: ['5752', '5649'] }, set: { 0: ['4887'], 1: ['5114', '4342'] }, hand: { 0: ['7389', '6161', '8993', '7349', '5328', '4821'], 1: ['4842', '5544', '4861'] } };
-  const need = p => [...sc.mons[p], ...sc.set[p], ...sc.hand[p]];
-  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('5752'), ...need(p)], extra: [] })), seed: 7, firstPlayer: 0, shuffle: false });
+function board(cfg = {}) {
+  const sc = { mons: { 0: ['4041', '7094'], 1: ['4041', '5649'] }, set: { 0: ['4887'], 1: ['5114', '4342'] }, hand: { 0: ['7389', '6161', '8993', '7349', '5328', '4821'], 1: ['4842', '5544', '4861'] } };
+  // 使うカードが手札に無ければ入れる。伏せて使う札（set0）は手札に入れない
+  if (cfg.set0) { sc.set[0] = cfg.set0; sc.hand[0] = ['8993', '6161', '5328']; }
+  else if (cfg.card && !sc.hand[0].includes(cfg.card)) sc.hand[0] = [cfg.card, ...sc.hand[0].slice(0, 4)];
+  const gy1 = cfg.gy1 || [], deck0 = cfg.deck0 || [], tp = cfg.tp || 0;
+  const need = p => [...sc.mons[p], ...sc.set[p], ...sc.hand[p], ...(p ? gy1 : deck0)];
+  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('7094'), ...need(p)], extra: [] })), seed: 7, firstPlayer: tp, shuffle: false });
   for (const p of [0, 1]) {
     const P = s.players[p];
     for (const u of P.hand) Object.assign(s.cards[u], { zone: 'deck', faceUp: false }); P.deck.push(...P.hand); P.hand = [];
@@ -60,9 +71,11 @@ function board() {
     sc.mons[p].forEach((code, i) => { const u = take(code); P.mzone[i + 1] = u; Object.assign(s.cards[u], { zone: 'mzone', index: i + 1, faceUp: true, position: 'atk', controller: p, enteredTurn: 1, summonedTurn: 1 }); });
     sc.set[p].forEach((code, i) => { const u = take(code); P.szone[i + 1] = u; Object.assign(s.cards[u], { zone: 'szone', index: i + 1, faceUp: false, position: null, controller: p, enteredTurn: 1 }); });
     sc.hand[p].forEach(code => { const u = take(code); P.hand.push(u); Object.assign(s.cards[u], { zone: 'hand', index: P.hand.length - 1, faceUp: false }); });
+    if (p === 1) gy1.forEach(code => { const u = take(code); P.gy.push(u); Object.assign(s.cards[u], { zone: 'gy', index: P.gy.length - 1, faceUp: true }); });
+    if (p === 0) deck0.forEach(code => { const u = take(code); P.deck.push(u); }); // 山札の上へ
     P.deck.forEach((u, i) => { s.cards[u].index = i; });
   }
-  Object.assign(s, { turn: 3, turnPlayer: 0, phase: 'main1', window: { kind: 'open', respondDue: false }, chain: [], pending: null, battle: null });
+  Object.assign(s, { turn: 3, turnPlayer: tp, phase: 'main1', window: { kind: 'open', respondDue: false }, chain: [], pending: null, battle: null });
   return s;
 }
 try { window.__duel.load(board()); } catch (e) { console.error(e); }
@@ -78,7 +91,7 @@ window.fx3dCard = code => cardImg(CARD_POOL[code]);
 window.fx3dBack = () => backImg();
 window.fx3dHand = p => { const S = window.__duel.state; return S.players[p].hand.map(u => S.cards[u].code); };
 
-let frame = null, timer = 0, using = null, seen = 0;
+let frame = null, timer = 0, using = null, seen = 0, oppStep = 0, last = null;
 const show = on => { list.hidden = !on; open.hidden = on || !!frame; };
 const hide2d = on => {
   host.shadowRoot.getElementById('hide2d')?.remove();
@@ -100,10 +113,11 @@ function ready(file, name) {
   using = USE[file] ? { file, ...USE[file] } : null; seen = 0;
   frame?.remove(); frame = null; close.hidden = true;
   hide2d(using ? using.on : null);
-  try { window.__duel.fxLogClear(); window.__duel.load(board()); } catch (e) { console.error(e); }
+  try { window.__duel.fxLogClear(); window.__duel.load(board(using || {})); } catch (e) { console.error(e); }
+  oppStep = 0; last = null;
   if (!using) { $('hint').hidden = true; overlay(file); return; }
   list.hidden = true; open.hidden = true; $('hint').hidden = false;
-  $('hintText').textContent = `手札の「${CARD_POOL[using.card].name}」をタップして発動`;
+  $('hintText').textContent = using.set0 ? `相手が動いたら、伏せた「${CARD_POOL[using.card].name}」を発動` : `手札の「${CARD_POOL[using.card].name}」をタップして発動`;
 }
 for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = USE[file] ? `${name}（卓で使う）` : name; b.onclick = () => ready(file, name); list.querySelector('.row').appendChild(b); }
 $('back').onclick = () => { $('hint').hidden = true; list.hidden = false; };
@@ -115,13 +129,16 @@ setInterval(() => {
   for (; seen < log.length; seen++) { const x = log[seen]; if (x.kind === using.on && x.key === using.key) { picked = x.uid; overlay(using.file); } }
 }, 40);
 /* 相手（上の席）の選択と応答は自動。下の席は自分で操作する */
-let last = null, since = 0;
+let since = 0;
 setInterval(() => {
   const S = window.__duel.state; if (!using || !S || S.winner !== null) return;
   if (S !== last) { last = S; since = performance.now(); return; }
   if (performance.now() - since < 900 || host.shadowRoot.querySelector('.droot.fx-busy')) return;
   let a = null;
-  if (S.pending) { if (S.pending.request.player === 1) { const c = answerCandidates(S, S.pending.request, 4); if (c.length) a = { type: 'answer', value: c[0] }; } }
+  const step = using.opp?.[oppStep];
+  if (step && !S.pending && !S.chain.length) { a = legalActions(S).find(x => step(x, S)); if (a) oppStep++; else if (S.window?.respondDue) a = { type: 'offer' }; }
+  else if (using.opp && !S.pending && !S.chain.length && S.window?.respondDue) a = { type: 'offer' };
+  else if (S.pending) { if (S.pending.request.player === 1) { const c = answerCandidates(S, S.pending.request, 4); if (c.length) a = { type: 'answer', value: c[0] }; } }
   else if (S.chain.length) { const L = legalActions(S); if (!L.some(x => x.type === 'activate' && S.cards[x.card].controller === 0)) a = L.find(x => x.type === 'offer') || L.find(x => x.type === 'pass'); }
   if (a) { since = performance.now(); try { window.__duel.act(a); } catch (e) { console.warn(e); } }
 }, 200);
