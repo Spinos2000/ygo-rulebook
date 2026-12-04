@@ -82,22 +82,51 @@ export function movingCards() {
 if (table) { const st = document.createElement('style'); st.textContent = '.bar.bottom{display:none!important}'; document.head.appendChild(st); } // 卓で使う時は、見本用の言葉とボタンは出さない
 export const done = () => { if (parent !== window) parent.postMessage({ fx3d: 'done' }, location.origin); };
 
-/** にじむ霧（1枚の板に描く）。set(濃さ, 時計) */
+/** 立体の霧：起伏のある雲の面（くぼみは奥へ沈み、斜面に光が当たる）と、手前の空中に浮かぶ霧のかたまり。set(濃さ, 時計) */
 export function mist(scene, colorA, colorB, z = .05) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, a: { value: new THREE.Color(colorA) }, b: { value: new THREE.Color(colorB) } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec2 p; uniform float time, alpha; uniform vec3 a, b;
-      float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  const noise = `float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+      float cloud(vec2 p, float time){ return noise(p * .55 + vec2(time * .12, -time * .05)) * .55 + noise(p * 1.3 - time * .17) * .3 + noise(p * 2.9 + time * .2) * .15; }`;
+  // 起伏は奥（-z）へ作る。手前に出さないので札は隠れない
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18, 70, 90), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 p; varying float lit; uniform float time; ${noise}
+      void main(){ p = position.xy; float h = cloud(p, time);
+        vec2 g = vec2(cloud(p + vec2(.35, 0.), time) - h, cloud(p + vec2(0., .35), time) - h);
+        lit = clamp(1. + (g.x - g.y) * 1.7, .6, 1.45);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, -(1. - h) * 1.6, 1.); }`,
+    fragmentShader: `varying vec2 p; varying float lit; uniform float time, alpha; uniform vec3 a, b; ${noise}
       void main(){
-        float n = noise(p * .55 + vec2(time * .12, -time * .05)) * .55 + noise(p * 1.3 - time * .17) * .3 + noise(p * 2.9 + time * .2) * .15;
-        vec3 c = mix(a, b, smoothstep(.3, .75, n));
+        float n = cloud(p, time);
+        vec3 c = mix(a, b, smoothstep(.3, .75, n)) * lit;
         ${FEATHER}
         gl_FragColor = vec4(c, alpha * (.45 + .55 * smoothstep(.25, .8, n)) * feather);
       }` }));
   m.position.z = z; m.renderOrder = 1; scene.add(m);
-  return (alpha, time) => { u.alpha.value = alpha; u.time.value = time; m.visible = alpha > 0; };
+  // 空中の霧のかたまり（高さがそれぞれ違うので、揺れると前後がずれて見える）
+  const puff = tex(dotCanvas()), tint = new THREE.Color(colorB);
+  const puffs = SEEDS.slice(340, 366).map(([x, y, w, h]) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: tint, transparent: true, depthWrite: false }));
+    s.position.set((x - .5) * 5.4, (y - .5) * 7.6, .3 + w * 2); s.scale.set(1 + h * 1.3, .6 + h * .7, 1); s.renderOrder = 1; scene.add(s);
+    return { s, x: s.position.x, k: w * 6.28, o: .07 + h * .09 };
+  });
+  return (alpha, time) => {
+    u.alpha.value = alpha; u.time.value = time; m.visible = alpha > 0;
+    for (const p of puffs) { p.s.visible = alpha > 0; p.s.position.x = p.x + Math.sin(time * .45 + p.k) * .3; p.s.material.opacity = p.o * alpha; }
+  };
+}
+
+/** 立体の魔法陣（直径1）：太さのある輪・組んだ星の棒・立ち上がる文字の柱。material.opacity で濃さ */
+export function circle3d(scene, color, points = 5, step = 2) {
+  const g = new THREE.Group(), material = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, metalness: .6, roughness: .3, transparent: true, depthWrite: false });
+  const add = o => { o.renderOrder = 2; g.add(o); return o; };
+  for (const [r, w] of [[.47, .011], [.42, .006], [.26, .008]]) add(new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 96), material));
+  const at = (a, r) => V(Math.cos(a) * r, Math.sin(a) * r, 0);
+  const bar = (p, q, w) => { const d = q.clone().sub(p), o = add(new THREE.Mesh(new THREE.CylinderGeometry(w, w, d.length(), 6), material)); o.position.copy(p).add(q).multiplyScalar(.5); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); };
+  for (let k = 0; k < (step === 1 ? 2 : 1); k++) for (let i = 0; i < points; i++) { const turn = k * Math.PI / points - Math.PI / 2; bar(at(i / points * Math.PI * 2 + turn, .42), at((i + step) / points * Math.PI * 2 + turn, .42), .006); }
+  for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, h = .02 + SEEDS[i][0] * .05, o = add(new THREE.Mesh(new THREE.BoxGeometry(.012, .026, h), material)); o.position.copy(at(a, .445)); o.position.z = h / 2; o.rotation.z = a; }
+  for (let i = 0; i < points; i++) { const o = add(new THREE.Mesh(new THREE.OctahedronGeometry(.028), material)); o.position.copy(at(i / points * Math.PI * 2 - Math.PI / 2, .42)); o.position.z = .05; }
+  g.material = material; scene.add(g); return g;
 }
 
 /** 光の粒（足し算で光る）。begin() → put(...) → end() */
@@ -130,6 +159,7 @@ export function stage() {
   scene.add(new THREE.AmbientLight(0xffffff, .4));
   const sun = new THREE.DirectionalLight(0xfff4e0, 1.5); sun.position.set(-2, 3, 5); scene.add(sun);
   const board = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 8.4), new THREE.MeshBasicMaterial({ map: tex(boardCanvas(580, 840)) }));
+  board.position.z = -2; board.scale.setScalar(1.2); // 立体の霧のくぼみより奥に置く
   if (!BOARD) scene.add(board);
   const dot = tex(dotCanvas());
   const points = [];
