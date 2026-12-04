@@ -3,6 +3,7 @@ import { CARD_POOL } from './data/cardpool.js';
 import { createGame, legalActions } from './engine/game.js';
 import { answerCandidates } from './ai/cpu.js';
 import { cardImg, backImg } from './fx.js';
+import MOMO_PARTS from './lab-ported-momo.js';
 
 /* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる）。
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
@@ -98,12 +99,19 @@ function stop() {
   clearTimeout(timer); clearTimeout(guard);
   $('shield').hidden = true;
   const f = frame; frame = null; if (!f) return;
+  if (f.close) { f.close(); return; } // 卓のページの中で描いている部品
   f.removeAttribute('id'); f.style.cssText = stageCss + ';opacity:0;transition:opacity .25s ease'; setTimeout(() => f.remove(), 270); // 急に消さない
 }
 const stageCss = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;background:transparent;color-scheme:normal';
 function overlay(file) {
   stop();
   if (FXMODE === 'none') return; // 演出なし：卓の動きだけ
+  if (PARTS.has(file) && ready3d.has(file)) {
+    const { stage, mod } = ready3d.get(file);
+    frame = stage.play(file, mod, window, () => { timer = setTimeout(stop, 60); });
+    $('shield').hidden = false; guard = setTimeout(stop, 15000);
+    return;
+  }
   frame = document.createElement('iframe'); frame.id = 'stage'; frame.setAttribute('allowtransparency', 'true');
   frame.style.cssText = 'opacity:0;transition:opacity .18s ease';
   const f = frame; f.onload = () => setTimeout(() => { if (frame === f) f.style.opacity = '1'; }, 60); // 読み込み中の一瞬は見せない
@@ -122,7 +130,7 @@ function ready(file) {
   using = USE[file] ? { file, ...USE[file] } : null; seen = 0; active = null; picked = null;
   try { window.__duel.load(board(using || {})); } catch (e) { console.error(e); }
   // 3Dの部品を先に読んでおく（発動の瞬間に待たせない）
-  if (using) for (const href of [`./${file}.js`, './lab-3d.js', './lab-common.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }
+  if (using) for (const href of [...(PARTS.has(file) ? [] : [`./${file}.js`]), './lab-3d.js', './lab-common.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }
   oppStep = 0; acted = false; appeared = false; last = null; since = performance.now(); chosen = null; targeted = null; attacker = null; fresh = [null, null];
   atStart = new Set(window.__duel.state.players.flatMap(P => P.mzone.filter(u => u != null)));
   hand0 = window.__duel.state.players.map(P => new Set(P.hand));
@@ -178,8 +186,23 @@ window.__perf = [];
 }
 /* 発動の前に、同じ3Dを見えない所で一度読んで描く準備をさせる（描く部品の準備が済んで、本番で固まらない） */
 let warming = null;
-function warm(file) {
-  warming?.remove();
+/* 部品の形に作り直したもの（lab-stage.js の約束）。卓のページの描く場1つで描く。ほかは今までどおり別ページを重ねる */
+const PARTS = new Set(['lab-sever', ...MOMO_PARTS]);
+const ready3d = new Map();
+async function warm(file) {
+  if (PARTS.has(file)) {
+    warming = true;
+    try {
+      window.__fx3d = { q: QUALITY };
+      const [stage, mod] = await Promise.all([import('./lab-stage.js'), import(`./${file}.js?v=${STAMP}`)]);
+      await mod.load?.(); // 絵など、先に読みこむ物がある部品
+      await stage.prepare(file, mod, window);
+      ready3d.set(file, { stage, mod });
+    } catch (e) { console.error(e); PARTS.delete(file); } // 準備できない時は、別ページを重ねる方へ
+    warming = null; since = performance.now();
+    return;
+  }
+  warming?.remove?.();
   const w = warming = document.createElement('iframe');
   w.style.cssText = stageCss + ';opacity:0.001;pointer-events:none;z-index:1'; w.setAttribute('aria-hidden', 'true'); w.tabIndex = -1;
   w.src = `./${file}.html?board=1&q=${QUALITY}&v=${STAMP}`; document.body.appendChild(w);

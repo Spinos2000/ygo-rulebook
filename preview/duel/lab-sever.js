@@ -2,8 +2,8 @@
 import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
-import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
+import { THREE, BOARD } from './lab-3d.js';
+import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas } from './lab-common.js';
 
 const CW = .52, CH = CW * 344 / 236, ROW = .58, CUT = [1350, 1750], DRAW = 2850, END = 3700, FADE = 1800, TILT = .09;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -56,14 +56,7 @@ function katana() {
   return { g, mats: [steel, edge, gold, black, cord] };
 }
 
-async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
-  document.body.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
-  scene.environment = environment(renderer);
-  const post = bloomPipeline(renderer);
+export function build({ renderer, scene, camera, host }) {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
   // 背景：プレイマットが透ける墨色。墨の流れと、走る刀の筋
@@ -101,7 +94,6 @@ async function main() {
   scene.add(new THREE.AmbientLight(0xffffff, .3));
   const sun = new THREE.DirectionalLight(0xdfe8ff, 2); sun.position.set(-1.2, 1.4, 2.4); scene.add(sun);
 
-  const host = BOARD && parent !== window && parent.fx3dCard ? parent : null;
   // 札の絵：自分の2枚（手札断殺いがい）と、相手の2枚
   const two = p => { const t = host.fx3dThrown(p); return t.length === 2 ? t : host.fx3dHand(p).filter(c => c !== '7389').slice(0, 2); };
   const codes = host ? [...two(0), ...two(1)] : [];
@@ -140,13 +132,13 @@ async function main() {
     fragmentShader: 'uniform sampler2D map; varying vec3 c; void main(){ gl_FragColor = vec4(c * texture2D(map, gl_PointCoord).a, 1.); }' }));
   points.frustumCulled = false; scene.add(points);
 
-  let W = 0, H = 0, vw = 2.6, vh = 4, dist = 6;
-  const layout = () => {
-    W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
+  let W = innerWidth, H = innerHeight, vw = 2.6, vh = 4, dist = 6;
+  const layout = (w, h, buf) => {
+    W = w; H = h;
     const px = Math.min(W / 2.2, H / 3.9), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); vh = H / px; vw = W / px; dist = vh / 2 / tan;
-    camera.updateProjectionMatrix(); bu.size.value.set(vw, vh); bu.zone.value = Math.min(vw / 5.6, vh / 8);
-    const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
+    bu.size.value.set(vw, vh); bu.zone.value = Math.min(vw / 5.6, vh / 8); pu.px.value = buf.y / 2 / tan;
   };
+  layout(W, H, renderer.getDrawingBufferSize(new THREE.Vector2()));
 
   /** 画面の四角の真ん中を、奥行き z の場所に直す。四角が無い時は fallback */
   const at = (r, z, fallback) => { if (!r) return fallback; const k = (dist - z) / dist; return V(((r.left + r.width / 2) / W - .5) * vw * k, (.5 - (r.top + r.height / 2) / H) * vh * k, z); };
@@ -221,11 +213,7 @@ async function main() {
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     mist.update(performance.now() / 1000, bu.dim.value);
     pops.forEach((pop, i) => pop(t - CUT[i], { x: 0, y: i ? ROW : -ROW }, camera));
-    post.render(scene, camera);
   };
   solidify(renderer, scene);
-  layout();
-  draw(CUT[0] + 60); // 先に一度描いて、途中で引っかからないようにする
-  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, END + FADE);
+  return { layout, draw, end: END + FADE };
 }
-main().catch(fail);

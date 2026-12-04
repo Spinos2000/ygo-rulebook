@@ -1,12 +1,14 @@
 // 3Dの演出ページで共通：金の映りこみの景色と、光のにじみ
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
 export { THREE };
-if (new URLSearchParams(location.search).get('q') === 'sp') { const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio'); try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => 1.1 }); } catch (e) { /* 変えられない端末はそのまま */ } }
+/* 卓のページの中で描く時（lab-stage.js）は、読み込む前に window.__fx3d = { q } を置く。ページの見た目や画素の比は書きかえない */
+const INLINE = window.__fx3d || null, params = new URLSearchParams(location.search);
+if (!INLINE && params.get('q') === 'sp') { const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio'); try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => 1.1 }); } catch (e) { /* 変えられない端末はそのまま */ } }
 
 /* ---- 卓の上に重ねるモード（?board=1）：demo3d.html が本物の卓の上の透ける枠で開く。単体で開いた時は今までどおり ---- */
-export const LIGHT = new URLSearchParams(location.search).get('q') === 'sp';
-export const BOARD = new URLSearchParams(location.search).has('board');
-if (BOARD) {
+export const LIGHT = (INLINE ? INLINE.q : params.get('q')) === 'sp';
+export const BOARD = !!INLINE || params.has('board');
+if (BOARD && !INLINE) {
   const st = document.createElement('style');
   st.textContent = 'html,body{background:transparent!important}.bar{display:none!important}:root{color-scheme:normal}';
   document.head.appendChild(st);
@@ -36,6 +38,7 @@ export function bloomPipeline(renderer) {
   const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(scene, cam); };
   const blurTo = (from, tmp, to) => { blur.uniforms.map.value = from.texture; blur.uniforms.d.value.set(1 / tmp.width, 0); draw(blur, tmp); blur.uniforms.map.value = tmp.texture; blur.uniforms.d.value.set(0, 1 / tmp.height); draw(blur, to); };
   return {
+    target: main,
     size(w, h) { w = Math.max(8, w || 0); h = Math.max(8, h || 0); main.setSize(w, h); a.setSize(w >> 2, h >> 2); b.setSize(w >> 2, h >> 2); c.setSize(w >> 3, h >> 3); d.setSize(w >> 3, h >> 3); },
     render(sc, camera) {
       renderer.setRenderTarget(main); renderer.render(sc, camera);
@@ -44,4 +47,3 @@ export function bloomPipeline(renderer) {
     },
   };
 }
-

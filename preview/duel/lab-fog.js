@@ -2,7 +2,7 @@
 // 画質：?q=pc（パソコン用）は球を多く・細かく。指定なし（スマホ用）は少なめ
 import { THREE } from './lab-3d.js';
 
-export const PC = new URLSearchParams(location.search).get('q') === 'pc';
+export const PC = (window.__fx3d ? window.__fx3d.q : new URLSearchParams(location.search).get('q')) === 'pc';
 
 /** color：霧の色（線形RGB 0〜1）。返り値の update(時刻(秒), 濃さ0〜1) を毎コマ呼ぶ */
 export function fog3d(scene, { color = [.12, .14, .2], width = 2.6, height = 4, depth = .9, size = .42, density = .11 } = {}) {

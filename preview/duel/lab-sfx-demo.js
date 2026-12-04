@@ -33,14 +33,14 @@ if (current || !play) {
   addEventListener('pointerdown', unlock, true); addEventListener('touchend', unlock, true);
   let frame = null;
   setInterval(() => {
-    const f = document.querySelector('iframe#stage');
+    const f = document.querySelector('#stage');
     if (f === frame) return;
     frame = f; shown = null; stop(); // 閉じた・2回タップで飛ばした時は音も止める
-    const name = f && NAMES.find(n => f.src.includes(`lab-${n}.html`));
+    const name = f && NAMES.find(n => (f.dataset.file ? f.dataset.file === `lab-${n}` : f.src.includes(`lab-${n}.html`)));
     if (!name) return;
     const wait = () => { // 映像が動き始める瞬間（描く面ができた次のコマ）に合わせる
       if (frame !== f) return;
-      if (f.contentDocument?.querySelector('canvas')) requestAnimationFrame(() => { if (frame === f) { shown = { name, at: performance.now() }; sound(); } });
+      if (f.dataset.file ? f.style.opacity === '1' : f.contentDocument?.querySelector('canvas')) requestAnimationFrame(() => { if (frame === f) { shown = { name, at: performance.now() }; sound(); } });
       else requestAnimationFrame(wait);
     };
     wait();
