@@ -20,12 +20,14 @@ const card = S.card(host?.fx3dPicked?.(), '#a8456b'); S.scene.add(card); card.re
 const orbM = new THREE.MeshStandardMaterial({ color: 0x0a0612, roughness: .2, metalness: .8, emissive: 0x180a30, transparent: true });
 const orbs = Array.from({ length: 46 }, () => S.add(new THREE.SphereGeometry(1, 12, 10), orbM));
 let T = { p: V(0, 0, 0) };
-S.start(() => { const r = host?.fx3dBoard?.().board; if (r) T = S.rect(r, T); }, (t, fade, clock) => {
+let D = null;
+S.start(() => { const b = host?.fx3dBoard?.(); if (b?.board) T = S.rect(b.board, T); D = S.rect(b?.deck0, null); }, (t, fade, clock) => {
   const open = io(seg(t, 100, 700)), R = .62;
   hu.time.value = clock; hu.alpha.value = open * (1 - seg(t, BREAK, S.end)); hole.position.copy(T.p); hole.scale.set(R * lerp(.15, 1, open), 1, R * lerp(.15, 1, open)); hole.visible = hu.alpha.value > 0;
   const th = seg(t, THROW, THROW + 560), fall = inn(seg(t, THROW + 560, THROW + 1250)), e = out(th);
   card.visible = th > 0 && fall < 1;
-  card.position.set(T.p.x + lerp(.8, .05, e), T.p.y + lerp(-1.3, .06, e) + Math.sin(th * Math.PI) * .25, lerp(.9, .35, e) - fall * 1.9);
+  const sx = D ? D.p.x : T.p.x + .8, sy = D ? D.p.y : T.p.y - 1.3;
+  card.position.set(lerp(sx, T.p.x + .05, e), lerp(sy, T.p.y + .06, e) + Math.sin(th * Math.PI) * .25, lerp(.9, .35, e) - fall * 1.9);
   card.rotation.set(Math.sin(th * 5) * .5 + fall * 1.4, th * 3.5 + fall * 2, lerp(2.6, -.3, e) + fall * 2.2);
   card.scale.set(.34, .5, 1).multiplyScalar(lerp(1.35, 1, e) * (1 - fall * .6)); const dk = 1 - .94 * fall; card.material.color.setRGB(dk, dk, dk); card.material.opacity = 1 - seg(fall, .7, 1);
   const drop = inn(seg(t, CROSS, CROSS + 260)), hit = t >= CROSS + 260 ? 1 - seg(t, CROSS + 260, CROSS + 700) : 0, brk = seg(t, BREAK, BREAK + 900);

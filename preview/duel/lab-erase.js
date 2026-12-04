@@ -75,6 +75,7 @@ async function main() {
   // 手札（卓の上では本番の札）と、引く札
   const host = BOARD && parent !== window && parent.fx3dCard ? parent : null;
   const codes = [0, 1].map(p => { if (!host) return null; const t = host.fx3dThrown(p); return t.length ? t : host.fx3dHand(p).filter(c => c !== '4821'); });
+  const handAt = p => (host?.fx3dHandCards ? host.fx3dHandCards(p) : []);
   const count = p => host ? codes[p].length : (p ? 3 : 4);
   const spots = host ? host.fx3dBoard() : {};
   const backT = tex(host ? host.fx3dBack() : simpleCard('', true));
@@ -123,7 +124,8 @@ async function main() {
 
     thrown.forEach(({ p, i, n, g, start, seed: [a, b, c, d] }) => {
       const side = p ? 1 : -1, hand = at(p ? spots.hand1 : spots.hand0, .3, V(0, side * (vh / 2 - .35), .3));
-      const from = V(hand.x + (i - (n - 1) / 2) * Math.min(.26, 1.3 / n), hand.y, hand.z);
+      const real = handAt(p).filter(x => codes?.[p]?.includes(x.code))[i];
+      const from = real ? at(real.rect, .3, hand) : V(hand.x + (i - (n - 1) / 2) * Math.min(.26, 1.3 / n), hand.y, hand.z);
       const ea = side * Math.PI / 2 + (a - .5) * 1.8, er = rad * (.45 + b * .25);
       const go = seg(t, start - 420, start), fall = seg(t, start, start + 1450);
       g.visible = fall < 1;
@@ -156,6 +158,6 @@ async function main() {
   };
   layout();
   draw(2000); // 先に一度描いて、途中で引っかからないようにする
-  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); });
+  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, SHUT + 1800);
 }
 main().catch(fail);

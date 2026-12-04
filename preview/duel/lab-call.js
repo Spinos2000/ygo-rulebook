@@ -24,7 +24,8 @@ const ring = S.add(new THREE.TorusGeometry(.5, .01, 8, 70), flame.clone());
 const target = host?.fx3dNewMonster?.(0);
 const card = S.card(target?.code); S.scene.add(card);
 let T = { p: V(0, -.35, 0), w: .46, h: .67 };
-S.start(() => { T = S.rect(target?.rect, T); }, (t, fade, clock) => {
+let G = null;
+S.start(() => { T = S.rect(target?.rect, T); G = S.rect(host?.fx3dBoard?.().gy0, null); }, (t, fade, clock) => {
   const born = out(seg(t, 100, 800));
   stone.opacity = fade; bone.opacity = fade;
   tombs.forEach(({ g, x, y, r }, i) => { const p = out(seg(t, 200 + i * 130, 900 + i * 130)); g.visible = p > 0; g.position.set(T.p.x + x, T.p.y + y - (1 - p) * .3, -.12); g.scale.set(1, Math.max(.01, p), 1); g.rotation.set(-.15, 0, r + Math.sin(t / 25) * .02 * (1 - p)); });
@@ -36,9 +37,10 @@ S.start(() => { T = S.rect(target?.rect, T); }, (t, fade, clock) => {
   });
   const rise = out(seg(t, RISE, RISE + 900));
   card.visible = rise > 0;
-  card.position.set(T.p.x, T.p.y + Math.sin(rise * Math.PI) * .22, -.7 + rise * .85 - seg(t, S.end - 400, S.end) * .15);
+  const gx = G ? G.p.x : T.p.x, gy = G ? G.p.y : T.p.y;
+  card.position.set(lerp(gx, T.p.x, rise), lerp(gy, T.p.y, rise) + Math.sin(rise * Math.PI) * .3, rise * .15);
   card.rotation.set((1 - rise) * -1.5, (1 - rise) * Math.PI * 2, (1 - rise) * .5);
-  card.scale.set(T.w, T.h, 1).multiplyScalar(lerp(.4, 1.15, rise) - .15 * io(seg(t, RISE + 900, S.end)));
+  card.scale.set(T.w, T.h, 1).multiplyScalar(lerp(.85, 1.15, rise) - .15 * io(seg(t, RISE + 900, S.end)));
   card.material.color.setRGB(lerp(.25, 1, rise), lerp(1.2, 1, rise), lerp(.4, 1, rise)); card.material.opacity = Math.min(1, rise * 2) * fade;
   souls.forEach((m, i) => { const a = clock * 2.6 + i * 2.09, r = .55 - .25 * rise; m.position.set(T.p.x + Math.cos(a) * r, T.p.y + Math.sin(a * 1.3) * .22 + rise * .1, .25 + Math.sin(a) * .35); m.scale.setScalar(Math.max(.001, born * fade * (1 + Math.sin(clock * 13 + i) * .15))); for (let k = 1; k < 18; k++) { const b = a - k * .1; S.put(T.p.x + Math.cos(b) * r, T.p.y + Math.sin(b * 1.3) * .22 + rise * .1 + k * .006, .25 + Math.sin(b) * .35, .075 * (1 - k / 18), [.4, 2, .8], born * fade * (1 - k / 18)); } });
   ring.position.set(T.p.x, T.p.y - .1, .05); ring.rotation.set(1.15, 0, clock); ring.scale.setScalar(.4 + out(seg(t, RISE - 200, RISE + 700)) * .9); ring.material.opacity = seg(t, RISE - 200, RISE) * (1 - seg(t, RISE + 500, RISE + 1100));

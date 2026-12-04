@@ -100,7 +100,8 @@ async function main() {
 
   const host = BOARD && parent !== window && parent.fx3dCard ? parent : null;
   // 札の絵：自分の2枚（手札断殺いがい）と、相手の2枚
-  const codes = host ? [...host.fx3dHand(0).filter(c => c !== '7389').slice(0, 2), ...host.fx3dHand(1).slice(0, 2)] : [];
+  const two = p => { const t = host.fx3dThrown(p); return t.length === 2 ? t : host.fx3dHand(p).filter(c => c !== '7389').slice(0, 2); };
+  const codes = host ? [...two(0), ...two(1)] : [];
   const faceOf = i => host ? host.fx3dCard(codes[i]) : faceCanvas(hues[i]);
   const spots = host ? host.fx3dBoard() : {};
   const back = tex(host ? host.fx3dBack() : backCanvas()), basic = (map, o = {}) => new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, ...o });
@@ -146,6 +147,7 @@ async function main() {
 
   /** 画面の四角の真ん中を、奥行き z の場所に直す。四角が無い時は fallback */
   const at = (r, z, fallback) => { if (!r) return fallback; const k = (dist - z) / dist; return V(((r.left + r.width / 2) / W - .5) * vw * k, (.5 - (r.top + r.height / 2) / H) * vh * k, z); };
+  const from0 = host?.fx3dHandCards ? [0, 1].flatMap(p => { const list = host.fx3dHandCards(p); return codes.slice(p * 2, p * 2 + 2).map(c => list.find(x => x.code === c)?.rect || null); }) : [];
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     const hit = CUT.reduce((m, at) => Math.max(m, t >= at ? 1 - seg(t, at, at + 220) : 0), 0);
@@ -160,7 +162,8 @@ async function main() {
         const d = top ? 1 : -1;
         g.visible = t >= start && fall < 1;
         // 手札の位置から回りながら前へ → 切られると太刀筋に沿ってずれ、墓地（右）へ落ちる
-        const bx = lerp(x * 2.2, x, e), by = lerp(side * (vh / 2 + .5), y, e) + Math.sin(clock * 1.7 + i) * .012 * (1 - after);
+        const h0 = at(from0[i], 1.1, V(x * 2.2, side * (vh / 2 + .5), 1.1));
+        const bx = lerp(h0.x, x, e), by = lerp(h0.y, y, e) + Math.sin(clock * 1.7 + i) * .012 * (1 - after);
         const sx = d * .055 * out(after), sy = d * .1 * out(after) + (d < 0 ? -.12 * after * after : 0);
         const gy = at(side < 0 ? spots.gy0 : spots.gy1, .1, V(vw / 2 + .3, side * .35, .1));
         g.position.set(lerp(bx + sx, gy.x, fall), lerp(by + sy, gy.y, fall), lerp(lerp(1.1, .1, e) + d * .12 * out(after), gy.z, fall));
@@ -215,6 +218,6 @@ async function main() {
   };
   layout();
   draw(CUT[0] + 60); // 先に一度描いて、途中で引っかからないようにする
-  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); });
+  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, END + FADE);
 }
 main().catch(fail);

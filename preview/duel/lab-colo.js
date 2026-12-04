@@ -75,7 +75,7 @@ export function stage({ base, alt, strength = .6 }) {
         post.render(scene, camera);
       };
       layout(); frame(warm);
-      run(t => { if (innerWidth !== S.W || innerHeight !== S.H) layout(); frame(t); });
+      run(t => { if (innerWidth !== S.W || innerHeight !== S.H) layout(); frame(t); }, S.end + S.fade);
     },
   };
   return S;

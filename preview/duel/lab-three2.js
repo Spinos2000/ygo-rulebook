@@ -193,7 +193,7 @@ async function main() {
   const { chest, lid, latch, metals } = buildChest(); scene.add(chest);
   const base = metals.map(m => m.color.clone());
 
-  const card = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36 * 344 / 236), new THREE.MeshBasicMaterial({ map: tex(BOARD && parent !== window && parent.fx3dCard ? parent.fx3dCard('4041') : cardCanvas()), transparent: true, side: THREE.DoubleSide }));
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36 * 344 / 236), new THREE.MeshBasicMaterial({ map: tex(BOARD && parent !== window && parent.fx3dCard ? parent.fx3dCard(parent.fx3dPicked() || '4041') : cardCanvas()), transparent: true, side: THREE.DoubleSide }));
   card.renderOrder = 3; scene.add(card);
 
   const dot = tex(dotCanvas());
@@ -247,12 +247,17 @@ async function main() {
     key.intensity = 2.4 * (.25 + .75 * light); rim.intensity = S.hole * F * 1.4; lamp.intensity = (S.glow * 2.2 + S.flash * 4) * F;
     shadow.visible = chest.visible && open === 0;
 
-    card.visible = S.cardOn;
+    // 札は山札の場所から飛んできて、櫃の上で止まり、中へ沈む
+    const fly = io(seg(t, 1000, 1750));
+    card.visible = t >= 1000 && t < 2560;
     const tilt = -.5;
-    card.position.set(0, lerp(D1 * .95, -.02, S.sink), lerp(.75, -.1, S.sink));
-    card.scale.setScalar(lerp(1.25, .3, S.sink) * lerp(1.15, 1, S.cardIn));
+    const deck = BOARD && parent !== window && parent.fx3dBoard ? parent.fx3dBoard().deck0 : null;
+    const px = Math.min(260, W * .44, H * .36), k0 = (camera.position.z - .75) / camera.position.z;
+    const dx = deck ? (deck.left + deck.width / 2 - W / 2) / px * k0 : 1, dy = deck ? (H / 2 - deck.top - deck.height / 2) / px * k0 : -1;
+    card.position.set(lerp(dx, 0, fly), lerp(lerp(dy, D1 * .95, fly) + Math.sin(fly * Math.PI) * .25, -.02, S.sink), lerp(.75, -.1, S.sink));
+    card.scale.setScalar(lerp(1.25, .3, S.sink) * lerp(.55, 1, fly));
     card.rotation.set(tilt * S.sink - S.sink * .4, Math.sin(t / 260) * .35 * (1 - S.sink), -S.sink * .35);
-    card.material.opacity = S.cardIn * (1 - seg(S.sink, .85, 1));
+    card.material.opacity = 1 - seg(S.sink, .85, 1);
 
     aura.position.set(0, 0, -.45); aura.scale.setScalar(3.4); aura.material.opacity = S.glow * .55 * F * (1 - S.hole);
 

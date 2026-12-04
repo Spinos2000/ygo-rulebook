@@ -7,6 +7,7 @@ import { cardImg, backImg } from './fx.js';
 /* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる）。
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
+const STAMP = Date.now();
 const USE = {
   'lab-bm': { card: '4041', on: 'appear', act: 'normalSummon', hand0: ['4041', '8993', '6161'], mons0: ['7094', '5649'] },
   'lab-skilled': { card: '5649', on: 'resolve', mons0: ['5649', '7094'], counters: { magic: 3 }, hand0: ['4041', '8993', '6161'] },
@@ -90,11 +91,18 @@ window.fx3dBack = () => backImg();
 window.fx3dHand = p => { const S = window.__duel.state; return S.players[p].hand.map(u => S.cards[u].code); };
 
 let active = null, shown = 0, frame = null, timer = 0, guard = 0, using = null, current = 0, seen = 0, oppStep = 0, acted = false, appeared = false, last = null, since = 0;
-function stop() { clearTimeout(timer); clearTimeout(guard); frame?.remove(); frame = null; }
+function stop() {
+  clearTimeout(timer); clearTimeout(guard);
+  const f = frame; frame = null; if (!f) return;
+  f.removeAttribute('id'); f.style.cssText = stageCss + ';opacity:0;transition:opacity .25s ease'; setTimeout(() => f.remove(), 270); // 急に消さない
+}
+const stageCss = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;background:transparent;color-scheme:normal';
 function overlay(file) {
   stop();
   frame = document.createElement('iframe'); frame.id = 'stage'; frame.setAttribute('allowtransparency', 'true');
-  frame.src = `./${file}.html?board=1&v=${Date.now()}`;
+  frame.style.cssText = 'opacity:0;transition:opacity .18s ease';
+  const f = frame; f.onload = () => setTimeout(() => { if (frame === f) f.style.opacity = '1'; }, 60); // 読み込み中の一瞬は見せない
+  frame.src = `./${file}.html?board=1&v=${STAMP}`;
   document.body.appendChild(frame);
   guard = setTimeout(stop, 15000); // 終わりの知らせが来ないページでも閉じる
 }
@@ -107,6 +115,8 @@ function ready(file) {
   host.shadowRoot.getElementById('fxMode').value = 'full';
   using = USE[file] ? { file, ...USE[file] } : null; seen = 0; active = null; picked = null;
   try { window.__duel.load(board(using || {})); } catch (e) { console.error(e); }
+  // 3Dの部品を先に読んでおく（発動の瞬間に待たせない）
+  if (using) for (const href of [`./${file}.js`, './lab-3d.js', './lab-common.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }
   oppStep = 0; acted = false; appeared = false; last = null; since = performance.now(); chosen = null; targeted = null; attacker = null; fresh = [null, null];
   atStart = new Set(window.__duel.state.players.flatMap(P => P.mzone.filter(u => u != null)));
   list.hidden = true; $('bar').hidden = false;
@@ -161,7 +171,17 @@ setInterval(() => {
 }, 200);
 /** 切られた札（墓地へ行った手札）と、選んだ札 */
 let picked = null, attacker = null, targeted = null, chosen = null, fresh = [null, null], atStart = new Set();
-const rectOfUid = u => { const q = host.shadowRoot.querySelector(`#board [data-uid="${u}"]`)?.getBoundingClientRect(); return q?.width ? { left: q.left, top: q.top, width: q.width, height: q.height } : null; };
+/** 場の札の場所は、札が動いている途中の位置ではなく、マスから出す（3Dの札がずれない） */
+const rectOfUid = u => {
+  // 場のマスは状態から決める（画面の描き直し前でも、行き先のマスが分かる）
+  const c = window.__duel.state.cards[u], key = c && c.index != null && ({ mzone: 'mz', szone: 'sz' })[c.zone];
+  const ze = key ? host.shadowRoot.querySelector(`#board [data-zone="${c.controller}:${key}:${c.index}"]`) : null;
+  const e = host.shadowRoot.querySelector(`#board [data-uid="${u}"]`);
+  const z = (ze || e?.closest('.zone'))?.getBoundingClientRect(), q = e?.getBoundingClientRect();
+  if (!z?.width) return q?.width ? { left: q.left, top: q.top, width: q.width, height: q.height } : null;
+  const w = Math.min(z.width * .92, z.height * .94 * 59 / 86), h = w * 86 / 59;
+  return { left: z.left + (z.width - w) / 2, top: z.top + (z.height - h) / 2, width: w, height: h };
+};
 window.fx3dChosen = () => chosen;
 window.fx3dNewMonster = p => { const S = window.__duel.state; for (const u of S.players[p].mzone) if (u != null && !atStart.has(u)) { const r2 = rectOfUid(u); if (r2) return { code: S.cards[u].code, rect: r2 }; } return fresh[p]; };
 window.fx3dTarget = () => targeted;
@@ -175,8 +195,18 @@ window.fx3dWait = onStart => new Promise(done => {
   }, 60);
 });
 window.fx3dAttacker = () => attacker;
+/* 手札の1枚ずつの場所：札が減る直前の並びを覚えておく（3Dの札が実際の場所から出る） */
+let hands = [[], []];
+window.fx3dHandCards = p => hands[p];
+setInterval(() => {
+  const S = window.__duel.state; if (!S || frame) return;
+  for (const p of [0, 1]) {
+    const list = [...host.shadowRoot.querySelectorAll(`#hand${p} [data-uid]`)].map(e => { const q = e.getBoundingClientRect(), u = Number(e.dataset.uid); return q.width && S.cards[u] ? { code: S.cards[u].code, rect: { left: q.left, top: q.top, width: q.width, height: q.height } } : null; }).filter(Boolean);
+    if (list.length >= S.players[p].hand.length && list.length) hands[p] = list;
+  }
+}, 100);
 window.fx3dThrown = p => { const S = window.__duel.state; return active ? S.players[p].gy.map(u => S.cards[u].code).filter(c => c !== active.card) : []; };
 window.fx3dPicked = () => { const S = window.__duel.state; return picked != null && S.cards[picked] ? S.cards[picked].code : null; };
-addEventListener('message', e => { if (e.origin === location.origin && e.data?.fx3d === 'done') timer = setTimeout(stop, 600); });
+addEventListener('message', e => { if (e.origin === location.origin && e.data?.fx3d === 'done') timer = setTimeout(stop, 60); });
 $('shut').onclick = () => { list.hidden = true; $('bar').hidden = false; };
 const q = new URLSearchParams(location.search).get('play'); if (q) ready(q);

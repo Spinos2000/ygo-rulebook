@@ -167,6 +167,6 @@ async function main() {
   };
   layout();
   draw(2500); // 先に一度描いて、途中で引っかからないようにする
-  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); });
+  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, END + FADE);
 }
 main().catch(fail);
