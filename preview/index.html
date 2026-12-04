@@ -21,8 +21,8 @@
 /* 身内だけの鍵（MEME）：GATE_READY を true にすると、試作版は入口画面だけになる。
    true にするのは、Firebaseで firestore.rules を「公開」した後（先にすると誰も入れない）。それまでは ?gate=1 で試せる。
    身内のメール一覧はこのページには置かない（firestore.rules の isMember の1か所だけ）。本番はまだ鍵をかけない。 */
-(function(){var GATE_READY=false;
-  window.YGO_GATE=location.pathname.indexOf('/preview/')>=0&&(GATE_READY||/[?&]gate=1(&|$)/.test(location.search));
+(function(){var GATE_READY=true,LOCAL=/^(localhost|127.0.0.1)$/.test(location.hostname);/* 手元の確認用サーバーでは、?gate=1 の時だけ */
+  window.YGO_GATE=location.pathname.indexOf('/preview/')>=0&&((GATE_READY&&!LOCAL)||/[?&]gate=1(&|$)/.test(location.search));
   if(window.YGO_GATE)document.documentElement.classList.add('gated');})();
 </script>
 <style>
