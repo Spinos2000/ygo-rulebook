@@ -27,6 +27,7 @@ body { margin:0; background:var(--d-bg); color:var(--d-ink); font-family:"M PLUS
 import { mountDuel } from './embed.js';
 import { CARD_POOL } from './data/cardpool.js';
 import { createGame } from './engine/game.js';
+import { cardImg, backImg } from './fx.js';
 
 /* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる） */
 const FX = [
@@ -59,8 +60,13 @@ try { window.__duel.load(board()); } catch (e) { console.error(e); }
 /** 演出のページが、卓の位置を知るための窓口（parent.fx3dBoard()） */
 window.fx3dBoard = () => {
   const root = host.shadowRoot, rect = q => { const e = root.querySelector(q); return e ? e.getBoundingClientRect() : null; };
-  return { board: rect('#board'), hand0: rect('#hand0'), hand1: rect('#hand1') };
+  const pile = k => rect(`[data-pile="${k}"]`);
+  return { board: rect('#board'), hand0: rect('#hand0'), hand1: rect('#hand1'), deck0: pile('0:deck'), deck1: pile('1:deck'), gy0: pile('0:gy'), gy1: pile('1:gy') };
 };
+/** 演出のページが使う、本番と同じ札の絵（卓の演出と同じ描き方）。codes を省くと、見本の盤面の手札 */
+window.fx3dCard = code => cardImg(CARD_POOL[code]);
+window.fx3dBack = () => backImg();
+window.fx3dHand = p => { const S = window.__duel.state; return S.players[p].hand.map(u => S.cards[u].code); };
 
 let frame = null, timer = 0;
 const show = on => { list.hidden = !on; open.hidden = on || !!frame; };

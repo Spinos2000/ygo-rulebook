@@ -98,12 +98,17 @@ async function main() {
   scene.add(new THREE.AmbientLight(0xffffff, .3));
   const sun = new THREE.DirectionalLight(0xdfe8ff, 2); sun.position.set(-1.2, 1.4, 2.4); scene.add(sun);
 
-  const back = tex(backCanvas()), basic = (map, o = {}) => new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, ...o });
+  const host = BOARD && parent !== window && parent.fx3dCard ? parent : null;
+  // 札の絵：自分の2枚（手札断殺いがい）と、相手の2枚
+  const codes = host ? [...host.fx3dHand(0).filter(c => c !== '7389').slice(0, 2), ...host.fx3dHand(1).slice(0, 2)] : [];
+  const faceOf = i => host ? host.fx3dCard(codes[i]) : faceCanvas(hues[i]);
+  const spots = host ? host.fx3dBoard() : {};
+  const back = tex(host ? host.fx3dBack() : backCanvas()), basic = (map, o = {}) => new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, ...o });
   const glowMat = color => new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const hues = [20, 210, 280, 120];
   // 手札4枚（0,1＝自分　2,3＝相手）。はじめから上下2つに分けて重ねておく
   const cards = [0, 1, 2, 3].map(i => {
-    const side = i < 2 ? -1 : 1, x = (i % 2 ? 1 : -1) * .31, map = tex(faceCanvas(hues[i]));
+    const side = i < 2 ? -1 : 1, x = (i % 2 ? 1 : -1) * .31, map = tex(faceOf(i));
     const cutY = TILT * x; // 太刀筋は列をまたぐ1本の斜めの線
     const parts = [true, false].map(top => {
       const g = new THREE.Group();
@@ -139,6 +144,8 @@ async function main() {
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
   };
 
+  /** 画面の四角の真ん中を、奥行き z の場所に直す。四角が無い時は fallback */
+  const at = (r, z, fallback) => { if (!r) return fallback; const k = (dist - z) / dist; return V(((r.left + r.width / 2) / W - .5) * vw * k, (.5 - (r.top + r.height / 2) / H) * vh * k, z); };
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     const hit = CUT.reduce((m, at) => Math.max(m, t >= at ? 1 - seg(t, at, at + 220) : 0), 0);
@@ -155,9 +162,10 @@ async function main() {
         // 手札の位置から回りながら前へ → 切られると太刀筋に沿ってずれ、墓地（右）へ落ちる
         const bx = lerp(x * 2.2, x, e), by = lerp(side * (vh / 2 + .5), y, e) + Math.sin(clock * 1.7 + i) * .012 * (1 - after);
         const sx = d * .055 * out(after), sy = d * .1 * out(after) + (d < 0 ? -.12 * after * after : 0);
-        g.position.set(lerp(bx + sx, vw / 2 + .3, fall), lerp(by + sy, side * .35, fall), lerp(1.1, .1, e) + d * .12 * out(after) - fall * .6);
+        const gy = at(side < 0 ? spots.gy0 : spots.gy1, .1, V(vw / 2 + .3, side * .35, .1));
+        g.position.set(lerp(bx + sx, gy.x, fall), lerp(by + sy, gy.y, fall), lerp(lerp(1.1, .1, e) + d * .12 * out(after), gy.z, fall));
         g.rotation.set((1 - e) * -side * 1.6 + d * .5 * out(after) + fall * d * 2.4, (1 - e) * (i % 2 ? 1.8 : -1.8) + fall * 2, (i % 2 ? -.05 : .05) + d * .12 * out(after) + fall * d * 1.8);
-        g.scale.setScalar(1 - fall * .6);
+        g.scale.setScalar(1 - fall * .7);
         face.material.opacity = 1 - seg(fall, .7, 1);
         face.material.color.setScalar(t >= cut ? lerp(1, .6, seg(t, cut + 100, cut + 600)) : 1);
         rim.material.opacity = t >= cut ? (1 - seg(t, cut + 150, cut + 800)) : 0;
@@ -184,7 +192,8 @@ async function main() {
     draws.forEach((m, i) => {
       const mine = i < 2, f = seg(t, DRAW + i * 140, DRAW + i * 140 + 520), e = io(f);
       m.visible = f > 0 && f < 1;
-      const from = V(mine ? vw / 2 - .35 : -vw / 2 + .35, mine ? -.9 : .9, .1), to = V((i % 2 ? .25 : -.25), mine ? -vh / 2 + .15 : vh / 2 - .15, .4);
+      const from = at(mine ? spots.deck0 : spots.deck1, .1, V(mine ? vw / 2 - .35 : -vw / 2 + .35, mine ? -.9 : .9, .1));
+      const to = at(mine ? spots.hand0 : spots.hand1, .4, V(0, mine ? -vh / 2 + .15 : vh / 2 - .15, .4)); to.x += (i % 2 ? .22 : -.22);
       m.position.lerpVectors(from, to, e); m.position.z += Math.sin(e * Math.PI) * .5; m.position.x += Math.sin(e * Math.PI) * (mine ? -.25 : .25);
       m.rotation.set(0, e * Math.PI * 2, (i % 2 ? -1 : 1) * Math.sin(e * Math.PI) * .4); m.material.opacity = 1 - seg(f, .8, 1);
     });
