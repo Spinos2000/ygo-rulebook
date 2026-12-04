@@ -1,10 +1,7 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex } from './fx.js?v=20261204-0907-fa4fdebcf9';
+import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-0916-439635e21d';
 const TAU = Math.PI * 2;
-/** なだらかな終わり方（先輩 12-04 の見本）：この長さをかけて、ゆっくり始まりゆっくり終わる形で消える */
-const SOFT_OUT = 1800;
-const soft = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
 /** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
 const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
 /** カード名の帯を、消え始める前にそのまま見せる長さ（ミリ秒。MASTER：読み終われるだけ長く） */
@@ -193,6 +190,8 @@ export async function dimOpen(root, info) {
     // 大きな切り札はこの後の召喚の演出で場に出るので、ここでは置かずに光へ溶かす（2度置いて見えないように）
     if (info.noLand) { await k.run(me.card, [{ transform: 'scale(1.35)', filter: 'brightness(2.2)', opacity: 1 }, { transform: 'scale(1.7)', filter: 'brightness(6)', opacity: 0 }], 420); return false; }
     await k.run(me.card, [{ transform: 'scale(1.35)', filter: 'brightness(2.2)' }, { transform: `translate(${tx - cx}px,${ty - cy}px) scale(${r.width / (parseFloat(me.card.style.width) || r.width)})`, filter: 'brightness(1.2)' }], 560, { easing: 'cubic-bezier(.5,0,.3,1)' });
+    // 呼び出したカードは本物にまかせ、魔法陣や光の残りはなだらかに消す
+    if (coffin === me) { coffin = null; me.card.style.visibility = 'hidden'; softOut(k.layer, info.speed).then(() => k.layer.remove(), () => k.layer.remove()); }
     return true;
   } finally { if (coffin === me) dimClear(); }
 }
@@ -306,7 +305,7 @@ export function startSwirl(root) {
   };
   requestAnimationFrame(step);
 }
-export function stopSwirl() { if (swirl) { swirl.cv.remove(); swirl = null; } }
+export function stopSwirl() { if (swirl) { const cv = swirl.cv; softOut(cv).then(() => cv.remove(), () => cv.remove()); swirl = null; } }
 /** 左の色→右の色の、画面に固定した横の色の移り変わり */
 function sideGrad(x, w, left, mid, right) { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, left); g.addColorStop(.3, left); g.addColorStop(.5, mid); g.addColorStop(.7, right); g.addColorStop(1, right); return g; }
 function drawSwirl(x, w, h, t, seed) {
@@ -632,6 +631,7 @@ export async function playPickLanding(root, info) {
       await nap(150);
       await run(hole, [{ opacity: 1, transform: 'scale(1) rotate(90deg)' }, { opacity: 0, transform: 'scale(.55) rotate(170deg)' }], SOFT_OUT, { easing: 'cubic-bezier(.45,0,.55,1)' });
     }
+    if (info.key !== 'dimbolt') await softOut(layer, sp); // 終わりはなだらかに（dimbolt は中で消している）
   } finally { layer.remove(); }
 }
 
@@ -644,12 +644,13 @@ export function playSignature(root, info) {
     cv.style.display = 'block';
     const step = now => {
       if (S.done) return;
-      tick(S, now); if (!S.full) maskToBoard(); veilOutside(S.dark > .01 ? `rgba(0,0,0,${S.dark * .65 * (S.softOut ? soft((S.end - S.t) / SOFT_OUT) : 1)})` : null); drawMat(S);
-      // カード名の帯が読み終われるまでは終わらない。最後の0.5秒で画面全体をだんだん消す
-      const end = S.title ? Math.max(S.end, S.title.t + 160 + TITLE_HOLD + TITLE_OUT + 1000) : S.end, left = end - S.t;
-      const outMs = S.softOut ? SOFT_OUT : 1000;
-      cv.style.opacity = left < outMs ? String(S.softOut ? soft(left / outMs) : Math.max(0, left / outMs)) : '';
-      if (fog) { fog.draw(S.t, Math.max(0, Math.min(1, S.t / 600, left / 800))); if (S.t > end) fog.remove(); }
+      tick(S, now); if (!S.full) maskToBoard(); veilOutside(S.dark > .01 ? `rgba(0,0,0,${S.dark * .65 * soft(((S.fadeEnd ?? S.end) - S.t) / SOFT_OUT)})` : null); drawMat(S);
+      // カード名の帯が読み終われるまでは終わらない。最後は画面全体を SOFT_OUT かけてなだらかに消す（中身は削らないよう、その分あとに延ばす）
+      const body = S.softOut ? S.end : S.end + SOFT_OUT - 1000;
+      const end = S.title ? Math.max(body, S.title.t + 160 + TITLE_HOLD + TITLE_OUT + SOFT_OUT) : body, left = end - S.t;
+      S.fadeEnd = end;
+      cv.style.opacity = left < SOFT_OUT ? String(soft(left / SOFT_OUT)) : '';
+      if (fog) { fog.draw(S.t, Math.max(0, Math.min(1, S.t / 600, soft(left / SOFT_OUT)))); if (S.t > end) fog.remove(); }
       if (S.t > end) { cv.style.opacity = ''; S.done = true; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; if (S.mat) S.mat.ctx.clearRect(0, 0, S.mat.w, S.mat.h); resolve(); return; }
       requestAnimationFrame(step);
     };
@@ -760,7 +761,7 @@ const FX = {
     S.full = true;
     const BOOM = 1700, SPD = .55 * U, far = Math.max(B.right - B.left, B.bottom - B.top) * 1.3;
     const END = BOOM + far / SPD + 2200;
-    const power = t => Math.min(1, t / 900) * Math.min(1, Math.max(0, (END - t) / 900));
+    const power = t => Math.min(1, t / 900);
     S.floor = [(c, t) => {
       const k = power(t); if (!k) return;
       c.save();
@@ -807,7 +808,7 @@ const FX = {
   /* 融合（先輩 12-04）：「融合」のカードの絵の色の渦（水色と濃い青の帯・橙の炎の筋）が中心へ巻きこむ */
   fusion(S) {
     const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 3200;
-    const power = t => Math.min(1, t / 800) * Math.min(1, Math.max(0, (END - t) / 900));
+    const power = t => Math.min(1, t / 800);
     S.floor = [(c, t) => {
       const k = power(t); if (!k) return;
       c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
@@ -825,7 +826,7 @@ const FX = {
     S.full = true;
     const card = newCard(S, q.img, q.x, q.y, { w: q.w / U, rot: q.rot });
     const px = B.cx, HIT = 600, WRAP0 = 900, WRAP1 = 1700, KEY0 = 1850, ACT = KEY0 + 6 * 170 + 150, END = ACT + 2100;
-    const power = t => Math.min(1, t / 600) * Math.min(1, Math.max(0, (END - t) / 700));
+    const power = t => Math.min(1, t / 600);
     const KEYS = ['←', '↑', '→', '↓', 'A', 'B'];
     const padY = t => { if (t < HIT) { const p = Math.max(0, (t - 100) / (HIT - 100)); return B.top - 90 * U + (mineY - B.top + 90 * U) * p * p; } const u = t - HIT; return mineY - Math.abs(Math.sin(u / 110)) * 22 * U * Math.max(0, 1 - u / 450); };
     at(S, HIT, () => { S.shake = 8 * U; burst(S, px, mineY + 20 * U, 16, ['#cfc8b8', '#8a8478'], 3, 24, 2); });
@@ -889,7 +890,7 @@ const FX = {
   /* 死皇帝の陵墓：地面から石の柱と墓の門がせり上がり、かがり火が灯る。砂と小石が落ちる */
   tomb(S) {
     const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 3600;
-    const power = t => Math.min(1, t / 800) * Math.min(1, Math.max(0, (END - t) / 900));
+    const power = t => Math.min(1, t / 800);
     const base = B.cy + h * .2;
     const pillars = [[.1, 1], [.27, .78], [.73, .78], [.9, 1]];
     S.floor = [(c, t) => {
@@ -1318,7 +1319,7 @@ const FX = {
     const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 2300;
     const fog = Array.from({ length: 26 }, () => [Math.random(), Math.random(), Math.random()]);
     S.floor = [(c, t) => {
-      const out = Math.min(1, Math.max(0, (END - t) / 600)), dim = Math.min(1, Math.max(0, (t - 100) / 900)) * out; if (!dim) return;
+      const out = 1, dim = Math.min(1, Math.max(0, (t - 100) / 900)) * out; if (!dim) return;
       c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
       // 半透明の夜：デッキもプレイマットも透けて見える
       c.globalAlpha = dim * .52; c.fillStyle = '#03040a'; c.fillRect(B.left, B.top, w, h);
@@ -1577,7 +1578,7 @@ function sizeMat(S) {
   m.seed = Array.from({ length: 140 }, () => [Math.random(), Math.random(), Math.random()]);
 }
 /** 柄の濃さ：始まりで現れ、終わりで消える */
-function matAlpha(S) { const t = S.t; return Math.min(1, Math.max(0, (t - 150) / 450)) * (S.softOut ? soft((S.end - t) / SOFT_OUT) : t > S.end - 650 ? Math.max(0, (S.end - t) / 650) : 1); }
+function matAlpha(S) { const t = S.t; return Math.min(1, Math.max(0, (t - 150) / 450)) * soft(((S.fadeEnd ?? S.end) - t) / SOFT_OUT); }
 function drawMat(S) {
   const m = S.mat; if (!m) return;
   const x = m.ctx, al = matAlpha(S);

@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261204-0907-fa4fdebcf9';
+import { partnerLine } from './lines.js?v=20261204-0916-439635e21d';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -251,16 +251,20 @@ function fit() {
  * info = { a: {rect, d, atk, def}, t: {rect, d?, atk?, def?} （d が無ければダイレクトアタック）,
  *          destroyed: { a: bool, t: bool }, dmg: number, speed: 1 | 2 }
  */
+/** なだらかな終わり方（先輩 12-04 OK）：どの演出も、この長さをかけて、ゆっくり始まりゆっくり終わる形で消える */
+export const SOFT_OUT = 1800;
+export const soft = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
 export function playBattle(root, info) {
   ensureCanvas(root); fit(); setClip(root);
   const god = godKind(info.a.d);
   return new Promise(resolve => {
     const S = setup(info, god);
+    S.end += SOFT_OUT - 800; // 終わりのフェードを長くした分、中身は削らない
     cv.style.display = 'block';
     const step = now => {
       if (S.done) return;
       frame(S, now); maskToBoard(); veilOutside(veilOf(S));
-      const left = S.end - S.t; cv.style.opacity = left < 800 ? String(Math.max(0, left / 800)) : '';
+      const left = S.end - S.t; cv.style.opacity = left < SOFT_OUT ? String(soft(left / SOFT_OUT)) : '';
       if (S.t > S.end) { S.done = true; ctx.clearRect(0, 0, W, H); cv.style.display = 'none'; cv.style.opacity = ''; resolve(); return; }
       requestAnimationFrame(step);
     };
@@ -621,7 +625,7 @@ function sumMatStart(S, root, cvEl) {
   S.board = root.querySelector('#board'); if (S.board) S.board.classList.add('skin-on');
 }
 function sumMatEnd(S) { if (!S.mat) return; S.mat.ctx.clearRect(0, 0, S.mat.w, S.mat.h); if (S.board) S.board.classList.remove('skin-on'); }
-function sumMatAlpha(S) { const t = S.t; return Math.min(1, Math.max(0, (t - 100) / 450)) * (t > S.end - 650 ? Math.max(0, (S.end - t) / 650) : 1); }
+function sumMatAlpha(S) { const t = S.t; return Math.min(1, Math.max(0, (t - 100) / 450)) * soft((S.end - t) / SOFT_OUT); }
 function sumMatDraw(S) {
   const m = S.mat; if (!m) return;
   const x = m.ctx, al = sumMatAlpha(S); x.clearRect(0, 0, m.w, m.h); if (al <= 0) return;
@@ -771,7 +775,7 @@ export function playSummon(root, info) {
     if (how === 'fusion') { const br = root.querySelector('#board')?.getBoundingClientRect(); S.C = br && br.width ? { x: br.left + br.width / 2, y: br.top + br.height / 2 } : { x: W / 2, y: H / 2 }; }
     if (S.soul) S.soul0 = { x: S.soul.x, y: S.soul.y };
     // 終わり方：いきなり明るくせず、最後に画面全体（暗さ・光の粒・帯）をだんだん消していく。切り札は少し長めに
-    S.fade = A ? 1400 : 500; if (A && !S.fx) S.end += 400;
+    S.fade = SOFT_OUT; S.end += SOFT_OUT - (A ? 1400 : 500); if (A && !S.fx) S.end += 400;
     // 帯・札（文字）は、出てから1.5秒以上そのまま見せて、そのあと0.8秒でゆっくり消す（MASTER：読み終われるだけ長く）
     // 文字（帯・札）：早めに出す → 1.6秒そのまま → 0.25秒で速く消す → そのあと画面と演出が S.fade かけてゆっくり消える
     if (S.plate) { if (S.plateAt == null) S.plateAt = S.L - 400; S.textEnd = S.plateAt + 220 + PLATE_HOLD + TEXT_OUT; S.end = Math.max(S.end, S.textEnd + S.fade); }
@@ -786,7 +790,7 @@ export function playSummon(root, info) {
       S.t += dt;
       if (info.track && !S.hit) { const q = info.track(); if (q && q.width) { S.x = q.left + q.width / 2; S.y = q.top + q.height / 2; S.w = q.width; S.h = q.height; } }
       summonTick(S); summonDraw(S); maskToBoard(); veilOutside(veilOf(S)); sumMatDraw(S);
-      const left = S.end - S.t; cv.style.opacity = left < S.fade ? String(Math.max(0, left / S.fade)) : '';
+      const left = S.end - S.t; cv.style.opacity = left < S.fade ? String(soft(left / S.fade)) : '';
       if (S.t > S.end) { S.done = true; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; cv.style.opacity = ''; sumMatEnd(S); resolve(); return; }
       requestAnimationFrame(step);
     };
@@ -1070,7 +1074,7 @@ function summonDraw(S) {
     ctx.fillStyle = S.chip.c; ctx.textAlign = 'center'; ctx.fillText(S.chip.label, x, by + fs + 1); ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }
   if (k === 'god') {
-    const bh = 44 * Math.min(1, t / 400) * (t > S.end - 400 ? Math.max(0, (S.end - t) / 400) : 1);
+    const bh = 44 * Math.min(1, t / 400) * soft((S.end - t) / SOFT_OUT);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
     if (bh > 20) { ctx.fillStyle = '#fff1b0'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(godKind(S.d) ? '― 神 の 降 臨 ―' : '― 降 臨 ―', W / 2, bh - 16); ctx.textAlign = 'left'; }
   }
