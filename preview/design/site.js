@@ -46,7 +46,17 @@
     var a=[],n; while((n=w.nextNode())) a.push(n);
     a.forEach(function(n){ n.nodeValue=n.nodeValue.replace(EMO,''); });
   }
-  function run(root){ try{ icons(root); strip(root); }catch(e){} }
+  /* 太い濃い線（前のデザインの名残り）を細い線に */
+  var KEEP='.tile.big,.hacc-b,.lpc-me,.lpc-op,.sec-h,.cpu-host,.cpu-host *,.v6-tag,.av,.me-av';
+  function edgeRGB(){ var d=document.createElement('i'); d.style.color='var(--edge)'; document.body.appendChild(d); var c=getComputedStyle(d).color; d.remove(); return c; }
+  function thin(){
+    var e=edgeRGB(), all=document.body.getElementsByTagName('*');
+    for(var i=0;i<all.length;i++){ var el=all[i]; if(el.classList.contains('v6-thin')||el.matches(KEEP)) continue;
+      var cs=getComputedStyle(el);
+      if((parseFloat(cs.borderTopWidth)>=2&&cs.borderTopColor===e)||(parseFloat(cs.borderLeftWidth)>=2&&cs.borderLeftColor===e)||(parseFloat(cs.borderBottomWidth)>=2&&cs.borderBottomColor===e)) el.classList.add('v6-thin'); }
+  }
+  var tt=0; function thinLater(){ clearTimeout(tt); tt=setTimeout(function(){ try{ thin(); }catch(e){} },250); }
+  function run(root){ try{ icons(root); strip(root); }catch(e){} thinLater(); }
   var busy=false;
   function later(){ if(busy) return; busy=true; requestAnimationFrame(function(){ busy=false; mo.disconnect(); run(document.body); mo.observe(document.body,{childList:true,subtree:true,characterData:true}); }); }
   var mo=new MutationObserver(later);
