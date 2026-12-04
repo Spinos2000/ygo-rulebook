@@ -8,6 +8,10 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const USE = {
+  'lab-cyclone': { card: '4909', on: 'sig', key: 'cyclone' },
+  'lab-pit': { card: '5400', on: 'sig', key: 'pit', tp: 1, set0: ['5400'], hand1: ['5649'], opp: [a => a.type === 'normalSummon'] },
+  'lab-call': { card: '4989', on: 'sig', key: 'call', set0: ['4989'], gy0: ['4041'], hint: '伏せた「リビングデッドの呼び声」を発動して、墓地のモンスターを選ぶ' },
+  'lab-foolish': { card: '5236', on: 'pick', key: 'foolish', deck0: ['4041', '7094'] },
   'lab-witch': { card: '4580', on: 'sig', key: 'witch', mons0: ['4580'], hand0: ['5559', '8993', '6161'], deck0: ['7094'], hint: '手札の上級モンスターを、ウィッチを生け贄にして召喚' },
   'lab-swords': { card: '4354', on: 'sig', key: 'swords' },
   'lab-fusion': { card: '4837', on: 'sig', key: 'fusion', hand0: ['4837', '4041', '4983'], extra0: ['5628'] },
@@ -36,7 +40,7 @@ const USE = {
   'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
 };
 const FX = [
-  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['死皇帝の陵墓', 'lab-tomb'], ['神の宣告', 'lab-judge'], ['テラ・フォーミング', 'lab-terra'], ['ディメンション・マジック', 'lab-dimmagic'], ['早すぎた埋葬', 'lab-burial'], ['チキンレース', 'lab-chicken'], ['暗黒界の取引', 'lab-dwdeal'], ['黒き森のウィッチ', 'lab-witch'], ['光の護封剣', 'lab-swords'], ['融合', 'lab-fusion'], ['激流葬', 'lab-torrent'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
+  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['死皇帝の陵墓', 'lab-tomb'], ['神の宣告', 'lab-judge'], ['サイクロン', 'lab-cyclone'], ['奈落の落とし穴', 'lab-pit'], ['リビングデッドの呼び声', 'lab-call'], ['おろかな埋葬', 'lab-foolish'], ['テラ・フォーミング', 'lab-terra'], ['ディメンション・マジック', 'lab-dimmagic'], ['早すぎた埋葬', 'lab-burial'], ['チキンレース', 'lab-chicken'], ['暗黒界の取引', 'lab-dwdeal'], ['黒き森のウィッチ', 'lab-witch'], ['光の護封剣', 'lab-swords'], ['融合', 'lab-fusion'], ['激流葬', 'lab-torrent'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
   ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['聖なるバリア －ミラーフォース－', 'lab-mirror'], ['死者蘇生', 'lab-reborn'], ['ブラック・ホール', 'lab-hole'], ['エネミーコントローラー', 'lab-controller'],
 ];
 const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
@@ -97,7 +101,8 @@ function ready(file, name) {
   using = USE[file] ? { file, ...USE[file] } : null; seen = 0;
   frame?.remove(); frame = null; close.hidden = true;
   try { window.__duel.fxLogClear(); window.__duel.load(board(using || {})); } catch (e) { console.error(e); }
-  oppStep = 0; last = null;
+  oppStep = 0; last = null; chosen = null; fresh = [null, null];
+  atStart = new Set(window.__duel.state.players.flatMap(P => P.mzone.filter(u => u != null)));
   if (!using) return;
   list.hidden = true; open.hidden = true; $('hint').hidden = false;
   $('hintText').textContent = using.hint ? using.hint : using.set0 ? `相手が動いたら、伏せた「${CARD_POOL[using.card].name}」を発動` : `手札の「${CARD_POOL[using.card].name}」をタップして発動`;
@@ -131,6 +136,9 @@ setInterval(() => {
   const S = window.__duel.state; if (!using || !S || S.winner !== null) return;
   // 相手が発動した札の番号と場所を覚えておく（神の宣告などの3Dが使う）
   for (const l of S.chain || []) if (S.cards[l.uid]?.controller === 1) { const e = host.shadowRoot.querySelector(`#board [data-uid="${l.uid}"]`), q = e?.getBoundingClientRect(); if (q?.width) targeted = { code: S.cards[l.uid].code, rect: { left: q.left, top: q.top, width: q.width, height: q.height } }; }
+  // 自分の効果が対象にした札・新しく場に出たモンスターの場所を覚えておく
+  for (const l of S.chain || []) if (S.cards[l.uid]?.controller === 0 && l.targets?.length) { const c = S.cards[l.targets[0]], r2 = rectOfUid(l.targets[0]); if (r2) chosen = { code: c.code, faceUp: c.faceUp, rect: r2 }; }
+  for (const p of [0, 1]) for (const u of S.players[p].mzone) if (u != null && !atStart.has(u)) { const r2 = rectOfUid(u); if (r2) fresh[p] = { code: S.cards[u].code, rect: r2 }; }
   // 攻撃しているモンスターの番号と場所を覚えておく（次元幽閉などの3Dが使う）
   if (S.battle?.attacker != null) { const e = host.shadowRoot.querySelector(`#board [data-uid="${S.battle.attacker}"]`), q = e?.getBoundingClientRect(); if (q?.width) attacker = { code: S.cards[S.battle.attacker].code, rect: { left: q.left, top: q.top, width: q.width, height: q.height } }; }
   if (S !== last) { last = S; since = performance.now(); return; }
@@ -144,7 +152,10 @@ setInterval(() => {
   if (a) { since = performance.now(); try { window.__duel.act(a); } catch (e) { console.warn(e); } }
 }, 200);
 /** 切られた札（墓地へ行った手札）と、選んだ札 */
-let picked = null, attacker = null, targeted = null;
+let picked = null, attacker = null, targeted = null, chosen = null, fresh = [null, null], atStart = new Set();
+const rectOfUid = u => { const q = host.shadowRoot.querySelector(`#board [data-uid="${u}"]`)?.getBoundingClientRect(); return q?.width ? { left: q.left, top: q.top, width: q.width, height: q.height } : null; };
+window.fx3dChosen = () => chosen;
+window.fx3dNewMonster = p => { const S = window.__duel.state; for (const u of S.players[p].mzone) if (u != null && !atStart.has(u)) { const r2 = rectOfUid(u); if (r2) return { code: S.cards[u].code, rect: r2 }; } return fresh[p]; };
 window.fx3dTarget = () => targeted;
 /* 卓の側（sig-none.js）が、3Dが終わるまで待つための窓口 */
 window.fx3dWait = onStart => new Promise(done => {
