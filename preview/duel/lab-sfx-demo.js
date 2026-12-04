@@ -7,9 +7,12 @@ if (current || !play) {
   const bytes = Object.fromEntries(NAMES.filter(n => !current || n === current).map(n => [n, fetch(`sfx-${n}.wav?v=1`).then(r => r.arrayBuffer())]));
   let ctx = null, gain = null, node = null, shown = null; // shown = { name, at: 映像が始まった時刻 }
   const buffers = {};
-  const button = document.createElement('button'); button.type = 'button'; button.textContent = '🔊 タップで音を出す';
-  button.style.cssText = 'position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;padding:12px 20px;font:700 14px system-ui;border-radius:999px;border:1px solid #ffd75a;background:#2a1e08;color:#ffe08a;white-space:nowrap';
-  button.hidden = !current; document.body.appendChild(button);
+  // 上の設定の帯の中に置く（盤面や下の操作に重ねない）。出ている間は帯の案内文を隠して場所を作る
+  const button = document.createElement('button'); button.type = 'button'; button.textContent = '🔊 音を出す';
+  button.style.cssText = 'margin-left:auto;flex:none;padding:5px 12px;font:700 12px system-ui;border-radius:999px;border:1px solid #ffd75a;background:#2a1e08;color:#ffe08a;white-space:nowrap';
+  const bar = document.getElementById('opts'), hint = bar && bar.querySelector('span');
+  const showButton = on => { button.hidden = !on; if (hint) hint.hidden = on; };
+  (bar || document.body).appendChild(button); showButton(!!current);
   const stop = () => { if (!node) return; const n = node, g = gain; node = null; g.gain.setTargetAtTime(0, ctx.currentTime, .05); setTimeout(() => n.stop(), 250); };
   async function sound() {
     if (!ctx || ctx.state !== 'running' || !shown || node) return;
@@ -25,7 +28,7 @@ if (current || !play) {
   // iPhone：画面を押した時に音の出口を起こす（読み直すたびに1回必要）
   const unlock = () => {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-    ctx.resume().then(() => { button.hidden = true; sound(); });
+    ctx.resume().then(() => { showButton(false); sound(); });
   };
   addEventListener('pointerdown', unlock, true); addEventListener('touchend', unlock, true);
   let frame = null;
