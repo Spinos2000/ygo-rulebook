@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>案A 対戦記録帳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* 案A：対戦記録帳 ― 紙・罫線・朱印 */
+:root{
+  --paper:#F3EEE3;      /* 地：生成りの紙 */
+  --sheet:#FBF8F1;      /* 札・欄：一段明るい紙 */
+  --sheet2:#EAE3D4;     /* 押された欄・帯 */
+  --ink:#23283A;        /* 文字：藍墨（真っ黒にしない） */
+  --ink2:#5B6072;       /* 補足の文字 */
+  --rule:#CFC6B3;       /* 罫線 */
+  --rule-strong:#23283A;/* 外枠の線 */
+  --shu:#B8432F;        /* 朱：主な操作・印 */
+  --shu-ink:#FFF8F2;
+  --obelisk:#2F5D8C;    /* 寮色：青 */
+  --ra:#B88A1E;         /* 寮色：黄 */
+  --slifer:#9E3B3B;     /* 寮色：赤 */
+  --ok:#3F7A55;
+  --head:"Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+  --body:"BIZ UDPGothic","Hiragino Sans",sans-serif;
+  --num:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.75;
+  /* 紙のきめ：ごく薄い横罫 */
+  background-image:repeating-linear-gradient(0deg,transparent 0 31px,rgba(35,40,58,.035) 31px 32px);
+  padding-bottom:84px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.mast{display:flex;align-items:flex-end;justify-content:space-between;padding:22px 0 10px;border-bottom:2px solid var(--rule-strong)}
+.mast h1{font-family:var(--head);font-weight:900;font-size:22px;letter-spacing:.06em;margin:0;line-height:1.2}
+.mast small{display:block;font-family:var(--num);font-size:11px;letter-spacing:.18em;color:var(--ink2);margin-bottom:4px}
+.seal{width:44px;height:44px;border:2px solid var(--shu);color:var(--shu);border-radius:6px;display:grid;place-items:center;
+  font-family:var(--head);font-weight:900;font-size:13px;line-height:1.1;text-align:center;transform:rotate(-6deg)}
+
+.who{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--rule)}
+.who .av{width:44px;height:44px;border:1px solid var(--rule-strong);background:var(--sheet);display:grid;place-items:center;font-family:var(--head);font-weight:900;font-size:18px}
+.who b{font-family:var(--head);font-size:17px}
+.who p{margin:0;font-size:13px;color:var(--ink2)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border:1px solid currentColor;margin-right:4px;line-height:1.6}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--rule)}
+.stats div{padding:10px 0;text-align:center;border-right:1px dashed var(--rule)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font-family:var(--num);font-size:22px;line-height:1.2}
+.stats span{font-size:12px;color:var(--ink2)}
+
+h2{font-family:var(--head);font-weight:700;font-size:13px;letter-spacing:.2em;color:var(--ink2);margin:26px 0 8px;display:flex;gap:10px;align-items:center}
+h2::after{content:"";flex:1;border-top:1px solid var(--rule)}
+
+.duel{display:block;text-decoration:none;color:inherit;background:var(--sheet);border:1.5px solid var(--rule-strong);margin-bottom:10px;position:relative}
+.duel .row{display:grid;grid-template-columns:52px 1fr auto;align-items:center;min-height:64px}
+.duel .no{align-self:stretch;display:grid;place-items:center;border-right:1px solid var(--rule);font-family:var(--num);font-size:12px;color:var(--ink2)}
+.duel .t{padding:10px 14px}
+.duel b{font-family:var(--head);font-size:18px;font-weight:700;display:block;line-height:1.3}
+.duel span{font-size:13px;color:var(--ink2)}
+.duel .go{padding:0 16px;color:var(--ink2)}
+.duel.main{background:var(--shu);border-color:var(--shu);color:var(--shu-ink)}
+.duel.main .no{border-color:rgba(255,248,242,.35);color:rgba(255,248,242,.8)}
+.duel.main span,.duel.main .go{color:rgba(255,248,242,.85)}
+.duel:active{transform:translateY(1px)}
+
+.search{display:flex;align-items:center;gap:10px;border-bottom:1.5px solid var(--rule-strong);padding:10px 2px;color:var(--ink2);font-size:15px}
+
+.index{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--rule-strong);background:var(--sheet)}
+.index a{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;text-decoration:none;color:var(--ink);border-right:1px solid var(--rule);min-height:84px}
+.index a:last-child{border-right:0}
+.index a b{font-family:var(--head);font-size:15px}
+.index a small{font-size:11px;color:var(--ink2);line-height:1.4}
+
+.news{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--rule-strong)}
+.news li{display:grid;grid-template-columns:54px 1fr;gap:10px;padding:11px 0;border-bottom:1px solid var(--rule);font-size:14px;line-height:1.55}
+.news time{font-family:var(--num);font-size:12px;color:var(--ink2);padding-top:2px}
+.st{font-size:11px;font-weight:700;padding:0 5px;border:1px solid;margin-right:6px;white-space:nowrap}
+.st.up{color:var(--shu)} .st.down{color:var(--ok)} .st.add{color:var(--obelisk)}
+
+nav.tab{position:fixed;left:0;right:0;bottom:0;background:var(--sheet);border-top:2px solid var(--rule-strong);
+  display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav.tab a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;font-size:11px;color:var(--ink2);text-decoration:none;font-weight:700}
+nav.tab a.on{color:var(--shu);box-shadow:inset 0 3px 0 var(--shu)}
+
+.plan{font-size:12px;color:var(--ink2);text-align:center;padding:18px 0 6px}
+.plan a{color:var(--shu)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></symbol>
+  <symbol id="cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="net" viewBox="0 0 24 24"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2 20c0-3 2-5 5-5s5 2 5 5M12 20c0-3 2-5 5-5s5 2 5 5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></symbol>
+  <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></symbol>
+  <symbol id="deck" viewBox="0 0 24 24"><rect x="4" y="6" width="11" height="15" rx="1"/><path d="M8 3h11v15"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2"/><path d="M20 4v14h-7"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></symbol>
+  <symbol id="swords" viewBox="0 0 24 24"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 17l-3 3M17 17l3 3"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="mast">
+    <div><small>ANOKORO DUEL RECORD</small><h1>あのころ遊戯王<br>対戦記録帳</h1></div>
+    <div class="seal">独自<br>環境</div>
+  </header>
+
+  <section class="who">
+    <div class="av">も</div>
+    <div><b>もぎ</b><p><span class="tag" style="color:var(--shu)">管理者</span>トゥーン・墓守 ほか</p></div>
+    <svg class="i" style="color:var(--ink2)"><use href="#gear"/></svg>
+  </section>
+  <div class="stats">
+    <div><b>128</b><span>対戦</span></div>
+    <div><b>61.7<small style="font-size:13px">%</small></b><span>勝率</span></div>
+    <div><b>14</b><span>実績</span></div>
+  </div>
+
+  <h2>デュエル</h2>
+  <a class="duel main" href="#"><div class="row"><div class="no">01</div><div class="t"><b>CPU対戦</b><span>ひとりで練習・デッキの試運転</span></div><div class="go"><svg class="i"><use href="#arrow"/></svg></div></div></a>
+  <a class="duel" href="#"><div class="row"><div class="no">02</div><div class="t"><b>オンライン対戦</b><span>合言葉で友だちと</span></div><div class="go"><svg class="i"><use href="#arrow"/></svg></div></div></a>
+  <a class="duel" href="#"><div class="row"><div class="no">03</div><div class="t"><b>ライフ電卓</b><span>紙のカードで遊ぶとき</span></div><div class="go"><svg class="i"><use href="#arrow"/></svg></div></div></a>
+
+  <div class="search"><svg class="i"><use href="#find"/></svg>カード・ルール・規制を検索</div>
+
+  <h2>ルールと規制</h2>
+  <div class="index">
+    <a href="#"><svg class="i" style="color:var(--slifer)"><use href="#ban"/></svg><b>規制</b><small>禁止・制限の一覧</small></a>
+    <a href="#"><svg class="i" style="color:var(--ra)"><use href="#deck"/></svg><b>デッキ構築</b><small>テーマと登録</small></a>
+    <a href="#"><svg class="i" style="color:var(--obelisk)"><use href="#book"/></svg><b>ルール</b><small>読む・よくある質問</small></a>
+  </div>
+
+  <h2>ニュース</h2>
+  <ul class="news">
+    <li><time>11.19</time><div><span class="st down">緩和</span>「おろかな埋葬」制限 → 無制限</div></li>
+    <li><time>11.19</time><div><span class="st add">許可</span>「暗黒ブラキ」を許可に（モンスター）</div></li>
+    <li><time>11.19</time><div><span class="st add">追加</span>もぎ さんが「バニラサクリファイスマジシャン」を追加</div></li>
+    <li><time>10.25</time><div><span class="st up">強化</span>「人造人間サイコショッカー」無制限 → 制限</div></li>
+  </ul>
+
+  <p class="plan">デザインの見本・案A「対戦記録帳」　<a href="./">3案の一覧へ</a></p>
+</div>
+
+<nav class="tab">
+  <a class="on" href="#"><svg class="i"><use href="#home"/></svg>ホーム</a>
+  <a href="#"><svg class="i"><use href="#swords"/></svg>デュエル</a>
+  <a href="#"><svg class="i"><use href="#chart"/></svg>戦績</a>
+  <a href="#"><svg class="i"><use href="#book"/></svg>ルール</a>
+  <a href="#"><svg class="i"><use href="#gear"/></svg>設定</a>
+</nav>
+</body>
+</html>

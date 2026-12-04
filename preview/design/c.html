@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>案C 放課後ゲーセン</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+/* 案C：放課後ゲーセン ― ブラウン管の光・プラスチックの筐体 */
+:root{
+  --cab:#0E1328;        /* 地：筐体の紺（真っ黒にしない） */
+  --glass:#141B38;      /* 画面のガラス */
+  --glass2:#1C2550;
+  --frame:#2E3A73;      /* 枠のプラスチック */
+  --text:#E6ECFF;
+  --text2:#8F9BCB;
+  --cyan:#4FE3F0;       /* 主な操作：ブラウン管の青い光 */
+  --pink:#FF5C9A;       /* 強調・警告 */
+  --lemon:#FFE066;      /* 数字・得点 */
+  --obelisk:#6C9BFF; --ra:#FFD15C; --slifer:#FF6B6B;
+  --ok:#7CF2A8;
+  --pixel:"DotGothic16","Zen Kaku Gothic New",sans-serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--cab);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.75;padding-bottom:84px}
+/* 走査線：画面全体にごく薄く */
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;flex:none}
+
+/* 画面：角の丸いガラス＋内側の光 */
+.screen{background:var(--glass);border:2px solid var(--frame);border-radius:14px;box-shadow:inset 0 0 30px rgba(79,227,240,.08),0 0 0 4px #0A0E1F}
+
+.top{display:flex;justify-content:space-between;align-items:center;padding:16px 0 12px}
+.top b{font-family:var(--pixel);font-size:20px;letter-spacing:.06em;color:var(--cyan);text-shadow:0 0 10px rgba(79,227,240,.55)}
+.coin{font-family:var(--pixel);font-size:13px;color:var(--lemon)}
+
+.p1{display:grid;grid-template-columns:auto 1fr;gap:12px;padding:14px;align-items:center}
+.p1 .av{width:52px;height:52px;border-radius:8px;background:var(--glass2);border:2px solid var(--cyan);display:grid;place-items:center;font-family:var(--pixel);font-size:22px;color:var(--cyan)}
+.p1 .nm{font-family:var(--pixel);font-size:18px}
+.p1 .nm small{font-size:12px;color:var(--pink);margin-right:8px}
+.p1 p{margin:0;font-size:13px;color:var(--text2)}
+.p1 .bar{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-family:var(--pixel)}
+.p1 .bar div{background:var(--glass2);border-radius:6px;padding:6px 8px}
+.p1 .bar b{display:block;font-weight:400;font-size:20px;color:var(--lemon);line-height:1.2}
+.p1 .bar span{font-size:11px;color:var(--text2)}
+
+.sec{font-family:var(--pixel);font-size:14px;color:var(--text2);margin:24px 0 10px;display:flex;align-items:center;gap:8px}
+.sec::before{content:"";width:8px;height:8px;background:var(--cyan)}
+
+/* 大きな押しボタン：筐体のボタン */
+.btn{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--text);padding:14px 16px;border-radius:14px;margin-bottom:10px;
+  background:var(--glass2);border:2px solid var(--frame);box-shadow:0 5px 0 #0A0E1F}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #0A0E1F}
+.btn .knob{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),transparent 40%),var(--k);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),0 0 14px var(--k)}
+.btn .knob .i{color:#0E1328}
+.btn b{font-family:var(--pixel);font-weight:400;font-size:19px;display:block;line-height:1.3}
+.btn span{font-size:13px;color:var(--text2)}
+.btn.main{border-color:var(--cyan);box-shadow:0 5px 0 #0A0E1F,0 0 18px rgba(79,227,240,.25)}
+.btn .go{margin-left:auto;font-family:var(--pixel);color:var(--cyan);animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.btn .go{animation:none}}
+
+.search{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;border:2px dashed var(--frame);color:var(--text2);font-size:15px}
+
+.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.menu a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;border-radius:10px;background:var(--glass);border:2px solid var(--frame);text-decoration:none;color:var(--text);font-family:var(--pixel);font-size:14px}
+
+.news{list-style:none;margin:0;padding:6px 14px}
+.news li{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--frame);font-size:14px;line-height:1.55}
+.news li:last-child{border:0}
+.news time{font-family:var(--pixel);font-size:13px;color:var(--lemon);min-width:40px}
+.tg{font-family:var(--pixel);font-size:11px;padding:0 5px;border-radius:3px;margin-right:6px;color:#0E1328}
+.tg.up{background:var(--pink)} .tg.down{background:var(--ok)} .tg.add{background:var(--obelisk)}
+
+nav.tab{position:fixed;left:0;right:0;bottom:0;background:#0A0E1F;border-top:2px solid var(--frame);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:2}
+nav.tab a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 10px;font-family:var(--pixel);font-size:11px;color:var(--text2);text-decoration:none}
+nav.tab a.on{color:var(--cyan);text-shadow:0 0 8px rgba(79,227,240,.6)}
+.plan{font-size:12px;color:var(--text2);text-align:center;padding:18px 0 6px}
+.plan a{color:var(--cyan)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></symbol>
+  <symbol id="cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="net" viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="7"/><rect x="14" y="12" width="7" height="7"/><path d="M10 8h4v4"/></symbol>
+  <symbol id="find" viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11"/><path d="M15 15l6 6"/></symbol>
+  <symbol id="ban" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M4 4l16 16"/></symbol>
+  <symbol id="deck" viewBox="0 0 24 24"><rect x="4" y="7" width="11" height="14"/><path d="M8 3h11v14"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9H3z"/></symbol>
+  <symbol id="swords" viewBox="0 0 24 24"><path d="M4 4l10 10M20 4L10 14M7 17l-3 3M17 17l3 3"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20h16M6 16v-4M11 16V7M16 16v-6"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top"><b>あのころ遊戯王</b><span class="coin">CREDIT 03</span></header>
+
+  <section class="screen p1">
+    <div class="av">も</div>
+    <div><div class="nm"><small>1P</small>もぎ</div><p>管理者・トゥーン・墓守 ほか</p></div>
+    <div class="bar">
+      <div><b>128</b><span>対戦</span></div>
+      <div><b>61.7%</b><span>勝率</span></div>
+      <div><b>14</b><span>実績</span></div>
+    </div>
+  </section>
+
+  <div class="sec">デュエルをえらぶ</div>
+  <a class="btn main" href="#" style="--k:var(--cyan)"><span class="knob"><svg class="i"><use href="#cpu"/></svg></span><div><b>CPU対戦</b><span>ひとりで練習・デッキの試運転</span></div><span class="go">▶</span></a>
+  <a class="btn" href="#" style="--k:var(--pink)"><span class="knob"><svg class="i"><use href="#net"/></svg></span><div><b>オンライン対戦</b><span>合言葉で友だちと</span></div></a>
+  <a class="btn" href="#" style="--k:var(--lemon)"><span class="knob"><svg class="i"><use href="#calc"/></svg></span><div><b>ライフ電卓</b><span>紙のカードで遊ぶとき</span></div></a>
+  <div class="search"><svg class="i"><use href="#find"/></svg>カード・ルール・規制を検索</div>
+
+  <div class="sec">ルールと規制</div>
+  <div class="menu">
+    <a href="#"><svg class="i" style="color:var(--slifer)"><use href="#ban"/></svg>規制</a>
+    <a href="#"><svg class="i" style="color:var(--ra)"><use href="#deck"/></svg>デッキ構築</a>
+    <a href="#"><svg class="i" style="color:var(--obelisk)"><use href="#book"/></svg>ルール</a>
+  </div>
+
+  <div class="sec">ニュース</div>
+  <ul class="screen news">
+    <li><time>11/19</time><div><span class="tg down">緩和</span>「おろかな埋葬」制限 → 無制限</div></li>
+    <li><time>11/19</time><div><span class="tg add">許可</span>「暗黒ブラキ」を許可に（モンスター）</div></li>
+    <li><time>11/19</time><div><span class="tg add">追加</span>もぎ さんが「バニラサクリファイスマジシャン」を追加</div></li>
+    <li><time>10/25</time><div><span class="tg up">強化</span>「人造人間サイコショッカー」無制限 → 制限</div></li>
+  </ul>
+
+  <p class="plan">デザインの見本・案C「放課後ゲーセン」　<a href="./">3案の一覧へ</a></p>
+</div>
+
+<nav class="tab">
+  <a class="on" href="#"><svg class="i"><use href="#home"/></svg>ホーム</a>
+  <a href="#"><svg class="i"><use href="#swords"/></svg>デュエル</a>
+  <a href="#"><svg class="i"><use href="#chart"/></svg>戦績</a>
+  <a href="#"><svg class="i"><use href="#book"/></svg>ルール</a>
+  <a href="#"><svg class="i"><use href="#gear"/></svg>設定</a>
+</nav>
+</body>
+</html>
