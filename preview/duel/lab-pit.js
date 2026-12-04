@@ -1,7 +1,9 @@
 // 奈落の落とし穴（3D）：召喚されたモンスターの足元の地面が割れて崩れ、底なしの穴へ落ちる → 穴が閉じる
 import { burst } from './lab-burst.js';
-import { THREE, V, stage, host, seg, io, out, inn, SEEDS, NOISE } from './lab-colo.js';
-const S = stage({ base: [.006, .003, .002], alt: [.04, .018, .006], strength: .42 });
+import { THREE, V, stage, seg, io, out, inn, SEEDS, NOISE } from './lab-colo.js';
+export function build(ctx) {
+const { host } = ctx;
+const S = stage(ctx, { base: [.006, .003, .002], alt: [.04, .018, .006], strength: .42 });
 const OPEN = 600, FALL = 1300, SHUT = 2700; S.shadow = false; S.end = 3000; S.fade = 1300;
 const DEPTH = 1.8, hu = { alpha: { value: 0 } };
 const prof = Array.from({ length: 30 }, (_, i) => { const f = i / 29; return new THREE.Vector2(Math.max(.002, (1 - f) ** 1.2), f * DEPTH); });
@@ -21,7 +23,7 @@ const target = host?.fx3dNewMonster?.(1);
 const card = S.card(target?.code); S.scene.add(card); card.renderOrder = 2;
 const pop = burst(S.scene, { color: 0x8a6038, emissive: 0x1a0c04, metal: .1, count: 46 });
 let T = { p: V(0, .55, 0), w: .46, h: .67 };
-S.start(() => { T = S.rect(target?.rect, T); }, (t, fade, clock) => {
+return S.start(() => { T = S.rect(target?.rect, T); }, (t, fade, clock) => {
   const open = io(seg(t, OPEN, OPEN + 550)), shut = io(seg(t, SHUT, SHUT + 700)), o = open * (1 - shut), R = Math.max(T.w, T.h) * .95;
   const quake = t > 200 && t < FALL ? Math.sin(t / 15) * .02 * seg(t, 200, 600) * (1 - seg(t, OPEN + 400, FALL)) : 0;
   S.camera.position.set(quake, quake * .6, S.dist);
@@ -40,3 +42,4 @@ S.start(() => { T = S.rect(target?.rect, T); }, (t, fade, clock) => {
   const puff = seg(t, SHUT + 500, SHUT + 1200);
   if (puff > 0 && puff < 1) for (let i = 90; i < 200; i++) { const [a, b, c] = SEEDS[i], g = a * 6.28, r = out(puff) * (.1 + b * R * 1.2); S.put(T.p.x + Math.cos(g) * r, T.p.y + Math.sin(g) * r * .7, .1, .05 + c * .1, [.35, .22, .12], 1 - puff); }
 }, 1700);
+}

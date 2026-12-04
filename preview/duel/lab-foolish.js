@@ -1,6 +1,8 @@
 // おろかな埋葬（3D）。合格を待つ2Dの流れのまま：夜と霧、深い穴 → 札を雑に投げこむ → 飾りのない石の十字架がまっすぐ落ちて刺さる → 黒い玉に分かれて消える
-import { THREE, V, stage, host, seg, io, out, inn, lerp, SEEDS, NOISE } from './lab-colo.js';
-const S = stage({ base: [.001, .0015, .006], alt: [.022, .03, .055], strength: .55 });
+import { THREE, V, stage, seg, io, out, inn, lerp, SEEDS, NOISE } from './lab-colo.js';
+export function build(ctx) {
+const { host } = ctx;
+const S = stage(ctx, { base: [.001, .0015, .006], alt: [.022, .03, .055], strength: .55 });
 const THROW = 600, CROSS = 1750, BREAK = 2800; S.shadow = false; S.end = 3500; S.fade = 1000;
 const DEPTH = 1.8, hu = { alpha: { value: 0 }, time: { value: 0 } };
 const prof = Array.from({ length: 30 }, (_, i) => { const f = i / 29; return new THREE.Vector2(Math.max(.002, (1 - f) ** 1.3), f * DEPTH); });
@@ -21,7 +23,7 @@ const orbM = new THREE.MeshStandardMaterial({ color: 0x0a0612, roughness: .2, me
 const orbs = Array.from({ length: 46 }, () => S.add(new THREE.SphereGeometry(1, 12, 10), orbM));
 let T = { p: V(0, 0, 0) };
 let D = null;
-S.start(() => { const b = host?.fx3dBoard?.(); if (b?.board) T = S.rect(b.board, T); D = S.rect(b?.deck0, null); }, (t, fade, clock) => {
+return S.start(() => { const b = host?.fx3dBoard?.(); if (b?.board) T = S.rect(b.board, T); D = S.rect(b?.deck0, null); }, (t, fade, clock) => {
   const open = io(seg(t, 100, 700)), R = .62;
   hu.time.value = clock; hu.alpha.value = open * (1 - seg(t, BREAK, S.end)); hole.position.copy(T.p); hole.scale.set(R * lerp(.15, 1, open), 1, R * lerp(.15, 1, open)); hole.visible = hu.alpha.value > 0;
   const th = seg(t, THROW, THROW + 560), fall = inn(seg(t, THROW + 560, THROW + 1250)), e = out(th);
@@ -40,3 +42,4 @@ S.start(() => { const b = host?.fx3dBoard?.(); if (b?.board) T = S.rect(b.board,
   if (hit > 0) for (let i = 0; i < 70; i++) { const [a, b, c] = SEEDS[i], g = a * 6.28, r = out(1 - hit) * (.15 + b * .8); S.put(T.p.x + Math.cos(g) * r, T.p.y - .25 + Math.sin(g) * r * .4, .2, .03 + c * .08, [.35, .37, .45], hit); }
   if (brk > 0 && brk < 1) for (let i = 220; i < 270; i++) { const [a, b, c] = SEEDS[i], f = out(brk); S.put(T.p.x + (a - .5) * .6, T.p.y - .2 + b * .9 + f * c * .7, .3, .015 + c * .035, [.7, .4, 1.6], 1 - brk); }
 }, 2200);
+}

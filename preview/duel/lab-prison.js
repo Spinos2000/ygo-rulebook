@@ -2,8 +2,8 @@
 import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
-import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
+import { THREE, BOARD } from './lab-3d.js';
+import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas } from './lab-common.js';
 import { chain } from './lab-parts.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -16,15 +16,9 @@ function simpleCard() {
   return c;
 }
 
-async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
-  document.body.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
-  scene.environment = environment(renderer);
-  const post = bloomPipeline(renderer);
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export function build(ctx) {
+  const { renderer, scene, camera, tex } = ctx;
+  camera.fov = 35;
   const NOISE = `float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }`;
 
@@ -87,7 +81,7 @@ async function main() {
   const glowL = new THREE.PointLight(0x9a50ff, 0, 5, 1.2); scene.add(glowL);
 
   // 攻撃してきたモンスター（卓の上では本番の札と場所）
-  const host = BOARD && parent !== window && parent.fx3dAttacker ? parent : null;
+  const host = ctx.host;
   const att = host ? host.fx3dAttacker() : null;
   const card = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(att ? host.fx3dCard(att.code) : simpleCard()), transparent: true, depthTest: false, side: THREE.DoubleSide }));
   card.renderOrder = 4; scene.add(card);
@@ -105,13 +99,13 @@ async function main() {
   points.renderOrder = 7; points.frustumCulled = false; scene.add(points);
 
   let W = 0, H = 0, vw = 2.4, vh = 4, dist = 6, T = V(0, .55, 0), cw = .42, ch = .61;
-  const layout = () => {
-    W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
+  const layout = (width, height, buf) => {
+    W = width; H = height;
     const px = Math.min(W / 2.3, H / 3.9), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); vh = H / px; vw = W / px; dist = vh / 2 / tan;
     camera.updateProjectionMatrix(); bu.size.value.set(vw, vh); bu.zone.value = Math.min(vw / 5.6, vh / 8);
     if (att && att.rect) { const r = att.rect; T = V(((r.left + r.width / 2) / W - .5) * vw, (.5 - (r.top + r.height / 2) / H) * vh, 0); cw = r.width / px; ch = r.height / px; }
     bu.rift.value.set(T.x, T.y);
-    const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
+    pu.px.value = buf.y / 2 / tan;
   };
 
   const mist = fog3d(scene, { color: [.1, .05, .22] });
@@ -164,11 +158,7 @@ async function main() {
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     mist.update(performance.now() / 1000, bu.dim.value);
     pop(t - SHUT - 220, T, camera);
-    post.render(scene, camera);
   };
   solidify(renderer, scene);
-  layout();
-  draw(1500); // 先に一度描いて、途中で引っかからないようにする
-  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, END + FADE);
+  return { layout, draw, end: END + FADE };
 }
-main().catch(fail);

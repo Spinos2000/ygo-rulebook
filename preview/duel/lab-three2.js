@@ -1,8 +1,8 @@
 // Three.js 作り込み版：櫃は形そのもの（面取り・段・蓋の厚み・取っ手・留め金・彫り）、金属の映りこみ、影、光のにじみ、奥行きのある穴
 import { solidDots } from './lab-solid.js';
 import { fog3d } from './lab-fog.js';
-import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { state, seg, out, io, lerp, SEEDS, FADE_AT, cardCanvas, dotCanvas, run, fail } from './lab-common.js';
+import { THREE, BOARD } from './lab-3d.js';
+import { state, seg, out, io, lerp, SEEDS, FADE_AT, cardCanvas, dotCanvas, TOTAL } from './lab-common.js';
 
 const W1 = 1, D1 = .72, T = .3, SLIDE = .76, BACK = .62;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -38,6 +38,10 @@ function engraving() {
   nc.getContext('2d').putImageData(n, 0, 0); cc.getContext('2d').putImageData(c, 0, 0);
   return { normal: nc, color: cc };
 }
+
+/* 蓋の彫りの絵は計算が重いので、1回だけ作って使い回す */
+let carved = null;
+export function load() { carved ||= engraving(); }
 
 function rounded(w, h, r, path = new THREE.Shape()) {
   const x = -w / 2, y = -h / 2;
@@ -91,7 +95,8 @@ function buildChest() {
   const L0 = T / 2 + .016, lw = W1 - .09, lh = D1 - .09;
   add(slab(lw, lh, .08, L0, { r: .045, bevel: .022 }), gold, lid);
   add(slab(lw - .07, lh - .07, .035, L0 + .07, { r: .03 }), deep, lid);
-  const e = engraving(), tx = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  load();
+  const e = carved, tx = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const fw = lw - .1, fh = lh - .1, top = L0 + .1055;
   add(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: tx(e.color, true), normalMap: tx(e.normal), normalScale: new THREE.Vector2(1.5, 1.5), metalness: 1, roughness: .3 }), lid, 0, 0, top).castShadow = false;
   const lens = new THREE.Shape();
@@ -113,16 +118,9 @@ function buildChest() {
   return { chest, lid, latch, metals: [gold, deep, pale, lapis, red] };
 }
 
-async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
+export function build(ctx) {
+  const { renderer, scene, camera, tex, host } = ctx;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  document.body.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
-  scene.environment = environment(renderer);
-  const post = bloomPipeline(renderer);
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
   // 盤面。穴の中は透けて、奥の漏斗が見える
   const bu = { show: { value: 1 }, glow: { value: 0 }, zone: { value: .3 }, time: { value: 0 }, warp: { value: 0 }, dark: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, hr: { value: 0 }, open: { value: 0 } };
@@ -195,7 +193,7 @@ async function main() {
   const { chest, lid, latch, metals } = buildChest(); scene.add(chest);
   const base = metals.map(m => m.color.clone());
 
-  const card = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36 * 344 / 236), new THREE.MeshBasicMaterial({ map: tex(BOARD && parent !== window && parent.fx3dCard ? parent.fx3dCard(parent.fx3dPicked() || '4041') : cardCanvas()), transparent: true, side: THREE.DoubleSide }));
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(.36, .36 * 344 / 236), new THREE.MeshBasicMaterial({ map: tex(host ? host.fx3dCard(host.fx3dPicked() || '4041') : cardCanvas()), transparent: true, side: THREE.DoubleSide }));
   card.renderOrder = 3; scene.add(card);
 
   const dot = tex(dotCanvas());
@@ -211,24 +209,22 @@ async function main() {
     fragmentShader: 'uniform sampler2D map; varying vec3 c; void main(){ gl_FragColor = vec4(c * texture2D(map, gl_PointCoord).a, 1.); }' }));
   points.renderOrder = 5; points.frustumCulled = false; scene.add(points);
 
-  const flash = document.createElement('div'); flash.style.cssText = 'position:fixed;inset:0;background:#ffd65a;opacity:0;pointer-events:none;z-index:1'; document.body.appendChild(flash);
+  const flash = document.createElement('div'); flash.style.cssText = 'position:fixed;inset:0;background:#ffd65a;opacity:0;pointer-events:none;z-index:51'; document.body.appendChild(flash);
 
   let W = 0, H = 0;
-  const layout = () => {
-    W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
+  const layout = (width, height, buf) => {
+    W = width; H = height;
     const px = Math.min(260, W * .44, H * .36), viewH = H / px, tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), dist = viewH / 2 / tan;
     camera.position.set(0, 0, dist); camera.updateProjectionMatrix();
     const s = (dist + BACK) / dist, bw = viewH * camera.aspect * s * 1.04, bh = viewH * s * 1.04;
     board.scale.set(bw, bh, 1); bu.size.value.set(bw, bh);
     bu.zone.value = Math.min(W / 5.6, H / 8) / px * s;
-    const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y);
     pu.px.value = buf.y / 2 / tan;
   };
 
   const mist = fog3d(scene, { color: [.2, .15, .05], density: .12 });
   solidDots(scene);
   const draw = t => {
-    if (innerWidth !== W || innerHeight !== H) layout();
     const S = state(t), F = S.fade, R = S.roll, time = t / 1000;
     const hr = .86 * S.hole, open = Math.min(1, S.hole * 3) * F;
     camera.position.x = S.shake * .04;
@@ -255,7 +251,7 @@ async function main() {
     const fly = io(seg(t, 1000, 1750));
     card.visible = t >= 1000 && t < 2560;
     const tilt = -.5;
-    const deck = BOARD && parent !== window && parent.fx3dBoard ? parent.fx3dBoard().deck0 : null;
+    const deck = host ? host.fx3dBoard().deck0 : null;
     const px = Math.min(260, W * .44, H * .36), k0 = (camera.position.z - .75) / camera.position.z;
     const dx = deck ? (deck.left + deck.width / 2 - W / 2) / px * k0 : 1, dy = deck ? (H / 2 - deck.top - deck.height / 2) / px * k0 : -1;
     card.position.set(lerp(dx, 0, fly), lerp(lerp(dy, D1 * .95, fly) + Math.sin(fly * Math.PI) * .25, -.02, S.sink), lerp(.75, -.1, S.sink));
@@ -280,9 +276,6 @@ async function main() {
     for (const k of ['position', 'color', 'size']) pg.attributes[k].needsUpdate = true;
     flash.style.opacity = S.flash * .45;
     mist.update(performance.now() / 1000, Math.min(1, t / 500) * F);
-    post.render(scene, camera);
   };
-  draw(4000); draw(1500); // 先に一度描いて、途中で引っかからないようにする
-  run(draw);
+  return { layout, draw, end: TOTAL, dispose: () => flash.remove() };
 }
-main().catch(fail);

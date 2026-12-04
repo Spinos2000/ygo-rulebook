@@ -187,7 +187,7 @@ window.__perf = [];
 /* 発動の前に、同じ3Dを見えない所で一度読んで描く準備をさせる（描く部品の準備が済んで、本番で固まらない） */
 let warming = null;
 /* 部品の形に作り直したもの（lab-stage.js の約束）。卓のページの描く場1つで描く。ほかは今までどおり別ページを重ねる */
-const PARTS = new Set(['lab-sever', ...MOMO_PARTS]);
+const PARTS = new Set(['lab-sever', 'lab-erase', 'lab-prison', 'lab-tomb', 'lab-judge', 'lab-three2', 'lab-cyclone', 'lab-pit', 'lab-call', 'lab-foolish', ...MOMO_PARTS]);
 const ready3d = new Map();
 async function warm(file) {
   if (PARTS.has(file)) {

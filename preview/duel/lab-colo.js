@@ -1,26 +1,18 @@
 // COLOの3Dページの土台：描く場・卓の上の暗がり・光の粒・札の場所合わせ
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
-import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run } from './lab-common.js';
+import { THREE, BOARD } from './lab-3d.js';
+import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas } from './lab-common.js';
 export { THREE, BOARD, clamp, seg, io, out, inn, lerp, SEEDS };
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 export const NOISE = `float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }`;
-export const host = BOARD && parent !== window && parent.fx3dCard ? parent : null;
 function simpleCard(color) { const c = cv(156, 228), x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 156, 228); x.strokeStyle = '#1c0c02'; x.lineWidth = 8; x.strokeRect(4, 4, 148, 220); x.fillStyle = '#f4efd8'; x.fillRect(18, 40, 120, 120); return c; }
 
-/** base/alt：暗がりの色（線形RGB） */
-export function stage({ base, alt, strength = .6 }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
-  document.body.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
-  scene.environment = environment(renderer);
-  const post = bloomPipeline(renderer);
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+/** ctx：lab-stage.js が build に渡すもの。base/alt：暗がりの色（線形RGB） */
+export function stage(ctx, { base, alt, strength = .6 }) {
+  const { renderer, scene, camera, tex, host } = ctx;
   const bu = { dim: { value: 0 }, time: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, zone: { value: .4 }, base: { value: V(...base) }, alt: { value: V(...alt) }, k: { value: strength } };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: BOARD ? { BOARD: 1 } : {},
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
@@ -60,12 +52,13 @@ export function stage({ base, alt, strength = .6 }) {
     rect(r, fb) { if (!r) return fb; const px = S.W / S.vw; return { p: V(((r.left + r.width / 2) / S.W - .5) * S.vw, (.5 - (r.top + r.height / 2) / S.H) * S.vh, 0), w: r.width / px, h: r.height / px }; },
     /** 札（卓の上では本番の絵） */
     card(code, color = '#b8742c') { return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(host && code ? host.fx3dCard(code) : simpleCard(color)), transparent: true, side: THREE.DoubleSide })); },
-    start(setup, draw, warm = 1500) {
-      const layout = () => {
-        S.W = innerWidth; S.H = innerHeight; renderer.setSize(S.W, S.H, false); camera.aspect = S.W / S.H;
+    /** 返り値は lab-stage.js の部品（layout・draw・end） */
+    start(setup, draw) {
+      const layout = (w, h, buf) => {
+        S.W = w; S.H = h;
         const px = Math.min(S.W / 2.3, S.H / 3.9), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); S.vh = S.H / px; S.vw = S.W / px; S.dist = S.vh / 2 / tan;
-        camera.updateProjectionMatrix(); camera.position.set(0, 0, S.dist); bu.size.value.set(S.vw, S.vh); bu.zone.value = Math.min(S.vw / 5.6, S.vh / 8);
-        const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
+        camera.position.set(0, 0, S.dist); bu.size.value.set(S.vw, S.vh); bu.zone.value = Math.min(S.vw / 5.6, S.vh / 8);
+        pu.px.value = buf.y / 2 / tan;
         setup();
       };
       const mist = fog3d(scene, { color: alt.map(v => Math.min(1, v * 2.2 + .02)) });
@@ -76,12 +69,11 @@ export function stage({ base, alt, strength = .6 }) {
         mist.update(performance.now() / 1000, bu.dim.value);
         points.geometry.setDrawRange(0, S.n);
         for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
-        post.render(scene, camera);
       };
-      layout(); const floor = solidify(renderer, scene, { light: sun }); frame(warm);
+      const floor = solidify(renderer, scene, { light: sun });
       // 穴のあるページは、影の受け面を穴より下に置かない（穴の上には影を落とさない）
       if (!S.shadow) floor.visible = false;
-      run(t => { if (innerWidth !== S.W || innerHeight !== S.H) layout(); frame(t); }, S.end + S.fade);
+      return { layout, draw: frame, end: S.end + S.fade };
     },
   };
   return S;

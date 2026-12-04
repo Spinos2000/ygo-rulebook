@@ -58,7 +58,7 @@ function release(p) {
     drop(o.geometry);
     for (const m of [o.material].flat()) {
       if (!m) continue;
-      drop(m.map);
+      drop(m.map); drop(m.bumpMap); drop(m.normalMap);
       for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) drop(u.value);
     }
   });

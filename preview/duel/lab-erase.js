@@ -2,8 +2,8 @@
 import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
-import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
+import { THREE, BOARD } from './lab-3d.js';
+import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -15,15 +15,9 @@ function simpleCard(color, back) {
   return c;
 }
 
-async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
-  document.body.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
-  scene.environment = environment(renderer);
-  const post = bloomPipeline(renderer);
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export function build(ctx) {
+  const { renderer, scene, camera, tex } = ctx;
+  camera.fov = 40;
   const NOISE = `float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }`;
 
@@ -76,7 +70,7 @@ async function main() {
   const rocks = Array.from({ length: 46 }, (_, i) => { const m = new THREE.Mesh(rockGeo, rockMat), [a, b, c, d] = SEEDS[i + 300]; m.userData = { a: i / 46 * Math.PI * 2 + (a - .5) * .12, r: 1 + (b - .5) * .1, s: .03 + c * .05, d }; scene.add(m); return m; });
 
   // 手札（卓の上では本番の札）と、引く札
-  const host = BOARD && parent !== window && parent.fx3dCard ? parent : null;
+  const host = ctx.host;
   const codes = [0, 1].map(p => { if (!host) return null; const t = host.fx3dThrown(p); return t.length ? t : host.fx3dHand(p).filter(c => c !== '4821'); });
   const handAt = p => (host?.fx3dHandCards ? host.fx3dHandCards(p) : []);
   const count = p => host ? codes[p].length : (p ? 3 : 4);
@@ -105,12 +99,12 @@ async function main() {
   const center = V(0, 0, 0);
   /** 画面の四角の真ん中を、奥行き z の場所に直す */
   const at = (r, z, fb) => { if (!r) return fb; const k = (dist - z) / dist; return V(((r.left + r.width / 2) / W - .5) * vw * k, (.5 - (r.top + r.height / 2) / H) * vh * k, z); };
-  const layout = () => {
-    W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
+  const layout = (width, height, buf) => {
+    W = width; H = height;
     const px = Math.min(W / 2.3, H / 3.9), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); vh = H / px; vw = W / px; dist = vh / 2 / tan;
     camera.updateProjectionMatrix(); bu.size.value.set(vw, vh); bu.zone.value = Math.min(vw / 5.6, vh / 8);
     center.copy(at(spots.board, 0, V(0, 0, 0)));
-    const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
+    pu.px.value = buf.y / 2 / tan;
   };
 
   const mist = fog3d(scene, { color: [.09, .02, .08] });
@@ -161,11 +155,7 @@ async function main() {
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     mist.update(performance.now() / 1000, bu.dim.value);
     pop(t - 300, center, camera);
-    post.render(scene, camera);
   };
   solidify(renderer, scene).visible = false;
-  layout();
-  draw(2000); // 先に一度描いて、途中で引っかからないようにする
-  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, SHUT + 1800);
+  return { layout, draw, end: SHUT + 1800 };
 }
-main().catch(fail);

@@ -1,6 +1,8 @@
 // リビングデッドの呼び声（3D）：暗い緑の霧の中、墓石が立ち、骨の手が伸びる → 魂の火が渦を巻いて、墓地の札が起き上がる
-import { THREE, V, stage, host, seg, io, out, lerp, SEEDS } from './lab-colo.js';
-const S = stage({ base: [.001, .01, .005], alt: [.015, .07, .032], strength: .55 });
+import { THREE, V, stage, seg, io, out, lerp, SEEDS } from './lab-colo.js';
+export function build(ctx) {
+const { host } = ctx;
+const S = stage(ctx, { base: [.001, .01, .005], alt: [.015, .07, .032], strength: .55 });
 const HAND = 450, RISE = 1450; S.end = 3200; S.fade = 1400;
 const stone = new THREE.MeshStandardMaterial({ color: 0x55605a, roughness: .9, metalness: .1, flatShading: true, transparent: true });
 const bone = new THREE.MeshStandardMaterial({ color: 0xcfc6a4, roughness: .6, transparent: true, emissive: 0x12220e });
@@ -25,7 +27,7 @@ const target = host?.fx3dNewMonster?.(0);
 const card = S.card(target?.code); S.scene.add(card);
 let T = { p: V(0, -.35, 0), w: .46, h: .67 };
 let G = null;
-S.start(() => { T = S.rect(target?.rect, T); G = S.rect(host?.fx3dBoard?.().gy0, null); }, (t, fade, clock) => {
+return S.start(() => { T = S.rect(target?.rect, T); G = S.rect(host?.fx3dBoard?.().gy0, null); }, (t, fade, clock) => {
   const born = out(seg(t, 100, 800));
   stone.opacity = fade; bone.opacity = fade;
   tombs.forEach(({ g, x, y, r }, i) => { const p = out(seg(t, 200 + i * 130, 900 + i * 130)); g.visible = p > 0; g.position.set(T.p.x + x, T.p.y + y - (1 - p) * .3, -.12); g.scale.set(1, Math.max(.01, p), 1); g.rotation.set(-.15, 0, r + Math.sin(t / 25) * .02 * (1 - p)); });
@@ -46,3 +48,4 @@ S.start(() => { T = S.rect(target?.rect, T); G = S.rect(host?.fx3dBoard?.().gy0,
   ring.position.set(T.p.x, T.p.y - .1, .05); ring.rotation.set(1.15, 0, clock); ring.scale.setScalar(.4 + out(seg(t, RISE - 200, RISE + 700)) * .9); ring.material.opacity = seg(t, RISE - 200, RISE) * (1 - seg(t, RISE + 500, RISE + 1100));
   for (let i = 0; i < 150; i++) { const [a, b, c] = SEEDS[i + 60], f = (clock * (.12 + c * .2) + b) % 1, mist = i < 60; S.put(T.p.x + (a - .5) * 2.1 + Math.sin(clock + a * 9) * .08, T.p.y - .6 + f * 1.5, (c - .5) * .7, mist ? .1 + c * .18 : .012 + c * .022, mist ? [.03, .13, .06] : [.35, 1.7, .6], born * fade * Math.sin(f * Math.PI)); }
 }, 1900);
+}

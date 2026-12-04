@@ -2,8 +2,8 @@
 import { solidDots } from './lab-solid.js';
 import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
-import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
+import { THREE, BOARD } from './lab-3d.js';
+import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -21,15 +21,10 @@ function stoneCanvas() {
   return c;
 }
 
-async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
+export function build(ctx) {
+  const { renderer, scene, camera } = ctx;
+  camera.fov = 32;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  document.body.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .1, 100);
-  scene.environment = environment(renderer);
-  const post = bloomPipeline(renderer);
   const tex = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 
   const bu = { dim: { value: 0 }, time: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, zone: { value: .4 }, crack: { value: 0 } };
@@ -128,16 +123,16 @@ async function main() {
     fragmentShader: 'uniform sampler2D map; varying vec3 c; void main(){ gl_FragColor = vec4(c * texture2D(map, gl_PointCoord).a, 1.); }' }));
   points.frustumCulled = false; world.add(points);
 
-  const host = BOARD && parent !== window && parent.fx3dBoard ? parent : null;
+  const host = ctx.host;
   let W = 0, H = 0, vw = 2.4, vh = 4, dist = 8, ctr = V(0, 0, 0);
-  const layout = () => {
-    W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
+  const layout = (width, height, buf) => {
+    W = width; H = height;
     const px = Math.min(W / 2.5, H / 4), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); vh = H / px; vw = W / px; dist = vh / 2 / tan;
     camera.updateProjectionMatrix(); bu.size.value.set(vw, vh); bu.zone.value = Math.min(vw / 5.6, vh / 8);
     const r = host?.fx3dBoard().board;
     if (r) ctr = V(((r.left + r.width / 2) / W - .5) * vw, (.5 - (r.top + r.height / 2) / H) * vh, 0);
     world.position.set(ctr.x, ctr.y - .55, 0); world.rotation.x = .42;
-    const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
+    pu.px.value = buf.y / 2 / tan;
   };
 
   const mist = fog3d(scene, { color: [.11, .06, .12] });
@@ -171,10 +166,6 @@ async function main() {
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     mist.update(performance.now() / 1000, bu.dim.value);
     pops.forEach((pop, i) => pop(t - [150, 750][i], { x: ctr.x, y: ctr.y - .5 }, camera));
-    post.render(scene, camera);
   };
-  layout();
-  draw(2500); // 先に一度描いて、途中で引っかからないようにする
-  run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, END + FADE);
+  return { layout, draw, end: END + FADE };
 }
-main().catch(fail);
