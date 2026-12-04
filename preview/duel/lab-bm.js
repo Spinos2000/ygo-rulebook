@@ -2,7 +2,7 @@
 // → 緑の宝玉の杖が回りながら現れ、一閃 → 帯がほどけて中からブラック・マジシャンが降り立つ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193556';
 
 const WRAP = 700, SLASH = 2700, LAND = 3600;
 function staff() {

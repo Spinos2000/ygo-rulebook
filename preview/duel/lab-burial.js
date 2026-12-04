@@ -2,7 +2,7 @@
 // つかんで無理やり引き上げる → 土を振りまきながら場へ放り出す
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193556';
 
 const PAY = 300, CRACK = 1200, DRAG = 2300, THROW = 3500, LAND = 4200;
 function stoneCanvas() {
@@ -32,7 +32,11 @@ function main() {
   scene.add(tomb);
   // 土くれ
   const clods = Array.from({ length: 60 }, (_, i) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.05 + SEEDS[i][3] * .11), dirt); scene.add(m); return m; });
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0x050302, transparent: true, depthWrite: false })); scene.add(hole);
+  // すり鉢に掘れた墓穴と、まわりに盛られた土くれ
+  const pit = new THREE.LatheGeometry([[0, -.55], [.45, -.45], [.82, -.2], [1, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 40); pit.rotateX(Math.PI / 2);
+  const hole = new THREE.Mesh(pit, new THREE.MeshBasicMaterial({ color: 0x050302, transparent: true, depthWrite: false, side: THREE.DoubleSide })); scene.add(hole);
+  const soil = new THREE.MeshStandardMaterial({ color: 0x4a3624, roughness: .95, flatShading: true, transparent: true });
+  for (let i = 0; i < 38; i++) { const [p, q, r] = SEEDS[i + 90], g = i / 38 * Math.PI * 2 + p * .2, o = new THREE.Mesh(new THREE.DodecahedronGeometry(.08 + q * .09), soil); o.position.set(Math.cos(g) * (1.02 + r * .1), Math.sin(g) * (1.02 + r * .1), .02 + q * .06); o.rotation.set(p * 6, q * 6, r * 6); hole.add(o); }
   const card = makeCard(tex(cardFace(code)), tex(cardBack())); scene.add(card);
   const sh = shadow(scene, st.dot);
   // 根の腕：先が細くなる、節くれた管
@@ -49,7 +53,7 @@ function main() {
     // 命の光が墓へ
     for (let i = 0; i < 90; i++) { const [a, b, c] = SEEDS[i], p = seg(t, PAY + a * 700, PAY + a * 700 + 800); if (p <= 0 || p >= 1) continue; const e = io(p); ps.put(lerp(heart.x + (b - .5) * 1.6, gy.x, e) + Math.sin(p * Math.PI) * (c - .5) * 2.4, lerp(heart.y, gy.y, e) + Math.sin(p * Math.PI) * .9, .6 + Math.sin(p * Math.PI) * c, .07 + c * .1, [3, .35, .45], Math.sin(p * Math.PI)); }
     const open = out(seg(t, CRACK, CRACK + 600)), close = io(seg(t, LAND, LAND + 700));
-    hole.position.set(gy.x, gy.y, .08); hole.scale.set(1.3 * open * (1 - close), .85 * open * (1 - close), 1); hole.material.opacity = .95 * end;
+    hole.position.set(gy.x, gy.y, .08); hole.scale.set(1.3 * open * (1 - close), .85 * open * (1 - close), 1); hole.material.opacity = .95 * end; soil.opacity = end;
     // 墓石がせり上がる
     const up = out(seg(t, CRACK + 100, CRACK + 800));
     tomb.visible = up > 0 && end > 0; stone.opacity = end;

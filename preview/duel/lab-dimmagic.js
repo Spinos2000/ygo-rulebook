@@ -2,7 +2,7 @@
 // → すき間から光が四方に散り、鎖が巻き取られて扉が開き、呼ばれた魔法使いが出る（鎖は先輩が「完璧」と言った2Dの動きに合わせる）
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, movingCards, V } from './lab-momo.js?v=20261204184510';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, movingCards, V } from './lab-momo.js?v=20261204193556';
 
 const RISE = 300, SHUT = 1500, CHAIN = 2000, KNIFE = 2800, OPEN = 4100, OUT = 4500;
 const OUTLINE = [[-.28, 1.15], [.28, 1.15], [.7, .45], [.34, -1.2], [-.34, -1.2], [-.7, .45]];

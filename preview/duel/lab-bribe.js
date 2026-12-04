@@ -1,7 +1,7 @@
 // 魔宮の賄賂（3D）。合格した2Dの流れ：霧の闇 → 金貨3枚を同時に投げる → 相手が受け取る → 無効にした魔法が砕ける → 相手が1枚引く
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, TOTAL, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204184510';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204193556';
 
 const THROW = 700, TAKE = 2500, HIT = 3050, DRAW = 3850;
 

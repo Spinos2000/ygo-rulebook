@@ -2,17 +2,9 @@
 // 砕けて魔力があふれ → 熟練の黒魔術師が光に溶けて、ブラック・マジシャンが陣の中から現れる
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
+import { circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193556';
 
 const ORB = 500, SPIN = 2300, BURST = 3200, CALL = 3500;
-function circleCanvas() {
-  const c = canvas(512, 512), x = c.getContext('2d'); x.translate(256, 256); x.strokeStyle = '#cdb0ff'; x.fillStyle = '#cdb0ff'; x.lineCap = 'round';
-  for (const [r, w] of [[240, 8], [214, 3], [150, 4], [64, 5]]) { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
-  x.lineWidth = 5; for (const off of [0, Math.PI]) { x.beginPath(); for (let i = 0; i <= 3; i++) { const a = i / 3 * Math.PI * 2 - Math.PI / 2 + off; i ? x.lineTo(Math.cos(a) * 214, Math.sin(a) * 214) : x.moveTo(Math.cos(a) * 214, Math.sin(a) * 214); } x.stroke(); }
-  for (let i = 0; i < 36; i++) { x.save(); x.rotate(i / 36 * Math.PI * 2); x.translate(0, -227); x.lineWidth = 3; x.beginPath(); const [a, b] = SEEDS[i]; x.moveTo(-6, -7); x.lineTo(6 * a, 0); x.lineTo(-6 * b, 8); x.moveTo(0, -8); x.lineTo(2, 8); x.stroke(); x.restore(); }
-  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 - Math.PI / 2; x.beginPath(); x.arc(Math.cos(a) * 150, Math.sin(a) * 150, 30, 0, 7); x.stroke(); x.beginPath(); x.arc(Math.cos(a) * 150, Math.sin(a) * 150, 10, 0, 7); x.fill(); }
-  return c;
-}
 /** 黒魔術の杖：ねじれた柄、三日月の金具、大きな緑の宝玉 */
 function staff() {
   const g = new THREE.Group();
@@ -37,7 +29,7 @@ function main() {
   if (table) { const S = table.__duel.state, u = S.players[0].mzone.find(u => u !== null && S.cards[u].code === '4041'); if (u !== undefined && u !== null) { const p = at3d(rectIn(`#board [data-uid="${u}"]`)); if (p) at = p; } }
   const k = at.w / CW, back = tex(cardBack());
   const skilled = makeCard(tex(cardFace('5649')), back), mage = makeCard(tex(cardFace(born)), back); scene.add(skilled, mage);
-  const circle = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(circleCanvas()), color: new THREE.Color(1.3, 1, 1.9), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); circle.renderOrder = 2; scene.add(circle);
+  const circle = circle3d(scene, 0xa878f0, 6, 2);
   const rod = staff(); scene.add(rod.g);
   const glass = () => new THREE.MeshStandardMaterial({ color: 0x1a0a50, metalness: .5, roughness: .05, emissive: 0x7a50ff, emissiveIntensity: 1.8, transparent: true });
   const orbs = [0, 1, 2].map(i => { const g = new THREE.Group(); const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 3), glass()); const halo = new THREE.Mesh(new THREE.TorusGeometry(.26, .012, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.4, 3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(core, halo); scene.add(g); return { g, core, halo, i }; });

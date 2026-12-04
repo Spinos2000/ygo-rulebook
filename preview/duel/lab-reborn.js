@@ -2,29 +2,11 @@
 // 死者が金の光の翼に包まれて墓地から浮かび上がり、場へ降り立つ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204184510';
+import { circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193556';
 
 const SKY = 700, TOUCH = 1900, RISE = 2300, LAND = 3900;
 
 /** 地に開く輪：古い文字と、目の紋 */
-function glyphCanvas() {
-  const c = canvas(512, 512), x = c.getContext('2d'); x.translate(256, 256);
-  x.strokeStyle = '#ffe6a8'; x.fillStyle = '#ffe6a8'; x.lineCap = 'round';
-  for (const [r, w] of [[244, 7], [226, 3], [168, 5], [96, 3]]) { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
-  for (let i = 0; i < 22; i++) {
-    x.save(); x.rotate(i / 22 * Math.PI * 2); x.translate(0, -197); x.lineWidth = 5;
-    const k = i % 5;
-    x.beginPath();
-    if (k === 0) { x.arc(0, -8, 8, 0, 7); x.moveTo(0, 0); x.lineTo(0, 20); x.moveTo(-10, 5); x.lineTo(10, 5); }
-    else if (k === 1) { x.ellipse(0, 0, 15, 8, 0, 0, 7); x.moveTo(4, 0); x.arc(0, 0, 4, 0, 7); x.moveTo(0, 8); x.lineTo(-6, 20); }
-    else if (k === 2) { x.moveTo(-14, 6); x.quadraticCurveTo(0, -22, 14, 6); x.quadraticCurveTo(0, -2, -14, 6); x.moveTo(0, 6); x.lineTo(0, 20); }
-    else if (k === 3) { for (let n = 0; n < 3; n++) { x.moveTo(-12, -12 + n * 12); x.lineTo(-4, -18 + n * 12); x.lineTo(4, -12 + n * 12); x.lineTo(12, -18 + n * 12); } }
-    else { x.moveTo(0, -18); x.lineTo(14, 16); x.lineTo(-14, 16); x.closePath(); x.moveTo(5, 4); x.arc(0, 4, 5, 0, 7); }
-    x.stroke(); x.restore();
-  }
-  x.lineWidth = 6; for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); x.beginPath(); x.moveTo(0, -104); x.lineTo(14, -150); x.lineTo(0, -160); x.lineTo(-14, -150); x.closePath(); x.stroke(); }
-  return c;
-}
 /** 金の彫り（アンクの面に貼る） */
 function engraveCanvas() {
   const c = canvas(256, 256), x = c.getContext('2d'); x.fillStyle = '#ffd170'; x.fillRect(0, 0, 256, 256);
@@ -86,9 +68,7 @@ function main() {
   const size = to.w / CW;
   const soul = makeCard(tex(cardFace(code)), tex(cardBack())); scene.add(soul);
   const soulShadow = shadow(scene, st.dot);
-  const glyph = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(glyphCanvas()), color: new THREE.Color(1.4, 1.05, .55), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glyph.renderOrder = 2; scene.add(glyph);
-  const glyph2 = glyph.clone(); glyph2.material = glyph.material.clone(); scene.add(glyph2);
+  const glyph = circle3d(scene, 0xe8b850, 4, 1), glyph2 = circle3d(scene, 0xe8b850, 4, 1);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.34, .52, 9, 32, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { time: { value: 0 }, alpha: { value: 0 } },
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: 'varying vec2 v; uniform float time, alpha; void main(){ float s = .55 + .45 * sin(v.x * 44. + v.y * 7. - time * 5.) * sin(v.x * 19. - time * 2.3); float a = alpha * s * smoothstep(0., .08, v.y) * smoothstep(1., .45, v.y) * .5; gl_FragColor = vec4(vec3(1.6, 1.25, .7), a); }' }));

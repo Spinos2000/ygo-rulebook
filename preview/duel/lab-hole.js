@@ -2,16 +2,22 @@
 // 引き伸ばされながら渦を回って吸い込まれる → 穴が一点につぶれ、衝撃の輪が走る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204184510';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204193556';
 
 const OPEN = 400, PULL = 1500, CRUSH = 4100;
 
 /** 円盤：内側ほど熱く速く回る筋。中心は真っ黒 */
 function disk(scene) {
   const u = { time: { value: 0 }, alpha: { value: 0 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
-    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec2 p; uniform float time, alpha;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 96, 96), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
+    // 立体の円盤：中心は深い穴、まわりは盛り上がった輪と渦の腕
+    vertexShader: `varying vec2 p; varying float lit; uniform float time;
+      void main(){ p = position.xy; float r = length(p), a = atan(p.y, p.x);
+        float arm = sin((a + 2.6 / (r + .22) - time * 1.4) * 3.) * smoothstep(.25, .45, r) * smoothstep(1., .55, r);
+        float z = -.6 * exp(-r * r * 11.) + .17 * exp(-pow((r - .42) * 5., 2.)) + .07 * arm;
+        lit = 1. + .35 * arm;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, z, 1.); }`,
+    fragmentShader: `varying vec2 p; varying float lit; uniform float time, alpha;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
       void main(){
@@ -28,7 +34,7 @@ function disk(scene) {
         float core = smoothstep(.262, .235, r);
         c *= 1. - core;
         float al = max(max(core, band * (.35 + n * .75)), rim) + smoothstep(.95, .25, r) * .35;
-        gl_FragColor = vec4(c, clamp(al, 0., 1.) * alpha);
+        gl_FragColor = vec4(c * lit, clamp(al, 0., 1.) * alpha);
       }` }));
   m.renderOrder = 2; scene.add(m);
   return { m, u };

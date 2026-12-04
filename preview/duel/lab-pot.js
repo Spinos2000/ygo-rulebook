@@ -1,6 +1,7 @@
 // 強欲で謙虚な壺（3D）。合格した2Dの流れ（左が緑と黒・右が青と白の渦 → 山札の上の3枚が右から表に → 1枚選ぶ）はそのまま、真ん中に立体の壺を足した（顔は付けず、形と金の装飾を作り込む：先輩 12-04）
+import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js?v=20261204184510';
+import { debris, fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js?v=20261204193556';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, fail } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -224,9 +225,12 @@ async function main() {
     for (const k of ['position', 'color', 'size']) pg.attributes[k].needsUpdate = true;
     if (table && !draw.told && t >= 3300) { draw.told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
     say.textContent = !table && picked < 0 && t >= READY ? '3枚から1枚をタップで選ぶ' : '';
+    pop(t, pot.position.x, pot.position.y + .5);
     post.render(scene, camera);
   };
 
+  const pop = debris(scene, { at: 1500, shape: 'gem', colors: [0xf0c860, 0x60e0a0, 0xa0c8ff], glow: .6, size: .1, spread: 1.8, near: 6 }); // 壺の口からの飛び出し
+  solidify(renderer, scene, { floor: -.6, opacity: .25 });
   layout();
   draw(1800, -1, 0); // 先に一度描いて、途中で引っかからないようにする
   let prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0, told = false;

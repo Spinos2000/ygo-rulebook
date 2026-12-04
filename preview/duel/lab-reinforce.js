@@ -1,7 +1,7 @@
 // 増援（3D）。合格した2Dの流れ：山札が光って震える → 扇形に開いて選ぶ → 選んだ1枚が雑に落ちる → 剣が勢いよく刺さる → 剣は光の玉になって消え、カードは手札へ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204184510';
+import { crack3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js?v=20261204193556';
 
 const OPEN = 1700, PICKABLE = 2500;
 
@@ -53,16 +53,6 @@ function sword() {
   return g;
 }
 /** カードに入るひびと、刃が入った裂け目 */
-function crackCanvas() {
-  const c = canvas(256, 256), x = c.getContext('2d');
-  x.translate(128, 128); x.lineCap = 'round';
-  for (let i = 0; i < 11; i++) {
-    let a = i / 11 * Math.PI * 2 + SEEDS[i][0] * .4, r = 6, px = 0, py = 0;
-    for (let k = 0; k < 5; k++) { r += 12 + SEEDS[i * 5 + k][1] * 14; a += (SEEDS[i * 5 + k][2] - .5) * .6; const nx = Math.cos(a) * r, ny = Math.sin(a) * r; x.strokeStyle = 'rgba(20,8,2,.95)'; x.lineWidth = 7 - k * 1.2; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); x.strokeStyle = 'rgba(255,244,210,.8)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(px + 3, py + 2); x.lineTo(nx + 3, ny + 2); x.stroke(); px = nx; py = ny; }
-  }
-  x.fillStyle = '#080301'; x.beginPath(); x.ellipse(0, 0, 30, 11, .6, 0, 7); x.fill();
-  return c;
-}
 
 function main() {
   const st = stage(), { scene, camera, renderer } = st;
@@ -77,7 +67,7 @@ function main() {
   // 卓の上に重ねる時（?board=1）はタップできないので、選んだカードが無くても自動で進める
   const chosenCode = (table && table.fx3dPicked()) || (new URLSearchParams(location.search).has('board') ? 'auto' : null);
   if (chosenCode) { fan[2].children[1].material.map = tex(cardFace(chosenCode)); }
-  const crack = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: tex(crackCanvas()), transparent: true, depthWrite: false })); crack.renderOrder = 2; scene.add(crack);
+  const crack = crack3d(scene);
   const cardShadow = shadow(scene, st.dot), swordShadow = shadow(scene, st.dot);
   const ps = st.particles(420);
 
@@ -148,7 +138,7 @@ function main() {
     sw.position.set(LAND.x + axis.x * (far - sink), LAND.y + axis.y * (far - sink), .07 + axis.z * (far - sink));
     sw.scale.setScalar(1.12);
     crack.visible = chosen && since >= 1680 && melt < 1;
-    crack.position.set(LAND.x, LAND.y, .085); crack.scale.setScalar(.6 + .4 * out(seg(since, 1680, 1800))); crack.material.opacity = 1 - seg(melt, .4, 1);
+    crack.position.set(LAND.x, LAND.y, .085); crack.scale.setScalar((.6 + .4 * out(seg(since, 1680, 1800))) * 1.25); crack.material.opacity = 1 - seg(melt, .4, 1);
     swordShadow(LAND.x + .45 + axis.x * far, LAND.y - .35 + axis.y * far * .6, .35, 1.5, sw.visible ? .45 * into : 0);
     const dx = -Math.sin(-.62), dy = Math.cos(-.62);
     const hit = chosen ? seg(since, 1680, 2050) : 0;
