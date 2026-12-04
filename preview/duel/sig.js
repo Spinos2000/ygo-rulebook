@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-0941-07fb1d8a02';
+import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-0953-bc9dedc145';
 const TAU = Math.PI * 2;
 /** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
 const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
@@ -13,7 +13,7 @@ const TITLE_OUT = 250;
 const SIG = {
   'ブラック・ホール': 'hole', 'ライトニング・ボルテックス': 'vortex', '激流葬': 'torrent', '聖なるバリアミラーフォース': 'mirror',
   '大嵐': 'storm', 'サイクロン': 'cyclone', 'ハーピィの羽根帚': 'harpie', 'ナイト・ショット': 'night', '神の宣告': 'judgment', '神の警告': 'warning', '奈落の落とし穴': 'pit', '魔宮の賄賂': 'bribe',
-  '強欲な壺': 'greed', '強欲で謙虚な壺': 'humble', '増援': 'reinforce', '封印の黄金櫃': 'sarco', 'テラ・フォーミング': 'terra', 'おろかな埋葬': 'foolish', '手札抹殺': 'erase', '手札断殺': 'sever', '次元幽閉': 'prison', 'ディメンション・マジック': 'dimmagic', '混沌帝龍終焉の使者': 'emperor', '融合': 'fusion', 'エネミーコントローラー': 'controller', '死皇帝の陵墓': 'tomb', '月の書': 'moon', '魔法の筒': 'cylinder', '砂塵のバリアダスト・フォース': 'dust', '死者蘇生': 'revive',
+  '強欲な壺': 'greed', '強欲で謙虚な壺': 'humble', '増援': 'reinforce', '封印の黄金櫃': 'sarco', 'テラ・フォーミング': 'terra', 'おろかな埋葬': 'foolish', '手札抹殺': 'erase', '手札断殺': 'sever', '次元幽閉': 'prison', 'ディメンション・マジック': 'dimmagic', '混沌帝龍終焉の使者': 'emperor', '融合': 'fusion', 'エネミーコントローラー': 'controller', '死皇帝の陵墓': 'tomb', '月の書': 'moon', '闇の護封剣': 'darksword', '異次元からの帰還': 'dimreturn', '王家の眠る谷ネクロバレー': 'necro', '魔法の筒': 'cylinder', '砂塵のバリアダスト・フォース': 'dust', '死者蘇生': 'revive',
   '早すぎた埋葬': 'burial', 'リビングデッドの呼び声': 'call', '超融合': 'superfusion', '未来融合フューチャー・フュージョン': 'future',
   '洗脳ブレインコントロール': 'brain', '光の護封剣': 'swords', '王宮のお触れ': 'decree', 'スキルドレイン': 'drain',
 };
@@ -284,6 +284,41 @@ export function startTerra(root, boardEl, alive, speed) {
   requestAnimationFrame(step);
 }
 
+/* ---------- 選ぶカードの背景（先輩 12-04：選んでいる間も、最後まで止めない）。alive() が false になったら、なだらかに消える ---------- */
+const HOLD = {};
+const holds = new Map();
+export function startHold(root, boardEl, key, alive, speed) {
+  if (!HOLD[key] || !boardEl || (holds.get(key) || {}).isConnected) return;
+  const cv = document.createElement('canvas'); cv.className = 'hold-sky'; cv.style.cssText = 'position:fixed;inset:0;z-index:18;pointer-events:none'; // 選ぶ画面（暗幕19・シート20・扇28）の後ろ
+  (root.querySelector('.droot') || root).appendChild(cv); holds.set(key, cv);
+  const seed = Array.from({ length: 90 }, () => [Math.random(), Math.random(), Math.random()]);
+  let t = 0, last = null, quiet = 0, out = 0;
+  const step = now => {
+    if (!cv.isConnected) return;
+    const dt = last === null ? 0 : Math.min(50, now - last) * (speed || 1) * (window.__fxSlow || 1); last = now; t += dt;
+    if (!out) { quiet = alive() ? 0 : quiet + dt; if (quiet > 500 && t > 2200) out = t; }
+    const fade = out ? 1 - soft((t - out) / SOFT_OUT) : 1;
+    if (fade <= 0 || !boardEl.isConnected) { cv.remove(); return; }
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1), W = window.innerWidth, H = window.innerHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+    const r = boardEl.getBoundingClientRect(), B = { left: r.left, top: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2, bottom: r.bottom };
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    cv.style.opacity = String(fade);
+    c.save(); c.beginPath(); c.rect(B.left, B.top, B.w, B.h); c.clip(); HOLD[key](c, t, B, Math.max(.7, Math.min(1.6, B.w / 420)), seed); c.restore();
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+/* 異次元からの帰還：空間が縦に裂けて、紫と白の光がにじみ出す */
+HOLD.dimreturn = (c, t, B, U, seed) => {
+  const k = fadeIn(t, 0, 900), open = fadeIn(t, 500, 1300);
+  c.globalAlpha = k * .5; c.fillStyle = '#10062a'; c.fillRect(B.left, B.top, B.w, B.h); c.globalAlpha = 1;
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + t / 3200, r = B.w * (.16 + .16 * seed[i][0]) * (.4 + open * .6); puff(c, B.cx + Math.cos(a) * r, B.cy + Math.sin(a) * r * 1.2, (40 + 50 * seed[i][1]) * U, i % 2 ? '150,90,230' : '90,60,170', .3 * k); }
+  const hh = B.h * .42 * open, ww = 30 * U * open * (1 + .12 * Math.sin(t / 380));
+  c.globalCompositeOperation = 'lighter'; puff(c, B.cx, B.cy, 130 * U * open, '190,150,255', .55 * open);
+  if (hh > 1) { for (const [m, col] of [[2.2, 'rgba(160,100,255,.35)'], [1.3, 'rgba(205,170,255,.6)'], [.55, 'rgba(255,250,255,.95)']]) { c.fillStyle = col; c.beginPath(); c.moveTo(B.cx, B.cy - hh); for (let i = 1; i < 12; i++) { const v = i / 12; c.lineTo(B.cx + Math.sin(v * Math.PI) * ww * m + Math.sin(i * 7 + t / 260) * 3 * U, B.cy - hh + hh * 2 * v); } c.lineTo(B.cx, B.cy + hh); for (let i = 11; i > 0; i--) { const v = i / 12; c.lineTo(B.cx - Math.sin(v * Math.PI) * ww * m + Math.sin(i * 5 + t / 290) * 3 * U, B.cy - hh + hh * 2 * v); } c.closePath(); c.fill(); } }
+  seed.forEach(([a, b, s]) => { const p = (b + t / (2600 + s * 1800)) % 1, g = a * TAU + p * 2.4, r = p * B.w * .55; c.fillStyle = `rgba(225,205,255,${.8 * (1 - p) * open})`; c.beginPath(); c.arc(B.cx + Math.cos(g) * r, B.cy + Math.sin(g) * r, (1 + s * 1.8) * U, 0, TAU); c.fill(); });
+};
 let swirl = null;
 const SWIRL_BORN = 800;
 export function startSwirl(root) {
@@ -773,6 +808,83 @@ function flipDown(S, f, when) {
   });
 }
 const FX = {
+  /* ---------- 先輩 12-04 の10枚（第2弾）：闇の護封剣／異次元からの帰還／ネクロバレー ---------- */
+  /* 闇の護封剣：闇が下り、黒い剣が相手の場へ勢いよく突き刺さって檻になり、モンスターが裏返る */
+  darksword(S) {
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, F = S.I.flips || [];
+    S.full = true; hideSelfSoon(S);
+    const cy = F.length ? F.reduce((a, f) => a + f.from.y, 0) / F.length : (S.I.me ? B.top + h * .3 : B.bottom - h * .3);
+    const swords = [-.36, -.18, 0, .18, .36].map((fx, i) => ({ x: B.cx + w * fx, y: cy + (i % 2 ? 22 : 44) * U, at: 700 + [2, 0, 4, 1, 3][i] * 170, tilt: (i - 2) * .06 }));
+    S.floor = [(c, t) => {
+      const k = fadeIn(t, 0, 900);
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
+      c.globalAlpha = k * .55; c.fillStyle = '#07020f'; c.fillRect(B.left, B.top, w, h); c.globalAlpha = 1;
+      for (let i = 0; i < 14; i++) puff(c, B.left + w * (((i * .37) + t / (9000 + i * 300)) % 1), cy + Math.sin(i * 2 + t / 900) * 46 * U, (44 + i % 4 * 14) * U, i % 2 ? '70,20,100' : '10,0,20', .34 * k);
+      c.restore();
+    }];
+    S.over = [(c, t) => swords.forEach(q => {
+      const p = (t - q.at) / 190; if (p < 0) return;
+      const drop = Math.max(0, 1 - Math.min(1, p) ** 2) * h * .8, sh = 118 * U, wob = p > 1 ? Math.sin((t - q.at) / 26) * .07 * Math.max(0, 1 - (p - 1) / 2.4) : 0;
+      c.save(); c.translate(q.x, q.y - drop); c.rotate(q.tilt + wob);
+      puff(c, 0, -sh * .5, 46 * U, '120,50,170', .4);
+      const g = c.createLinearGradient(-9 * U, 0, 9 * U, 0); g.addColorStop(0, '#0a0610'); g.addColorStop(.5, '#5a4478'); g.addColorStop(1, '#140a20');
+      c.fillStyle = g; c.strokeStyle = '#b494e0'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(-9 * U, -18 * U); c.lineTo(-7 * U, -sh * .74); c.lineTo(7 * U, -sh * .74); c.lineTo(9 * U, -18 * U); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#2a1840'; c.fillRect(-24 * U, -sh * .74 - 8 * U, 48 * U, 9 * U); c.strokeRect(-24 * U, -sh * .74 - 8 * U, 48 * U, 9 * U); c.fillRect(-4.5 * U, -sh, 9 * U, sh * .26);
+      c.fillStyle = '#9a6ad0'; c.beginPath(); c.arc(0, -sh, 7 * U, 0, TAU); c.fill();
+      c.restore();
+    })];
+    swords.forEach(q => at(S, q.at + 190, () => { S.shake = 13 * U; burst(S, q.x, q.y, 16, ['#b494e0', '#3a2058', '#8a8090'], 5, 26, 2); S.rings.push({ x: q.x, y: q.y, r: 6, v: 4 * U, a: .8, c: '#b494e0', lw: 2 }); }));
+    F.forEach((f, i) => flipDown(S, f, 1900 + i * 130));
+    S.end = 3300 + F.length * 130;
+  },
+
+  /* 異次元からの帰還：裂け目は startHold の層。ここは手札の写しを消すだけ */
+  dimreturn(S) {
+    hideSelfSoon(S);
+    at(S, 700, () => { S.shake = 9 * S.U; S.flash = .3; S.flashC = '220,200,255'; });
+    S.end = 2400;
+  },
+
+  /* 王家の眠る谷：両側から岩壁がせり上がり、夕暮れの砂が流れ、墓地に王家の封印が下りる */
+  necro(S) {
+    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top;
+    S.full = true; hideSelfSoon(S);
+    const seeds = Array.from({ length: 60 }, () => [Math.random(), Math.random(), Math.random()]);
+    S.floor = [(c, t) => {
+      const k = fadeIn(t, 0, 1200);
+      c.save(); c.beginPath(); c.rect(B.left, B.top, w, h); c.clip();
+      const sky = c.createLinearGradient(0, B.top, 0, B.bottom); sky.addColorStop(0, 'rgba(56,24,60,.58)'); sky.addColorStop(.45, 'rgba(214,122,52,.4)'); sky.addColorStop(1, 'rgba(60,32,14,.52)');
+      c.globalAlpha = k; c.fillStyle = sky; c.fillRect(B.left, B.top, w, h);
+      puff(c, B.cx, B.top + h * .3, 120 * U, '255,205,130', .55 * k);
+      const rise = fadeIn(t, 200, 1700);
+      for (const side of [-1, 1]) for (const [depth, col, al] of [[.36, '#7a4a26', .6], [.24, '#3c2210', .82]]) {
+        const edge = side < 0 ? B.left : B.right, base = B.bottom + (1 - rise) * h;
+        c.globalAlpha = k * al; c.fillStyle = col; c.beginPath(); c.moveTo(edge, base);
+        const pts = [[0, .96], [.3, .92], [.42, .74], [.6, .7], [.7, .46], [.86, .42], [1, .16], [1.06, 0]];
+        pts.forEach(([x, y], i) => c.lineTo(edge - side * w * depth * x + (i % 2 ? 5 : -3) * U, base - h * (1 - y) * (depth > .3 ? .92 : 1) - 4 * U));
+        c.lineTo(edge, base); c.closePath(); c.fill();
+      }
+      c.globalAlpha = 1;
+      seeds.forEach(([a, b, s]) => { const x = B.left + (a * w + t * (.04 + s * .09)) % w, y = B.top + h * (.45 + b * .55) + Math.sin(t / 500 + a * 9) * 6 * U; puff(c, x, y, (10 + s * 20) * U, '228,190,130', .2 * k); });
+      c.restore();
+    }];
+    S.over = [(c, t) => {
+      const p = fadeIn(t, 1700, 700); if (!p) return;
+      for (const g of [S.I.gy, S.I.myGy, S.I.oppGy]) {
+        if (!g) continue;
+        c.save(); c.translate(g.x, g.y - (1 - p) * 50 * U); c.globalAlpha = p; c.globalCompositeOperation = 'lighter';
+        puff(c, 0, 0, 40 * U, '255,200,90', .7);
+        c.strokeStyle = '#ffe2a0'; c.lineWidth = 2.4 * U; const r = 17 * U;
+        c.beginPath(); c.arc(0, 0, r * 1.25, 0, TAU); c.stroke();
+        c.beginPath(); c.moveTo(0, -r * .8); c.lineTo(r * .82, r * .62); c.lineTo(-r * .82, r * .62); c.closePath(); c.stroke();
+        c.beginPath(); c.ellipse(0, r * .1, r * .36, r * .22, 0, 0, TAU); c.stroke(); c.beginPath(); c.arc(0, r * .1, r * .09, 0, TAU); c.stroke();
+        c.restore();
+      }
+    }];
+    at(S, 400, () => { S.shake = 11 * U; }); at(S, 1200, () => { S.shake = 8 * U; }); at(S, 2400, () => { S.shake = 7 * U; });
+    S.end = 3400;
+  },
+
   /* ---------- 先輩 12-04 の10枚（第1弾）：月の書／魔法の筒／砂塵のバリア ---------- */
   /* 月の書：夜になり、三日月の光が差す。古い本が開いてページがめくれ、月の光を浴びたモンスターが裏返って眠る */
   moon(S) {
@@ -1720,6 +1832,8 @@ function drawMat(S) {
   x.save(); x.globalAlpha = al; m.fn(S, x, m.w, m.h, S.t); x.restore();
 }
 const MAT = {
+  darksword(S, x, w, h) { matFill(x, w, h, ['rgba(12,4,26,.55)', 'rgba(48,16,72,.34)', 'rgba(8,2,16,.55)']); },
+  necro(S, x, w, h) { matFill(x, w, h, ['rgba(70,36,56,.34)', 'rgba(170,104,48,.26)', 'rgba(56,32,14,.34)']); },
   moon(S, x, w, h) { matFill(x, w, h, ['rgba(8,14,44,.5)', 'rgba(24,36,84,.34)', 'rgba(6,10,30,.5)']); },
   cylinder(S, x, w, h) { matFill(x, w, h, ['rgba(36,10,44,.46)', 'rgba(80,20,36,.3)', 'rgba(30,10,24,.46)']); },
   dust(S, x, w, h) { matFill(x, w, h, ['rgba(110,78,40,.4)', 'rgba(160,124,76,.26)', 'rgba(70,48,24,.4)']); },
