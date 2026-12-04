@@ -43,7 +43,8 @@ function main() {
   const pop = debris(scene, { at: RISE, shape: 'gem', colors: [0xb080ff, 0x70ffa0], glow: .6, size: .12 }); // 威力の飛び出し
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
-    fog(.66 * io(seg(t, 0, 900)) * end, clock);
+    // 卓ではこの間に選ぶ画面が出るので、暗がりは薄くして読めるようにする
+    fog((table ? .26 * (1 - .6 * io(seg(t, CIRCLE, RISE))) : .66) * io(seg(t, 0, 900)) * end, clock);
     ps.begin();
     let shake = 0;
     wood.opacity = end;

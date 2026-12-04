@@ -9,9 +9,17 @@ const CORD0 = 1150, CORD1 = 2500, ACT = 3800;
 /** 赤黒い闇と、放射状に走る赤い稲妻のような亀裂 */
 function hell(scene) {
   const u = { time: { value: 0 }, alpha: { value: 0 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec2 p; uniform float time, alpha;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18, 110, 140), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+    // 亀裂の筋が盛り上がり、間はくぼむ（奥へ沈める形なので札は隠れない）
+    vertexShader: `varying vec2 p; varying float lit; uniform float time;
+      float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+      float height(vec2 p){ vec2 q = p - vec2(0., .4); float r = length(q), a = atan(q.y, q.x); vec2 ring = vec2(cos(a), sin(a));
+        float w = noise(vec2(r * 2.6 - time * .8, a * 3.)) * .42; float v = noise((ring + w * vec2(-ring.y, ring.x)) * 4.2 + 7.);
+        return pow(max(0., 1. - abs(v - .5) * 3.2), 2.) * .6 + noise(q * .9 + time * .15) * .4; }
+      void main(){ p = position.xy; float h = height(p); lit = clamp(1. + (height(p + vec2(.25, 0.)) - height(p + vec2(0., .25))) * 2.4, .45, 1.8);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, -(1. - h) * 1.8, 1.); }`,
+    fragmentShader: `varying vec2 p; varying float lit; uniform float time, alpha;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
       void main(){
@@ -27,7 +35,7 @@ function hell(scene) {
         float flick = .65 + .35 * sin(time * 17. + v * 30. + a * 5.);
         c += (vec3(.85,.04,.02) * bolt + vec3(.09,.0,.004) * glow) * flick * smoothstep(.15, .9, r) * smoothstep(7., 2., r);
         ${FEATHER}
-        gl_FragColor = vec4(c, alpha * feather);
+        gl_FragColor = vec4(c * lit, alpha * feather);
       }` }));
   m.position.z = .04; m.renderOrder = 1; scene.add(m);
   return (a, t) => { u.alpha.value = a; u.time.value = t; m.visible = a > 0; };

@@ -101,9 +101,14 @@ async function main() {
 
   // 背景の渦：左は濃い緑と黒（強欲）、右は薄い青と白（謙虚）。全部その場で描く
   const bu = { time: { value: 0 }, born: { value: 0 }, alpha: { value: 1 }, aspect: { value: 1 }, center: { value: new THREE.Vector2(.5, .56) }, area: { value: new THREE.Vector4(0, 0, 1, 1) } };
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: BOARD ? { BOARD: 1 } : {},
-    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 v; uniform float time, born, alpha, aspect; uniform vec2 center; uniform vec4 area;
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 90, 150), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: BOARD ? { BOARD: 1 } : {},
+    // 渦の腕は手前へ盛り上がり（大きく見える）、中心は奥へ落ちる。斜面に光が当たる
+    vertexShader: `varying vec2 v; varying float lit; uniform float time, born, aspect; uniform vec2 center;
+      void main(){ v = uv; vec2 p = (v - center) * vec2(aspect, 1.); float r = length(p), a = atan(p.y, p.x), w = a * 5. + r * 17. - time * 1.9;
+        float h = (.5 + .5 * sin(w)) * smoothstep(.03, .25, r) * born; lit = 1. + .38 * cos(w) * smoothstep(.03, .25, r);
+        float depth = 1. - .13 * h + .1 * exp(-r * r * 30.);
+        gl_Position = vec4(position.xy * 1.12, 0., depth); }`,
+    fragmentShader: `varying vec2 v; varying float lit; uniform float time, born, alpha, aspect; uniform vec2 center; uniform vec4 area;
       vec3 lin(float r, float g, float b){ return pow(vec3(r, g, b) / 255., vec3(2.2)); }
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
@@ -118,7 +123,7 @@ async function main() {
         c = mix(c, side(lin(20.,112.,52.), lin(111.,192.,176.), lin(240.,248.,255.)), arm * (.45 + .4 * n));
         c += side(lin(47.,154.,85.), lin(150.,180.,200.), lin(255.,255.,255.)) * thin * .5;
         c += lin(200.,245.,255.) * exp(-r * r * 22.) * .5;
-        c *= mix(1., .55, smoothstep(.35, .75, v.x));
+        c *= mix(1., .55, smoothstep(.35, .75, v.x)) * lit;
         float edge = born * 1.6 - r; c = mix(vec3(0.), c, smoothstep(0., .35, edge));
         #ifdef BOARD
           // 卓の上では渦を半透明にして、盤面が透ける
