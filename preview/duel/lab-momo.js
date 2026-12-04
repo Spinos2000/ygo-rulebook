@@ -176,6 +176,27 @@ export function debris(scene, { at, shape = 'shard', colors = [0xffffff], n = 34
   };
 }
 
+/** 立体の地割れ（さしわたし約1）：盛り上がった岩のふちと、奥へ沈んだ黒い裂け目。material.opacity で濃さ */
+export function crack3d(scene) {
+  const g = new THREE.Group();
+  const lip = new THREE.MeshStandardMaterial({ color: 0x8a7458, roughness: .9, flatShading: true, transparent: true, depthWrite: false });
+  const dark = new THREE.MeshBasicMaterial({ color: 0x080301, transparent: true, depthWrite: false });
+  const add = (geo, m) => { const o = new THREE.Mesh(geo, m); o.renderOrder = 2; g.add(o); return o; };
+  for (let i = 0; i < 11; i++) {
+    let a = i / 11 * Math.PI * 2 + SEEDS[i][0] * .4, r = .02, px = 0, py = 0;
+    for (let k = 0; k < 5; k++) {
+      r += .047 + SEEDS[i * 5 + k][1] * .055; a += (SEEDS[i * 5 + k][2] - .5) * .6;
+      const nx = Math.cos(a) * r, ny = Math.sin(a) * r, len = Math.hypot(nx - px, ny - py), ang = Math.atan2(ny - py, nx - px), w = .028 - k * .0045;
+      const mid = [(px + nx) / 2, (py + ny) / 2];
+      const gap = add(new THREE.BoxGeometry(len * 1.08, w, .004), dark); gap.position.set(mid[0], mid[1], .002); gap.rotation.z = ang;
+      for (const side of [-1, 1]) { const o = add(new THREE.TetrahedronGeometry(1), lip), t = SEEDS[(i * 9 + k * 2 + side + 40) % 400][3]; o.position.set(mid[0] - Math.sin(ang) * side * w * .9, mid[1] + Math.cos(ang) * side * w * .9, .006 + t * .012); o.scale.set(len * .55, w * .8, .018 + (5 - k) * .007 * t); o.rotation.set(side * .5, 0, ang + (t - .5) * .5); }
+      px = nx; py = ny;
+    }
+  }
+  const core = add(new THREE.SphereGeometry(.11, 14, 8), dark); core.scale.set(1, .38, .12); core.rotation.z = .6;
+  g.material = { set opacity(v) { lip.opacity = dark.opacity = v; } }; scene.add(g); return g;
+}
+
 /** 舞台を作る。盤面は横5.8×縦8.4の範囲が必ず画面に入る */
 export function stage() {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
