@@ -226,6 +226,14 @@ export function stage() {
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y);
     for (const p of points) p.u.px.value = buf.y / 2 / tan;
   };
+  // 影の設定と、途中で初めて出る物の下準備。動き始める前（最初のコマより先）に済ませて、再生中のカクつきを防ぐ
+  const prepare = () => {
+    if (marked) return; marked = true; casters(); layout();
+    const keep = []; scene.traverse(o => { keep.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    post.render(scene, camera);
+    for (const [o, v, c] of keep) { o.visible = v; o.frustumCulled = c; }
+  };
+  queueMicrotask(prepare);
   return {
     renderer, scene, camera, dot, SEEDS,
     particles(n, additive) { const p = particles(scene, n, dot, additive); points.push(p); W = 0; return p; },
@@ -234,7 +242,7 @@ export function stage() {
       if (innerWidth !== W || innerHeight !== H) layout();
       const t = performance.now();
       camera.position.set(ox + Math.sin(t / 17) * shake, oy + Math.cos(t / 13) * shake, dist);
-      if (!marked) { casters(); marked = true; }
+      if (!marked) prepare();
       post.render(scene, camera);
     },
   };
