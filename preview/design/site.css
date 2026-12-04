@@ -213,3 +213,20 @@ html body:not(#_) .mrc-w{display:block;font-size:0}
 html body:not(#_) .mrc-w::before{display:none}
 html body:not(#_) .mrc-logo{margin:12px 0 8px;padding-left:2px}
 html body:not(#_) .hd-sub .hd-chip{display:none}
+
+/* ---------- 電卓：ボタンは角を丸く・影つき（先輩 12-04） ---------- */
+html body:not(#_) .dv-play:not(#_) :is(.qb,.adds button,.bb,.apply button,.turn-go2,.topbar .tb,.ftabs button,.amt button,.sync-pill):not(#_){
+  border-radius:12px!important;box-shadow:0 1px 0 rgba(15,27,51,.06),0 3px 8px -2px rgba(15,27,51,.22)!important;transition:transform .08s,box-shadow .08s}
+html body:not(#_) .dv-play:not(#_) :is(.qb,.adds button,.bb,.apply button,.turn-go2,.topbar .tb,.ftabs button,.amt button):not(#_):active{
+  transform:translateY(2px)!important;box-shadow:0 1px 2px rgba(15,27,51,.18)!important}
+html body:not(#_) .dv-play:not(#_) .apply .dmg:not(#_){box-shadow:0 3px 10px -2px rgba(255,90,31,.5)!important}
+html body:not(#_) .dv-play .amt output{border-radius:12px!important}
+:root[data-theme="dark"] html body:not(#_) .dv-play:not(#_) :is(.qb,.adds button,.bb,.apply button):not(#_){box-shadow:0 3px 8px -2px rgba(0,0,0,.5)!important}
+/* ログ・電卓・カード盤の切りかえ：選んでいるのは紺 */
+html body:not(#_) .dv-play .ftabs{border:0!important;background:transparent!important;gap:6px}
+html body:not(#_) .dv-play .ftabs button{background:var(--surface)!important;color:var(--muted)!important;border:1px solid var(--line)!important}
+html body:not(#_) .dv-play .ftabs button[aria-selected="true"]{background:var(--edge)!important;color:var(--bg)!important;border-color:var(--edge)!important}
+/* ターンの帯：自分のターン＝オレンジ、相手のターン＝青 */
+html body:not(#_) .dv-play .turnbar{background:var(--sig)!important;border:0!important;border-radius:12px!important}
+html body:not(#_) .dv-play .turnbar.opp-turn{background:var(--obelisk)!important}
+html body:not(#_) .dv-play .bb .ci{width:22px;height:22px;margin:0 auto 2px}

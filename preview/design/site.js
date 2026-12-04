@@ -20,10 +20,13 @@
     help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/>',
     clip:'<rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3h6v1M8 10h8M8 14h8M8 18h5"/>',
     news:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 9h6M7 13h10M7 16h10"/>',
+    crown:'<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
+    coin:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/>',
+    dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/>',
     film:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>'
   };
   var MAP={'🏠':'home','⚔️':'swords','📊':'chart','📜':'book','⚙️':'gear','👤':'user','🧑‍🤝‍🧑':'users','👥':'users','🏆':'trophy',
-    '🤖':'cpu','🔎':'find','🚨':'ban','🛠️':'tool','👾':'monster','🪄':'wand','🃏':'deck','📖':'book','❓':'help','📋':'clip','📰':'news','🎬':'film','🧮':'calc'};
+    '🤖':'cpu','🔎':'find','🚨':'ban','🛠️':'tool','👾':'monster','🪄':'wand','🃏':'deck','📖':'book','❓':'help','📋':'clip','📰':'news','🎬':'film','🧮':'calc','👑':'crown','🪙':'coin','🎲':'dice'};
   function svg(n){return '<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">'+P[n]+'</svg>';}
   var EMO=/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍(?:\p{Extended_Pictographic})️?|[\u{1F3FB}-\u{1F3FF}])*\s?/gu;
   var ICON_SEL='.tabbar button .i,.tile .i,.me-links a > span,.hacc-b > span,.hb > span,.cr-ic,.srch-box > span[aria-hidden],.news-ttl';
@@ -39,6 +42,7 @@
       if(k){ el.innerHTML=svg(k); el.classList.add('ic'); }
     });
   }
+  function bbIcons(){ document.querySelectorAll('.bb').forEach(function(b){ var t=b.firstChild; if(!t||t.nodeType!==3) return; var v=t.nodeValue.trim(), k=MAP[v]||MAP[v.replace(/️/g,'')]; if(!k) return; var sp=document.createElement('span'); sp.innerHTML=svg(k); t.replaceWith(sp.firstChild); }); }
   function strip(root){
     var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){
       var p=n.parentElement; if(!p||p.closest(SKIP)) return NodeFilter.FILTER_REJECT;
@@ -64,7 +68,7 @@
       if((parseFloat(cs.borderTopWidth)>=2&&cs.borderTopColor===e)||(parseFloat(cs.borderLeftWidth)>=2&&cs.borderLeftColor===e)||(parseFloat(cs.borderBottomWidth)>=2&&cs.borderBottomColor===e)) el.classList.add('v6-thin'); }
   }
   var tt=0; function thinLater(){ clearTimeout(tt); tt=setTimeout(function(){ try{ thin(); }catch(e){} },250); }
-  function run(root){ try{ icons(root); strip(root); }catch(e){} thinLater(); }
+  function run(root){ try{ icons(root); bbIcons(); strip(root); }catch(e){} thinLater(); }
   var busy=false;
   function later(){ if(busy) return; busy=true; requestAnimationFrame(function(){ busy=false; mo.disconnect(); run(document.body); mo.observe(document.body,{childList:true,subtree:true,characterData:true}); }); }
   var mo=new MutationObserver(later);
