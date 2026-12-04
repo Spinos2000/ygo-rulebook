@@ -277,3 +277,14 @@ html body:not(#_) .v6-toc-btn{display:flex;align-items:center;gap:10px;width:cal
 .v6-toc li button.on .t{font-weight:900}
 html body:not(#_) .tabbar .v6-toc-btn:not(#_){display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;min-height:0!important;
   background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:12px!important;padding:10px 14px!important;margin:8px auto 4px!important}
+
+/* ---------- 紺の帯：暗い画面では一段明るい紺に（白い帯にしない） ---------- */
+:root{--band:#0F1B33;--band-ink:#FFFFFF;--band-sub:#AEB8CF}
+:root[data-theme="dark"]{--band:#1A2A48;--band-ink:#F2F4F8;--band-sub:#93A0BC}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--band:#1A2A48;--band-ink:#F2F4F8;--band-sub:#93A0BC}}
+html body:not(#_) :is(.me-card,.pv-band,.grp,.hd-chip,.srch-back,.pfi-up,.subnav .toc a.on,.hacc-b[aria-expanded="true"]):not(#_){background:var(--band)!important;color:var(--band-ink)!important}
+html body:not(#_) .me-card:not(#_) :is(.acct-l,.me-nm b){color:var(--band-ink)!important}
+html body:not(#_) .me-card:not(#_) :is(.me-nm small,.me-stats){color:var(--band-sub)!important}
+html body:not(#_) .me-card:not(#_) .acct-out{color:var(--band-sub)!important;border-color:color-mix(in srgb,var(--band-ink) 30%,transparent)!important}
+html body:not(#_) .pv-band:not(#_) a{color:var(--band-ink)!important;border-color:color-mix(in srgb,var(--band-ink) 35%,transparent)!important}
+html body:not(#_) .dv-play:not(#_) :is(.ftabs button[aria-selected="true"],.turn-go2:not(.wait)){background:var(--band)!important;color:var(--band-ink)!important;border-color:var(--band)!important}
