@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1005-f6d5c3914a';
-import { fullThink } from './ai/levels.js?v=20261204-1005-f6d5c3914a';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1005-f6d5c3914a';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1005-f6d5c3914a';
-import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1005-f6d5c3914a';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1005-f6d5c3914a';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1005-f6d5c3914a';
-import { firstEntrance } from './aces.js?v=20261204-1005-f6d5c3914a';
-import { RULINGS } from './data/rulings.js?v=20261204-1005-f6d5c3914a';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1005-f6d5c3914a';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1005-f6d5c3914a';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1005-f6d5c3914a';
-import { joinSiteRoom } from './net/site-room.js?v=20261204-1005-f6d5c3914a';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1025-bf28d835f5';
+import { fullThink } from './ai/levels.js?v=20261204-1025-bf28d835f5';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1025-bf28d835f5';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1025-bf28d835f5';
+import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1025-bf28d835f5';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1025-bf28d835f5';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1025-bf28d835f5';
+import { firstEntrance } from './aces.js?v=20261204-1025-bf28d835f5';
+import { RULINGS } from './data/rulings.js?v=20261204-1025-bf28d835f5';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1025-bf28d835f5';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1025-bf28d835f5';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1025-bf28d835f5';
+import { joinSiteRoom } from './net/site-room.js?v=20261204-1025-bf28d835f5';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261204-1005-f6d5c3914a';
-import { CARD_POOL } from './data/cardpool.js?v=20261204-1005-f6d5c3914a';
-import { DECKS } from './data/decks.js?v=20261204-1005-f6d5c3914a';
-import { SCRIPTS } from './cards/index.js?v=20261204-1005-f6d5c3914a';
+} from './engine/game.js?v=20261204-1025-bf28d835f5';
+import { CARD_POOL } from './data/cardpool.js?v=20261204-1025-bf28d835f5';
+import { DECKS } from './data/decks.js?v=20261204-1025-bf28d835f5';
+import { SCRIPTS } from './cards/index.js?v=20261204-1025-bf28d835f5';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -672,7 +672,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261204-1005-f6d5c3914a', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261204-1025-bf28d835f5', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1671,7 +1671,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261204-1005-f6d5c3914a';
+const DUEL_BUILD = '20261204-1025-bf28d835f5';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -2138,7 +2138,7 @@ function renderDetail() {
   const el = $('#detail');
   if (S.pending && isRemote(S.pending.request.player)) { el.innerHTML = `<h3>${netMode() ? `${esc(NAME(OPP()))}が選んでいます…` : 'CPUが考え中…'}</h3><p class="prompt">${esc(S.pending.request.prompt)}</p>`; return; }
   if (S.pending && isDeckPick(S.pending.request)) {
-    el.innerHTML = `<h3>あなたの選択</h3><p class="prompt">${esc(S.pending.request.prompt)}</p><p class="tl">広げた${fanSrc(S.pending.request) === 'hand' ? '手札' : '山札'}から選んでください。</p>`;
+    el.innerHTML = `<h3>あなたの選択</h3><p class="prompt">${esc(S.pending.request.prompt)}</p><p class="tl">広げた${{ hand: '手札', deck: '山札', pile: 'カード' }[fanSrc(S.pending.request)]}から選んでください。</p>`;
     if (!fxSoon()) openFan(); // これから演出がある時は、演出が終わってから広げる
     return;
   }
@@ -2170,6 +2170,9 @@ function fanSrc(r) {
   const every = z => r.options.every(u => S.cards[u].zone === z && S.cards[u].owner === r.player);
   if (every('deck')) return 'deck';
   if (every('hand') && /捨て|墓地/.test(r.prompt)) return 'hand';
+  // 墓地・除外・EXデッキから（手札や場とまざっていても）選ぶ時も、扇形に開く（先輩 12-04）
+  const zones = r.options.map(u => S.cards[u].zone);
+  if (zones.some(z => z === 'gy' || z === 'banished' || z === 'extra') && zones.every(z => ['deck', 'gy', 'banished', 'extra', 'hand', 'mzone', 'emz'].includes(z))) return 'pile';
   return null;
 }
 function isDeckPick(r) { return !!fanSrc(r); }
@@ -2239,16 +2242,16 @@ function openFan() {
   if (fan && fan.key === key) return;
   closeFan();
   if (isTopReveal(r)) { openTopReveal(r, key); return; }
-  const p = r.player, src = fanSrc(r), all = src === 'hand' ? (sortsHand(p) ? sortHand(S, S.players[p].hand) : [...S.players[p].hand]) : sortForFan(S.players[p].deck);
+  const p = r.player, src = fanSrc(r), all = src === 'hand' ? (sortsHand(p) ? sortHand(S, S.players[p].hand) : [...S.players[p].hand]) : sortForFan(r.options);
   const layer = document.createElement('div');
   layer.className = 'fan-layer';
   const range = r.min === r.max ? `${r.min}枚選ぶ` : `${r.min}〜${r.max}枚選ぶ`;
   const pickFx = src === 'deck' && r.max === 1 && (S.chain || []).some(l => ['reinforce', 'sarco', 'terra', 'foolish'].includes(sigKey(defOf(S, l.uid).name)));
-  layer.innerHTML = `<div class="fan-head"><b>${esc(r.prompt)}</b><span>${src === 'hand' ? '手札' : '山札'} ${all.length}枚から${range}（明るいカードが選べます）</span></div><div class="fan-area"></div>`
+  layer.innerHTML = `<div class="fan-head"><b>${esc(r.prompt)}</b><span>${src === 'hand' ? `手札 ${all.length}枚から${range}（明るいカードが選べます）` : `${all.length}枚から${range}（1回目で効果、もう1回で決定）`}</span></div><div class="fan-area"></div>`
     + `<div class="fan-btns">${history.length ? '<button class="btn ghost" data-fanundo aria-label="ひとつ戻す">↶ ひとつ戻す</button>' : ''}${r.min === 0 ? '<button class="btn" data-fanskip>選ばない</button>' : ''}${r.max > 1 ? '<button class="btn primary" data-fanok disabled>決定</button>' : ''}</div>`;
   $('.droot').appendChild(layer);
   const area = layer.querySelector('.fan-area');
-  area.innerHTML = (pickFx ? sortForFan(r.options) : all).map(u => fanCardHtml(u, false)).join('');
+  area.innerHTML = all.map(u => fanCardHtml(u, false)).join('');
   const els = [...area.children];
   els.forEach(el => { if (!r.options.includes(Number(el.dataset.fan))) el.classList.add('dim'); });
   // 引いた直後に手札から選ぶ時（暗黒界の取引など）：引いたカードを右、残りの手札を左の扇に置く
@@ -2260,17 +2263,15 @@ function openFan() {
     added.forEach(el => el.classList.add('new'));
     area.append(...kept, ...added);
     layoutHandAdd(area, kept, added);
-  } else layoutFan(area, els, src === 'hand' || (pickFx && els.length <= 12));
+  } else layoutFan(area, els, src === 'hand' || els.length <= 12);
   fan = { key, layer, sel: [], req: r, p, src, pickFx };
   if (pickFx) { const tip = layer.querySelector('.fan-head span'); if (tip) tip.textContent = narrow() ? `${els.length}枚から選ぶ（1回目で効果、もう1回で決定）` : `${els.length}枚から選ぶ`; }
   // 山札（または手札）の場所から、カードが扇の形に開く
   const from = src === 'hand' ? handEl(p) : pileEl(p, 'deck');
   if (src !== 'hand') glowPile(p);
   const opened = from ? flyIn(els, centerOf(rectOf(from))) : Promise.resolve();
-  // デッキから選ぶ時（サーチ）：開き終わったら、選べるカードを墓地と同じ「扇の左右スクロール」にまとめる（No.4 ボスの注文）。
-  // 真ん中のカードが大きくなって効果が下に出る。真ん中のカードを押すと選ぶ、ほかのカードを押すと真ん中に来る
-  if (pickFx) return; // 扇のまま選ぶ
-  if (src === 'deck') { opened.then(() => { if (fan && fan.layer === layer) fanCarousel(layer, els); }); return; }
+  // デッキ・墓地などから選ぶ時は、扇のまま選ぶ（先輩 12-04：横に送る形にしない）
+  if (src !== 'hand') return;
   // 開き終わったら、選べるカードを下の段にまとめる（押しやすいように）
   if (src !== 'hand' && els.some(el => el.classList.contains('dim'))) opened.then(() => {
     if (!fan || fan.layer !== layer) return;
@@ -2287,22 +2288,6 @@ function openFan() {
     setTimeout(() => area.classList.remove('sorting'), 600);
     const tip = layer.querySelector('.fan-head span'); if (tip && narrow()) tip.textContent = '下に並んだカードから選べます（1回目で効果、もう1回で決定）';
   });
-}
-/** デッキから選ぶ扇を、左右スクロールに作りかえる（選べないカードは後ろの扇に薄く残す） */
-function fanCarousel(layer, els) {
-  const picks = sortForFan(els.filter(el => !el.classList.contains('dim')).map(el => Number(el.dataset.fan)));
-  const rest = els.filter(el => el.classList.contains('dim')), area = layer.querySelector('.fan-area');
-  els.filter(el => !el.classList.contains('dim')).forEach(el => el.remove());
-  if (rest.length) { area.classList.add('sorting'); layoutFan(area, rest); setTimeout(() => area.classList.remove('sorting'), 600); } else area.classList.add('empty');
-  const car = document.createElement('div');
-  car.className = 'pile-car fan-car'; car.tabIndex = 0; car.setAttribute('aria-label', '選べるカード');
-  car.innerHTML = picks.map(u => { const d = defOf(S, u); return `<span class="pile-it" data-u="${u}"><span class="${faceCls(d)} pile-face" data-fan="${u}">${faceHtml(u, d, false)}</span></span>`; }).join('');
-  layer.insertBefore(car, layer.querySelector('.fan-btns'));
-  car.animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: fanDur(360), easing: 'cubic-bezier(.2,.8,.2,1)' });
-  const ctl = carousel(car, it => fanPeek(it.querySelector('[data-fan]'), Number(it.dataset.u)));
-  fan.car = ctl;
-  const tip = layer.querySelector('.fan-head span');
-  if (tip) tip.textContent = `左右にスクロールして、真ん中のカードを押すと${fan.req.max > 1 ? '選びます' : pickVerb(fan.req.prompt)}（${picks.length}枚から）`;
 }
 /* ---------- デッキの上から何枚かをめくって1枚選ぶ（強欲で謙虚な壺など） ----------
  * 背景は発動の時から続く渦（左＝濃い緑と黒・右＝薄緑と白）で、デッキから裏側のカードがパラパラと画面の中央へ出てくる。
@@ -2369,7 +2354,8 @@ function fanPeek(el, u) {
   let box = fan.layer.querySelector('.fan-info');
   if (!box) { box = document.createElement('div'); box.className = 'fan-info'; box.setAttribute('aria-live', 'polite'); fan.layer.insertBefore(box, fan.layer.querySelector('.fan-pick') || fan.layer.querySelector('.fan-btns')); }
   const d = defOf(S, u), ok = fan.req.options.includes(u);
-  box.innerHTML = `<b>${esc(d.name)}</b><small>${esc(cardTypeText(d))}</small><p>${esc(d.text || '')}</p><span class="fan-hint">${ok ? `${fan.car ? 'このカードを押すと' : 'もう一度押すと'}${fan.req.max > 1 ? (fan.sel.includes(u) ? '選ぶのをやめます' : '選びます') : pickVerb(fan.req.prompt)}` : 'このカードは選べません'}</span>`;
+  const where = fan.src === 'pile' ? `${S.cards[u].owner === fan.p ? '' : '相手の'}${{ gy: '墓地', banished: '除外', extra: 'EXデッキ', hand: '手札', deck: '山札', mzone: '場', emz: '場' }[S.cards[u].zone] || ''}・` : '';
+  box.innerHTML = `<b>${esc(d.name)}</b><small>${where}${esc(cardTypeText(d))}</small><p>${esc(d.text || '')}</p><span class="fan-hint">${ok ? `${fan.car ? 'このカードを押すと' : 'もう一度押すと'}${fan.req.max > 1 ? (fan.sel.includes(u) ? '選ぶのをやめます' : '選びます') : pickVerb(fan.req.prompt)}` : 'このカードは選べません'}</span>`;
 }
 function fanPick(u) {
   if (!fan || !fan.req.options.includes(u)) return;
@@ -2391,6 +2377,13 @@ async function fanFinish(sel) {
     await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fanDur(260), delay: fanDur(160), fill: 'forwards' }).finished;
     closeFan();
     fanDoneUids = new Set(sel);
+    run({ type: 'answer', value: sel });
+    return;
+  }
+  if (fan.src === 'pile') { // 墓地・除外などから：選んだ扇を閉じて、あとはいつもの移動・召喚の演出にまかせる
+    layer.querySelectorAll('[data-fan]').forEach(el => { if (sel.includes(Number(el.dataset.fan))) el.classList.add('picked'); });
+    await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fanDur(260), delay: fanDur(160), fill: 'forwards' }).finished;
+    closeFan();
     run({ type: 'answer', value: sel });
     return;
   }
