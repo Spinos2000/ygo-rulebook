@@ -8,6 +8,10 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const USE = {
+  'lab-witch': { card: '4580', on: 'sig', key: 'witch', mons0: ['4580'], hand0: ['5559', '8993', '6161'], deck0: ['7094'], hint: '手札の上級モンスターを、ウィッチを生け贄にして召喚' },
+  'lab-swords': { card: '4354', on: 'sig', key: 'swords' },
+  'lab-fusion': { card: '4837', on: 'sig', key: 'fusion', hand0: ['4837', '4041', '4983'], extra0: ['5628'] },
+  'lab-torrent': { card: '5114', on: 'sig', key: 'torrent', tp: 1, set0: ['5114'], hand1: ['5649'], opp: [a => a.type === 'normalSummon'] },
   'lab-terra': { card: '5537', on: 'pick', key: 'terra', deck0: ['5533', '6759'] },
   'lab-dimmagic': { card: '5752', on: 'sig', key: 'dimmagic', hand0: ['5752', '4041', '8993'] },
   'lab-burial': { card: '4966', on: 'sig', key: 'burial', gy0: ['4041'] },
@@ -32,7 +36,7 @@ const USE = {
   'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
 };
 const FX = [
-  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['死皇帝の陵墓', 'lab-tomb'], ['神の宣告', 'lab-judge'], ['テラ・フォーミング', 'lab-terra'], ['ディメンション・マジック', 'lab-dimmagic'], ['早すぎた埋葬', 'lab-burial'], ['チキンレース', 'lab-chicken'], ['暗黒界の取引', 'lab-dwdeal'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
+  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['死皇帝の陵墓', 'lab-tomb'], ['神の宣告', 'lab-judge'], ['テラ・フォーミング', 'lab-terra'], ['ディメンション・マジック', 'lab-dimmagic'], ['早すぎた埋葬', 'lab-burial'], ['チキンレース', 'lab-chicken'], ['暗黒界の取引', 'lab-dwdeal'], ['黒き森のウィッチ', 'lab-witch'], ['光の護封剣', 'lab-swords'], ['融合', 'lab-fusion'], ['激流葬', 'lab-torrent'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
   ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['聖なるバリア －ミラーフォース－', 'lab-mirror'], ['死者蘇生', 'lab-reborn'], ['ブラック・ホール', 'lab-hole'], ['エネミーコントローラー', 'lab-controller'],
 ];
 const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
@@ -43,12 +47,14 @@ mountDuel(host, { demo: true });
 function board(cfg = {}) {
   const sc = { mons: { 0: ['4041', '7094'], 1: ['4041', '5649'] }, set: { 0: ['4887'], 1: ['5114', '4342'] }, hand: { 0: ['7389', '6161', '8993', '7349', '5328', '4821'], 1: ['4842', '5544', '4861'] } };
   if (cfg.hand0) sc.hand[0] = cfg.hand0;
+  if (cfg.hand1) sc.hand[1] = cfg.hand1;
+  if (cfg.mons0) sc.mons[0] = cfg.mons0;
   // 使うカードが手札に無ければ入れる。伏せて使う札（set0）は手札に入れない
   if (cfg.set0) { sc.set[0] = cfg.set0; sc.hand[0] = ['8993', '6161', '5328']; }
-  else if (cfg.card && !sc.hand[0].includes(cfg.card)) sc.hand[0] = [cfg.card, ...sc.hand[0].slice(0, 4)];
+  else if (cfg.card && !cfg.mons0 && !sc.hand[0].includes(cfg.card)) sc.hand[0] = [cfg.card, ...sc.hand[0].slice(0, 4)];
   const gy1 = cfg.gy1 || [], gy0 = cfg.gy0 || [], deck0 = cfg.deck0 || [], tp = cfg.tp || 0;
   const need = p => [...sc.mons[p], ...sc.set[p], ...sc.hand[p], ...(p ? gy1 : [...deck0, ...gy0])];
-  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('7094'), ...need(p)], extra: [] })), seed: 7, firstPlayer: tp, shuffle: false });
+  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('7094'), ...need(p)], extra: p ? [] : (cfg.extra0 || []) })), seed: 7, firstPlayer: tp, shuffle: false });
   for (const p of [0, 1]) {
     const P = s.players[p];
     for (const u of P.hand) Object.assign(s.cards[u], { zone: 'deck', faceUp: false }); P.deck.push(...P.hand); P.hand = [];
@@ -94,7 +100,7 @@ function ready(file, name) {
   oppStep = 0; last = null;
   if (!using) return;
   list.hidden = true; open.hidden = true; $('hint').hidden = false;
-  $('hintText').textContent = using.set0 ? `相手が動いたら、伏せた「${CARD_POOL[using.card].name}」を発動` : `手札の「${CARD_POOL[using.card].name}」をタップして発動`;
+  $('hintText').textContent = using.hint ? using.hint : using.set0 ? `相手が動いたら、伏せた「${CARD_POOL[using.card].name}」を発動` : `手札の「${CARD_POOL[using.card].name}」をタップして発動`;
 }
 for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = USE[file] ? `${name}（卓で使う）` : name; b.onclick = () => ready(file, name); list.querySelector('.row').appendChild(b); }
 $('back').onclick = () => { $('hint').hidden = true; list.hidden = false; };
