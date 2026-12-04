@@ -44,7 +44,15 @@
       var p=n.parentElement; if(!p||p.closest(SKIP)) return NodeFilter.FILTER_REJECT;
       EMO.lastIndex=0; return EMO.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP;}});
     var a=[],n; while((n=w.nextNode())) a.push(n);
-    a.forEach(function(n){ n.nodeValue=n.nodeValue.replace(EMO,''); });
+    a.forEach(function(n){
+      var nv=n.nodeValue.replace(EMO,''), p=n.parentElement;
+      /* 絵文字だけのボタン等：消すと空になる時は、記号があれば記号に、なければ残す */
+      if(!nv.trim()&&p&&p.textContent.trim()===n.nodeValue.trim()&&!p.querySelector('svg')){
+        var k=MAP[n.nodeValue.trim()]||MAP[n.nodeValue.trim().replace(/️/g,'')];
+        if(k){ var sp=document.createElement('span'); sp.innerHTML=svg(k); n.replaceWith(sp.firstChild); }
+        return;
+      }
+      n.nodeValue=nv; });
   }
   /* 太い濃い線（前のデザインの名残り）を細い線に */
   var KEEP='.tile.big,.hacc-b,.lpc-me,.lpc-op,.sec-h,.cpu-host,.cpu-host *,.v6-tag,.av,.me-av';
