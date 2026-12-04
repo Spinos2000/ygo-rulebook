@@ -8,6 +8,7 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const USE = {
+  'lab-tomb': { card: '6759', on: 'sig', key: 'tomb' },
   'lab-hole': { card: '4342', on: 'sig', key: 'hole' },
   'lab-mirror': { card: '4887', on: 'sig', key: 'mirror', tp: 1, set0: ['4887'], opp: [a => a.type === 'nextPhase' && a.to === 'battle', a => /attack/i.test(a.type)] },
   'lab-three2': { card: '6161', on: 'pick', key: 'sarco' },
@@ -24,7 +25,7 @@ const USE = {
   'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
 };
 const FX = [
-  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
+  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['死皇帝の陵墓', 'lab-tomb'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
   ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['聖なるバリア －ミラーフォース－', 'lab-mirror'], ['死者蘇生', 'lab-reborn'], ['ブラック・ホール', 'lab-hole'], ['エネミーコントローラー', 'lab-controller'],
 ];
 const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
