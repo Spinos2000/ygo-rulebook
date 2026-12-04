@@ -109,3 +109,22 @@
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',put); else put();
 })();
+/* CPU対戦の卓（Shadow DOM の中）：まわりの部品だけ v6 の見た目に。カードの絵と3D演出は触らない */
+(function(){
+  var CSS=[
+    ':host{--d-accent:var(--sig)!important;--d-accent-ink:#fff!important;--d-me:var(--sig)!important;--d-opp:var(--obelisk)!important;--d-edge:var(--line)!important;--d-display:var(--display)!important;--d-body:var(--body)!important;--d-num:var(--num)!important}',
+    '.btn,.su-deck,.box,.pstrip,button:not(.card){border-width:1px!important;box-shadow:none!important;font-family:var(--body)}',
+    '.btn{border-radius:12px!important;box-shadow:0 2px 0 rgba(15,27,51,.18),0 6px 14px -3px rgba(15,27,51,.45)!important}',
+    '.btn:active{transform:translateY(2px);box-shadow:0 1px 3px rgba(15,27,51,.35)!important}',
+    '.btn.primary{background:var(--sig)!important;color:#fff!important;border-color:var(--sig)!important}',
+    '.su-deck{border:1px solid var(--line)!important;border-radius:6px!important;background:var(--surface)!important}',
+    '.su-deck.on{border:2px solid var(--sig)!important;background:color-mix(in srgb,var(--sig) 8%,var(--surface))!important}',
+    '.box{border:1px solid var(--line)!important;border-radius:8px!important;box-shadow:0 20px 50px -20px rgba(15,27,51,.5)!important}',
+    '.pstrip{border:1px solid var(--line)!important;border-radius:6px!important}',
+    '.pstrip.me{border-left:4px solid var(--sig)!important}.pstrip.opp{border-left:4px solid var(--obelisk)!important}',
+    '.lp{font-family:var(--num)!important;font-weight:700!important}'
+  ].join('\n');
+  function inject(){ var h=document.querySelector('.cpu-host'); var r=h&&h.shadowRoot; if(!r||r.querySelector('style[data-v6]')) return;
+    var st=document.createElement('style'); st.setAttribute('data-v6',''); st.textContent=CSS; r.appendChild(st); }
+  setInterval(inject,1000);
+})();
