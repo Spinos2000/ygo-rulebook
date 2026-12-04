@@ -82,7 +82,9 @@ export function movingCards() {
   const S = table.__duel.state;
   return [...tableRoot().querySelectorAll('#board [data-uid]')].filter(e => e.style.visibility === 'hidden').map(e => {
     const uid = Number(e.dataset.uid), c = S.cards[uid], r = e.getBoundingClientRect();
-    return c && (c.zone === 'mzone' || c.zone === 'emz') ? { uid, code: c.code, card: c, rect: r, side: r.width > r.height } : null;
+    // 壊された札は状態ではもう墓地でも、画面ではまだ場のマスにある。マスで見分ける
+    const zone = e.closest('[data-zone]')?.dataset.zone || '';
+    return c && /:(mz|emz)/.test(zone) ? { uid, code: c.code, card: c, rect: r, side: r.width > r.height } : null;
   }).filter(Boolean);
 }
 if (table) { const st = document.createElement('style'); st.textContent = '.bar.bottom{display:none!important}'; document.head.appendChild(st); } // 卓で使う時は、見本用の言葉とボタンは出さない
