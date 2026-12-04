@@ -132,3 +132,12 @@ html body .modal-box{box-shadow:0 20px 50px -20px rgba(15,27,51,.45)!important}
 
 /* 見本だと分かる小さな印 */
 .v6-tag{position:fixed;left:8px;top:8px;z-index:99;font:900 11px/1 var(--latin);letter-spacing:.1em;background:var(--sig);color:#fff;padding:5px 8px;border-radius:2px;pointer-events:none}
+
+/* ---------- 細かい直し ---------- */
+html body .pv-band{background:var(--edge)!important;color:var(--bg)!important;border-bottom:0!important;font-family:var(--body)!important}
+html body .pv-band a{background:transparent!important;color:var(--bg)!important;border:1px solid color-mix(in srgb,var(--bg) 35%,var(--edge))!important;border-radius:4px!important}
+html body .pv-band b{font-family:var(--num)!important}
+html body .cr-open .cr-tx b{background:none!important;-webkit-text-fill-color:currentColor!important;color:var(--ink)!important;text-shadow:none!important;font-weight:900}
+html body .srch-box input{border:0!important;outline:0!important}
+html body .srch-box:focus-within{outline:2px solid var(--sig);outline-offset:1px}
+.v6-tag{left:auto;right:8px;top:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px))}
