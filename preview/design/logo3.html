@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MRCのロゴ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
+<style>
+:root{--navy:#0F1B33;--night:#0C1426;--sig:#FF5A1F;--bg:#F4F5F7;--line:#DDE0E6;--muted:#5D667A}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E4E6EA;color:var(--navy);font-family:"Zen Kaku Gothic New",sans-serif;line-height:1.7}
+.w{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;font-weight:900;margin:0 0 4px;display:flex;gap:10px;align-items:center}
+h1::before{content:"";width:5px;height:20px;background:var(--sig);transform:skewX(-14deg)}
+.lead{margin:0 0 18px;font-size:14px;color:var(--muted)}
+.box{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:16px}
+.box h2{font-size:15px;font-weight:900;margin:0;padding:10px 16px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr 1fr}
+@media (max-width:700px){.row{grid-template-columns:1fr}}
+.cell{padding:34px 24px;display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap}
+.cell.l{background:var(--bg)}.cell.d{background:var(--night)}
+.icons{display:flex;gap:18px;align-items:flex-end}
+.icons small{display:block;text-align:center;font-size:11px;color:var(--muted);margin-top:6px}
+.d .icons small{color:#93A0BC}
+svg{display:block}
+.wm{width:100%;max-width:420px;height:auto}
+.spec{padding:12px 16px;font-size:13px;color:var(--muted)}
+.spec li{margin:2px 0}
+</style>
+</head>
+<body>
+
+
+<div class="w">
+<h1>MASTER RULE CLASSIC のロゴ</h1>
+<p class="lead">「切れ目の入った文字」を、文字の幅を実際に測って並べ直しました。文字どうし・棒・罫線が重ならないよう、すき間をそろえています。</p>
+
+<section class="box"><h2>横長のロゴ（ページの上）</h2>
+<div class="row">
+  <div class="cell l"><i data-word="#0F1B33,#FF5A1F,#5D667A"></i></div>
+  <div class="cell d"><i data-word="#F2F4F8,#FF6A2A,#93A0BC"></i></div>
+</div></section>
+
+<section class="box"><h2>アプリのアイコン</h2>
+<div class="row">
+  <div class="cell l"><div class="icons">
+    <div><i data-icon="120"></i><small>大（ホーム画面）</small></div>
+    <div><i data-icon="60"></i><small>中</small></div>
+    <div><i data-icon="32"></i><small>小（タブ）</small></div>
+  </div></div>
+  <div class="cell d"><div class="icons">
+    <div><i data-icon="120"></i><small>大</small></div>
+    <div><i data-icon="60"></i><small>中</small></div>
+    <div><i data-icon="32"></i><small>小</small></div>
+  </div></div>
+</div></section>
+
+<section class="box"><h2>決まり</h2>
+<ul class="spec">
+  <li>文字：Oswald 太字・斜体。「MASTER RULE」と「CLASSIC」の間は文字1つ分あける</li>
+  <li>斜めの棒：14°、2本（左＝文字の色、右＝オレンジ）。文字の高さとそろえる</li>
+  <li>切れ目：文字の高さの真ん中に1本。背景が透けるので、どの色の上でも使える</li>
+  <li>罫線の下：左に「独自環境ルール」、右に「SINCE 2008.03」</li>
+  <li>小さいアイコン（タブ）は、切れ目と下線をはぶいて文字を大きく</li>
+</ul></section>
+</div>
+<script>
+/* ロゴの形（ここだけ直せば全部の見本が変わる）。どの背景でも使えるよう、切れ目は透明 */
+var n=0;
+function word(a,o,sub){var id="c"+(++n);return '<svg class="wm" viewBox="0 0 372 68" role="img" aria-label="MASTER RULE CLASSIC 独自環境ルール"><defs><clipPath id="'+id+'"><rect x="0" y="0" width="380" height="25.6"/><rect x="0" y="27.2" width="380" height="45"/></clipPath></defs>'+
+ '<polygon points="7,12 13,12 6,40 0,40" fill="'+a+'"/><polygon points="17,12 23,12 16,40 10,40" fill="'+o+'"/>'+
+ '<g clip-path="url(#'+id+')" font-family="Oswald" font-weight="700" font-style="italic" font-size="34" letter-spacing="1"><text x="30" y="40" fill="'+a+'">MASTER RULE</text><text x="245" y="40" fill="'+o+'">CLASSIC</text></g>'+
+ '<line x1="30" y1="50.5" x2="368" y2="50.5" stroke="'+a+'" stroke-opacity=".55" stroke-width=".8"/>'+
+ '<text x="30" y="64" font-family="Zen Kaku Gothic New" font-weight="700" font-size="10" letter-spacing="3" fill="'+sub+'">独自環境ルール</text>'+
+ '<text x="368" y="64" text-anchor="end" font-family="Oswald" font-weight="500" font-size="10" letter-spacing="2.5" fill="'+sub+'">SINCE 2008.03</text></svg>';}
+function icon(px){var id="c"+(++n);if(px<48)return '<svg width="'+px+'" height="'+px+'" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0F1B33"/><polygon points="17,34 25,34 17,66 9,66" fill="#FF5A1F"/><text x="29" y="66" font-family="Oswald" font-weight="700" font-style="italic" font-size="40" fill="#fff" textLength="62" lengthAdjust="spacingAndGlyphs">MRC</text></svg>';
+ return '<svg width="'+px+'" height="'+px+'" viewBox="0 0 100 100"><defs><clipPath id="'+id+'"><rect x="0" y="0" width="100" height="49.4"/><rect x="0" y="51.2" width="100" height="50"/></clipPath></defs><rect width="100" height="100" rx="22" fill="#0F1B33"/><polygon points="19,38 25,38 19,62 13,62" fill="#FF5A1F"/><text x="31" y="62" clip-path="url(#'+id+')" font-family="Oswald" font-weight="700" font-style="italic" font-size="30" fill="#fff">MRC</text><line x1="32" y1="71.5" x2="86" y2="71.5" stroke="#FF5A1F" stroke-width="1.6"/></svg>';}
+document.querySelectorAll("[data-word]").forEach(function(e){var c=e.dataset.word.split(",");e.outerHTML=word(c[0],c[1],c[2]);});
+document.querySelectorAll("[data-icon]").forEach(function(e){e.outerHTML=icon(+e.dataset.icon);});
+</script>
+</body>
+</html>
