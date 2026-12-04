@@ -275,3 +275,5 @@ html body:not(#_) .v6-toc-btn{display:flex;align-items:center;gap:10px;width:cal
 .v6-toc li button .t{font-weight:700;font-size:15px}
 .v6-toc li button.on{background:color-mix(in srgb,var(--sig) 10%,var(--surface))}
 .v6-toc li button.on .t{font-weight:900}
+html body:not(#_) .tabbar .v6-toc-btn:not(#_){display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;min-height:0!important;
+  background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:12px!important;padding:10px 14px!important;margin:8px auto 4px!important}
