@@ -17,6 +17,25 @@
   if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register(base+'sw.js',{scope:base||'./'}).catch(function(){});});
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.YGO_INSTALL=e;document.dispatchEvent(new Event('ygo:installable'));});})();
 </script>
+<script>
+/* 身内だけの鍵（MEME）：GATE_READY を true にすると、試作版は入口画面だけになる。
+   true にするのは、Firebaseで firestore.rules を「公開」した後（先にすると誰も入れない）。それまでは ?gate=1 で試せる。
+   身内のメール一覧はこのページには置かない（firestore.rules の isMember の1か所だけ）。本番はまだ鍵をかけない。 */
+(function(){var GATE_READY=true,LOCAL=/^(localhost|127.0.0.1)$/.test(location.hostname);/* 手元の確認用サーバーでは、?gate=1 の時だけ */
+  window.YGO_GATE=location.pathname.indexOf('/preview/')>=0&&((GATE_READY&&!LOCAL)||/[?&]gate=1(&|$)/.test(location.search));
+  if(window.YGO_GATE)document.documentElement.classList.add('gated');})();
+</script>
+<style>
+#gate{display:none}
+html.gated body>*:not(#gate){display:none!important}
+html.gated #gate{display:flex;position:fixed;inset:0;z-index:2147483647;overflow:auto;padding:24px 16px;background:#eef2f9;color:#1d1b26;font-family:'M PLUS Rounded 1c',sans-serif;text-align:center}
+#gate .g-box{margin:auto;max-width:360px;width:100%;padding:24px 20px;background:#fff;border:2px solid #34405a;border-radius:16px;box-shadow:4px 4px 0 #34405a}
+#gate h2{margin:0 0 8px;font:900 20px 'Zen Maru Gothic',sans-serif}
+#gate p{margin:10px 0;line-height:1.7;overflow-wrap:anywhere}
+#gate button{display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #34405a;background:#4a7fcc;color:#fff;font:700 16px 'M PLUS Rounded 1c',sans-serif;cursor:pointer}
+#gate button.sub{background:#fff;color:#1d1b26}
+#gate [hidden]{display:none}
+</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%83%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap">
@@ -420,7 +439,7 @@ button:active{transform:translateY(1px)}
 .bk-alt{display:flex;flex-direction:column;gap:6px}
 .bk-alt textarea,.bk-paste textarea{font:12px/1.5 ui-monospace,Menlo,monospace;width:100%;box-sizing:border-box;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px}
 .bk-paste{display:flex;flex-direction:column;gap:6px}
-.bk-paste summary{cursor:pointer;font-weight:700;color:var(--info);font-size:14px}
+.bk-paste summary{cursor:pointer;font-weight:700;color:var(--info);font-size:14px;padding:8px 0}
 .bk-paste[open]{display:flex}
 .who-pop{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;justify-content:center;padding:0 max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px))}
 .who-box{width:100%;max-width:520px;background:var(--surface);border:2px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--gold);padding:16px;animation:updIn .35s ease-out}
@@ -842,6 +861,12 @@ body.rt.has-sub .totop{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 @media (max-width:370px){.hub-tag{display:none}}
 .tile.big .i{font-size:32px}.tile.big b{font-size:20px}.tile.big small{color:#fff;opacity:.9}
 .tile.rules{background:var(--info-bg)}
+/* ホームとデュエルのページの3つ（12-02 先輩）：ライフ電卓・CPU対戦・オンライン対戦を、1つずつ幅いっぱいの横長にして縦に積む。オンライン対戦は黄色 */
+.duel-row{display:flex;flex-direction:column;gap:12px}
+.duel-row .tile.big{grid-column:auto;width:100%;box-sizing:border-box}
+.duel-row .tile.big.net{background:var(--ra);color:var(--ink)}
+.duel-row .tile.big.net small{color:var(--ink)}
+@media (max-width:559px){.duel-row .tile.big small,.duel-row .tile.big br{display:none}}
 /* 検索 */
 .srch{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:25;display:flex;flex-direction:column;gap:8px}
 .srch-box{display:flex;align-items:center;gap:8px;background:var(--surface);border:3px solid var(--edge);border-radius:999px;padding:4px 6px 4px 14px;box-shadow:3px 3px 0 var(--edge)}
@@ -880,6 +905,18 @@ body.rt.has-sub .totop{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .stepnav button b{font-family:var(--display);font-size:14px}
 @media (prefers-reduced-motion: reduce){.hit-flash{transition:none}}
 
+/* ===== 先攻・後攻を決める人のルーレット（No.16 の転用） ===== */
+.pick-fx{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(12,18,32,.72);padding:16px}
+.pick-fx[hidden]{display:none}
+.pk-box{width:min(420px,100%);background:var(--surface);border:3px solid var(--edge);border-radius:16px;box-shadow:5px 5px 0 var(--edge);padding:18px;display:grid;gap:10px;text-align:center}
+.pk-q{margin:0;font-family:var(--display);font-weight:900;font-size:17px}
+.pk-roul{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pk-roul span{display:grid;place-items:center;min-height:58px;border-radius:12px;border:2px solid var(--line);background:var(--surface2);font-family:var(--display);font-weight:900;font-size:18px;color:var(--muted);overflow-wrap:anywhere;padding:4px}
+.pk-roul span.on{border-color:var(--edge);background:var(--ra);color:var(--edge);transform:scale(1.04)}
+.pk-roul.done span.on{box-shadow:0 0 0 3px var(--ra),3px 3px 0 var(--edge)}
+.pk-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pk-btns button{min-height:52px;font-size:17px}
+.pk-wait{margin:0;font-weight:700;color:var(--muted)}
 /* ===== 先攻・後攻の抽選（全画面の演出） ===== */
 .fx-first{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px));overflow:hidden;color:#fff;text-align:center;
   background:radial-gradient(circle at 50% 42%,#4a7fcc 0%,#2f4f8f 45%,#1b2440 100%);perspective:1100px;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1108,9 +1145,11 @@ body.rt:not(.has-sub){padding-bottom:calc(70px + env(safe-area-inset-bottom,0px)
 .news-list li.out{transform:translateY(-110%);opacity:0}
 .news-list .news-i{height:26px;padding:0!important}
 .news-list .news-empty{display:flex;align-items:center;padding:0}
-.news-dots{flex:none;display:flex;gap:4px}
-.news-dot{width:7px;height:7px;border-radius:50%;border:0;padding:0;background:var(--line);cursor:pointer}
-.news-dot.on{background:var(--osiris)}
+.news-dots{flex:none;display:flex;gap:0}
+/* ニュースの点：見た目は7pxの点のまま、押せる範囲は24px（指で押しやすく） */
+.news-dot{position:relative;width:24px;height:24px;border:0;padding:0;background:none;cursor:pointer}
+.news-dot::before{content:'';position:absolute;left:8.5px;top:8.5px;width:7px;height:7px;border-radius:50%;background:var(--line)}
+.news-dot.on::before{background:var(--osiris)}
 @media (prefers-reduced-motion: reduce){.news-list li{transition:none}}
 @media (max-height:740px){.news-list li:nth-child(n+4){display:block}}
 @media (max-height:700px){.news-list li:nth-child(n+3){display:block}}
@@ -1216,7 +1255,7 @@ body[data-kind="mo"] #allow .principles > span:nth-child(2),body[data-kind="st"]
 .news-head{display:flex;align-items:center;gap:8px}
 .news-head .news-ttl{flex:none}
 .news-head .news-dots{flex:1}
-.news-more{flex:none;font:inherit;font-size:12px;font-weight:700;color:var(--obelisk);background:transparent;border:0;padding:2px 4px;cursor:pointer}
+.news-more{flex:none;font:inherit;font-size:12px;font-weight:700;color:var(--obelisk);background:transparent;border:0;padding:2px 4px;min-height:36px;cursor:pointer}
 .news-list{height:46px!important;flex:none!important}
 .news-list .news-i,.news-all .news-i{height:auto!important;display:flex!important;flex-direction:column;align-items:stretch!important;gap:1px;text-decoration:none;color:var(--ink)}
 .news-top{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.3}
@@ -1852,7 +1891,7 @@ section#home-hub{border:0!important;box-shadow:none!important;padding:0!importan
 .subnav{border-bottom:1.5px solid var(--line)!important;margin-bottom:6px!important;padding-bottom:4px!important}
 .subnav .toc a{border:1.5px solid var(--line)!important;box-shadow:none!important;border-radius:999px!important;padding:5px 12px!important;font-size:12.5px!important;background:var(--surface)!important}
 .subnav .toc a.on{background:var(--edge)!important;color:#fff!important;border-color:var(--edge)!important}
-.hs-b{width:28px!important;height:28px!important;border-width:1.5px!important;font-size:15px!important}
+.hs-b{width:32px!important;height:32px!important;border-width:1.5px!important;font-size:15px!important}
 body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 
 /* ---------- デュエル ---------- */
@@ -1922,7 +1961,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 .pfi-up{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-family:var(--display);font-weight:900;font-size:14px;background:var(--obelisk);color:#fff;border:2px solid var(--edge);border-radius:var(--r2);box-shadow:var(--sh);padding:8px 14px}
 .pfi-up:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--edge)}
 .pfi-reset{font:inherit;font-size:12.5px;background:none;border:1.5px dashed var(--line);border-radius:var(--r3);color:var(--muted);padding:4px 10px;cursor:pointer}
-.pfi-emo{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin-top:10px}
+.pfi-emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px;margin-top:10px} /* アイコン選び：1つ40px以上、入らない分は折り返す（320の幅でも押しやすく） */
 .pfi-emo button{font-size:20px;line-height:1;aspect-ratio:1;border:1.5px solid var(--line);background:var(--surface);border-radius:var(--r3);cursor:pointer;padding:0}
 .pfi-emo button[aria-pressed="true"]{border:2px solid var(--edge);background:var(--ra)}
 .pf-icon.off .pfi-up,.pf-icon.off .pfi-emo{opacity:.45;pointer-events:none}
@@ -1949,6 +1988,21 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
+<!-- 名札の帯（先輩 11/23 08:56）：試作版（/preview/）の時だけ出す。版の名前は duel/version.json（作る時に書く）から読む。本番には出さない -->
+<style>
+.pv-band{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;padding:5px 12px;background:#fde9a8;color:#3a2f12;border-bottom:1.5px solid #c9a646;font:700 13px/1.4 "Zen Maru Gothic","M PLUS Rounded 1c",sans-serif}
+.pv-band[hidden]{display:none}
+.pv-band b{font-family:Fredoka,"M PLUS Rounded 1c",sans-serif;font-weight:600}
+.pv-band a{color:#3a2f12;background:#fff7dc;border:1.5px solid #c9a646;border-radius:999px;padding:2px 10px;text-decoration:none;white-space:nowrap}
+.pv-demo{display:block;margin:2px 0 0;text-align:center;font:700 14px/1.4 "Zen Maru Gothic","M PLUS Rounded 1c",sans-serif;color:var(--ink);background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-decoration:none}
+.pv-demo[hidden]{display:none}
+</style>
+<div class="pv-band" id="pv-band" role="note" hidden>🧪 試作版<b id="pv-ver"></b><a href="./duel/demo.html">🎬 デモ版を開く</a></div>
+<script>
+(function(){if(location.pathname.indexOf('/preview/')<0)return;var b=document.getElementById('pv-band');b.hidden=false;
+fetch('./duel/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(v){if(v&&v.ver)document.getElementById('pv-ver').textContent='版'+String(v.ver).slice(-4);}).catch(function(){});
+document.addEventListener('DOMContentLoaded',function(){var d=document.getElementById('pv-demo');if(d)d.hidden=false;});})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
@@ -2005,7 +2059,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
   function myRooms(){try{return JSON.parse(localStorage.getItem(RKEY))||{};}catch(e){return {};}}
   function setRoom(uid,name,on){try{var m=myRooms(),k=uid+'|'+name;if(on)m[k]=Date.now();else delete m[k];localStorage.setItem(RKEY,JSON.stringify(m));}catch(e){}}
   function cleanRooms(u){var m=myRooms(),keep=null;try{var d=JSON.parse(localStorage.getItem('ygo-duel-v1'));if(d&&d.phase==='play'&&d.linkKey)keep='ygo2-'+d.linkKey;}catch(e){}
-    Object.keys(m).forEach(function(k){var i=k.indexOf('|'),uid=k.slice(0,i),name=k.slice(i+1);if(uid!==u.uid||name===keep||m[k]>=LOADT)return;
+    Object.keys(m).forEach(function(k){var i=k.indexOf('|'),uid=k.slice(0,i),name=k.slice(i+1);if(uid!==u.uid||name===keep||m[k]>=LOADT)return;/* オンライン対戦の部屋（ygo-duel-）は、読み直した時に続きへ戻るので、6時間（部屋の欄を見る長さ）までは消さない（t25） */if(name.indexOf('ygo-duel-')===0&&Date.now()-m[k]<6*3600e3)return;
       Y.db.collection('rooms').doc(name).collection('peers').doc(uid).delete().then(function(){setRoom(uid,name,false);},function(){});});}
   function room(){
     return {join:function(name){
@@ -2013,11 +2067,12 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
       return Promise.resolve({
         presence:function(p){setRoom(u.uid,String(name),true);return me.set({p:JSON.parse(JSON.stringify(p||{})),updatedAt:Date.now()});},
         onPeers:function(cb,err){
-          return col.onSnapshot(function(s){
+          /* 端末の覚え（enablePersistence）から来た知らせかも渡す。読み直した直後の古い覚えで、対戦の続きを取りちがえないように（t22） */
+          return col.onSnapshot({includeMetadataChanges:true},function(s){
             var now=Date.now(),peers=[];
             s.docs.forEach(function(d){var x=d.data()||{};if(now-(Number(x.updatedAt)||0)>6*3600e3)return;
               peers.push({uid:d.id,isMe:d.id===u.uid,presence:x.p||null,updatedAt:Number(x.updatedAt)||0});});
-            cb({peers:peers});
+            cb({peers:peers,fromCache:!!(s.metadata&&s.metadata.fromCache)});
           },function(e){if(err)err(e);});
         },
         leave:function(){return me.delete().then(function(){setRoom(u.uid,String(name),false);}).catch(function(){});}
@@ -2042,6 +2097,40 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
       return null;
     });
   }};
+})();
+</script>
+
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t"><div class="g-box">
+  <h2 id="gate-t">🔒 あのころ遊戯王</h2>
+  <p id="gate-msg" role="status">確認中…</p>
+  <button type="button" id="gate-in" hidden>🔑 Googleでログイン</button>
+  <button type="button" id="gate-retry" hidden>🔄 もう一度確かめる</button>
+  <button type="button" class="sub" id="gate-out" hidden>別のアカウントに切り替える（ログアウト）</button>
+</div></div>
+<script id="gate-js">
+/* 入口画面：一覧の人かどうかは、Firestoreの gate/check が読めるかで確かめる */
+(function(){
+  if(!window.YGO_GATE)return;
+  var Y=window.YGO,KEY='ygo-gate-ok';
+  function $(id){return document.getElementById(id);}
+  function show(msg,btn){$('gate-msg').textContent=msg;['in','retry','out'].forEach(function(k){$('gate-'+k).hidden=(btn||[]).indexOf(k)<0;});}
+  function open(){document.documentElement.classList.remove('gated');window.dispatchEvent(new Event('resize'));}
+  function saved(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
+  function save(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY);}catch(e){}}
+  $('gate-retry').onclick=function(){location.reload();};
+  $('gate-out').onclick=function(){save(null);Y.signOut();};
+  $('gate-in').onclick=function(){Y.signIn().catch(function(){show('ログインできませんでした。もう一度お試しください。',['in']);});};
+  if(!Y||!Y.ok){show('ログインの準備ができません。電波のよい所で、もう一度お試しください。',['retry']);return;}
+  Y.ready.then(function(u){
+    if(!u){show('このアプリは身内だけで使います。登録してあるGoogleアカウントでログインしてください。',['in']);return;}
+    /* 一度入れた端末は、電波が無くても開ける */
+    var had=saved()===u.uid;if(had)open();
+    Y.db.collection('gate').doc('check').get({source:'server'}).then(function(){save(u.uid);open();},function(e){
+      if(e&&e.code==='permission-denied'){save(null);document.documentElement.classList.add('gated');
+        show((u.email||'このアカウント')+' は、まだ身内の一覧に入っていません。管理者にこのメールアドレスを伝えてください。',['retry','out']);}
+      else if(!had)show('確かめられませんでした。電波のよい所で、もう一度お試しください。',['retry','out']);
+    });
+  });
 })();
 </script>
 
@@ -2071,8 +2160,12 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       <a href="#players" data-go="players"><span>🧑‍🤝‍🧑</span><b>プレイヤー</b></a>
     </nav>
   </div>
-  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>デュエルを始める</b><em class="hub-tag">対面・電卓</em><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
-  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPUと対戦する</b><em class="hub-tag">1人で練習</em><br><small>カードの効果を自動で処理する対戦卓で、1人で練習</small></span></button>
+  <div class="duel-row">
+  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
+  <button type="button" class="tile big net net-tile" data-go="net-open" id="net-tile" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
+  </div>
+  <a class="pv-demo" id="pv-demo" href="./duel/demo.html" hidden>🎬 デモ版を開く<small>（演出の見本・試作版だけ）</small></a>
   <div class="srch" id="srch" role="search">
     <div class="srch-box"><button type="button" class="srch-back" id="srch-back" aria-label="1つ前のページに戻る" hidden>←</button><span aria-hidden="true">🔎</span><input type="search" id="srch-q" placeholder="カード・ルール・機能を検索" autocomplete="off" aria-label="ルールブック内を検索"><button type="button" id="srch-x" aria-label="検索をクリア" hidden>✕</button></div>
     <div class="srch-pop" id="srch-pop" hidden>
@@ -2157,15 +2250,20 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 <!-- デュエル -->
 <section id="life">
   <div class="sec-h"><span>DUEL</span><h2>🧮 デュエル</h2><p class="note">ライフ計算・リンク対戦・リザルトログ</p></div>
+  <div class="duel-row">
+  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b id="duel-open-lbl">ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
+  <button type="button" class="tile big net net-tile" data-go="net-open" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
+  </div>
 
-  <button type="button" class="start-btn" id="duel-open">⚔️ デュエルを始める</button>
+  <button type="button" class="start-btn" id="duel-open" hidden style="display:none">⚔️ デュエルを始める</button>
 
   <details class="fold-in">
     <summary>📖 使い方・できること</summary>
     <div class="fold-body">
     <ol class="steps seq">
       <li><span class="n">1</span><div><strong>プロフィールを登録</strong><span class="note">ニックネームとデッキテーマ。最初の1回だけでOK</span></div></li>
-      <li><span class="n">2</span><div><strong>「⚔️ デュエルを始める」でテーマと先攻・後攻を選ぶ</strong></div></li>
+      <li><span class="n">2</span><div><strong>「⚔️ ライフ電卓」でテーマと先攻・後攻を選ぶ</strong></div></li>
       <li><span class="n">3</span><div><strong>相手とリンク（任意）</strong><span class="note">片方が「🔑 キーを作る」→ もう片方がその4けたを入力</span></div></li>
       <li><span class="n">4</span><div><strong>「▶ デュエル開始」で全画面に</strong></div></li>
       <li><span class="n">5</span><div><strong>終わったら「終了」→ 勝因・敗因を選んで保存</strong></div></li>
@@ -2205,7 +2303,12 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 
 <!-- CPU対戦 -->
 <section id="cpu">
-  <div class="sec-h"><span>VS CPU</span><h2>🤖 CPU対戦</h2><p class="note">カードの効果を自動で処理する対戦卓。1人でCPUと練習できます</p></div>
+  <div class="sec-h"><span>VS CPU</span><h2>🤖 CPU対戦</h2><p class="note">カードの効果を自動で処理するデュエル卓。1人でCPUと練習できます</p></div>
+  <div class="duel-row">
+  <button type="button" class="tile big" data-go="duel-open"><span class="i">⚔️</span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
+  <button type="button" class="tile big net net-tile" data-go="net-open" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
+  </div>
 
   <button type="button" class="start-btn" id="cpu-open">🤖 CPUと対戦する</button>
   <p class="status" id="cpu-st" role="status"></p>
@@ -2274,7 +2377,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 
 <!-- 実績 -->
 <section id="ach">
-  <div class="sec-h"><span>ACHIEVEMENTS</span><h2>🏆 実績</h2><p class="note">デュエルを重ねると解除されます。みんなに公開されます。🤖の実績はCPU戦で、「ひとつ戻す」を使って勝った対戦とお試し版の対戦は数えません（戻して負けた対戦は負けとして数えます）</p></div>
+  <div class="sec-h"><span>ACHIEVEMENTS</span><h2>🏆 実績</h2><p class="note">デュエルを重ねると解除されます。みんなに公開されます。🤖の実績はCPU戦で、「ひとつ戻す」を使って勝った対戦と試作版の対戦は数えません（戻して負けた対戦は負けとして数えます）</p></div>
   <div class="ach-sum"><b id="ach-n">0</b><span>/ <span id="ach-total">30</span> 解除</span></div>
   <div class="ach-legend"><span><i style="background:var(--osiris)"></i>オシリス・レッド級</span><span><i style="background:var(--ra)"></i>ラー・イエロー級</span><span><i style="background:var(--obelisk)"></i>オベリスク・ブルー級</span></div>
   <div class="ach-grid" id="ach-grid"></div>
@@ -3774,7 +3877,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function renderCpu(){var box=$('rl-cpu');box.innerHTML='';var L=(pf.cpuLog||[]).slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
     var cnt=function(arr){var w=0,l=0,d=0;arr.forEach(function(r){if(r.result==='win')w++;else if(r.result==='lose')l++;else d++;});return {n:arr.length,w:w,l:l,d:d};};
     var c=cnt(L),st=el('div','stats');[['戦',c.n],['勝',c.w],['敗',c.l],['勝率',c.n?Math.round(c.w/c.n*100)+'%':'-']].forEach(function(x){var b=el('div','stat');b.appendChild(el('b','',String(x[1])));b.appendChild(el('span','',x[0]));st.appendChild(b);});box.appendChild(st);
-    if(L.some(function(r){return r.preview;}))box.appendChild(el('p','note','🧪 お試し版での対戦は、この画面にだけ表示しています（アカウントには保存しません）。'));
+    if(L.some(function(r){return r.preview;}))box.appendChild(el('p','note','🧪 試作版での対戦は、この画面にだけ表示しています（アカウントには保存しません）。'));
     if(!L.length){box.appendChild(el('div','al-empty','まだCPU戦の記録はありません。🤖 CPUと対戦すると、ここに残ります（「ひとつ戻す」を使った対戦は「↶戻すあり」の印が付き、実績には数えません）。'));return;}
     /* CPUの強さ：今はいつも「全力」（hard として記録）。やさしい・ふつうは、強さを選べたころの記録を読むために残す */
     var LV={easy:'🐣 やさしい',normal:'🤖 ふつう',hard:'💪 全力'};
@@ -3786,7 +3889,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var blk=el('div','block cpu-blk');blk.appendChild(el('h3','','📜 最近のCPU戦'));var ul=el('ul','rl-list');
     L.slice(0,30).forEach(function(r){var li=el('li','rl-item cpu-item');var d=new Date(r.at||0);
       li.appendChild(el('b','',(r.result==='win'?'🏆 勝ち':r.result==='lose'?(r.surrender?'🏳️ 降参':'💀 負け'):'🤝 引き分け')+'　'+(r.myDeck||'')+' vs '+(r.cpuDeck||'')));
-      var tags=[(d.getMonth()+1)+'/'+d.getDate(),LV[r.level]||'',r.first?'先攻':'後攻','T'+(r.turn||0),'あなたLP '+(r.myLp!=null?r.myLp:'-')+'／CPU LP '+(r.cpuLp!=null?r.cpuLp:'-')];if(r.aceFinish)tags.push('👑 切り札でとどめ');if(r.undo)tags.push('↶ 戻すあり');if(r.preview)tags.push('🧪 お試し版');
+      var tags=[(d.getMonth()+1)+'/'+d.getDate(),LV[r.level]||'',r.first?'先攻':'後攻','T'+(r.turn||0),'あなたLP '+(r.myLp!=null?r.myLp:'-')+'／CPU LP '+(r.cpuLp!=null?r.cpuLp:'-')];if(r.aceFinish)tags.push('👑 切り札でとどめ');if(r.undo)tags.push('↶ 戻すあり');if(r.preview)tags.push('🧪 試作版');
       li.appendChild(el('small','',tags.filter(Boolean).join('　')));ul.appendChild(li);});blk.appendChild(ul);box.appendChild(blk);}
   function logsF(){return pf.log.filter(function(r){return (r.fmt==='bo3')===(fmtView==='bo3');});}
   function matchesOf(list){var M={},order=[];list.forEach(function(r){if(!r.matchId)return;var m=M[r.matchId];if(!m){m=M[r.matchId]={id:r.matchId,w:0,l:0,d:0,n:0,done:false,res:null,at:r.at,theme:r.myTheme,opp:r.oppName};order.push(m);}
@@ -3900,8 +4003,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function pushPresence(lk,la){
     if(!sub)return Promise.resolve();
     if(lk!=null){lastLk=lk;lastLa=la;}
-    var p={app:'ygo',v:3,role:role,name:str(myName(),20),theme:str(myThemeNow(),30),phase:myPhase(),hb:hb,seq:seq,lk:lastLk,la:lastLa};
-    if(role==='host'){p.set=setNow();p.page=S2.page;if(S2.start)p.start=S2.start;}
+    var p={app:'ygo',v:4,role:role,name:str(myName(),20),theme:str(myThemeNow(),30),phase:myPhase(),hb:hb,seq:seq,lk:lastLk,la:lastLa};
+    if(role==='host'){p.set=setNow();p.page=S2.page;if(S2.start)p.start=S2.start;if(S2.pick)p.pick=S2.pick;}
+    if(S2.choice)p.choice=S2.choice; /* 決める人が選んだ先攻・後攻（自分から見て） */
     if(D&&D.phase==='result'&&D.gid)p.rs={gid:D.gid,r:res||null};else if(S2.lastRes)p.rs=S2.lastRes;
     if(D){p.rec=D.rec!==false;p.lp=D.lp;p.T=D.T;p.tv=D.tv||0;p.aceT=D.aceT||null;p.gid=D.gid||null;
       if(D.ctr&&D.ctr.length)p.ctr=D.ctr.filter(function(c){return c.own!=='op';}).slice(0,12).map(function(c){return {k:c.k,n:String(c.n||'').slice(0,30),v:Number(c.v)||0,max:Number(c.max)||0,w:String(c.when||''),od:!!c.oppDraw,au:!!c.auto,up:String(c.up||'')};});
@@ -3918,7 +4022,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     cf:pr.cf&&typeof pr.cf==='object'?{T:Number(pr.cf.T)||0,l:Array.isArray(pr.cf.l)?pr.cf.l.slice(0,6).map(function(x){return str(x,80);}):[]}:null,cfT:Number(pr.cfT)||0,
     set:pr.set&&typeof pr.set==='object'?{rec:pr.set.rec!==false,fmt:pr.set.fmt==='bo3'?'bo3':'bo1',m:pr.set.m&&typeof pr.set.m==='object'?{id:str(pr.set.m.id,30),g:num(pr.set.m.g)||1,w:num(pr.set.m.w)||0,l:num(pr.set.m.l)||0,d:num(pr.set.m.d)||0}:null}:null,
     rec:pr.rec!==false,rs:pr.rs&&typeof pr.rs==='object'&&pr.rs.gid?{gid:str(pr.rs.gid,20),r:/^(win|lose|draw)$/.test(pr.rs.r||'')?pr.rs.r:null}:null,
-    page:str(pr.page,8),start:pr.start&&typeof pr.start==='object'&&pr.start.id?{id:str(pr.start.id,20),first:!!pr.start.first}:null};}
+    page:str(pr.page,8),start:pr.start&&typeof pr.start==='object'&&pr.start.id?{id:str(pr.start.id,20),first:!!pr.start.first,chosen:!!pr.start.chosen}:null,
+    v:Number(pr.v)||0,pick:pr.pick&&typeof pr.pick==='object'&&pr.pick.id?{id:str(pr.pick.id,20),chooser:pr.pick.chooser==='guest'?'guest':'host'}:null,
+    choice:pr.choice&&typeof pr.choice==='object'&&pr.choice.id?{id:str(pr.choice.id,20),first:!!pr.choice.first}:null};}
+  /* 親：子が選んだ先攻・後攻が届いたら、その結果で始める（子の「先攻」は、親から見て後攻） */
+  function hostPickSync(){if(role!=='host'||!opp||!S2.pick||S2.pick.chooser!=='guest'||!opp.choice||opp.choice.id!==S2.pick.id||S2.pickDone===S2.pick.id)return;S2.pickDone=S2.pick.id;pickFxNote(opp.name+'さんが'+(opp.choice.first?'先攻':'後攻')+'を選びました');if(S2.pickGo)S2.pickGo(!opp.choice.first);}
   function onPeers(ch){
     var others=ch.peers.filter(function(p){return !p.isMe&&p.presence&&p.presence.app==='ygo'&&p.presence.v>=3;});
     /* 親は子だけ、子は親だけを相手にする */
@@ -3931,6 +4039,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(!opp&&had&&!D){setLinkSt('相手との接続が切れました。','err');if(role==='guest'){S2.page='link';startHosting().then(function(){setLinkSt('親との接続が切れました。もう一度つないでください。','err');});}else if(role==='host'&&S2.page!=='link'&&S2.page!=='inv'){S2.page='link';renderSetup();}}
     if(opp){
       if(role==='guest')childSync();
+      if(role==='host')hostPickSync(); /* 子が先攻・後攻を選んだら始める（No.16 の転用） */
       if(D&&role==='guest'&&opp.gid&&opp.gid===D.gid&&(D.rec!==false)!==opp.rec){D.rec=opp.rec;saveD();}
       if(D&&D.phase==='result'&&!views.result.hidden)renderRes();
       if(D&&D.phase==='play'&&opp.gid&&opp.gid===D.gid){
@@ -3956,7 +4065,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   /* 子：親が決めた内容を受け取る。スタートが来たら同時に始める */
   function childSync(){
     if(!opp||opp.role!=='host')return;
-    if(opp.start&&opp.start.id!==S2.lastStartId&&!D&&S2.page==='wait'&&opp.phase==='play'){
+    if(opp.pick&&opp.pick.id!==S2.seenPick&&!D&&S2.page==='wait'){S2.seenPick=opp.pick.id;var pk=opp.pick;pickFx(pk.chooser==='guest',opp.name,function(myFirst){S2.choice={id:pk.id,first:myFirst};pushPresence();});}
+    if(opp.start&&opp.start.id!==S2.lastStartId&&!D&&S2.page==='wait'&&opp.phase==='play'){pickFxClose();
       var st=opp.start;startGame(!st.first,opp.set||{rec:true,fmt:'bo1'},st);}
   }
   /* キー（親として待つ） */
@@ -3980,7 +4090,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   var lob={sub:null,un:null,t:null,list:[]};
   async function enterLobby(){if(lob.sub||!myKey||!YGO.user)return;var r=await getRoom();if(!r)return;var s;try{s=await r.join('ygo2-lobby');}catch(e){return;}
     if(role!=='host'||opp||S2.page!=='link'&&S2.page!=='inv'){try{s.leave();}catch(e){}return;}
-    lob.sub=s;lob.un=s.onPeers(function(ch){lob.list=ch.peers.filter(function(p){return !p.isMe&&p.presence&&p.presence.app==='ygo'&&/^\d{4}$/.test(p.presence.key||'');}).map(function(p){return {uid:p.uid,name:str(p.presence.name,20)||'だれか',key:p.presence.key,at:p.updatedAt};});renderLobby();},function(){});
+    /* at＝相手の欄が書きかわったのを、この端末が受け取った時刻（自分の時計）。相手の時計は2台でずれていることがあるので比べない。
+       初めて見た欄だけは、相手の時刻が今から45秒以内（前後とも）なら今いるとみなし、そうでなければ次の書き直し（15秒ごと）を待つ */
+    var seenAt={};
+    lob.sub=s;lob.un=s.onPeers(function(ch){var now=Date.now();ch.peers.forEach(function(p){var k=seenAt[p.uid];if(!k)seenAt[p.uid]={u:p.updatedAt,t:Math.abs(now-(p.updatedAt||0))<45000?now:0};else if(k.u!==p.updatedAt){k.u=p.updatedAt;k.t=now;}});
+      lob.list=ch.peers.filter(function(p){return !p.isMe&&p.presence&&p.presence.app==='ygo'&&/^\d{4}$/.test(p.presence.key||'');}).map(function(p){return {uid:p.uid,name:str(p.presence.name,20)||'だれか',key:p.presence.key,at:seenAt[p.uid].t};});renderLobby();},function(){});
     var beat=function(){if(lob.sub)lob.sub.presence({app:'ygo',name:myName(),key:myKey}).catch(function(){});renderLobby();};beat();lob.t=setInterval(beat,15000);}
   function leaveLobby(){clearInterval(lob.t);if(lob.un){try{lob.un();}catch(e){}}if(lob.sub){try{lob.sub.leave();}catch(e){}}lob={sub:null,un:null,t:null,list:[]};renderLobby();}
   function renderLobby(){var box=$('lobby-list');if(!box)return;box.innerHTML='';var now=Date.now();
@@ -4025,9 +4139,13 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   $('solo-go').addEventListener('click',async function(){leaveLobby();cancelInvite();await leave();S2.rec=false;S2.fmt='bo1';S2.page='theme';S2.hist=[];renderSetup();});
 
   /* 届いた招待（どの画面にいても通知） */
-  var inbox={sub:null,seen:{}};
+  /* 招待の新しさは「この端末が受け取った時刻（自分の時計）」から3分で数える（2台の時計がずれていても、届いた招待を古いと見なさない）。
+     ページを開いた時にもうあった招待だけは、送った時刻が今から3分以内（前後とも）のものを出す */
+  var inbox={sub:null,seen:{},got:{},first:true};
   YGO.ready.then(async function(u){if(!u)return;var r=await getRoom();if(!r)return;try{inbox.sub=await r.join('ygo2-inv-'+u.uid);}catch(e){return;}
-    inbox.sub.onPeers(function(ch){var now=Date.now();var L=ch.peers.filter(function(p){var x=p.presence;return !p.isMe&&x&&x.app==='ygo'&&x.id&&/^\d{4}$/.test(x.key||'')&&now-(Number(x.at)||p.updatedAt)<180000&&!inbox.seen[x.id];});
+    inbox.sub.onPeers(function(ch){var now=Date.now(),init=inbox.first;inbox.first=false;
+      ch.peers.forEach(function(p){var x=p.presence;if(!x||!x.id||inbox.got[x.id])return;inbox.got[x.id]=(!init||Math.abs(now-(Number(x.at)||p.updatedAt))<180000)?now:-1;});
+      var L=ch.peers.filter(function(p){var x=p.presence;return !p.isMe&&x&&x.app==='ygo'&&x.id&&/^\d{4}$/.test(x.key||'')&&inbox.got[x.id]>0&&now-inbox.got[x.id]<180000&&!inbox.seen[x.id];});
       L.sort(function(a,b){return b.updatedAt-a.updatedAt;});showInvite(L[0]?{id:L[0].presence.id,key:L[0].presence.key,name:str(L[0].presence.name,20)||'だれか',kind:L[0].presence.kind||''}:null);},function(){});
     /* 招待リンクから開いたとき */
     var q=new URLSearchParams(location.search).get('duel');
@@ -4117,11 +4235,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   /* ---------- 先攻・後攻：全画面の豪華な演出 ---------- */
   var fxT=null,fxAfter=null;
   function firstFx(first,from,cb,after){var fx=$('fx-first'),card=$('fx-card'),stars=$('fx-stars');fxAfter=after||null;if(!fx){if(cb)cb();closeFx();return;}
-    clearTimeout(fxT);fx.hidden=false;fx.className='fx-first spin';$('fx-top').textContent='先攻・後攻 抽選！';$('fx-res').textContent='';$('fx-sub').textContent='';
+    clearTimeout(fxT);fx.hidden=false;fx.className='fx-first spin';$('fx-top').textContent=from==='chosen'?'先攻・後攻 決定！':'先攻・後攻 抽選！';$('fx-res').textContent='';$('fx-sub').textContent='';
     stars.innerHTML='';for(var i=0;i<26;i++){var st=document.createElement('i'),a=Math.random()*Math.PI*2,d=110+Math.random()*170;st.textContent=['★','✦','⚡','✨'][i%4];
       st.style.setProperty('--x',Math.cos(a)*d+'px');st.style.setProperty('--y',Math.sin(a)*d+'px');st.style.setProperty('--r',(Math.random()*360-180)+'deg');st.style.setProperty('--sz',(16+Math.random()*20)+'px');st.style.setProperty('--d',(Math.random()*.15)+'s');st.style.color=i%3?'#f6d77c':'#fff';stars.appendChild(st);}
     document.dispatchEvent(new CustomEvent('ygo:roll',{detail:{first:first}}));
-    var T=reduce?250:2300,end=(reduce?0:6*360)+(first?0:180);
+    var T=reduce||from==='chosen'?250:2300,end=(reduce||from==='chosen'?0:6*360)+(first?0:180);
     if(card.animate&&!reduce){card.getAnimations&&card.getAnimations().forEach(function(a){a.cancel();});card.animate([{transform:'rotateY(0deg) scale(.55)'},{transform:'rotateY('+Math.round(end*.72)+'deg) scale(1.08)',offset:.68},{transform:'rotateY('+end+'deg) scale(1)'}],{duration:T,easing:'cubic-bezier(.25,.6,.25,1)',fill:'forwards'});}
     else card.style.transform='rotateY('+(first?0:180)+'deg)';
     setTimeout(function(){fx.classList.remove('spin');fx.classList.add('reveal',first?'is-first':'is-second');
@@ -4130,6 +4248,22 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       if(cb)cb();fxT=setTimeout(closeFx,reduce?2200:3200);},T);}
   function closeFx(){clearTimeout(fxT);var fx=$('fx-first');if(fx)fx.hidden=true;var a=fxAfter;fxAfter=null;if(a)a();}
   if($('fx-first'))$('fx-first').addEventListener('click',function(){if(this.classList.contains('reveal'))closeFx();});
+
+  /* ---------- 先攻・後攻を決める人のルーレット（No.16 の転用）。me：自分が選ぶ。solo：1台で2人（相手もこのスマホで選ぶ） ---------- */
+  var pkT=null;
+  function escH(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function pickFxEl(){var x=$('pick-fx');if(x)return x;x=el('div','pick-fx');x.id='pick-fx';x.setAttribute('role','dialog');x.setAttribute('aria-modal','true');x.setAttribute('aria-label','先攻・後攻を決める人');x.hidden=true;document.body.appendChild(x);return x;}
+  function pickFx(me,oppName,onPick,solo){
+    var x=pickFxEl();clearTimeout(pkT);x.hidden=false;var on=me?'me':'op',lit='me',k=0,gaps=reduce?[]:[90,90,100,110,120,140,160,190,230,280,340];
+    function draw(done){x.innerHTML='<div class="pk-box"><p class="pk-q">先攻・後攻を決める人は…</p><div class="pk-roul'+(done?' done':'')+'"><span class="'+(lit==='me'?'on':'')+'">あなた</span><span class="'+(lit==='op'?'on':'')+'">'+escH(oppName)+'</span></div><div class="pk-act"></div></div>';}
+    function step(){if(k<gaps.length){lit=lit==='me'?'op':'me';draw(false);pkT=setTimeout(step,gaps[k++]);return;}
+      lit=on;draw(true);var act=x.querySelector('.pk-act');
+      if(me||solo){var who=me?'あなた':escH(oppName);act.innerHTML='<p class="pk-q">'+who+'が選びます</p><div class="pk-btns"><button type="button" class="primary" data-pk="1">⚔️ '+(me?'':'相手が')+'先攻</button><button type="button" class="primary" data-pk="0">🛡️ '+(me?'':'相手が')+'後攻</button></div>';
+        act.querySelectorAll('[data-pk]').forEach(function(bt){bt.addEventListener('click',function(){var f=bt.dataset.pk==='1',myFirst=me?f:!f;act.innerHTML='<p class="pk-wait">⏳ '+(me?'':'相手が')+(f?'先攻':'後攻')+'を選びました。始まります…</p>';onPick(myFirst);});});}
+      else act.innerHTML='<p class="pk-wait">⏳ '+escH(oppName)+'さんが先攻・後攻を選んでいます…</p>';}
+    draw(false);step();}
+  function pickFxNote(t){var a=$('pick-fx')&&$('pick-fx').querySelector('.pk-act');if(a)a.innerHTML='<p class="pk-wait">⏳ '+escH(t)+'。始まります…</p>';}
+  function pickFxClose(){clearTimeout(pkT);var x=$('pick-fx');if(x)x.hidden=true;}
 
   /* ---------- デュエル開始（親がスタート → 2台で同時に抽選） ---------- */
   function startGame(first,set,st){
@@ -4144,14 +4278,22 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     D={v:2,rec:set.rec!==false,phase:'play',lp:START,T:1,tv:0,TAt:Date.now(),first:!!first,firstAt:Date.now(),myTheme:th,myName:pf.name||'あなた',hist:[],aceT:null,linkKey:sub?linkKey:null,role:sub?role:null,gid:st?st.id:null,startedAt:Date.now(),zeroAsked:false,oppZeroAsked:false,oppSnap:null,fmt:set.fmt==='bo3'?'bo3':'bo1',match:MM?{id:MM.id,g:MM.g}:null,ctr:[],ctrT:1,cf:null,cfT:0};
     if(opp){lastOppSeq=opp.seq;lastOppLp=opp.lp;}
     saveD();amount=0;mode='dmg';show('play');renderAll();pushPresence();acquireWake();
-    firstFx(!!first,'sync',null,function(){document.dispatchEvent(new Event('ygo:start'));});
+    firstFx(!!first,(st?st.chosen:S2.soloChosen)?'chosen':'sync',null,function(){document.dispatchEvent(new Event('ygo:start'));});
   }
   $('duel-start').addEventListener('click',function(){
     var b=this;if(b.disabled||D)return;
     if(S2.fmt==='bo3'&&!getM()&&role==='host'&&opp)setM({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),g:1,w:0,l:0,d:0,theme:S2.theme,startedAt:Date.now()});
     var parent=role==='host'&&!!opp,set=setNow(),first=rnd(2)===1;
-    if(!parent){if(sub){leave();}leaveLobby();cancelInvite();startGame(first,{rec:false,fmt:'bo1',m:null},null);return;}
+    /* 1台（リンクなし）：「あなた／相手」でルーレット → 選ばれた人がこのスマホで選ぶ */
+    if(!parent){if(sub){leave();}leaveLobby();cancelInvite();b.disabled=true;var meC=rnd(2)===1;pickFx(meC,'相手',function(myFirst){b.disabled=false;pickFxClose();S2.soloChosen=true;startGame(myFirst,{rec:false,fmt:'bo1',m:null},null);S2.soloChosen=false;},true);return;}
     if(opp.phase!=='wait'){renderGo();return;}
+    /* リンク対戦：相手の電卓が新しい時は、決める人のルーレット（No.16）。古い時は今までどおりの抽選 */
+    if(opp.v>=4&&!S2.pickGo){
+      b.disabled=true;var pk={id:Date.now().toString(36)+rnd(1e4).toString(36),chooser:rnd(2)===1?'host':'guest'};S2.pick=pk;pushPresence();
+      S2.pickGo=function(hostFirst){S2.pickGo=null;S2.pick=null;b.disabled=false;var st={id:pk.id,first:hostFirst,chosen:true};S2.start=st;S2.starting=true;var go2=false;function fire2(){if(go2)return;go2=true;pickFxClose();startGame(hostFirst,set,st);}pushPresence().then(fire2);setTimeout(fire2,1500);};
+      pickFx(pk.chooser==='host',opp.name,function(myFirst){if(S2.pickGo)S2.pickGo(myFirst);});
+      return;
+    }
     b.disabled=true;var st={id:Date.now().toString(36)+rnd(1e4).toString(36),first:first};S2.start=st;S2.starting=true;var go=false;
     function fire(){if(go)return;go=true;b.disabled=false;startGame(first,set,st);}
     pushPresence().then(fire);setTimeout(fire,1500);
@@ -4363,7 +4505,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       b.addEventListener('click',function(){var i=why.indexOf(w);if(i>=0)why.splice(i,1);else why.push(w);renderRes();});box.appendChild(b);});
   }
   [].forEach.call(document.querySelectorAll('.seg3 button'),function(b){b.addEventListener('click',function(){if(resLock)return;res=b.getAttribute('data-r');var all=res==='win'?WHY.win:res==='lose'?WHY.lose:WHY.win.concat(WHY.lose);why=why.filter(function(w){return all.indexOf(w)>=0;});renderRes();pushPresence();});});
-  function finish(keep){if(D&&D.myTheme!=null)S2.theme=D.myTheme;D=null;saveD();if(sub&&opp){show('setup');S2.hist=[];S2.start=S2.start;S2.page=role==='host'?'go':'wait';renderSetup();pushPresence();}else{leave();closeOverlay();}renderLog();$('duel-open').textContent=getM()?'🏆 マッチの次のデュエルへ':'⚔️ デュエルを始める';}
+  function setDuelLbl(){var l=$('duel-open-lbl');if(!l)return;l.textContent=(D&&D.phase==='play')?'デュエルを再開する':(getM()?'🏆 マッチの次のデュエルへ':'ライフ電卓');}
+  function finish(keep){if(D&&D.myTheme!=null)S2.theme=D.myTheme;D=null;saveD();if(sub&&opp){show('setup');S2.hist=[];S2.start=S2.start;S2.page=role==='host'?'go':'wait';renderSetup();pushPresence();}else{leave();closeOverlay();}renderLog();setDuelLbl();}
   function matchMsg(t,sub2,res){var m=$('match-msg');$('match-msg-t').textContent=t;$('match-msg-s').textContent=sub2;m.className='match-msg'+(res?' '+res:'');m.hidden=false;}
   $('match-msg-ok').addEventListener('click',function(){$('match-msg').hidden=true;});
   $('rs-save').addEventListener('click',function(){
@@ -4398,7 +4541,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   YGO.app={/* オンライン対戦（人どうし、デュエル卓）の結果を、人どうしの戦績📊に足す（公式試合だけ。お試し版の時は記録しない） */addNet:function(r,local){if(local||!r)return;var rec={at:Date.now(),result:r.result,why:[],memo:'🌐 オンライン対戦（デュエル卓）',myName:pf.name||'',myTheme:r.myTheme||null,oppName:r.oppName||null,oppTheme:r.oppTheme||null,myLp:r.myLp,oppLp:r.oppLp,turn:r.turn,first:!!r.first,linked:true,online:true,ryu:(pf.kinds||{})[r.myTheme]==='ryu',fmt:'bo1'};pf.log.push(rec);if(CL){CL.results.add(cleanRec(rec)).catch(function(){});}savePf();renderLog();},addCpu:function(r,local){pf.cpuLog=Array.isArray(pf.cpuLog)?pf.cpuLog:[];var o=JSON.parse(JSON.stringify(r||{}));if(local)o.preview=true;pf.cpuLog.push(o);if(CL&&!local){CL.ref.set({cpuLog:firebase.firestore.FieldValue.arrayUnion(o)},{merge:true}).catch(function(){});}else if(!local)savePf();renderLog();},role:function(){return role;},linked:function(){return !!(sub&&opp);},saveD:function(){saveD();},push:function(){pushPresence();},saveAch:function(o){if(CL)CL.ref.set({ach:o},{merge:true}).catch(function(){});},cloud:function(){return !!CL;},pf:function(){return pf;},opp:function(){return opp||null;},D:function(){return D;},
     editLog:function(r,patch){Object.assign(r,patch);if(CL&&r._id){CL.results.doc(r._id).set(cleanRec(r)).catch(function(){alert('保存できませんでした。通信状態を確認してください。');});}else savePf();renderLog();}};
   if(D&&D.phase==='result'){D.phase='play';saveD();}
-  if(D&&D.phase==='play'){$('duel-open').textContent='⚔️ デュエルを再開する';}else if(getM()){$('duel-open').textContent='🏆 マッチの次のデュエルへ';}
+  setDuelLbl();
 })();
 (function(){
   var folds=[].slice.call(document.querySelectorAll('section.fold'));
@@ -5434,7 +5577,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var ix=subs.map(function(s){return s[0];}).indexOf(id);
     if(subs.length>1&&e){step.innerHTML='';if(ix>0)step.appendChild(stepBtn(subs[ix-1],false));if(ix<subs.length-1)step.appendChild(stepBtn(subs[ix+1],true));e.insertAdjacentElement('afterend',step);step.hidden=false;}else step.hidden=true;
     /* 検索：ホームではプロフィール・デュエルの下、ほかのページでは一番上 */
-    var hd=t.k==='home'&&(document.querySelector('#home-hub > .tile.big.cpu')||document.querySelector('#home-hub > .tile.big'));
+    var hd=t.k==='home'&&(document.querySelector('#home-hub .duel-row')||document.querySelector('#home-hub > .tile.big'));
     if(hd){if(hd.nextElementSibling!==srch)hd.insertAdjacentElement('afterend',srch);}
     else if(header.nextElementSibling!==srch)header.insertAdjacentElement('afterend',srch);
     [].forEach.call(bar.children,function(b){if(b.dataset.tab===t.k)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -5456,7 +5599,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var t=h&&$(h);if(t){var s=t.closest('section[id]');if(s&&SEC[s.id]){go(s.id,{noScroll:true});var d=t.closest('details');if(d)d.open=true;setTimeout(function(){siv.call(t,{block:'start'});},first?300:0);return;}}
     go('home-hub');}
   /* ホームのボタン */
-  [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.addEventListener('click',function(e){e.preventDefault();var id=b.getAttribute('data-go');if(id==='duel-open'){go('life',{push:true});var d=$('duel-open');if(d)d.click();return;}if(id==='cpu-open'){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();return;}if(!SEC[id]){var t=$(id);if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({block:'start'});}return;}go(id,{push:true});});});
+  [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.addEventListener('click',function(e){e.preventDefault();var id=b.getAttribute('data-go');if(id==='duel-open'){go('life',{push:true});var d=$('duel-open');if(d)d.click();return;}if(id==='net-open'){go('cpu',{push:true});if(window.YGO_openDuelNet)window.YGO_openDuelNet();return;}if(id==='cpu-open'){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();return;}if(!SEC[id]){var t=$(id);if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({block:'start'});}return;}go(id,{push:true});});});
   /* 管理者メニューが出たらサブメニューを作り直す */
   var adm=$('admin');if(adm&&window.MutationObserver)new MutationObserver(function(){if(cur&&SEC[cur].tab.k==='more')go(cur,{noScroll:true});}).observe(adm,{attributes:true,attributeFilter:['hidden']});
 
@@ -5492,7 +5635,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(st>0)f.appendChild(document.createTextNode('…'));f.appendChild(document.createTextNode(text.slice(st,a)));f.appendChild(el('mark','',text.slice(a,z)));f.appendChild(document.createTextNode(text.slice(z,en)));if(en<text.length)f.appendChild(document.createTextNode('…'));return f;}
   function flash(n){if(!n)return;requestAnimationFrame(function(){siv.call(n,{block:'center',behavior:reduce?'auto':'smooth'});n.classList.add('hit-flash');setTimeout(function(){n.classList.remove('hit-flash');},2200);});}
   /* 候補の集め方 */
-  var FEAT=[{t:'🤖 CPU対戦',s:'カードの効果を自動で処理する対戦卓で、CPUと1人で練習',k:'CPU 対戦 練習 1人 ひとり コンピューター 自動 エンジン 対戦卓',run:function(){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();}},{t:'📖 デッキの回し方',s:'人のデッキを借りて使うときの説明。自分のデッキの回し方も書ける',k:'回し方 デッキ 使い方 借りる 説明 コンボ 勝ち筋',run:function(){if(window.YGO_GUIDE)YGO_GUIDE.list();}},{t:'⚔️ デュエルを始める',s:'ライフ計算・リンク対戦・先攻後攻の抽選',k:'デュエル 開始 始める ライフ 計算 リンク 対戦 抽選 先攻 後攻 コイン サイコロ',run:function(){go('life',{push:true});var d=$('duel-open');if(d)d.click();}}];
+  var FEAT=[{t:'🤖 CPU対戦',s:'カードの効果を自動で処理するデュエル卓で、CPUと1人で練習',k:'CPU 対戦 練習 1人 ひとり コンピューター 自動 エンジン 対戦卓 デュエル卓',run:function(){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();}},{t:'📖 デッキの回し方',s:'人のデッキを借りて使うときの説明。自分のデッキの回し方も書ける',k:'回し方 デッキ 使い方 借りる 説明 コンボ 勝ち筋',run:function(){if(window.YGO_GUIDE)YGO_GUIDE.list();}},{t:'⚔️ ライフ電卓',s:'ライフ計算・リンク対戦・先攻後攻の抽選',k:'デュエル 開始 始める ライフ 計算 リンク 対戦 抽選 先攻 後攻 コイン サイコロ',run:function(){go('life',{push:true});var d=$('duel-open');if(d)d.click();}}];
   function collect(ws){var G={page:[],card:[],text:[]},listed={};
     FEAT.forEach(function(f){var m=hit(f.t+' '+f.k,ws);if(m)G.page.push({icon:'',title:f.t,sub:f.s,m:hit(f.t,ws),score:hit(f.t,ws)?2:1,run:f.run});});
     Object.keys(SEC).forEach(function(id){var s=$(id);if(!s||id==='home-hub'||(id==='admin'&&s.hidden))return;
@@ -6197,6 +6340,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   if(vsKey&&window.YGO&&YGO.ready)YGO.ready.then(function(u){if(u)setTimeout(function(){btn.click();},300);});
   /* 招待の通知で［受ける］を押した時：卓を開いて、子としてつなぐ */
   window.YGO_openDuelVs=function(k){vsKey=k;if(!host.hidden&&window.__duel){close();}btn.click();};
+  /* ホームの［👥 オンライン対戦］：同じ卓を開いて、そのままオンラインの準備へ（?online-test の時だけ出す）。CPUの入口は entry:'cpu' */
+  var entry='cpu';if(true){[].forEach.call(document.querySelectorAll('.net-tile'),function(nt){nt.style.display='';});}
+  window.YGO_openDuelNet=function(){entry='net';if(!host.hidden&&window.__duel){close();}btn.click();};
   btn.addEventListener('click',async function(){
     if(busy)return;busy=true;btn.textContent='読み込み中…';st.textContent='';st.className='status';
     try{
@@ -6205,15 +6351,15 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       host.hidden=false;document.documentElement.style.overflow='hidden';
       var Yg=window.YGO||{},pv=location.pathname.indexOf('/preview/')>=0,rm=null;
       try{if(Yg.user&&Yg.db&&window.claude&&window.claude.use)rm=await window.claude.use('room');}catch(e){rm=null;}
-      m.mountDuel(host,{onClose:close,isOpen:function(){return !host.hidden;},storageKey:KEY,menuFirst:true,onResult:function(r){try{if(window.YGO&&YGO.app&&YGO.app.addCpu)YGO.app.addCpu(r,pv);}catch(e){console.warn(e);}},
+      m.mountDuel(host,{onClose:close,isOpen:function(){return !host.hidden;},/* ホーム画面の［📊 戦績］：卓を閉じて戦績の欄へ */onRecords:function(){close();setTimeout(function(){location.hash='#results';},0);},storageKey:KEY,menuFirst:true,entry:entry,onResult:function(r){try{if(window.YGO&&YGO.app&&YGO.app.addCpu)YGO.app.addCpu(r,pv);}catch(e){console.warn(e);}},
         /* オンライン対戦（人どうし）：ログインしている時だけ部屋とアカウントを渡す */room:rm,uid:Yg.user?Yg.user.uid:null,userName:(YGO.app&&YGO.app.pf&&YGO.app.pf().name)||'',
-        onNetResult:function(r){try{if(YGO.app&&YGO.app.addNet)YGO.app.addNet(r,pv);}catch(e){console.warn(e);}},
+        onNetResult:function(r){try{if(YGO.app&&YGO.app.addNet)YGO.app.addNet(r,pv);}catch(e){console.warn(e);}},/* お試し版は addNet が戦績に書かないので、卓の決着の文も「記録しません」にする（t21） */netTrial:pv,
         /* 👥 招待する：電卓の招待と同じしくみ（相手の画面に通知が出る）。kind:'table' でデュエル卓の招待と分かるようにする */inviteApi:Yg.user?{members:function(){var M=YGO.members||{},me=Yg.user.uid;return Object.keys(M).filter(function(u){return u!==me&&M[u].name;}).map(function(u){return {uid:u,name:String(M[u].name)};}).sort(function(a,b){return a.name.localeCompare(b.name,'ja');});},
           send:async function(uid,key,onDecline){var room=rm||await window.claude.use('room');var s=await room.join('ygo2-inv-'+uid),id=Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);var un=s.onPeers(function(ch){if(ch.peers.some(function(q){return q.uid===uid&&q.presence&&q.presence.decline===id;})&&onDecline)onDecline();},function(){});
             await s.presence({app:'ygo',kind:'table',name:(YGO.app&&YGO.app.pf&&YGO.app.pf().name)||'',key:key,id:id,at:Date.now()});return {cancel:function(){try{un();}catch(e){}try{s.leave();}catch(e){}}};}}:null,
         /* 招待リンク（?vs=キー）で開いた時は、子としてすぐつなぐ。招待リンクの作り方もサイトのURLに合わせる */netJoin:vsKey||null,inviteUrl:function(k){return location.origin+location.pathname+'?vs='+k+(location.search.indexOf('online-test')>=0?'&online-test':'')+'#cpu';}});
-      vsKey=null;
-    }catch(e){console.error(e);st.className='status err';st.textContent='対戦卓を読み込めませんでした。ページを開き直してください。';}
+      vsKey=null;entry='cpu';
+    }catch(e){console.error(e);st.className='status err';st.textContent='デュエル卓を読み込めませんでした。ページを開き直してください。';}
     finally{busy=false;label();}
   });
   /* スマホの「戻る」で画面が切り替わったら、対戦卓を閉じる（途中のデュエルは残る） */

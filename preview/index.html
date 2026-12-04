@@ -6341,7 +6341,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   /* 招待の通知で［受ける］を押した時：卓を開いて、子としてつなぐ */
   window.YGO_openDuelVs=function(k){vsKey=k;if(!host.hidden&&window.__duel){close();}btn.click();};
   /* ホームの［👥 オンライン対戦］：同じ卓を開いて、そのままオンラインの準備へ（?online-test の時だけ出す）。CPUの入口は entry:'cpu' */
-  var entry='cpu';if(/online-test/.test(location.search)){[].forEach.call(document.querySelectorAll('.net-tile'),function(nt){nt.style.display='';});}
+  var entry='cpu';if(true){[].forEach.call(document.querySelectorAll('.net-tile'),function(nt){nt.style.display='';});}
   window.YGO_openDuelNet=function(){entry='net';if(!host.hidden&&window.__duel){close();}btn.click();};
   btn.addEventListener('click',async function(){
     if(busy)return;busy=true;btn.textContent='読み込み中…';st.textContent='';st.className='status';

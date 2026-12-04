@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261202-1307-afc7485aa4';
+import { partnerLine } from './lines.js?v=20261204-1326-a056e87fec';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -70,6 +70,8 @@ function spr(c) {
   g.addColorStop(0, '#fff'); g.addColorStop(.18, c); g.addColorStop(.5, hexA(c, .35)); g.addColorStop(1, hexA(c, 0));
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (SPR[c] = o);
 }
+/** 2つの色を混ぜる（t は前の色の割合） */
+function mixHex(a, b, t) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = s => Math.round((p >> s & 255) * t + (q >> s & 255) * (1 - t)); return '#' + ((1 << 24) + (m(16) << 16) + (m(8) << 8) + m(0)).toString(16).slice(1); }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 const FRAME = { normal: '#f1d98a', effect: '#e9a36f', ritual: '#9cb8ec', fusion: '#b9a3e0', spell: '#5dbfa1', trap: '#d98bb2' };
 export const ATTR = { 闇: '#534ab7', 光: '#b8902a', 地: '#8a6a3a', 水: '#2f6fb0', 炎: '#c4473a', 風: '#2e8b57', 神: '#a9841f' };
@@ -155,10 +157,15 @@ export function cardImg(d, atk, def, full = false) {
   }
   // 中央：正方形のイラスト枠（種族の一文字、魔法・罠は記号）
   const aW = CW * (full ? .78 : .76), aX = (CW - aW) / 2, aY = full ? CH * .205 : CH * .2;
-  const ag = x.createLinearGradient(aX, aY, aX + aW * .6, aY + aW); ag.addColorStop(0, '#3a3f52'); ag.addColorStop(1, '#1c2030');
-  x.fillStyle = ag; x.fillRect(aX, aY, aW, aW);
+  // 先輩 12-03：手札から場へ動く時の絵と、場に置いた後の絵をそろえる（場のカードの .art と同じ：色の光と、白く光る一文字・記号）
+  const atc = mon ? (ATTR[d.attribute] || '#6a6e7e') : kind === 'spell' ? '#14d6a8' : '#ff4fae';
+  x.save(); x.beginPath(); x.rect(aX, aY, aW, aW); x.clip();
+  x.translate(aX + aW / 2, aY + aW * .38); x.scale(1, .857);
+  const ag = x.createRadialGradient(0, 0, 0, 0, 0, aW * .7); ag.addColorStop(0, atc); ag.addColorStop(.45, mixHex(atc, '#000000', .85)); ag.addColorStop(1, '#06070c'); x.fillStyle = ag; x.fillRect(-aW, -aW, aW * 2, aW * 2.4);
+  x.restore();
   const ch = mon ? (RACE_CHAR[d.race] || (d.race || '？').charAt(0)) : ((kind === 'spell' ? SPELL_MARK : TRAP_MARK)[d.subtype] || (kind === 'spell' ? '✦' : '◆'));
-  x.fillStyle = 'rgba(255,255,255,.22)'; x.font = `400 ${aW * .55}px ${CARD_DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, CW / 2, aY + aW / 2 + 1);
+  x.save(); x.shadowColor = atc; x.shadowBlur = 9; x.fillStyle = mixHex(atc, '#ffffff', .3); x.font = `800 ${aW * .6}px 'Shippori Mincho B1',${CARD_DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, CW / 2, aY + aW / 2 + 1); x.restore();
+  const gl = x.createLinearGradient(aX, aY, aX + aW, aY + aW * .7); gl.addColorStop(.35, 'rgba(255,255,255,0)'); gl.addColorStop(.47, 'rgba(255,255,255,.22)'); gl.addColorStop(.58, 'rgba(255,255,255,0)'); x.fillStyle = gl; x.fillRect(aX, aY, aW, aW);
   // ウルトラ・シークレット：イラストに鈍く光るホロ
   if (rar === 'ur' || rar === 'sec') {
     x.save(); x.beginPath(); x.rect(aX, aY, aW, aW); x.clip(); x.globalCompositeOperation = 'overlay';
@@ -244,16 +251,20 @@ function fit() {
  * info = { a: {rect, d, atk, def}, t: {rect, d?, atk?, def?} （d が無ければダイレクトアタック）,
  *          destroyed: { a: bool, t: bool }, dmg: number, speed: 1 | 2 }
  */
+/** なだらかな終わり方（先輩 12-04 OK）：どの演出も、この長さをかけて、ゆっくり始まりゆっくり終わる形で消える */
+export const SOFT_OUT = 1800;
+export const soft = v => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
 export function playBattle(root, info) {
   ensureCanvas(root); fit(); setClip(root);
   const god = godKind(info.a.d);
   return new Promise(resolve => {
     const S = setup(info, god);
+    S.end += SOFT_OUT - 800; // 終わりのフェードを長くした分、中身は削らない
     cv.style.display = 'block';
     const step = now => {
       if (S.done) return;
       frame(S, now); maskToBoard(); veilOutside(veilOf(S));
-      const left = S.end - S.t; cv.style.opacity = left < 800 ? String(Math.max(0, left / 800)) : '';
+      const left = S.end - S.t; cv.style.opacity = left < SOFT_OUT ? String(soft(left / SOFT_OUT)) : '';
       if (S.t > S.end) { S.done = true; ctx.clearRect(0, 0, W, H); cv.style.display = 'none'; cv.style.opacity = ''; resolve(); return; }
       requestAnimationFrame(step);
     };
@@ -579,11 +590,85 @@ const TEXT_OUT = 250;
 const textFade = (S, t) => Math.max(0, Math.min(1, (S.textEnd - t) / TEXT_OUT));
 /* 融合：素材が渦の中心へ集まる → 渦に巻き込まれて回りながら混ざる → 光って融合モンスターが現れる → 自分のマスへ降りる */
 const FU = { gather: 450, mix: 1750, born: 1950 };
-const FU_COLS = ['#c9a7ff', '#7f77dd', '#ff8ad8', '#6bd0ff', '#ffffff', '#b45cff'];
+const FU_COLS = ['#5fd8ff', '#2fb8ec', '#bdefff', '#38c8f4', '#ffb347', '#f0642a'];
 const lerp = (a, b, k) => a + (b - a) * k;
 
 /* ---------- プレイマットの柄：大きな召喚（エース・儀式・融合・神）の間だけ、盤面の地を召喚に合わせた柄に変える。
    カードを置く枠は盤面の上に残る。短い召喚（通常・セット・アドバンス・特殊・反転）は変えない ---------- */
+/** 融合の渦（先輩 12-04：「融合」のカードの絵の色。水・煙・炎がにじんで混ざり合う）。
+ *  iPhoneで重くならないように、にじんだ絵は最初に1回だけ小さく作り（拡大でさらにやわらかくなる）、毎フレームは回して重ねるだけ */
+const FV_SIZE = 256;
+const fvCache = {};
+// 色違い（龍の鏡）は紫と金
+const FV_PAL = { base: [[27, 47, 168], [47, 184, 236], [95, 216, 255], [189, 239, 255], [240, 100, 42], [255, 179, 71]], mirror: [[58, 20, 118], [160, 88, 232], [198, 146, 255], [240, 222, 255], [208, 156, 48], [255, 226, 132]] };
+function fvNoise() {
+  const N = 64, g = Array.from({ length: N * N }, (_, i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); });
+  const at = (x, y) => g[((y % N + N) % N) * N + ((x % N + N) % N)];
+  const one = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - q) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * q; };
+  return (x, y) => one(x, y) * .57 + one(x * 2.1 + 9, y * 2.1 + 3) * .29 + one(x * 4.3 + 21, y * 4.3 + 17) * .14;
+}
+function fvTextures(v = 'base') {
+  if (fvCache[v]) return fvCache[v];
+  const noise = fvNoise(), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, step = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const make = paint => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = FV_SIZE;
+    const x = cv.getContext('2d'), img = x.createImageData(FV_SIZE, FV_SIZE), d = img.data;
+    for (let j = 0, p = 0; j < FV_SIZE; j++) for (let i = 0; i < FV_SIZE; i++, p += 4) {
+      const u = i / FV_SIZE * 2 - 1, v = j / FV_SIZE * 2 - 1, r = Math.hypot(u, v);
+      if (r >= 1) continue;
+      const [col, al] = paint(r, Math.atan2(v, u));
+      d[p] = col[0]; d[p + 1] = col[1]; d[p + 2] = col[2]; d[p + 3] = clamp(al) * 255;
+    }
+    x.putImageData(img, 0, 0); return cv;
+  };
+  const [NAVY, SKY, LIGHT, WHITE, ORANGE, AMBER] = FV_PAL[v] || FV_PAL.base;
+  // 巻きこんだ座標で雑音を引くと、流れに沿ってたなびく（角度の切れ目も出ない）
+  const warp = (r, a, tw, f, off) => { const th = a + (1 - r) * (1 - r) * tw; return [th, noise(Math.cos(th) * r * f + off, Math.sin(th) * r * f + off)]; };
+  const water = make((r, an) => {
+    const [th, n] = warp(r, an, 6.4, 3.4, 11), n2 = warp(r, an, 5, 7, 31)[1];
+    const w = Math.sin(th * 3 + (n - .5) * 5.2) * .5 + .5;
+    let col = mix(NAVY, SKY, step(.2, .8, w)); col = mix(col, LIGHT, step(.62, 1, w) * step(.35, .75, n2)); col = mix(col, NAVY, step(.55, .8, n2) * .35);
+    return [col, (1 - step(.78, 1, r)) * (.86 + .14 * w)];
+  });
+  const smoke = make((r, an) => {
+    const [th, n] = warp(r, an, 8, 4.6, 53);
+    const s = step(.42, .8, n) * (.55 + .45 * Math.sin(th * 2 + n * 6));
+    return [mix(LIGHT, WHITE, n), s * .75 * (1 - step(.6, .98, r)) * step(.04, .2, r)];
+  });
+  const flame = make((r, an) => {
+    const [th, n] = warp(r, an, -5.2, 5.2, 71);
+    const band = Math.pow(clamp(Math.cos(th * 2 + (n - .5) * 4.2)), 5) * step(.4, .62, r) * (1 - step(.8, 1, r));
+    const k = band * (.45 + 1.1 * n);
+    return [mix(ORANGE, AMBER, step(.55, 1.05, k)), k * 1.15];
+  });
+  const core = make((r, an) => {
+    const [th, n] = warp(r, an, 4.4, 2.6, 97);
+    const arm = Math.pow(Math.sin(th * 3 + (n - .5) * 2.4) * .5 + .5, 1.6), glow = 1 - step(0, .62, r);
+    return [mix(LIGHT, WHITE, clamp(glow * 1.3 + arm * .5)), clamp(glow * glow * 1.25 + arm * .8 * (1 - step(.2, 1, r)))];
+  });
+  return (fvCache[v] = { water, smoke, flame, core });
+}
+// 最初の発動で引っかからないように、開いて少ししたら先に作っておく
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.createElement) setTimeout(() => { try { fvTextures(); } catch (e) { /* 使う時に作る */ } }, 2500);
+/** (cx,cy) 中心・R 半径・t 経過ミリ秒。濃さは呼ぶ側の globalAlpha */
+export function fusionVortex(x, cx, cy, R, t, variant) {
+  const tex = fvTextures(variant), base = x.globalAlpha, now = performance.now() * (window.__fxSlow || 1); // 回る角度は共通の時計（発動→召喚の画面で飛ばないように）
+  const layer = (img, r, rot, al, op) => {
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.globalAlpha = base * al; if (op) x.globalCompositeOperation = op;
+    x.drawImage(img, -r, -r, r * 2, r * 2); x.restore();
+  };
+  x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  const breath = 1 + .025 * Math.sin(now / 700);
+  layer(tex.water, R * 1.12 * breath, now / 1700, 1);
+  layer(tex.water, R * .74 / breath, now / 1050 + 2.1, .5); // 内側は速く：重ねて、色どうしを溶かす
+  layer(tex.smoke, R * .96, now / 1250 + 1, .7);
+  layer(tex.smoke, R * .66 * breath, now / 760 + 4, .55, 'lighter');
+  layer(tex.flame, R * 1.08, -now / 1150, .92);
+  layer(tex.flame, R * .92 * breath, -now / 800 + 1.7, .4, 'lighter');
+  layer(tex.core, R * .36 * breath, now / 620, .95);
+  x.restore();
+}
 function sumMatStart(S, root, cvEl) {
   if (!cvEl || !SUM_MAT[S.how]) return;
   const r = cvEl.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), x = cvEl.getContext('2d');
@@ -592,7 +677,7 @@ function sumMatStart(S, root, cvEl) {
   S.board = root.querySelector('#board'); if (S.board) S.board.classList.add('skin-on');
 }
 function sumMatEnd(S) { if (!S.mat) return; S.mat.ctx.clearRect(0, 0, S.mat.w, S.mat.h); if (S.board) S.board.classList.remove('skin-on'); }
-function sumMatAlpha(S) { const t = S.t; return Math.min(1, Math.max(0, (t - 100) / 450)) * (t > S.end - 650 ? Math.max(0, (S.end - t) / 650) : 1); }
+function sumMatAlpha(S) { const t = S.t; return Math.min(1, Math.max(0, (t - 100) / 450)) * soft((S.end - t) / SOFT_OUT); }
 function sumMatDraw(S) {
   const m = S.mat; if (!m) return;
   const x = m.ctx, al = sumMatAlpha(S); x.clearRect(0, 0, m.w, m.h); if (al <= 0) return;
@@ -656,23 +741,18 @@ const SUM_MAT = {
     for (let i = 0; i < 3; i++) { const q = a + i * TAU / 3; x.beginPath(); x.arc(c.x + Math.cos(q) * R, c.y + Math.sin(q) * R, 3, 0, TAU); x.fill(); }
     x.shadowBlur = 0;
   },
-  /* 融合：紫・ピンク・水色の渦の模様が、中心へ流れ込む */
+  /* 融合：素材2体の属性の色が混ざりながら、選んだ召喚場所を中心に広がる */
   fusion(S, x, w, h, t) {
-    const c = mloc(S, S.C.x, S.C.y), R = Math.hypot(w, h) * .8, spin = t / 900 + (t / 2600) ** 2 * 3;
-    x.fillStyle = '#0d0618'; x.fillRect(0, 0, w, h);
-    const g = x.createRadialGradient(c.x, c.y, 0, c.x, c.y, R * .7); g.addColorStop(0, 'rgba(201,167,255,.55)'); g.addColorStop(.35, 'rgba(120,60,190,.3)'); g.addColorStop(1, 'rgba(20,10,40,.1)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const cols = ['rgba(180,92,255,', 'rgba(255,138,216,', 'rgba(107,208,255,'];
+    const c = mloc(S, S.C.x, S.C.y), [a, b] = S.cols, base = x.globalAlpha, R = Math.hypot(w, h), grow = ease(Math.min(1, t / 2200)), spin = t / 700;
+    x.globalAlpha = base * .6; x.fillStyle = '#080a20'; x.fillRect(0, 0, w, h); x.globalAlpha = base;
     x.save(); x.globalCompositeOperation = 'lighter';
-    for (let v = 0; v < 9; v++) {
-      x.strokeStyle = cols[v % 3] + '.45)'; x.lineWidth = 10 - (v % 3) * 2.5; x.beginPath();
-      for (let r = 8; r < R; r *= 1.06) { const ang = Math.log(r) * 1.9 - spin * 2.2 + v / 9 * TAU; const px = c.x + Math.cos(ang) * r, py = c.y + Math.sin(ang) * r * .75; r === 8 ? x.moveTo(px, py) : x.lineTo(px, py); }
-      x.stroke();
+    const blob = (px, py, r, col, al) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, hexA(col, al)); g.addColorStop(1, hexA(col, 0)); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
+    for (let arm = 0; arm < 6; arm++) for (let n = 1; n <= 13; n++) {
+      const v = n / 13, r = v * R * .62 * grow + 8, an = arm / 6 * TAU + spin + v * 3.4;
+      blob(c.x + Math.cos(an) * r, c.y + Math.sin(an) * r, 18 + v * 46 * grow, arm % 2 ? b : a, .3 * (1 - v * .6));
     }
-    // 渦に沿って中心へ流れ込む光の粒
-    S.mat.seed.slice(0, 90).forEach(([a, b, q], i) => {
-      const f = ((t / 1400) * (.6 + q) + b) % 1, r = (1 - f) * R * .75 + 6, ang = Math.log(r) * 1.9 - spin * 2.2 + a * TAU;
-      x.fillStyle = cols[i % 3] + (.9 * f).toFixed(2) + ')'; x.beginPath(); x.arc(c.x + Math.cos(ang) * r, c.y + Math.sin(ang) * r * .75, 1.4 + q * 2, 0, TAU); x.fill();
-    });
+    for (let k = 0; k < 4; k++) { const p = (t / 1500 + k / 4) % 1; x.strokeStyle = hexA(k % 2 ? b : a, .6 * (1 - p) * grow); x.lineWidth = 3 + 7 * (1 - p); x.beginPath(); x.arc(c.x, c.y, p * R * .7, 0, TAU); x.stroke(); }
+    blob(c.x, c.y, 50 + 60 * grow, '#ffffff', .75);
     x.restore();
   },
   /* 神：神ごとの色（オシリスは赤、オベリスクは青、ラーは金、ホルアクティは七色）の雷雲が渦巻く */
@@ -750,11 +830,16 @@ export function playSummon(root, info) {
     }
     if (A && !big) { S.chip = { label: `★${A.label}`, c: A.c || ACE_COLOR[info.d.attribute] || '#ffd27a' }; S.end = Math.max(S.end, S.L + 750); }
     S.onLand = info.onLand || null; S.landed = false;
-    // 融合の渦の中心：召喚するマスと画面の中央の間
-    if (how === 'fusion') S.C = { x: (S.x + W / 2) / 2, y: (S.y + H / 2) / 2 };
+    // 融合の渦の中心：プレイマットの真ん中（先輩 12-04：マスに寄せると左へずれて見えた）
+    if (how === 'fusion') {
+      S.C = { x: S.x, y: S.y }; // 選んだ召喚場所が中心（先輩 12-04）
+      const cs = (info.mats || []).map(m => ACE_COLOR[m && m.d && m.d.attribute]).filter(Boolean);
+      const a = cs[0] || ACE_COLOR[info.d.attribute] || '#5fd8ff', b = cs.find(v => v !== a) || (a === '#ffffff' ? '#5fd8ff' : '#ffffff');
+      S.cols = [a, b];
+    }
     if (S.soul) S.soul0 = { x: S.soul.x, y: S.soul.y };
     // 終わり方：いきなり明るくせず、最後に画面全体（暗さ・光の粒・帯）をだんだん消していく。切り札は少し長めに
-    S.fade = A ? 1400 : 500; if (A && !S.fx) S.end += 400;
+    S.fade = SOFT_OUT; S.end += SOFT_OUT - (A ? 1400 : 500); if (A && !S.fx) S.end += 400;
     // 帯・札（文字）は、出てから1.5秒以上そのまま見せて、そのあと0.8秒でゆっくり消す（MASTER：読み終われるだけ長く）
     // 文字（帯・札）：早めに出す → 1.6秒そのまま → 0.25秒で速く消す → そのあと画面と演出が S.fade かけてゆっくり消える
     if (S.plate) { if (S.plateAt == null) S.plateAt = S.L - 400; S.textEnd = S.plateAt + 220 + PLATE_HOLD + TEXT_OUT; S.end = Math.max(S.end, S.textEnd + S.fade); }
@@ -769,7 +854,7 @@ export function playSummon(root, info) {
       S.t += dt;
       if (info.track && !S.hit) { const q = info.track(); if (q && q.width) { S.x = q.left + q.width / 2; S.y = q.top + q.height / 2; S.w = q.width; S.h = q.height; } }
       summonTick(S); summonDraw(S); maskToBoard(); veilOutside(veilOf(S)); sumMatDraw(S);
-      const left = S.end - S.t; cv.style.opacity = left < S.fade ? String(Math.max(0, left / S.fade)) : '';
+      const left = S.end - S.t; cv.style.opacity = left < S.fade ? String(soft(left / S.fade)) : '';
       if (S.t > S.end) { S.done = true; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; cv.style.opacity = ''; sumMatEnd(S); resolve(); return; }
       requestAnimationFrame(step);
     };
@@ -859,7 +944,7 @@ function partnerTick(S) {
   if (!S.bondHit && t >= L) { S.bondHit = true; S.rings.push({ x: P.x, y: P.y - 6, r: 24 * U, v: 4 * U, a: 1, c }); S.rings.push({ x: S.x, y: S.y + S.h / 2 - 4, r: S.w * .45, v: 5 * U, a: 1, c: '#fff3d6' }); sburst(S, S.x, S.y, 40, [c, '#fff3d6'], 6 * U, 45, 3, true); }
 }
 function fusionTick(S) {
-  const t = S.t, C = S.C, U = S.U, n = Math.max(1, S.mats.length), R0 = 115 * U;
+  const t = S.t, C = S.C, U = S.U, n = Math.max(1, S.mats.length), R0 = 70 * U; // 中心が盤面の端のマスでも、素材が画面の外へ出ないように
   S.mats.forEach((m, i) => {
     const a0 = i / n * TAU - Math.PI / 2;
     if (t < FU.gather) {
@@ -881,8 +966,8 @@ function fusionTick(S) {
   }
   if (!S.mixed && t >= FU.mix) {
     S.mixed = true; S.flash = .85; S.shake = 14;
-    for (let i = 0; i < 3; i++) S.rings.push({ x: C.x, y: C.y, r: 10 + i * 16, v: (12 - i * 3) * U, a: 1, c: i ? FU_COLS[i] : '#ffffff' });
-    sburst(S, C.x, C.y, 110, FU_COLS, 10 * U, 50, 3.2);
+    for (let i = 0; i < 3; i++) S.rings.push({ x: C.x, y: C.y, r: 10 + i * 16, v: (12 - i * 3) * U, a: 1, c: i ? S.cols[i % 2] : '#ffffff' });
+    sburst(S, C.x, C.y, 110, [...S.cols, '#ffffff'], 10 * U, 50, 3.2);
   }
   S.dark = Math.min(.6, t / 500);
 }
@@ -943,12 +1028,7 @@ function summonDraw(S) {
   if (k === 'fusion' && t < FU.born + 500) {
     const C = S.C, fa = Math.min(1, t / 350) * (t > FU.mix ? Math.max(0, 1 - (t - FU.mix) / 500) : 1);
     const p = Math.min(1, t / FU.mix), spin = t / 1000 * (2 + p * 9);
-    for (let v = 0; v < 6; v++) {
-      ctx.strokeStyle = FU_COLS[v]; ctx.globalAlpha = fa * .65; ctx.lineWidth = (5 - v * .5) * U; ctx.beginPath();
-      for (let a = 0; a < TAU * 1.6; a += .1) { const r3 = (10 + a * 15) * U * (1 - p * .25), ang = a + spin + v / 6 * TAU; const xx = C.x + Math.cos(ang) * r3, yy = C.y + Math.sin(ang) * r3 * .55; if (a) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); }
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1; glow(C.x, C.y, (60 + 60 * p) * U, '#c9a7ff', .8 * fa); glow(C.x, C.y, 26 * U * (1 + p), '#ffffff', fa);
+    ctx.globalAlpha = 1; glow(C.x, C.y, (60 + 60 * p) * U, S.cols[0], .8 * fa); glow(C.x, C.y, 26 * U * (1 + p), '#ffffff', fa);
   }
   if (k === 'god') {
     if (S.bolt && t - S.bolt.t < 120) {
@@ -1058,7 +1138,7 @@ function summonDraw(S) {
     ctx.fillStyle = S.chip.c; ctx.textAlign = 'center'; ctx.fillText(S.chip.label, x, by + fs + 1); ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }
   if (k === 'god') {
-    const bh = 44 * Math.min(1, t / 400) * (t > S.end - 400 ? Math.max(0, (S.end - t) / 400) : 1);
+    const bh = 44 * Math.min(1, t / 400) * soft((S.end - t) / SOFT_OUT);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
     if (bh > 20) { ctx.fillStyle = '#fff1b0'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(godKind(S.d) ? '― 神 の 降 臨 ―' : '― 降 臨 ―', W / 2, bh - 16); ctx.textAlign = 'left'; }
   }

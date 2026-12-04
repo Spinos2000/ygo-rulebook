@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261202-1307-afc7485aa4';
-import { fullThink } from './ai/levels.js?v=20261202-1307-afc7485aa4';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261202-1307-afc7485aa4';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261202-1307-afc7485aa4';
-import { playBattle, playSummon, rarityOf } from './fx.js?v=20261202-1307-afc7485aa4';
-import { playSignature, sigKey } from './sig.js?v=20261202-1307-afc7485aa4';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261202-1307-afc7485aa4';
-import { firstEntrance } from './aces.js?v=20261202-1307-afc7485aa4';
-import { RULINGS } from './data/rulings.js?v=20261202-1307-afc7485aa4';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261202-1307-afc7485aa4';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261202-1307-afc7485aa4';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261202-1307-afc7485aa4';
-import { joinSiteRoom } from './net/site-room.js?v=20261202-1307-afc7485aa4';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1326-a056e87fec';
+import { fullThink } from './ai/levels.js?v=20261204-1326-a056e87fec';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1326-a056e87fec';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1326-a056e87fec';
+import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1326-a056e87fec';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1326-a056e87fec';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1326-a056e87fec';
+import { firstEntrance } from './aces.js?v=20261204-1326-a056e87fec';
+import { RULINGS } from './data/rulings.js?v=20261204-1326-a056e87fec';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1326-a056e87fec';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1326-a056e87fec';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1326-a056e87fec';
+import { joinSiteRoom } from './net/site-room.js?v=20261204-1326-a056e87fec';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261202-1307-afc7485aa4';
-import { CARD_POOL } from './data/cardpool.js?v=20261202-1307-afc7485aa4';
-import { DECKS } from './data/decks.js?v=20261202-1307-afc7485aa4';
-import { SCRIPTS } from './cards/index.js?v=20261202-1307-afc7485aa4';
+} from './engine/game.js?v=20261204-1326-a056e87fec';
+import { CARD_POOL } from './data/cardpool.js?v=20261204-1326-a056e87fec';
+import { DECKS } from './data/decks.js?v=20261204-1326-a056e87fec';
+import { SCRIPTS } from './cards/index.js?v=20261204-1326-a056e87fec';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -229,13 +229,14 @@ function safeArea() {
 const fxMode = () => ($('#fxMode') && $('#fxMode').value) || 'full';
 let pendingSummons = [];   // 画面を更新した後に再生する召喚の演出
 let heldAnims = [];
+const earlySig = new Set(); // 選ぶ画面の前に専用演出を流したカード
 /** コストの見た目（No.7の続き・CODEの決まり：発動の光 → コストのカードが動く → 効果の処理）。
  *  glowDone：発動の手続きを始めた時にもう光らせたカード（チェーンに乗った時・処理の時に二重に光らせない）。costShown：専用演出の前に飛ばしたコストのカード */
 const glowDone = new Set(), costShown = new Set();
 const earlySummon = new Set(); // 置いた時に召喚の演出を済ませたカード        // 効果の処理の途中で選んでいる間、待たせているカードの演出
 function queueBattleFx(prev, next) {
   // t63：選んでいる途中で演出を「なし」に替えた時、待たせていた演出が、あとで「あり」に戻した時に流れないように空にする
-  if (fxMode() === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) { heldAnims = []; glowDone.clear(); return; }
+  if (fxMode() === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) { heldAnims = []; earlySig.clear(); glowDone.clear(); return; }
   let fresh = (next.anim || []).filter(x => x.seq > (prev.animSeq ?? 0));
   // 効果の処理の途中で選ぶこと（死者蘇生の表示形式など）がある間は、カードの演出を待たせ、選び終わってから召喚の演出と続けて流す
   // 待たせるのは、いま処理中で選び待ちになっている最後の1つだけ。それより前に処理が終わったカード（ミラーフォースなど）の演出は、その場で先に流す
@@ -245,7 +246,12 @@ function queueBattleFx(prev, next) {
   // 2つ以上の処理が続くチェーンの一部かどうか（待たせる前に印をつけておく）
   const inChain = fresh.filter(x => x.kind === 'resolve').length >= 2 || (prev.chain || []).length >= 2;
   fresh = fresh.map(x => x.kind === 'resolve' && inChain ? { ...x, multi: true } : x);
-  if (next.pending) { const last = fresh.filter(x => x.kind === 'resolve').pop(); if (last && (next.chain || []).some(l => l.uid === last.uid)) { heldAnims.push(last); fresh = fresh.filter(x => x !== last); } }
+  // 先輩 12-02：強欲で謙虚な壺の専用演出は、選んだカードに関係なく流れるので、待たせずに先に流す（選ぶ画面は演出の後に出る）
+  // 先輩 12-03：増援・封印の黄金櫃も同じ。選び直しで処理をやり直すたびに「処理」が出し直されるので、一度流したカードの2回目以降は捨てる
+  const picks = pickLandings(prev, next, fresh); // 増援・封印の黄金櫃：選んだ後の演出（先輩 12-03）
+  fresh = fresh.filter(x => !(x.kind === 'resolve' && earlySig.has(x.uid)));
+  for (const u of [...earlySig]) if (!(next.chain || []).some(l => l.uid === u) && !next.pending) earlySig.delete(u);
+  if (next.pending) { const last = fresh.filter(x => x.kind === 'resolve').pop(); if (last && (next.chain || []).some(l => l.uid === last.uid)) { if (['humble', 'reinforce', 'sarco', 'terra', 'foolish', 'dimmagic', 'fusion', 'tomb', 'dimreturn', 'witch', 'struggle', 'mirrordragon', 'advritual'].includes(sigKey(defOf(next, last.uid).name))) earlySig.add(last.uid); else { heldAnims.push(last); fresh = fresh.filter(x => x !== last); } } }
   else if (heldAnims.length) { fresh = [...heldAnims, ...fresh]; heldAnims = []; }
   // 召喚（通常・アドバンス・反転・決まった手順の特殊召喚）は、カードを場に置いた時にすぐ召喚の演出をする。
   // 召喚が成功した時（相手の応答の後）に、もう一度演出してカードが2回出てくるように見えないようにする
@@ -260,7 +266,9 @@ function queueBattleFx(prev, next) {
   }
   fresh = fresh.filter(x => !(x.kind === 'summon' && earlySummon.delete(x.uid)));
   for (const u of [...earlySummon]) { const c = next.cards[u]; if (!c || c.zone !== 'mzone' || !c.summoning) earlySummon.delete(u); }
-  if (!fresh.length) return;
+  // ディメンション・マジックの棺：もう処理中でも呼び出し待ちでもない時（ひとつ戻した・呼び出せなかった）は片づける
+  if (typeof dimSealed === 'function' && dimSealed() && !(next.chain || []).some(l => sigKey(defOf(next, l.uid).name) === 'dimmagic') && !fresh.some(x => x.kind === 'summon' || x.kind === 'resolve')) dimClear();
+  if (!fresh.length && !picks.length) return;
   // 融合・儀式の素材：召喚の前に墓地へ送られるので、元の場所（手札・場）を覚えておき、いつもの移動の演出はしない
   for (const u of next.animMats || []) {
     if (matRects.has(u)) continue;
@@ -275,6 +283,7 @@ function queueBattleFx(prev, next) {
   const sigs = fresh.filter(x => x.kind === 'resolve').map(x => {
     const j = sigFizzled(next, x) ? resolveInfo(prev, next, x, fresh, true) : sigInfo(prev, next, x, fresh) || resolveInfo(prev, next, x, fresh, false);
     if (j) j.skip.forEach(u => sigSkip.add(u));
+    if (j && j.sig && next.pending && earlySig.has(x.uid)) j.behind = true; // 先輩 12-03：選ぶ画面は、専用演出の後ろで流しながら出す
     return j;
   }).filter(Boolean);
   // 専用演出の前に光らせるカードの場所（盤面か手札。演出が始まる前の画面で覚えておく）
@@ -292,12 +301,13 @@ function queueBattleFx(prev, next) {
     }).filter(Boolean);
     j.costs.forEach(c => { sigSkip.add(c.u); costShown.add(c.u); });
   }
-  const jobs = [...battles, ...sigs].sort((p, q) => p.seq - q.seq);
+  const jobs = [...battles, ...sigs, ...picks].sort((p, q) => p.seq - q.seq);
+  picks.forEach(k => sigSkip.add(k.uid));
   // 召喚：素材のカードの位置は今のうちに覚えておき、召喚されたカードの位置は画面を更新してから調べる
   pendingSummons.push(...fresh.filter(x => x.kind === 'summon').map(x => summonInfo(prev, next, x)).filter(Boolean));
-  pendingSummons.push(...fresh.filter(x => x.kind === 'search' && isRemote(x.player)).map(x => ({ search: true, uid: x.uid, p: x.player, d: defOf(next, x.uid) })));
+  pendingSummons.push(...fresh.filter(x => x.kind === 'search' && isRemote(x.player) && !picks.some(k => k.uid === x.uid)).map(x => ({ search: true, uid: x.uid, p: x.player, d: defOf(next, x.uid) })));
   for (const p of [0, 1]) {
-    const gone = fresh.filter(x => x.kind === 'discard' && x.player === p && !x.cost && !fanDoneUids.has(x.uid)).map(x => x.uid); // コストで捨てた手札は、光った後にふつうの移動で飛ばす
+    const gone = fresh.filter(x => x.kind === 'discard' && x.player === p && !x.cost && !fanDoneUids.has(x.uid) && !sigSkip.has(x.uid)).map(x => x.uid); // コストで捨てた手札は、光った後にふつうの移動で飛ばす
     if (!gone.length) continue;
     // 同じ処理の中でドローしてすぐ捨てたカードも、手札の中に入れて見せる
     const hand0 = [...new Set([...prev.players[p].hand, ...gone])];
@@ -306,6 +316,8 @@ function queueBattleFx(prev, next) {
     gone.forEach(u => sigSkip.add(u));
   }
   if (!jobs.length) return;
+  // 先輩 12-03：選び終わったのに選ぶ画面が残っていると（相手の選択など）、演出が隠れる
+  if (!next.pending && typeof fan !== 'undefined' && fan) closeFan();
   fxN++; fxBlock();
   (async () => {
     const gone = new Set(), hidden = []; // この続きの中でもう壊れたカード。最後まで盤面に出さない（次の演出の時に、壊れたカードが戻って見えないように）
@@ -317,6 +329,16 @@ function queueBattleFx(prev, next) {
     });
     for (const j of jobs) {
       fxStage(true);
+      if (j.pick) {
+        const inHand = ROOT.querySelector(`#hand0 [data-uid="${j.uid}"], #hand1 [data-uid="${j.uid}"]`);
+        if (inHand) { inHand.style.visibility = 'hidden'; hidden.push(inHand); }
+        const b = ROOT.querySelector('#board'), h = ROOT.querySelector(j.p === ME() ? '#hand0' : '#hand1');
+        const tEl = j.pick === 'dimbolt' ? ROOT.querySelector(`#board [data-uid="${j.uid}"]`) : null;
+        if (tEl) hidden.push(tEl);
+        fxRec('pick', j.uid, { key: j.pick });
+        try { if (b) await playPickLanding(ROOT, { key: j.pick, d: j.d, target: tEl, gy: j.pick === 'foolish' ? centerOf(rectOf(pileEl(j.p, 'gy'))) : null, board: b.getBoundingClientRect(), hand: h ? centerOf(rectOf(h)) : null, speed: fxMode() === 'short' ? 2 : 1 }); } catch (e) { console.error(e); }
+        continue;
+      }
       if (j.res) {
         try {
           await preGlow(gone.has(j.glow.uid) ? { ...j.glow, rect: null } : j.glow, null, 0);
@@ -335,7 +357,16 @@ function queueBattleFx(prev, next) {
       if (j.sig) fxRec('sig', j.glow ? j.glow.uid : j.info.self ? j.info.self.uid : null, { key: j.info.key, dest: (j.info.dest || []).map(c => c.uid) }); else fxRec('battle', null);
       if (j.sig) for (const k of ['mons', 'opp', 'traps']) if (j.info[k]) j.info[k] = j.info[k].filter(c => !gone.has(c.uid)); // 先に壊れたカードは巻きこまない
       if (j.sig) followBoard(j.info); // No.26：場所を測った後に盤面が動いていたら、その分だけ写しの場所をずらす
+      // 強欲で謙虚な壺：発動した時点で渦が生まれる。選ぶ画面が閉じるまで残る（先輩 12-03）
+      if (j.sig && j.info.key === 'humble') { swirlFx = true; startSwirl(ROOT); }
+      if (j.sig && j.info.key === 'terra') startTerra(ROOT, ROOT.querySelector('#board'), () => !!(S && (S.pending || fxN > 0 || (S.chain || []).length)), j.info.speed);
+      if (j.sig && typeof startHold === 'function') startHold(ROOT, ROOT.querySelector('#board'), j.info.key, () => !!(S && (S.pending || fxN > 0 || (S.chain || []).length || pendingSummons.length)), j.info.speed);
+      if (j.sig && j.info.key === 'tomb' && j.info.effectUse) { tombCall = true; if (typeof setFieldBlue === 'function') setFieldBlue(true); }
+      if (j.sig && j.info.key === 'dimmagic' && j.info.seal) dimSeal(ROOT, { ...j.info.seal, speed: j.info.speed });
+      const behindT = j.behind ? setTimeout(behindOpen, j.info.key === 'humble' ? 900 : j.info.key === 'terra' ? 4000 : j.info.key === 'foolish' ? 1500 : j.info.key === 'fusion' || j.info.key === 'tomb' ? 2200 : 1300) : null;
       try { await (j.sig ? playSignature(ROOT, j.info) : playBattle(ROOT, j.info)); } catch (e) { console.error(e); }
+      if (behindT) { clearTimeout(behindT); behindClose(); }
+      if (swirlFx) { swirlFx = false; swirlSync(); }
       if (brd) brd.classList.remove('skin-on');
       if (j.sig) (j.info.dest || []).forEach(c => { gone.add(c.uid); hidden.push(c.el); });
       countGone(j.sig ? (j.info.dest || []).map(c => c.uid) : j.bump);
@@ -347,18 +378,37 @@ function queueBattleFx(prev, next) {
     render();
   })();
 }
+/** 増援（手札に加えたカード）・封印の黄金櫃（除外したカード）で、いま選ばれたカード。CPU・オンラインでも同じ（先輩 12-03） */
+function pickLandings(prev, next, fresh) {
+  const src = [...(prev.chain || []).map(l => l.uid), ...fresh.filter(x => x.kind === 'resolve').map(x => x.uid)];
+  const keys = new Set(src.filter(u => next.cards[u]).map(u => sigKey(defOf(next, u).name)));
+  const out = [], last = fresh.length ? fresh[fresh.length - 1].seq : (next.animSeq ?? 0);
+  if (fresh.some(x => x.kind === 'search' && x.player !== undefined)) for (const u of src) if (next.cards[u] && sigKey(defOf(next, u).name) === 'witch') keys.add('witch');
+  for (const k of ['reinforce', 'terra', 'witch']) if (keys.has(k)) for (const x of fresh) if (x.kind === 'search' && prev.cards[x.uid] && prev.cards[x.uid].zone === 'deck') out.push({ pick: k, uid: x.uid, p: x.player, d: defOf(next, x.uid), seq: x.seq });
+  // 苦渋の決断：手札に加えたカードで、時計の演出（先輩 12-04）
+  if (keys.has('struggle')) for (const x of fresh) if (x.kind === 'search' && prev.cards[x.uid] && prev.cards[x.uid].zone === 'deck') out.push({ pick: 'struggle', uid: x.uid, p: x.player, d: defOf(next, x.uid), seq: x.seq });
+  if (keys.has('sarco')) for (const p of [0, 1]) for (const u of prev.players[p].deck) if (next.cards[u] && next.cards[u].zone === 'banished') out.push({ pick: 'sarco', uid: u, p, d: defOf(next, u), seq: last + .5 });
+  if (keys.has('foolish')) for (const p of [0, 1]) for (const u of prev.players[p].deck) if (next.cards[u] && next.cards[u].zone === 'gy') out.push({ pick: 'foolish', uid: u, p, d: defOf(next, u), seq: last + .5 });
+  // ディメンション・マジック：箱の演出は選び始めに流したので、後の破壊は魔力の弾で見せる
+  for (const y of fresh) if (y.kind === 'destroy' && next.cards[y.src] && sigKey(defOf(next, y.src).name) === 'dimmagic') out.push({ pick: 'dimbolt', uid: y.uid, p: next.cards[y.uid].owner, d: defOf(next, y.uid), seq: y.seq });
+  return out.slice(0, 1);
+}
 /** その効果の処理の間の記録（次の効果の処理が始まるまで） */
 function resolveSeg(next, x) {
   const all = next.anim || [], nx = all.find(y => y.kind === 'resolve' && y.seq > x.seq);
   return all.filter(y => y.seq > x.seq && (!nx || y.seq < nx.seq));
 }
 /** 専用演出のあるカードの空振り：壊す・無効にする・呼び出す相手がもういなくて、何も起きなかった時（うその演出は出さない） */
-const FX_NEEDS = { destroy: ['hole', 'vortex', 'torrent', 'mirror', 'storm', 'cyclone', 'harpie', 'night', 'judgment', 'warning', 'pit'], summon: ['revive', 'burial', 'call'] };
+const FX_NEEDS = { destroy: ['hole', 'vortex', 'torrent', 'mirror', 'storm', 'cyclone', 'harpie', 'night', 'judgment', 'warning', 'pit', 'bribe'], summon: ['revive', 'burial', 'call'] };
 function sigFizzled(next, x) {
   const c = next.cards[x.uid]; if (!c || !x.act) return false;
   const key = sigKey(defOf(next, x.uid).name), seg = resolveSeg(next, x);
   if (FX_NEEDS.destroy.includes(key)) return !seg.some(y => (y.kind === 'destroy' && y.src === x.uid) || y.kind === 'negate');
   if (FX_NEEDS.summon.includes(key)) return !seg.some(y => y.kind === 'summon');
+  // エネミーコントローラー：向きも持ち主も変わらなかった時は出さない
+  if (key === 'controller') { const n = next.cards[(x.targets || [])[0]]; return !n || n.zone !== 'mzone'; }
+  // 次元幽閉：除外できなかった時は出さない
+  if (key === 'prison') { const n = next.cards[(x.targets || [])[0]]; return !n || n.zone !== 'banished'; }
   return false;
 }
 /**
@@ -443,6 +493,28 @@ function playPendingSummons() {
       fxStage(true);
       el.style.visibility = 'hidden';
       const flipFace = j.how === 'flip';
+      if (j.how === 'fusion' && typeof endHold === 'function') endHold('fusion'); // 融合の渦は、召喚の演出に引きつぐ
+      // 死皇帝の陵墓の効果の召喚：場の炎が青くなり、青い炎をまとって現れる（先輩 12-04）
+      if (tombCall && typeof playTombSummon === 'function' && j.how !== 'flip') {
+        tombCall = false;
+        let done = false;
+        const c = S.cards[j.uid];
+        try { done = await playTombSummon(ROOT, { rect: el.getBoundingClientRect(), d: j.d, atk: currentAtk(S, j.uid), def: currentDef(S, j.uid), faceDown: j.faceDown, defense: !!(c && c.position === 'def'), speed: fxMode() === 'short' ? 2 : 1, onLand: () => { el.style.visibility = ''; } }); } catch (e) { console.error(e); setFieldBlue(false); }
+        if (done) { el.style.visibility = ''; fxRec('summon', j.uid); continue; }
+      }
+      // 高等儀式術：儀式の陣そのものが召喚になる（ふつうの儀式召喚の演出は出さない）
+      if (j.how === 'ritual' && typeof playRitual === 'function' && ROOT.querySelector('.hold-sky[data-key="advritual"]')) {
+        let done = false;
+        try { done = await playRitual(ROOT, { board: ROOT.querySelector('#board').getBoundingClientRect(), rect: el.getBoundingClientRect(), d: j.d, atk: currentAtk(S, j.uid), def: currentDef(S, j.uid), def_: S.cards[j.uid] && S.cards[j.uid].position === 'def', mats: j.mats, speed: fxMode() === 'short' ? 2 : 1, onLand: () => { el.style.visibility = ''; } }); } catch (e) { console.error(e); }
+        if (done) { el.style.visibility = ''; fxRec('summon', j.uid); continue; }
+      }
+      // ディメンション・マジック：棺から呼び出してから、いつもの特殊召喚の演出を続ける
+      if (typeof dimSealed === 'function' && dimSealed() && j.how !== 'flip') {
+        let landed = false;
+        try { landed = await dimOpen(ROOT, { rect: el.getBoundingClientRect(), d: j.d }); } catch (e) { console.error(e); }
+        // 棺から場へ置いた時は、いつもの召喚の演出を重ねない（2度置いて見えないように）
+        if (landed) { el.style.visibility = ''; fxRec('summon', j.uid); if (j.ace && j.ace.cls === 'partner' && !j.faceDown) play(['aceBond']); continue; }
+      }
       try {
         const bigAce = j.ace && j.ace.big && !j.ace.fallback;
         // 相棒：場の仲間（同じ側の表側のモンスター）の位置を渡す（絆の光がそこから集まる）
@@ -460,6 +532,9 @@ function playPendingSummons() {
 }
 /* ---------- カードごとの専用演出：発動したカード・破壊されるカード・盤面の位置を集める ---------- */
 const sigSkip = new Set();
+let tombCall = false; // 死皇帝の陵墓の効果を使った（次の召喚は青い炎）
+/** 場にある表側のフィールド魔法（常駐のアニメーション用） */
+const activeFields = () => (!S || fxMode() === 'none' ? [] : [0, 1].map(p => { const u = S.players[p].fzone; return u !== null && u !== undefined && S.cards[u].faceUp ? { p, key: sigKey(defOf(S, u).name), mine: p === ME() } : null; }).filter(Boolean));
 const matRects = new Map(); // 融合・儀式の素材が元あった場所（召喚の演出で、そこから渦へ集める）   // 専用演出で壊した（飛ばした）カード。いつもの移動の演出はしない
 /** 盤面の地の柄を描くキャンバス（カードを置く枠より下） */
 function matCanvas() {
@@ -469,9 +544,10 @@ function matCanvas() {
   return c;
 }
 function sigInfo(prev, next, x, fresh) {
-  if (!x.act || !prev.cards[x.uid]) return null;
+  if (!prev.cards[x.uid]) return null;
   const d = defOf(prev, x.uid), key = sigKey(d.name);
-  if (!key) return null;
+  // 混沌帝龍の起動効果と、死皇帝の陵墓の効果の使用は、カードの発動でなくても専用演出を出す
+  if (!key || (!x.act && key !== 'emperor' && key !== 'tomb' && key !== 'witch')) return null;
   const q = sel => ROOT.querySelector(sel);
   const elOf = u => q(`#board [data-uid="${u}"]`);
   const cardOf = u => {
@@ -503,7 +579,63 @@ function sigInfo(prev, next, x, fresh) {
   const traps = [0, 1].flatMap(pp => prev.players[pp].szone).filter(u => u !== null && u !== x.uid && (!prev.cards[u].faceUp || defOf(prev, u).kind === 'trap')).map(cardOf).filter(Boolean);
   // 強欲な壺：ドローしたカードは壺から飛ばすので、いつもの移動はしない
   const drawn = next.players[p].hand.filter(u => prev.cards[u] && prev.cards[u].zone === 'deck');
-  const skip = [...dest.map(c => c.uid), ...(key === 'greed' ? drawn : [])];
+  // 魔宮の賄賂：賄賂を受けた相手のドローも、演出の中で山札から飛ばすので、いつもの移動はしない
+  const oppDrawn = key === 'bribe' ? next.players[1 - p].hand.filter(u => prev.cards[u] && prev.cards[u].zone === 'deck') : [];
+  // 手札抹殺・手札断殺：捨てる手札と引くカードは、演出の中で動かす
+  const thrown = [], draws = [], handEls = [], handSkip = [];
+  if (key === 'erase' || key === 'sever') for (const pp of [p, 1 - p]) {
+    const mid0 = center(q(pp === ME() ? '#hand0' : '#hand1')) || { x: br.left + br.width / 2, y: pp === ME() ? br.bottom : br.top };
+    for (const u of prev.players[pp].hand) {
+      const n = next.cards[u]; if (u === x.uid || !n || n.zone !== 'gy') continue;
+      const e = q(`#hand0 [data-uid="${u}"], #hand1 [data-uid="${u}"]`);
+      thrown.push({ ...(center(e) || mid0), d: defOf(next, u), mine: pp === ME(), gy: center(pileEl(pp, 'gy')) }); handSkip.push(u); if (e) handEls.push(e);
+    }
+    for (const u of next.players[pp].hand) if (prev.cards[u] && prev.cards[u].zone === 'deck') { draws.push({ from: center(pileEl(pp, 'deck')) || mid0, to: mid0 }); handSkip.push(u); }
+  }
+  // 次元幽閉：除外されるモンスター
+  let prisoner = null;
+  if (key === 'prison' && target) { const n = next.cards[target.uid]; if (n && n.zone === 'banished') { prisoner = { ...target, ban: center(pileEl(n.owner, 'banished')) }; handSkip.push(target.uid); } }
+  // ディメンション・マジック：リリースするモンスターと、呼び出す場所
+  let seal = null;
+  if (key === 'dimmagic') {
+    const rel = mons.find(c => prev.cards[c.uid].controller === p && next.cards[c.uid] && next.cards[c.uid].zone === 'gy' && !destU.includes(c.uid));
+    if (rel) { seal = { rect: rel.rect, d: rel.d }; handSkip.push(rel.uid); handEls.push(rel.el); }
+    dest.length = 0; // 破壊は後で、鎖とナイフ（pickLandings の 'dimbolt'）で見せる
+  }
+  // 混沌帝龍：墓地へ送られる、お互いの手札と場の全部のカード
+  let selfGy = null;
+  if (key === 'emperor') for (const pp of [0, 1]) {
+    const P = prev.players[pp], list = [...P.hand, ...P.mzone, ...P.szone, P.fzone, ...prev.emz.filter(u => u !== null && u !== undefined && prev.cards[u].controller === pp)];
+    for (const u of list) {
+      const n = u === null || u === undefined ? null : next.cards[u]; if (!n || n.zone !== 'gy') continue;
+      if (u === x.uid) { selfGy = center(pileEl(n.owner, 'gy')); handSkip.push(u); continue; }
+      const e = q(`#board [data-uid="${u}"], #hand0 [data-uid="${u}"], #hand1 [data-uid="${u}"]`);
+      const c = e ? center(e) : center(q(pp === ME() ? '#hand0' : '#hand1')) || { x: br.left + br.width / 2, y: pp === ME() ? br.bottom : br.top };
+      const def = prev.cards[u].position === 'def' && (prev.cards[u].zone === 'mzone' || prev.cards[u].zone === 'emz');
+      thrown.push({ ...c, d: defOf(next, u), faceUp: e ? !e.classList.contains('back') : false, w: e ? (def ? e.offsetHeight : e.offsetWidth) : 44, rot: def ? Math.PI / 2 : 0, gy: center(pileEl(n.owner, 'gy')) });
+      handSkip.push(u); if (e) handEls.push(e);
+    }
+  }
+  // エネミーコントローラー：向きを変える／コントロールを得る
+  let ctrl = null;
+  if (key === 'controller' && target) {
+    const n = next.cards[target.uid], o = prev.cards[target.uid];
+    if (n && n.zone === 'mzone') {
+      const stolen = n.controller !== o.controller, r = target.rect, oldDef = target.defPos;
+      ctrl = { stolen, oldDef, newDef: n.position === 'def', to: stolen ? center(q(`#board [data-zone="${n.controller}:mz:${n.index}"]`)) : null,
+        from: { x: r.left + r.width / 2, y: r.top + r.height / 2, w: oldDef ? r.height : r.width, rot: oldDef ? Math.PI / 2 : 0, img: target.faceUp ? cardImg(target.d, target.atk, target.def) : backImg() } };
+      handSkip.push(target.uid); handEls.push(target.el);
+    }
+  }
+  // 月の書・砂塵のバリア・闇の護封剣：表側から裏側守備になるモンスター
+  const flips = [];
+  if (key === 'moon' || key === 'dust' || key === 'darksword') for (const c of mons) {
+    const n = next.cards[c.uid]; if (!n || n.faceUp || !c.faceUp || (n.zone !== 'mzone' && n.zone !== 'emz')) continue;
+    const r = c.rect;
+    flips.push({ uid: c.uid, from: { x: r.left + r.width / 2, y: r.top + r.height / 2, w: c.defPos ? r.height : r.width, rot: c.defPos ? Math.PI / 2 : 0, img: cardImg(c.d, c.atk, c.def) } });
+    handSkip.push(c.uid); handEls.push(c.el);
+  }
+  const skip = [...dest.map(c => c.uid), ...(key === 'greed' ? drawn : []), ...oppDrawn, ...handSkip];
   // 蘇生などで呼び出したモンスターが降りる場所（今の盤面の、そのマス）
   let land = null;
   const nt = tgtU !== undefined ? next.cards[tgtU] : null;
@@ -512,10 +644,12 @@ function sigInfo(prev, next, x, fresh) {
   }
   return {
     sig: true, seq: x.seq, skip,
-    hide: [self, ...dest, att].filter(Boolean).map(c => c.el),
+    hide: [self, ...dest, att, prisoner].filter(Boolean).map(c => c.el).concat(handEls),
     info: { key, name: d.name, kind: d.kind, subtype: d.subtype, me, speed: fxMode() === 'short' ? 2 : 1, board, mat: matCanvas(),
-      self, dest, att, target, opp, mons, traps, drawn: drawn.length, land,
-      deck: center(pileEl(p, 'deck')), gy: center(pileEl(tgtOwner, 'gy')), hand: center(q(p === mySeat ? '#hand0' : '#hand1')) },
+      d, self, dest, att: prisoner || att, target, opp, mons, traps, drawn: drawn.length, land, seal, thrown, draws, selfGy, ctrl, flips, effectUse: !x.act,
+      myGy: center(pileEl(p, 'gy')), oppGy: center(pileEl(1 - p, 'gy')),
+      deck: center(pileEl(p, 'deck')), gy: center(pileEl(tgtOwner, 'gy')), hand: center(q(p === mySeat ? '#hand0' : '#hand1')),
+      oppDeck: center(pileEl(1 - p, 'deck')), oppHand: center(q(p === mySeat ? '#hand1' : '#hand0')) },
   };
 }
 function battleInfo(prev, next, x) {
@@ -560,7 +694,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261202-1307-afc7485aa4', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261204-1326-a056e87fec', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -946,9 +1080,7 @@ function renderSetup() {
       + `</div><p class="su-note">🤖 CPUは、いつも全力で戦います</p>`
       + `<button type="button" class="su-start" data-su="start">▶ デュエル開始</button>`
       + `<button type="button" class="su-more" data-su="more">⚙️ 発動の聞き方・演出・CPUの速さ</button>`;
-  }  // スイッチ ONLINE が入っている時だけ、最初のページに「👥 人と対戦」
-  // オンライン対戦の入口：ホーム画面のスイッチが付いている時はホームに。付いていない時は今までどおり、最初のページに「👥 人と対戦」
-  if (!HOME_ON && ONLINE && (p === 'p0own' || (p === 'p0deck' && skipOwner()))) el.insertAdjacentHTML('afterbegin', '<button type="button" class="su-opt su-net" data-su="net"><span>👥</span><b>人と対戦（オンライン）</b><small>キー番号でつなぐ・電卓のリンク対戦と同じ</small></button>');
+  }
 }
 /** 準備画面の「🏫 在校生・🌏 留学生とは？」：2行の説明と、ルールブックの「🌏 留学生デッキ」への案内（サイトの中の時だけ） */
 function ryuHelp() {
@@ -1054,7 +1186,7 @@ function newDuel(quiet = false) {
   const f = $('#first').value;
   S = createGame({ pool: CARD_POOL, decks: [d0, d1], firstPlayer: f === 'r' ? undefined : Number(f) });
   S.askZone = netMode() ? [0, 1] : cpuMode() ? [0] : [0, 1]; // オンライン：2台とも同じ [0, 1]（席ごとにちがうと、マスの答えの数がずれて「ずれ」になる。MIMIの確かめ）
-  history = []; selected = null; pick = []; sheet = null; peek = false; lastLp = [S.players[0].lp, S.players[1].lp]; glowDone.clear(); costShown.clear(); heldAnims = []; trace = []; thinking = null; aceSeen = new Set();
+  history = []; selected = null; pick = []; sheet = null; peek = false; lastLp = [S.players[0].lp, S.players[1].lp]; glowDone.clear(); costShown.clear(); heldAnims = []; earlySig.clear(); trace = []; thinking = null; aceSeen = new Set();
   closeMenu();
   render();
   newPersona(); moodTurn = -1; undoUsed = false; resultSent = false; endShown = false; endDlgHide();
@@ -1079,7 +1211,7 @@ function run(action) {
   }
 }
 // CPU の行動は記録しないので、元に戻すと自分が前に判断した場面まで戻る
-function undo() { if (netMode() || !history.length) return; undoUsed = true; clearTimeout(cpuTimer); clearTimeout(offerT); cueQ = []; closeFan(); heldAnims = []; tombIntent = null; S = history.pop(); pick = []; render(); }
+function undo() { if (netMode() || !history.length) return; undoUsed = true; clearTimeout(cpuTimer); clearTimeout(offerT); cueQ = []; closeFan(); heldAnims = []; earlySig.clear(); tombIntent = null; S = history.pop(); pick = []; render(); }
 
 let toastT;
 function toast(msg, bad) {
@@ -1557,11 +1689,11 @@ function renderChain() {
 /* ---------- オンライン対戦（人どうし）：MOMOの下書き（docs/momo-notebook.md）どおり。電卓のリンク対戦と同じ並び・言葉 ----------
  * スイッチ ONLINE：仕上がるまでは切ったまま（URL に ?online-test を付けた時だけ「👥 人と対戦」が出る）
  * 部屋：サイトから OPTS.room（電卓と同じ room()）・OPTS.uid・OPTS.userName をもらえばサイトの部屋、無ければ同じPCのタブどうし（試す用） */
-const ONLINE = (() => { try { return new URLSearchParams(location.search).has('online-test'); } catch { return false; } })();
+const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番でも開く
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261202-1307-afc7485aa4';
+const DUEL_BUILD = '20261204-1326-a056e87fec';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -1810,7 +1942,7 @@ function netEvent(u, e) {
     $('#mode').value = 'hot'; $('.droot').classList.add('net-on');
     S = e.state; // 通信の部品が作った盤面には書きこまない（マスを聞く相手 askZone は、部品が2台とも [0, 1] で作る。2台で必ず同じに）
     if (JSON.stringify(S.askZone) !== JSON.stringify([0, 1])) console.warn('オンラインの盤面の askZone が [0, 1] ではありません', S.askZone);
-    history = []; selected = null; pick = []; sheet = null; peek = false; lastLp = [S.players[0].lp, S.players[1].lp]; glowDone.clear(); costShown.clear(); heldAnims = []; trace = []; thinking = null; aceSeen = new Set(); undoUsed = false; resultSent = false;
+    history = []; selected = null; pick = []; sheet = null; peek = false; lastLp = [S.players[0].lp, S.players[1].lp]; glowDone.clear(); costShown.clear(); heldAnims = []; earlySig.clear(); trace = []; thinking = null; aceSeen = new Set(); undoUsed = false; resultSent = false;
     netNote(''); render();
     // 読み直して同じ部屋に入り直した時（resumed）：開始の帯は出さず、「つなぎ直しました」を少し出す（MEMEの知らせの形）
     if (e.resumed && u.link && u.link.giveUpPending) netNote('<b>🏳 降参しています…</b><span>相手の画面に届くと決着します</span><button type="button" class="btn small ghost" data-net="quit">やめてCPU戦へ</button>'); // 降参を送ったあとに読み直した
@@ -2014,11 +2146,21 @@ function renderChoice() {
 
 /** これから再生する演出があるか（ある時は、選ぶ画面やシートを演出の後に開く） */
 const fxSoon = () => !!pendingMoves || pendingSummons.length > 0;
+/** 先輩 12-03：壺・増援・封印の黄金櫃は、専用演出の後ろで流し続けたまま、選ぶ画面を出す（まわりを透かして背景を見せる） */
+function behindOpen() {
+  if (!S.pending || isRemote(S.pending.request.player) || !isDeckPick(S.pending.request)) return;
+  const r = ROOT.querySelector('.droot'); if (r) r.classList.add('fx-behind');
+  openFan(); if (fan) fan.layer.classList.add('behind');
+}
+function behindClose() {
+  const r = ROOT.querySelector('.droot'); if (r) r.classList.remove('fx-behind');
+  if (fan) fan.layer.classList.remove('behind');
+}
 function renderDetail() {
   const el = $('#detail');
   if (S.pending && isRemote(S.pending.request.player)) { el.innerHTML = `<h3>${netMode() ? `${esc(NAME(OPP()))}が選んでいます…` : 'CPUが考え中…'}</h3><p class="prompt">${esc(S.pending.request.prompt)}</p>`; return; }
   if (S.pending && isDeckPick(S.pending.request)) {
-    el.innerHTML = `<h3>あなたの選択</h3><p class="prompt">${esc(S.pending.request.prompt)}</p><p class="tl">広げた${fanSrc(S.pending.request) === 'hand' ? '手札' : '山札'}から選んでください。</p>`;
+    el.innerHTML = `<h3>あなたの選択</h3><p class="prompt">${esc(S.pending.request.prompt)}</p><p class="tl">広げた${{ hand: '手札', deck: '山札', pile: 'カード' }[fanSrc(S.pending.request)]}から選んでください。</p>`;
     if (!fxSoon()) openFan(); // これから演出がある時は、演出が終わってから広げる
     return;
   }
@@ -2050,6 +2192,9 @@ function fanSrc(r) {
   const every = z => r.options.every(u => S.cards[u].zone === z && S.cards[u].owner === r.player);
   if (every('deck')) return 'deck';
   if (every('hand') && /捨て|墓地/.test(r.prompt)) return 'hand';
+  // 墓地・除外・EXデッキから（手札や場とまざっていても）選ぶ時も、扇形に開く（先輩 12-04）
+  const zones = r.options.map(u => S.cards[u].zone);
+  if (zones.some(z => z === 'gy' || z === 'banished' || z === 'extra') && zones.every(z => ['deck', 'gy', 'banished', 'extra', 'hand', 'mzone', 'emz'].includes(z))) return 'pile';
   return null;
 }
 function isDeckPick(r) { return !!fanSrc(r); }
@@ -2104,17 +2249,27 @@ function glowPile(p) {
   const el = pileEl(p, 'deck');
   if (el) el.animate([{ boxShadow: '0 0 0 0 rgba(255,224,138,0)' }, { boxShadow: '0 0 0 3px #ffe08a, 0 0 26px 8px rgba(255,224,138,.8)' }, { boxShadow: '0 0 0 0 rgba(255,224,138,0)' }], { duration: fanDur(650) });
 }
-function closeFan() { if (fan) { fan.layer.remove(); fan = null; } }
+function closeFan() { if (fan) { const top = fan.top; fan.layer.remove(); fan = null; if (top) swirlSync(); } }
+let swirlFx = false; // 壺の専用演出の最中
+/** 壺の渦は、専用演出の間と、めくった札を選ぶ画面の間だけ残す（作り直しの時に消えないよう、少し後で確かめる） */
+function swirlSync() {
+  setTimeout(() => {
+    if (swirlFx || (fan && fan.top)) return;
+    if (S && S.pending && !isRemote(S.pending.request.player) && isTopReveal(S.pending.request)) return; // これから選ぶ画面が開く
+    stopSwirl();
+  }, 60);
+}
 function openFan() {
   const r = S.pending.request, key = JSON.stringify([S.step, r.prompt, r.options, S.pending.answers.length]);
   if (fan && fan.key === key) return;
   closeFan();
   if (isTopReveal(r)) { openTopReveal(r, key); return; }
-  const p = r.player, src = fanSrc(r), all = src === 'hand' ? (sortsHand(p) ? sortHand(S, S.players[p].hand) : [...S.players[p].hand]) : sortForFan(S.players[p].deck);
+  const p = r.player, src = fanSrc(r), all = src === 'hand' ? (sortsHand(p) ? sortHand(S, S.players[p].hand) : [...S.players[p].hand]) : sortForFan(r.options);
   const layer = document.createElement('div');
   layer.className = 'fan-layer';
   const range = r.min === r.max ? `${r.min}枚選ぶ` : `${r.min}〜${r.max}枚選ぶ`;
-  layer.innerHTML = `<div class="fan-head"><b>${esc(r.prompt)}</b><span>${src === 'hand' ? '手札' : '山札'} ${all.length}枚から${range}（明るいカードが選べます）</span></div><div class="fan-area"></div>`
+  const pickFx = src === 'deck' && r.max === 1 && (S.chain || []).some(l => ['reinforce', 'sarco', 'terra', 'foolish'].includes(sigKey(defOf(S, l.uid).name)));
+  layer.innerHTML = `<div class="fan-head"><b>${esc(r.prompt)}</b><span>${src === 'hand' ? `手札 ${all.length}枚から${range}（明るいカードが選べます）` : `${all.length}枚から${range}（1回目で効果、もう1回で決定）`}</span></div><div class="fan-area"></div>`
     + `<div class="fan-btns">${history.length ? '<button class="btn ghost" data-fanundo aria-label="ひとつ戻す">↶ ひとつ戻す</button>' : ''}${r.min === 0 ? '<button class="btn" data-fanskip>選ばない</button>' : ''}${r.max > 1 ? '<button class="btn primary" data-fanok disabled>決定</button>' : ''}</div>`;
   $('.droot').appendChild(layer);
   const area = layer.querySelector('.fan-area');
@@ -2130,15 +2285,15 @@ function openFan() {
     added.forEach(el => el.classList.add('new'));
     area.append(...kept, ...added);
     layoutHandAdd(area, kept, added);
-  } else layoutFan(area, els, src === 'hand');
-  fan = { key, layer, sel: [], req: r, p, src };
+  } else layoutFan(area, els, src === 'hand' || els.length <= 12);
+  fan = { key, layer, sel: [], req: r, p, src, pickFx };
+  if (pickFx) { const tip = layer.querySelector('.fan-head span'); if (tip) tip.textContent = narrow() ? `${els.length}枚から選ぶ（1回目で効果、もう1回で決定）` : `${els.length}枚から選ぶ`; }
   // 山札（または手札）の場所から、カードが扇の形に開く
   const from = src === 'hand' ? handEl(p) : pileEl(p, 'deck');
   if (src !== 'hand') glowPile(p);
   const opened = from ? flyIn(els, centerOf(rectOf(from))) : Promise.resolve();
-  // デッキから選ぶ時（サーチ）：開き終わったら、選べるカードを墓地と同じ「扇の左右スクロール」にまとめる（No.4 ボスの注文）。
-  // 真ん中のカードが大きくなって効果が下に出る。真ん中のカードを押すと選ぶ、ほかのカードを押すと真ん中に来る
-  if (src === 'deck') { opened.then(() => { if (fan && fan.layer === layer) fanCarousel(layer, els); }); return; }
+  // デッキ・墓地などから選ぶ時は、扇のまま選ぶ（先輩 12-04：横に送る形にしない）
+  if (src !== 'hand') return;
   // 開き終わったら、選べるカードを下の段にまとめる（押しやすいように）
   if (src !== 'hand' && els.some(el => el.classList.contains('dim'))) opened.then(() => {
     if (!fan || fan.layer !== layer) return;
@@ -2156,24 +2311,8 @@ function openFan() {
     const tip = layer.querySelector('.fan-head span'); if (tip && narrow()) tip.textContent = '下に並んだカードから選べます（1回目で効果、もう1回で決定）';
   });
 }
-/** デッキから選ぶ扇を、左右スクロールに作りかえる（選べないカードは後ろの扇に薄く残す） */
-function fanCarousel(layer, els) {
-  const picks = sortForFan(els.filter(el => !el.classList.contains('dim')).map(el => Number(el.dataset.fan)));
-  const rest = els.filter(el => el.classList.contains('dim')), area = layer.querySelector('.fan-area');
-  els.filter(el => !el.classList.contains('dim')).forEach(el => el.remove());
-  if (rest.length) { area.classList.add('sorting'); layoutFan(area, rest); setTimeout(() => area.classList.remove('sorting'), 600); } else area.classList.add('empty');
-  const car = document.createElement('div');
-  car.className = 'pile-car fan-car'; car.tabIndex = 0; car.setAttribute('aria-label', '選べるカード');
-  car.innerHTML = picks.map(u => { const d = defOf(S, u); return `<span class="pile-it" data-u="${u}"><span class="${faceCls(d)} pile-face" data-fan="${u}">${faceHtml(u, d, false)}</span></span>`; }).join('');
-  layer.insertBefore(car, layer.querySelector('.fan-btns'));
-  car.animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: fanDur(360), easing: 'cubic-bezier(.2,.8,.2,1)' });
-  const ctl = carousel(car, it => fanPeek(it.querySelector('[data-fan]'), Number(it.dataset.u)));
-  fan.car = ctl;
-  const tip = layer.querySelector('.fan-head span');
-  if (tip) tip.textContent = `左右にスクロールして、真ん中のカードを押すと${fan.req.max > 1 ? '選びます' : pickVerb(fan.req.prompt)}（${picks.length}枚から）`;
-}
 /* ---------- デッキの上から何枚かをめくって1枚選ぶ（強欲で謙虚な壺など） ----------
- * 背景に赤い炎（強欲）と緑の渦（謙虚）が流れ、デッキから裏側のカードがパラパラと画面の中央へ出てくる。
+ * 背景は発動の時から続く渦（左＝濃い緑と黒・右＝薄緑と白）で、デッキから裏側のカードがパラパラと画面の中央へ出てくる。
  * 右のカードから順に表になり、1枚をタップして選ぶ。長押しでカードの効果を見られる */
 function isTopReveal(r) {
   if (!r || r.kind !== 'cards' || r.max !== 1 || r.options.length > 3 || r.options.length < 2) return false;
@@ -2184,8 +2323,8 @@ function openTopReveal(r, key) {
   const p = r.player;
   const layer = document.createElement('div');
   layer.className = 'fan-layer topreveal';
-  layer.innerHTML = `<div class="hb-bg" aria-hidden="true"><i class="hb-flame"></i><i class="hb-swirl"></i></div>`
-    + `<div class="fan-head"><b>${esc(r.prompt)}</b><span>デッキの上の${r.options.length}枚から1枚選ぶ（タップで選ぶ・長押しで効果）</span></div>`
+  startSwirl(ROOT); // 背景は壺の渦そのもの（発動の時から続いていれば、そのまま）
+  layer.innerHTML = `<div class="fan-head"><b>${esc(r.prompt)}</b><span>デッキの上の${r.options.length}枚から1枚選ぶ（タップで選ぶ・長押しで効果）</span></div>`
     + `<div class="hb-row"></div><div class="fan-btns">${history.length ? '<button class="btn ghost" data-fanundo aria-label="ひとつ戻す">↶ ひとつ戻す</button>' : ''}</div>`;
   $('.droot').appendChild(layer);
   const row = layer.querySelector('.hb-row');
@@ -2237,7 +2376,8 @@ function fanPeek(el, u) {
   let box = fan.layer.querySelector('.fan-info');
   if (!box) { box = document.createElement('div'); box.className = 'fan-info'; box.setAttribute('aria-live', 'polite'); fan.layer.insertBefore(box, fan.layer.querySelector('.fan-pick') || fan.layer.querySelector('.fan-btns')); }
   const d = defOf(S, u), ok = fan.req.options.includes(u);
-  box.innerHTML = `<b>${esc(d.name)}</b><small>${esc(cardTypeText(d))}</small><p>${esc(d.text || '')}</p><span class="fan-hint">${ok ? `${fan.car ? 'このカードを押すと' : 'もう一度押すと'}${fan.req.max > 1 ? (fan.sel.includes(u) ? '選ぶのをやめます' : '選びます') : pickVerb(fan.req.prompt)}` : 'このカードは選べません'}</span>`;
+  const where = fan.src === 'pile' ? `${S.cards[u].owner === fan.p ? '' : '相手の'}${{ gy: '墓地', banished: '除外', extra: 'EXデッキ', hand: '手札', deck: '山札', mzone: '場', emz: '場' }[S.cards[u].zone] || ''}・` : '';
+  box.innerHTML = `<b>${esc(d.name)}</b><small>${where}${esc(cardTypeText(d))}</small><p>${esc(d.text || '')}</p><span class="fan-hint">${ok ? `${fan.car ? 'このカードを押すと' : 'もう一度押すと'}${fan.req.max > 1 ? (fan.sel.includes(u) ? '選ぶのをやめます' : '選びます') : pickVerb(fan.req.prompt)}` : 'このカードは選べません'}</span>`;
 }
 function fanPick(u) {
   if (!fan || !fan.req.options.includes(u)) return;
@@ -2254,6 +2394,29 @@ async function fanFinish(sel) {
   fan.busy = true;
   const r = fan.req, p = fan.p, layer = fan.layer;
   layer.classList.add('done');
+  if (fan.pickFx) { // 増援・黄金櫃：行き先へは飛ばさない（このあと専用の演出）
+    layer.querySelectorAll('[data-fan]').forEach(el => { if (sel.includes(Number(el.dataset.fan))) el.classList.add('picked'); });
+    await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fanDur(260), delay: fanDur(160), fill: 'forwards' }).finished;
+    closeFan();
+    fanDoneUids = new Set(sel);
+    run({ type: 'answer', value: sel });
+    return;
+  }
+  if (fan.src === 'pile') { // 墓地・除外などから：選んだ扇を閉じて、あとはいつもの移動・召喚の演出にまかせる
+    layer.querySelectorAll('[data-fan]').forEach(el => { if (sel.includes(Number(el.dataset.fan))) el.classList.add('picked'); });
+    await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fanDur(260), delay: fanDur(160), fill: 'forwards' }).finished;
+    closeFan();
+    run({ type: 'answer', value: sel });
+    return;
+  }
+  // 手札断殺：選んだ手札は専用演出で見せるので、ここでは飛ばさない
+  if (fan.src === 'hand' && fxMode() !== 'none' && (S.chain || []).some(l => sigKey(defOf(S, l.uid).name) === 'sever')) {
+    layer.querySelectorAll('[data-fan]').forEach(el => { if (sel.includes(Number(el.dataset.fan))) el.classList.add('picked'); });
+    await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fanDur(260), delay: fanDur(160), fill: 'forwards' }).finished;
+    closeFan();
+    run({ type: 'answer', value: sel });
+    return;
+  }
   const dest = /除外/.test(r.prompt) ? pileEl(p, 'banished') : /墓地|捨て/.test(r.prompt) ? pileEl(p, 'gy') : /特殊召喚|フィールド/.test(r.prompt) ? $('#board') : handEl(p);
   const to = dest ? centerOf(rectOf(dest)) : { x: innerWidth / 2, y: innerHeight };
   const pile = fan.src === 'hand' ? handEl(p) : pileEl(p, 'deck'), back = pile ? centerOf(rectOf(pile)) : to;
@@ -2502,7 +2665,7 @@ function queueMoves(prev, next) {
   // 自分の手札に加わったカード（ドロー・サーチなど）：引いたカードを右、残りの手札を左に扇で広げて大きく見せてから並べ替える
   for (const p of [0, 1]) {
     if (!sortsHand(p)) continue;
-    const added = next.players[p].hand.filter(u => !prev.players[p].hand.includes(u) && prev.cards[u] && !fanDoneUids.has(u));
+    const added = next.players[p].hand.filter(u => !prev.players[p].hand.includes(u) && prev.cards[u] && !fanDoneUids.has(u) && !skip.has(u));
     if (!added.length) continue;
     // 引いた直後に手札から選ぶ（暗黒界の取引など）時は、選ぶ画面に手札が全部出るので、この演出はしない
     if (next.pending && next.pending.request.player === p && fanSrc(next.pending.request) === 'hand') { added.forEach(u => skip.add(u)); recentAdd = { p, uids: added }; continue; }
@@ -2543,7 +2706,7 @@ function queueMoves(prev, next) {
     if (!x.card && ['gy', 'banished'].includes(nc.zone) && pc.zone !== nc.zone) { const old = acts.find(a => a.uid === x.uid); if (old) old.late = true; else acts.push({ ...item, late: true }); lateGlow.add(x.uid); }
     else pre.push({ ...item, fromP: pc.controller, fromZone: pc.zone, rect: ['gy', 'banished'].includes(pc.zone) ? null : undefined });
   }
-  for (let k = acts.length - 1; k >= 0; k--) if (glowDone.has(acts[k].uid) && !lateGlow.has(acts[k].uid)) acts.splice(k, 1);
+  for (let k = acts.length - 1; k >= 0; k--) if ((glowDone.has(acts[k].uid) && !lateGlow.has(acts[k].uid)) || earlySig.has(acts[k].uid)) acts.splice(k, 1); // 選ぶ画面の前に専用演出を流したカードは、専用演出の頭で光ったので、チェーンに乗った光は出さない
   const hadUid = new Set((prev.chain || []).map(l => l.uid)), glowed = new Set([...acts.map(a => a.uid), ...glowDone]);
   for (const x of fresh) {
     if (x.kind !== 'resolve' || hadUid.has(x.uid) || glowed.has(x.uid) || !prev.cards[x.uid] || !next.cards[x.uid]) continue;
@@ -2620,6 +2783,17 @@ function ghost(m, rect) {
   flyLayer().appendChild(el);
   return el;
 }
+/** 行き先が盤面のマスの時の、置いた後と同じ見た目の写し（大きさは行き先、位置は出発点の真ん中） */
+function placedGhost(destEl, toR, start) {
+  const z = destEl && destEl.closest && destEl.closest('#board .zone'); if (!z) return null;
+  const wrap = document.createElement('div'); wrap.className = `${z.className} fly-zone`;
+  const c = destEl.cloneNode(true);
+  c.classList.remove('sel', 'can', 'picked'); c.style.visibility = ''; c.removeAttribute('data-uid'); c.removeAttribute('aria-label'); c.setAttribute('aria-hidden', 'true');
+  wrap.appendChild(c);
+  Object.assign(wrap.style, { position: 'fixed', left: (start.left + start.width / 2 - toR.width / 2) + 'px', top: (start.top + start.width * 86 / 59 / 2 - toR.height / 2) + 'px', width: toR.width + 'px', height: toR.height + 'px', margin: 0, zIndex: 2 });
+  flyLayer().appendChild(wrap);
+  return wrap;
+}
 /** カード1枚を、前の場所から今の場所へ飛ばす */
 async function flyOne(m, P, i) {
   // これから召喚の演出をするカードは、ここでは飛ばさない（演出が始まるまで見えないままにする）
@@ -2636,7 +2810,8 @@ async function flyOne(m, P, i) {
   // 盤面のカードと同じ大きさの写しを作る（山札などのマスから出る時は、カードの大きさにそろえる）
   const w = destEl ? toR.width : Math.min(fromR.width, toR.width) * .72;
   const start = { left: fromR.left + (fromR.width - w) / 2, top: fromR.top + (fromR.height - w * 86 / 59) / 2, width: w };
-  const g = ghost(m, start);
+  // 先輩 12-03：場へ動くカードは、置いた後のカードと同じ絵にする（行き先のカードの写しを動かす）
+  const g = placedGhost(destEl, toR, start) || ghost(m, start);
   if (destEl) destEl.style.visibility = 'hidden';
   await wait(i * 45);
   // 無効：赤い×印
@@ -3862,7 +4037,8 @@ export function boot(root, opts = {}) {
     const joinVs = () => {
       if (netResumeOnOpen()) return; // 読み直した・閉じて開き直した時：対戦の続きがあれば、そちらに戻る（招待リンクより先）
       const vs = opts.netJoin || (ONLINE ? (() => { try { return new URLSearchParams(location.search).get('vs'); } catch { return null; } })() : null); // 卓だけのページは、URLの ?vs=キー も見る
-      if (ONLINE && vs && /^\d{4}$/.test(String(vs))) { if (setupOpen()) closeSetup(); openNet(); netUi.key = String(vs); netConnect(false); }
+      if (ONLINE && vs && /^\d{4}$/.test(String(vs))) { if (setupOpen()) closeSetup(); openNet(); netUi.key = String(vs); netConnect(false); return; }
+      if (opts.entry === 'net') openNetEntry(); // サイトの［オンライン対戦］から来た時は、そのままオンラインの準備（キー・招待）へ
     };
     if (opts.demo) { $('#mode').value = 'hot'; $('#hideOppRow').hidden = false; newDuel(true); joinVs(); return; }
     // 全力のCPUとすぐ対戦する DEMO（cpu-demo.html）：opts.quick = [あなたのデッキ, CPUのデッキ]。先攻・後攻はランダム
@@ -3881,13 +4057,14 @@ export function boot(root, opts = {}) {
     // ルールページでは、最初に準備画面（デッキ選び → 先攻・後攻 → デュエル開始）を開く。後ろの仮の対戦では、開始の帯もセリフも出さない
     const first = opts.menuFirst && cpuMode();
     newDuel(first);
-    if (opts.menuFirst) { if (cpuMode()) { placeholder = true; openSetup(); } else openMenu(); }
+    if (opts.menuFirst) { if (cpuMode()) { placeholder = true; openSetup(opts.entry === 'cpu' ? 'p0own' : undefined); } else openMenu(); } // 入口を分ける（12-02 先輩）：サイトの［CPU対戦］から来た時は、ホームを飛ばして CPU の準備画面から
     else maybeGuide(); // 準備画面を出さない時（対戦卓だけのページ）は、すぐにガイド
     // 招待（サイトの招待・招待リンクから）：opts.netJoin＝相手のキー番号。窓を開いて、すぐ子として［つなぐ］（スイッチ ONLINE が入っている時だけ）
     joinVs();
   };
   // 動作確認用：開発者ツールから状態を読み書きできるようにする
-  window.__duel = { /* 見張り用：演出の記録（fxRec を見る） */ get fxLog() { return fxLog; }, fxLogClear() { fxLog.length = 0; }, /* DEMO用：操作ガイドを開く（DEMOでは見たことを覚えない） */ openGuide(i) { openGuide(i || 0); }, /* 確かめ用：オンライン対戦の準備の窓を開く（スイッチ ONLINE が入っている時だけ） */ openNet() { if (ONLINE) openNet(); }, /* 確かめ用：オンライン対戦の席（0／1）と相手の名前で見た画面にする（通信はしない）。null で元にもどす */ previewSeat(seat, name) { if (seat == null) { mySeat = 0; net = null; } else { mySeat = seat; net = { link: null, oppName: name || '相手' }; $('#mode').value = 'hot'; } render(); }, get state() { return S; }, speak(t) { speak(t); }, act(a) { run(a); }, review(tr) { if (tr) trace = tr; showReview(); }, get cpu() { return { thinking: thinking === S, ready: !!ready, waiting: waiting.size, worker: !!worker, workerBroken, timer: cpuTimer, trace: trace.length }; }, load(s) { clearTimeout(cpuTimer); glowDone.clear(); costShown.clear(); heldAnims = []; S = s; history = []; selected = null; pick = []; lastLp = [s.players[0].lp, s.players[1].lp]; render(); } };
+  if (typeof startFieldAmbient === 'function') startFieldAmbient(ROOT, activeFields);
+  window.__duel = { /* 見張り用：演出の記録（fxRec を見る） */ get fxLog() { return fxLog; }, fxLogClear() { fxLog.length = 0; }, /* DEMO用：操作ガイドを開く（DEMOでは見たことを覚えない） */ openGuide(i) { openGuide(i || 0); }, /* 確かめ用：オンライン対戦の準備の窓を開く（スイッチ ONLINE が入っている時だけ） */ openNet() { if (ONLINE) openNet(); }, /* 確かめ用：オンライン対戦の席（0／1）と相手の名前で見た画面にする（通信はしない）。null で元にもどす */ previewSeat(seat, name) { if (seat == null) { mySeat = 0; net = null; } else { mySeat = seat; net = { link: null, oppName: name || '相手' }; $('#mode').value = 'hot'; } render(); }, get state() { return S; }, speak(t) { speak(t); }, act(a) { run(a); }, review(tr) { if (tr) trace = tr; showReview(); }, get cpu() { return { thinking: thinking === S, ready: !!ready, waiting: waiting.size, worker: !!worker, workerBroken, timer: cpuTimer, trace: trace.length }; }, load(s) { clearTimeout(cpuTimer); glowDone.clear(); costShown.clear(); heldAnims = []; earlySig.clear(); S = s; history = []; selected = null; pick = []; lastLp = [s.players[0].lp, s.players[1].lp]; render(); } };
   if (opts.standalone) {
     window.claude?.hot?.snapshot?.(() => ({ v: 4, S, history: history.slice(-30), mode: $('#mode').value }));
     window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
@@ -3896,12 +4073,16 @@ export function boot(root, opts = {}) {
 /** 画面を開き直した時：止めていたCPUの手番を再開する */
 /** 招待を受けて［受ける］を押した時（t？ 12-02）：卓がもう開いたことのあるページでは、mountDuel が boot をやり直さず resume だけ呼ぶ。
  *  招待のキーが捨てられて、子としてつながらずCPU戦のままだった。ここで受けたキーでつなぐ（対戦中は何もしない） */
-function joinInvite(vs) {
-  if (!ONLINE || !/^\d{4}$/.test(String(vs)) || netMode()) return false;
+function openNetEntry(key) {
+  if (!ONLINE || netMode()) return false;
   if (setupOpen()) closeSetup();
   if ($('#menu') && !$('#menu').hidden) closeMenu();
   if (netUi) closeNet();
-  openNet(); netUi.key = String(vs); netConnect(false);
+  openNet(); if (key) { netUi.key = String(key); netConnect(false); }
   return true;
 }
-export function resume(opts = {}) { if (S) render(); if (opts && opts.netJoin) joinInvite(opts.netJoin); }
+function joinInvite(vs) {
+  if (!ONLINE || !/^\d{4}$/.test(String(vs)) || netMode()) return false;
+  return openNetEntry(vs);
+}
+export function resume(opts = {}) { if (S) render(); if (opts && opts.netJoin) joinInvite(opts.netJoin); else if (opts && opts.entry === 'net') openNetEntry(); }

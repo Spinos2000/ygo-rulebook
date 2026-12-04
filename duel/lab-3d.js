@@ -1,0 +1,37 @@
+// 3Dの演出ページで共通：金の映りこみの景色と、光のにじみ
+import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+export { THREE };
+
+/** 金の面に映りこむ周りの景色（暗い部屋と、いくつかの明かり） */
+export function environment(renderer) {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
+    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'varying vec3 p; void main(){ vec3 d = normalize(p); vec3 c = mix(vec3(.05,.03,.015), vec3(.5,.38,.22), smoothstep(-.6,.9,d.y*.6+d.z*.6)); gl_FragColor = vec4(c,1.); }' })));
+  const panel = (x, y, z, w, h, r, g, b) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  panel(-5, 4, 5, 4, 2.5, 6, 5.2, 4); panel(6, 1, 3, 1, 6, 3, 2.4, 1.5); panel(0, -6, 3, 7, 1.2, 1.6, 1.1, .6); panel(2, 6, -1, 5, 1, 1, 1.2, 1.8);
+  const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, .03).texture; pm.dispose(); return t;
+}
+
+/** 光のにじみ：まぶしい所だけを小さくしてぼかし、足して重ねる */
+export function bloomPipeline(renderer) {
+  const rt = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
+  const main = rt(4), a = rt(), b = rt(), c = rt(), d = rt();
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); scene.add(quad);
+  const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 v; ' + fragmentShader });
+  const bright = pass('uniform sampler2D map; void main(){ vec3 c = texture2D(map,v).rgb; float l = max(c.r,max(c.g,c.b)); gl_FragColor = vec4(c * smoothstep(.75,1.6,l),1.); }', { map: { value: null } });
+  const blur = pass('uniform sampler2D map; uniform vec2 d; void main(){ vec3 c = texture2D(map,v).rgb*.227; c += (texture2D(map,v+d*1.385).rgb+texture2D(map,v-d*1.385).rgb)*.316; c += (texture2D(map,v+d*3.231).rgb+texture2D(map,v-d*3.231).rgb)*.07; gl_FragColor = vec4(c,1.); }', { map: { value: null }, d: { value: new THREE.Vector2() } });
+  const final = pass(`uniform sampler2D map, s1, s2; void main(){ vec3 c = texture2D(map,v).rgb + texture2D(s1,v).rgb*.55 + texture2D(s2,v).rgb*.7;
+    c = mix(c, .8 + .2 * (1. - exp(-(c - .8) / .2)), step(.8, c)); gl_FragColor = vec4(pow(c, vec3(1./2.2)), 1.); }`, { map: { value: null }, s1: { value: null }, s2: { value: null } });
+  const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(scene, cam); };
+  const blurTo = (from, tmp, to) => { blur.uniforms.map.value = from.texture; blur.uniforms.d.value.set(1 / tmp.width, 0); draw(blur, tmp); blur.uniforms.map.value = tmp.texture; blur.uniforms.d.value.set(0, 1 / tmp.height); draw(blur, to); };
+  return {
+    size(w, h) { main.setSize(w, h); a.setSize(w >> 2, h >> 2); b.setSize(w >> 2, h >> 2); c.setSize(w >> 3, h >> 3); d.setSize(w >> 3, h >> 3); },
+    render(sc, camera) {
+      renderer.setRenderTarget(main); renderer.render(sc, camera);
+      bright.uniforms.map.value = main.texture; draw(bright, a); blurTo(a, b, a); blurTo(a, d, c);
+      final.uniforms.map.value = main.texture; final.uniforms.s1.value = a.texture; final.uniforms.s2.value = c.texture; draw(final, null);
+    },
+  };
+}
+
