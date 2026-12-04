@@ -2,7 +2,7 @@
 // 選んだフィールド魔法が昇って手札へ。色は淡く神々しく（派手な虹色にしない：先輩の好み）
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204200102';
+import { debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204202640';
 
 const GROW = 300, CARD = 2500;
 function main() {

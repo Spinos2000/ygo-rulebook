@@ -2,7 +2,7 @@
 // 中心へ引きこまれて混ざる → 素材の属性の2色の光が選んだ場所に広がり、融合モンスターが立ち上がる
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261204200102';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261204202640';
 
 const OPEN = 200, GATHER = 800, MIX = 2700, BORN = 3000, LAND = 4200;
 function vortex(scene) {

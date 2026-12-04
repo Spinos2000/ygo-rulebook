@@ -1,7 +1,7 @@
 // 強欲で謙虚な壺（3D）。合格した2Dの流れ（左が緑と黒・右が青と白の渦 → 山札の上の3枚が右から表に → 1枚選ぶ）はそのまま、真ん中に立体の壺を足した（顔は付けず、形と金の装飾を作り込む：先輩 12-04）
 import { solidify } from './lab-solid.js';
-import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { debris, fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js?v=20261204200102';
+import { THREE, BOARD, environment, bloomPipeline, LIGHT } from './lab-3d.js';
+import { debris, fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js?v=20261204202640';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, fail } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -101,7 +101,7 @@ async function main() {
 
   // 背景の渦：左は濃い緑と黒（強欲）、右は薄い青と白（謙虚）。全部その場で描く
   const bu = { time: { value: 0 }, born: { value: 0 }, alpha: { value: 1 }, aspect: { value: 1 }, center: { value: new THREE.Vector2(.5, .56) }, area: { value: new THREE.Vector4(0, 0, 1, 1) } };
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 90, 150), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: BOARD ? { BOARD: 1 } : {},
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 60, 100), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: { ...(BOARD ? { BOARD: 1 } : {}), ...(LIGHT ? { LIGHT: 1 } : {}) },
     // 渦の腕は手前へ盛り上がり（大きく見える）、中心は奥へ落ちる。斜面に光が当たる
     vertexShader: `varying vec2 v; varying float lit; uniform float time, born, aspect; uniform vec2 center;
       void main(){ v = uv; vec2 p = (v - center) * vec2(aspect, 1.); float r = length(p), a = atan(p.y, p.x), w = a * 5. + r * 17. - time * 1.9;
@@ -115,7 +115,11 @@ async function main() {
       vec3 side(vec3 l, vec3 m, vec3 r){ float x = v.x; return x < .5 ? mix(l, m, smoothstep(.3, .5, x)) : mix(m, r, smoothstep(.5, .7, x)); }
       void main(){
         vec2 p = (v - center) * vec2(aspect, 1.); float r = length(p), a = atan(p.y, p.x);
+        #ifdef LIGHT
+        float n = .5 + .28 * sin(p.x * 11. + time * .5) * sin(p.y * 9. - time * .4); // スマホ用は軽い揺らぎ
+        #else
         float n = noise(p * 5. + vec2(time * .3, -time * .2)) * .6 + noise(p * 11. - time * .4) * .4;
+        #endif
         float w = a * 5. + r * 17. - time * 1.9 + n * 2.4;
         float arm = pow(.5 + .5 * sin(w), 2.), thin = pow(.5 + .5 * sin(w + 1.3), 14.);
         vec3 c = side(lin(6.,32.,15.), lin(74.,138.,138.), lin(150.,190.,235.));
@@ -235,7 +239,8 @@ async function main() {
   };
 
   const pop = debris(scene, { at: 1500, shape: 'gem', colors: [0xf0c860, 0x60e0a0, 0xa0c8ff], glow: .6, size: .1, spread: 1.8, near: 6 }); // 壺の口からの飛び出し
-  solidify(renderer, scene, { floor: -.6, opacity: .25 });
+  if (!LIGHT) solidify(renderer, scene, { floor: -.6, opacity: .25 }); // スマホ用は影を省いて軽く
+  else renderer.setPixelRatio(1);
   layout();
   // 途中で初めて出る物も、全部見える状態で一度描いて準備しておく
   { const keep = []; scene.traverse(o => { keep.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); post.render(scene, camera); for (const [o, v, c] of keep) { o.visible = v; o.frustumCulled = c; } }

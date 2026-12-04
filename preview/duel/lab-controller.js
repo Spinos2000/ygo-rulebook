@@ -2,14 +2,14 @@
 // → 電気が流れてカードとコントローラーが震える → 表示形式が変わる／奪う（「もう一度」を押すと交互）。カードの絵は貼らず、形で作る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261204200102';
+import { debris, stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261204202640';
 
 const CORD0 = 1150, CORD1 = 2500, ACT = 3800;
 
 /** 赤黒い闇と、放射状に走る赤い稲妻のような亀裂 */
 function hell(scene) {
   const u = { time: { value: 0 }, alpha: { value: 0 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18, 110, 140), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18, 56, 72), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     // 亀裂の筋が盛り上がり、間はくぼむ（奥へ沈める形なので札は隠れない）
     vertexShader: `varying vec2 p; varying float lit; uniform float time;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
