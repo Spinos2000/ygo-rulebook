@@ -17,6 +17,25 @@
   if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register(base+'sw.js',{scope:base||'./'}).catch(function(){});});
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.YGO_INSTALL=e;document.dispatchEvent(new Event('ygo:installable'));});})();
 </script>
+<script>
+/* 身内だけの鍵（MEME）：GATE_READY を true にすると、試作版は入口画面だけになる。
+   true にするのは、Firebaseで firestore.rules を「公開」した後（先にすると誰も入れない）。それまでは ?gate=1 で試せる。
+   身内のメール一覧はこのページには置かない（firestore.rules の isMember の1か所だけ）。本番はまだ鍵をかけない。 */
+(function(){var GATE_READY=false;
+  window.YGO_GATE=location.pathname.indexOf('/preview/')>=0&&(GATE_READY||/[?&]gate=1(&|$)/.test(location.search));
+  if(window.YGO_GATE)document.documentElement.classList.add('gated');})();
+</script>
+<style>
+#gate{display:none}
+html.gated body>*:not(#gate){display:none!important}
+html.gated #gate{display:flex;position:fixed;inset:0;z-index:2147483647;overflow:auto;padding:24px 16px;background:#eef2f9;color:#1d1b26;font-family:'M PLUS Rounded 1c',sans-serif;text-align:center}
+#gate .g-box{margin:auto;max-width:360px;width:100%;padding:24px 20px;background:#fff;border:2px solid #34405a;border-radius:16px;box-shadow:4px 4px 0 #34405a}
+#gate h2{margin:0 0 8px;font:900 20px 'Zen Maru Gothic',sans-serif}
+#gate p{margin:10px 0;line-height:1.7;overflow-wrap:anywhere}
+#gate button{display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #34405a;background:#4a7fcc;color:#fff;font:700 16px 'M PLUS Rounded 1c',sans-serif;cursor:pointer}
+#gate button.sub{background:#fff;color:#1d1b26}
+#gate [hidden]{display:none}
+</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%83%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap">
@@ -2078,6 +2097,40 @@ document.addEventListener('DOMContentLoaded',function(){var d=document.getElemen
       return null;
     });
   }};
+})();
+</script>
+
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t"><div class="g-box">
+  <h2 id="gate-t">🔒 あのころ遊戯王</h2>
+  <p id="gate-msg" role="status">確認中…</p>
+  <button type="button" id="gate-in" hidden>🔑 Googleでログイン</button>
+  <button type="button" id="gate-retry" hidden>🔄 もう一度確かめる</button>
+  <button type="button" class="sub" id="gate-out" hidden>別のアカウントに切り替える（ログアウト）</button>
+</div></div>
+<script id="gate-js">
+/* 入口画面：一覧の人かどうかは、Firestoreの gate/check が読めるかで確かめる */
+(function(){
+  if(!window.YGO_GATE)return;
+  var Y=window.YGO,KEY='ygo-gate-ok';
+  function $(id){return document.getElementById(id);}
+  function show(msg,btn){$('gate-msg').textContent=msg;['in','retry','out'].forEach(function(k){$('gate-'+k).hidden=(btn||[]).indexOf(k)<0;});}
+  function open(){document.documentElement.classList.remove('gated');window.dispatchEvent(new Event('resize'));}
+  function saved(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
+  function save(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY);}catch(e){}}
+  $('gate-retry').onclick=function(){location.reload();};
+  $('gate-out').onclick=function(){save(null);Y.signOut();};
+  $('gate-in').onclick=function(){Y.signIn().catch(function(){show('ログインできませんでした。もう一度お試しください。',['in']);});};
+  if(!Y||!Y.ok){show('ログインの準備ができません。電波のよい所で、もう一度お試しください。',['retry']);return;}
+  Y.ready.then(function(u){
+    if(!u){show('このアプリは身内だけで使います。登録してあるGoogleアカウントでログインしてください。',['in']);return;}
+    /* 一度入れた端末は、電波が無くても開ける */
+    var had=saved()===u.uid;if(had)open();
+    Y.db.collection('gate').doc('check').get({source:'server'}).then(function(){save(u.uid);open();},function(e){
+      if(e&&e.code==='permission-denied'){save(null);document.documentElement.classList.add('gated');
+        show((u.email||'このアカウント')+' は、まだ身内の一覧に入っていません。管理者にこのメールアドレスを伝えてください。',['retry','out']);}
+      else if(!had)show('確かめられませんでした。電波のよい所で、もう一度お試しください。',['retry','out']);
+    });
+  });
 })();
 </script>
 

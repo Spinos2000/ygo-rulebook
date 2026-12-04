@@ -8,42 +8,58 @@ service cloud.firestore {
     }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
 
+    // ===== 身内だけの鍵 =====
+    // 身内を足す時は、下の [ ] の中にメール（小文字）を足して「公開」する。ここ1か所だけ。管理者は書かなくても入れる。
+    //   書き方：['aaa@gmail.com', 'bbb@gmail.com']
+    function isMember() {
+      return isAdmin() || (signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+        ]);
+    }
+    // false：入口画面（試作版）の確認だけ。データの決まりは今までどおり。
+    // true ：データも身内だけ（本番にも効くので、一覧に全員を入れて、本番に鍵を出す時に true にする）。
+    function locked() { return false; }
+    function open() { return !locked() || isMember(); }
+
+    // 入口画面が「身内かどうか」を確かめるためだけの場所
+    match /gate/check { allow get: if isMember(); }
+
     // ルール本文まわり：だれでも読める／管理者だけ書ける
-    match /faq/{id}       { allow read: if true; allow write: if isAdmin(); }
-    match /changelog/{id} { allow read: if true; allow write: if isAdmin(); }
-    match /allowlist/{id} { allow read: if true; allow write: if isAdmin(); }
-    match /limitlist/{id} { allow read: if true; allow write: if isAdmin(); }
-    match /watchlist/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /faq/{id}       { allow read: if open(); allow write: if isAdmin(); }
+    match /changelog/{id} { allow read: if open(); allow write: if isAdmin(); }
+    match /allowlist/{id} { allow read: if open(); allow write: if isAdmin(); }
+    match /limitlist/{id} { allow read: if open(); allow write: if isAdmin(); }
+    match /watchlist/{id} { allow read: if open(); allow write: if isAdmin(); }
 
     // 規制報告ボード：だれでも読める／ログインした人が登録／本人か管理者が削除
     match /reports/{id} {
-      allow read: if true;
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow read: if open();
+      allow create: if open() && signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin() || (open() && signedIn() && resource.data.uid == request.auth.uid);
     }
 
     // プロフィール：ログインした人が読める／本人だけ書ける
     match /users/{uid} {
-      allow read: if signedIn();
-      allow write: if isMe(uid);
+      allow read: if open() && signedIn();
+      allow write: if open() && isMe(uid);
     }
 
     // 勝ち確BGM：本人だけが読み書きできる
     match /users/{uid}/songs/{rest=**} {
-      allow read, write: if isMe(uid);
+      allow read, write: if open() && isMe(uid);
     }
 
     // リザルト：ログインした人が読める／本人だけ登録・削除
     match /results/{id} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow read: if open() && signedIn();
+      allow create: if open() && signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if open() && signedIn() && resource.data.uid == request.auth.uid;
     }
 
     // リンク対戦の部屋
     match /rooms/{room}/peers/{uid} {
-      allow read: if signedIn();
-      allow write: if isMe(uid);
+      allow read: if open() && signedIn();
+      allow write: if open() && isMe(uid);
     }
   }
 }
