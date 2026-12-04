@@ -1,5 +1,5 @@
 // ライフ電卓の3D見本：コイン・サイコロ・カウンター＋1。結果は呼ぶ側が決め、ここは出し方だけ（fxCalc(kind, value)）
-import { THREE } from './lab-3d.js';
+import { THREE, environment } from './lab-3d.js';
 
 const NAVY = 0x0f1b33, STAGE = 0x08101f, ORANGE = 0xff6a2a, BLUE = 0x4c8dff, PAPER = 0xf2f4f8;
 const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, seg = (t, a, b) => clamp((t - a) / (b - a)), out = p => 1 - (1 - p) ** 3;
@@ -38,16 +38,45 @@ function makeDie() {
   }
   return shadows(g);
 }
-/* ---- コイン：表はオレンジ、裏は青。縁は刻み入り ---- */
-function makeCoin() {
+/* ---- コイン：洋風の金貨。表は王冠と月桂樹（HEADS）、裏は翼を広げた鷲（TAILS）。浮き彫り ---- */
+function relief(x, heads) { // 浮き彫りの図柄を、今の塗り色・線色で描く
+  const ring = (r, w) => { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); };
+  const poly = pts => { x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); };
+  const dot = (a, b, r) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+  ring(238, 12); ring(176, 4);
+  for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2; dot(Math.cos(a) * 221, Math.sin(a) * 221, 5); }
+  // 周りの文字
+  const word = heads ? '★ HEADS ★ FORTUNE' : '★ TAILS ★ DESTINY';
+  x.font = '700 34px Georgia, "Times New Roman", serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  [...word].forEach((ch, i) => { x.save(); x.rotate((i - (word.length - 1) / 2) * .17); x.fillText(ch, 0, -198); x.restore(); });
+  // 下半分の月桂樹
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const a = Math.PI / 2 - s * (.2 + i * .2);
+    for (const k of [-1, 1]) { x.save(); x.translate(Math.cos(a) * (148 + k * 15), Math.sin(a) * (148 + k * 15)); x.rotate(a - s * Math.PI / 2 + s * k * .5); x.beginPath(); x.ellipse(0, 0, 21, 8, 0, 0, 7); x.fill(); x.restore(); }
+  }
+  if (heads) { // 王冠
+    poly([[-96, 46], [-112, -62], [-56, -12], [-34, -88], [0, -22], [34, -88], [56, -12], [112, -62], [96, 46]]);
+    x.fillRect(-98, 56, 196, 30);
+    for (const [a, b] of [[-112, -74], [-34, -101], [34, -101], [112, -74]]) dot(a, b, 14);
+    dot(0, -42, 9);
+  } else { // 鷲
+    for (const s of [-1, 1]) poly([[0, -20], [40, -48], [86, -78], [138, -86], [122, -56], [134, -50], [106, -30], [116, -20], [86, -6], [92, 6], [58, 12], [32, 30], [0, 40]].map(([a, b]) => [a * s, b]));
+    poly([[-26, -28], [0, -46], [26, -28], [20, 48], [44, 104], [14, 90], [0, 112], [-14, 90], [-44, 104], [-20, 48]]);
+    dot(0, -66, 25); poly([[16, -78], [50, -66], [30, -58], [34, -48], [14, -52]]);
+  }
+}
+function makeCoin(env) {
   const g = new THREE.Group(), R = 1.05, H = .2;
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 72, 1), matte(0xc9cfdc, { metalness: .6, roughness: .48 })));
-  for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, m = new THREE.Mesh(new THREE.BoxGeometry(.035, H * .86, .03), matte(0x8c96ac, { metalness: .6, roughness: .5 })); m.position.set(Math.sin(a) * R, 0, Math.cos(a) * R); m.rotation.y = a; g.add(m); }
-  [['表', '#ff6a2a', 1], ['裏', '#3f7fe8', -1]].forEach(([word, color, side]) => {
-    const l = label(512, 512, x => { x.fillStyle = color; x.fillRect(0, 0, 512, 512); x.strokeStyle = '#fff'; x.lineWidth = 12; x.beginPath(); x.arc(256, 256, 212, 0, 7); x.stroke(); x.fillStyle = '#fff'; x.font = '900 230px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(word, 256, 270); });
-    l.paint();
-    const f = new THREE.Mesh(new THREE.CircleGeometry(R * .95, 72), matte(0xffffff, { map: l.t, roughness: .55, metalness: .15 })); f.position.y = side * (H / 2 + .003); f.rotation.x = -side * Math.PI / 2; g.add(f);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * .96, .045, 10, 72), matte(0xc9cfdc, { metalness: .6, roughness: .45 })); rim.position.y = side * H / 2; rim.rotation.x = Math.PI / 2; g.add(rim);
+  const gold = extra => new THREE.MeshStandardMaterial({ color: 0xe6bd62, metalness: .92, roughness: .36, envMap: env, envMapIntensity: 1.15, ...extra });
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 72, 1), gold()));
+  for (let i = 0; i < 96; i++) { const a = i / 96 * Math.PI * 2, m = new THREE.Mesh(new THREE.BoxGeometry(.028, H * .86, .03), gold({ color: 0xb88c38 })); m.position.set(Math.sin(a) * R, 0, Math.cos(a) * R); m.rotation.y = a; g.add(m); }
+  [[true, 1], [false, -1]].forEach(([heads, side]) => {
+    const paint = (x, base, layers) => { x.fillStyle = base; x.fillRect(0, 0, 512, 512); for (const [dx, dy, color] of layers) { x.save(); x.translate(256 + dx, 256 + dy); x.fillStyle = x.strokeStyle = color; relief(x, heads); x.restore(); } };
+    const map = label(512, 512, x => paint(x, '#c9a052', [[3, 4, '#6e4c14'], [-2, -2, '#fff0bc'], [0, 0, '#f0cd7c']]));
+    const bump = label(512, 512, x => { x.filter = 'blur(2px)'; paint(x, '#404040', [[0, 0, '#e8e8e8']]); });
+    map.paint(); bump.paint(); bump.t.colorSpace = THREE.NoColorSpace;
+    const f = new THREE.Mesh(new THREE.CircleGeometry(R * .95, 72), gold({ color: 0xffffff, map: map.t, bumpMap: bump.t, bumpScale: 5, roughness: .4 })); f.position.y = side * (H / 2 + .003); f.rotation.x = -side * Math.PI / 2; g.add(f);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * .965, .05, 12, 96), gold()); rim.position.y = side * H / 2; rim.rotation.x = Math.PI / 2; g.add(rim);
   });
   return shadows(g);
 }
@@ -64,7 +93,7 @@ function makeCounter() {
   return { g, slab, gem, l };
 }
 
-const die = makeDie(), coin = makeCoin(), ctr = makeCounter();
+const die = makeDie(), coin = makeCoin(environment(renderer)), ctr = makeCounter();
 scene.add(die, coin, ctr.g);
 const res = document.getElementById('res');
 let now = null, count = 0;
@@ -106,7 +135,7 @@ function draw(ms) {
     const e = seg(p, 0, .82), h = 4 * e * (1 - e) * 2.5, wob = seg(p, .82, 1), end = value ? 0 : Math.PI;
     coin.rotation.set(end - (1 - out(e) * .25 - e * .75) * Math.PI * 10 + Math.sin(wob * 24) * .22 * (1 - wob) * (p > .82 ? 1 : 0), 0, Math.sin(e * Math.PI) * .18 + Math.cos(wob * 21) * .12 * (1 - wob) * (p > .82 ? 1 : 0));
     coin.position.set(0, .1 + h + Math.abs(coin.rotation.z) * .5, 0);
-    hit(p, .82, 0, 0, value ? ORANGE : BLUE, 2.1);
+    hit(p, .82, 0, 0, 0xe6bd62, 2.1);
     shake = p > .82 && p < .93 ? .05 * (1 - seg(p, .82, .93)) : 0;
   } else {
     const fall = seg(p, 0, .5), after = seg(p, .5, 1), n = p < .5 ? value - 1 : value;
