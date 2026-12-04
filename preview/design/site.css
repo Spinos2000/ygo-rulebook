@@ -246,3 +246,11 @@ html body:not(#_) .phase{border-radius:var(--r1)!important}
 html body:not(#_) .card:not(#_){border-radius:4px!important}
 html body:not(#_) .pfi-up:not(#_){background:var(--edge)!important;color:var(--bg)!important;border:0!important}
 html body:not(#_) .pfi-emo button,html body:not(#_) .pfi-reset{border-radius:var(--r2)!important}
+
+/* ---------- 見やすさ：白い文字を乗せるオレンジは濃いめ、文字のオレンジも濃いめ（文字と背景の差 4.5 以上） ---------- */
+:root{--sig-fill:#D2440E;--sig-text:#C2410C}
+:root[data-theme="dark"]{--sig-fill:#D2440E;--sig-text:#FF7A40}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--sig-fill:#D2440E;--sig-text:#FF7A40}}
+html body:not(#_) .btn:not(#_),html body:not(#_) .dv-play:not(#_) .apply .dmg:not(#_),html body:not(#_) #home-hub .tile.big.cpu:not(#_),html body:not(#_) .v6-tag{background:var(--sig-fill)!important}
+html body:not(#_) :is(.sec-h > span,.news-more,.cr-open i,.plan a,a.pl-jump span){color:var(--sig-text)!important}
+html body:not(#_) a:not([class]){color:var(--obelisk)}

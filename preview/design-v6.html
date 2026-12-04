@@ -1031,8 +1031,8 @@ body.rt section > .sec-h::before{top:2px;bottom:10px}
 .wl-items .note{font-size:13px}
 .wl-items .al-empty{background:transparent;border:0;padding:0}
 .card[data-wl]::after{font-size:12px;margin-left:2px}
-.card[data-wl="up"]::after{content:""}
-.card[data-wl="down"]::after{content:""}
+.card[data-wl="up"]::after{content:"🔓"}
+.card[data-wl="down"]::after{content:"🔒"}
 .tag.wl-up{background:var(--spell-bg);color:var(--spell)}
 .tag.wl-down{background:var(--red-bg);color:var(--red)}
 
@@ -1987,7 +1987,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 .cpu-decks{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap">
-<link rel="stylesheet" href="./design/site.css?v=489156">
+<link rel="stylesheet" href="./design/site.css?v=562723">
 <meta name="robots" content="noindex">
 </head>
 <body>
@@ -3657,8 +3657,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 <script>
 (function(){
   var PKEY='ygo-profile-v1', SKEY='ygo-profiles-v2', DKEY='ygo-duel-v1', START=8000;
-  var WHY={win:['エースが早く出た','引きが良かった','プレイがうまくいった','伏せカードが刺さった','ロマンが決まった','相手のミス'],
-           lose:['引きが悪かった（運）','プレイミス','手札事故','伏せカードにやられた','相手のエースを止められなかった','エースが間に合わなかった']};
+  var WHY={win:['🎯 エースが早く出た','🍀 引きが良かった','🧠 プレイがうまくいった','🪤 伏せカードが刺さった','🌹 ロマンが決まった','😅 相手のミス'],
+           lose:['🎲 引きが悪かった（運）','🫠 プレイミス','🧱 手札事故','🪤 伏せカードにやられた','👑 相手のエースを止められなかった','⏳ エースが間に合わなかった']};
   function $(id){return document.getElementById(id);}
   function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
   function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v||d;}catch(e){return d;}}
@@ -3673,13 +3673,13 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function uid(){return 'p'+Date.now().toString(36)+rnd(1e6).toString(36);}
   function normP(x){x=x||{};return {id:x.id||uid(),name:str(x.name,20),themes:Array.isArray(x.themes)?x.themes.map(function(t){return str(t,30);}).filter(Boolean):[],log:Array.isArray(x.log)?x.log:[],lastTheme:x.lastTheme==null?null:str(x.lastTheme,30),recDefault:x.recDefault!==false,kinds:normK(x.kinds),ctr:normC(x.ctr),fmtDefault:x.fmtDefault==='bo3'?'bo3':'bo1'};}
   function normC(c){var o={};if(c&&typeof c==='object')Object.keys(c).forEach(function(t){if(Array.isArray(c[t])&&c[t].length)o[str(t,30)]=c[t].map(function(v){return str(v,30);}).filter(Boolean).slice(0,12);});return o;}
-  /* テーマごとの「留学生の理由」と「数えるカード」 */
+  /* テーマごとの「🌏 留学生の理由」と「🔢 数えるカード」 */
   window.YGO_DKINFO=function(themes,kinds,ctr,why){kinds=kinds||{};ctr=ctr||{};why=why||{};var box=el('div','dk-info');
     (themes||[]).forEach(function(t){var w=kinds[t]==='ryu'?(why[t]||[]):[],c=(ctr[t]||[]).map(function(k){return k==='mag'?'魔力カウンター':k==='時計カウンター'?'幽獄の時計塔':k;});if(!w.length&&!c.length)return;
       var row=el('div','dk-row');row.appendChild(el('b','',t));
-      if(w.length){row.appendChild(el('span','dk-why','留学生の理由：'+w.join('、')));}
+      if(w.length){row.appendChild(el('span','dk-why','🌏 留学生の理由：'+w.join('、')));}
       if(w.length&&c.length)row.appendChild(el('br'));
-      if(c.length)row.appendChild(el('span','','数えるカード：'+c.join('、')));box.appendChild(row);});
+      if(c.length)row.appendChild(el('span','','🔢 数えるカード：'+c.join('、')));box.appendChild(row);});
     box.hidden=!box.children.length;return box;};
   function normK(k){var o={};if(k&&typeof k==='object')Object.keys(k).forEach(function(t){if(k[t]==='ryu')o[str(t,30)]='ryu';});return o;}
   var store=load(SKEY,null);
@@ -3846,7 +3846,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     else{LG.forEach(function(r){if(r.result==='win')w++;else if(r.result==='lose')l++;else d++;});
       [['戦',LG.length],['勝',w],['敗',l],['分',d]].forEach(function(s){var b=el('div','stat');b.appendChild(el('b','',String(s[1])));b.appendChild(el('span','',s[0]));stats.appendChild(b);});}
     renderThemeStats();
-    if(!LG.length){list.appendChild(el('div','al-empty',fmtView==='bo3'?'まだ3本勝負の記録はありません。デュエルの準備で「3本勝負」を選ぶと記録されます。':'まだ記録はありません。デュエルが終わると、ここに残ります。'));return;}
+    if(!LG.length){list.appendChild(el('div','al-empty',fmtView==='bo3'?'まだ3本勝負の記録はありません。デュエルの準備で「🏆 3本勝負」を選ぶと記録されます。':'まだ記録はありません。デュエルが終わると、ここに残ります。'));return;}
     fillFilter();
     var fT=$('rl-f-theme').value, fQ=$('rl-f-q').value.trim().toLowerCase(), shown=0;
     LG.slice().reverse().forEach(function(r){
@@ -3869,30 +3869,30 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       var del=el('button','del','削除');del.type='button';del.style.alignSelf='flex-end';
       del.addEventListener('click',function(){if(!del.classList.contains('confirm')){del.classList.add('confirm');del.textContent='本当に削除';setTimeout(function(){del.classList.remove('confirm');del.textContent='削除';},4000);return;}
         var idx=pf.log.indexOf(r);if(idx>=0)pf.log.splice(idx,1);if(CL){if(r._id)CL.results.doc(r._id).delete().catch(function(){});}else savePf();renderLog();});
-      var ed=el('button','del','編集');ed.type='button';ed.addEventListener('click',function(){document.dispatchEvent(new CustomEvent('ygo:edit',{detail:r}));});
+      var ed=el('button','del','✏️ 編集');ed.type='button';ed.addEventListener('click',function(){document.dispatchEvent(new CustomEvent('ygo:edit',{detail:r}));});
       del.style.alignSelf='';var acts=el('div','rl-acts');acts.appendChild(ed);acts.appendChild(del);li.appendChild(acts);list.appendChild(li);
     });
     $('rl-count').textContent=(fT||fRes||fQ)?(shown+'件 表示中（全'+LG.length+'件）'):('全'+LG.length+'件'+(fmtView==='bo3'?'（1本ずつ）':''));
     if(!shown)list.appendChild(el('div','al-empty','条件に合う記録はありません。'));
   }
   var fRes='',fmtView='bo1';
-  /* CPU戦の成績：強さ別・自分のデッキ別・CPUのデッキ別と、最近の対戦。「↶戻すあり」は実績には数えない */
+  /* 🤖 CPU戦の成績：強さ別・自分のデッキ別・CPUのデッキ別と、最近の対戦。「↶戻すあり」は実績には数えない */
   function renderCpu(){var box=$('rl-cpu');box.innerHTML='';var L=(pf.cpuLog||[]).slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
     var cnt=function(arr){var w=0,l=0,d=0;arr.forEach(function(r){if(r.result==='win')w++;else if(r.result==='lose')l++;else d++;});return {n:arr.length,w:w,l:l,d:d};};
     var c=cnt(L),st=el('div','stats');[['戦',c.n],['勝',c.w],['敗',c.l],['勝率',c.n?Math.round(c.w/c.n*100)+'%':'-']].forEach(function(x){var b=el('div','stat');b.appendChild(el('b','',String(x[1])));b.appendChild(el('span','',x[0]));st.appendChild(b);});box.appendChild(st);
-    if(L.some(function(r){return r.preview;}))box.appendChild(el('p','note','試作版での対戦は、この画面にだけ表示しています（アカウントには保存しません）。'));
-    if(!L.length){box.appendChild(el('div','al-empty','まだCPU戦の記録はありません。CPUと対戦すると、ここに残ります（「ひとつ戻す」を使った対戦は「↶戻すあり」の印が付き、実績には数えません）。'));return;}
+    if(L.some(function(r){return r.preview;}))box.appendChild(el('p','note','🧪 試作版での対戦は、この画面にだけ表示しています（アカウントには保存しません）。'));
+    if(!L.length){box.appendChild(el('div','al-empty','まだCPU戦の記録はありません。🤖 CPUと対戦すると、ここに残ります（「ひとつ戻す」を使った対戦は「↶戻すあり」の印が付き、実績には数えません）。'));return;}
     /* CPUの強さ：今はいつも「全力」（hard として記録）。やさしい・ふつうは、強さを選べたころの記録を読むために残す */
-    var LV={easy:'やさしい',normal:'ふつう',hard:'全力'};
+    var LV={easy:'🐣 やさしい',normal:'🤖 ふつう',hard:'💪 全力'};
     function table(title,key){var g={},order=[];L.forEach(function(r){var k=key(r)||'—';if(!g[k]){g[k]=[];order.push(k);}g[k].push(r);});
       var blk=el('div','block cpu-blk');blk.appendChild(el('h3','',title));var t=el('table','cpu-t'),hd=el('tr');['','戦','勝','敗','勝率'].forEach(function(h){hd.appendChild(el('th','',h));});t.appendChild(hd);
       order.forEach(function(k){var x=cnt(g[k]),tr=el('tr');[k,x.n,x.w,x.l,x.n?Math.round(x.w/x.n*100)+'%':'-'].forEach(function(v,i){tr.appendChild(el(i?'td':'th','',String(v)));});t.appendChild(tr);});blk.appendChild(t);box.appendChild(blk);}
     // 強さ別の表は、強さを選べたころの記録（やさしい・ふつう）がある時だけ出す
     if(L.some(function(r){return r.level&&r.level!=='hard';}))table('強さ別',function(r){return LV[r.level]||r.level;});table('自分のデッキ別',function(r){return r.myDeck;});table('CPUのデッキ別',function(r){return r.cpuDeck;});
-    var blk=el('div','block cpu-blk');blk.appendChild(el('h3','','最近のCPU戦'));var ul=el('ul','rl-list');
+    var blk=el('div','block cpu-blk');blk.appendChild(el('h3','','📜 最近のCPU戦'));var ul=el('ul','rl-list');
     L.slice(0,30).forEach(function(r){var li=el('li','rl-item cpu-item');var d=new Date(r.at||0);
-      li.appendChild(el('b','',(r.result==='win'?'勝ち':r.result==='lose'?(r.surrender?'降参':'負け'):'引き分け')+'　'+(r.myDeck||'')+' vs '+(r.cpuDeck||'')));
-      var tags=[(d.getMonth()+1)+'/'+d.getDate(),LV[r.level]||'',r.first?'先攻':'後攻','T'+(r.turn||0),'あなたLP '+(r.myLp!=null?r.myLp:'-')+'／CPU LP '+(r.cpuLp!=null?r.cpuLp:'-')];if(r.aceFinish)tags.push('切り札でとどめ');if(r.undo)tags.push('↶ 戻すあり');if(r.preview)tags.push('試作版');
+      li.appendChild(el('b','',(r.result==='win'?'🏆 勝ち':r.result==='lose'?(r.surrender?'🏳️ 降参':'💀 負け'):'🤝 引き分け')+'　'+(r.myDeck||'')+' vs '+(r.cpuDeck||'')));
+      var tags=[(d.getMonth()+1)+'/'+d.getDate(),LV[r.level]||'',r.first?'先攻':'後攻','T'+(r.turn||0),'あなたLP '+(r.myLp!=null?r.myLp:'-')+'／CPU LP '+(r.cpuLp!=null?r.cpuLp:'-')];if(r.aceFinish)tags.push('👑 切り札でとどめ');if(r.undo)tags.push('↶ 戻すあり');if(r.preview)tags.push('🧪 試作版');
       li.appendChild(el('small','',tags.filter(Boolean).join('　')));ul.appendChild(li);});blk.appendChild(ul);box.appendChild(blk);}
   function logsF(){return pf.log.filter(function(r){return (r.fmt==='bo3')===(fmtView==='bo3');});}
   function matchesOf(list){var M={},order=[];list.forEach(function(r){if(!r.matchId)return;var m=M[r.matchId];if(!m){m=M[r.matchId]={id:r.matchId,w:0,l:0,d:0,n:0,done:false,res:null,at:r.at,theme:r.myTheme,opp:r.oppName};order.push(m);}
@@ -3914,22 +3914,22 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var box=$('rl-theme');box.innerHTML='';var LG=logsF();if(!LG.length)return;
     var m={};LG.forEach(function(r){var k=r.myTheme||'テーマ未選択';var t=m[k]||(m[k]={n:0,w:0,l:0,d:0,ace:[]});t.n++;if(r.result==='win')t.w++;else if(r.result==='lose')t.l++;else t.d++;if(r.aceTurn)t.ace.push(r.aceTurn);});
     var keys=Object.keys(m).sort(function(a,b){return m[b].n-m[a].n;});
-    box.appendChild(el('b','tstats-h','テーマ別の成績'));
+    box.appendChild(el('b','tstats-h','📊 テーマ別の成績'));
     var tbl=el('table','tstats'),th=el('thead'),tr=el('tr');
-    ['テーマ','戦','勝','敗','分','勝率','平均'].forEach(function(h){tr.appendChild(el('th','',h));});th.appendChild(tr);tbl.appendChild(th);
+    ['テーマ','戦','勝','敗','分','勝率','👑平均'].forEach(function(h){tr.appendChild(el('th','',h));});th.appendChild(tr);tbl.appendChild(th);
     var tb=el('tbody');
     keys.forEach(function(k){var t=m[k],r=el('tr');var dec=t.w+t.l;var rate=dec?Math.round(t.w/dec*100):null;
-      var tdn=el('td','tn',k);if((pf.kinds||{})[k]==='ryu'){tdn.appendChild(document.createTextNode(' '));tdn.appendChild(el('span','ryu','留学生'));}r.appendChild(tdn);r.className='tr-click';r.title='このテーマの記録だけを見る';r.addEventListener('click',function(){$('rl-f-theme').value=(k==='テーマ未選択'?'__none':k);renderLog();$('rl-list').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});});[t.n,t.w,t.l,t.d].forEach(function(v){r.appendChild(el('td','',String(v)));});
+      var tdn=el('td','tn',k);if((pf.kinds||{})[k]==='ryu'){tdn.appendChild(document.createTextNode(' '));tdn.appendChild(el('span','ryu','🌏 留学生'));}r.appendChild(tdn);r.className='tr-click';r.title='このテーマの記録だけを見る';r.addEventListener('click',function(){$('rl-f-theme').value=(k==='テーマ未選択'?'__none':k);renderLog();$('rl-list').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});});[t.n,t.w,t.l,t.d].forEach(function(v){r.appendChild(el('td','',String(v)));});
       var rc=el('td','rate',rate==null?'―':rate+'%');if(rate!=null){rc.style.setProperty('--r',rate+'%');}r.appendChild(rc);
       r.appendChild(el('td','',t.ace.length?(t.ace.reduce(function(a,b){return a+b;},0)/t.ace.length).toFixed(1)+'T':'―'));
       tb.appendChild(r);});
     tbl.appendChild(tb);var sc=el('div','tstats-scroll');sc.appendChild(tbl);box.appendChild(sc);
-    box.appendChild(el('p','note','勝率は引き分けを除いて計算。平均は、エースが登場したターンの平均です（目安は自分の3ターン目ごろ）。'));
+    box.appendChild(el('p','note','勝率は引き分けを除いて計算。👑平均は、エースが登場したターンの平均です（目安は自分の3ターン目ごろ）。'));
   }
   renderLog();
 
   /* ---------- ターン表示の共通処理 ---------- */
-  var KL={dmg:['','ダメージ','k-dmg'],cost:['','コスト','k-cost'],heal:['','回復','k-heal']};
+  var KL={dmg:['💥','ダメージ','k-dmg'],cost:['💸','コスト','k-cost'],heal:['💚','回復','k-heal']};
   function ownerOf(T,first){return ((T%2===1)===!!first)?'me':'op';}
   function nOf(T){return Math.ceil(T/2);}
   function turnLabel(T,first){return (ownerOf(T,first)==='me'?'あなた':'相手')+'の'+nOf(T)+'ターン目';}
@@ -3981,7 +3981,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function setLinkSt(t,c){var s=$('link-st');if(!s)return;s.textContent=t||'';s.className='link-st'+(c?' '+c:'');}
   function oppLive(){return !!(opp&&Date.now()-lastOppAt<25000);}
   function setDot(){var d=$('link-dot');if(!d)return;var st=!sub?'':!opp?'wait':(!oppLive()||(pend&&Date.now()-pendSince>5000))?'slow':'on';
-    d.className='sync-pill'+(st?' '+st:'');var L=$('sync-l');if(L)L.textContent=!sub?'ひとりで使用中':!opp?'相手を待っています':st==='slow'?'通信を確認中…':''+opp.name+' と同期中';d.title=!sub?'リンクなし':!opp?'相手を待っています':st==='slow'?'通信を確認中（タップで再同期）':'同期中（相手とつながっています）';d.setAttribute('aria-label',d.title);}
+    d.className='sync-pill'+(st?' '+st:'');var L=$('sync-l');if(L)L.textContent=!sub?'ひとりで使用中':!opp?'相手を待っています':st==='slow'?'通信を確認中…':'🔗 '+opp.name+' と同期中';d.title=!sub?'リンクなし':!opp?'相手を待っています':st==='slow'?'通信を確認中（タップで再同期）':'同期中（相手とつながっています）';d.setAttribute('aria-label',d.title);}
   async function leave(){clearTimeout(joinT);S2.start=null;S2.starting=false;unsubs.forEach(function(u){try{u();}catch(e){}});unsubs=[];if(sub){try{await sub.leave();}catch(e){}}sub=null;opp=null;role=null;lastOppSeq=null;stopHb();setDot();renderOpp();}
   /* 通信のつなぎ直し（スマホ回線で受信が止まったとき用） */
   function kick(force){var now=Date.now();if(!force&&now-kickAt<20000)return;kickAt=now;var db=YGO.db;if(!db||!db.disableNetwork)return;
@@ -3994,7 +3994,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   async function joinRoom(k,asRole){
     await leave();
     var r=await getRoom();
-    if(!r){setLinkSt('リンクするには、ページ上部の「Googleでログイン」でログインしてください。ひとりで使うこともできます。','err');return false;}
+    if(!r){setLinkSt('リンクするには、ページ上部の「🔑 Googleでログイン」でログインしてください。ひとりで使うこともできます。','err');return false;}
     try{sub=await r.join('ygo2-'+k);}catch(e){sub=null;setLinkSt('つなげませんでした。少し待ってからもう一度お試しください。','err');return false;}
     linkKey=k;role=asRole;lastOppAt=Date.now();
     unsubs.push(sub.onPeers(onPeers,function(){setLinkSt('接続が切れました。もう一度つないでください。','err');}));
@@ -4180,14 +4180,14 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(si>=0&&!solo)steps.forEach(function(s,i){dots.appendChild(el('i',i<si?'done':i===si?'cur':''));});
     $('su-back').hidden=!(p==='inv'||(si>0)||(si===0&&solo));
     /* リンク */
-    if(p==='link'){$('key-num').textContent=(YGO.user&&myKey&&role==='host')?myKey:'----';var lo=lastOpp();var rb=$('rematch');rb.hidden=!(lo&&YGO.user);if(lo)rb.textContent=''+lo.name+' さんと再戦（招待する）';renderLobby();
+    if(p==='link'){$('key-num').textContent=(YGO.user&&myKey&&role==='host')?myKey:'----';var lo=lastOpp();var rb=$('rematch');rb.hidden=!(lo&&YGO.user);if(lo)rb.textContent='🔁 '+lo.name+' さんと再戦（招待する）';renderLobby();
       $('lobby').hidden=!YGO.user;$('inv-open').disabled=!YGO.user;$('inv-link').disabled=!YGO.user;}
     if(p==='inv')renderInvList();
     /* 親の設定 */
-    var who=parent?'相手：'+opp.name+(opp.theme?'（'+opp.theme+'）':'（テーマを選んでいます…）'):solo?'ひとりで使います（相手のライフは表示されません）':'';
+    var who=parent?'🔗 相手：'+opp.name+(opp.theme?'（'+opp.theme+'）':'（テーマを選んでいます…）'):solo?'ひとりで使います（相手のライフは表示されません）':'';
     if(p==='type'){[].forEach.call(document.querySelectorAll('#pg-type .pg-opt'),function(b){b.setAttribute('aria-pressed',String((b.getAttribute('data-v')==='1')===S2.rec));});$('pg-who-1').textContent=who;}
     if(p==='fmt')renderFmt();
-    if(p==='theme'){themeGrid($('th-grid-p'),function(){goPage('go');});$('pg-opp-th').textContent=parent?(opp.theme?'相手のテーマ：'+opp.theme:'相手は自分のスマホでテーマを選んでいます…'):'';}
+    if(p==='theme'){themeGrid($('th-grid-p'),function(){goPage('go');});$('pg-opp-th').textContent=parent?(opp.theme?'🔗 相手のテーマ：'+opp.theme:'🔗 相手は自分のスマホでテーマを選んでいます…'):'';}
     if(p==='go')renderGo();
     if(p==='wait')renderWait();
     renderRegsSoon();
@@ -4196,38 +4196,38 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function themeGrid(box,after){box.innerHTML='';var list=[''].concat(pf.themes);
     $('su-theme-hint').hidden=pf.themes.length>0;
     list.forEach(function(t){var b=el('button','th-b'+(t===''?' none':''));b.type='button';b.setAttribute('aria-pressed',String(S2.theme===t));
-      b.appendChild(el('b','',t||'テーマを選ばない'));if(t&&(pf.kinds||{})[t]==='ryu')b.appendChild(el('small','','留学生'));
+      b.appendChild(el('b','',t||'テーマを選ばない'));if(t&&(pf.kinds||{})[t]==='ryu')b.appendChild(el('small','','🌏 留学生'));
       b.addEventListener('click',function(){S2.theme=t;syncThemeSel();pushPresence();if(after)after();else renderSetup();});box.appendChild(b);});}
   function syncThemeSel(){var sel=$('su-theme');sel.innerHTML='';var o=el('option','',S2.theme||'');o.value=S2.theme||'';sel.appendChild(o);sel.value=S2.theme||'';sel.dispatchEvent(new Event('change'));}
   [].forEach.call(document.querySelectorAll('#pg-type .pg-opt'),function(b){b.addEventListener('click',function(){S2.rec=b.getAttribute('data-v')==='1';goPage(getM()?'theme':'fmt');});});
   function renderFmt(){var M=getM();if(M)S2.fmt='bo3';[].forEach.call(document.querySelectorAll('#su-fmt button'),function(b){var v=b.getAttribute('data-v');b.setAttribute('aria-checked',String(v===S2.fmt));b.setAttribute('aria-pressed',String(v===S2.fmt));b.disabled=!!M&&v==='bo1';});
-    var n=$('su-fmt-note');if(M)n.textContent='3本勝負の続き：第'+M.g+'戦（'+M.w+'勝'+M.l+'敗'+(M.d?M.d+'分':'')+'）。先に2勝した方がマッチの勝ち。';
+    var n=$('su-fmt-note');if(M)n.textContent='🏆 3本勝負の続き：第'+M.g+'戦（'+M.w+'勝'+M.l+'敗'+(M.d?M.d+'分':'')+'）。先に2勝した方がマッチの勝ち。';
     else n.textContent=S2.fmt==='bo3'?'先に2勝した方がマッチの勝ち。1本ごとに先攻・後攻を抽選します。':'1回のデュエルで勝敗を決めます。';
     $('su-fmt-quit').hidden=!M;}
   [].forEach.call(document.querySelectorAll('#su-fmt button'),function(b){b.addEventListener('click',function(){if(getM())return;S2.fmt=b.getAttribute('data-v');goPage('theme');});});
   $('su-fmt-quit').addEventListener('click',function(){var q=$('su-fmt-quit');if(!q.classList.contains('confirm')){q.classList.add('confirm');q.textContent='もう一度押すと、マッチをやめます（ここまでの1本ごとの記録は残ります）';setTimeout(function(){q.classList.remove('confirm');q.textContent='このマッチを途中でやめる';},4000);return;}
     setM(null);S2.fmt='bo1';q.classList.remove('confirm');q.textContent='このマッチを途中でやめる';renderSetup();pushPresence();});
   function sumRow(box,k,v,pg){var r=el('button','go-row');r.type='button';r.appendChild(el('span','',k));r.appendChild(el('b','',v));if(pg){r.appendChild(el('i','','変更'));r.addEventListener('click',function(){goPage(pg);});}else r.disabled=true;box.appendChild(r);}
-  function fmtLabel(set){var M=set.m;return set.fmt==='bo3'?'3本勝負'+(M?' 第'+M.g+'戦（'+M.w+'-'+M.l+'）':' 第1戦'):'1本勝負';}
+  function fmtLabel(set){var M=set.m;return set.fmt==='bo3'?'🏆 3本勝負'+(M?' 第'+M.g+'戦（'+M.w+'-'+M.l+'）':' 第1戦'):'⚔️ 1本勝負';}
   function renderGo(){var box=$('go-sum');box.innerHTML='';var parent=role==='host'&&!!opp;var set=setNow();
     sumRow(box,'相手',parent?opp.name:'リンクなし（ひとりで使う）',null);
-    if(!parent){sumRow(box,'試合','練習試合（リンクしないときは戦績に残りません）',null);}
-    else{sumRow(box,'試合',S2.rec?'公式試合（戦績に残す）':'練習試合（残さない）','type');
+    if(!parent){sumRow(box,'試合','🧪 練習試合（リンクしないときは戦績に残りません）',null);}
+    else{sumRow(box,'試合',S2.rec?'🏆 公式試合（戦績に残す）':'🧪 練習試合（残さない）','type');
     sumRow(box,'形式',fmtLabel(set),getM()?null:'fmt');}
     sumRow(box,'あなた',S2.theme||'テーマなし','theme');
     if(parent)sumRow(box,'相手のテーマ',opp.theme||'（相手が選んでいます）',null);
     var ready=!parent||opp.phase==='wait',btn=$('duel-start');btn.disabled=!ready;
-    $('go-note').textContent=!parent?'スタートを押すと、先攻・後攻を抽選してデュエルが始まります。戦績に残したいときは、相手とリンクしてください。':!oppLive()?'相手の通信を確認しています…（相手の画面を開いたままにしてもらってください）':!ready?(opp.phase==='result'?'相手がリザルトを入力しています…':'相手の準備を待っています…'):'スタートを押すと、2人のスマホで同時に先攻・後攻の抽選が始まります。';
+    $('go-note').textContent=!parent?'スタートを押すと、先攻・後攻を抽選してデュエルが始まります。戦績に残したいときは、相手とリンクしてください。':!oppLive()?'⚠️ 相手の通信を確認しています…（相手の画面を開いたままにしてもらってください）':!ready?(opp.phase==='result'?'⏳ 相手がリザルトを入力しています…':'⏳ 相手の準備を待っています…'):'スタートを押すと、2人のスマホで同時に先攻・後攻の抽選が始まります。';
     $('go-cut').hidden=!parent;}
   function renderWait(){var box=$('wait-set');box.innerHTML='';var ok=opp&&opp.role==='host';
-    $('wait-h').textContent=ok?'親の '+opp.name+' さんが設定中…':'親を待っています…';
+    $('wait-h').textContent=ok?'⏳ 親の '+opp.name+' さんが設定中…':'⏳ 親を待っています…';
     var set=ok&&opp.set;var pgx=ok?opp.page:'';
     function row(k,v,cur){var r=el('div','ws-row'+(cur?' cur':''));r.appendChild(el('span','',k));r.appendChild(el('b','',v));box.appendChild(r);}
-    row('試合',set?(set.rec?'公式試合':'練習試合'):'…',pgx==='type');
+    row('試合',set?(set.rec?'🏆 公式試合':'🧪 練習試合'):'…',pgx==='type');
     row('形式',set?fmtLabel(set):'…',pgx==='fmt');
     row('親のテーマ',ok?(opp.theme||'（選択中…）'):'…',pgx==='theme');
     row('あなた',S2.theme||'テーマなし',false);
-    if(ok&&pgx==='go')$('wait-h').textContent='親の準備ができました。スタートを待っています…';
+    if(ok&&pgx==='go')$('wait-h').textContent='✅ 親の準備ができました。スタートを待っています…';
     themeGrid($('th-grid-c'),null);}
   function cut(){leave().then(function(){S2.page='link';startHosting();});}
   $('go-cut').addEventListener('click',cut);$('wait-cut').addEventListener('click',cut);
@@ -4261,11 +4261,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     function draw(done){x.innerHTML='<div class="pk-box"><p class="pk-q">先攻・後攻を決める人は…</p><div class="pk-roul'+(done?' done':'')+'"><span class="'+(lit==='me'?'on':'')+'">あなた</span><span class="'+(lit==='op'?'on':'')+'">'+escH(oppName)+'</span></div><div class="pk-act"></div></div>';}
     function step(){if(k<gaps.length){lit=lit==='me'?'op':'me';draw(false);pkT=setTimeout(step,gaps[k++]);return;}
       lit=on;draw(true);var act=x.querySelector('.pk-act');
-      if(me||solo){var who=me?'あなた':escH(oppName);act.innerHTML='<p class="pk-q">'+who+'が選びます</p><div class="pk-btns"><button type="button" class="primary" data-pk="1">'+(me?'':'相手が')+'先攻</button><button type="button" class="primary" data-pk="0">'+(me?'':'相手が')+'後攻</button></div>';
-        act.querySelectorAll('[data-pk]').forEach(function(bt){bt.addEventListener('click',function(){var f=bt.dataset.pk==='1',myFirst=me?f:!f;act.innerHTML='<p class="pk-wait">'+(me?'':'相手が')+(f?'先攻':'後攻')+'を選びました。始まります…</p>';onPick(myFirst);});});}
-      else act.innerHTML='<p class="pk-wait">'+escH(oppName)+'さんが先攻・後攻を選んでいます…</p>';}
+      if(me||solo){var who=me?'あなた':escH(oppName);act.innerHTML='<p class="pk-q">'+who+'が選びます</p><div class="pk-btns"><button type="button" class="primary" data-pk="1">⚔️ '+(me?'':'相手が')+'先攻</button><button type="button" class="primary" data-pk="0">🛡️ '+(me?'':'相手が')+'後攻</button></div>';
+        act.querySelectorAll('[data-pk]').forEach(function(bt){bt.addEventListener('click',function(){var f=bt.dataset.pk==='1',myFirst=me?f:!f;act.innerHTML='<p class="pk-wait">⏳ '+(me?'':'相手が')+(f?'先攻':'後攻')+'を選びました。始まります…</p>';onPick(myFirst);});});}
+      else act.innerHTML='<p class="pk-wait">⏳ '+escH(oppName)+'さんが先攻・後攻を選んでいます…</p>';}
     draw(false);step();}
-  function pickFxNote(t){var a=$('pick-fx')&&$('pick-fx').querySelector('.pk-act');if(a)a.innerHTML='<p class="pk-wait">'+escH(t)+'。始まります…</p>';}
+  function pickFxNote(t){var a=$('pick-fx')&&$('pick-fx').querySelector('.pk-act');if(a)a.innerHTML='<p class="pk-wait">⏳ '+escH(t)+'。始まります…</p>';}
   function pickFxClose(){clearTimeout(pkT);var x=$('pick-fx');if(x)x.hidden=true;}
 
   /* ---------- デュエル開始（親がスタート → 2台で同時に抽選） ---------- */
@@ -4324,8 +4324,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function renderTurn(){
     if(!D)return;var own=ownerOf(D.T,D.first);
     $('turnbar').classList.toggle('opp-turn',own==='op');
-    $('turn-who').textContent=turnLabel(D.T,D.first);$('turn-all').textContent='全体 '+D.T+'ターン目 ・ '+(D.first?'あなたが先攻':'あなたが後攻')+(D.match?' ・ 第'+D.match.g+'戦':'');
-    var lk=!!(sub&&opp),wt=own==='op'&&lk,tg=$('turn-go');tg.classList.toggle('me',own==='me');tg.classList.toggle('op',own==='op');tg.classList.toggle('wait',wt);tg.setAttribute('aria-disabled',String(wt));$('turn-go-l').textContent=own==='me'?'エンド':wt?'相手のターン':'ドロー';$('turn-go-s').textContent=own==='me'?'ターンを終えたら押す（相手のターンへ）':wt?'相手がエンドを押すと自分のターンに':'自分のターンへ';$('turn-fix').hidden=!wt;
+    $('turn-who').textContent=turnLabel(D.T,D.first);$('turn-all').textContent='全体 '+D.T+'ターン目 ・ '+(D.first?'あなたが先攻':'あなたが後攻')+(D.match?' ・ 🏆第'+D.match.g+'戦':'');
+    var lk=!!(sub&&opp),wt=own==='op'&&lk,tg=$('turn-go');tg.classList.toggle('me',own==='me');tg.classList.toggle('op',own==='op');tg.classList.toggle('wait',wt);tg.setAttribute('aria-disabled',String(wt));$('turn-go-l').textContent=own==='me'?'🏁 エンド':wt?'⏳ 相手のターン':'🃏 ドロー';$('turn-go-s').textContent=own==='me'?'ターンを終えたら押す（相手のターンへ）':wt?'相手がエンドを押すと自分のターンに':'自分のターンへ';$('turn-fix').hidden=!wt;
     $('me-card').classList.toggle('my-turn',own==='me');$('opp').classList.toggle('my-turn',own==='op');
     renderTrack();
     document.dispatchEvent(new CustomEvent('ygo:turn'));
@@ -4383,8 +4383,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   var fgEl=null,fgT=null;
   function hideForgot(){clearTimeout(fgT);if(fgEl){fgEl.remove();fgEl=null;}}
   function askForgot(why){if(!D||D.phase!=='play'||ownerOf(D.T,D.first)!=='op'||D.fgT===D.T)return;D.fgT=D.T;saveD();hideForgot();
-    var x=el('div','fg-ask');x.appendChild(el('b','','ターンを進め忘れていませんか？'));x.appendChild(el('span','',why));
-    var r=el('div','fg-bt'),y=el('button','','自分のターンにする'),n=el('button','','ちがう');y.type=n.type='button';
+    var x=el('div','fg-ask');x.appendChild(el('b','','🤔 ターンを進め忘れていませんか？'));x.appendChild(el('span','',why));
+    var r=el('div','fg-bt'),y=el('button','','✅ 自分のターンにする'),n=el('button','','ちがう');y.type=n.type='button';
     y.addEventListener('click',advanceTurn);n.addEventListener('click',hideForgot);r.appendChild(y);r.appendChild(n);x.appendChild(r);$('dv-play').appendChild(x);fgEl=x;fgT=setTimeout(hideForgot,12000);}
   /* 同じターンのまま3分たったら、ボタンを光らせる */
   setInterval(function(){if(!D||D.phase!=='play')return;var tg=$('turn-go');tg.classList.toggle('nudge',!tg.classList.contains('wait')&&Date.now()-(D.TAt||0)>180000);},10000);
@@ -4430,7 +4430,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function sfx(kind,ev){document.dispatchEvent(new CustomEvent('ygo:rng',{detail:{kind:kind,ev:ev}}));}
   function rngFx(kind){if(rngBusy)return;var fx=$('rng-fx'),st=$('rng-stage'),res=$('rng-res'),coin=kind==='coin',v=rnd(coin?2:6),txt=coin?(v?'表':'裏'):String(v+1);
     rngBusy=true;clearTimeout(rngT);fx.hidden=false;fx.className='rng-fx '+kind+' go';
-    $('rng-h').innerHTML=coin?'<span>❦</span> コイントス <span>❦</span>':'サイコロ';res.innerHTML='';
+    $('rng-h').innerHTML=coin?'<span>❦</span> コイントス <span>❦</span>':'🎲 サイコロ';res.innerHTML='';
     st.innerHTML=coin?coinHTML():dieHTML();
     var obj=$('rx-obj'),wrap=$('rx-wrap'),sh=$('rx-shadow'),T=reduce?300:(coin?2100:1900);
     if(coin){
@@ -4453,7 +4453,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     setTimeout(function(){fx.className='rng-fx '+kind+' done';
       res.innerHTML=coin?'<b>'+txt+'</b><small>'+(v?'FORTVNA':'ALEA IACTA EST')+'</small>':'<b>'+txt+'</b><small>が出た！</small>';
       sfx(kind,'win');rngBusy=false;
-      if(D){D.hist.push({k:'rng',who:'me',kind:kind,txt:(coin?'コイン：':'サイコロ：')+txt,T:D.T});saveD();if(window.YGO_LOG)YGO_LOG();}
+      if(D){D.hist.push({k:'rng',who:'me',kind:kind,txt:(coin?'🪙 コイン：':'🎲 サイコロ：')+txt,T:D.T});saveD();if(window.YGO_LOG)YGO_LOG();}
       rngT=setTimeout(closeRng,6000);},T+80);}
   function closeRng(){clearTimeout(rngT);rngBusy=false;var f=$('rng-fx');if(f)f.hidden=true;}
   $('rng-fx').addEventListener('click',function(){if(this.classList.contains('done'))closeRng();});
@@ -4508,7 +4508,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       b.addEventListener('click',function(){var i=why.indexOf(w);if(i>=0)why.splice(i,1);else why.push(w);renderRes();});box.appendChild(b);});
   }
   [].forEach.call(document.querySelectorAll('.seg3 button'),function(b){b.addEventListener('click',function(){if(resLock)return;res=b.getAttribute('data-r');var all=res==='win'?WHY.win:res==='lose'?WHY.lose:WHY.win.concat(WHY.lose);why=why.filter(function(w){return all.indexOf(w)>=0;});renderRes();pushPresence();});});
-  function setDuelLbl(){var l=$('duel-open-lbl');if(!l)return;l.textContent=(D&&D.phase==='play')?'デュエルを再開する':(getM()?'マッチの次のデュエルへ':'ライフ電卓');}
+  function setDuelLbl(){var l=$('duel-open-lbl');if(!l)return;l.textContent=(D&&D.phase==='play')?'デュエルを再開する':(getM()?'🏆 マッチの次のデュエルへ':'ライフ電卓');}
   function finish(keep){if(D&&D.myTheme!=null)S2.theme=D.myTheme;D=null;saveD();if(sub&&opp){show('setup');S2.hist=[];S2.start=S2.start;S2.page=role==='host'?'go':'wait';renderSetup();pushPresence();}else{leave();closeOverlay();}renderLog();setDuelLbl();}
   function matchMsg(t,sub2,res){var m=$('match-msg');$('match-msg-t').textContent=t;$('match-msg-s').textContent=sub2;m.className='match-msg'+(res?' '+res:'');m.hidden=false;}
   $('match-msg-ok').addEventListener('click',function(){$('match-msg').hidden=true;});
@@ -4528,12 +4528,12 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       else{M.g++;setM(M);cont=true;}}
     if(CL){CL.results.add(cleanRec(rec)).catch(function(){alert('記録を保存できませんでした。通信状態を確認してください。');});}
     savePf();finish(cont);
-    if(cont){setTimeout(function(){var M2=getM(),lk=!!(sub&&opp);if(!lk){openOverlay();show('setup');fillSetup();S2.hist=[];S2.page='go';renderSetup();}matchMsg('3本勝負 第'+M2.g+'戦へ','いまの成績：'+M2.w+'勝'+M2.l+'敗'+(M2.d?M2.d+'分':'')+'。'+(lk&&role==='guest'?'親がスタートを押すと、先攻・後攻をもう一度抽選します。':'スタートを押すと、先攻・後攻をもう一度抽選します。'),null);},200);return;}
-    if(mdone)setTimeout(function(){matchMsg(mdone.res==='win'?'マッチ勝利！':mdone.res==='lose'?'マッチ敗北…':'マッチ引き分け','3本勝負の結果：'+mdone.score.replace(/-/g,' - '),mdone.res);},300);
+    if(cont){setTimeout(function(){var M2=getM(),lk=!!(sub&&opp);if(!lk){openOverlay();show('setup');fillSetup();S2.hist=[];S2.page='go';renderSetup();}matchMsg('🏆 3本勝負 第'+M2.g+'戦へ','いまの成績：'+M2.w+'勝'+M2.l+'敗'+(M2.d?M2.d+'分':'')+'。'+(lk&&role==='guest'?'親がスタートを押すと、先攻・後攻をもう一度抽選します。':'スタートを押すと、先攻・後攻をもう一度抽選します。'),null);},200);return;}
+    if(mdone)setTimeout(function(){matchMsg(mdone.res==='win'?'🏆 マッチ勝利！':mdone.res==='lose'?'マッチ敗北…':'マッチ引き分け','3本勝負の結果：'+mdone.score.replace(/-/g,' - '),mdone.res);},300);
     if(!(sub&&opp)){var sec=$('results');if(sec)sec.scrollIntoView({behavior:reduce?'auto':'smooth'});}
   });
   $('rs-skip').addEventListener('click',function(){finish();});
-  $('link-dot').addEventListener('click',function(){if(!sub){toast2('リンクしていません（ひとりで使っています）');return;}kick(true);toast2(opp?'通信をつなぎ直しました':'相手を待っています');});
+  $('link-dot').addEventListener('click',function(){if(!sub){toast2('リンクしていません（ひとりで使っています）');return;}kick(true);toast2(opp?'🔄 通信をつなぎ直しました':'⏳ 相手を待っています');});
 
   /* ---------- 画面をつけたまま ---------- */
   var wl=null;
@@ -4541,7 +4541,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function releaseWake(){if(wl){try{wl.release();}catch(e){}wl=null;}}
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&!overlay.hidden&&D&&D.phase==='play')acquireWake();});
 
-  YGO.app={/* オンライン対戦（人どうし、デュエル卓）の結果を、人どうしの戦績に足す（公式試合だけ。お試し版の時は記録しない） */addNet:function(r,local){if(local||!r)return;var rec={at:Date.now(),result:r.result,why:[],memo:'オンライン対戦（デュエル卓）',myName:pf.name||'',myTheme:r.myTheme||null,oppName:r.oppName||null,oppTheme:r.oppTheme||null,myLp:r.myLp,oppLp:r.oppLp,turn:r.turn,first:!!r.first,linked:true,online:true,ryu:(pf.kinds||{})[r.myTheme]==='ryu',fmt:'bo1'};pf.log.push(rec);if(CL){CL.results.add(cleanRec(rec)).catch(function(){});}savePf();renderLog();},addCpu:function(r,local){pf.cpuLog=Array.isArray(pf.cpuLog)?pf.cpuLog:[];var o=JSON.parse(JSON.stringify(r||{}));if(local)o.preview=true;pf.cpuLog.push(o);if(CL&&!local){CL.ref.set({cpuLog:firebase.firestore.FieldValue.arrayUnion(o)},{merge:true}).catch(function(){});}else if(!local)savePf();renderLog();},role:function(){return role;},linked:function(){return !!(sub&&opp);},saveD:function(){saveD();},push:function(){pushPresence();},saveAch:function(o){if(CL)CL.ref.set({ach:o},{merge:true}).catch(function(){});},cloud:function(){return !!CL;},pf:function(){return pf;},opp:function(){return opp||null;},D:function(){return D;},
+  YGO.app={/* オンライン対戦（人どうし、デュエル卓）の結果を、人どうしの戦績📊に足す（公式試合だけ。お試し版の時は記録しない） */addNet:function(r,local){if(local||!r)return;var rec={at:Date.now(),result:r.result,why:[],memo:'🌐 オンライン対戦（デュエル卓）',myName:pf.name||'',myTheme:r.myTheme||null,oppName:r.oppName||null,oppTheme:r.oppTheme||null,myLp:r.myLp,oppLp:r.oppLp,turn:r.turn,first:!!r.first,linked:true,online:true,ryu:(pf.kinds||{})[r.myTheme]==='ryu',fmt:'bo1'};pf.log.push(rec);if(CL){CL.results.add(cleanRec(rec)).catch(function(){});}savePf();renderLog();},addCpu:function(r,local){pf.cpuLog=Array.isArray(pf.cpuLog)?pf.cpuLog:[];var o=JSON.parse(JSON.stringify(r||{}));if(local)o.preview=true;pf.cpuLog.push(o);if(CL&&!local){CL.ref.set({cpuLog:firebase.firestore.FieldValue.arrayUnion(o)},{merge:true}).catch(function(){});}else if(!local)savePf();renderLog();},role:function(){return role;},linked:function(){return !!(sub&&opp);},saveD:function(){saveD();},push:function(){pushPresence();},saveAch:function(o){if(CL)CL.ref.set({ach:o},{merge:true}).catch(function(){});},cloud:function(){return !!CL;},pf:function(){return pf;},opp:function(){return opp||null;},D:function(){return D;},
     editLog:function(r,patch){Object.assign(r,patch);if(CL&&r._id){CL.results.doc(r._id).set(cleanRec(r)).catch(function(){alert('保存できませんでした。通信状態を確認してください。');});}else savePf();renderLog();}};
   if(D&&D.phase==='result'){D.phase='play';saveD();}
   setDuelLbl();
@@ -4556,7 +4556,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;var id=a.getAttribute('href').slice(1);if(!id)return;if(window.ygoRoute&&window.ygoRoute(id)){e.preventDefault();return;}reveal(id);var t=document.getElementById(id);if(t){e.preventDefault();requestAnimationFrame(function(){t.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});});}},true);
   if(location.hash)reveal(location.hash.slice(1));
   var all=document.getElementById('fold-all'),opened=false;
-  all.addEventListener('click',function(){opened=!opened;folds.forEach(function(s){setOpen(s,opened);});all.textContent=opened?'すべて閉じる':'すべて開く';});
+  all.addEventListener('click',function(){opened=!opened;folds.forEach(function(s){setOpen(s,opened);});all.textContent=opened?'📕 すべて閉じる':'📖 すべて開く';});
 })();
 (function(){
   function $(id){return document.getElementById(id);}
@@ -4579,8 +4579,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       var shown=0;
       rows.forEach(function(r){
         var themes=(r.themes||[]);if(f&&key(r.name).indexOf(f)<0&&!themes.some(function(t){return key(t).indexOf(f)>=0;}))return;shown++;
-        var card=el('div','ow-card');var top=el('div','ow-top');top.appendChild(el('b','',''+r.name));top.appendChild(el('span','note',themes.length+'テーマ'+(r.ach?'　'+r.ach:'')));card.appendChild(top);
-        var box=el('div','ow-themes');themes.forEach(function(t){var dup=count[key(t)]>1;var hb=window.YGO_GUIDE&&YGO_GUIDE.has(r.id,t);var c=el('button','ow-t gd-ow'+(dup?' dup':''),(hb?'':'')+t+(dup?' ':''));c.type='button';c.addEventListener('click',function(){if(window.YGO_GUIDE)YGO_GUIDE.view(r.id,t);});if(dup)c.title='他の人も使っています';if(r.kinds&&r.kinds[t]==='ryu'){c.appendChild(document.createTextNode(' '));c.appendChild(el('span','ryu','留学生'));}box.appendChild(c);});card.appendChild(box);card.appendChild(window.YGO_DKINFO(themes,r.kinds,r.ctr,r.ryuWhy));
+        var card=el('div','ow-card');var top=el('div','ow-top');top.appendChild(el('b','','👤 '+r.name));top.appendChild(el('span','note',themes.length+'テーマ'+(r.ach?'　🏆'+r.ach:'')));card.appendChild(top);
+        var box=el('div','ow-themes');themes.forEach(function(t){var dup=count[key(t)]>1;var hb=window.YGO_GUIDE&&YGO_GUIDE.has(r.id,t);var c=el('button','ow-t gd-ow'+(dup?' dup':''),(hb?'📖 ':'')+t+(dup?' ⚠️':''));c.type='button';c.addEventListener('click',function(){if(window.YGO_GUIDE)YGO_GUIDE.view(r.id,t);});if(dup)c.title='他の人も使っています';if(r.kinds&&r.kinds[t]==='ryu'){c.appendChild(document.createTextNode(' '));c.appendChild(el('span','ryu','🌏 留学生'));}box.appendChild(c);});card.appendChild(box);card.appendChild(window.YGO_DKINFO(themes,r.kinds,r.ctr,r.ryuWhy));
         if(false){var acts=el('div','ow-acts');var ed=el('button','del','編集');ed.type='button';ed.addEventListener('click',function(){$('ow-name').value=r.name;$('ow-themes').value=themes.join('、');$('ow-form').scrollIntoView({behavior:'smooth',block:'center'});});
           var dl=el('button','del','削除');dl.type='button';dl.addEventListener('click',function(){if(!dl.classList.contains('confirm')){dl.classList.add('confirm');dl.textContent='本当に削除';setTimeout(function(){dl.classList.remove('confirm');dl.textContent='削除';},4000);return;}col.doc(r.id).delete().catch(function(){});});
           acts.appendChild(ed);acts.appendChild(dl);card.appendChild(acts);}
@@ -4588,13 +4588,13 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       });
       if(!shown)msg('見つかりませんでした。');
     }else{
-      var map={};rows.forEach(function(r){(r.themes||[]).forEach(function(t){var k=key(t);(map[k]=map[k]||{name:t,people:[]}).people.push(r.name+(r.kinds&&r.kinds[t]==='ryu'?'（留学生）':''));});});
+      var map={};rows.forEach(function(r){(r.themes||[]).forEach(function(t){var k=key(t);(map[k]=map[k]||{name:t,people:[]}).people.push(r.name+(r.kinds&&r.kinds[t]==='ryu'?'（🌏留学生）':''));});});
       var ks=Object.keys(map).sort(function(a,b){return map[b].people.length-map[a].people.length||map[a].name.localeCompare(map[b].name,'ja');});
       var shown2=0;
       ks.forEach(function(k){var m=map[k];if(f&&k.indexOf(f)<0&&!m.people.some(function(p){return key(p).indexOf(f)>=0;}))return;shown2++;
-        var row=el('div','ow-row'+(m.people.length>1?' dup':''));row.appendChild(el('b','',''+m.name));
+        var row=el('div','ow-row'+(m.people.length>1?' dup':''));row.appendChild(el('b','','🃏 '+m.name));
         var who=el('span','ow-who',m.people.join('・'));row.appendChild(who);
-        if(m.people.length>1)row.appendChild(el('span','ow-badge',''+m.people.length+'人'));
+        if(m.people.length>1)row.appendChild(el('span','ow-badge','⚠️ '+m.people.length+'人'));
         listEl.appendChild(row);});
       if(!shown2)msg('見つかりませんでした。');
     }
@@ -4602,7 +4602,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   async function start(){
     var u=await YGO.ready;
     if(!YGO.db){msg('読み込めませんでした。ページを開き直してください。');return;}
-    if(!u){msg('ログインすると、メンバーのテーマ一覧が見られます。');return;}
+    if(!u){msg('🔑 ログインすると、メンバーのテーマ一覧が見られます。');return;}
     YGO.db.collection('users').onSnapshot(function(s){
       rows=s.docs.map(function(d){var x=d.data()||{};return {id:d.id,name:String(x.name||'').slice(0,20),themes:Array.isArray(x.themes)?x.themes.map(String):[],kinds:(x.kinds&&typeof x.kinds==='object')?x.kinds:{},ctr:(x.ctr&&typeof x.ctr==='object')?x.ctr:{},ryuWhy:(x.ryuWhy&&typeof x.ryuWhy==='object')?x.ryuWhy:{},themeAt:(x.themeAt&&typeof x.themeAt==='object')?x.themeAt:{},ach:(x.ach&&typeof x.ach==='object')?Object.keys(x.ach).length:0,achAt:(x.ach&&typeof x.ach==='object')?x.ach:{}};})
         .filter(function(r){return r.name;}).sort(function(a,b){return a.name.localeCompare(b.name,'ja');});
@@ -4868,8 +4868,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 (function(){
   var alEditId=null;
   function alEdit(id,d){alEditId=id;document.getElementById('f-name').value=String(d.name||'');document.getElementById(d.status==='ng'?'f-ng':'f-ok').checked=true;document.getElementById((d.kind==='st'||(!d.kind&&kindOf(d)==='st'))?'f-st':'f-mo').checked=true;document.getElementById('f-note').value=String(d.note||'');
-    document.getElementById('f-btn').textContent='この内容で設定し直す';document.getElementById('f-cancel').hidden=false;document.querySelector('#add-form > b').textContent='「'+(d.name||'')+'」を設定し直す';document.getElementById('add-form').scrollIntoView({block:'center',behavior:'smooth'});}
-  function alEditEnd(){alEditId=null;document.getElementById('f-btn').textContent='リストに追加';document.getElementById('f-cancel').hidden=true;document.querySelector('#add-form > b').textContent='カードを追加';}
+    document.getElementById('f-btn').textContent='この内容で設定し直す';document.getElementById('f-cancel').hidden=false;document.querySelector('#add-form > b').textContent='✏️ 「'+(d.name||'')+'」を設定し直す';document.getElementById('add-form').scrollIntoView({block:'center',behavior:'smooth'});}
+  function alEditEnd(){alEditId=null;document.getElementById('f-btn').textContent='リストに追加';document.getElementById('f-cancel').hidden=true;document.querySelector('#add-form > b').textContent='➕ カードを追加';}
   setTimeout(function(){var c=document.getElementById('f-cancel');if(c)c.addEventListener('click',function(){document.getElementById('add-form').reset();alEditEnd();});},0);
   var okEl=document.getElementById('list-ok'), ngEl=document.getElementById('list-ng'), okSt=document.getElementById('list-ok-st'), ngSt=document.getElementById('list-ng-st');
   var form=document.getElementById('add-form'), hint=document.getElementById('al-hint');
@@ -4891,9 +4891,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
         if(!b.classList.contains('confirm')){b.classList.add('confirm');b.textContent='本当に削除';setTimeout(function(){b.classList.remove('confirm');b.textContent='削除';},4000);return;}
         b.disabled=true; col.doc(doc.id).delete().catch(function(){b.disabled=false;setStatus('削除できませんでした。編集権限があるか確認してください。','err');});
       });
-      var k=kindOf(d),sw=document.createElement('button');sw.type='button';sw.className='del kind-sw';sw.textContent=k==='st'?'モンスターへ':'魔法・罠へ';sw.title='種類を変更して、もう一方の欄へ移します';
+      var k=kindOf(d),sw=document.createElement('button');sw.type='button';sw.className='del kind-sw';sw.textContent=k==='st'?'👾 モンスターへ':'🪄 魔法・罠へ';sw.title='種類を変更して、もう一方の欄へ移します';
       sw.addEventListener('click',function(){sw.disabled=true;col.doc(doc.id).set({kind:k==='st'?'mo':'st'},{merge:true}).catch(function(){sw.disabled=false;setStatus('種類を変更できませんでした。編集権限があるか確認してください。','err');});});
-      var ed=document.createElement('button');ed.type='button';ed.className='del';ed.textContent='編集';ed.addEventListener('click',function(){alEdit(doc.id,d);});
+      var ed=document.createElement('button');ed.type='button';ed.className='del';ed.textContent='✏️ 編集';ed.addEventListener('click',function(){alEdit(doc.id,d);});
       var acts=document.createElement('div');acts.className='al-acts';acts.appendChild(ed);acts.appendChild(sw);acts.appendChild(b);li.appendChild(acts);
     }
     return li;
@@ -4960,13 +4960,13 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     Y.signOut();});
   Y.ready.then(function(u){
     var l=$('acct-l');l.textContent='';
-    if(!Y.ok){l.textContent='サーバーに接続できませんでした。ページを開き直してください。';return;}
+    if(!Y.ok){l.textContent='⚠️ サーバーに接続できませんでした。ページを開き直してください。';return;}
     if(u){var av=el('button','me-av'),nm=el('span','me-nm'),nb=el('b'),ns=el('small');nm.appendChild(nb);nm.appendChild(ns);av.type='button';av.title='アイコンを変える';av.setAttribute('aria-label','プロフィールのアイコンを変える');av.addEventListener('click',function(){location.hash='#account';setTimeout(function(){var f=document.getElementById('pf-icon');if(f)f.scrollIntoView({block:'center',behavior:'smooth'});},350);});l.appendChild(av);l.appendChild(nm);l.classList.add('in');
       var paint=function(){var m=(Y.members||{})[u.uid],n=(m&&m.name)||u.displayName||String(u.email||'').split('@')[0]||'ログイン中';
-        nb.textContent=n;window.YGO_AV(m||{name:n},'',av);ns.textContent=(Y.isAdmin?'管理者・':'')+(m&&m.themes&&m.themes.length?''+m.themes.slice(0,2).join('・')+(m.themes.length>2?' ほか':''):'ログイン中');};
+        nb.textContent=n;window.YGO_AV(m||{name:n},'',av);ns.textContent=(Y.isAdmin?'🛡️ 管理者・':'')+(m&&m.themes&&m.themes.length?'🃏 '+m.themes.slice(0,2).join('・')+(m.themes.length>2?' ほか':''):'✅ ログイン中');};
       paint();document.addEventListener('ygo:data',paint);
       $('acct-out').hidden=false;$('rl-where').textContent='デッキの見直しに。あなたのアカウントに保存された記録です';}
-    else{l.textContent='ログインすると、記録がアカウントに保存され、リンク対戦やボードへの登録ができます';$('acct-in').hidden=false;
+    else{l.textContent='👤 ログインすると、記録がアカウントに保存され、リンク対戦やボードへの登録ができます';$('acct-in').hidden=false;
       $('rl-where').textContent='デッキの見直しに。いまはこのスマホに保存された記録です（ログインでアカウントに保存）';}
     if(Y.loginError)$('acct-err').textContent=errText(Y.loginError);
     if(Y.isAdmin)$('admin').hidden=false;
@@ -5213,7 +5213,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       statics.forEach(function(c){if(key(nameOf(c))===k)c.hidden=true;});
       var tkey=tk(d);if(!TIER[tkey])return;any=true;
       var c=el('span','card '+(d.type==='tr'?'tr':d.type==='mo'?'mo':'sp')+' dyn');c.appendChild(document.createTextNode(String(d.name)+' '));
-      if(d.after){c.appendChild(el('span','after','後'));}c.appendChild(el('span','nw',''));
+      if(d.after){c.appendChild(el('span','after','後'));}c.appendChild(el('span','nw','🆕'));
       catBox(tkey,String(d.cat||'その他')).appendChild(c);});
     Object.keys(TIER).forEach(function(l){var n=[].filter.call(TIER[l].querySelectorAll('.card'),function(c){return !c.hidden;}).length;heads[l].el.textContent=heads[l].text.replace(/(\d+)枚）\s*$/,n+'枚）');TIER[l].hidden=n===0;});
     [].forEach.call(document.querySelectorAll('#list .cat,#mlist .cat'),function(c){c.hidden=![].some.call(c.querySelectorAll('.card'),function(x){return !x.hidden;});});
@@ -5232,11 +5232,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   $('ll-name').addEventListener('input',function(){var k=key(this.value),hit=null,hint=$('ll-hint');statics.concat([].slice.call(document.querySelectorAll('#list .card.dyn,#mlist .card.dyn'))).forEach(function(c){if(key(nameOf(c))===k)hit=c;});
     var sv=(window.YGO_DYNSUM||{})[k]||(function(){var S=window.YGO_SUM||{},r='';Object.keys(S).forEach(function(n){if(key(n)===k)r=S[n];});return r;})();$('ll-sum').value=sv;
     if(!k){hint.textContent='';return;}
-    if(hit){var tr=hit.closest('.tier');if(tr)$('ll-level').value=tr.classList.contains('t-out')?'out':tr.classList.contains('t-ban')?'ban':tr.classList.contains('t-semi')?'semi':'lim';$('ll-type').value=hit.classList.contains('tr')?'tr':hit.classList.contains('mo')?'mo':'sp';$('ll-after').checked=!!hit.querySelector('.after');var cb=hit.closest('.cat');if(cb)setCat(cb.querySelector('b').textContent);hint.textContent='リストにあるカードです。規制や効果の要約を直して反映すると変更になります。';return;}
-    var d=DK[k];if(d){$('ll-type').value=d[0];setCat(d[1]);hint.textContent=''+(d[0]==='tr'?'罠':d[0]==='mo'?'モンスター':'魔法')+'・「'+d[1]+'」を自動で選びました。違っていたら直してください。';}
-    else hint.textContent='辞書にないカードです。種類・分類と、効果の要約を入れてください。';});
+    if(hit){var tr=hit.closest('.tier');if(tr)$('ll-level').value=tr.classList.contains('t-out')?'out':tr.classList.contains('t-ban')?'ban':tr.classList.contains('t-semi')?'semi':'lim';$('ll-type').value=hit.classList.contains('tr')?'tr':hit.classList.contains('mo')?'mo':'sp';$('ll-after').checked=!!hit.querySelector('.after');var cb=hit.closest('.cat');if(cb)setCat(cb.querySelector('b').textContent);hint.textContent='📋 リストにあるカードです。規制や効果の要約を直して反映すると変更になります。';return;}
+    var d=DK[k];if(d){$('ll-type').value=d[0];setCat(d[1]);hint.textContent='📖 '+(d[0]==='tr'?'罠':d[0]==='mo'?'モンスター':'魔法')+'・「'+d[1]+'」を自動で選びました。違っていたら直してください。';}
+    else hint.textContent='❔ 辞書にないカードです。種類・分類と、効果の要約を入れてください。';});
   var LBL={free:'無制限',semi:'準制限',lim:'制限',ban:'禁止',out:'完全使用不可'};
-  function undoDoc(x){var d=x.d,from=d.from||'free',to=d.level;return col.doc(x.id).delete().then(function(){return Y.db.collection('changelog').add({text:'取り消し：「'+d.name+'」の変更（'+(LBL[from]||from)+' → '+(LBL[to]||to)+'）を取り消して、元に戻しました',createdAt:Date.now()});}).catch(function(){});}
+  function undoDoc(x){var d=x.d,from=d.from||'free',to=d.level;return col.doc(x.id).delete().then(function(){return Y.db.collection('changelog').add({text:'↩️ 取り消し：「'+d.name+'」の変更（'+(LBL[from]||from)+' → '+(LBL[to]||to)+'）を取り消して、元に戻しました',createdAt:Date.now()});}).catch(function(){});}
   window.YGO_LL={
     last:function(name){var k=key(name),r=null;docs.forEach(function(x){if(key(x.d.name)===k&&(!r||(x.d.addedAt||0)>(r.d.addedAt||0)))r=x;});return r;},
     undo:function(name){var x=window.YGO_LL.last(name);return x?undoDoc(x):Promise.resolve();},
@@ -5251,7 +5251,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     $('ll-btn').disabled=true;st.className='status';st.textContent='反映しています…';
     col.add(doc).then(function(){
       var RK={free:0,semi:1,lim:2,ban:3,out:4},LB={free:'無制限',semi:'準制限',lim:'制限',ban:'禁止',out:'完全使用不可'},to=lv;if(doc.type==='mo'&&to==='ban')to='out';
-      var dir=RK[to]<RK[prevK]?'🔓 規制緩和':RK[to]>RK[prevK]?'規制強化':'規制リストの分類を変更';doc.dir=dir;
+      var dir=RK[to]<RK[prevK]?'🔓 規制緩和':RK[to]>RK[prevK]?'🔒 規制強化':'📝 規制リストの分類を変更';doc.dir=dir;
       var txt=dir+'：「'+n+'」'+(RK[to]===RK[prevK]?'（'+LB[to]+'・'+doc.cat+'）':LB[prevK]+' → '+LB[to]+(lv!=='free'?'（'+doc.cat+'）':''));
       return Y.db.collection('changelog').add({text:txt,createdAt:Date.now()});
     }).then(function(){st.className='status ok';st.textContent=(lv==='free'?'「'+n+'」をリストから外しました（'+doc.dir+'）。':'「'+n+'」を'+LVN[lv]+'にしました（'+doc.dir+'）。')+'更新履歴とホームのニュースにも載せました。';$('ll-name').value='';$('ll-newcat').value='';$('ll-sum').value='';if(cat&&!cats[cat]){cats[cat]=1;fillCats();}},
@@ -5402,31 +5402,31 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   var SK={};Object.keys(SUM).forEach(function(n){SK[key(n)]=SUM[n];});
   var sec=document.getElementById('list');if(!sec)return;
   var pop=document.createElement('div');pop.className='cpop';pop.hidden=true;pop.setAttribute('role','dialog');pop.setAttribute('aria-modal','true');
-  pop.innerHTML='<div class="cpop-box"><div class="cpop-h"><b id="cp-name"></b><button type="button" class="x" id="cp-x" aria-label="閉じる">✕</button></div><div class="cpop-tags" id="cp-tags"></div><p class="cpop-sum" id="cp-sum"></p><div class="cp-adm" id="cp-adm" hidden></div><a class="cpop-db" id="cp-db" target="_blank" rel="noopener">公式カードデータベースで見る</a><p class="note">※効果はわかりやすく短くまとめたものです。正確なテキストやルールは公式カードデータベースで確認してください。</p></div>';
+  pop.innerHTML='<div class="cpop-box"><div class="cpop-h"><b id="cp-name"></b><button type="button" class="x" id="cp-x" aria-label="閉じる">✕</button></div><div class="cpop-tags" id="cp-tags"></div><p class="cpop-sum" id="cp-sum"></p><div class="cp-adm" id="cp-adm" hidden></div><a class="cpop-db" id="cp-db" target="_blank" rel="noopener">🔎 公式カードデータベースで見る</a><p class="note">※効果はわかりやすく短くまとめたものです。正確なテキストやルールは公式カードデータベースで確認してください。</p></div>';
   document.body.appendChild(pop);
   function close(){pop.hidden=true;}
   pop.addEventListener('click',function(e){if(e.target===pop)close();});pop.querySelector('#cp-x').addEventListener('click',close);
   document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
   function nameOf(c){return (c.firstChild&&c.firstChild.nodeType===3?c.firstChild.nodeValue:c.textContent).replace(/後\s*$/,'').trim();}
   function onCard(S){S.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.card');if(!c||!S.contains(c)||c.closest('.legend'))return;
-    var n=nameOf(c),tier=c.closest('.tier'),lv=tier?(tier.classList.contains('t-out')?'完全使用不可':tier.classList.contains('t-ban')?'禁止':tier.classList.contains('t-semi')?'準制限（2枚まで）':'制限（1枚まで）'):'';
+    var n=nameOf(c),tier=c.closest('.tier'),lv=tier?(tier.classList.contains('t-out')?'⛔ 完全使用不可':tier.classList.contains('t-ban')?'❌ 禁止':tier.classList.contains('t-semi')?'✌️ 準制限（2枚まで）':'☝️ 制限（1枚まで）'):'';
     document.getElementById('cp-name').textContent=n;var tg=document.getElementById('cp-tags');tg.innerHTML='';
     [[c.classList.contains('tr')?'罠':c.classList.contains('mo')?'モンスター':'魔法','card '+(c.classList.contains('tr')?'tr':c.classList.contains('mo')?'mo':'sp')],[lv,'tag lim'],[c.querySelector('.after')?'GX以降のカード':'','tag semi']].forEach(function(t){if(!t[0])return;var s=document.createElement('span');s.className=t[1];s.textContent=t[0];tg.appendChild(s);});
     var cat=c.closest('.cat');if(cat){var s=document.createElement('span');s.className='tag ok';s.textContent=cat.querySelector('b').textContent;tg.appendChild(s);}
-    var wi=(window.YGO_WATCH||{})[key(n)];if(wi){var w=document.createElement('span');w.className='tag wl-'+wi.dir;if(wi.dir==='done')w=null;else w.textContent=(wi.dir==='up'?'規制緩和するかも':'規制強化するかも')+(wi.to?'（→ '+wi.to+'）':'')+(wi.why?'：'+wi.why:'');if(w)tg.appendChild(w);}
+    var wi=(window.YGO_WATCH||{})[key(n)];if(wi){var w=document.createElement('span');w.className='tag wl-'+wi.dir;if(wi.dir==='done')w=null;else w.textContent=(wi.dir==='up'?'🔓 規制緩和するかも':'🔒 規制強化するかも')+(wi.to?'（→ '+wi.to+'）':'')+(wi.why?'：'+wi.why:'');if(w)tg.appendChild(w);}
     var dyn=window.YGO_DYNSUM||{};document.getElementById('cp-sum').textContent=dyn[key(n)]||SK[key(n)]||'このカードの要約はまだありません。下のリンクから公式の説明を見てください。';
     document.getElementById('cp-db').href='https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&keyword='+encodeURIComponent(n)+'&stype=1&request_locale=ja';
     var adm=document.getElementById('cp-adm');adm.innerHTML='';adm.hidden=true;
     if(window.YGO_LL&&window.YGO_LL.owner()){adm.hidden=false;var ty=c.classList.contains('mo')?'mo':'st';
-      adm.appendChild(Object.assign(document.createElement('b'),{textContent:'管理者：この規制を設定し直す'}));
+      adm.appendChild(Object.assign(document.createElement('b'),{textContent:'🛠️ 管理者：この規制を設定し直す'}));
       var row=document.createElement('div');row.className='cp-adm-row';var sel=document.createElement('select');
-      (ty==='mo'?[['out','完全使用不可'],['lim','制限'],['semi','準制限'],['free','リストから外す']]:[['out','完全使用不可'],['ban','禁止'],['lim','制限'],['semi','準制限'],['free','リストから外す']]).forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];sel.appendChild(op);});
+      (ty==='mo'?[['out','⛔ 完全使用不可'],['lim','☝️ 制限'],['semi','✌️ 準制限'],['free','🔓 リストから外す']]:[['out','⛔ 完全使用不可'],['ban','❌ 禁止'],['lim','☝️ 制限'],['semi','✌️ 準制限'],['free','🔓 リストから外す']]).forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];sel.appendChild(op);});
       var curK=tier?(tier.classList.contains('t-out')?'out':tier.classList.contains('t-ban')?'ban':tier.classList.contains('t-semi')?'semi':'lim'):'lim';sel.value=curK;
       var go=document.createElement('button');go.type='button';go.className='btn-sub';go.textContent='この規制にする';
       go.addEventListener('click',function(){if(sel.value===curK){go.textContent='いまと同じです';setTimeout(function(){go.textContent='この規制にする';},1500);return;}go.disabled=true;window.YGO_LL.set(n,sel.value);setTimeout(close,300);});
       row.appendChild(sel);row.appendChild(go);adm.appendChild(row);
       var last=window.YGO_LL.last(n);if(last){var LB={free:'無制限',semi:'準制限',lim:'制限',ban:'禁止',out:'完全使用不可'};var u=document.createElement('button');u.type='button';u.className='del';
-        u.textContent='直前の変更を取り消す（'+(LB[last.d.from]||'元の規制')+' → '+(LB[last.d.level]||last.d.level)+' を元に戻す）';
+        u.textContent='↩️ 直前の変更を取り消す（'+(LB[last.d.from]||'元の規制')+' → '+(LB[last.d.level]||last.d.level)+' を元に戻す）';
         u.addEventListener('click',function(){if(!u.classList.contains('confirm')){u.classList.add('confirm');u.textContent='もう一度押すと取り消します';return;}u.disabled=true;window.YGO_LL.undo(n).then(close);});adm.appendChild(u);}
       else adm.appendChild(Object.assign(document.createElement('span'),{className:'note',textContent:'このカードはサイト公開時からの規制です（取り消す変更はありません）。'}));}
     pop.hidden=false;});}
@@ -5521,13 +5521,13 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var olds=[];
     A.forEach(function(a){var v=Math.min(a[4],a[5](s)),done=v>=a[4]||!!got[a[0]];if(OLD[a[0]]){if(done){olds.push(a);if(!got[a[0]])nw[a[0]]=now;}return;}if(done){n++;if(!got[a[0]])nw[a[0]]=now;}
       var c=el('div','ach t'+a[6]+(done?' got':''));c.title=TN[a[6]];c.appendChild(el('span','tier'));c.appendChild(el('span','ic',a[1]));c.appendChild(el('b','',a[2]));c.appendChild(el('small','',a[3]));
-      if(done)c.appendChild(el('small','',''+(got[a[0]]?fmtD(got[a[0]])+' に解除':'解除！')));else{var bar=el('div','bar'),i=el('i');i.style.width=Math.round(v/a[4]*100)+'%';bar.appendChild(i);c.appendChild(bar);c.appendChild(el('small','',v+' / '+a[4]));}
+      if(done)c.appendChild(el('small','','✅ '+(got[a[0]]?fmtD(got[a[0]])+' に解除':'解除！')));else{var bar=el('div','bar'),i=el('i');i.style.width=Math.round(v/a[4]*100)+'%';bar.appendChild(i);c.appendChild(bar);c.appendChild(el('small','',v+' / '+a[4]));}
       grid.appendChild(c);});
-    if(olds.length){var oh=el('div','ach-old-h');oh.appendChild(el('b','','むかしの実績'));oh.appendChild(el('small','','CPUの強さを選べたころの実績です'));grid.appendChild(oh);
-      olds.forEach(function(a){var c=el('div','ach got old t'+a[6]);c.appendChild(el('span','ic',a[1]));c.appendChild(el('b','',a[2]));c.appendChild(el('small','',a[3]));c.appendChild(el('small','',''+(got[a[0]]?fmtD(got[a[0]])+' に解除':'解除！')));grid.appendChild(c);});}
+    if(olds.length){var oh=el('div','ach-old-h');oh.appendChild(el('b','','🕰️ むかしの実績'));oh.appendChild(el('small','','CPUの強さを選べたころの実績です'));grid.appendChild(oh);
+      olds.forEach(function(a){var c=el('div','ach got old t'+a[6]);c.appendChild(el('span','ic',a[1]));c.appendChild(el('b','',a[2]));c.appendChild(el('small','',a[3]));c.appendChild(el('small','','✅ '+(got[a[0]]?fmtD(got[a[0]])+' に解除':'解除！')));grid.appendChild(c);});}
     $('ach-n').textContent=String(n);
     var ks=Object.keys(nw);if(ks.length&&app.cloud()){pf.ach=Object.assign({},got,nw);app.saveAch(nw);
-      if(shown)ks.forEach(function(k,i){var a=A.filter(function(x){return x[0]===k;})[0];setTimeout(function(){toast('実績解除！「'+a[2]+'」');},i*1200);});}
+      if(shown)ks.forEach(function(k,i){var a=A.filter(function(x){return x[0]===k;})[0];setTimeout(function(){toast('🏆 実績解除！「'+a[2]+'」');},i*1200);});}
     shown=true;renderRank();}
   function renderRank(){var box=$('ach-rank');box.innerHTML='';var m=Y.members||{},rows=Object.keys(m).map(function(u){return {n:m[u].name,c:m[u].ach||0};}).sort(function(a,b){return b.c-a.c;});
     if(!rows.length){box.appendChild(el('div','al-empty','ログインすると、みんなの実績が見られます。'));return;}
@@ -5544,15 +5544,15 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
   var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var TABS=[
-    {k:'home',i:'',l:'対戦',subs:[['home-hub','ホーム'],['life','デュエル'],['cpu','CPU対戦']]},
-    {k:'cards',i:'',l:'カード',subs:[['reg-mo','モンスターの規制',{show:['mlist','allow','watch'],kind:'mo'}],['reg-st','魔法・罠の規制',{show:['list','allow','watch'],kind:'st'}],['board','デッキごとの規制'],['deck','デッキ構築'],['owners','テーマ一覧'],['pool','カードプール']]},
-    {k:'rules',i:'',l:'ルール',subs:[['basic','基本ルール'],['flow','対戦の流れ'],['cmp','GXとの違い'],['faq','よくある質問'],['why','大義'],['base','基盤'],['balance','強さの判定'],['tune','調整']]},
-    {k:'more',i:'',l:'自分',subs:[['account','アカウント設定'],['results','戦績・リザルト'],['players','プレイヤー'],['ach','実績'],['app','アプリとして使う'],['log','更新履歴'],['data','データ'],['admin','管理者']]}
+    {k:'home',i:'⚔️',l:'対戦',subs:[['home-hub','🏠 ホーム'],['life','🧮 デュエル'],['cpu','🤖 CPU対戦']]},
+    {k:'cards',i:'🃏',l:'カード',subs:[['reg-mo','👾 モンスターの規制',{show:['mlist','allow','watch'],kind:'mo'}],['reg-st','🪄 魔法・罠の規制',{show:['list','allow','watch'],kind:'st'}],['board','🃏 デッキごとの規制'],['deck','🛠️ デッキ構築'],['owners','👥 テーマ一覧'],['pool','🗃️ カードプール']]},
+    {k:'rules',i:'📜',l:'ルール',subs:[['basic','⚔️ 基本ルール'],['flow','🔁 対戦の流れ'],['cmp','🕰️ GXとの違い'],['faq','❓ よくある質問'],['why','🔥 大義'],['base','📜 基盤'],['balance','⚖️ 強さの判定'],['tune','🔧 調整']]},
+    {k:'more',i:'👤',l:'自分',subs:[['account','⚙️ アカウント設定'],['results','📊 戦績・リザルト'],['players','🧑‍🤝‍🧑 プレイヤー'],['ach','🏆 実績'],['app','📲 アプリとして使う'],['log','🗒️ 更新履歴'],['data','💾 データ'],['admin','🛠️ 管理者']]}
   ];
   var SEC={},LAST={};
   TABS.forEach(function(t){t.subs.forEach(function(s){SEC[s[0]]={tab:t,label:s[1],opt:s[2]||null};});});
   /* 規制の各リストは「モンスター」「魔法・罠」のページの中に表示（直接のリンクもそのページへ） */
-  (function(){var R=TABS[1];[['list','魔法・罠の規制リスト','reg-st'],['mlist','モンスター規制リスト','reg-mo'],['allow','許可リスト',null],['watch','見直し候補',null]].forEach(function(a){SEC[a[0]]={tab:R,label:a[1],alias:a[2],opt:null};});})();
+  (function(){var R=TABS[1];[['list','🪄 魔法・罠の規制リスト','reg-st'],['mlist','👾 モンスター規制リスト','reg-mo'],['allow','🟢 許可リスト',null],['watch','👀 見直し候補',null]].forEach(function(a){SEC[a[0]]={tab:R,label:a[1],alias:a[2],opt:null};});})();
   var header=document.querySelector('.wrap > header'),subnav=$('subnav'),toc=$('toc'),srch=$('srch'),bar=$('tabbar-in');
   if(!header||!toc||!bar)return;
   document.body.classList.add('rt');
@@ -5682,11 +5682,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function chips(ttl,arr){if(!arr.length)return;var g=el('div','sg');g.appendChild(el('h4','',ttl));var w=el('div','sg-chips');
     arr.forEach(function(v){var c=el('button','sg-chip',v);c.type='button';c.addEventListener('click',function(){q.value=v;render();q.focus();});w.appendChild(c);});g.appendChild(w);res.appendChild(g);}
   function render(){res.innerHTML='';items=[];act=-1;var raw=q.value.trim();clr.hidden=!raw;var ws=words();
-    if(!ws.length){num.textContent='カード名・ルールの言葉・機能の名前で探せます';chips('最近の検索',recent());chips('よく探されるもの',POP);moreText=false;return;}
+    if(!ws.length){num.textContent='カード名・ルールの言葉・機能の名前で探せます';chips('🕘 最近の検索',recent());chips('✨ よく探されるもの',POP);moreText=false;return;}
     var G=collect(ws),n=G.page.length+G.card.length+G.text.length;
     num.textContent=n?'「'+raw+'」の検索結果　全'+n+'件':'「'+raw+'」は見つかりませんでした。ひらがな・別の言い方でも試してみてください。';
-    group('ページ・機能・見出し',G.page,8,ws,false);group('カード',G.card,8,ws,false);group('ルール・本文',G.text,moreText?999:12,ws,true);
-    if(!n)chips('よく探されるもの',POP);}
+    group('📍 ページ・機能・見出し',G.page,8,ws,false);group('🃏 カード',G.card,8,ws,false);group('📖 ルール・本文',G.text,moreText?999:12,ws,true);
+    if(!n)chips('✨ よく探されるもの',POP);}
   function openPop(){pop.hidden=false;srch.classList.add('open');render();}
   function closePop(){pop.hidden=true;srch.classList.remove('open');moreText=false;}
   function setAct(i){items.forEach(function(b){b.classList.remove('act');});act=i;if(items[i]){items[i].classList.add('act');items[i].scrollIntoView&&siv.call(items[i],{block:'nearest'});}}
@@ -5698,8 +5698,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   document.addEventListener('pointerdown',function(e){if(!pop.hidden&&!srch.contains(e.target))closePop();});
   /* ホームのアカウント欄：戦績と実績の要約 */
   (function(){var ms=$('me-stats'),rs=$('rl-stats'),an=$('ach-n'),at=$('ach-total');if(!ms)return;
-    function upd(){var parts=[];if(rs){var t=[].map.call(rs.children,function(c){return (c.textContent||'').replace(/\s+/g,'');}).filter(Boolean).slice(0,3);if(t.length)parts.push(''+t.join(' '));}
-      if(an)parts.push('実績 '+an.textContent+'/'+(at?at.textContent:'30'));ms.textContent=parts.join('　');}
+    function upd(){var parts=[];if(rs){var t=[].map.call(rs.children,function(c){return (c.textContent||'').replace(/\s+/g,'');}).filter(Boolean).slice(0,3);if(t.length)parts.push('📊 '+t.join(' '));}
+      if(an)parts.push('🏆 実績 '+an.textContent+'/'+(at?at.textContent:'30'));ms.textContent=parts.join('　');}
     upd();if(window.MutationObserver){var mo=new MutationObserver(upd);if(rs)mo.observe(rs,{childList:true,subtree:true,characterData:true});if(an)mo.observe(an,{childList:true,subtree:true,characterData:true});}})();
   start(true);
 })();
@@ -5713,16 +5713,16 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function nameOf(c){return (c.firstChild&&c.firstChild.nodeType===3?c.firstChild.nodeValue:c.textContent).replace(/後\s*$/,'').trim();}
   var Y=window.YGO,up=$('wl-up'),down=$('wl-down'),done=$('wl-done'),form=$('wl-form');if(!up||!Y)return;
   var docs=[],col=null,owner=false;
-  var LV={free:'無制限',semi:'準制限',lim:'制限',ban:'禁止',out:'完全使用不可'},RANK={free:0,semi:1,lim:2,ban:3,out:4};
-  var DIRL={up:'規制緩和',down:'規制強化'};
+  var LV={free:'🔓 無制限',semi:'✌️ 準制限',lim:'☝️ 制限',ban:'❌ 禁止',out:'⛔ 完全使用不可'},RANK={free:0,semi:1,lim:2,ban:3,out:4};
+  var DIRL={up:'🔓 規制緩和',down:'🔒 規制強化'};
   function cards(){return [].slice.call(document.querySelectorAll('#list .tier .card,#mlist .tier .card')).filter(function(c){return !c.hidden;});}
   /* いまの規制を、リストの実際の表示から読む（数字の大小で緩和・強化を判定するため） */
   function nowOf(name){var k=key(name),hit=null;cards().forEach(function(c){if(key(nameOf(c))===k)hit=c;});
     if(hit){var t=hit.closest('.tier'),lk=t.classList.contains('t-out')?'out':t.classList.contains('t-ban')?'ban':t.classList.contains('t-semi')?'semi':'lim';
       return {k:lk,lv:LV[lk],ty:hit.classList.contains('tr')?'tr':hit.classList.contains('mo')?'mo':'sp'};}
     var al=null;[].forEach.call(document.querySelectorAll('#allow .al-items li'),function(li){var nm=li.querySelector('.nm');if(nm&&key(nm.textContent)===k)al=li;});
-    if(al){var ng=al.closest('ul').id.indexOf('ng')>=0;return {k:ng?'out':'free',lv:ng?'不許可（許可リスト）':'許可（許可リスト）',ty:/st$/.test(al.closest('ul').id)?'sp':'mo'};}
-    return {k:'free',lv:'規制なし',ty:''};}
+    if(al){var ng=al.closest('ul').id.indexOf('ng')>=0;return {k:ng?'out':'free',lv:ng?'⛔ 不許可（許可リスト）':'🟢 許可（許可リスト）',ty:/st$/.test(al.closest('ul').id)?'sp':'mo'};}
+    return {k:'free',lv:'🔓 規制なし',ty:''};}
   function dirOf(d){var now=nowOf(d.name);if(!d.to||!(d.to in RANK))return d.dir==='down'?'down':'up';var a=RANK[now.k],b=RANK[d.to];return b<a?'up':b>a?'down':'done';}
   window.YGO_DIROF=function(fromK,toK){var a=RANK[fromK],b=RANK[toK];return b<a?'up':b>a?'down':'same';};
   var marking=false;
@@ -5731,11 +5731,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(now.ty){var b=el('span','card '+now.ty,now.ty==='tr'?'罠':now.ty==='mo'?'モンスター':'魔法');b.style.fontSize='11px';b.style.padding='0 6px';r.appendChild(b);}
     r.appendChild(el('span','nm',String(d.name||'')));box.appendChild(r);
     var ch=el('div','wl-chg');ch.appendChild(el('span','wl-from','いま '+now.lv));ch.appendChild(el('span','wl-arrow','→'));
-    ch.appendChild(el('span','wl-to '+dir,dir==='done'?''+(LV[d.to]||'')+'（反映済み）':(d.to&&LV[d.to]?LV[d.to]+'（予定）':DIRL[dir]+'するかも（予定は未定）')));box.appendChild(ch);
+    ch.appendChild(el('span','wl-to '+dir,dir==='done'?'✅ '+(LV[d.to]||'')+'（反映済み）':(d.to&&LV[d.to]?LV[d.to]+'（予定）':DIRL[dir]+'するかも（予定は未定）')));box.appendChild(ch);
     if(d.why)box.appendChild(el('span','note',String(d.why)));
-    if(d.addedAt)box.appendChild(el('span','wl-now',''+new Date(d.addedAt).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'})+' 追加'));
+    if(d.addedAt)box.appendChild(el('span','wl-now','📅 '+new Date(d.addedAt).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'})+' 追加'));
     li.appendChild(box);
-    if(owner){var ed=el('button','del','編集');ed.type='button';ed.addEventListener('click',function(){$('wl-name').value=String(d.name||'');$('wl-to').value=d.to||'';$('wl-why').value=String(d.why||'');judge();form.querySelector('b').textContent='「'+(d.name||'')+'」を設定し直す';$('wl-btn').textContent='この内容で設定し直す';form.scrollIntoView({block:'center',behavior:'smooth'});});
+    if(owner){var ed=el('button','del','✏️ 編集');ed.type='button';ed.addEventListener('click',function(){$('wl-name').value=String(d.name||'');$('wl-to').value=d.to||'';$('wl-why').value=String(d.why||'');judge();form.querySelector('b').textContent='✏️ 「'+(d.name||'')+'」を設定し直す';$('wl-btn').textContent='この内容で設定し直す';form.scrollIntoView({block:'center',behavior:'smooth'});});
       var acts=el('div','al-acts');acts.appendChild(ed);li.appendChild(acts);
       var del=el('button','del','外す');del.type='button';del.addEventListener('click',function(){if(!del.classList.contains('confirm')){del.classList.add('confirm');del.textContent='本当に外す';setTimeout(function(){del.classList.remove('confirm');del.textContent='外す';},4000);return;}del.disabled=true;col.doc(x.id).delete().catch(function(){del.disabled=false;});});}
     if(owner){var aa=li.querySelector('.al-acts');if(aa&&del){aa.appendChild(del);}}
@@ -5757,7 +5757,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function judge(){var v=$('wl-name').value.trim(),to=$('wl-to').value,out=$('wl-cur');if(!v){out.textContent='';out.className='note';return null;}
     var now=nowOf(v);if(!to){out.textContent='いまの規制：'+now.lv+'　→ 予定を選んでください';out.className='note';return null;}
     var d=RANK[to]<RANK[now.k]?'up':RANK[to]>RANK[now.k]?'down':'same';
-    out.className='wl-judge '+d;out.textContent=d==='same'?'いまと同じ規制です（'+now.lv+'）。予定を選び直してください':(now.lv+' → '+LV[to]+'　＝　'+DIRL[d]);return d;}
+    out.className='wl-judge '+d;out.textContent=d==='same'?'⚠️ いまと同じ規制です（'+now.lv+'）。予定を選び直してください':(now.lv+' → '+LV[to]+'　＝　'+DIRL[d]);return d;}
   $('wl-name').addEventListener('input',judge);$('wl-to').addEventListener('change',judge);
   form.addEventListener('submit',function(e){e.preventDefault();var st=$('wl-st'),n=$('wl-name').value.trim(),to=$('wl-to').value;
     if(!n){st.className='status err';st.textContent='カード名を入力してください。';return;}
@@ -5766,7 +5766,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var ex=docs.filter(function(x){return key(x.d.name)===key(n);})[0],now=nowOf(n);
     $('wl-btn').disabled=true;st.className='status';st.textContent='追加しています…';
     var data={name:n.slice(0,60),dir:dir,from:now.k,to:to,why:$('wl-why').value.trim().slice(0,120),addedAt:Date.now()};
-    (ex?col.doc(ex.id).set(data):col.add(data)).then(function(){st.className='status ok';st.textContent='「'+n+'」を見直し候補（'+DIRL[dir]+'するかも：'+now.lv+' → '+LV[to]+'）にしました。';$('wl-name').value='';$('wl-why').value='';$('wl-to').value='';judge();form.querySelector('b').textContent='見直し候補に追加（ルール管理者のみ）';$('wl-btn').textContent='候補に追加';},
+    (ex?col.doc(ex.id).set(data):col.add(data)).then(function(){st.className='status ok';st.textContent='「'+n+'」を見直し候補（'+DIRL[dir]+'するかも：'+now.lv+' → '+LV[to]+'）にしました。';$('wl-name').value='';$('wl-why').value='';$('wl-to').value='';judge();form.querySelector('b').textContent='✏️ 見直し候補に追加（ルール管理者のみ）';$('wl-btn').textContent='候補に追加';},
       function(err){st.className='status err';st.textContent='追加できませんでした（'+(err&&err.code||'error')+'）。セキュリティルールの公開が必要かもしれません。';}).then(function(){$('wl-btn').disabled=false;});});
 })();
 </script>
@@ -5819,7 +5819,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 
   /* ---- ホームのニュース（サイト更新・戦績は除く、直近5件） ---- */
   var Y=window.YGO,news=$('news-list');if(!news||!Y)return;
-  var LV={free:'無制限',semi:'準制限',lim:'制限',ban:'禁止',out:'完全使用不可'},RANK={free:0,semi:1,lim:2,ban:3,out:4};
+  var LV={free:'🔓 無制限',semi:'✌️ 準制限',lim:'☝️ 制限',ban:'❌ 禁止',out:'⛔ 完全使用不可'},RANK={free:0,semi:1,lim:2,ban:3,out:4};
   var DATA={ll:[],al:[],faq:[]};
   function staticLv(name){var k=nm(name),r='free';[].forEach.call(document.querySelectorAll('#list .tier .card:not(.dyn),#mlist .tier .card:not(.dyn)'),function(c){if(nm(nameOf(c))!==k)return;var t=c.closest('.tier');r=t.classList.contains('t-out')?'out':t.classList.contains('t-ban')?'ban':t.classList.contains('t-semi')?'semi':'lim';});return r;}
   function ago(ms){var d=Date.now()-ms;if(d<3600e3)return Math.max(1,Math.round(d/60e3))+'分前';if(d<86400e3)return Math.round(d/3600e3)+'時間前';if(d<7*86400e3)return Math.round(d/86400e3)+'日前';try{return new Date(ms).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric'});}catch(e){return '';}}
@@ -5828,12 +5828,12 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var prev={};DATA.ll.slice().sort(function(a,b){return (a.addedAt||0)-(b.addedAt||0);}).forEach(function(d){var k=nm(d.name);var to=d.level==='free'?'free':d.level;var sl=staticLv(d.name);var from=prev[k]||(d.from&&d.from in RANK?d.from:(sl!==to?sl:'free'));
       if(d.type==='mo'&&to==='ban')to='out';prev[k]=to;if(!(to in RANK))return;
       var dir=RANK[to]<RANK[from]?'up':RANK[to]>RANK[from]?'down':'same';
-      var head=dir==='up'?'規制緩和':dir==='down'?'規制強化':'規制リスト';var body='「'+d.name+'」'+(dir==='same'?'の分類を変更（'+LV[to]+'）':LV[from]+' → '+LV[to]);
+      var head=dir==='up'?'🔓 規制緩和':dir==='down'?'🔒 規制強化':'📝 規制リスト';var body='「'+d.name+'」'+(dir==='same'?'の分類を変更（'+LV[to]+'）':LV[from]+' → '+LV[to]);
       out.push({t:d.addedAt||0,h:head,b:body,cls:dir,go:d.type==='mo'?'mlist':'list',card:d.name});});
     (window.YGO_WATCH_DOCS||[]).forEach(function(x){var d=x.d,kw=String(d.name||'').normalize('NFKC').replace(/[\s　]+/g,'').replace(/[－−‐-]/g,'-').toLowerCase(),w=(window.YGO_WATCH||{})[kw]||{};var dir=w.dir||(d.dir==='down'?'down':'up');if(dir==='done')return;
-      out.push({t:d.addedAt||0,h:'見直し候補',b:'「'+d.name+'」を'+(dir==='up'?'規制緩和':'規制強化')+'するかも'+(w.to?'（→ '+w.to+'）':''),cls:'watch',go:'watch',card:d.name});});
-    DATA.al.forEach(function(d){out.push({t:d.addedAt||0,h:'許可リスト',b:'「'+d.name+'」を'+(d.status==='ng'?'不許可':'許可')+'に（'+(d.kind==='st'?'魔法・罠':'モンスター')+'）',cls:d.status==='ng'?'down':'up',go:'allow',card:d.name});});
-    (Y.reports||[]).forEach(function(d){out.push({t:Number(d.createdAt)||0,h:'規制の報告',b:(d.user||'だれか')+' さんの「'+(d.theme||'')+'」',cls:'board',go:'board'});});
+      out.push({t:d.addedAt||0,h:'👀 見直し候補',b:'「'+d.name+'」を'+(dir==='up'?'規制緩和':'規制強化')+'するかも'+(w.to?'（→ '+w.to+'）':''),cls:'watch',go:'watch',card:d.name});});
+    DATA.al.forEach(function(d){out.push({t:d.addedAt||0,h:'🟢 許可リスト',b:'「'+d.name+'」を'+(d.status==='ng'?'不許可':'許可')+'に（'+(d.kind==='st'?'魔法・罠':'モンスター')+'）',cls:d.status==='ng'?'down':'up',go:'allow',card:d.name});});
+    (Y.reports||[]).forEach(function(d){out.push({t:Number(d.createdAt)||0,h:'📋 規制の報告',b:(d.user||'だれか')+' さんの「'+(d.theme||'')+'」',cls:'board',go:'board'});});
     var M=Y.members||{};Object.keys(M).forEach(function(u){var m=M[u],ta=m.themeAt||{};Object.keys(ta).forEach(function(t){if(!ta[t]||m.themes.indexOf(t)<0)return;out.push({t:Number(ta[t]),h:'👤 テーマ追加',b:m.name+' さんが「'+t+'」'+((m.kinds||{})[t]==='ryu'?'（🌏 留学生）':'')+'を追加',cls:'theme',go:'owners'});});});
     DATA.faq.forEach(function(d){if(d.createdAt&&!/^q\d+$/.test(d._id||''))out.push({t:Number(d.createdAt),h:'❓ よくある質問',b:String(d.q||'').slice(0,40),cls:'faq',go:'faq'});});
     return out.filter(function(x){return x.t>0;}).sort(function(a,b){return b.t-a.t;}).slice(0,max||5);}
@@ -5886,8 +5886,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var ids=Object.keys(M).sort(function(a,b){return (a===me()?-1:b===me()?1:0)||String(M[a].name).localeCompare(String(M[b].name),'ja');});
     if(!ids.length){list.appendChild(el('div','al-empty','まだプレイヤーがいません。'));return;}
     ids.forEach(function(u){var m=M[u],b=el('button','pl-card'+(u===sel?' on':''));b.type='button';var n=el('b','',m.name);if(u===me())n.appendChild(el('span','pl-me','あなた'));var nr=el('span','pl-nr');nr.appendChild(window.YGO_AV(m,'sm'));nr.appendChild(n);b.appendChild(nr);
-      b.appendChild(el('small','',''+(m.themes.length?m.themes.slice(0,3).join('、')+(m.themes.length>3?' ほか':''):'テーマ未登録')));
-      b.appendChild(el('small','','実績 '+(m.ach||0)+'/'+((window.YGO_ACH||[]).length||30)));
+      b.appendChild(el('small','','🃏 '+(m.themes.length?m.themes.slice(0,3).join('、')+(m.themes.length>3?' ほか':''):'テーマ未登録')));
+      b.appendChild(el('small','','🏆 実績 '+(m.ach||0)+'/'+((window.YGO_ACH||[]).length||30)));
       b.addEventListener('click',function(){sel=u;renderList();renderDetail();det.scrollIntoView({block:'start',behavior:'smooth'});});list.appendChild(b);});}
   function vsData(u){var app=Y.app,log=(app&&app.pf().log)||[],mine=log.filter(function(r){return r.oppUid===u;});
     if(mine.length)return {src:'あなたの記録',games:mine.map(function(r){return {at:r.at||0,res:r.result,my:r.myTheme||'',op:r.oppTheme||''};})};
@@ -5896,18 +5896,18 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function renderDetail(){var M=Y.members||{},m=sel&&M[sel];det.innerHTML='';if(!m){det.hidden=true;return;}det.hidden=false;
     var h=el('div','pl-h'),t=el('b','pl-hn');t.appendChild(window.YGO_AV(m,'md'));t.appendChild(document.createTextNode(m.name));if(sel===me())t.appendChild(el('span','pl-me','あなた'));h.appendChild(t);
     var x=el('button','del','✕ 閉じる');x.type='button';x.addEventListener('click',function(){sel=null;renderList();renderDetail();});h.appendChild(x);det.appendChild(h);
-    var s1=el('div','pl-sec');s1.appendChild(el('h3','','使うデッキ'));var c1=el('div','pl-chips');
-    if(m.themes.length)m.themes.forEach(function(th){(function(){var hb=window.YGO_GUIDE&&YGO_GUIDE.has(sel,th),cb2=el('button','pl-chip gd-chip'+(hb?' has':''),(hb?'':'')+th+((m.kinds||{})[th]==='ryu'?'（留学生）':'（在校生）'));cb2.type='button';cb2.title='回し方を見る';var su=sel;cb2.addEventListener('click',function(){if(window.YGO_GUIDE)YGO_GUIDE.view(su,th);});c1.appendChild(cb2);})();});else c1.appendChild(el('span','note','まだ登録がありません'));
-    s1.appendChild(c1);s1.appendChild(window.YGO_DKINFO(m.themes,m.kinds,m.ctr,m.ryuWhy));s1.appendChild(el('span','note','テーマを押すと、デッキの回し方が読めます。'));det.appendChild(s1);
-    var A=window.YGO_ACH||[],got=m.achAt||{},s2=el('div','pl-sec');s2.appendChild(el('h3','','実績 '+Object.keys(got).length+'/'+(A.length||30)));var c2=el('div','pl-chips');
+    var s1=el('div','pl-sec');s1.appendChild(el('h3','','🃏 使うデッキ'));var c1=el('div','pl-chips');
+    if(m.themes.length)m.themes.forEach(function(th){(function(){var hb=window.YGO_GUIDE&&YGO_GUIDE.has(sel,th),cb2=el('button','pl-chip gd-chip'+(hb?' has':''),(hb?'📖 ':'')+th+((m.kinds||{})[th]==='ryu'?'（🌏 留学生）':'（🏫 在校生）'));cb2.type='button';cb2.title='回し方を見る';var su=sel;cb2.addEventListener('click',function(){if(window.YGO_GUIDE)YGO_GUIDE.view(su,th);});c1.appendChild(cb2);})();});else c1.appendChild(el('span','note','まだ登録がありません'));
+    s1.appendChild(c1);s1.appendChild(window.YGO_DKINFO(m.themes,m.kinds,m.ctr,m.ryuWhy));s1.appendChild(el('span','note','📖 テーマを押すと、デッキの回し方が読めます。'));det.appendChild(s1);
+    var A=window.YGO_ACH||[],got=m.achAt||{},s2=el('div','pl-sec');s2.appendChild(el('h3','','🏆 実績 '+Object.keys(got).length+'/'+(A.length||30)));var c2=el('div','pl-chips');
     A.forEach(function(a){if(got[a[0]])c2.appendChild(el('span','pl-chip',a[1]+' '+a[2]));});if(!c2.children.length)c2.appendChild(el('span','note','まだ解除した実績はありません'));s2.appendChild(c2);det.appendChild(s2);
     if(sel!==me()){var v=vsData(sel),g=v.games,w=0,l=0,d=0;g.forEach(function(x){if(x.res==='win')w++;else if(x.res==='lose')l++;else d++;});
-      var s3=el('div','pl-sec');s3.appendChild(el('h3','','あなたとの戦績'+(g.length?'（'+v.src+'）':'')));
+      var s3=el('div','pl-sec');s3.appendChild(el('h3','','🤝 あなたとの戦績'+(g.length?'（'+v.src+'）':'')));
       if(!g.length)s3.appendChild(el('span','note','まだ対戦の記録がありません。'));
       else{var vs=el('div','pl-vs');[['戦',g.length],['勝',w],['敗',l],['分',d],['勝率',(w+l)?Math.round(w/(w+l)*100)+'%':'―']].forEach(function(a){var c=el('div');c.appendChild(el('b','',String(a[1])));c.appendChild(el('small','',a[0]));vs.appendChild(c);});s3.appendChild(vs);
         var ul=el('ul','pl-games');g.slice().sort(function(a,b){return b.at-a.at;}).slice(0,5).forEach(function(x){var li=el('li');li.appendChild(el('span','r '+x.res,x.res==='win'?'勝ち':x.res==='lose'?'負け':'引分'));li.appendChild(el('span','',(x.my||'？')+' vs '+(x.op||'？')));li.appendChild(el('span','d',fmt(x.at)));ul.appendChild(li);});s3.appendChild(ul);}
       det.appendChild(s3);}
-    var go=el('button','btn-sub','この人の規制報告を見る');go.type='button';go.addEventListener('click',function(){if(window.ygoRoute)window.ygoRoute('board');var q=$('rb-q');if(q){q.value=m.name;q.dispatchEvent(new Event('input',{bubbles:true}));}});det.appendChild(go);}
+    var go=el('button','btn-sub','📋 この人の規制報告を見る');go.type='button';go.addEventListener('click',function(){if(window.ygoRoute)window.ygoRoute('board');var q=$('rb-q');if(q){q.value=m.name;q.dispatchEvent(new Event('input',{bubbles:true}));}});det.appendChild(go);}
   document.addEventListener('ygo:data',function(){renderList();if(sel)renderDetail();});
   Y.ready.then(function(){renderList();});renderList();
 })();
@@ -5945,10 +5945,10 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     {g:'free',n:'Aカウンター',k:'free',v:0,d:'エーリアン'},
     {g:'free',n:'ヴェノムカウンター',k:'free',v:0,d:'ヴェノム'}
   ];
-  var GN={mag:'魔力カウンター',turn:'ターンを数えるカード',free:'そのほかのカウンター'};
+  var GN={mag:'🔮 魔力カウンター',turn:'⏳ ターンを数えるカード',free:'🔢 そのほかのカウンター'};
   var WHEN={oppEnd:'相手のエンドで −1',myStart:'自分のスタンバイで −1',myEnd:'自分のエンドで −1',anyEnd:'毎ターンの終わりに −1'};
-  var IC={mag:'',turn:'',free:''};
-  function icn(c){return c&&c.up?'':(IC[c&&c.k]||'');}
+  var IC={mag:'🔮',turn:'⏳',free:'🔢'};
+  function icn(c){return c&&c.up?'🕰️':(IC[c&&c.k]||'🔢');}
   function list(){var d=D();if(!d)return [];if(!d.ctr)d.ctr=[];return d.ctr;}
   function save(){var a=A();if(a&&a.saveD)a.saveD();if(a&&a.push)a.push();render();}
   function ownerOf(T,first){return ((T%2===1)===!!first)?'me':'op';}
@@ -5980,7 +5980,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function subTxt(c,isOpp){var w=isOpp?c.w:c.when,od=isOpp?c.od:c.oppDraw,au=isOpp?c.au:c.auto;
     if(c.k==='turn')return c.v<=0?'✅ 0になりました':(WHEN[w]||'ターンで −1');
     if(c.k==='mag')return (od?'相手のドローで ＋1':au?'魔法発動で ＋1':'手動で数える')+(c.max?'・上限'+c.max:'');
-    if(c.up)return '相手のスタンバイで ＋1'+(c.v>=(c.at||4)?'・4つ以上':'');
+    if(c.up)return '相手のスタンバイで ＋1'+(c.v>=(c.at||4)?'・✅ 4つ以上':'');
     return '手動で数える';}
   function render(){var mine=list(),op=oppCtr(),tc=themeCtr(),nb=$('fb-n');if(!nb)return;
     var n=mine.length+op.length;nb.textContent=String(n);nb.hidden=!n;
@@ -5991,9 +5991,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var add=el('button','bd-t bd-addt');add.type='button';add.appendChild(el('b','','＋'));add.appendChild(el('span','',mine.length?'カードを追加':'カードを置く'));add.addEventListener('click',function(){openAdd();});g.appendChild(add);
     var gh=tc.filter(function(k){if(k==='mag')return !mine.some(function(c){return c.k==='mag';});return !mine.some(function(c){return c.n===k;});});
     var hb=$('bd-hint');hb.innerHTML='';hb.hidden=!gh.length;
-    if(gh.length){hb.appendChild(el('span','bd-h','このデッキで使うカード（発動・召喚したらタップ）'));var row=el('div','bd-quick');gh.forEach(function(k){var p=preOf(k),b=el('button','bd-q');b.type='button';b.textContent='＋ '+(k==='mag'?'魔力カウンター':((p?(p.up?'':IC[p.k]):'')+' '+k));b.addEventListener('click',function(){addFrom(k);});row.appendChild(b);});hb.appendChild(row);}
+    if(gh.length){hb.appendChild(el('span','bd-h','このデッキで使うカード（発動・召喚したらタップ）'));var row=el('div','bd-quick');gh.forEach(function(k){var p=preOf(k),b=el('button','bd-q');b.type='button';b.textContent='＋ '+(k==='mag'?'🔮 魔力カウンター':((p?(p.up?'🕰️':IC[p.k]):'🔢')+' '+k));b.addEventListener('click',function(){addFrom(k);});row.appendChild(b);});hb.appendChild(row);}
     var ob=$('bd-opp');ob.innerHTML='';ob.hidden=!op.length;
-    if(op.length){ob.appendChild(el('span','bd-h','相手のカード（相手のスマホで操作します）'));var og=el('div','bd-grid');op.forEach(function(c){og.appendChild(tile(c,true));});ob.appendChild(og);}}
+    if(op.length){ob.appendChild(el('span','bd-h','🔗 相手のカード（相手のスマホで操作します）'));var og=el('div','bd-grid');op.forEach(function(c){og.appendChild(tile(c,true));});ob.appendChild(og);}}
   function tile(c,isOpp){var done=c.k==='turn'&&c.v<=0,t=el('div','bd-t '+c.k+(isOpp?' opp':'')+(done?' done':''));
     t.appendChild(el('b','nm',icn(c)+' '+(c.own==='op'?'相手の ':'')+c.n));
     t.appendChild(el('small','sub',subTxt(c,isOpp)));
@@ -6001,9 +6001,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(isOpp){row.appendChild(v);t.appendChild(row);return t;}
     var mi=el('button','pm','−'),pl=el('button','pm','＋');mi.type=pl.type='button';mi.setAttribute('aria-label',c.n+'を1減らす');pl.setAttribute('aria-label',c.n+'を1増やす');
     mi.addEventListener('click',function(){if(c.v<=0)return;c.v--;save();if(c.k==='turn'&&c.v<=0)alertBox([c.msg||(c.n+'のカウントが0になりました（効果を処理してください）')],'⏰ '+c.n);});
-    pl.addEventListener('click',function(){if(c.max&&c.v>=c.max){toast('上限（'+c.max+'）です');return;}c.v++;save();if(c.up&&c.full&&c.v===(c.at||4))alertBox([c.full],''+c.n);});
+    pl.addEventListener('click',function(){if(c.max&&c.v>=c.max){toast('上限（'+c.max+'）です');return;}c.v++;save();if(c.up&&c.full&&c.v===(c.at||4))alertBox([c.full],'🕰️ '+c.n);});
     row.appendChild(mi);row.appendChild(v);row.appendChild(pl);t.appendChild(row);
-    var gone=el('button','gone',done?'片付ける':'破壊');gone.setAttribute('aria-label',done?c.n+'を片付ける':c.n+'が破壊された・場を離れた');gone.type='button';
+    var gone=el('button','gone',done?'✅ 片付ける':'💥 破壊');gone.setAttribute('aria-label',done?c.n+'を片付ける':c.n+'が破壊された・場を離れた');gone.type='button';
     gone.addEventListener('click',function(){var L=list(),j=L.indexOf(c);if(j<0)return;L.splice(j,1);undoBuf={c:c,j:j};save();toastUndo('「'+c.n+'」を片付けました');});
     t.appendChild(gone);return t;}
   var undoBuf=null;
@@ -6050,28 +6050,28 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     var fulls=full.filter(function(c,i){return full.indexOf(c)===i&&c.v>=c.max&&!acts[c.id];});
     if(list2.length||fulls.length){confirmBox(list2,fulls);return;}
     d.cf=null;d.cfT=d.T;save();
-    if(remind){var m=d.ctr.filter(function(c){return c.k==='mag';}).map(function(c){return c.n+' '+c.v+(c.max?'/'+c.max:'');});toast('魔力カウンターの確認：'+m.join('、'));}});
+    if(remind){var m=d.ctr.filter(function(c){return c.k==='mag';}).map(function(c){return c.n+' '+c.v+(c.max?'/'+c.max:'');});toast('🔮 魔力カウンターの確認：'+m.join('、'));}});
   function ping(){try{if(navigator.vibrate)navigator.vibrate([200,90,200]);}catch(e){}document.dispatchEvent(new Event('ygo:ping'));}
   /* 全画面の確認：1枚ずつ「数える」か「破壊された」を1タップで */
   function confirmBox(items,fulls){var box=$('ctr-cf'),body=$('ctr-cf-list'),d=D();body.innerHTML='';var left=0;
-    d.cf={T:d.T,l:items.map(function(a){return icn(a.c)+' '+a.c.n+'：'+(a.c.k==='turn'?'残り':'')+a.c.v+' → '+Math.max(0,a.c.v+a.d);}).concat(fulls.map(function(c){return ''+c.n+'：魔力カウンター'+c.v+'つ（LV8を出すか確認）';}))};save();
+    d.cf={T:d.T,l:items.map(function(a){return icn(a.c)+' '+a.c.n+'：'+(a.c.k==='turn'?'残り':'')+a.c.v+' → '+Math.max(0,a.c.v+a.d);}).concat(fulls.map(function(c){return '🔮 '+c.n+'：魔力カウンター'+c.v+'つ（LV8を出すか確認）';}))};save();
     function done(row){row.classList.add('ok');left--;if(left<=0){var dd=D();if(dd){dd.cf=null;dd.cfT=dd.T;save();}setTimeout(function(){box.hidden=true;},400);}}
     function finalRow(row,c,txt,okLabel){row.innerHTML='';row.classList.add('zero');row.appendChild(el('b','cf-n',txt));var bt=el('div','cf-bt');
-      var ok=el('button','cf-yes',okLabel||'✅ 処理した（片付ける）');ok.type='button';ok.addEventListener('click',function(){var L=list(),j=L.indexOf(c);if(j>=0)L.splice(j,1);save();row.innerHTML='';row.appendChild(el('b','','「'+c.n+'」を片付けました'));done(row);});
-      var keep=el('button','cf-no','まだ残す');keep.type='button';keep.addEventListener('click',function(){row.innerHTML='';row.appendChild(el('b','','「'+c.n+'」をそのまま残しました'));done(row);});
+      var ok=el('button','cf-yes',okLabel||'✅ 処理した（片付ける）');ok.type='button';ok.addEventListener('click',function(){var L=list(),j=L.indexOf(c);if(j>=0)L.splice(j,1);save();row.innerHTML='';row.appendChild(el('b','','✅ 「'+c.n+'」を片付けました'));done(row);});
+      var keep=el('button','cf-no','↩️ まだ残す');keep.type='button';keep.addEventListener('click',function(){row.innerHTML='';row.appendChild(el('b','','「'+c.n+'」をそのまま残しました'));done(row);});
       bt.appendChild(ok);bt.appendChild(keep);row.appendChild(bt);}
     items.forEach(function(a){var c=a.c,row=el('div','cf-row '+c.k);left++;var to=Math.max(0,c.v+a.d);
       row.appendChild(el('span','cf-why',a.why+(Math.abs(a.d)>1?'（'+Math.abs(a.d)+'回分）':'')));
       row.appendChild(el('b','cf-n',icn(c)+' '+c.n));
       row.appendChild(el('span','cf-chg',(c.k==='turn'?'残り ':'')+c.v+' → '+to));
-      var bt=el('div','cf-bt'),yes=el('button','cf-yes',''+(a.d<0?'−':'＋')+Math.abs(a.d)+' する'),no=el('button','cf-no','💥 もう場にない');yes.type=no.type='button';
+      var bt=el('div','cf-bt'),yes=el('button','cf-yes','✅ '+(a.d<0?'−':'＋')+Math.abs(a.d)+' する'),no=el('button','cf-no','💥 もう場にない');yes.type=no.type='button';
       yes.addEventListener('click',function(){c.v=to;save();if(c.k==='turn'&&c.v<=0)finalRow(row,c,'⏰ '+(c.msg||(c.n+' のカウントが0になりました（効果を処理してください）')));
-        else if(c.k==='mag'&&c.full&&c.max&&c.v>=c.max&&ownerOf(D().T,D().first)===(c.own==='op'?'op':'me'))finalRow(row,c,''+c.full,'LV8を出した（片付ける）');
-        else if(c.up&&c.full&&c.v===(c.at||4)){row.innerHTML='';row.appendChild(el('b','','「'+c.n+'」 '+c.v));done(row);setTimeout(function(){alertBox([c.full],''+c.n);},450);}
-        else{row.innerHTML='';row.appendChild(el('b','','「'+c.n+'」 '+(c.k==='turn'?'残り':'')+c.v+(c.max?'/'+c.max:'')));done(row);}});
-      no.addEventListener('click',function(){var L=list(),j=L.indexOf(c);if(j>=0)L.splice(j,1);save();row.innerHTML='';row.appendChild(el('b','','「'+c.n+'」を片付けました'));done(row);});
+        else if(c.k==='mag'&&c.full&&c.max&&c.v>=c.max&&ownerOf(D().T,D().first)===(c.own==='op'?'op':'me'))finalRow(row,c,'🔮 '+c.full,'✅ LV8を出した（片付ける）');
+        else if(c.up&&c.full&&c.v===(c.at||4)){row.innerHTML='';row.appendChild(el('b','','✅ 「'+c.n+'」 '+c.v));done(row);setTimeout(function(){alertBox([c.full],'🕰️ '+c.n);},450);}
+        else{row.innerHTML='';row.appendChild(el('b','','✅ 「'+c.n+'」 '+(c.k==='turn'?'残り':'')+c.v+(c.max?'/'+c.max:'')));done(row);}});
+      no.addEventListener('click',function(){var L=list(),j=L.indexOf(c);if(j>=0)L.splice(j,1);save();row.innerHTML='';row.appendChild(el('b','','💥 「'+c.n+'」を片付けました'));done(row);});
       bt.appendChild(yes);bt.appendChild(no);row.appendChild(bt);body.appendChild(row);});
-    fulls.forEach(function(c){var row=el('div','cf-row mag');left++;body.appendChild(row);finalRow(row,c,''+c.full,'LV8を出した（片付ける）');row.querySelector('.cf-no').textContent='あとで';});
+    fulls.forEach(function(c){var row=el('div','cf-row mag');left++;body.appendChild(row);finalRow(row,c,'🔮 '+c.full,'✅ LV8を出した（片付ける）');row.querySelector('.cf-no').textContent='あとで';});
     box.hidden=false;ping();}
   /* ---- 相手のカードが数えられるタイミング：相手が答えるまで自分の画面も待つ ---- */
   var wait={T:null,oT:null,esc:null};
@@ -6083,7 +6083,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(!d||d.phase!=='play'){if(!$('ctr-wait').hidden)hideWait();render();return;}
     if(o&&(!d.gid||o.gid===d.gid)){
       if(o.cf&&o.cf.l&&o.cf.l.length)showWait(o.cf.l.map(function(x){return '相手の '+x;}),o.cf.T);
-      else if(wait.T!=null&&(o.cfT||0)>=wait.T)hideWait('相手がカウントを確認しました');}
+      else if(wait.T!=null&&(o.cfT||0)>=wait.T)hideWait('✅ 相手がカウントを確認しました');}
     render();});
   document.addEventListener('ygo:turn',function(){var d=D(),o=A()&&A().opp();if(!d||!o||(d.gid&&o.gid!==d.gid))return;if(wait.oT==null||d.T<wait.oT){wait.oT=d.T;return;}
     var lines=[];while(wait.oT<d.T){var endT=wait.oT,startT=wait.oT+1;
@@ -6107,7 +6107,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 /* ===== アプリとして使う（ホーム画面に追加） ===== */
 (function(){var st=document.getElementById('app-st'),bt=document.getElementById('app-install');if(!st)return;
   function standalone(){return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;}
-  function upd(){if(standalone()){st.textContent='いまアプリとして開いています';st.className='app-st ok';bt.hidden=true;return;}
+  function upd(){if(standalone()){st.textContent='✅ いまアプリとして開いています';st.className='app-st ok';bt.hidden=true;return;}
     var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     st.textContent=window.YGO_INSTALL?'下のボタンから、ホーム画面に追加できます。':ios?'iPhoneは下の手順で追加できます（Safariで開いてください）。':'お使いのブラウザのメニューから、ホーム画面に追加できます。';st.className='app-st';bt.hidden=!window.YGO_INSTALL;}
   bt.addEventListener('click',function(){var e=window.YGO_INSTALL;if(!e)return;e.prompt();(e.userChoice||Promise.resolve()).then(function(){window.YGO_INSTALL=null;upd();});});
@@ -6125,9 +6125,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function fillMember(sel,keep){var v=keep!=null?keep:sel.value,me=Y.user&&Y.user.uid,withMe=sel.getAttribute('data-me')==='1';sel.innerHTML='';
     opt(sel,'',sel.getAttribute('data-blank')||'（選んでください）');
     var L=members().filter(function(m){return withMe||m.uid!==me;});
-    if(withMe){var mine=L.filter(function(m){return m.uid===me;})[0];if(mine){opt(sel,mine.name,''+mine.name+'（自分）');L=L.filter(function(m){return m!==mine;});}}
+    if(withMe){var mine=L.filter(function(m){return m.uid===me;})[0];if(mine){opt(sel,mine.name,'👤 '+mine.name+'（自分）');L=L.filter(function(m){return m!==mine;});}}
     L.forEach(function(m){opt(sel,m.name,m.name);});
-    if(withMe&&!L.length&&!members().length&&myName())opt(sel,myName(),''+myName()+'（自分）');
+    if(withMe&&!L.length&&!members().length&&myName())opt(sel,myName(),'👤 '+myName()+'（自分）');
     put(sel,v);}
   function fillTheme(sel,keep){var v=keep!=null?keep:sel.value,of=document.getElementById(sel.getAttribute('data-of')),name=of?of.value:'';sel.innerHTML='';
     var m=null;members().forEach(function(x){if(key(x.name)===key(name))m=x;});
@@ -6147,13 +6147,13 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 })();
 </script>
 <script>
-/* ===== カード規制の登録（ホームの「カード規制」から、全部の規制にかんたんに登録） ===== */
+/* ===== カード規制の登録（ホームの「📋 カード規制」から、全部の規制にかんたんに登録） ===== */
 (function(){
   var Y=window.YGO;function $(i){return document.getElementById(i);}
   function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
   var M=$('cr');if(!M||!Y)return;
   var pg='menu',mode=null,lastSec=null;
-  var T={menu:'カード規制',st:'汎用 魔法・罠',mo:'汎用 モンスター',al:'許可リスト',wl:'見直し候補',rb:'デッキごとの規制',done:'登録しました'};
+  var T={menu:'📋 カード規制',st:'🪄 汎用 魔法・罠',mo:'👾 汎用 モンスター',al:'✅ 許可リスト',wl:'👀 見直し候補',rb:'🃏 デッキごとの規制',done:'✅ 登録しました'};
   var SEC={st:'list',mo:'mlist',al:'allow',wl:'watch',rb:'board'};
   function open(){M.hidden=false;document.documentElement.style.overflow='hidden';show('menu');}
   function close(){M.hidden=true;document.documentElement.style.overflow='';}
@@ -6163,8 +6163,8 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(p==='menu')renderMenu();M.querySelector('.cr-in').scrollTop=0;}
   function admin(){return !!Y.isAdmin;}
   function renderMenu(){var a=admin(),u=!!Y.user;
-    [].forEach.call(M.querySelectorAll('.cr-m'),function(b){var g=b.getAttribute('data-go'),ok=g==='rb'?u:a;b.disabled=!ok;b.querySelector('i').textContent=ok?'›':(g==='rb'?'ログインが必要':'ルール管理者だけ');});
-    $('cr-who').textContent=!u?'登録するには、ページ上部の「Googleでログイン」でログインしてください。':a?'あなたはルール管理者なので、すべての規制に登録できます。':'汎用カードの規制はルール管理者が登録します。デッキごとの規制は、だれでも登録できます。';}
+    [].forEach.call(M.querySelectorAll('.cr-m'),function(b){var g=b.getAttribute('data-go'),ok=g==='rb'?u:a;b.disabled=!ok;b.querySelector('i').textContent=ok?'›':(g==='rb'?'🔑 ログインが必要':'🔒 ルール管理者だけ');});
+    $('cr-who').textContent=!u?'🔑 登録するには、ページ上部の「Googleでログイン」でログインしてください。':a?'あなたはルール管理者なので、すべての規制に登録できます。':'汎用カードの規制はルール管理者が登録します。デッキごとの規制は、だれでも登録できます。';}
   function seg(id,v){[].forEach.call($(id).querySelectorAll('button'),function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===v));});}
   function segV(id){var b=$(id).querySelector('button[aria-pressed="true"]');return b?b.getAttribute('data-v'):'';}
   M.addEventListener('click',function(e){var b=e.target.closest('.cr-seg button');if(b){seg(b.parentNode.id,b.getAttribute('data-v'));}});
@@ -6175,7 +6175,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function send(formId,stId){var s=$(stId);s.className='status';s.textContent='';var f=$(formId);if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event('submit',{cancelable:true}));return waitSt(stId);}
 
   /* --- 汎用 魔法・罠／モンスター --- */
-  var LV={st:[['semi','準制限'],['lim','制限'],['ban','禁止'],['free','外す']],mo:[['semi','準制限'],['lim','制限'],['out','使用不可'],['free','外す']]};
+  var LV={st:[['semi','✌️ 準制限'],['lim','☝️ 制限'],['ban','❌ 禁止'],['free','🔓 外す']],mo:[['semi','✌️ 準制限'],['lim','☝️ 制限'],['out','⛔ 使用不可'],['free','🔓 外す']]};
   function initLL(m){var b=$('cr-ll-lv');b.innerHTML='';b.className='cr-seg four';LV[m].forEach(function(x){var e=el('button','',x[1]);e.type='button';e.setAttribute('data-v',x[0]);b.appendChild(e);});seg('cr-ll-lv',m==='mo'?'lim':'lim');
     $('cr-ll-ty-w').hidden=m==='mo';seg('cr-ll-ty','sp');$('cr-ll-name').value='';$('cr-ll-sum').value='';$('cr-ll-after').checked=false;$('cr-ll-hint').textContent='';copyCats('');}
   function copyCats(v){var s=$('cr-ll-cat'),src=$('ll-cat');s.innerHTML=src?src.innerHTML:'';if(![].some.call(s.options,function(o){return o.value==='__new';}))s.appendChild(new Option('＋ 新しい分類…','__new'));s.value=v||s.value;$('cr-ll-newcat-w').hidden=s.value!=='__new';}
@@ -6183,7 +6183,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   $('cr-ll-name').addEventListener('input',function(){var n=this.value.trim();$('ll-name').value=n;fire($('ll-name'));
     copyCats($('ll-cat').value);$('cr-ll-sum').value=$('ll-sum').value;$('cr-ll-after').checked=$('ll-after').checked;
     var ty=$('ll-type').value,t2=cardTy(n);if(mode==='st'&&(ty==='sp'||ty==='tr'))seg('cr-ll-ty',ty);
-    var h=$('ll-hint').textContent||'';if(t2==='mo'&&mode==='st')h='これはモンスターです。「汎用 モンスター」から登録してください。';if(t2&&t2!=='mo'&&mode==='mo')h='これは魔法・罠です。「汎用 魔法・罠」から登録してください。';
+    var h=$('ll-hint').textContent||'';if(t2==='mo'&&mode==='st')h='⚠️ これはモンスターです。「汎用 モンスター」から登録してください。';if(t2&&t2!=='mo'&&mode==='mo')h='⚠️ これは魔法・罠です。「汎用 魔法・罠」から登録してください。';
     if(/リストにある/.test(h)){var lv=$('ll-level').value;if([].some.call($('cr-ll-lv').children,function(b){return b.getAttribute('data-v')===lv;}))seg('cr-ll-lv',lv);}
     $('cr-ll-hint').textContent=h;});
   function goLL(){var n=$('cr-ll-name').value.trim(),lv=segV('cr-ll-lv');if(!n){st('カード名を入れてください。','err');return;}
@@ -6195,7 +6195,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 
   /* --- 許可リスト --- */
   function initAL(){$('cr-al-name').value='';$('cr-al-note').value='';seg('cr-al-kd','st');seg('cr-al-ok','ok');$('cr-al-hint').textContent='';}
-  $('cr-al-name').addEventListener('input',function(){var t=cardTy(this.value.trim());if(t){seg('cr-al-kd',t==='mo'?'mo':'st');$('cr-al-hint').textContent=''+(t==='mo'?'モンスター':t==='tr'?'罠':'魔法')+'を自動で選びました。';}else $('cr-al-hint').textContent='';});
+  $('cr-al-name').addEventListener('input',function(){var t=cardTy(this.value.trim());if(t){seg('cr-al-kd',t==='mo'?'mo':'st');$('cr-al-hint').textContent='📖 '+(t==='mo'?'モンスター':t==='tr'?'罠':'魔法')+'を自動で選びました。';}else $('cr-al-hint').textContent='';});
   function goAL(){var n=$('cr-al-name').value.trim();if(!n){st('カード名を入れてください。','err');return;}
     $('f-name').value=n;$(segV('cr-al-kd')==='mo'?'f-mo':'f-st').checked=true;$(segV('cr-al-ok')==='ng'?'f-ng':'f-ok').checked=true;$('f-note').value=$('cr-al-note').value.trim();
     return send('add-form','f-status');}
@@ -6209,7 +6209,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 
   /* --- デッキごとの規制 --- */
   function rbRow(){var r=el('div','cr-row'),i=el('input','cr-card');i.type='text';i.maxLength=60;i.placeholder='カード名（読みでもOK）';i.autocomplete='off';
-    var s=el('select');[['lim','制限'],['semi','準制限'],['ban','禁止']].forEach(function(o){s.appendChild(new Option(o[1],o[0]));});
+    var s=el('select');[['lim','☝️ 制限'],['semi','✌️ 準制限'],['ban','❌ 禁止']].forEach(function(o){s.appendChild(new Option(o[1],o[0]));});
     var x=el('button','','×');x.type='button';x.setAttribute('aria-label','この行を削除');x.addEventListener('click',function(){if($('cr-rb-rows').children.length>1)r.remove();else i.value='';});
     r.appendChild(i);r.appendChild(s);r.appendChild(x);$('cr-rb-rows').appendChild(r);return r;}
   $('cr-rb-add').addEventListener('click',function(){rbRow().querySelector('input').focus();});
@@ -6231,7 +6231,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   M.addEventListener('click',function(e){if(e.target===M)close();});
   $('cr-go').addEventListener('click',function(){var b=this,p=mode==='st'||mode==='mo'?goLL():mode==='al'?goAL():mode==='wl'?goWL():mode==='rb'?goRB():null;if(!p)return;
     b.disabled=true;st('登録しています…');p.then(function(r){b.disabled=false;if(!r.ok){st(r.t,'err');return;}
-      lastSec=SEC[mode];$('cr-done').innerHTML='';$('cr-done').appendChild(el('b','','登録しました'));$('cr-done').appendChild(el('p','',r.t));show('done');});});
+      lastSec=SEC[mode];$('cr-done').innerHTML='';$('cr-done').appendChild(el('b','','✅ 登録しました'));$('cr-done').appendChild(el('p','',r.t));show('done');});});
   $('cr-again').addEventListener('click',function(){var m=mode;if(m==='st'||m==='mo'){initLL(m);show('ll',m);}else{if(m==='al')initAL();if(m==='wl')initWL();if(m==='rb')initRB();show(m,m);}});
   $('cr-see').addEventListener('click',function(){close();if(lastSec){location.hash='#'+lastSec;}});
   var ob=$('cr-open');if(ob)ob.addEventListener('click',open);
@@ -6243,17 +6243,17 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 (function(){
   var Y=window.YGO;function $(i){return document.getElementById(i);}
   var box=$('pf-icon');if(!box||!Y)return;
-  var EMO=['','','','','','','','','','','','','','','','','',''];
+  var EMO=['🐉','🧙‍♂️','🧙‍♀️','⚔️','🛡️','🃏','👾','🦸','🔥','⚡','🌙','⭐','👑','🐺','🦅','💀','🤖','🍀'];
   function me(){return Y.user&&Y.user.uid;}
   function mine(){var u=me();return (u&&Y.members&&Y.members[u])||{name:($('pf-name')&&$('pf-name').value)||'?'};}
   function st(t,c){var x=$('pfi-st');x.className='status'+(c?' '+c:'');x.textContent=t||'';}
   function paint(){window.YGO_AV(mine(),'lg',$('pfi-prev'));var cur=String(mine().icon||'');
     [].forEach.call($('pfi-emo').children,function(b){b.setAttribute('aria-pressed',String(b.textContent===cur));});
     var off=!me()||!Y.db;$('pfi-file').disabled=off;$('pfi-reset').disabled=off||!cur;[].forEach.call($('pfi-emo').children,function(b){b.disabled=off;});
-    box.classList.toggle('off',off);if(off)st('アイコンを変えるにはログインしてください');else if(/ログイン/.test($('pfi-st').textContent))st('');}
+    box.classList.toggle('off',off);if(off)st('🔑 アイコンを変えるにはログインしてください');else if(/ログイン/.test($('pfi-st').textContent))st('');}
   EMO.forEach(function(e){var b=document.createElement('button');b.type='button';b.textContent=e;b.addEventListener('click',function(){save(e);});$('pfi-emo').appendChild(b);});
-  function save(v){if(!me()||!Y.db)return;var m=Y.members&&Y.members[me()];if(!m){st('先にニックネームを入れて「プロフィールを保存」を押してください','err');return;}
-    st('保存しています…');Y.db.collection('users').doc(me()).set({icon:v||''},{merge:true}).then(function(){m.icon=v||'';paint();document.dispatchEvent(new Event('ygo:data'));st(v?'アイコンを変えました':'頭文字に戻しました','ok');},function(){st('保存できませんでした。通信状態を確認してください。','err');});}
+  function save(v){if(!me()||!Y.db)return;var m=Y.members&&Y.members[me()];if(!m){st('先にニックネームを入れて「💾 プロフィールを保存」を押してください','err');return;}
+    st('保存しています…');Y.db.collection('users').doc(me()).set({icon:v||''},{merge:true}).then(function(){m.icon=v||'';paint();document.dispatchEvent(new Event('ygo:data'));st(v?'✅ アイコンを変えました':'✅ 頭文字に戻しました','ok');},function(){st('保存できませんでした。通信状態を確認してください。','err');});}
   $('pfi-reset').addEventListener('click',function(){save('');});
   /* 写真：まん中を正方形に切り抜いて、小さく（160px）してから保存 */
   $('pfi-file').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(!f)return;if(!/^image\//.test(f.type)){st('画像ファイルを選んでください','err');return;}
@@ -6271,10 +6271,10 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   var Y=window.YGO;function $(i){return document.getElementById(i);}
   function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
   var M=$('gd');if(!M||!Y)return;
-  var F=[['win','勝ち筋（目指す形）','例：エースの〇〇を出して、△△で守りながら殴りきる'],
-         ['open','序盤の動き（1〜3ターン目）','例：1ターン目は□□をセット。手札に◇◇があれば先にサーチ'],
-         ['key','キーカードと使いどころ','例：〇〇は相手の伏せが2枚以上のときに使う'],
-         ['tip','注意点・よくあるミス','例：××は自分のモンスターも巻き込むので注意']];
+  var F=[['win','🎯 勝ち筋（目指す形）','例：エースの〇〇を出して、△△で守りながら殴りきる'],
+         ['open','🃏 序盤の動き（1〜3ターン目）','例：1ターン目は□□をセット。手札に◇◇があれば先にサーチ'],
+         ['key','🔑 キーカードと使いどころ','例：〇〇は相手の伏せが2枚以上のときに使う'],
+         ['tip','⚠️ 注意点・よくあるミス','例：××は自分のモンスターも巻き込むので注意']];
   var stack=[],cur=null;
   function members(){return Y.members||{};}
   function guideOf(uid,theme){var m=members()[uid];var g=m&&m.guides&&m.guides[theme];return g&&typeof g==='object'?g:null;}
@@ -6289,10 +6289,10 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   $('gd-x').addEventListener('click',close);
   M.addEventListener('click',function(e){if(e.target===M)close();});
   /* 一覧（だれのどのテーマに回し方があるか） */
-  function renderList(b){$('gd-title').textContent='デッキの回し方';
-    if(!Y.user){b.appendChild(el('p','note','ログインすると、メンバーのデッキの回し方が読めます。'));return;}
-    b.appendChild(el('p','note','人のデッキを借りて使うときに。テーマを押すと回し方が読めます。自分のテーマは「書く」から書けます。'));
-    var q=el('input');q.type='search';q.placeholder='テーマ名・名前で探す';q.className='gd-q';b.appendChild(q);
+  function renderList(b){$('gd-title').textContent='📖 デッキの回し方';
+    if(!Y.user){b.appendChild(el('p','note','🔑 ログインすると、メンバーのデッキの回し方が読めます。'));return;}
+    b.appendChild(el('p','note','人のデッキを借りて使うときに。テーマを押すと回し方が読めます。自分のテーマは「✏️ 書く」から書けます。'));
+    var q=el('input');q.type='search';q.placeholder='🔎 テーマ名・名前で探す';q.className='gd-q';b.appendChild(q);
     var box=el('div','gd-list');b.appendChild(box);
     function draw(){box.innerHTML='';var f=q.value.replace(/\s+/g,'').toLowerCase(),M2=members(),n=0;
       var ids=Object.keys(M2).sort(function(a,b){return (a===me()?-1:b===me()?1:0)||String(M2[a].name).localeCompare(String(M2[b].name),'ja');});
@@ -6334,7 +6334,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   /* お試し版（/preview/）で開いた時は、途中の対戦を本番とは別の場所に保存する（試しても本番の続きが消えないように） */
   var KEY=location.pathname.indexOf('/preview/')>=0?'ygo-cpu-duel-preview-v1':'ygo-cpu-duel-v1', btn=document.getElementById('cpu-open'), host=document.getElementById('cpu-host'), st=document.getElementById('cpu-st'), busy=false;
   var DUEL_LOAD=Date.now().toString(36);
-  function label(){var saved=false;try{saved=!!localStorage.getItem(KEY);}catch(e){}btn.textContent=saved?'CPU対戦を再開する':'CPUと対戦する';}
+  function label(){var saved=false;try{saved=!!localStorage.getItem(KEY);}catch(e){}btn.textContent=saved?'🤖 CPU対戦を再開する':'🤖 CPUと対戦する';}
   function close(){if(host.hidden)return;host.hidden=true;document.documentElement.style.overflow='';setTimeout(label,500);}
   label();
   /* デュエル卓の招待リンク（?vs=キー）：ログインを待ってから、卓を開いて子としてつなぐ */
@@ -6342,7 +6342,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   if(vsKey&&window.YGO&&YGO.ready)YGO.ready.then(function(u){if(u)setTimeout(function(){btn.click();},300);});
   /* 招待の通知で［受ける］を押した時：卓を開いて、子としてつなぐ */
   window.YGO_openDuelVs=function(k){vsKey=k;if(!host.hidden&&window.__duel){close();}btn.click();};
-  /* ホームの［オンライン対戦］：同じ卓を開いて、そのままオンラインの準備へ（?online-test の時だけ出す）。CPUの入口は entry:'cpu' */
+  /* ホームの［👥 オンライン対戦］：同じ卓を開いて、そのままオンラインの準備へ（?online-test の時だけ出す）。CPUの入口は entry:'cpu' */
   var entry='cpu';if(true){[].forEach.call(document.querySelectorAll('.net-tile'),function(nt){nt.style.display='';});}
   window.YGO_openDuelNet=function(){entry='net';if(!host.hidden&&window.__duel){close();}btn.click();};
   btn.addEventListener('click',async function(){
@@ -6353,10 +6353,10 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       host.hidden=false;document.documentElement.style.overflow='hidden';
       var Yg=window.YGO||{},pv=location.pathname.indexOf('/preview/')>=0,rm=null;
       try{if(Yg.user&&Yg.db&&window.claude&&window.claude.use)rm=await window.claude.use('room');}catch(e){rm=null;}
-      m.mountDuel(host,{onClose:close,isOpen:function(){return !host.hidden;},/* ホーム画面の［戦績］：卓を閉じて戦績の欄へ */onRecords:function(){close();setTimeout(function(){location.hash='#results';},0);},storageKey:KEY,menuFirst:true,entry:entry,onResult:function(r){try{if(window.YGO&&YGO.app&&YGO.app.addCpu)YGO.app.addCpu(r,pv);}catch(e){console.warn(e);}},
+      m.mountDuel(host,{onClose:close,isOpen:function(){return !host.hidden;},/* ホーム画面の［📊 戦績］：卓を閉じて戦績の欄へ */onRecords:function(){close();setTimeout(function(){location.hash='#results';},0);},storageKey:KEY,menuFirst:true,entry:entry,onResult:function(r){try{if(window.YGO&&YGO.app&&YGO.app.addCpu)YGO.app.addCpu(r,pv);}catch(e){console.warn(e);}},
         /* オンライン対戦（人どうし）：ログインしている時だけ部屋とアカウントを渡す */room:rm,uid:Yg.user?Yg.user.uid:null,userName:(YGO.app&&YGO.app.pf&&YGO.app.pf().name)||'',
         onNetResult:function(r){try{if(YGO.app&&YGO.app.addNet)YGO.app.addNet(r,pv);}catch(e){console.warn(e);}},/* お試し版は addNet が戦績に書かないので、卓の決着の文も「記録しません」にする（t21） */netTrial:pv,
-        /* 招待する：電卓の招待と同じしくみ（相手の画面に通知が出る）。kind:'table' でデュエル卓の招待と分かるようにする */inviteApi:Yg.user?{members:function(){var M=YGO.members||{},me=Yg.user.uid;return Object.keys(M).filter(function(u){return u!==me&&M[u].name;}).map(function(u){return {uid:u,name:String(M[u].name)};}).sort(function(a,b){return a.name.localeCompare(b.name,'ja');});},
+        /* 👥 招待する：電卓の招待と同じしくみ（相手の画面に通知が出る）。kind:'table' でデュエル卓の招待と分かるようにする */inviteApi:Yg.user?{members:function(){var M=YGO.members||{},me=Yg.user.uid;return Object.keys(M).filter(function(u){return u!==me&&M[u].name;}).map(function(u){return {uid:u,name:String(M[u].name)};}).sort(function(a,b){return a.name.localeCompare(b.name,'ja');});},
           send:async function(uid,key,onDecline){var room=rm||await window.claude.use('room');var s=await room.join('ygo2-inv-'+uid),id=Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);var un=s.onPeers(function(ch){if(ch.peers.some(function(q){return q.uid===uid&&q.presence&&q.presence.decline===id;})&&onDecline)onDecline();},function(){});
             await s.presence({app:'ygo',kind:'table',name:(YGO.app&&YGO.app.pf&&YGO.app.pf().name)||'',key:key,id:id,at:Date.now()});return {cancel:function(){try{un();}catch(e){}try{s.leave();}catch(e){}}};}}:null,
         /* 招待リンク（?vs=キー）で開いた時は、子としてすぐつなぐ。招待リンクの作り方もサイトのURLに合わせる */netJoin:vsKey||null,inviteUrl:function(k){return location.origin+location.pathname+'?vs='+k+(location.search.indexOf('online-test')>=0?'&online-test':'')+'#cpu';}});
@@ -6368,6 +6368,6 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   window.addEventListener('popstate',close);
 })();
 </script>
-<script src="./design/site.js?v=489156"></script>
+<script src="./design/site.js?v=562723"></script>
 </body>
 </html>
