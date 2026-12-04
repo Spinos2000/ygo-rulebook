@@ -72,6 +72,7 @@
   }
   var tt=0; function thinLater(){ clearTimeout(tt); tt=setTimeout(function(){ try{ thin(); }catch(e){} },250); }
   function run(root){ try{ icons(root); bbIcons(); strip(root); }catch(e){} thinLater(); }
+  window.v6Run=function(r){ try{ icons(r); strip(r); }catch(e){} };
   var busy=false;
   function later(){ if(busy) return; busy=true; requestAnimationFrame(function(){ busy=false; mo.disconnect(); run(document.body); mo.observe(document.body,{childList:true,subtree:true,characterData:true}); }); }
   var mo=new MutationObserver(later);
@@ -126,5 +127,5 @@
   ].join('\n');
   function inject(){ var h=document.querySelector('.cpu-host'); var r=h&&h.shadowRoot; if(!r||r.querySelector('style[data-v6]')) return;
     var st=document.createElement('style'); st.setAttribute('data-v6',''); st.textContent=CSS; r.appendChild(st); }
-  setInterval(inject,1000);
+  setInterval(function(){ inject(); var h=document.querySelector('.cpu-host'); if(h&&h.shadowRoot&&window.v6Run&&h.offsetParent!==null) window.v6Run(h.shadowRoot); },1000);
 })();
