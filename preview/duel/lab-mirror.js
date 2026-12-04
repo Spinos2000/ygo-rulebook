@@ -2,7 +2,7 @@
 // → 相手の攻撃がぶつかり、壁が受け止めて光を溜める → はね返した光の槍が、攻撃表示の相手を1体ずつ貫いて砕く
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204193556';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, table, at3d, movingCards, V } from './lab-momo.js?v=20261204193927';
 
 const BUILD = 250, CHARGE = 1500, STRIKE = 2100, BACK = 2750;
 const WALL_Y = -.55;
@@ -38,7 +38,7 @@ function main() {
   }
   // 相手の攻撃表示モンスター。卓で使った時は、いま壊れる本物の札
   const real = movingCards().map(m => ({ code: m.code, p: at3d(m.rect) })).filter(m => m.p);
-  const list = real.length ? real : [['4041', -1.25], ['4983', 0], ['5504', 1.25]].map(([code, x]) => ({ code, p: { x, y: 2.15, w: CW } }));
+  const list = table || real.length ? real : [['4041', -1.25], ['4983', 0], ['5504', 1.25]].map(([code, x]) => ({ code, p: { x, y: 2.15, w: CW } }));
   const NX = 4, NY = 5;
   const foes = list.map(({ code, p }, i) => {
     const face = tex(cardFace(code)), card = makeCard(face, face), k = p.w / CW; card.scale.setScalar(k); scene.add(card);
@@ -61,7 +61,7 @@ function main() {
     return { card, k, p, shards, spear, at: BACK + i * 220, sh: shadow(scene, st.dot) };
   });
   const ps = st.particles(600);
-  const mid = foes.reduce((a, f) => a + f.p.x, 0) / foes.length;
+  const mid = foes.reduce((a, f) => a + f.p.x, 0) / Math.max(1, foes.length);
 
   const pop = debris(scene, { at: STRIKE, shape: 'shard', colors: [0xdfeeff, 0x9ac4ff, 0xffffff], n: 44, size: .22 }); // 威力の飛び出し
   run(t => {

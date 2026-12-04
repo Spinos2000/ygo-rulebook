@@ -1,7 +1,7 @@
 // ハーピィの羽根帚（3D・手作り）。桃色の風の中、大きな羽根帚が舞い降りて相手の場を二度掃き、伏せカードが舞い上がって墓地へ飛んでいく
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193556';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193927';
 
 /** 羽根1枚の絵：軸と、細かい羽枝。先へ向かって色が変わる */
 function featherCanvas(root, tip) {

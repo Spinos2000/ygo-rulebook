@@ -2,7 +2,7 @@
 // 引き伸ばされながら渦を回って吸い込まれる → 穴が一点につぶれ、衝撃の輪が走る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204193556';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204193927';
 
 const OPEN = 400, PULL = 1500, CRUSH = 4100;
 
@@ -47,8 +47,9 @@ function main() {
   const hole = disk(scene);
   // 吸い込むモンスター。卓で使った時は、いま壊れる本物の札（両方の場）
   const real = movingCards().map(m => ({ code: m.code, p: at3d(m.rect), side: m.side })).filter(m => m.p);
-  const list = real.length ? real : [['4041', -1.25, 2.1], ['4983', .1, 2.1], ['5504', 1.4, 2.1], ['5503', -.8, -1.9], ['5559', .8, -1.9]].map(([code, x, y]) => ({ code, p: { x, y, w: CW }, side: false }));
-  const C = V(0, list.reduce((a, c) => a + c.p.y, 0) / list.length * (real.length ? .35 : 0), .25);
+  // 卓で使った時は本当に巻きこまれる札だけ（見本の札は出さない）
+  const list = table || real.length ? real : [['4041', -1.25, 2.1], ['4983', .1, 2.1], ['5504', 1.4, 2.1], ['5503', -.8, -1.9], ['5559', .8, -1.9]].map(([code, x, y]) => ({ code, p: { x, y, w: CW }, side: false }));
+  const C = V(0, list.reduce((a, c) => a + c.p.y, 0) / Math.max(1, list.length) * (real.length ? .35 : 0), .25);
   const cards = list.map(({ code, p, side }, i) => {
     const c = makeCard(tex(cardFace(code)), back); scene.add(c);
     const dx = p.x - C.x, dy = p.y - C.y;

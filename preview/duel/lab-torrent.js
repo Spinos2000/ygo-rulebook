@@ -2,7 +2,7 @@
 // もみくちゃに回りながら押し流される → 泡と水しぶきを残して引いていく
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204193556';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204193927';
 
 const SWELL = 350, SURGE = 1500, PASS = 3900;
 /** 波：うねる水の面。先頭 front の所で高く巻き、後ろは薄くなる。泡は白 */
@@ -37,7 +37,7 @@ function main() {
   const st = stage(), { scene } = st;
   const air = mist(scene, 0x020c1c, 0x1c5a7a);
   const real = movingCards().map(m => ({ code: m.code, p: at3d(m.rect), side: m.side })).filter(m => m.p);
-  const list = real.length ? real : [['4041', -1.2, 1.7], ['4983', .1, 1.7], ['5504', 1.4, 1.7], ['5503', -.7, -1.6], ['5559', .8, -1.6]].map(([code, x, y]) => ({ code, p: { x, y, w: CW }, side: false }));
+  const list = table || real.length ? real : [['4041', -1.2, 1.7], ['4983', .1, 1.7], ['5504', 1.4, 1.7], ['5503', -.7, -1.6], ['5559', .8, -1.6]].map(([code, x, y]) => ({ code, p: { x, y, w: CW }, side: false }));
   const back = tex(cardBack());
   const cards = list.map(({ code, p, side }, i) => { const c = makeCard(tex(cardFace(code)), back); scene.add(c); return { c, p, side, k: (side ? p.h : p.w) / CW, s: SEEDS[40 + i], sh: shadow(scene, st.dot) }; });
   const water = wave(scene);

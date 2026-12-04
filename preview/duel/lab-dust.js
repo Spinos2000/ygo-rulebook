@@ -2,7 +2,7 @@
 // → 攻め込んだ相手の3体が壁にぶつかって弾かれ、壁がほどけた砂嵐に飲まれて、順に裏返って横向きになる
 import { THREE, BOARD } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js?v=20261204193556';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js?v=20261204193927';
 
 const WALL = 600, CLASH = 2300, BLOW = 2650, FLIPS = 3050;
 const BASE = -1.9, RAD = 2.75;
@@ -59,7 +59,7 @@ function main() {
   const back = tex(cardBack());
   // 卓で使った時は、裏返る本物のモンスター（場所・大きさ・向き）に合わせる
   const real = movingCards().map(m => ({ code: m.code, p: at3d(m.rect), side: m.side })).filter(m => m.p);
-  const list = table && real.length ? real : ['4041', '4983', '5504'].map((code, i) => ({ code, p: { x: (i - 1) * 1.25, y: 2.1 }, side: false }));
+  const list = table ? real : ['4041', '4983', '5504'].map((code, i) => ({ code, p: { x: (i - 1) * 1.25, y: 2.1 }, side: false }));
   const cards = list.map(({ code, p, side }) => {
     const card = makeCard(tex(cardFace(code)), back); scene.add(card);
     const k = p.w ? (side ? p.h : p.w) / CW : 1; card.scale.setScalar(k);
