@@ -1,4 +1,5 @@
 // 死皇帝の陵墓（3D）。2Dの流れ（地響きとともに陵墓の建物と炎が立ち上がる）を立体にした
+import { solidDots } from './lab-solid.js';
 import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
@@ -141,6 +142,7 @@ async function main() {
 
   const mist = fog3d(scene, { color: [.11, .06, .12] });
   const pops = [150, 750].map(() => burst(scene, { color: 0x7a6672, emissive: 0x140c12, count: 22, metal: .1 }));
+  solidDots(scene);
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     // 地響き3回

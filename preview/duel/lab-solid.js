@@ -33,5 +33,29 @@ export function solidify(renderer, scene, { floor = -.14, opacity = .42, light =
   }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity, transparent: true, depthWrite: false }));
   ground.position.z = floor; ground.receiveShadow = true; ground.userData.solid = true; ground.renderOrder = -1; scene.add(ground);
+  solidDots(scene);
   return ground;
+}
+
+/** 光の粒を立体にする：Points（position・color・size を毎コマ書くもの）と同じ場所に、小さな八面体を置く */
+export function solidDots(scene) {
+  const list = []; scene.traverse(o => { if (o.isPoints && !o.userData.solid && o.geometry.attributes.size) list.push(o); });
+  for (const pts of list) {
+    pts.userData.solid = true;
+    const g = pts.geometry, n = g.attributes.position.count;
+    const mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: pts.material.depthTest, blending: THREE.AdditiveBlending }), n);
+    mesh.frustumCulled = false; mesh.renderOrder = pts.renderOrder; mesh.userData.solid = true; mesh.count = 0;
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    scene.add(mesh);
+    pts.material.colorWrite = false; // 点は描かない（毎コマの並びを写すためだけに残す）
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), c = new THREE.Color();
+    pts.onBeforeRender = () => {
+      const P = g.attributes.position.array, C = g.attributes.color.array, S = g.attributes.size.array, count = Math.min(n, g.drawRange.count === Infinity ? n : g.drawRange.count), t = performance.now() / 600;
+      for (let i = 0; i < count; i++) {
+        p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); e.set(t + i, t * .7 + i * 2, i); q.setFromEuler(e); s.setScalar(S[i] * .3); s.y *= 1.5;
+        mesh.setMatrixAt(i, m.compose(p, q, s)); mesh.setColorAt(i, c.setRGB(C[i * 3] * .8, C[i * 3 + 1] * .8, C[i * 3 + 2] * .8));
+      }
+      mesh.count = count; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+    };
+  }
 }

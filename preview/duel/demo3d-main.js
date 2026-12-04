@@ -20,7 +20,7 @@ const USE = {
   'lab-foolish': { card: '5236', on: 'pick', key: 'foolish', deck0: ['4041', '7094'] },
   'lab-witch': { card: '4580', on: 'sig', key: 'witch', act: 'normalSummon', actCard: '5559', mons0: ['4580'], hand0: ['5559', '8993', '6161'], deck0: ['7094'], hint: '手札の上級モンスターを、ウィッチを生け贄にして召喚' },
   'lab-swords': { card: '4354', on: 'sig', key: 'swords' },
-  'lab-fusion': { card: '4837', on: 'sig', key: 'fusion', hand0: ['4837', '4041', '4983'], extra0: ['5628'] },
+  'lab-fusion': { card: '4837', on: 'resolve', key: 'fusion', hand0: ['4837', '4041', '4983'], extra0: ['5628'] },
   'lab-torrent': { card: '5114', on: 'sig', key: 'torrent', tp: 1, set0: ['5114'], hand1: ['5649'], opp: [a => a.type === 'normalSummon'] },
   'lab-terra': { card: '5537', on: 'pick', key: 'terra', deck0: ['5533', '6759'] },
   'lab-dimmagic': { card: '5752', on: 'sig', key: 'dimmagic', hand0: ['5752', '4041', '8993'] },
@@ -127,6 +127,8 @@ function ready(file) {
   atStart = new Set(window.__duel.state.players.flatMap(P => P.mzone.filter(u => u != null)));
   { const S = window.__duel.state; field0 = []; setTimeout(() => { field0 = S.players.flatMap((P, p) => [...P.szone, ...P.mzone].filter(u => u != null).map(u => ({ uid: u, p, zone: S.cards[u].zone, code: S.cards[u].code, faceUp: S.cards[u].faceUp, rect: rectOfUid(u) }))).filter(f => f.rect); }, 600); }
   list.hidden = true; $('bar').hidden = false;
+  setTimeout(() => { if (!acted) tray(false); }, 150); // 閉じた手札から始める
+  closed = false;
   $('name').textContent = `${current + 1}/${FX.length} ${FX[current][0]}`;
 }
 for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => go(file); list.querySelector('.row').appendChild(b); }
@@ -134,11 +136,23 @@ $('again').onclick = () => go(FX[current][1]);
 $('next').onclick = () => go(FX[(current + 1) % FX.length][1]);
 $('back').onclick = () => { stop(); using = null; $('bar').hidden = true; list.hidden = false; };
 /* 演出中に画面を2回タップ（ダブルクリック）したら飛ばす */
-let tap = 0;
+let tap = 0, closed = false;
+/* 終わって落ち着いたら、手札を閉じる */
+let quiet = 0;
+setInterval(() => {
+  const S = window.__duel.state; if (!using || !S || closed || !acted) return;
+  if (frame || S.pending || S.chain.length || host.shadowRoot.querySelector('.droot.fx-busy')) { quiet = 0; return; }
+  if (++quiet > 8) { closed = true; tray(false); }
+}, 200);
 $('shield').addEventListener('pointerup', () => { const now = performance.now(); if (now - tap < 420) { tap = 0; stop(); } else tap = now; });
 for (const [id, value, key] of [['mode', FXMODE, 'fx3d-mode'], ['quality', QUALITY, 'fx3d-quality']]) {
   const el = $(id); el.value = value;
   el.onchange = () => { setPref(key, el.value); if (id === 'mode') FXMODE = el.value; else QUALITY = el.value; if (using) go(using.file); };
+}
+/* 手札の開け閉め（スマホの手札トレイ。取っ手を押すのと同じ動き） */
+function tray(open) {
+  const root = host.shadowRoot.querySelector('.droot'), h = host.shadowRoot.getElementById('trayHandle');
+  if (root && h && root.classList.contains('tray-closed') === open) h.click();
 }
 function show3d(file, uid) { picked = uid; active = { file, ...USE[file] }; shown++; overlay(file); }
 /* 卓の演出の記録を見て、専用演出の時に3Dを重ねる */
@@ -173,6 +187,8 @@ setInterval(() => {
   if (frame || host.shadowRoot.querySelector('.droot.fx-busy')) return;
   // 何をしているか分かるように、少し間をおいて打つ（選ぶ画面は長めに見せる）
   const wait = S.pending?.request.player === 0 ? 1500 : !acted ? 1100 : 800;
+  // 手札から使う時は、打つ少し前に手札を開く（見せてから出す）
+  if (!acted && S.players[0].hand.some(u => S.cards[u].code === (using.actCard || using.card)) && performance.now() - since > 450) tray(true);
   if (performance.now() - since < wait) return;
   const L = S.pending ? [] : legalActions(S), want = using.actCard || using.card, type = using.act || 'activate';
   let a = null;
