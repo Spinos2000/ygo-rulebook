@@ -237,3 +237,9 @@ html body:not(#_) .dv-play:not(#_) :is(.qb,.adds button,.bb,.apply button,.turn-
 html body:not(#_) .dv-play:not(#_) :is(.qb,.adds button,.bb,.apply button,.turn-go2,.topbar .tb,.ftabs button,.amt button):not(#_):active{
   box-shadow:0 1px 3px rgba(15,27,51,.35)!important}
 html body:not(#_) .dv-play:not(#_) .apply .dmg:not(#_){box-shadow:0 2px 0 rgba(160,50,10,.35),0 6px 16px -3px rgba(255,90,31,.7)!important}
+
+/* ---------- 残りの画面の仕上げ ---------- */
+:root{--mark:#FFD6C2}
+:root[data-theme="dark"]{--mark:#6A2E14}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--mark:#6A2E14}}
+html body:not(#_) .phase{border-radius:var(--r1)!important}

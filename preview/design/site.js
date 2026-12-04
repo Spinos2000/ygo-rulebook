@@ -61,10 +61,13 @@
   /* 太い濃い線（前のデザインの名残り）を細い線に */
   var KEEP='.tile.big,.hacc-b,.lpc-me,.lpc-op,.sec-h,.cpu-host,.cpu-host *,.v6-tag,.av,.me-av';
   function edgeRGB(){ var d=document.createElement('i'); d.style.color='var(--edge)'; document.body.appendChild(d); var c=getComputedStyle(d).color; d.remove(); return c; }
+  var DONE=new WeakSet();
   function thin(){
     var e=edgeRGB(), all=document.body.getElementsByTagName('*');
-    for(var i=0;i<all.length;i++){ var el=all[i]; if(el.classList.contains('v6-thin')||el.matches(KEEP)) continue;
+    for(var i=0;i<all.length;i++){ var el=all[i]; if(DONE.has(el)) continue; DONE.add(el); if(el.matches(KEEP)) continue;
       var cs=getComputedStyle(el);
+      if(el.classList.contains('v6-thin')){ var f0=cs.fontFamily.split(',')[0]; if(/Maru|Rounded|Fredoka/.test(f0)) el.style.setProperty('font-family',/Fredoka/.test(f0)?'var(--num)':'var(--body)'); continue; }
+      var ff=cs.fontFamily.split(',')[0]; if(/Maru|Rounded|Fredoka/.test(ff)&&!el.closest('svg')) el.style.setProperty('font-family',/Fredoka/.test(ff)?'var(--num)':'var(--body)');
       if((parseFloat(cs.borderTopWidth)>=2&&cs.borderTopColor===e)||(parseFloat(cs.borderLeftWidth)>=2&&cs.borderLeftColor===e)||(parseFloat(cs.borderBottomWidth)>=2&&cs.borderBottomColor===e)) el.classList.add('v6-thin'); }
   }
   var tt=0; function thinLater(){ clearTimeout(tt); tt=setTimeout(function(){ try{ thin(); }catch(e){} },250); }
