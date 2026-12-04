@@ -74,7 +74,8 @@ function main() {
   const codes = ['5503', '5559', '4983', '4368', '5503']; // 戦士族
   const fan = codes.map(n => { const c = makeCard(tex(cardFace(n)), back); scene.add(c); return c; });
   const sw = sword(); scene.add(sw);
-  const chosenCode = table ? table.fx3dPicked() : null;
+  // 卓の上に重ねる時（?board=1）はタップできないので、選んだカードが無くても自動で進める
+  const chosenCode = (table && table.fx3dPicked()) || (new URLSearchParams(location.search).has('board') ? 'auto' : null);
   if (chosenCode) { fan[2].children[1].material.map = tex(cardFace(chosenCode)); }
   const crack = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: tex(crackCanvas()), transparent: true, depthWrite: false })); crack.renderOrder = 2; scene.add(crack);
   const cardShadow = shadow(scene, st.dot), swordShadow = shadow(scene, st.dot);
