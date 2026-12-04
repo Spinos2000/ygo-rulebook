@@ -44,11 +44,17 @@ function main() {
   const v = vortex(scene);
   let to = { x: 0, y: -1.2, w: CW }, born = '5628', mats = ['4041', '4983'];
   if (table) { const S = table.__duel.state, u = S.players[0].mzone.find(u => u !== null && S.cards[u].enteredTurn === S.turn); if (u !== undefined && u !== null) { born = S.cards[u].code; const p = at3d(rectIn(`#board [data-uid="${u}"]`)); if (p) to = p; } const gy = S.players[0].gy.map(x => S.cards[x].code).filter(c => c !== '4837').slice(-2); if (gy.length === 2) mats = gy; }
+  // 卓では本当に起きたことだけ：素材・融合モンスターがまだ決まっていない時は裏向き（null）
+  if (table) {
+    const got = (table.fx3dThrown ? table.fx3dThrown(0) : []).filter(c => c !== '4837').slice(-2), nm = table.fx3dNewMonster && table.fx3dNewMonster(0);
+    mats = got.length === 2 ? got : [null, null]; born = nm ? nm.code : null; if (nm && at3d(nm.rect)) to = at3d(nm.rect);
+  }
   const k = to.w / CW, back = tex(cardBack());
+  const face = c => (c ? tex(cardFace(c)) : back);
   const pile = (name, x, y) => (table && at3d(rectIn(`[data-pile="0:${name}"]`))) || { x, y, w: CW };
   const gyAt = pile('gy', 2.1, -1.2), exAt = pile('extra', -2.1, -2.3);
-  const parts = mats.map((c, i) => { const m = makeCard(tex(cardFace(c)), back); scene.add(m); return { m, i, sh: shadow(scene, st.dot) }; });
-  const fused = makeCard(tex(cardFace(born)), back); scene.add(fused);
+  const parts = mats.map((c, i) => { const m = makeCard(face(c), back); scene.add(m); return { m, i, sh: shadow(scene, st.dot) }; });
+  const fused = makeCard(face(born), back); scene.add(fused);
   const sh = shadow(scene, st.dot);
   const rings = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .035, 8, 90), new THREE.MeshBasicMaterial({ color: i % 2 ? new THREE.Color(1.8, .8, 3) : new THREE.Color(3, 2.3, .9), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; });
   const ps = st.particles(620);

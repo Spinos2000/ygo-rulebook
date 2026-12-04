@@ -72,7 +72,8 @@ function main() {
   const bg = hell(scene);
   const back = tex(cardBack());
   const real = movingCards()[0];
-  const card = makeCard(tex(cardFace(real ? real.code : '4983')), back); scene.add(card);
+  const aim = real || (table && table.fx3dChosen && table.fx3dChosen()); // 対象の本当の札（分からなければ裏向き）
+  const card = makeCard(aim && aim.code ? tex(cardFace(aim.code)) : table ? back : tex(cardFace('4983')), back); scene.add(card);
   const cardShadow = shadow(scene, st.dot), padShadow = shadow(scene, st.dot);
   const pad = buildPad(); scene.add(pad.g);
   const cordMat = new THREE.MeshStandardMaterial({ color: 0x15131c, metalness: .7, roughness: .3, transparent: true });

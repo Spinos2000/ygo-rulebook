@@ -32,8 +32,9 @@ function main() {
   const wood = new THREE.MeshStandardMaterial({ color: 0x120c0a, roughness: .9, metalness: .1, transparent: true });
   const trees = [[-2.7, -3.6], [-2.2, -1.4], [-2.85, .7], [2.7, -3.3], [2.25, -.9], [2.9, 1.2], [-1.5, 1.9], [1.7, 2.1]].map(([x, y], i) => { const g = tree(i, wood); scene.add(g); return { g, x, y, i }; });
   const gy = (table && at3d(rectIn('[data-pile="0:gy"]'))) || { x: 2.1, y: -1.2, w: CW };
-  const code = (table && table.fx3dPicked()) || '5504';
-  const back = tex(cardBack()), witch = makeCard(tex(cardFace('4580')), back), found = makeCard(tex(cardFace(code)), back); scene.add(witch, found);
+  // 卓では、手札に加えるモンスターは演出の時点でまだ選ばれていない。裏向きで呼ぶ（違う札の表を見せない）
+  const code = '5504';
+  const back = tex(cardBack()), witch = makeCard(tex(cardFace('4580')), back), found = makeCard(table ? back : tex(cardFace(code)), back); scene.add(witch, found);
   const circle = circle3d(scene, 0xb090f0, 5, 2);
   const deck = (table && at3d(rectIn('[data-pile="0:deck"]'))) || { x: 2.1, y: -2.3, w: CW };
   const e = eye(); scene.add(e.g);
