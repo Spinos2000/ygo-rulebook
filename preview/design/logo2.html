@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MRCのロゴ案2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@400;500;600;700&display=swap">
+<style>
+:root{--navy:#0F1B33;--night:#0C1426;--sig:#FF5A1F;--bg:#F4F5F7;--line:#DDE0E6;--muted:#5D667A}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E4E6EA;color:var(--navy);font-family:"Zen Kaku Gothic New",sans-serif;line-height:1.7}
+.w{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;font-weight:900;margin:0 0 4px;display:flex;gap:10px;align-items:center}
+h1::before{content:"";width:5px;height:20px;background:var(--sig);transform:skewX(-14deg)}
+.lead{margin:0 0 20px;font-size:14px;color:var(--muted)}
+.opt{background:#fff;border:1px solid var(--line);border-radius:6px;margin-bottom:18px;overflow:hidden}
+.opt > header{padding:12px 16px;border-bottom:1px solid var(--line)}
+.opt h2{font-size:17px;font-weight:900;margin:0}.opt p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.cell{padding:28px 20px;display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;min-height:140px}
+.cell.l{background:var(--bg)}.cell.d{background:var(--night)}
+.icons{display:flex;gap:14px;align-items:flex-end}
+.icons small{display:block;text-align:center;font-size:11px;color:var(--muted);margin-top:4px}
+svg{display:block;overflow:visible}
+.os{font-family:Oswald,sans-serif}
+.jp{font-family:"Zen Kaku Gothic New",sans-serif}
+.zoom{padding:0 16px 14px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- 文字の中を通る細い切れ目（案A） -->
+    <clipPath id="cutA"><text x="30" y="40" class="os" font-weight="700" font-style="italic" font-size="34" letter-spacing="1">MASTER RULE</text></clipPath>
+    <clipPath id="cutA2"><text x="254" y="40" class="os" font-weight="700" font-style="italic" font-size="34" letter-spacing="1">CLASSIC</text></clipPath>
+    <!-- アイコンの文字 -->
+    <clipPath id="cutI"><text x="50" y="62" text-anchor="middle" class="os" font-weight="700" font-style="italic" font-size="36">MRC</text></clipPath>
+    <path id="ring" d="M50,50 m-34,0 a34,34 0 1,1 68,0 a34,34 0 1,1 -68,0"/>
+    <path id="ringS" d="M50,50 m-33,0 a33,33 0 1,1 66,0 a33,33 0 1,1 -66,0"/>
+  </defs>
+</svg>
+<div class="w">
+<h1>ロゴ案2：シンプルに、細部に凝る</h1>
+<p class="lead">色は紺とオレンジの2色だけ。そのかわり、文字の切れ目・斜めの角度・線の太さ・すき間をそろえて作り込んでいます。斜めの角度は、サイトの見出しの棒と同じ14°です。</p>
+
+<!-- 案A -->
+<section class="opt"><header><h2>案A　切れ目の入った文字</h2><p>スポーツのチームロゴのように、文字の真ん中に細い横の切れ目を1本。斜めの棒は2本に割って、左を紺・右をオレンジに。下に細い罫線と「独自環境ルール · SINCE 2008.03」。</p></header>
+<div class="row">
+  <div class="cell l">
+    <svg width="384" height="74" viewBox="0 0 384 74" aria-label="MASTER RULE CLASSIC">
+      <polygon points="9,8 15,8 7,48 1,48" fill="#0F1B33"/><polygon points="19,8 25,8 17,48 11,48" fill="#FF5A1F"/>
+      <text x="30" y="40" class="os" font-weight="700" font-style="italic" font-size="34" letter-spacing="1" fill="#0F1B33">MASTER RULE</text>
+      <text x="254" y="40" class="os" font-weight="700" font-style="italic" font-size="34" letter-spacing="1" fill="#FF5A1F">CLASSIC</text>
+      <rect x="20" y="26.5" width="360" height="1.6" fill="#F4F5F7" clip-path="url(#cutA)"/>
+      <rect x="20" y="26.5" width="360" height="1.6" fill="#F4F5F7" clip-path="url(#cutA2)"/>
+      <line x1="32" y1="53.5" x2="376" y2="53.5" stroke="#0F1B33" stroke-width=".8"/>
+      <text x="32" y="67" class="jp" font-weight="700" font-size="10" fill="#5D667A" letter-spacing="3">独自環境ルール</text>
+      <text x="376" y="67" text-anchor="end" class="os" font-weight="500" font-size="10" fill="#5D667A" letter-spacing="2.5">SINCE 2008.03</text>
+    </svg>
+    <div class="icons">
+      <div><svg width="80" height="80" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0F1B33"/>
+        <polygon points="16,22 22,22 14,78 8,78" fill="#FF5A1F"/>
+        <text x="54" y="62" text-anchor="middle" class="os" font-weight="700" font-style="italic" font-size="36" fill="#fff">MRC</text>
+        <rect x="20" y="46.5" width="70" height="2" fill="#0F1B33" transform="translate(4 0)"/>
+        <line x1="32" y1="74" x2="78" y2="74" stroke="#FF5A1F" stroke-width="1.5"/></svg><small>アイコン</small></div>
+      <div><svg width="36" height="36" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0F1B33"/><polygon points="16,22 24,22 16,78 8,78" fill="#FF5A1F"/><text x="56" y="64" text-anchor="middle" class="os" font-weight="700" font-style="italic" font-size="40" fill="#fff">MRC</text></svg><small>小</small></div>
+    </div>
+  </div>
+  <div class="cell d">
+    <svg width="384" height="74" viewBox="0 0 384 74">
+      <polygon points="9,8 15,8 7,48 1,48" fill="#F2F4F8"/><polygon points="19,8 25,8 17,48 11,48" fill="#FF6A2A"/>
+      <text x="30" y="40" class="os" font-weight="700" font-style="italic" font-size="34" letter-spacing="1" fill="#F2F4F8">MASTER RULE</text>
+      <text x="254" y="40" class="os" font-weight="700" font-style="italic" font-size="34" letter-spacing="1" fill="#FF6A2A">CLASSIC</text>
+      <rect x="20" y="26.5" width="360" height="1.6" fill="#0C1426" clip-path="url(#cutA)"/>
+      <rect x="20" y="26.5" width="360" height="1.6" fill="#0C1426" clip-path="url(#cutA2)"/>
+      <line x1="32" y1="53.5" x2="376" y2="53.5" stroke="#F2F4F8" stroke-opacity=".5" stroke-width=".8"/>
+      <text x="32" y="67" class="jp" font-weight="700" font-size="10" fill="#93A0BC" letter-spacing="3">独自環境ルール</text>
+      <text x="376" y="67" text-anchor="end" class="os" font-weight="500" font-size="10" fill="#93A0BC" letter-spacing="2.5">SINCE 2008.03</text>
+    </svg>
+  </div>
+</div></section>
+
+<!-- 案B -->
+<section class="opt"><header><h2>案B　丸い刻印</h2><p>メダルや刻印のような丸い印。外の輪に「MASTER RULE CLASSIC · SINCE 2008.03」、まん中に斜めの棒と「MRC」。横長のロゴは、印の右に文字を置く形。</p></header>
+<div class="row">
+  <div class="cell l">
+    <svg width="350" height="80" viewBox="0 0 350 80" aria-label="MASTER RULE CLASSIC">
+      <g transform="translate(0 -10) scale(1)">
+        <circle cx="50" cy="50" r="38" fill="#0F1B33"/><circle cx="50" cy="50" r="26" fill="none" stroke="#FF5A1F" stroke-width="1.2"/>
+        <text class="os" font-weight="500" font-size="6.4" letter-spacing="1.05" fill="#fff"><textPath href="#ringS" startOffset="0">MASTER RULE CLASSIC · SINCE 2008.03 · </textPath></text>
+        <polygon points="36,36 40,36 35,64 31,64" fill="#FF5A1F"/>
+        <text x="54" y="58" text-anchor="middle" class="os" font-weight="700" font-style="italic" font-size="20" fill="#fff">MRC</text>
+      </g>
+      <text x="100" y="36" class="os" font-weight="700" font-size="28" letter-spacing="1.5" fill="#0F1B33">MASTER RULE</text>
+      <text x="101" y="58" class="os" font-weight="500" font-size="15" letter-spacing="9.3" fill="#FF5A1F">CLASSIC</text>
+            <text x="101" y="74" class="jp" font-weight="700" font-size="9" fill="#5D667A" letter-spacing="3">独自環境ルール</text>
+    </svg>
+    <div class="icons">
+      <div><svg width="80" height="80" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#F4F5F7" stroke="#DDE0E6"/>
+        <circle cx="50" cy="50" r="38" fill="#0F1B33"/><circle cx="50" cy="50" r="26" fill="none" stroke="#FF5A1F" stroke-width="1.2"/>
+        <text class="os" font-weight="500" font-size="6.4" letter-spacing="1.05" fill="#fff"><textPath href="#ringS">MASTER RULE CLASSIC · SINCE 2008.03 · </textPath></text>
+        <polygon points="36,36 40,36 35,64 31,64" fill="#FF5A1F"/><text x="54" y="58" text-anchor="middle" class="os" font-weight="700" font-style="italic" font-size="20" fill="#fff">MRC</text></svg><small>アイコン</small></div>
+      <div><svg width="36" height="36" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0F1B33"/><circle cx="50" cy="50" r="32" fill="none" stroke="#FF5A1F" stroke-width="4"/><polygon points="34,32 40,32 34,68 28,68" fill="#FF5A1F"/><text x="56" y="62" text-anchor="middle" class="os" font-weight="700" font-style="italic" font-size="28" fill="#fff">MRC</text></svg><small>小</small></div>
+    </div>
+  </div>
+  <div class="cell d">
+    <svg width="350" height="80" viewBox="0 0 350 80">
+      <g transform="translate(0 -10)">
+        <circle cx="50" cy="50" r="38" fill="#F2F4F8"/><circle cx="50" cy="50" r="26" fill="none" stroke="#FF6A2A" stroke-width="1.2"/>
+        <text class="os" font-weight="500" font-size="6.4" letter-spacing="1.05" fill="#0C1426"><textPath href="#ringS">MASTER RULE CLASSIC · SINCE 2008.03 · </textPath></text>
+        <polygon points="36,36 40,36 35,64 31,64" fill="#FF6A2A"/><text x="54" y="58" text-anchor="middle" class="os" font-weight="700" font-style="italic" font-size="20" fill="#0C1426">MRC</text>
+      </g>
+      <text x="100" y="36" class="os" font-weight="700" font-size="28" letter-spacing="1.5" fill="#F2F4F8">MASTER RULE</text>
+      <text x="101" y="58" class="os" font-weight="500" font-size="15" letter-spacing="9.3" fill="#FF6A2A">CLASSIC</text>
+      <text x="101" y="74" class="jp" font-weight="700" font-size="9" fill="#93A0BC" letter-spacing="3">独自環境ルール</text>
+    </svg>
+  </div>
+</div></section>
+
+<!-- 案C -->
+<section class="opt"><header><h2>案C　二重線の文字</h2><p>文字のふちに細い二重線を入れた、昔の大会の看板のような文字。「CLASSIC」だけオレンジで塗り、後ろに半歩ずらした影の線を1本。アイコンは「M」1文字。</p></header>
+<div class="row">
+  <div class="cell l">
+    <svg width="396" height="74" viewBox="0 0 396 74" aria-label="MASTER RULE CLASSIC">
+      <text x="6" y="44" class="os" font-weight="700" font-size="38" letter-spacing="2" fill="none" stroke="#0F1B33" stroke-width="1" transform="translate(2.5 2.5)" opacity=".35">MASTER RULE</text>
+      <text x="6" y="44" class="os" font-weight="700" font-size="38" letter-spacing="2" fill="#0F1B33">MASTER RULE</text>
+      <text x="6" y="44" class="os" font-weight="700" font-size="38" letter-spacing="2" fill="none" stroke="#F4F5F7" stroke-width=".9" style="paint-order:stroke" transform="translate(0 0)" stroke-dasharray="0">MASTER RULE</text>
+      <polygon points="266,10 392,10 382,50 256,50" fill="#FF5A1F"/>
+      <text x="324" y="42" text-anchor="middle" class="os" font-weight="600" font-style="italic" font-size="28" letter-spacing="2" fill="#fff">CLASSIC</text>
+      <line x1="260" y1="45.5" x2="383" y2="45.5" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/>
+      <text x="8" y="66" class="jp" font-weight="700" font-size="10" fill="#5D667A" letter-spacing="3.2">独自環境ルール</text>
+      <line x1="112" y1="62.5" x2="382" y2="62.5" stroke="#0F1B33" stroke-width=".8"/>
+    </svg>
+    <div class="icons">
+      <div><svg width="80" height="80" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#FF5A1F"/>
+        <text x="52" y="76" text-anchor="middle" class="os" font-weight="700" font-size="66" fill="#0F1B33" transform="translate(3 3)" opacity=".25">M</text>
+        <text x="50" y="74" text-anchor="middle" class="os" font-weight="700" font-size="66" fill="#fff">M</text>
+        <text x="50" y="74" text-anchor="middle" class="os" font-weight="700" font-size="66" fill="none" stroke="#FF5A1F" stroke-width="1.4">M</text>
+        <line x1="20" y1="84" x2="80" y2="84" stroke="#fff" stroke-width="1.4"/><text x="50" y="95" text-anchor="middle" class="os" font-weight="500" font-size="8" letter-spacing="2.5" fill="#fff">RULE CLASSIC</text></svg><small>アイコン</small></div>
+      <div><svg width="36" height="36" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#FF5A1F"/><text x="50" y="80" text-anchor="middle" class="os" font-weight="700" font-size="76" fill="#fff">M</text></svg><small>小</small></div>
+    </div>
+  </div>
+  <div class="cell d">
+    <svg width="396" height="74" viewBox="0 0 396 74">
+      <text x="6" y="44" class="os" font-weight="700" font-size="38" letter-spacing="2" fill="#F2F4F8">MASTER RULE</text>
+      <text x="6" y="44" class="os" font-weight="700" font-size="38" letter-spacing="2" fill="none" stroke="#0C1426" stroke-width=".9">MASTER RULE</text>
+      <polygon points="266,10 392,10 382,50 256,50" fill="#FF6A2A"/>
+      <text x="324" y="42" text-anchor="middle" class="os" font-weight="600" font-style="italic" font-size="28" letter-spacing="2" fill="#fff">CLASSIC</text>
+      <line x1="260" y1="45.5" x2="383" y2="45.5" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/>
+      <text x="8" y="66" class="jp" font-weight="700" font-size="10" fill="#93A0BC" letter-spacing="3.2">独自環境ルール</text>
+      <line x1="112" y1="62.5" x2="382" y2="62.5" stroke="#F2F4F8" stroke-opacity=".5" stroke-width=".8"/>
+    </svg>
+  </div>
+</div></section>
+</div>
+</body>
+</html>
