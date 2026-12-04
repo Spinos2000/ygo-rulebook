@@ -3,7 +3,7 @@ import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, TOTAL, FADE_AT, FADE, run, fail } from './lab-common.js';
 import { stage, tex, canvas, makeCard, faceCanvas, backCanvas, shadow, mist, CW, CH } from './lab-momo.js';
 
-const THROW = 700, LAND = 1750, TAKE = 2300, HIT = 2800, DRAW = 3600;
+const THROW = 700, TAKE = 2500, HIT = 3050, DRAW = 3850;
 
 function coinFace() {
   const c = canvas(256, 256), x = c.getContext('2d');
@@ -24,14 +24,19 @@ function main() {
   const cap = new THREE.MeshStandardMaterial({ map: face, bumpMap: face, bumpScale: 3, metalness: .85, roughness: .3 });
   const disk = new THREE.CylinderGeometry(R, R, .09, 48); disk.rotateX(Math.PI / 2);
   const rim = new THREE.TorusGeometry(R - .012, .024, 10, 48);
-  const coins = [-1, 0, 1].map((k, i) => {
+  // ポーカーのチップのように雑に放る：ばらばらの間で、低く、平らに回りながら飛び、着いて滑って、カチャカチャ揺れて落ち着く
+  const THROWS = [
+    { at: 0, land: [-.55, 1.95], rest: [-1.25, 2.5], from: [-.5, -3.1], arc: 1.0, fly: 520, spin: 9.5, tilt: .5 },
+    { at: 170, land: [.95, 1.45], rest: [.5, 2.15], from: [.2, -3.2], arc: .65, fly: 470, spin: -7, tilt: -.7 },
+    { at: 290, land: [-.1, .95], rest: [.12, 1.9], from: [.55, -3.05], arc: 1.5, fly: 640, spin: 12, tilt: .35 },
+  ];
+  const coins = THROWS.map((k, i) => {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(disk, [side, cap, cap]));
     for (const z of [.045, -.045]) { const m = new THREE.Mesh(rim, side); m.position.z = z; g.add(m); }
     for (let n = 0; n < 24; n++) { const a = n / 24 * Math.PI * 2, tick = new THREE.Mesh(new THREE.BoxGeometry(.016, .03, .08), side); tick.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); tick.rotation.z = a - Math.PI / 2; g.add(tick); }
     scene.add(g);
-    const [a, b, c, d] = SEEDS[10 + i];
-    return { g, sh: shadow(scene, st.dot), to: new THREE.Vector3(k * (1.05 + a * .4), 2.1 + (b - .5) * .8, .08), fly: 820 + c * 230, arc: 1.1 + d * 1.4, turns: 2 + a * 3, axis: new THREE.Vector3(1, (b - .5) * 1.2, (c - .5)).normalize(), tilt: (d - .5) * .5 };
+    return { g, sh: shadow(scene, st.dot), ...k };
   });
   const back = tex(backCanvas());
   const spell = makeCard(tex(faceCanvas('相手の魔法', '#1d9e74', 280)), back); scene.add(spell);
@@ -63,26 +68,26 @@ function main() {
     let shake = 0;
 
     coins.forEach((c, i) => {
-      const p = seg(t, THROW, THROW + c.fly), take = inn(seg(t, TAKE + i * 60, TAKE + 480 + i * 60));
-      c.g.visible = t >= THROW - 400 && take < 1;
-      const from = new THREE.Vector3((i - 1) * .4, -3.1, .5);
-      const bounce = p >= 1 ? Math.abs(Math.sin((t - THROW - c.fly) / 95)) * .35 * Math.max(0, 1 - (t - THROW - c.fly) / 420) : 0;
-      const e = out(p);
-      let x = lerp(from.x, c.to.x, e), y = lerp(from.y, c.to.y, io(p)), z = lerp(from.z, c.to.z, p) + Math.sin(p * Math.PI) * c.arc + bounce;
-      if (p === 0) { const pop = out(seg(t, THROW - 400, THROW)); y = lerp(-4.4, from.y, pop); }
-      // 受け取る：相手の手元へ吸い寄せられる
-      x = lerp(x, 0, take); y = lerp(y, 4.4, take); z += take * .6;
-      c.g.position.set(x, y, z);
-      c.g.quaternion.setFromAxisAngle(c.axis, (1 - out(p)) * c.turns * Math.PI * 2);
-      c.g.rotateX(c.tilt * Math.sin(p * Math.PI) - .22 * (1 - take)); c.g.rotateY(Math.sin(clock * 2 + i * 2) * .12 * p);
-      c.g.scale.setScalar(1 - take * .55);
-      c.sh(x + z * .12, y - z * .16, R * 2.3 + z * .3, R * 2.3 + z * .3, c.g.visible ? Math.max(.08, .55 - z * .18) : 0);
-      // 落ちた瞬間の火花
-      const hit = seg(t, THROW + c.fly, THROW + c.fly + 420);
-      if (hit > 0 && hit < 1) for (let n = 0; n < 22; n++) { const [a, b, d] = SEEDS[120 + i * 22 + n], g = a * 6.28, r = out(hit) * (.35 + b * .8); ps.put(c.to.x + Math.cos(g) * r, c.to.y + Math.sin(g) * r, .2 + d * .5 * (1 - hit), .05 + d * .09, [3, 2.2, .8], 1 - hit); }
-      // 飛んでいる間の光の尾
-      if (p > 0 && p < 1) for (let n = 1; n < 8; n++) { const q = Math.max(0, p - n * .025); ps.put(lerp(from.x, c.to.x, out(q)), lerp(from.y, c.to.y, io(q)), lerp(from.z, c.to.z, q) + Math.sin(q * Math.PI) * c.arc, .2 - n * .018, [2.2, 1.6, .5], .35 * (1 - n / 8)); }
-      if (t > THROW + c.fly - 20 && t < THROW + c.fly + 160) shake = Math.max(shake, .02);
+      const start = THROW + c.at, p = seg(t, start, start + c.fly), after = t - start - c.fly;
+      const slide = out(seg(after, 0, 520)), take = io(seg(t, TAKE + i * 90, TAKE + 520 + i * 90));
+      c.g.visible = t >= start - 260 && take < 1;
+      let x = lerp(c.from[0], c.land[0], p), y = lerp(c.from[1], c.land[1], p), z = lerp(.7, .1 + i * .035, p) + Math.sin(p * Math.PI) * c.arc;
+      if (p === 0) y = lerp(-4.6, c.from[1], out(seg(t, start - 260, start)));
+      let rx = c.tilt * Math.sin(p * Math.PI) + Math.sin(p * 14 + i) * .28 * Math.sin(p * Math.PI), ry = Math.cos(p * 11 + i * 2) * .3 * Math.sin(p * Math.PI), rz = c.spin * p;
+      if (after > 0) {
+        // 着地：2回小さく跳ねながら滑り、傾いたままくるくる回って止まる
+        x = lerp(c.land[0], c.rest[0], slide); y = lerp(c.land[1], c.rest[1], slide);
+        z += after < 340 ? Math.abs(Math.sin(after / 340 * Math.PI * 2)) * .22 * (1 - after / 340) : 0;
+        const wob = Math.max(0, 1 - after / 900) ** 2, ph = after / 55 * (1 + seg(after, 0, 900) * 1.5);
+        rx = Math.sin(ph + i) * .5 * wob; ry = Math.cos(ph + i) * .5 * wob; rz = c.spin + Math.sign(c.spin) * out(seg(after, 0, 900)) * 3;
+      }
+      // 受け取る：手でかき寄せるように、まとめて相手の端へ滑らせる
+      x = lerp(x, (i - 1) * .22, take); y = lerp(y, 4.6, take * take); rz += take * (i - 1) * 2;
+      c.g.position.set(x, y, z); c.g.rotation.set(rx, ry, rz);
+      c.sh(x + z * .12, y - z * .16, R * 2.3 + z * .3, R * 2.3 + z * .3, c.g.visible ? Math.max(.08, .58 - z * .2) : 0);
+      const clink = seg(after, 0, 300);
+      if (clink > 0 && clink < 1) for (let n = 0; n < 9; n++) { const [a, b] = SEEDS[120 + i * 9 + n], g = a * 6.28, r = R + out(clink) * (.15 + b * .35); ps.put(c.land[0] + Math.cos(g) * r, c.land[1] + Math.sin(g) * r, .15, .04 + b * .05, [2.4, 1.8, .7], (1 - clink) * .9); }
+      if (after > 0 && after < 120) shake = Math.max(shake, .016);
     });
 
     // 相手の魔法：震えて、砕ける
