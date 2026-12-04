@@ -162,3 +162,7 @@ body:has(#home-hub:not(.rt-off)) .subnav{display:none!important}
 body.has-sub:has(#home-hub:not(.rt-off)){padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
 /* カード規制を登録：カードのタブの一番上へ（site.js が動かす） */
 html body:not(#_) .cr-open.v6-moved{margin:0 0 4px}
+html body:not(#_) .tabbar-in{grid-template-columns:repeat(4,1fr)!important}
+html body:not(#_) .mrc-logo{padding-left:4px}
+html body:not(#_) .mrc-w{font-size:clamp(22px,7vw,30px)}
+body:has(#home-hub:not(.rt-off)) .stepnav{display:none!important}
