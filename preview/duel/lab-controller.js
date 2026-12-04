@@ -2,7 +2,7 @@
 // → 電気が流れてカードとコントローラーが震える → 表示形式が変わる／奪う（「もう一度」を押すと交互）。カードの絵は貼らず、形で作る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, faceCanvas, backCanvas, shadow, V, CW, CH } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, faceCanvas, backCanvas, shadow, V, CW, CH, FEATHER } from './lab-momo.js';
 
 const CORD0 = 1150, CORD1 = 2500, ACT = 3800;
 
@@ -26,7 +26,8 @@ function hell(scene) {
         float bolt = pow(max(0., 1. - abs(v - .5) * 9.), 4.), glow = pow(max(0., 1. - abs(v - .5) * 3.2), 3.);
         float flick = .65 + .35 * sin(time * 17. + v * 30. + a * 5.);
         c += (vec3(.85,.04,.02) * bolt + vec3(.09,.0,.004) * glow) * flick * smoothstep(.15, .9, r) * smoothstep(7., 2., r);
-        gl_FragColor = vec4(c, alpha);
+        ${FEATHER}
+        gl_FragColor = vec4(c, alpha * feather);
       }` }));
   m.position.z = .04; m.renderOrder = 1; scene.add(m);
   return (a, t) => { u.alpha.value = a; u.time.value = t; m.visible = a > 0; };

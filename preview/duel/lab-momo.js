@@ -1,5 +1,5 @@
 // MOMOの3Dページで共通：舞台（盤面・カメラ・光のにじみ）、カード、光の粒、にじむ霧
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { boardCanvas, dotCanvas, SEEDS } from './lab-common.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -41,6 +41,17 @@ export function shadow(scene, map) {
   return (x, y, w, h, a) => { m.position.x = x; m.position.y = y; m.scale.set(w, h, 1); m.material.opacity = a; m.visible = a > 0; };
 }
 
+/** 卓の上に重ねる時の、本物の盤面の四角（親の画面から受け取る）。単体で開いた時は null */
+export const tableRect = () => { try { return BOARD && parent !== window && parent.fx3dBoard ? parent.fx3dBoard().board : null; } catch (e) { return null; } };
+/** 盤面に合わせる：横5.8×縦7.6が盤面に収まる大きさ（px／1単位）と、盤面の中心がずれている分のカメラの位置 */
+export function fitTable(W, H, unitsW = 5.8, unitsH = 7.6) {
+  const r = tableRect(); if (!r || !r.width) return null;
+  const px = Math.min(r.width / unitsW, r.height / unitsH);
+  return { px, viewH: H / px, x: -(r.left + r.width / 2 - W / 2) / px, y: (r.top + r.height / 2 - H / 2) / px, w: r.width / px, h: r.height / px };
+}
+/** 卓の上に重ねる時は、霧や闇を盤面の中だけに、ふちをぼかして出す（外の画面はそのまま見える） */
+export const FEATHER = BOARD ? 'float feather = smoothstep(3.25, 2.5, abs(p.x)) * smoothstep(4.5, 3.4, abs(p.y));' : 'float feather = 1.;';
+
 /** にじむ霧（1枚の板に描く）。set(濃さ, 時計) */
 export function mist(scene, colorA, colorB, z = .05) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, a: { value: new THREE.Color(colorA) }, b: { value: new THREE.Color(colorB) } };
@@ -52,7 +63,8 @@ export function mist(scene, colorA, colorB, z = .05) {
       void main(){
         float n = noise(p * .55 + vec2(time * .12, -time * .05)) * .55 + noise(p * 1.3 - time * .17) * .3 + noise(p * 2.9 + time * .2) * .15;
         vec3 c = mix(a, b, smoothstep(.3, .75, n));
-        gl_FragColor = vec4(c, alpha * (.45 + .55 * smoothstep(.25, .8, n)));
+        ${FEATHER}
+        gl_FragColor = vec4(c, alpha * (.45 + .55 * smoothstep(.25, .8, n)) * feather);
       }` }));
   m.position.z = z; m.renderOrder = 1; scene.add(m);
   return (alpha, time) => { u.alpha.value = alpha; u.time.value = time; m.visible = alpha > 0; };
@@ -78,7 +90,8 @@ export function particles(scene, N, map, additive = true) {
 
 /** 舞台を作る。盤面は横5.8×縦8.4の範囲が必ず画面に入る */
 export function stage() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
+  if (BOARD) renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
   document.body.appendChild(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 200);
@@ -87,14 +100,15 @@ export function stage() {
   scene.add(new THREE.AmbientLight(0xffffff, .4));
   const sun = new THREE.DirectionalLight(0xfff4e0, 1.5); sun.position.set(-2, 3, 5); scene.add(sun);
   const board = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 8.4), new THREE.MeshBasicMaterial({ map: tex(boardCanvas(580, 840)) }));
-  scene.add(board);
+  if (!BOARD) scene.add(board);
   const dot = tex(dotCanvas());
   const points = [];
-  let W = 0, H = 0, dist = 10;
+  let W = 0, H = 0, dist = 10, ox = 0, oy = 0;
   const layout = () => {
     W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
-    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), viewH = Math.max(9.6, 6 * H / W);
-    dist = viewH / 2 / tan; camera.position.set(0, 0, dist); camera.updateProjectionMatrix();
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), fit = fitTable(W, H), viewH = fit ? fit.viewH : Math.max(9.6, 6 * H / W);
+    ox = fit ? fit.x : 0; oy = fit ? fit.y : 0;
+    dist = viewH / 2 / tan; camera.position.set(ox, oy, dist); camera.updateProjectionMatrix();
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y);
     for (const p of points) p.u.px.value = buf.y / 2 / tan;
   };
@@ -105,7 +119,7 @@ export function stage() {
     render(shake = 0) {
       if (innerWidth !== W || innerHeight !== H) layout();
       const t = performance.now();
-      camera.position.set(Math.sin(t / 17) * shake, Math.cos(t / 13) * shake, dist);
+      camera.position.set(ox + Math.sin(t / 17) * shake, oy + Math.cos(t / 13) * shake, dist);
       post.render(scene, camera);
     },
   };

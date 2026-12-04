@@ -164,10 +164,12 @@ function main() {
   };
 
   draw(900, -1, 0);
-  let prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0;
+  let prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0, told = false;
   const tick = stamp => {
     now = stamp; if (t0 === null) { t0 = stamp; worst = 0; }
     const t = time(), p = fixedPick === null ? pick : 2, since = fixedPick === null ? t - pickAt : Number(fixedPick);
+    // 卓の上で開いている時は、終わったら知らせて閉じてもらう
+    if (!told && fixed === null && p >= 0 && since >= 4300 + FADE && parent !== window) { told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
     const a = performance.now(); draw(t, p, since); const ms = performance.now() - a;
     if (prev && stamp - prev < 500) { work += ms; gap += stamp - prev; n++; if (t > 100) worst = Math.max(worst, stamp - prev); }
     prev = stamp;

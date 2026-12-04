@@ -1,6 +1,6 @@
 // 砂塵のバリア（3D）。砂漠の自然のご加護：砂丘が盛り上がり、太陽の紋が昇る → 砂が巻き上がって半球の守りの壁になる
 // → 攻め込んだ相手の3体が壁にぶつかって弾かれ、壁がほどけた砂嵐に飲まれて、順に裏返って横向きになる
-import { THREE } from './lab-3d.js';
+import { THREE, BOARD } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
 import { stage, tex, canvas, makeCard, faceCanvas, backCanvas, shadow, mist, CW, CH } from './lab-momo.js';
 
@@ -81,7 +81,7 @@ function main() {
     smoke.begin(); grain.begin();
     let shake = 0;
     const rise = out(seg(t, 150, 1100)), grow = io(seg(t, WALL, WALL + 1100)), blow = io(seg(t, BLOW, BLOW + 900));
-    dunes.forEach((d, i) => { d.position.set(Math.sin(clock * .5 + i * 2) * .12, lerp(-5.8, -3.05 - i * .42, rise), .2 + i * .22); d.material.opacity = end * .96; });
+    dunes.forEach((d, i) => { d.position.set(Math.sin(clock * .5 + i * 2) * .12, lerp(-5.8, (BOARD ? -2.25 - i * .3 : -3.05 - i * .42), rise), .2 + i * .22); d.material.opacity = end * (BOARD ? .8 : .96); d.scale.set(BOARD ? .73 : 1, BOARD ? .7 : 1, 1); });
     sun.position.set(0, lerp(-3.4, .35, io(seg(t, 250, 1600))), .06); sun.rotation.z = Math.sin(clock * .3) * .04;
     sun.material.opacity = io(seg(t, 250, 1300)) * end * (.85 + .15 * Math.sin(clock * 2.4));
     sun.scale.setScalar(1 + .25 * Math.sin(Math.PI * seg(t, CLASH, CLASH + 600)));

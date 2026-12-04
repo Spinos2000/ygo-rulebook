@@ -1,5 +1,6 @@
 // 強欲で謙虚な壺（3D）。合格した2Dの流れ（左が緑と黒・右が青と白の渦 → 山札の上の3枚が右から表に → 1枚選ぶ）はそのまま、真ん中に立体の壺を足した
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
+import { fitTable, tableRect } from './lab-momo.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, fail } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -59,7 +60,8 @@ function buildPot() {
 }
 
 async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
+  if (BOARD) renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
   document.body.appendChild(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
@@ -68,16 +70,16 @@ async function main() {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
   // 背景の渦：左は濃い緑と黒（強欲）、右は薄い青と白（謙虚）。全部その場で描く
-  const bu = { time: { value: 0 }, born: { value: 0 }, alpha: { value: 1 }, aspect: { value: 1 } };
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false,
+  const bu = { time: { value: 0 }, born: { value: 0 }, alpha: { value: 1 }, aspect: { value: 1 }, center: { value: new THREE.Vector2(.5, .56) }, area: { value: new THREE.Vector4(0, 0, 1, 1) } };
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: BOARD ? { BOARD: 1 } : {},
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 v; uniform float time, born, alpha, aspect;
+    fragmentShader: `varying vec2 v; uniform float time, born, alpha, aspect; uniform vec2 center; uniform vec4 area;
       vec3 lin(float r, float g, float b){ return pow(vec3(r, g, b) / 255., vec3(2.2)); }
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
       vec3 side(vec3 l, vec3 m, vec3 r){ float x = v.x; return x < .5 ? mix(l, m, smoothstep(.3, .5, x)) : mix(m, r, smoothstep(.5, .7, x)); }
       void main(){
-        vec2 p = (v - vec2(.5, .56)) * vec2(aspect, 1.); float r = length(p), a = atan(p.y, p.x);
+        vec2 p = (v - center) * vec2(aspect, 1.); float r = length(p), a = atan(p.y, p.x);
         float n = noise(p * 5. + vec2(time * .3, -time * .2)) * .6 + noise(p * 11. - time * .4) * .4;
         float w = a * 5. + r * 17. - time * 1.9 + n * 2.4;
         float arm = pow(.5 + .5 * sin(w), 2.), thin = pow(.5 + .5 * sin(w + 1.3), 14.);
@@ -88,7 +90,13 @@ async function main() {
         c += lin(200.,245.,255.) * exp(-r * r * 22.) * .5;
         c *= mix(1., .55, smoothstep(.35, .75, v.x));
         float edge = born * 1.6 - r; c = mix(vec3(0.), c, smoothstep(0., .35, edge));
-        gl_FragColor = vec4(mix(lin(10.,34.,24.), c, alpha * smoothstep(0., .2, edge + .001)), 1.);
+        #ifdef BOARD
+          // 卓の上では渦を半透明にして、盤面が透ける
+          float inside = smoothstep(0., .04, v.x - area.x) * smoothstep(0., .04, area.z - v.x) * smoothstep(0., .03, v.y - area.y) * smoothstep(0., .03, area.w - v.y);
+          gl_FragColor = vec4(c, alpha * smoothstep(0., .2, edge + .001) * .78 * inside);
+        #else
+          gl_FragColor = vec4(mix(lin(10.,34.,24.), c, alpha * smoothstep(0., .2, edge + .001)), 1.);
+        #endif
       }` }));
   bg.frustumCulled = false; bg.renderOrder = -1; scene.add(bg);
 
@@ -104,7 +112,7 @@ async function main() {
   pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3)); pg.setAttribute('size', new THREE.BufferAttribute(size, 1));
   const points = new THREE.Points(pg, new THREE.ShaderMaterial({ uniforms: pu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
     vertexShader: 'attribute float size; uniform float px; varying vec3 c; void main(){ c = color; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = size * px / -mv.z; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'uniform sampler2D map; varying vec3 c; void main(){ gl_FragColor = vec4(c * texture2D(map, gl_PointCoord).a, 1.); }' }));
+    fragmentShader: 'uniform sampler2D map; varying vec3 c; void main(){ gl_FragColor = vec4(c, texture2D(map, gl_PointCoord).a); }' }));
   points.frustumCulled = false; scene.add(points);
 
   const back = tex(backFace()), geo = new THREE.PlaneGeometry(.72, .72 * 344 / 236);
@@ -118,8 +126,10 @@ async function main() {
   let W = 0, H = 0, viewH = 4, t0 = null, pick = -1, pickAt = 0;
   const layout = () => {
     W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); camera.aspect = W / H;
-    const px = Math.min(W / 2.6, H / 4.4), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); viewH = H / px;
-    camera.position.set(0, 0, viewH / 2 / tan); camera.updateProjectionMatrix(); bu.aspect.value = W / H;
+    const fit = fitTable(W, H, 2.7, 3.9), px = fit ? fit.px : Math.min(W / 2.6, H / 4.4), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); viewH = H / px;
+    camera.position.set(fit ? fit.x : 0, fit ? fit.y : 0, viewH / 2 / tan); camera.updateProjectionMatrix(); bu.aspect.value = W / H;
+    const r = tableRect();
+    if (r) { bu.center.value.set((r.left + r.width / 2) / W, 1 - (r.top + r.height / 2) / H); bu.area.value.set(r.left / W, 1 - (r.top + r.height) / H, (r.left + r.width) / W, 1 - r.top / H); }
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
   };
 
@@ -189,11 +199,12 @@ async function main() {
 
   layout();
   draw(1800, -1, 0); // 先に一度描いて、途中で引っかからないようにする
-  let prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0;
+  let prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0, told = false;
   const tick = stamp => {
     now = stamp; if (t0 === null) { t0 = stamp; worst = 0; }
     if (innerWidth !== W || innerHeight !== H) layout();
     const t = time(), p = fixedPick === null ? pick : 1, since = fixedPick === null ? t - pickAt : Number(fixedPick);
+    if (!told && fixed === null && p >= 0 && since >= 2900 && parent !== window) { told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
     const a = performance.now(); draw(t, p, since); const ms = performance.now() - a;
     if (prev && stamp - prev < 500) { work += ms; gap += stamp - prev; n++; if (t > 100) worst = Math.max(worst, stamp - prev); }
     prev = stamp;
