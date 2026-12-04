@@ -2,16 +2,9 @@
 // → 目の光が地に魔法陣を描き、選んだモンスターが召喚されるように現れて手札へ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162126';
 
 const SINK = 900, EYE = 1700, CIRCLE = 2600, RISE = 3100, HAND = 4300;
-function circleCanvas() {
-  const c = canvas(512, 512), x = c.getContext('2d'); x.translate(256, 256); x.strokeStyle = '#d8c0ff'; x.lineCap = 'round';
-  for (const [r, w] of [[240, 7], [216, 3], [132, 4]]) { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
-  x.lineWidth = 5; x.beginPath(); for (let i = 0; i <= 5; i++) { const a = i * 2 / 5 * Math.PI * 2 - Math.PI / 2; i ? x.lineTo(Math.cos(a) * 216, Math.sin(a) * 216) : x.moveTo(Math.cos(a) * 216, Math.sin(a) * 216); } x.stroke();
-  x.lineWidth = 3; x.strokeStyle = '#a8ffc0'; for (let i = 0; i < 32; i++) { x.save(); x.rotate(i / 32 * Math.PI * 2); x.translate(0, -228); const [a, b] = SEEDS[i]; x.beginPath(); x.moveTo(0, -8); x.lineTo(0, 8); x.moveTo(-6 * a, -4); x.lineTo(6 * b, 3); x.stroke(); x.restore(); }
-  return c;
-}
 /** ねじれた黒い木：幹と枝を先細りの管で */
 function tree(i, mat) {
   const g = new THREE.Group(), [a, b, c] = SEEDS[i + 20];
@@ -41,7 +34,8 @@ function main() {
   const gy = (table && at3d(rectIn('[data-pile="0:gy"]'))) || { x: 2.1, y: -1.2, w: CW };
   const code = (table && table.fx3dPicked()) || '5504';
   const back = tex(cardBack()), witch = makeCard(tex(cardFace('4580')), back), found = makeCard(tex(cardFace(code)), back); scene.add(witch, found);
-  const circle = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(circleCanvas()), color: new THREE.Color(1.4, 1.1, 1.9), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); circle.renderOrder = 2; scene.add(circle);
+  const circle = circle3d(scene, 0xb090f0, 5, 2);
+  const deck = (table && at3d(rectIn('[data-pile="0:deck"]'))) || { x: 2.1, y: -2.3, w: CW };
   const e = eye(); scene.add(e.g);
   const ps = st.particles(460);
 
@@ -74,8 +68,9 @@ function main() {
     const up = seg(t, RISE, RISE + 900), u = out(up), go = io(seg(t, HAND, HAND + 800));
     const hand = (table && at3d(rectIn('#hand0'))) || { x: 0, y: -4.5 };
     found.opacity(up > 0 ? Math.min(1, up * 3) * (1 - seg(go, .85, 1)) : 0);
-    found.position.set(lerp(0, hand.x, go), lerp(-.65 + u * .35, hand.y, go), lerp(.05, 1.7, u) - go * .9);
-    found.rotation.set((1 - u) * -1.4, (1 - u) * Math.PI * 2 + Math.sin(clock * 1.5) * .1, 0); found.scale.setScalar(lerp(.3, 1.5, u) - go * .5);
+    // 山札から陣の上へ飛び出して、手札へ
+    found.position.set(lerp(lerp(deck.x, 0, u), hand.x, go), lerp(lerp(deck.y, -.3, u), hand.y, go), lerp(.1, 1.7, u) - go * .9 + Math.sin(u * Math.PI) * .4);
+    found.rotation.set((1 - u) * -1.4, (1 - u) * Math.PI * 2 + Math.sin(clock * 1.5) * .1, 0); found.scale.setScalar(lerp(deck.w / CW, 1.5, u) - go * .5);
     const pillar = io(seg(t, RISE - 100, RISE + 300)) * (1 - seg(t, RISE + 800, RISE + 1400));
     for (let i = 0; i < 110; i++) { const [a, b, c] = SEEDS[100 + i], f = (clock * (.4 + c * .6) + b) % 1, g = a * 6.28 + f * 4, r = .4 + c * 1.2; ps.put(Math.cos(g) * r * (1 - f * .4), -.9 + f * 3, .4 + Math.sin(g) * .4, .04 + c * .08, i % 3 ? [1.6, 1, 2.8] : [.9, 2.4, 1.4], pillar * Math.sin(f * Math.PI)); }
     // 森を漂う鬼火

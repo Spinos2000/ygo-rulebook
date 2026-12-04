@@ -2,7 +2,7 @@
 // 引き伸ばされながら渦を回って吸い込まれる → 穴が一点につぶれ、衝撃の輪が走る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js';
+import { stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204162126';
 
 const OPEN = 400, PULL = 1500, CRUSH = 4100;
 

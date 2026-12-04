@@ -2,17 +2,9 @@
 // → 緑の宝玉の杖が回りながら現れ、一閃 → 帯がほどけて中からブラック・マジシャンが降り立つ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204162126';
 
 const WRAP = 700, SLASH = 2700, LAND = 3600;
-function circleCanvas() {
-  const c = canvas(512, 512), x = c.getContext('2d'); x.translate(256, 256); x.strokeStyle = '#c8a0ff'; x.lineCap = 'round';
-  for (const [r, w] of [[244, 9], [216, 3], [160, 3], [150, 6], [56, 5]]) { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
-  x.lineWidth = 4; for (let k = 0; k < 2; k++) { x.beginPath(); for (let i = 0; i <= 3; i++) { const a = i / 3 * Math.PI * 2 + k * Math.PI / 3; i ? x.lineTo(Math.cos(a) * 150, Math.sin(a) * 150) : x.moveTo(Math.cos(a) * 150, Math.sin(a) * 150); } x.stroke(); }
-  for (let i = 0; i < 40; i++) { x.save(); x.rotate(i / 40 * Math.PI * 2); x.translate(0, -230); x.lineWidth = 3; const [a, b, d] = SEEDS[i + 3]; x.beginPath(); x.moveTo(-7 * a, -8); x.lineTo(7 * b, -1); x.lineTo(-6 * d, 8); x.stroke(); x.restore(); }
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; x.beginPath(); x.arc(Math.cos(a) * 188, Math.sin(a) * 188, 22, 0, 7); x.stroke(); x.beginPath(); x.moveTo(Math.cos(a) * 56, Math.sin(a) * 56); x.lineTo(Math.cos(a) * 150, Math.sin(a) * 150); x.stroke(); }
-  return c;
-}
 function staff() {
   const g = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ color: 0x2a1450, metalness: .8, roughness: .24, transparent: true });
@@ -32,7 +24,8 @@ function main() {
   if (table) { const S = table.__duel.state, u = S.players[0].mzone.find(u => u !== null && S.cards[u].code === '4041'); if (u !== undefined && u !== null) { const p = at3d(rectIn(`#board [data-uid="${u}"]`)); if (p) at = p; } }
   const k = at.w / CW;
   const mage = makeCard(tex(cardFace('4041')), tex(cardBack())); scene.add(mage);
-  const circles = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(circleCanvas()), color: new THREE.Color(i ? .7 : 1.4, i ? .5 : 1, i ? 1.4 : 2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 2; scene.add(m); return m; });
+  const circles = [0, 1].map(i => circle3d(scene, i ? 0x5a40c0 : 0xb888f0, i ? 6 : 3, i ? 2 : 1));
+  const from = (table && at3d(rectIn('#hand0'))) || { x: 0, y: -4.6 };
   // 布の帯：らせんに沿う平たい帯。裾へ向かって細く
   const ribbons = Array.from({ length: 6 }, (_, i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 60, 1), new THREE.MeshStandardMaterial({ color: [0x2a0a58, 0x4a1a80, 0x12062c][i % 3], emissive: [0x2a0860, 0x501a90, 0x1a0830][i % 3], emissiveIntensity: .9, metalness: .5, roughness: .35, side: THREE.DoubleSide, transparent: true }));
@@ -71,9 +64,12 @@ function main() {
     // 降り立つ
     const appear = seg(t, SLASH + 100, SLASH + 500), down = inn(seg(t, SLASH + 300, LAND));
     const bounce = t > LAND && t < LAND + 450 ? Math.abs(Math.sin((t - LAND) / 140)) * .13 * (1 - (t - LAND) / 450) : 0;
-    mage.opacity(appear * end);
-    mage.position.set(at.x, at.y + (1 - down) * .45 + bounce, lerp(1.8, .1, down)); mage.rotation.set((1 - down) * -.35, (1 - out(seg(t, SLASH + 100, LAND))) * Math.PI * 2, 0); mage.scale.setScalar(k * lerp(1.8, 1, down));
-    sh(at.x + .1, at.y - .15, CW * k * 1.7, CH * k * 1.45, appear * .55 * end);
+    // 始め：手札から舞い上がり、帯の柱の中へ吸いこまれる
+    const lift = io(seg(t, 150, WRAP + 500)), inside = seg(t, WRAP + 300, WRAP + 700) * (1 - appear);
+    mage.opacity((appear > 0 ? 1 : 1 - inside) * io(seg(t, 0, 200)) * end);
+    if (t < SLASH + 100) { mage.position.set(lerp(from.x, at.x, lift), lerp(from.y, at.y + .45, lift), lerp(.2, 1.8, lift)); mage.rotation.set(-.35 * lift, io(seg(t, 300, WRAP + 700)) * Math.PI * 4, 0); mage.scale.setScalar(k * lerp(1, 1.8, lift)); }
+    else { mage.position.set(at.x, at.y + (1 - down) * .45 + bounce, lerp(1.8, .1, down)); mage.rotation.set((1 - down) * -.35, (1 - out(seg(t, SLASH + 100, LAND))) * Math.PI * 2, 0); mage.scale.setScalar(k * lerp(1.8, 1, down)); }
+    sh(mage.position.x + .1, mage.position.y - .15, CW * k * 1.7, CH * k * 1.45, mage.visible ? .5 * end : 0);
     const land = seg(t, LAND, LAND + 700);
     if (land > 0 && land < 1) { shake = Math.max(shake, .08 * (1 - land)); for (let n = 0; n < 70; n++) { const [a, b, c] = SEEDS[n + 40], g = a * 6.28, r = out(land) * (.6 + b * 1.6); ps.put(at.x + Math.cos(g) * r, at.y + Math.sin(g) * r * .65, .1 + c * .5, .05 + c * .1, [2, 1.3, 3], 1 - land); } }
     for (let i = 0; i < 90; i++) { const [a, b, c] = SEEDS[i + 300 - 90], f = (clock * (.25 + c * .35) + b) % 1, g = a * 6.28 + clock + f * 3, r = (.8 + c * 1.3) * k; ps.put(at.x + Math.cos(g) * r, at.y - .9 + f * 3.4, .4 + Math.sin(g) * .5, .035 + c * .07, [1.7, 1, 3], Math.sin(f * Math.PI) * .75 * io(seg(t, 300, 1200)) * end); }
