@@ -98,6 +98,8 @@ function overlay(file) {
   document.body.appendChild(frame);
   guard = setTimeout(stop, 15000); // 終わりの知らせが来ないページでも閉じる
 }
+/** カードを替える時は読み直す（前の札の動きが残ったまま次の盤面に入ると、卓がエラーになる） */
+function go(file) { location.replace(`${location.pathname}?play=${file}`); }
 /** カードを1枚、最初から自動で見せる */
 function ready(file) {
   stop(); window.__duel.fxLogClear();
@@ -110,9 +112,9 @@ function ready(file) {
   list.hidden = true; $('bar').hidden = false;
   $('name').textContent = `${current + 1}/${FX.length} ${FX[current][0]}`;
 }
-for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => ready(file); list.querySelector('.row').appendChild(b); }
-$('again').onclick = () => ready(FX[current][1]);
-$('next').onclick = () => ready(FX[(current + 1) % FX.length][1]);
+for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => go(file); list.querySelector('.row').appendChild(b); }
+$('again').onclick = () => go(FX[current][1]);
+$('next').onclick = () => go(FX[(current + 1) % FX.length][1]);
 $('back').onclick = () => { stop(); using = null; $('bar').hidden = true; list.hidden = false; };
 function show3d(file, uid) { picked = uid; active = { file, ...USE[file] }; shown++; overlay(file); }
 /* 卓の演出の記録を見て、専用演出の時に3Dを重ねる */
