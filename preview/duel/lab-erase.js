@@ -1,4 +1,5 @@
 // 手札抹殺（3D）。合格した2Dの流れのまま：場の真ん中に底なしの穴が開く → お互いの手札が裏表に回りながら渦に巻かれて落ちる → 穴が薄れて消える → 捨てた枚数を引く
+import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
@@ -113,6 +114,7 @@ async function main() {
   };
 
   const mist = fog3d(scene, { color: [.09, .02, .08] });
+  const pop = burst(scene, { color: 0x6a4050, emissive: 0x2a0818, metal: .2 });
   const draw = t => {
     const clock = performance.now() / 1000;
     const open = io(seg(t, 250, 900)), gone = io(seg(t, SHUT, SHUT + 1800)), vis = open * (1 - gone);
@@ -158,6 +160,7 @@ async function main() {
     points.geometry.setDrawRange(0, k);
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     mist.update(performance.now() / 1000, bu.dim.value);
+    pop(t - 300, center, camera);
     post.render(scene, camera);
   };
   solidify(renderer, scene).visible = false;

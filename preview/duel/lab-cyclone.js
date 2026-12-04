@@ -1,4 +1,5 @@
 // サイクロン（3D）：風の渦が立ち上がって札へ走り、巻き上げて引き裂く
+import { burst } from './lab-burst.js';
 import { THREE, V, stage, host, seg, io, out, lerp, SEEDS, NOISE } from './lab-colo.js';
 const S = stage({ base: [.002, .012, .014], alt: [.012, .055, .05], strength: .45 });
 const HIT = 1350, TEAR = 1900; S.end = 2900; S.fade = 1300;
@@ -22,6 +23,7 @@ for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
   const g = new THREE.PlaneGeometry(1 / 3, 1 / 3), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (i + uv.getX(k)) / 3, (j + uv.getY(k)) / 3);
   const m = S.add(g, new THREE.MeshBasicMaterial({ map: face, transparent: true, side: THREE.DoubleSide })); m.userData = { x: (i - 1) / 3, y: (j - 1) / 3 }; pieces.push(m);
 }
+const pop = burst(S.scene, { color: 0xbdfff0, emissive: 0x0c4a3a });
 let T = { p: V(.2, .6, 0), w: .42, h: .61 }, from = V(0, -1.4, 0);
 S.start(() => { T = S.rect(t0?.rect, T); from = V(0, -S.vh / 2 + .55, 0); }, (t, fade, clock) => {
   const born = out(seg(t, 100, 600)), go = io(seg(t, 450, HIT)), leave = seg(t, TEAR + 300, TEAR + 1000);
@@ -36,6 +38,7 @@ S.start(() => { T = S.rect(t0?.rect, T); from = V(0, -S.vh / 2 + .55, 0); }, (t,
     m.position.set(cx + Math.cos(spin) * u.x * T.w + Math.cos(ang) * tear * (.2 + b * .6), cy + u.y * T.h + tear * (.2 + c * .9) + Math.sin(ang) * tear * .2, .25 + Math.sin(spin) * u.x * T.w + tear * (d - .4));
     m.rotation.set(tear * a * 8, spin + tear * b * 9, tear * (c - .5) * 6); m.scale.set(T.w, T.h, 1).multiplyScalar(1 - tear * .3); m.material.opacity = 1 - seg(tear, .55, 1);
   });
+  pop(t - TEAR, T.p, S.camera);
   leaf.opacity = born * (1 - leave) * fade;
   debris.forEach((m, i) => { const [a, b, c] = SEEDS[i + 40], h = (clock * (.5 + c * .5) + b) % 1, g = a * 6.28 + clock * (7 - h * 3), r = .08 + h * h * .5; m.position.set(x + Math.cos(g) * r, y + h * 1.05 + Math.sin(g) * r * .35, h * .5 + Math.sin(g) * r * .6); m.rotation.set(clock * 9 * a, clock * 7 * b, 0); m.scale.setScalar(Math.max(.001, (.012 + c * .025) * born)); });
   for (let i = 0; i < 200; i++) { const [a, b, c] = SEEDS[i], h = (clock * (.6 + c * .8) + b) % 1, g = a * 6.28 + clock * 8 - h * 4, r = .05 + h * h * .6; S.put(x + Math.cos(g) * r, y + h * 1.1 + Math.sin(g) * r * .35, h * .5 + Math.sin(g) * r * .5, .01 + c * .028, [.5, 1.7, 1.3], born * (1 - leave) * fade * Math.sin(h * Math.PI)); }

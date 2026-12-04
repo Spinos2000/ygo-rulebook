@@ -1,4 +1,5 @@
 // 次元幽閉（3D）。合格した2Dの流れのまま：攻撃してきたモンスターの後ろで空間が裂ける → 鎖が巻きつく → 引きずりこまれる → 裂け目が閉じる
+import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
@@ -114,6 +115,7 @@ async function main() {
   };
 
   const mist = fog3d(scene, { color: [.1, .05, .22] });
+  const pop = burst(scene, { color: 0xa77cff, emissive: 0x3a1480 });
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     const open = out(seg(t, OPEN, OPEN + 550)), shut = inn(seg(t, SHUT, SHUT + 260)), o = open * (1 - shut);
@@ -161,6 +163,7 @@ async function main() {
     points.geometry.setDrawRange(0, k);
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     mist.update(performance.now() / 1000, bu.dim.value);
+    pop(t - SHUT - 220, T, camera);
     post.render(scene, camera);
   };
   solidify(renderer, scene);

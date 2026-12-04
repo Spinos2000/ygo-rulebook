@@ -1,4 +1,5 @@
 // 奈落の落とし穴（3D）：召喚されたモンスターの足元の地面が割れて崩れ、底なしの穴へ落ちる → 穴が閉じる
+import { burst } from './lab-burst.js';
 import { THREE, V, stage, host, seg, io, out, inn, SEEDS, NOISE } from './lab-colo.js';
 const S = stage({ base: [.006, .003, .002], alt: [.04, .018, .006], strength: .42 });
 const OPEN = 600, FALL = 1300, SHUT = 2700; S.shadow = false; S.end = 3000; S.fade = 1300;
@@ -18,6 +19,7 @@ const rocks = Array.from({ length: 40 }, () => S.add(new THREE.DodecahedronGeome
 const falling = Array.from({ length: 26 }, () => S.add(new THREE.DodecahedronGeometry(1, 0), rockMat));
 const target = host?.fx3dNewMonster?.(1);
 const card = S.card(target?.code); S.scene.add(card); card.renderOrder = 2;
+const pop = burst(S.scene, { color: 0x8a6038, emissive: 0x1a0c04, metal: .1, count: 46 });
 let T = { p: V(0, .55, 0), w: .46, h: .67 };
 S.start(() => { T = S.rect(target?.rect, T); }, (t, fade, clock) => {
   const open = io(seg(t, OPEN, OPEN + 550)), shut = io(seg(t, SHUT, SHUT + 700)), o = open * (1 - shut), R = Math.max(T.w, T.h) * .95;
@@ -26,6 +28,7 @@ S.start(() => { T = S.rect(target?.rect, T); }, (t, fade, clock) => {
   hu.alpha.value = Math.min(1, o * 2.5) * fade; hole.position.copy(T.p); hole.scale.set(R * Math.max(.05, o), 1, R * Math.max(.05, o)); hole.visible = o > .001;
   cracks.forEach((m, i) => { const g = out(seg(t, 150 + i * 25, OPEN + 100 + i * 25)); m.position.copy(T.p); m.scale.set(Math.max(.001, R * g * .75), Math.max(.001, R * g * .75), 1); m.material.opacity = g * (1 - seg(t, FALL + 600, SHUT + 500)) * fade; });
   rockMat.opacity = fade;
+  pop(t - OPEN, T.p, S.camera);
   rocks.forEach((m, i) => { const [a, b, c] = SEEDS[i + 20], g = i / 40 * 6.28 + (a - .5) * .2, r = R * Math.max(.05, o) * (1 + (b - .4) * .14); m.visible = open > 0 && shut < 1; m.position.set(T.p.x + Math.cos(g) * r, T.p.y + Math.sin(g) * r, .02 + (1 - open) * c * .4); m.rotation.set(a * 6, b * 6, c * 6); m.scale.setScalar(Math.max(.001, (.025 + c * .045) * open * (1 - shut))); });
   falling.forEach((m, i) => { const [a, b, c, d] = SEEDS[i + 90], f = seg(t, OPEN + b * 700, OPEN + 900 + b * 900), g = a * 6.28, r = R * (.8 - f * .55); m.visible = f > 0 && f < 1; m.position.set(T.p.x + Math.cos(g) * r, T.p.y + Math.sin(g) * r, .1 - f * f * 1.4); m.rotation.set(f * 9 * c, f * 7, d * 6); m.scale.setScalar(.02 + c * .035); });
   const slip = io(seg(t, FALL - 300, FALL)), fall = inn(seg(t, FALL, FALL + 1100));

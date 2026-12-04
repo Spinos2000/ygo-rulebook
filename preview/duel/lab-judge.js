@@ -1,4 +1,5 @@
 // 神の宣告（3D）。天から光が降り、金の輪が相手の札を取り囲む → 裁きの天秤が傾く → 封印の印が打ち下ろされ、札が砕けて光に還る
+import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
@@ -145,6 +146,7 @@ async function main() {
   };
 
   const mist = fog3d(scene, { color: [.2, .16, .09] });
+  const pop = burst(scene, { color: 0xffe08a, emissive: 0x6a4a10, metal: .9, count: 44 });
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     const hit = t >= STAMP ? 1 - seg(t, STAMP, STAMP + 420) : 0, brk = seg(t, BREAK, BREAK + 900), flash = (t >= STAMP ? 1 - seg(t, STAMP, STAMP + 260) : 0) * .5 + (t >= BREAK ? 1 - seg(t, BREAK, BREAK + 380) : 0) * .35;
@@ -201,6 +203,7 @@ async function main() {
     points.geometry.setDrawRange(0, k);
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     mist.update(performance.now() / 1000, bu.dim.value);
+    pop(t - BREAK, T, camera);
     post.render(scene, camera);
   };
   solidify(renderer, scene);

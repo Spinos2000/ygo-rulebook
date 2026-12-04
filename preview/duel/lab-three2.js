@@ -1,4 +1,5 @@
 // Three.js 作り込み版：櫃は形そのもの（面取り・段・蓋の厚み・取っ手・留め金・彫り）、金属の映りこみ、影、光のにじみ、奥行きのある穴
+import { fog3d } from './lab-fog.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { state, seg, out, io, lerp, SEEDS, FADE_AT, cardCanvas, dotCanvas, run, fail } from './lab-common.js';
 
@@ -223,6 +224,7 @@ async function main() {
     pu.px.value = buf.y / 2 / tan;
   };
 
+  const mist = fog3d(scene, { color: [.2, .15, .05], density: .12 });
   const draw = t => {
     if (innerWidth !== W || innerHeight !== H) layout();
     const S = state(t), F = S.fade, R = S.roll, time = t / 1000;
@@ -275,6 +277,7 @@ async function main() {
     points.geometry.setDrawRange(0, n);
     for (const k of ['position', 'color', 'size']) pg.attributes[k].needsUpdate = true;
     flash.style.opacity = S.flash * .45;
+    mist.update(performance.now() / 1000, Math.min(1, t / 500) * F);
     post.render(scene, camera);
   };
   draw(4000); draw(1500); // 先に一度描いて、途中で引っかからないようにする
