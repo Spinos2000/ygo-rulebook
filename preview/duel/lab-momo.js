@@ -60,6 +60,28 @@ export function fitTable(W, H, unitsW = 5.8, unitsH = 7.6) {
 /** 卓の上に重ねる時は、霧や闇を盤面の中だけに、ふちをぼかして出す（外の画面はそのまま見える） */
 export const FEATHER = BOARD ? 'float feather = smoothstep(3.25, 2.5, abs(p.x)) * smoothstep(4.5, 3.4, abs(p.y));' : 'float feather = 1.;';
 
+/* ---------- 卓で本物のカードを使った時（3Dデモの「卓で使う」）。親の卓から札の場所と番号を読む ---------- */
+/** 卓で使った時だけ親。見本の再生（卓の操作なし）の時は null */
+export const table = (() => { try { return BOARD && parent !== window && parent.__duel && parent.fx3dPicked && parent.fx3dPicked() != null ? parent : null; } catch (e) { return null; } })();
+const tableRoot = () => table.document.getElementById('duel-host').shadowRoot;
+/** 画面の四角 → 3Dの場所（z=0 の面）と大きさ */
+export function at3d(r) {
+  const fit = fitTable(innerWidth, innerHeight); if (!fit || !r) return null;
+  return { x: (r.left + r.width / 2 - innerWidth / 2) / fit.px + fit.x, y: -(r.top + r.height / 2 - innerHeight / 2) / fit.px + fit.y, w: r.width / fit.px, h: r.height / fit.px };
+}
+export const rectIn = q => { const e = table && tableRoot().querySelector(q); return e ? e.getBoundingClientRect() : null; };
+/** 卓の演出がいま隠している盤面のモンスター（＝この演出で動く本物の札） */
+export function movingCards() {
+  if (!table) return [];
+  const S = table.__duel.state;
+  return [...tableRoot().querySelectorAll('#board [data-uid]')].filter(e => e.style.visibility === 'hidden').map(e => {
+    const uid = Number(e.dataset.uid), c = S.cards[uid], r = e.getBoundingClientRect();
+    return c && (c.zone === 'mzone' || c.zone === 'emz') ? { uid, code: c.code, card: c, rect: r, side: r.width > r.height } : null;
+  }).filter(Boolean);
+}
+if (table) { const st = document.createElement('style'); st.textContent = '.bar.bottom{display:none!important}'; document.head.appendChild(st); } // 卓で使う時は、見本用の言葉とボタンは出さない
+export const done = () => { if (parent !== window) parent.postMessage({ fx3d: 'done' }, location.origin); };
+
 /** にじむ霧（1枚の板に描く）。set(濃さ, 時計) */
 export function mist(scene, colorA, colorB, z = .05) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, a: { value: new THREE.Color(colorA) }, b: { value: new THREE.Color(colorB) } };

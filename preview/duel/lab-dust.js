@@ -2,7 +2,7 @@
 // → 攻め込んだ相手の3体が壁にぶつかって弾かれ、壁がほどけた砂嵐に飲まれて、順に裏返って横向きになる
 import { THREE, BOARD } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js';
 
 const WALL = 600, CLASH = 2300, BLOW = 2650, FLIPS = 3050;
 const BASE = -1.9, RAD = 2.75;
@@ -57,9 +57,13 @@ function main() {
   const st = stage(), { scene } = st;
   const fog = mist(scene, 0x3a2408, 0xa87c40);
   const back = tex(cardBack());
-  const cards = ['4041', '4983', '5504'].map((code, i) => {
+  // 卓で使った時は、裏返る本物のモンスター（場所・大きさ・向き）に合わせる
+  const real = movingCards().map(m => ({ code: m.code, p: at3d(m.rect), side: m.side })).filter(m => m.p);
+  const list = table && real.length ? real : ['4041', '4983', '5504'].map((code, i) => ({ code, p: { x: (i - 1) * 1.25, y: 2.1 }, side: false }));
+  const cards = list.map(({ code, p, side }) => {
     const card = makeCard(tex(cardFace(code)), back); scene.add(card);
-    return { card, sh: shadow(scene, st.dot), x: (i - 1) * 1.25, y: 2.1 };
+    const k = p.w ? (side ? p.h : p.w) / CW : 1; card.scale.setScalar(k);
+    return { card, k, side, sh: shadow(scene, st.dot), x: p.x, y: p.y };
   });
   const sun = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), new THREE.MeshBasicMaterial({ map: tex(sunCanvas()), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sun.renderOrder = 1; scene.add(sun);
@@ -115,10 +119,10 @@ function main() {
       const press = lunge * (1 - repel);
       c.card.position.set(c.x * (1 - press * .35) + Math.sin(t / 21 + i) * .07 * quake, c.y - press * 1.55 + Math.sin(repel * Math.PI) * .3 + up * .35, .12 + press * 1.7 + up * 1.4);
       c.card.rotation.set(-press * .5 + Math.sin(repel * Math.PI) * .8 + up * .5, 0, 0);
-      c.card.rotateZ(flip * Math.PI / 2 + Math.sin(repel * Math.PI) * (i - 1) * .4 + Math.sin(t / 33 + i) * .09 * quake);
+      c.card.rotateZ((c.side ? 1 : flip) * Math.PI / 2 + Math.sin(repel * Math.PI) * (i - 1) * .4 + Math.sin(t / 33 + i) * .09 * quake);
       c.card.rotateY(flip * Math.PI);
       c.card.opacity(io(seg(t, 0, 400)) * end);
-      c.sh(c.card.position.x + c.card.position.z * .1, c.card.position.y - c.card.position.z * .15, lerp(CW, CH, flip) * 1.5, lerp(CH, CW, flip) * 1.4, Math.max(.1, .55 - c.card.position.z * .2) * end);
+      c.sh(c.card.position.x + c.card.position.z * .1, c.card.position.y - c.card.position.z * .15, lerp(CW, CH, flip) * 1.5 * c.k, lerp(CH, CW, flip) * 1.4 * c.k, Math.max(.1, .55 - c.card.position.z * .2) * end);
     });
     const spark = seg(t, CLASH, CLASH + 600);
     if (spark > 0 && spark < 1) for (let n = 0; n < 90; n++) { const [a, b, d] = SEEDS[n + 200], g = a * 6.28, r = out(spark) * (.3 + b * 2); grain.put(Math.cos(g) * r, BASE + RAD * .95 + Math.sin(g) * r * .45, 1 + d, .06 + d * .1, [3, 2.4, 1], 1 - spark); }

@@ -1,7 +1,7 @@
 // 魔宮の賄賂（3D）。合格した2Dの流れ：霧の闇 → 金貨3枚を同時に投げる → 相手が受け取る → 無効にした魔法が砕ける → 相手が1枚引く
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, TOTAL, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js';
 
 const THROW = 700, TAKE = 2500, HIT = 3050, DRAW = 3850;
 
@@ -58,6 +58,10 @@ function main() {
     }
   }
   const sp = shadow(scene, st.dot);
+  if (table) {
+    const a = at3d(rectIn('#hand0')), z = at3d(rectIn('#hand1'));
+    coins.forEach((c, i) => { if (a) c.from = [a.x + (i - 1) * .4, a.y + .3]; if (z) { c.rest = [z.x + (i - 1) * .55, z.y - .7 - (i % 2) * .3]; c.land = [z.x + (i - 1) * .9, z.y - 1.5 - i * .25]; } });
+  }
   const ps = st.particles(420);
   const TARGET = { x: 0, y: .9 };
 
@@ -92,12 +96,12 @@ function main() {
 
     // 相手の魔法：震えて、砕ける
     const appear = out(seg(t, 200, 700)), crack = seg(t, HIT, HIT + 1100), quake = seg(t, HIT - 450, HIT);
-    spell.opacity(t < HIT ? appear : 0);
+    spell.opacity(!table && t < HIT ? appear : 0);
     spell.position.set(TARGET.x + Math.sin(t / 22) * .05 * quake, TARGET.y, .12 + .15 * quake);
     spell.rotation.set(0, Math.sin(clock) * .1, Math.sin(t / 31) * .05 * quake);
-    sp(TARGET.x + .06, TARGET.y - .1, CW * 1.5, CH * 1.35, t < HIT ? .5 * appear : 0);
+    sp(TARGET.x + .06, TARGET.y - .1, CW * 1.5, CH * 1.35, !table && t < HIT ? .5 * appear : 0);
     shards.forEach(h => {
-      h.m.visible = t >= HIT && crack < 1;
+      h.m.visible = !table && t >= HIT && crack < 1;
       const [a, b, c] = h.s, d = out(crack) * (1.2 + a * 2.2), len = Math.hypot(h.cx, h.cy) || 1;
       h.m.position.set(TARGET.x + h.cx + h.cx / len * d, TARGET.y + h.cy + h.cy / len * d - crack * crack * (1 + b), .2 + (c - .3) * d);
       h.m.rotation.set(crack * (a - .5) * 12, crack * (b - .5) * 12, crack * (c - .5) * 8);
@@ -112,7 +116,7 @@ function main() {
 
     // 相手が1枚引く
     const d = seg(t, DRAW, DRAW + 800), de = io(d);
-    draw1.opacity(d > 0 && d < 1 ? Math.min(1, d * 6) * (1 - seg(d, .85, 1)) : 0);
+    draw1.opacity(!table && d > 0 && d < 1 ? Math.min(1, d * 6) * (1 - seg(d, .85, 1)) : 0);
     draw1.position.set(lerp(2.35, 0, de), lerp(2.9, 4.3, de), .2 + Math.sin(d * Math.PI) * 1.1);
     draw1.rotation.set(0, Math.sin(d * Math.PI) * 1.4, lerp(0, .5, de)); draw1.scale.setScalar(.75);
 

@@ -1,7 +1,7 @@
 // 増援（3D）。合格した2Dの流れ：山札が光って震える → 扇形に開いて選ぶ → 選んだ1枚が雑に落ちる → 剣が勢いよく刺さる → 剣は光の玉になって消え、カードは手札へ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn } from './lab-momo.js';
 
 const OPEN = 1700, PICKABLE = 2500;
 
@@ -74,6 +74,8 @@ function main() {
   const codes = ['5503', '5559', '4983', '4368', '5503']; // 戦士族
   const fan = codes.map(n => { const c = makeCard(tex(cardFace(n)), back); scene.add(c); return c; });
   const sw = sword(); scene.add(sw);
+  const chosenCode = table ? table.fx3dPicked() : null;
+  if (chosenCode) { fan[2].children[1].material.map = tex(cardFace(chosenCode)); }
   const crack = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: tex(crackCanvas()), transparent: true, depthWrite: false })); crack.renderOrder = 2; scene.add(crack);
   const cardShadow = shadow(scene, st.dot), swordShadow = shadow(scene, st.dot);
   const ps = st.particles(420);
@@ -100,11 +102,11 @@ function main() {
     const charge = seg(t, 300, OPEN) * (1 - seg(t, OPEN, OPEN + 500));
     deck.forEach((c, i) => {
       const s = SEEDS[i], q = charge * (i / 14);
-      c.opacity(1);
+      c.opacity(chosenCode ? 0 : 1);
       c.position.set(DECK.x + Math.sin(t / 19 + i) * .05 * charge * s[0], DECK.y + i * .006 + Math.cos(t / 23 + i * 2) * .035 * charge, .02 + i * .022 + q * .22 * Math.abs(Math.sin(t / 60 + i)));
       c.rotation.set(0, Math.PI, Math.sin(t / 27 + i) * .09 * charge * (s[1] - .5) * 2);
     });
-    deckShadow(DECK.x + .1, DECK.y - .1, CW * 1.4, CH * 1.3, .5);
+    deckShadow(DECK.x + .1, DECK.y - .1, CW * 1.4, CH * 1.3, chosenCode ? 0 : .5);
     if (charge > 0) {
       ps.put(DECK.x, DECK.y, .45, 2.4 * charge, [2.6, 2, .7], .7 * charge);
       for (let n = 0; n < 60; n++) { const [a, b, c] = SEEDS[60 + n], f = (clock * (.9 + c) + b) % 1; ps.put(DECK.x + (a - .5) * 1.1, DECK.y + (b - .5) * 1.3 + f * .5, .3 + f * 1.4, .04 + c * .08, [3, 2.3, .8], charge * (1 - f)); }
@@ -126,12 +128,13 @@ function main() {
         let x = lerp(fx, LAND.x - .35, lift), y = lerp(fy, LAND.y + .5, lift), z = lerp(.3, 2.6, lift);
         x = lerp(x, LAND.x, drop); y = lerp(y, LAND.y, drop); z = lerp(z, .06, drop) + bounce;
         const kick = since > 1660 && since < 1900 ? Math.sin((since - 1660) / 18) * .06 * (1 - (since - 1660) / 240) : 0;
-        c.position.set(lerp(x, 0, go), lerp(y, -4.9, go), z + Math.sin(go * Math.PI) * 1.2);
+        const hand = chosenCode && at3d(rectIn('#hand0')), hx = hand ? hand.x : 0, hy = hand ? hand.y : -4.9;
+        c.position.set(lerp(x, hx, go), lerp(y, hy, go), z + Math.sin(go * Math.PI) * 1.2);
         c.rotation.set((1 - drop) * -.9 * lift + kick, drop * (1 - drop) * 2.4, lerp(-k * .13, TILT, drop) + (1 - drop) * lift * 2.2 + kick);
         c.scale.setScalar(1.15 - go * .35); a = 1 - seg(since, 4350, 4550);
         cardShadow(c.position.x + c.position.z * .1, c.position.y - c.position.z * .14, CW * 1.5 + c.position.z * .2, CH * 1.35 + c.position.z * .2, a * Math.max(.1, .55 - c.position.z * .15));
       }
-      c.opacity(a);
+      c.opacity(chosenCode && i !== 2 ? 0 : a);
     });
     if (!chosen) cardShadow(0, 0, 1, 1, 0);
 
@@ -167,7 +170,8 @@ function main() {
   let prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0, told = false;
   const tick = stamp => {
     now = stamp; if (t0 === null) { t0 = stamp; worst = 0; }
-    const t = time(), p = fixedPick === null ? pick : 2, since = fixedPick === null ? t - pickAt : Number(fixedPick);
+    if (chosenCode && pick < 0) { pick = 2; pickAt = time(); t0 -= 0; }
+    const t = chosenCode ? time() + PICKABLE : time(), p = fixedPick === null ? pick : 2, since = fixedPick === null ? (chosenCode ? time() - pickAt : t - pickAt) : Number(fixedPick);
     // 卓の上で開いている時は、終わったら知らせて閉じてもらう
     if (!told && fixed === null && p >= 0 && since >= 4300 + FADE && parent !== window) { told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
     const a = performance.now(); draw(t, p, since); const ms = performance.now() - a;

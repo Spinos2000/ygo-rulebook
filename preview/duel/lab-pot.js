@@ -1,6 +1,6 @@
 // 強欲で謙虚な壺（3D）。合格した2Dの流れ（左が緑と黒・右が青と白の渦 → 山札の上の3枚が右から表に → 1枚選ぶ）はそのまま、真ん中に立体の壺を足した（顔は付けず、形と金の装飾を作り込む：先輩 12-04）
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
-import { fitTable, tableRect, cardFace, cardBack } from './lab-momo.js';
+import { fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, fail } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -175,7 +175,7 @@ async function main() {
   });
 
   const draw = (t, picked, since) => {
-    const clock = performance.now() / 1000, end = picked >= 0 ? io(seg(since, 900, 2700)) : 0;
+    const clock = performance.now() / 1000, end = table ? io(seg(t, 2300, 3300)) : picked >= 0 ? io(seg(since, 900, 2700)) : 0;
     bu.time.value = clock; bu.born.value = out(seg(t, 0, 900)); bu.alpha.value = 1 - end;
     lg.intensity = lb.intensity = 2.2 * (1 - end);
 
@@ -191,8 +191,8 @@ async function main() {
 
     cards.forEach((c, i) => {
       const x = (i - 1) * .8, start = 1550 + i * 170, fly = seg(t, start, start + 750), e = out(fly);
-      const flip = io(seg(t, FLIP + (2 - i) * 260, FLIP + (2 - i) * 260 + 380)); // 右のカードから表になる
-      c.visible = t >= start;
+      const flip = table ? 0 : io(seg(t, FLIP + (2 - i) * 260, FLIP + (2 - i) * 260 + 380)); // 右のカードから表になる
+      c.visible = t >= start && !(table && end > .6);
       const idle = Math.sin(clock * 1.8 + i * 2) * .025 * seg(t, READY - 300, READY);
       c.position.set(lerp(0, x, e), lerp(.9, -.4, e) + Math.sin(fly * Math.PI) * .75 + idle, lerp(-.3, .15, e) + Math.sin(flip * Math.PI) * .3);
       c.rotation.set((1 - e) * 2.2, Math.PI * (1 - flip) + (1 - e) * 2.5, (1 - e) * (i - 1) * 1.2 + (1 - e) * .5);
@@ -222,7 +222,8 @@ async function main() {
     if (burst > 0 && burst < 1) for (let i = 150; i < 260; i++) { const [a, b, c] = SEEDS[i], d = out(burst) * (.4 + b * 1.3), g = (a - .5) * 2.6; put(Math.sin(g) * d, pot.position.y + .6 + Math.cos(g) * d - burst * burst * b, (c - .5) * .8, .03 + c * .08, i % 2 ? [.5, 2.6, 1] : [2, 2.4, 3], 1 - burst); }
     points.geometry.setDrawRange(0, n);
     for (const k of ['position', 'color', 'size']) pg.attributes[k].needsUpdate = true;
-    say.textContent = picked < 0 && t >= READY ? '3枚から1枚をタップで選ぶ' : '';
+    if (table && !draw.told && t >= 3300) { draw.told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
+    say.textContent = !table && picked < 0 && t >= READY ? '3枚から1枚をタップで選ぶ' : '';
     post.render(scene, camera);
   };
 

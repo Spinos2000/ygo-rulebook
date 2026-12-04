@@ -2,7 +2,7 @@
 // → 電気が流れてカードとコントローラーが震える → 表示形式が変わる／奪う（「もう一度」を押すと交互）。カードの絵は貼らず、形で作る
 import { THREE } from './lab-3d.js';
 import { seg, io, out, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack } from './lab-momo.js';
+import { stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js';
 
 const CORD0 = 1150, CORD1 = 2500, ACT = 3800;
 
@@ -71,7 +71,8 @@ function main() {
   const st = stage(), { scene } = st;
   const bg = hell(scene);
   const back = tex(cardBack());
-  const card = makeCard(tex(cardFace('4983')), back); scene.add(card);
+  const real = movingCards()[0];
+  const card = makeCard(tex(cardFace(real ? real.code : '4983')), back); scene.add(card);
   const cardShadow = shadow(scene, st.dot), padShadow = shadow(scene, st.dot);
   const pad = buildPad(); scene.add(pad.g);
   const cordMat = new THREE.MeshStandardMaterial({ color: 0x15131c, metalness: .7, roughness: .3, transparent: true });
@@ -87,6 +88,15 @@ function main() {
   const say = document.getElementById('say');
   const PAD = { x: 0, y: -2.7 }, FROM = { x: .7, y: 1.7 }, TO = { x: -.7, y: -.5 };
 
+  // 卓で使った時：本物の対象の場所から始めて、結果（奪う／表示形式の変更）の場所と向きで終わる
+  let size = 1.12, startTurn = 0, endTurn = Math.PI / 2;
+  if (real) {
+    const p = at3d(real.rect), now = real.card;
+    if (p) { FROM.x = p.x; FROM.y = p.y; size = (real.side ? p.h : p.w) / CW; }
+    steal = now.controller === 0;
+    const z = steal ? at3d(rectIn(`#board [data-zone="0:mz:${now.index}"]`)) : null; if (z) { TO.x = z.x; TO.y = z.y; }
+    startTurn = real.side ? Math.PI / 2 : 0; endTurn = now.position === 'def' ? Math.PI / 2 : 0;
+  }
   run(t => {
     const clock = performance.now() / 1000, end = 1 - io(seg(t, FADE_AT, FADE_AT + FADE));
     bg(.86 * io(seg(t, 0, 800)) * end, clock);
@@ -107,12 +117,12 @@ function main() {
 
     // 相手のカード
     const act = seg(t, ACT, ACT + 900), e = io(act);
-    let cx = FROM.x, cy = FROM.y, cz = .1, rz = 0;
-    if (steal) { cx = lerp(FROM.x, TO.x, e); cy = lerp(FROM.y, TO.y, e); cz += Math.sin(act * Math.PI) * 1.4; rz = Math.sin(act * Math.PI * 3) * .18 * (1 - act); }
-    else { rz = Math.PI / 2 * out(seg(t, ACT, ACT + 500)) + (act > 0 && act < 1 ? Math.sin(act * Math.PI * 3) * .16 * (1 - act) : 0); cz += Math.sin(seg(t, ACT, ACT + 500) * Math.PI) * .5; }
+    let cx = FROM.x, cy = FROM.y, cz = .1, rz = startTurn;
+    if (steal) { cx = lerp(FROM.x, TO.x, e); cy = lerp(FROM.y, TO.y, e); cz += Math.sin(act * Math.PI) * 1.4; rz = lerp(startTurn, real ? endTurn : 0, e) + Math.sin(act * Math.PI * 3) * .18 * (1 - act); }
+    else { rz = lerp(startTurn, endTurn, out(seg(t, ACT, ACT + 500))) + (act > 0 && act < 1 ? Math.sin(act * Math.PI * 3) * .16 * (1 - act) : 0); cz += Math.sin(seg(t, ACT, ACT + 500) * Math.PI) * .5; }
     cx -= jx * 1.4; cy += jy * 1.4;
     card.opacity(io(seg(t, 0, 400)) * end);
-    card.position.set(cx, cy, cz); card.rotation.set(0, Math.sin(act * Math.PI) * .5, rz); card.scale.setScalar(1.12);
+    card.position.set(cx, cy, cz); card.rotation.set(0, Math.sin(act * Math.PI) * .5, rz); card.scale.setScalar(size);
     cardShadow(cx + cz * .12, cy - cz * .16, CW * 1.7, CH * 1.45, .55 * end);
 
     // コード：つなぎ口から先が出て、うねりながら伸びる
