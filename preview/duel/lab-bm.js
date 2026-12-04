@@ -25,7 +25,9 @@ function main() {
   const k = at.w / CW;
   const mage = makeCard(tex(cardFace('4041')), tex(cardBack())); scene.add(mage);
   const circles = [0, 1].map(i => circle3d(scene, i ? 0x5a40c0 : 0xb888f0, i ? 6 : 3, i ? 2 : 1));
-  const from = (table && at3d(rectIn('#hand0'))) || { x: 0, y: -4.6 };
+  // 手札のその札の場所から（無ければ手札の欄）
+  const mine = table && table.fx3dHandCards && (table.fx3dHandCards(0) || []).find(c => c.code === '4041');
+  const from = (mine && at3d(mine.rect)) || (table && at3d(rectIn('#hand0'))) || { x: 0, y: -4.6 };
   // 布の帯：らせんに沿う平たい帯。裾へ向かって細く
   const ribbons = Array.from({ length: 6 }, (_, i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 60, 1), new THREE.MeshStandardMaterial({ color: [0x2a0a58, 0x4a1a80, 0x12062c][i % 3], emissive: [0x2a0860, 0x501a90, 0x1a0830][i % 3], emissiveIntensity: .9, metalness: .5, roughness: .35, side: THREE.DoubleSide, transparent: true }));
@@ -67,7 +69,7 @@ function main() {
     // 始め：手札から舞い上がり、帯の柱の中へ吸いこまれる
     const lift = io(seg(t, 150, WRAP + 500)), inside = seg(t, WRAP + 300, WRAP + 700) * (1 - appear);
     mage.opacity((appear > 0 ? 1 : 1 - inside) * io(seg(t, 0, 200)) * end);
-    if (t < SLASH + 100) { mage.position.set(lerp(from.x, at.x, lift), lerp(from.y, at.y + .45, lift), lerp(.2, 1.8, lift)); mage.rotation.set(-.35 * lift, io(seg(t, 300, WRAP + 700)) * Math.PI * 4, 0); mage.scale.setScalar(k * lerp(1, 1.8, lift)); }
+    if (t < SLASH + 100) { mage.position.set(lerp(from.x, at.x, lift), lerp(from.y, at.y + .45, lift), lerp(.2, 1.8, lift)); mage.rotation.set(-.35 * lift, io(seg(t, 300, WRAP + 700)) * Math.PI * 4, 0); mage.scale.setScalar(lerp(from.w ? from.w / CW : k, k * 1.8, lift)); }
     else { mage.position.set(at.x, at.y + (1 - down) * .45 + bounce, lerp(1.8, .1, down)); mage.rotation.set((1 - down) * -.35, (1 - out(seg(t, SLASH + 100, LAND))) * Math.PI * 2, 0); mage.scale.setScalar(k * lerp(1.8, 1, down)); }
     sh(mage.position.x + .1, mage.position.y - .15, CW * k * 1.7, CH * k * 1.45, mage.visible ? .5 * end : 0);
     const land = seg(t, LAND, LAND + 700);
