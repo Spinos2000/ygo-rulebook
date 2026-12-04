@@ -1,6 +1,6 @@
 // Three.js 作り込み版：櫃は形そのもの（面取り・段・蓋の厚み・取っ手・留め金・彫り）、金属の映りこみ、影、光のにじみ、奥行きのある穴
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
-import { state, seg, out, io, lerp, SEEDS, FADE_AT, boardCanvas, cardCanvas, dotCanvas, run, fail } from './lab-common.js';
+import { state, seg, out, io, lerp, SEEDS, FADE_AT, cardCanvas, dotCanvas, run, fail } from './lab-common.js';
 
 const W1 = 1, D1 = .72, T = .3, SLIDE = .76, BACK = .62;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -8,16 +8,8 @@ const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; 
 
 /* ---- 蓋の彫り：高さの絵から、凹凸（法線）と色を作る ---- */
 const EW = 768, EH = 528;
-function eyePaths(x) {
-  const p = new Path2D();
-  // 眉・上まぶた・下まぶた・下に伸びる2本の線（ウジャトの目）
-  p.moveTo(238, 190); p.bezierCurveTo(310, 130, 440, 135, 560, 185);
-  p.moveTo(240, 262); p.bezierCurveTo(320, 190, 440, 195, 515, 262); p.lineTo(585, 258);
-  p.moveTo(240, 262); p.bezierCurveTo(320, 320, 430, 322, 515, 262);
-  p.moveTo(392, 308); p.lineTo(376, 392); p.lineTo(346, 392);
-  p.moveTo(430, 304); p.bezierCurveTo(455, 370, 500, 402, 545, 380); p.bezierCurveTo(572, 362, 550, 335, 528, 350);
-  x.stroke(p);
-}
+/** 目の外形（レンズ形）。単位は櫃の横幅＝1。上半分の点（下は上下を返す） */
+const LID_PTS = [[-.285, 0], [-.215, .022], [-.12, .108], [0, .142], [.12, .108], [.215, .022], [.285, 0]];
 function engraving() {
   const h = cv(EW, EH), x = h.getContext('2d');
   x.fillStyle = '#b0b0b0'; x.fillRect(0, 0, EW, EH);
@@ -29,11 +21,9 @@ function engraving() {
   x.fillStyle = '#383838';
   for (let i = 0; i < 17; i++) for (const y of [52, EH - 76]) { const px = 56 + i * 39; x.fillRect(px, y + 14, 26, 8); x.fillRect(px + 7, y + 4, 12, 10); }
   for (let i = 0; i < 8; i++) for (const px of [64, EW - 64]) { x.beginPath(); x.arc(px, 130 + i * 38, 12, 0, Math.PI * 2); x.fill(); }
-  // 目のまわりの光の筋
-  x.strokeStyle = '#606060'; x.lineWidth = 7;
-  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; x.beginPath(); x.moveTo(EW / 2 + Math.cos(a) * 210, EH / 2 + Math.sin(a) * 140); x.lineTo(EW / 2 + Math.cos(a) * 265, EH / 2 + Math.sin(a) * 162); x.stroke(); }
-  x.strokeStyle = '#181818'; x.lineWidth = 22; eyePaths(x);
-  x.fillStyle = '#181818'; x.beginPath(); x.arc(378, 258, 46, 0, Math.PI * 2); x.fill();
+  // 目の座：レンズ形に彫り下げ、まわりに二重の溝
+  const k = EW / .81, lens = m => { x.beginPath(); LID_PTS.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](EW / 2 + a * k * m, EH / 2 - b * k * m)); [...LID_PTS].reverse().forEach(([a, b]) => x.lineTo(EW / 2 + a * k * m, EH / 2 + b * k * m)); x.closePath(); };
+  x.fillStyle = '#404040'; lens(1.04); x.fill(); x.strokeStyle = '#202020'; x.lineWidth = 9; lens(1.14); x.stroke();
   x.filter = 'none';
   const src = x.getImageData(0, 0, EW, EH).data, at = (i, j) => src[(Math.min(EH - 1, Math.max(0, j)) * EW + Math.min(EW - 1, Math.max(0, i))) * 4] / 255;
   const nc = cv(EW, EH), cc = cv(EW, EH), n = nc.getContext('2d').createImageData(EW, EH), c = cc.getContext('2d').createImageData(EW, EH);
@@ -102,13 +92,19 @@ function buildChest() {
   const e = engraving(), tx = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const fw = lw - .1, fh = lh - .1, top = L0 + .1055;
   add(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: tx(e.color, true), normalMap: tx(e.normal), normalScale: new THREE.Vector2(1.5, 1.5), metalness: 1, roughness: .3 }), lid, 0, 0, top).castShadow = false;
-  const P = (x, y, z = .004) => V((x / EW - .5) * fw, (.5 - y / EH) * fh, top + z);
-  const bead = (pts, r, m) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => P(...p))), 32, r, 8), m, lid);
-  bead([[238, 190], [320, 146], [440, 147], [560, 185]], .009, lapis);
-  bead([[240, 262], [320, 211], [420, 211], [515, 262], [585, 258]], .008, pale);
-  bead([[240, 262], [320, 304], [430, 306], [515, 262]], .007, pale);
-  const iris = add(new THREE.SphereGeometry(.05, 24, 16), lapis, lid); iris.position.copy(P(378, 258, 0)); iris.scale.z = .45;
-  const pupil = add(new THREE.SphereGeometry(.02, 16, 12), pale, lid); pupil.position.copy(P(378, 258, .022)); pupil.scale.z = .6;
+  const lens = new THREE.Shape();
+  lens.moveTo(...LID_PTS[0]); lens.splineThru(LID_PTS.slice(1).map(p => new THREE.Vector2(...p))); lens.splineThru([...LID_PTS].reverse().slice(1).map(([a, b]) => new THREE.Vector2(a, -b)));
+  add(new THREE.ShapeGeometry(lens, 24), std(0x16307a, .28, { metalness: .7 }), lid, 0, 0, top + .002).castShadow = false;
+  // まぶた：中ほどが太く、両端がとがる弓
+  const bow = sign => {
+    const curve = new THREE.CatmullRomCurve3(LID_PTS.map(([a, b]) => V(a, b * sign, 0))), SEG = 64, RAD = 14;
+    const g = new THREE.TubeGeometry(curve, SEG, .031, RAD), p = g.attributes.position, c = V(0, 0, 0), q = V(0, 0, 0);
+    for (let i = 0; i <= SEG; i++) { curve.getPointAt(i / SEG, c); const w = .12 + .88 * Math.sin(Math.PI * i / SEG) ** .6; for (let j = 0; j <= RAD; j++) { const n = i * (RAD + 1) + j; q.fromBufferAttribute(p, n).sub(c).multiplyScalar(w).add(c); p.setXYZ(n, q.x, q.y, q.z); } }
+    g.computeVertexNormals(); add(g, pale, lid, 0, 0, top + .012).scale.z = .85;
+  };
+  bow(1); bow(-1);
+  add(new THREE.TorusGeometry(.076, .024, 18, 56), pale, lid, 0, 0, top + .012).scale.z = .85;
+  add(new THREE.TorusGeometry(.031, .012, 14, 40), gold, lid, 0, 0, top + .012);
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) add(stud, red, lid, sx * (lw / 2 - .035), sy * (lh / 2 - .035), L0 + .085);
   add(slab(.05, .16, .035, 0, { r: .015, bevel: .01 }), pale, lid, -lw / 2 + .012, 0, L0 + .06); // 引き手
   chest.add(lid);
@@ -159,13 +155,44 @@ async function main() {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
   // 盤面。穴の中は透けて、奥の漏斗が見える
-  const bu = { map: { value: null }, time: { value: 0 }, warp: { value: 0 }, dark: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, hr: { value: 0 }, open: { value: 0 } };
+  const bu = { glow: { value: 0 }, zone: { value: .3 }, time: { value: 0 }, warp: { value: 0 }, dark: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, hr: { value: 0 }, open: { value: 0 } };
   const board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: bu, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec2 v; uniform sampler2D map; uniform float time, warp, dark, hr, open; uniform vec2 size;
+    fragmentShader: `varying vec2 v; uniform float time, warp, dark, hr, open, glow, zone; uniform vec2 size;
+      float hash(vec2 p){ vec3 v = fract(vec3(p.xyx) * .1031); v += dot(v, v.yzx + 33.33); return fract((v.x + v.y) * v.z); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + 1.), f.x), f.y); }
+      float fbm(vec2 p){ return .55 * noise(p) + .3 * noise(p * 2.1 + 3.) + .15 * noise(p * 4.3 + 7.); }
+      float line(float d, float w){ return 1. - smoothstep(0., w, abs(d)); }
+      vec3 bg(vec2 q){
+        float r = length(q), a = atan(q.y, q.x);
+        // 流れる霧の光
+        vec2 w = vec2(fbm(q * 1.6 + vec2(time * .12, 0.)), fbm(q * 1.6 - vec2(0., time * .1)));
+        float n = fbm(q * 2.2 + w * 2. + vec2(-time * .08, time * .05));
+        vec3 c = mix(vec3(.004,.022,.018), vec3(.022,.11,.075), n) * (1.25 - .4 * min(r, 2.));
+        c += vec3(.35,.22,.04) * pow(n, 4.) * (.35 + glow);
+        // 中心から回る光の筋
+        c += vec3(.30,.20,.05) * pow(.5 + .5 * sin(a * 12. + time * .8 + n * 2.), 6.) * exp(-r * 1.4) * (.25 + glow);
+        // 回る魔法陣
+        float ring = line(r - .86, .008) + line(r - .98, .005) + line(r - 1.34, .006);
+        float ticks = step(.55, sin((a + time * .25) * 36.)) * step(abs(r - .92), .035);
+        float star = line(r * cos(mod(a - time * .18, .7854) - .3927) - .74, .006) * step(r, .86);
+        float dashes = step(.2, sin((a - time * .35) * 14.)) * line(r - 1.18, .006);
+        c += vec3(.55,.38,.08) * (ring + ticks + star + dashes) * (.12 + .75 * glow);
+        // 置き場の枠：光が流れる
+        vec2 z = vec2(zone, zone * 1.3), p = q; float row = abs(p.y) / z.y;
+        float ry = row < 1.725 ? 1.15 : 2.3; float col = clamp(floor(p.x / (z.x * 1.08) + .5), -2., 2.);
+        vec2 d = abs(vec2(p.x - col * z.x * 1.08, abs(p.y) - ry * z.y)) - z * .5;
+        float box = line(max(d.x, d.y), .007) + line(p.y, .006);
+        float flow = pow(.5 + .5 * sin((q.x + q.y) * 4. - time * 2.2), 8.);
+        c += (vec3(.10,.17,.11) + vec3(.5,.4,.12) * flow) * box;
+        // またたく光の点
+        vec2 g = q * 7. + vec2(0., -time * .5); float h = hash(floor(g));
+        c += vec3(.9,.7,.25) * step(.9, h) * (1. - smoothstep(0., .16, length(fract(g) - .5))) * (.5 + .5 * sin(time * 3. + h * 40.));
+        return c;
+      }
       void main(){ vec2 p = (v - .5) * size; float r = length(p); float k = warp * exp(-max(r - hr, 0.) * 3.2);
         float a = k * (1.8 + .3 * sin(r * 14. - time * 6.)); float c = cos(a), s = sin(a); vec2 q = mat2(c, s, -s, c) * p * (1. + k * .3);
-        vec3 col = texture2D(map, q / size + .5).rgb; col = mix(col, vec3(.002,.001,.005), dark);
+        vec3 col = bg(q); col = mix(col, vec3(.002,.001,.005), dark);
         float inside = (1. - smoothstep(hr - .02, hr + .01, r)) * open;
         float edge = exp(-pow((r - hr) / .045, 2.)) * open * (.75 + .25 * sin(atan(p.y, p.x) * 5. + time * 8.));
         gl_FragColor = vec4(col + vec3(.9,.3,1.9) * edge, max(1. - inside, edge)); }` }));
@@ -215,7 +242,7 @@ async function main() {
     camera.position.set(0, 0, dist); camera.updateProjectionMatrix();
     const s = (dist + BACK) / dist, bw = viewH * camera.aspect * s * 1.04, bh = viewH * s * 1.04;
     board.scale.set(bw, bh, 1); bu.size.value.set(bw, bh);
-    bu.map.value?.dispose(); bu.map.value = tex(boardCanvas(W, H));
+    bu.zone.value = Math.min(W / 5.6, H / 8) / px * s;
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y);
     pu.px.value = buf.y / 2 / tan;
   };
@@ -225,7 +252,7 @@ async function main() {
     const S = state(t), F = S.fade, R = S.roll, time = t / 1000;
     const hr = .86 * S.hole, open = Math.min(1, S.hole * 3) * F;
     camera.position.x = S.shake * .04;
-    bu.time.value = fu.time.value = time; bu.dark.value = S.dark * F * .8; bu.warp.value = S.hole * F * .5; bu.hr.value = hr; bu.open.value = open;
+    bu.time.value = fu.time.value = performance.now() / 1000; bu.glow.value = Math.min(1, S.glow + S.flash) * F; bu.dark.value = S.dark * F * .8; bu.warp.value = S.hole * F * .5; bu.hr.value = hr; bu.open.value = open;
     funnel.visible = open > 0; funnel.scale.set(hr + .02, 1, hr + .02);
 
     chest.visible = S.chestIn > 0 && R < 1;
