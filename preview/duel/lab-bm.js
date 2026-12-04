@@ -2,7 +2,7 @@
 // → 緑の宝玉の杖が回りながら現れ、一閃 → 帯がほどけて中からブラック・マジシャンが降り立つ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193927';
+import { debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204200102';
 
 const WRAP = 700, SLASH = 2700, LAND = 3600;
 function staff() {
@@ -69,7 +69,7 @@ function main() {
     const bounce = t > LAND && t < LAND + 450 ? Math.abs(Math.sin((t - LAND) / 140)) * .13 * (1 - (t - LAND) / 450) : 0;
     // 始め：手札から舞い上がり、帯の柱の中へ吸いこまれる
     const lift = io(seg(t, 150, WRAP + 500)), inside = seg(t, WRAP + 300, WRAP + 700) * (1 - appear);
-    mage.opacity((appear > 0 ? 1 : 1 - inside) * io(seg(t, 0, 200)) * end);
+    mage.opacity(Math.max(appear, 1 - inside) * io(seg(t, 0, 200)) * end);
     if (t < SLASH + 100) { mage.position.set(lerp(from.x, at.x, lift), lerp(from.y, at.y + .45, lift), lerp(.2, 1.8, lift)); mage.rotation.set(-.35 * lift, io(seg(t, 300, WRAP + 700)) * Math.PI * 4, 0); mage.scale.setScalar(lerp(from.w ? from.w / CW : k, k * 1.8, lift)); }
     else { mage.position.set(at.x, at.y + (1 - down) * .45 + bounce, lerp(1.8, .1, down)); mage.rotation.set((1 - down) * -.35, (1 - out(seg(t, SLASH + 100, LAND))) * Math.PI * 2, 0); mage.scale.setScalar(k * lerp(1.8, 1, down)); }
     sh(mage.position.x + .1, mage.position.y - .15, CW * k * 1.7, CH * k * 1.45, mage.visible ? .5 * end : 0);

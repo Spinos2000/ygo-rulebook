@@ -2,7 +2,7 @@
 // 砕けて魔力があふれ → 熟練の黒魔術師が光に溶けて、ブラック・マジシャンが陣の中から現れる
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193927';
+import { circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204200102';
 
 const ORB = 500, SPIN = 2300, BURST = 3200, CALL = 3500;
 /** 黒魔術の杖：ねじれた柄、三日月の金具、大きな緑の宝玉 */

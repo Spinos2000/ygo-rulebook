@@ -2,7 +2,7 @@
 // 選んだフィールド魔法が昇って手札へ。色は淡く神々しく（派手な虹色にしない：先輩の好み）
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193927';
+import { debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204200102';
 
 const GROW = 300, CARD = 2500;
 function main() {
@@ -57,9 +57,11 @@ function main() {
     const up = out(seg(t, CARD, CARD + 900)), go = io(seg(t, CARD + 1700, CARD + 2500));
     const hand = (table && at3d(rectIn('#hand0'))) || { x: 0, y: -4.6 };
     card.opacity(up > 0 ? 1 - seg(go, .85, 1) : 0);
-    card.position.set(lerp(0, hand.x, go), lerp(lerp(-.5, -.1, up), hand.y, go), lerp(.1, 1.8, up) - go * .9 + Math.sin(go * Math.PI) * .5);
+    // 山札の場所から飛び出して、中央で見せてから手札へ
+    const deck = (table && at3d(rectIn('[data-pile="0:deck"]'))) || { x: 2.1, y: -2.3, w: CW };
+    card.position.set(lerp(lerp(deck.x, 0, up), hand.x, go), lerp(lerp(deck.y, -.1, up), hand.y, go), lerp(.1, 1.8, up) - go * .9 + Math.sin(go * Math.PI) * .5);
     card.rotation.set((1 - up) * 1.2, (1 - up) * Math.PI * 2 + Math.sin(clock * 1.4) * .12, 0);
-    card.scale.setScalar(lerp(.4, 1.5, up) - go * .6);
+    card.scale.setScalar(lerp(deck.w / CW, 1.5, up) - go * .6);
     ps.end();
     pop(t, 0, 0);
     st.render(shake);

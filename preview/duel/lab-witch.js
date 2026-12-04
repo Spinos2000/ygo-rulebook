@@ -2,7 +2,7 @@
 // → 目の光が地に魔法陣を描き、選んだモンスターが召喚されるように現れて手札へ
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, canvas, makeCard, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193927';
+import { debris, stage, tex, canvas, makeCard, mist, CW, CH, circle3d, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204200102';
 
 const SINK = 900, EYE = 1700, CIRCLE = 2600, RISE = 3100, HAND = 4300;
 /** ねじれた黒い木：幹と枝を先細りの管で */

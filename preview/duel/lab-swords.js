@@ -2,7 +2,7 @@
 // → 裏側のモンスターは表になって、檻の中で動けない
 import { THREE } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE, run, fail } from './lab-common.js';
-import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204193927';
+import { debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204200102';
 
 const FIRST = 800, STEP = 330, BIND = 2800, FLIP = 3200;
 function sword() {
