@@ -230,3 +230,4 @@ html body:not(#_) .dv-play .ftabs button[aria-selected="true"]{background:var(--
 html body:not(#_) .dv-play .turnbar{background:var(--sig)!important;border:0!important;border-radius:12px!important}
 html body:not(#_) .dv-play .turnbar.opp-turn{background:var(--obelisk)!important}
 html body:not(#_) .dv-play .bb .ci{width:22px;height:22px;margin:0 auto 2px}
+body:has(.dv-play:not([hidden])) .v6-tag{display:none}
