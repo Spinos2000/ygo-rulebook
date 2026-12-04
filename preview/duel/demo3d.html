@@ -37,6 +37,7 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const USE = {
+  'lab-reborn': { card: '4842', on: 'sig', key: 'revive', gy0: ['4041'] },
   'lab-prison': { card: '7400', on: 'sig', key: 'prison', tp: 1, set0: ['7400'], opp: [a => a.type === 'nextPhase' && a.to === 'battle', a => a.type === 'attack' && a.target != null] },
   'lab-pot': { card: '8993', on: 'sig', key: 'humble' },
   'lab-reinforce': { card: '5328', on: 'pick', key: 'reinforce', deck0: ['5503', '5503', '5719'] },
@@ -50,7 +51,7 @@ const USE = {
 };
 const FX = [
   ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
-  ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['エネミーコントローラー', 'lab-controller'],
+  ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['死者蘇生', 'lab-reborn'], ['エネミーコントローラー', 'lab-controller'],
 ];
 const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
 const host = $('duel-host');
@@ -62,8 +63,8 @@ function board(cfg = {}) {
   // 使うカードが手札に無ければ入れる。伏せて使う札（set0）は手札に入れない
   if (cfg.set0) { sc.set[0] = cfg.set0; sc.hand[0] = ['8993', '6161', '5328']; }
   else if (cfg.card && !sc.hand[0].includes(cfg.card)) sc.hand[0] = [cfg.card, ...sc.hand[0].slice(0, 4)];
-  const gy1 = cfg.gy1 || [], deck0 = cfg.deck0 || [], tp = cfg.tp || 0;
-  const need = p => [...sc.mons[p], ...sc.set[p], ...sc.hand[p], ...(p ? gy1 : deck0)];
+  const gy1 = cfg.gy1 || [], gy0 = cfg.gy0 || [], deck0 = cfg.deck0 || [], tp = cfg.tp || 0;
+  const need = p => [...sc.mons[p], ...sc.set[p], ...sc.hand[p], ...(p ? gy1 : [...deck0, ...gy0])];
   const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('7094'), ...need(p)], extra: [] })), seed: 7, firstPlayer: tp, shuffle: false });
   for (const p of [0, 1]) {
     const P = s.players[p];
@@ -72,7 +73,7 @@ function board(cfg = {}) {
     sc.mons[p].forEach((code, i) => { const u = take(code); P.mzone[i + 1] = u; Object.assign(s.cards[u], { zone: 'mzone', index: i + 1, faceUp: true, position: 'atk', controller: p, enteredTurn: 1, summonedTurn: 1 }); });
     sc.set[p].forEach((code, i) => { const u = take(code); P.szone[i + 1] = u; Object.assign(s.cards[u], { zone: 'szone', index: i + 1, faceUp: false, position: null, controller: p, enteredTurn: 1 }); });
     sc.hand[p].forEach(code => { const u = take(code); P.hand.push(u); Object.assign(s.cards[u], { zone: 'hand', index: P.hand.length - 1, faceUp: false }); });
-    if (p === 1) gy1.forEach(code => { const u = take(code); P.gy.push(u); Object.assign(s.cards[u], { zone: 'gy', index: P.gy.length - 1, faceUp: true }); });
+    (p ? gy1 : gy0).forEach(code => { const u = take(code); P.gy.push(u); Object.assign(s.cards[u], { zone: 'gy', index: P.gy.length - 1, faceUp: true }); });
     if (p === 0) deck0.forEach(code => { const u = take(code); P.deck.push(u); }); // 山札の上へ
     P.deck.forEach((u, i) => { s.cards[u].index = i; });
   }
