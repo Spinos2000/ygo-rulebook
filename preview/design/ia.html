@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>並べ方の見直し案</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
+<style>
+:root{--bg:#F4F5F7;--surface:#FFFFFF;--surface2:#EEF0F3;--ink:#0F1B33;--muted:#5D667A;--line:#DDE0E6;--edge:#0F1B33;--sig:#FF5A1F;
+  --obelisk:#2F6BD8;--ra:#E0A100;--osiris:#D8423B;--spell:#1E9E6A;
+  --f:"Zen Kaku Gothic New","Hiragino Sans",sans-serif;--num:"Oswald","Zen Kaku Gothic New",sans-serif}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E4E6EA;color:var(--ink);font-family:var(--f);line-height:1.7}
+.intro{max-width:1180px;margin:0 auto;padding:24px 16px 8px}
+.intro h1{font-size:22px;font-weight:900;margin:0 0 6px;display:flex;gap:10px;align-items:center}
+.intro h1::before{content:"";width:5px;height:20px;background:var(--sig);transform:skewX(-14deg)}
+.intro p{margin:0 0 6px;font-size:14px;color:var(--muted);max-width:760px}
+.rail{display:flex;gap:20px;overflow-x:auto;padding:16px 16px 28px;scroll-snap-type:x mandatory;max-width:1180px;margin:0 auto}
+.ph{flex:none;width:320px;scroll-snap-align:center}
+.ph > b{display:block;font-size:14px;font-weight:900;margin-bottom:6px}
+.ph > small{display:block;font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.5;min-height:36px}
+.sc{background:var(--bg);border:1px solid #C9CDD5;border-radius:18px;height:640px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.top{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+.top .nm{font-weight:900;font-size:15px;letter-spacing:.02em;flex:1}
+.av{width:30px;height:30px;background:var(--sig);color:#fff;border-radius:4px;display:grid;place-items:center;font-weight:900;font-size:14px}
+.q{margin:0 14px 10px;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-size:13px;color:var(--muted)}
+.body{flex:1;overflow:hidden;padding:0 14px;display:flex;flex-direction:column;gap:10px}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h3{margin:4px 0 0;font-size:12px;font-weight:900;letter-spacing:.1em;color:var(--muted);display:flex;align-items:center;gap:6px}
+h3::before{content:"";width:3px;height:12px;background:var(--sig);transform:skewX(-14deg)}
+.main{background:var(--sig);color:#fff;border-radius:4px;padding:14px;position:relative;overflow:hidden}
+.main::after{content:"";position:absolute;right:-24px;top:0;bottom:0;width:90px;background:rgba(255,255,255,.14);transform:skewX(-18deg)}
+.main b{font-size:22px;font-weight:900;font-style:italic;display:block;line-height:1.2}
+.main span{font-size:12px;opacity:.92}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tl{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--edge);border-radius:4px;padding:10px}
+.tl b{display:block;font-size:15px;font-weight:900;line-height:1.3}.tl span{font-size:11px;color:var(--muted)}
+.cont{display:flex;align-items:center;gap:10px;background:var(--edge);color:#fff;border-radius:4px;padding:10px 12px;font-size:13px}
+.cont b{font-weight:900}.cont em{margin-left:auto;font-style:normal;color:var(--sig);font-weight:900}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.list div{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4}
+.list div:last-child{border:0}
+.list time{font-family:var(--num);font-size:13px;color:var(--muted);min-width:34px}
+.tg{font-size:10px;font-weight:900;color:#fff;padding:1px 5px;border-radius:2px;flex:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips span{font-size:12px;font-weight:700;padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+.chips span.on{background:var(--edge);color:#fff;border-color:var(--edge)}
+.card{display:grid;grid-template-columns:1fr auto;gap:2px 8px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-size:13px;align-items:center}
+.card b{font-weight:900}.card small{grid-column:1;font-size:11px;color:var(--muted)}
+.card .st{grid-row:1/3;grid-column:2;font-size:11px;font-weight:900;padding:2px 8px;border-radius:2px;color:#fff}
+.toc{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.toc div{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;font-weight:700}
+.toc div:last-child{border:0}.toc div small{margin-left:auto;font-size:11px;color:var(--muted);font-weight:500}
+.toc .n{font-family:var(--num);color:var(--sig);font-size:13px;width:18px}
+.band{background:var(--edge);color:#fff;border-radius:6px;padding:12px;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.band .av{width:42px;height:42px;font-size:18px}
+.band b{font-size:16px}.band p{margin:0;font-size:11px;color:#AEB8CF}
+.band .nums{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #2A3A5E;padding-top:8px}
+.band .nums b{font-family:var(--num);font-size:22px;display:block;line-height:1}.band .nums span{font-size:10px;color:#AEB8CF}
+.tab{display:grid;grid-template-columns:repeat(4,1fr);background:var(--edge);padding:6px 0 10px}
+.tab span{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:#8E9AB6;font-weight:700}
+.tab span.on{color:#fff}.tab span.on svg{color:var(--sig)}
+.notes{max-width:1180px;margin:0 auto;padding:0 16px 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.notes section{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px 16px;font-size:14px}
+.notes h2{font-size:15px;font-weight:900;margin:0 0 6px}
+.notes ul{margin:0;padding-left:18px}.notes li{margin:2px 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></symbol>
+  <symbol id="swords" viewBox="0 0 24 24"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 17l-3 3M17 17l3 3"/></symbol>
+  <symbol id="deck" viewBox="0 0 24 24"><rect x="4" y="6" width="11" height="15" rx="1"/><path d="M8 3h11v15"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2"/><path d="M20 4v14h-7"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+</svg>
+
+<div class="intro">
+  <h1>並べ方の見直し案：下のメニューを4つに</h1>
+  <p>今は5つのタブの中に約30ページ。ホームにも入口が15個ほどあり、同じ場所へ行く道が何本もあります。これを「やること」で4つに分けます：<b>対戦する・カードを調べる・ルールを読む・自分の記録</b>。どの画面でも上に検索があり、カード名・ルール・人の名前をすぐ引けます。</p>
+  <p>横にスクロールして4画面を見てください（押しても動きません。カードや数字は例です）。</p>
+</div>
+
+<div class="rail">
+  <div class="ph"><b>① 対戦（ひらいて最初の画面）</b><small>開いたらすぐ対戦。途中の対戦があれば一番上に「続きから」。下は最近の規制の変化だけ3行。</small>
+    <div class="sc">
+      <div class="top"><span class="nm">あのころ遊戯王</span><span class="av">も</span></div>
+      <div class="q"><svg class="i"><use href="#find"/></svg>カード・ルール・人を検索</div>
+      <div class="body">
+        <div class="cont"><svg class="i"><use href="#play"/></svg><span><b>続きから</b>　CPU戦・3ターン目</span><em>再開</em></div>
+        <div class="main"><b>CPU対戦</b><span>デッキを選んで、すぐ開始</span></div>
+        <div class="two">
+          <div class="tl"><b>ライフ電卓</b><span>紙のカードで</span></div>
+          <div class="tl"><b>オンライン</b><span>合言葉で対戦</span></div>
+        </div>
+        <h3>規制の変化</h3>
+        <div class="list">
+          <div><time>11/19</time><span class="tg" style="background:var(--spell)">緩和</span>おろかな埋葬　制限→無制限</div>
+          <div><time>11/19</time><span class="tg" style="background:var(--obelisk)">許可</span>暗黒ブラキ</div>
+          <div><time>10/25</time><span class="tg" style="background:var(--osiris)">強化</span>人造人間サイコショッカー</div>
+        </div>
+      </div>
+      <div class="tab"><span class="on"><svg class="i"><use href="#swords"/></svg>対戦</span><span><svg class="i"><use href="#deck"/></svg>カード</span><span><svg class="i"><use href="#book"/></svg>ルール</span><span><svg class="i"><use href="#user"/></svg>自分</span></div>
+    </div></div>
+
+  <div class="ph"><b>② カード（規制とデッキ構築をひとつに）</b><small>モンスター・魔法罠・デッキごとの規制・許可・見直し候補を、1つの一覧に。上の札で絞るだけ。</small>
+    <div class="sc">
+      <div class="top"><span class="nm">カード</span><span class="av">も</span></div>
+      <div class="q"><svg class="i"><use href="#find"/></svg>カード名で探す</div>
+      <div class="body">
+        <div class="chips"><span class="on">規制あり</span><span>許可</span><span>見直し候補</span><span>デッキごと</span></div>
+        <div class="chips"><span>モンスター</span><span>魔法</span><span>罠</span></div>
+        <div class="card"><b>サンダー・ボルト</b><small>魔法</small><span class="st" style="background:var(--edge)">禁止</span></div>
+        <div class="card"><b>人造人間サイコショッカー</b><small>モンスター・10/25から</small><span class="st" style="background:var(--osiris)">制限</span></div>
+        <div class="card"><b>聖なるバリア −ミラーフォース−</b><small>罠</small><span class="st" style="background:var(--osiris)">制限</span></div>
+        <div class="card"><b>早すぎた埋葬</b><small>魔法</small><span class="st" style="background:var(--ra)">準制限</span></div>
+        <h3>デッキを組む</h3>
+        <div class="two">
+          <div class="tl"><b>構築ルール</b><span>枚数・使える時期</span></div>
+          <div class="tl"><b>テーマ一覧</b><span>だれが何を使う</span></div>
+        </div>
+      </div>
+      <div class="tab"><span><svg class="i"><use href="#swords"/></svg>対戦</span><span class="on"><svg class="i"><use href="#deck"/></svg>カード</span><span><svg class="i"><use href="#book"/></svg>ルール</span><span><svg class="i"><use href="#user"/></svg>自分</span></div>
+    </div></div>
+
+  <div class="ph"><b>③ ルール（読みものは目次1枚）</b><small>大義〜よくある質問の14ページを、番号つきの目次1枚に。読む順に並べ、よく見るものを上に。</small>
+    <div class="sc">
+      <div class="top"><span class="nm">ルール</span><span class="av">も</span></div>
+      <div class="q"><svg class="i"><use href="#find"/></svg>ルールの中を検索</div>
+      <div class="body">
+        <h3>はじめに</h3>
+        <div class="toc"><div><span class="n">01</span>この環境を3行で<small>1分</small></div><div><span class="n">02</span>基本ルール<small>GXとの違い</small></div><div><span class="n">03</span>対戦の流れ</div></div>
+        <h3>よく見る</h3>
+        <div class="toc"><div><span class="n">04</span>よくある質問</div><div><span class="n">05</span>カードプール</div></div>
+        <h3>考え方</h3>
+        <div class="toc"><div><span class="n">06</span>大義・基盤</div><div><span class="n">07</span>強さの判定・調整</div></div>
+      </div>
+      <div class="tab"><span><svg class="i"><use href="#swords"/></svg>対戦</span><span><svg class="i"><use href="#deck"/></svg>カード</span><span class="on"><svg class="i"><use href="#book"/></svg>ルール</span><span><svg class="i"><use href="#user"/></svg>自分</span></div>
+    </div></div>
+
+  <div class="ph"><b>④ 自分（記録と設定）</b><small>プロフィール・戦績・実績・プレイヤー・設定を1か所に。ホームから外して、対戦の邪魔をしない。</small>
+    <div class="sc">
+      <div class="top"><span class="nm">自分</span></div>
+      <div class="body">
+        <div class="band"><span class="av">も</span><div><b>もぎ</b><p>トゥーン・墓守 ほか</p></div>
+          <div class="nums"><div><b>128</b><span>対戦</span></div><div><b>61.7</b><span>勝率%</span></div><div><b>14</b><span>実績</span></div></div></div>
+        <div class="toc"><div>戦績・グラフ<small>›</small></div><div>実績<small>›</small></div><div>プレイヤー<small>みんなの成績</small></div><div>デッキテーマ<small>›</small></div></div>
+        <h3>設定ほか</h3>
+        <div class="toc"><div>アプリとして使う<small>›</small></div><div>更新履歴<small>›</small></div><div>データ・ログアウト<small>›</small></div></div>
+      </div>
+      <div class="tab"><span><svg class="i"><use href="#swords"/></svg>対戦</span><span><svg class="i"><use href="#deck"/></svg>カード</span><span><svg class="i"><use href="#book"/></svg>ルール</span><span class="on"><svg class="i"><use href="#user"/></svg>自分</span></div>
+    </div></div>
+</div>
+
+<div class="notes">
+  <section><h2>今の困りごと（洗い出し）</h2><ul>
+    <li>ホームに入口が約15個。戦績・実績は「ホームの上」と「戦績タブ」の2か所</li>
+    <li>規制は「モンスター」「魔法・罠」「デッキごと」で別ページ。デッキ構築の中にも同じ入口</li>
+    <li>ルールの読みものが14ページ。どれから読むか分からない</li>
+    <li>デュエルタブ・ホーム・CPUページで同じ3つのボタンが何度も出る</li>
+  </ul></section>
+  <section><h2>この案の決まり</h2><ul>
+    <li>1画面に主役は1つ（オレンジ）。それ以外は控えめ</li>
+    <li>同じ場所への入口は1つだけ（検索は別）</li>
+    <li>開いて1回押せば、対戦が始まる・カードの規制が分かる</li>
+    <li>読みもの・設定は「奥」へ。毎回見るものだけ手前に</li>
+  </ul></section>
+</div>
+</body>
+</html>

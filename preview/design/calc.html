@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>横画面のライフ電卓</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
+<style>
+:root{--bg:#0C1426;--panel:#132038;--panel2:#1A2A48;--line:#25375A;--text:#F2F4F8;--muted:#93A0BC;--sig:#FF6A2A;--blue:#4C8DFF;
+  --f:"Zen Kaku Gothic New","Hiragino Sans",sans-serif;--num:"Oswald","Zen Kaku Gothic New",sans-serif}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#E4E6EA;color:#0F1B33;font-family:var(--f);line-height:1.7}
+.intro{max-width:900px;margin:0 auto;padding:24px 16px 10px}
+.intro h1{font-size:22px;font-weight:900;margin:0 0 6px;display:flex;gap:10px;align-items:center}
+.intro h1::before{content:"";width:5px;height:20px;background:#FF5A1F;transform:skewX(-14deg)}
+.intro p{margin:0 0 6px;font-size:14px;color:#5D667A}
+.frame{max-width:900px;margin:0 auto;padding:0 16px}
+.dev{aspect-ratio:844/390;width:100%;background:var(--bg);border-radius:22px;border:6px solid #0A0F1C;overflow:hidden;display:grid;grid-template-columns:1fr 64px 1fr;color:var(--text);container-type:inline-size}
+.side{display:grid;grid-template-rows:auto 1fr auto;padding:2.2cqw 2.4cqw;gap:1cqw;position:relative}
+.side.op{transform:rotate(180deg)}
+.who{display:flex;align-items:center;gap:1cqw;font-size:1.7cqw;font-weight:700;color:var(--muted)}
+.who i{width:1cqw;height:2.4cqw;background:var(--c);transform:skewX(-14deg)}
+.lp{font-family:var(--num);font-weight:700;font-size:13cqw;line-height:1;text-align:center;align-self:center;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.bar{height:.6cqw;background:var(--panel2);border-radius:1px}.bar b{display:block;height:100%;background:var(--c)}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:.8cqw}
+.keys span{display:grid;place-items:center;height:5.2cqw;background:var(--panel);border:1px solid var(--line);border-radius:4px;font-family:var(--num);font-size:2.1cqw;font-weight:700}
+.keys span.m{color:#FF8A6A}.keys span.p{color:#7CE0B0}
+.mid{background:#08101F;border-left:1px solid var(--line);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2cqw 0}
+.mid div{display:flex;flex-direction:column;align-items:center;font-size:1.2cqw;color:var(--muted);gap:.2cqw}
+.mid b{font-family:var(--num);font-size:3cqw;color:var(--text);line-height:1}
+.mid svg{width:2.6cqw;height:2.6cqw;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dmg{position:absolute;right:3cqw;top:7cqw;font-family:var(--num);font-weight:700;font-style:italic;font-size:3.2cqw;color:var(--sig)}
+.notes{max-width:900px;margin:16px auto 40px;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.notes section{background:#fff;border:1px solid #DDE0E6;border-radius:6px;padding:14px 16px;font-size:14px}
+.notes h2{font-size:15px;font-weight:900;margin:0 0 6px}.notes ul{margin:0;padding-left:18px}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>ライフ電卓：横画面の見本</h1>
+  <p>机の真ん中にスマホを横に置き、左右に向かい合って使う形。相手側は上下さかさまに表示するので、二人とも自分のライフを正面から読めます。真ん中の細い帯にターン・コイン/サイコロ・戻すを集めます。</p>
+</div>
+<div class="frame">
+  <div class="dev">
+    <div class="side op" style="--c:var(--blue)">
+      <div class="who"><i></i>相手</div>
+      <div class="lp">5300</div>
+      <div><div class="bar"><b style="width:66%"></b></div><div class="keys" style="margin-top:1cqw"><span class="m">−1000</span><span class="m">−500</span><span class="m">−100</span><span>入力</span></div></div>
+    </div>
+    <div class="mid">
+      <div>ターン<b>5</b></div>
+      <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9 10h6"/></svg>コイン</div>
+      <div><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="14.5" r="1"/></svg>サイコロ</div>
+      <div><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>戻す</div>
+    </div>
+    <div class="side" style="--c:var(--sig)">
+      <div class="who"><i></i>自分</div>
+      <div class="lp">6400</div>
+      <span class="dmg">−1600</span>
+      <div><div class="bar"><b style="width:80%"></b></div><div class="keys" style="margin-top:1cqw"><span class="m">−1000</span><span class="m">−500</span><span class="m">−100</span><span>入力</span></div></div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <section><h2>横にする理由</h2><ul>
+    <li>紙のカードで遊ぶ時、スマホは二人の間に置く。縦だと片方はさかさまの数字を読むことになる</li>
+    <li>横なら左右に半分ずつ。数字を大きくでき、押す所も自分の手前に来る</li>
+    <li>カードゲームのライフ電卓アプリでよく使われる形（向かい合わせ・相手側さかさま）</li>
+  </ul></section>
+  <section><h2>決めたいこと</h2><ul>
+    <li>横だけにするか、縦でも使えるようにするか（縦の時は上半分をさかさまに）</li>
+    <li>数字の入れ方：よく使う数のボタン＋「入力」で自由な数</li>
+    <li>ログ・相手とつなぐ機能は、真ん中の帯から開く</li>
+  </ul></section>
+</div>
+</body>
+</html>
