@@ -289,3 +289,7 @@ html body:not(#_) .me-card:not(#_) .acct-out{color:var(--band-sub)!important;bor
 html body:not(#_) .pv-band:not(#_) a{color:var(--band-ink)!important;border-color:color-mix(in srgb,var(--band-ink) 35%,transparent)!important}
 html body:not(#_) .dv-play:not(#_) :is(.ftabs button[aria-selected="true"],.turn-go2:not(.wait)){background:var(--band)!important;color:var(--band-ink)!important;border-color:var(--band)!important}
 body:has(.cpu-host:not([hidden])) .v6-tag{display:none}
+
+/* ---------- 細い文字は使わない（先輩 12-04「ダサいので全面禁止」） ---------- */
+html body:not(#_){font-weight:500}
+html body:not(#_) :is(small,.note,.muted,.sub,time,.hd-upd){font-weight:700}

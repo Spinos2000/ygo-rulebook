@@ -66,6 +66,9 @@
     var e=edgeRGB(), all=document.body.getElementsByTagName('*');
     for(var i=0;i<all.length;i++){ var el=all[i]; if(DONE.has(el)) continue; DONE.add(el); if(el.matches(KEEP)) continue;
       var cs=getComputedStyle(el);
+      /* 細い文字は使わない（先輩 12-04）：本文は500以上、13px以下の小さい文字と数字・英字（Oswald）は700以上 */
+      var fw=parseInt(cs.fontWeight,10)||400, fs0=parseFloat(cs.fontSize)||16, isNum=/Oswald/.test(cs.fontFamily.split(',')[0]);
+      if((isNum||fs0<=13)&&fw<700) el.style.setProperty('font-weight','700'); else if(fw<500) el.style.setProperty('font-weight','500');
       if(el.classList.contains('v6-thin')){ var f0=cs.fontFamily.split(',')[0]; if(/Maru|Rounded|Fredoka/.test(f0)) el.style.setProperty('font-family',/Fredoka/.test(f0)?'var(--num)':'var(--body)'); continue; }
       var ff=cs.fontFamily.split(',')[0]; if(/Maru|Rounded|Fredoka/.test(ff)&&!el.closest('svg')) el.style.setProperty('font-family',/Fredoka/.test(ff)?'var(--num)':'var(--body)');
       if((parseFloat(cs.borderTopWidth)>=2&&cs.borderTopColor===e)||(parseFloat(cs.borderLeftWidth)>=2&&cs.borderLeftColor===e)||(parseFloat(cs.borderBottomWidth)>=2&&cs.borderBottomColor===e)) el.classList.add('v6-thin'); }
@@ -101,12 +104,7 @@
 (function(){
   function put(){
     var h=document.querySelector('.mrc-logo .mrc-w'); if(!h||h.dataset.v6) return; h.dataset.v6=1;
-    h.innerHTML='<svg viewBox="-3 -5 420 78" width="100%" style="max-width:340px;display:block" aria-hidden="true"><defs><clipPath id="mrc-cut"><rect x="-5" y="-10" width="440" height="35.3"/><rect x="-5" y="27.5" width="440" height="50"/></clipPath></defs>'+
-      '<polygon points="7,12 13,12 6,40 0,40" style="fill:var(--ink)"/><polygon points="17,12 23,12 16,40 10,40" style="fill:var(--sig)"/>'+
-      '<g clip-path="url(#mrc-cut)" font-family="Oswald" font-weight="700" font-style="italic" font-size="34" letter-spacing="3"><text x="30" y="40" style="fill:var(--ink)" textLength="223" lengthAdjust="spacing">MASTER RULE</text><text x="269" y="40" style="fill:var(--sig)" textLength="137" lengthAdjust="spacing">CLASSIC</text></g>'+
-      '<line x1="30" y1="50.5" x2="405" y2="50.5" style="stroke:var(--ink)" stroke-opacity=".55" stroke-width=".8"/>'+
-      '<text x="30" y="64" font-family="Zen Kaku Gothic New" font-style="normal" font-weight="700" font-size="10" letter-spacing="3" style="fill:var(--muted)">独自環境ルール</text>'+
-      '<text x="405" y="64" text-anchor="end" font-family="Oswald" font-style="normal" font-weight="500" font-size="10" letter-spacing="2.5" style="fill:var(--muted)">SINCE 2008.03</text></svg>';
+    h.innerHTML="<svg viewBox=\"-3 -5 432 78\" width=\"100%\" style=\"max-width:340px;display:block\" aria-hidden=\"true\"><defs><clipPath id=\"mrc-cut\"><rect x=\"-5\" y=\"-10\" width=\"450\" height=\"35.3\"/><rect x=\"-5\" y=\"27.5\" width=\"450\" height=\"50\"/></clipPath></defs><polygon points=\"7,12 13,12 6,40 0,40\" style=\"fill:var(--ink)\"/><polygon points=\"17,12 23,12 16,40 10,40\" style=\"fill:var(--sig)\"/><g clip-path=\"url(#mrc-cut)\"><g transform=\"matrix(1 0 -0.2126 1 8.5 0)\" font-family=\"Oswald\" font-weight=\"700\" font-style=\"normal\" font-size=\"34\" letter-spacing=\"3\"><text x=\"30\" y=\"40\" style=\"fill:var(--ink)\" textLength=\"223\" lengthAdjust=\"spacing\">MASTER RULE</text><text x=\"269\" y=\"40\" style=\"fill:var(--sig)\" textLength=\"137\" lengthAdjust=\"spacing\">CLASSIC</text></g></g><line x1=\"30\" y1=\"50.5\" x2=\"406\" y2=\"50.5\" style=\"stroke:var(--ink)\" stroke-opacity=\".55\" stroke-width=\".8\"/><text x=\"30\" y=\"64\" font-family=\"Zen Kaku Gothic New\" font-style=\"normal\" font-weight=\"900\" font-size=\"10\" letter-spacing=\"3\" style=\"fill:var(--muted)\">独自環境ルール</text><text x=\"406\" y=\"64\" text-anchor=\"end\" font-family=\"Oswald\" font-style=\"normal\" font-weight=\"700\" font-size=\"10\" letter-spacing=\"2.5\" style=\"fill:var(--muted)\">SINCE 2008.03</text></svg>";;
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',put); else put();
 })();
