@@ -125,6 +125,7 @@ function ready(file) {
   if (using) for (const href of [`./${file}.js`, './lab-3d.js', './lab-common.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }
   oppStep = 0; acted = false; appeared = false; last = null; since = performance.now(); chosen = null; targeted = null; attacker = null; fresh = [null, null];
   atStart = new Set(window.__duel.state.players.flatMap(P => P.mzone.filter(u => u != null)));
+  { const S = window.__duel.state; field0 = []; setTimeout(() => { field0 = S.players.flatMap((P, p) => [...P.szone, ...P.mzone].filter(u => u != null).map(u => ({ uid: u, p, zone: S.cards[u].zone, code: S.cards[u].code, faceUp: S.cards[u].faceUp, rect: rectOfUid(u) }))).filter(f => f.rect); }, 600); }
   list.hidden = true; $('bar').hidden = false;
   $('name').textContent = `${current + 1}/${FX.length} ${FX[current][0]}`;
 }
@@ -175,7 +176,12 @@ setInterval(() => {
   if (performance.now() - since < wait) return;
   const L = S.pending ? [] : legalActions(S), want = using.actCard || using.card, type = using.act || 'activate';
   let a = null;
-  if (S.pending) { const c = answerCandidates(S, S.pending.request, 4); if (c.length) a = { type: 'answer', value: c[0] }; }
+  if (S.pending) {
+    const rq = S.pending.request, c = answerCandidates(S, rq, 8);
+    // 対象を選ぶ時は、相手の札を先に選ぶ（自分の札を壊す見本にならないように）
+    const theirs = rq.player === 0 && c.find(v => [].concat(v).every(u => S.cards[u] && S.cards[u].controller === 1 && S.cards[u].zone !== 'hand'));
+    if (c.length) a = { type: 'answer', value: theirs || c[0] };
+  }
   else if (!acted && (a = L.find(x => x.type === type && x.card != null && S.cards[x.card].code === want && S.cards[x.card].controller === 0))) acted = true;
   else if (using.opp?.[oppStep] && !S.chain.length) { a = L.find(x => using.opp[oppStep](x, S)); if (a) oppStep++; else if (S.window?.respondDue) a = { type: 'offer' }; }
   else if (S.window?.respondDue && !S.chain.length) a = { type: 'offer' };
@@ -195,7 +201,13 @@ const rectOfUid = u => {
   const w = Math.min(z.width * .92, z.height * .94 * 59 / 86), h = w * 86 / 59;
   return { left: z.left + (z.width - w) / 2, top: z.top + (z.height - h) / 2, width: w, height: h };
 };
-window.fx3dChosen = () => chosen;
+/* 対象にした札：解決が速くて対象が見えなかった時は、始めに場にあって今は無くなった札（相手の札を先に） */
+let field0 = [];
+window.fx3dChosen = () => {
+  if (chosen) return chosen;
+  const S = window.__duel.state, gone = field0.filter(f => S.cards[f.uid].zone !== f.zone && f.code !== active?.card);
+  return gone.sort((a, b) => b.p - a.p)[0] || null;
+};
 window.fx3dNewMonster = p => { const S = window.__duel.state; for (const u of S.players[p].mzone) if (u != null && !atStart.has(u)) { const r2 = rectOfUid(u); if (r2) return { code: S.cards[u].code, rect: r2 }; } return fresh[p]; };
 window.fx3dTarget = () => targeted;
 /* 卓の側（sig-none.js）が、3Dが終わるまで待つための窓口 */

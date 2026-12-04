@@ -20,6 +20,8 @@ export function solidify(renderer, scene, { floor = -.14, opacity = .42, light =
   });
   for (const o of solids) { o.castShadow = true; o.userData.solid = true; }
   for (const o of cards) {
+    // 表と裏の2枚を重ねた札には付けない（裏の面の厚みが、表の絵の前にかぶる）
+    if (cards.some(x => x !== o && x.parent === o.parent && o.parent !== scene && Math.abs(Math.abs(x.rotation.y) - Math.PI) + Math.abs(Math.abs(o.rotation.y) - Math.PI) <= Math.PI + .01 && Math.abs(x.rotation.y - o.rotation.y) > 3)) { o.userData.solid = true; continue; }
     const { width: w, height: h } = o.geometry.parameters;
     // 札の裏側に、ごく薄い箱（ふちの厚み）。絵の面はそのままなので、札の見た目は変わらない
     const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3e, roughness: .55, metalness: .15, transparent: true });

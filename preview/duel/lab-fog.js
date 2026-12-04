@@ -5,7 +5,7 @@ import { THREE } from './lab-3d.js';
 export const PC = new URLSearchParams(location.search).get('q') === 'pc';
 
 /** color：霧の色（線形RGB 0〜1）。返り値の update(時刻(秒), 濃さ0〜1) を毎コマ呼ぶ */
-export function fog3d(scene, { color = [.12, .14, .2], width = 2.6, height = 4, depth = .9, size = .42, density = .16 } = {}) {
+export function fog3d(scene, { color = [.12, .14, .2], width = 2.6, height = 4, depth = .9, size = .42, density = .11 } = {}) {
   const n = PC ? 90 : 30;
   const u = { color: { value: new THREE.Vector3(...color) }, alpha: { value: 0 } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
