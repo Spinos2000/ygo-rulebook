@@ -1,4 +1,5 @@
 // 手札断殺（3D）。合格した2Dの流れのまま：お互いの2枚が前に出て並ぶ → 一太刀ずつ両断（自分→相手）→ 墓地へ → 2枚ずつ引く。刀と、切れる札を立体にした
+import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
 
@@ -41,7 +42,7 @@ function katana() {
     const s = new THREE.Shape(), N = 30;
     for (let i = 0; i <= N; i++) { const x = L * i / N, tip = clamp((L - x) / .17); s[i ? 'lineTo' : 'moveTo'](x, bend(x) + lerp(y1, y0, Math.sqrt(tip))); }
     for (let i = N - 1; i >= 0; i--) { const x = L * i / N; s.lineTo(x, bend(x) + y1); }
-    const e = new THREE.ExtrudeGeometry(s, { depth, bevelThickness: .006, bevelSize: .004, bevelSegments: 2 }); e.translate(0, 0, -depth / 2); add(e, mat);
+    const e = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }); e.translate(0, 0, -depth / 2); add(e, mat);
   };
   blade(-.045, .04, .016, steel); blade(-.052, -.022, .004, edge);
   add(new THREE.BoxGeometry(.09, .105, .045), gold, .045, 0, 0);
@@ -123,7 +124,7 @@ async function main() {
   const sword = katana(); sword.g.scale.setScalar(.85); scene.add(sword.g);
   sword.mats[0].emissive.set(0x1c2c48); sword.mats[1].emissive.set(0x6080b0);
   // 太刀の残光：両端のとがった細い光
-  const slashGeo = new THREE.ShapeGeometry(new THREE.Shape([[-1.4, 0], [0, .035], [1.4, 0], [0, -.035]].map(p => new THREE.Vector2(...p))));
+  const slashGeo = new THREE.OctahedronGeometry(1, 0); slashGeo.scale(1.4, .035, .06);
   const slashes = [0, 1].map(() => { const g = new THREE.Group(), core = new THREE.Mesh(slashGeo, glowMat(0xffffff)), halo = new THREE.Mesh(slashGeo, glowMat(0x3a78c8)); core.material.color.multiplyScalar(1.7); halo.scale.set(1.05, 4, 1); g.add(halo, core); scene.add(g); return { g, core, halo }; });
 
   const draws = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(CW * .62, CH * .62), basic(back)); scene.add(m); return m; });
@@ -216,6 +217,7 @@ async function main() {
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     post.render(scene, camera);
   };
+  solidify(renderer, scene);
   layout();
   draw(CUT[0] + 60); // 先に一度描いて、途中で引っかからないようにする
   run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, END + FADE);

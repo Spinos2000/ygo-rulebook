@@ -1,4 +1,5 @@
 // 神の宣告（3D）。天から光が降り、金の輪が相手の札を取り囲む → 裁きの天秤が傾く → 封印の印が打ち下ろされ、札が砕けて光に還る
+import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
 
@@ -76,7 +77,13 @@ async function main() {
   const add = (g, m, parent = scene, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
 
   // 文様の輪（床の紋と、降りてくる輪3本）
-  const rune = add(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex(runeCanvas()), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const rune = new THREE.Group(); scene.add(rune);
+  const runeMat = new THREE.MeshStandardMaterial({ color: 0xffd878, metalness: .8, roughness: .28, emissive: 0xc08a20, transparent: true });
+  for (const [r, w] of [[.48, .008], [.43, .004], [.34, .006], [.19, .004]]) add(new THREE.TorusGeometry(r, w, 8, 80), runeMat, rune);
+  const tick = new THREE.BoxGeometry(.008, .055, .016);
+  for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; for (const t of [-.32, .32]) { const m = add(tick, runeMat, rune, Math.cos(a) * (.386 + (i % 3) * .006), Math.sin(a) * (.386 + (i % 3) * .006), 0); m.rotation.z = a - Math.PI / 2 + t; } }
+  const edgeBar = new THREE.BoxGeometry(.48, .006, .012);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(edgeBar, runeMat, rune, Math.cos(a) * .24, Math.sin(a) * .24, 0).rotation.z = a + Math.PI / 2; }
   const rings = [0, 1, 2].map(i => add(new THREE.TorusGeometry(.5 - i * .06, .014, 10, 90), i === 1 ? pale : gold));
   // 光の柱
   const pu0 = { alpha: { value: 0 }, time: { value: 0 } };
@@ -146,7 +153,7 @@ async function main() {
 
     pillar.position.set(T.x, T.y + 1.45, -.2); pillar.scale.set(unit * 1.25 * out(seg(t, 200, 700)) * (1 - .4 * hit), 1, unit * 1.25 * out(seg(t, 200, 700)));
     pu0.alpha.value = out(seg(t, 200, 700)) * (1 - seg(t, BREAK + 300, END)) * fade;
-    rune.position.set(T.x, T.y, -.12); rune.scale.setScalar(unit * 2.0 * out(seg(t, 250, 1000)) * (1 + .12 * hit)); rune.rotation.z = clock * .35; rune.material.opacity = out(seg(t, 250, 900)) * fade * .75;
+    rune.position.set(T.x, T.y, -.12); rune.scale.setScalar(unit * 2.0 * out(seg(t, 250, 1000)) * (1 + .12 * hit)); rune.rotation.z = clock * .35; runeMat.opacity = out(seg(t, 250, 900)) * fade * .9;
     rings.forEach((r, i) => {
       const d = out(seg(t, 300 + i * 190, 1150 + i * 190)), squeeze = out(seg(t, STAMP - 150, STAMP));
       r.visible = d > 0 && fade > 0;
@@ -167,7 +174,7 @@ async function main() {
     const fall = inn(seg(t, STAMP - 420, STAMP));
     seal.visible = t > STAMP - 420 && brk < 1;
     seal.position.set(T.x, T.y, lerp(2.4, .06, fall) + brk * .5); seal.rotation.z = (1 - fall) * 3.2; seal.scale.setScalar(unit * .92 * lerp(1.7, 1, fall) * (1 + brk * .5));
-    seal.children.forEach(o => { o.visible = brk < .75; });
+    seal.children.forEach(o => { o.visible = brk < .75; o.castShadow = fall > .88 && brk < .2; }); // 高い所の影は、離れた場所に落ちて変に見える
     tl.position.set(T.x, T.y, .8); tl.intensity = (out(seg(t, 300, 900)) * 1.5 + hit * 5) * fade;
 
     // 札：打たれて沈み、ひびが光り、砕けて昇る
@@ -193,6 +200,7 @@ async function main() {
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     post.render(scene, camera);
   };
+  solidify(renderer, scene);
   layout();
   draw(STAMP + 100); // 先に一度描いて、途中で引っかからないようにする
   run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, END + FADE);

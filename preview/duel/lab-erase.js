@@ -1,4 +1,5 @@
 // 手札抹殺（3D）。合格した2Dの流れのまま：場の真ん中に底なしの穴が開く → お互いの手札が裏表に回りながら渦に巻かれて落ちる → 穴が薄れて消える → 捨てた枚数を引く
+import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
 
@@ -156,6 +157,7 @@ async function main() {
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     post.render(scene, camera);
   };
+  solidify(renderer, scene).visible = false;
   layout();
   draw(2000); // 先に一度描いて、途中で引っかからないようにする
   run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, SHUT + 1800);

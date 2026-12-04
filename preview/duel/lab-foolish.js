@@ -1,7 +1,7 @@
 // おろかな埋葬（3D）。合格を待つ2Dの流れのまま：夜と霧、深い穴 → 札を雑に投げこむ → 飾りのない石の十字架がまっすぐ落ちて刺さる → 黒い玉に分かれて消える
 import { THREE, V, stage, host, seg, io, out, inn, lerp, SEEDS, NOISE } from './lab-colo.js';
 const S = stage({ base: [.001, .0015, .006], alt: [.022, .03, .055], strength: .55 });
-const THROW = 600, CROSS = 1750, BREAK = 2800; S.end = 3500; S.fade = 1000;
+const THROW = 600, CROSS = 1750, BREAK = 2800; S.shadow = false; S.end = 3500; S.fade = 1000;
 const DEPTH = 1.8, hu = { alpha: { value: 0 }, time: { value: 0 } };
 const prof = Array.from({ length: 30 }, (_, i) => { const f = i / 29; return new THREE.Vector2(Math.max(.002, (1 - f) ** 1.3), f * DEPTH); });
 const hole = S.add(new THREE.LatheGeometry(prof, 56), new THREE.ShaderMaterial({ uniforms: hu, transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,

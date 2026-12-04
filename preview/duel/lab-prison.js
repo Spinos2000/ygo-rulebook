@@ -1,4 +1,5 @@
 // 次元幽閉（3D）。合格した2Dの流れのまま：攻撃してきたモンスターの後ろで空間が裂ける → 鎖が巻きつく → 引きずりこまれる → 裂け目が閉じる
+import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
 import { chain } from './lab-parts.js';
@@ -159,6 +160,7 @@ async function main() {
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
     post.render(scene, camera);
   };
+  solidify(renderer, scene);
   layout();
   draw(1500); // 先に一度描いて、途中で引っかからないようにする
   run(t => { if (innerWidth !== W || innerHeight !== H) layout(); draw(t); }, END + FADE);

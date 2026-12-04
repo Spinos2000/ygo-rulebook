@@ -1,7 +1,7 @@
 // 奈落の落とし穴（3D）：召喚されたモンスターの足元の地面が割れて崩れ、底なしの穴へ落ちる → 穴が閉じる
 import { THREE, V, stage, host, seg, io, out, inn, SEEDS, NOISE } from './lab-colo.js';
 const S = stage({ base: [.006, .003, .002], alt: [.04, .018, .006], strength: .42 });
-const OPEN = 600, FALL = 1300, SHUT = 2700; S.end = 3000; S.fade = 1300;
+const OPEN = 600, FALL = 1300, SHUT = 2700; S.shadow = false; S.end = 3000; S.fade = 1300;
 const DEPTH = 1.8, hu = { alpha: { value: 0 } };
 const prof = Array.from({ length: 30 }, (_, i) => { const f = i / 29; return new THREE.Vector2(Math.max(.002, (1 - f) ** 1.2), f * DEPTH); });
 const hole = S.add(new THREE.LatheGeometry(prof, 56), new THREE.ShaderMaterial({ uniforms: hu, transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,

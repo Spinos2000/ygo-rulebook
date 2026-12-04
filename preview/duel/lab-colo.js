@@ -1,4 +1,5 @@
 // COLOの3Dページの土台：描く場・卓の上の暗がり・光の粒・札の場所合わせ
+import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run } from './lab-common.js';
 export { THREE, BOARD, clamp, seg, io, out, inn, lerp, SEEDS };
@@ -51,7 +52,7 @@ export function stage({ base, alt, strength = .6 }) {
   points.renderOrder = 5; points.frustumCulled = false; scene.add(points);
 
   const S = {
-    renderer, scene, camera, tex, vw: 2.4, vh: 4, dist: 6, W: 0, H: 0, n: 0, end: 3200, fade: 1500,
+    renderer, scene, camera, tex, vw: 2.4, vh: 4, dist: 6, W: 0, H: 0, n: 0, end: 3200, fade: 1500, shadow: true,
     add(geo, mat, parentObj = scene, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parentObj.add(o); return o; },
     put(x, y, z, sz, rgb, al) { if (S.n >= N) return; pos.set([x, y, z], S.n * 3); col.set([rgb[0] * al, rgb[1] * al, rgb[2] * al], S.n * 3); size[S.n++] = sz; },
     /** 画面の四角 → 場所と大きさ。無ければ fb */
@@ -74,7 +75,9 @@ export function stage({ base, alt, strength = .6 }) {
         for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
         post.render(scene, camera);
       };
-      layout(); frame(warm);
+      layout(); const floor = solidify(renderer, scene, { light: sun }); frame(warm);
+      // 穴のあるページは、影の受け面を穴より下に置かない（穴の上には影を落とさない）
+      if (!S.shadow) floor.visible = false;
       run(t => { if (innerWidth !== S.W || innerHeight !== S.H) layout(); frame(t); }, S.end + S.fade);
     },
   };

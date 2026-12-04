@@ -1,0 +1,35 @@
+// 平面に見える物を立体にする共通の部品（先輩の決定「できる限り全部立体に」「影も立体に」）
+//   solidify(renderer, scene)：①札に厚み（ふち）を付ける ②本物の影（光源から落ちる、形どおりの影）を卓の面に落とす
+// 使い方：札やモデルを scene に入れた後に1回呼ぶ。札は「絵を貼った PlaneGeometry の MeshBasicMaterial」を自動で見分ける
+import { THREE } from './lab-3d.js';
+
+export function solidify(renderer, scene, { floor = -.14, opacity = .42, light = null } = {}) {
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  let sun = light;
+  if (!sun) scene.traverse(o => { if (!sun && o.isDirectionalLight) sun = o; });
+  if (!sun) { sun = new THREE.DirectionalLight(0xffffff, .8); sun.position.set(-1, 1.8, 2.2); scene.add(sun); }
+  sun.castShadow = true; sun.shadow.mapSize.set(768, 768);
+  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.6, bottom: -2.6, near: .3, far: 9 });
+  sun.shadow.bias = -.0008; sun.shadow.normalBias = .02;
+  const cards = [], solids = [];
+  scene.traverse(o => {
+    if (!o.isMesh || o.userData.solid) return;
+    const m = o.material;
+    if (m?.isMeshBasicMaterial && m.map && o.geometry.type === 'PlaneGeometry' && m.blending === THREE.NormalBlending) cards.push(o);
+    else if (m?.isMeshStandardMaterial) solids.push(o);
+  });
+  for (const o of solids) { o.castShadow = true; o.userData.solid = true; }
+  for (const o of cards) {
+    const { width: w, height: h } = o.geometry.parameters;
+    // 札の裏側に、ごく薄い箱（ふちの厚み）。絵の面はそのままなので、札の見た目は変わらない
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3e, roughness: .55, metalness: .15, transparent: true });
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(w * .985, h * .99, .018), edgeMat);
+    edge.position.z = -.011; edge.castShadow = true; edge.userData.solid = true; edge.renderOrder = o.renderOrder;
+    edgeMat.depthTest = o.material.depthTest;
+    edge.onBeforeRender = () => { edgeMat.opacity = o.material.opacity; };
+    o.add(edge); o.userData.solid = true;
+  }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity, transparent: true, depthWrite: false }));
+  ground.position.z = floor; ground.receiveShadow = true; ground.userData.solid = true; ground.renderOrder = -1; scene.add(ground);
+  return ground;
+}
