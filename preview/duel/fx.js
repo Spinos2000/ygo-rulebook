@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261204-1258-0cd22a7364';
+import { partnerLine } from './lines.js?v=20261204-1316-064f965a3b';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -598,15 +598,17 @@ const lerp = (a, b, k) => a + (b - a) * k;
 /** 融合の渦（先輩 12-04：「融合」のカードの絵の色。水・煙・炎がにじんで混ざり合う）。
  *  iPhoneで重くならないように、にじんだ絵は最初に1回だけ小さく作り（拡大でさらにやわらかくなる）、毎フレームは回して重ねるだけ */
 const FV_SIZE = 256;
-let fvTex = null;
+const fvCache = {};
+// 色違い（龍の鏡）は紫と金
+const FV_PAL = { base: [[27, 47, 168], [47, 184, 236], [95, 216, 255], [189, 239, 255], [240, 100, 42], [255, 179, 71]], mirror: [[58, 20, 118], [160, 88, 232], [198, 146, 255], [240, 222, 255], [208, 156, 48], [255, 226, 132]] };
 function fvNoise() {
   const N = 64, g = Array.from({ length: N * N }, (_, i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); });
   const at = (x, y) => g[((y % N + N) % N) * N + ((x % N + N) % N)];
   const one = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - q) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * q; };
   return (x, y) => one(x, y) * .57 + one(x * 2.1 + 9, y * 2.1 + 3) * .29 + one(x * 4.3 + 21, y * 4.3 + 17) * .14;
 }
-function fvTextures() {
-  if (fvTex) return fvTex;
+function fvTextures(v = 'base') {
+  if (fvCache[v]) return fvCache[v];
   const noise = fvNoise(), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, step = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
   const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   const make = paint => {
@@ -620,7 +622,7 @@ function fvTextures() {
     }
     x.putImageData(img, 0, 0); return cv;
   };
-  const NAVY = [27, 47, 168], SKY = [47, 184, 236], LIGHT = [95, 216, 255], WHITE = [189, 239, 255], ORANGE = [240, 100, 42], AMBER = [255, 179, 71];
+  const [NAVY, SKY, LIGHT, WHITE, ORANGE, AMBER] = FV_PAL[v] || FV_PAL.base;
   // 巻きこんだ座標で雑音を引くと、流れに沿ってたなびく（角度の切れ目も出ない）
   const warp = (r, a, tw, f, off) => { const th = a + (1 - r) * (1 - r) * tw; return [th, noise(Math.cos(th) * r * f + off, Math.sin(th) * r * f + off)]; };
   const water = make((r, an) => {
@@ -645,14 +647,13 @@ function fvTextures() {
     const arm = Math.pow(Math.sin(th * 3 + (n - .5) * 2.4) * .5 + .5, 1.6), glow = 1 - step(0, .62, r);
     return [mix(LIGHT, WHITE, clamp(glow * 1.3 + arm * .5)), clamp(glow * glow * 1.25 + arm * .8 * (1 - step(.2, 1, r)))];
   });
-  fvTex = { water, smoke, flame, core };
-  return fvTex;
+  return (fvCache[v] = { water, smoke, flame, core });
 }
 // 最初の発動で引っかからないように、開いて少ししたら先に作っておく
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.createElement) setTimeout(() => { try { fvTextures(); } catch (e) { /* 使う時に作る */ } }, 2500);
 /** (cx,cy) 中心・R 半径・t 経過ミリ秒。濃さは呼ぶ側の globalAlpha */
-export function fusionVortex(x, cx, cy, R, t) {
-  const tex = fvTextures(), base = x.globalAlpha, now = performance.now() * (window.__fxSlow || 1); // 回る角度は共通の時計（発動→召喚の画面で飛ばないように）
+export function fusionVortex(x, cx, cy, R, t, variant) {
+  const tex = fvTextures(variant), base = x.globalAlpha, now = performance.now() * (window.__fxSlow || 1); // 回る角度は共通の時計（発動→召喚の画面で飛ばないように）
   const layer = (img, r, rot, al, op) => {
     x.save(); x.translate(cx, cy); x.rotate(rot); x.globalAlpha = base * al; if (op) x.globalCompositeOperation = op;
     x.drawImage(img, -r, -r, r * 2, r * 2); x.restore();

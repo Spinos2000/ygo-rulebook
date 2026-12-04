@@ -1,25 +1,25 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1258-0cd22a7364';
-import { fullThink } from './ai/levels.js?v=20261204-1258-0cd22a7364';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1258-0cd22a7364';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1258-0cd22a7364';
-import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1258-0cd22a7364';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1258-0cd22a7364';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1258-0cd22a7364';
-import { firstEntrance } from './aces.js?v=20261204-1258-0cd22a7364';
-import { RULINGS } from './data/rulings.js?v=20261204-1258-0cd22a7364';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1258-0cd22a7364';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1258-0cd22a7364';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1258-0cd22a7364';
-import { joinSiteRoom } from './net/site-room.js?v=20261204-1258-0cd22a7364';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1316-064f965a3b';
+import { fullThink } from './ai/levels.js?v=20261204-1316-064f965a3b';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1316-064f965a3b';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1316-064f965a3b';
+import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1316-064f965a3b';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1316-064f965a3b';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1316-064f965a3b';
+import { firstEntrance } from './aces.js?v=20261204-1316-064f965a3b';
+import { RULINGS } from './data/rulings.js?v=20261204-1316-064f965a3b';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1316-064f965a3b';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1316-064f965a3b';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1316-064f965a3b';
+import { joinSiteRoom } from './net/site-room.js?v=20261204-1316-064f965a3b';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261204-1258-0cd22a7364';
-import { CARD_POOL } from './data/cardpool.js?v=20261204-1258-0cd22a7364';
-import { DECKS } from './data/decks.js?v=20261204-1258-0cd22a7364';
-import { SCRIPTS } from './cards/index.js?v=20261204-1258-0cd22a7364';
+} from './engine/game.js?v=20261204-1316-064f965a3b';
+import { CARD_POOL } from './data/cardpool.js?v=20261204-1316-064f965a3b';
+import { DECKS } from './data/decks.js?v=20261204-1316-064f965a3b';
+import { SCRIPTS } from './cards/index.js?v=20261204-1316-064f965a3b';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -382,7 +382,10 @@ function pickLandings(prev, next, fresh) {
   const src = [...(prev.chain || []).map(l => l.uid), ...fresh.filter(x => x.kind === 'resolve').map(x => x.uid)];
   const keys = new Set(src.filter(u => next.cards[u]).map(u => sigKey(defOf(next, u).name)));
   const out = [], last = fresh.length ? fresh[fresh.length - 1].seq : (next.animSeq ?? 0);
-  for (const k of ['reinforce', 'terra']) if (keys.has(k)) for (const x of fresh) if (x.kind === 'search' && prev.cards[x.uid] && prev.cards[x.uid].zone === 'deck') out.push({ pick: k, uid: x.uid, p: x.player, d: defOf(next, x.uid), seq: x.seq });
+  if (fresh.some(x => x.kind === 'search' && x.player !== undefined)) for (const u of src) if (next.cards[u] && sigKey(defOf(next, u).name) === 'witch') keys.add('witch');
+  for (const k of ['reinforce', 'terra', 'witch']) if (keys.has(k)) for (const x of fresh) if (x.kind === 'search' && prev.cards[x.uid] && prev.cards[x.uid].zone === 'deck') out.push({ pick: k, uid: x.uid, p: x.player, d: defOf(next, x.uid), seq: x.seq });
+  // 苦渋の決断：手札に加えたカードで、時計の演出（先輩 12-04）
+  if (keys.has('struggle')) for (const x of fresh) if (x.kind === 'search' && prev.cards[x.uid] && prev.cards[x.uid].zone === 'deck') out.push({ pick: 'struggle', uid: x.uid, p: x.player, d: defOf(next, x.uid), seq: x.seq });
   if (keys.has('sarco')) for (const p of [0, 1]) for (const u of prev.players[p].deck) if (next.cards[u] && next.cards[u].zone === 'banished') out.push({ pick: 'sarco', uid: u, p, d: defOf(next, u), seq: last + .5 });
   if (keys.has('foolish')) for (const p of [0, 1]) for (const u of prev.players[p].deck) if (next.cards[u] && next.cards[u].zone === 'gy') out.push({ pick: 'foolish', uid: u, p, d: defOf(next, u), seq: last + .5 });
   // ディメンション・マジック：箱の演出は選び始めに流したので、後の破壊は魔力の弾で見せる
@@ -490,6 +493,12 @@ function playPendingSummons() {
       el.style.visibility = 'hidden';
       const flipFace = j.how === 'flip';
       if (j.how === 'fusion' && typeof endHold === 'function') endHold('fusion'); // 融合の渦は、召喚の演出に引きつぐ
+      // 高等儀式術：儀式の陣そのものが召喚になる（ふつうの儀式召喚の演出は出さない）
+      if (j.how === 'ritual' && typeof playRitual === 'function' && ROOT.querySelector('.hold-sky[data-key="advritual"]')) {
+        let done = false;
+        try { done = await playRitual(ROOT, { board: ROOT.querySelector('#board').getBoundingClientRect(), rect: el.getBoundingClientRect(), d: j.d, atk: currentAtk(S, j.uid), def: currentDef(S, j.uid), def_: S.cards[j.uid] && S.cards[j.uid].position === 'def', mats: j.mats, speed: fxMode() === 'short' ? 2 : 1, onLand: () => { el.style.visibility = ''; } }); } catch (e) { console.error(e); }
+        if (done) { el.style.visibility = ''; fxRec('summon', j.uid); continue; }
+      }
       // ディメンション・マジック：棺から呼び出してから、いつもの特殊召喚の演出を続ける
       if (typeof dimSealed === 'function' && dimSealed() && j.how !== 'flip') {
         let landed = false;
@@ -673,7 +682,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261204-1258-0cd22a7364', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261204-1316-064f965a3b', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1672,7 +1681,7 @@ const ONLINE = (() => { try { return new URLSearchParams(location.search).has('o
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261204-1258-0cd22a7364';
+const DUEL_BUILD = '20261204-1316-064f965a3b';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
