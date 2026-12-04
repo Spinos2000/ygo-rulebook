@@ -8,6 +8,12 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const USE = {
+  'lab-terra': { card: '5537', on: 'pick', key: 'terra', deck0: ['5533', '6759'] },
+  'lab-dimmagic': { card: '5752', on: 'sig', key: 'dimmagic', hand0: ['5752', '4041', '8993'] },
+  'lab-burial': { card: '4966', on: 'sig', key: 'burial', gy0: ['4041'] },
+  /* 下の2枚は2Dの合図が無いので、発動がチェーンで解決した時に出す */
+  'lab-chicken': { card: '11851', on: 'resolve', key: 'chicken' },
+  'lab-dwdeal': { card: '7002', on: 'resolve', key: 'dwdeal' },
   'lab-judge': { card: '4861', on: 'sig', key: 'judgment', tp: 1, set0: ['4861'], gy1: ['4041'], opp: [(a, S) => a.type === 'activate' && S.cards[a.card].code === '4842'] },
   'lab-tomb': { card: '6759', on: 'sig', key: 'tomb' },
   'lab-hole': { card: '4342', on: 'sig', key: 'hole' },
@@ -26,7 +32,7 @@ const USE = {
   'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
 };
 const FX = [
-  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['死皇帝の陵墓', 'lab-tomb'], ['神の宣告', 'lab-judge'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
+  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['死皇帝の陵墓', 'lab-tomb'], ['神の宣告', 'lab-judge'], ['テラ・フォーミング', 'lab-terra'], ['ディメンション・マジック', 'lab-dimmagic'], ['早すぎた埋葬', 'lab-burial'], ['チキンレース', 'lab-chicken'], ['暗黒界の取引', 'lab-dwdeal'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
   ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['聖なるバリア －ミラーフォース－', 'lab-mirror'], ['死者蘇生', 'lab-reborn'], ['ブラック・ホール', 'lab-hole'], ['エネミーコントローラー', 'lab-controller'],
 ];
 const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
@@ -36,6 +42,7 @@ mountDuel(host, { demo: true });
 /* 見本の盤面：お互いのモンスター・伏せカード・手札がある、ふつうの中盤 */
 function board(cfg = {}) {
   const sc = { mons: { 0: ['4041', '7094'], 1: ['4041', '5649'] }, set: { 0: ['4887'], 1: ['5114', '4342'] }, hand: { 0: ['7389', '6161', '8993', '7349', '5328', '4821'], 1: ['4842', '5544', '4861'] } };
+  if (cfg.hand0) sc.hand[0] = cfg.hand0;
   // 使うカードが手札に無ければ入れる。伏せて使う札（set0）は手札に入れない
   if (cfg.set0) { sc.set[0] = cfg.set0; sc.hand[0] = ['8993', '6161', '5328']; }
   else if (cfg.card && !sc.hand[0].includes(cfg.card)) sc.hand[0] = [cfg.card, ...sc.hand[0].slice(0, 4)];
@@ -100,6 +107,17 @@ setInterval(() => {
     const x = log[seen], hit = Object.entries(USE).find(([, u]) => u.on === x.kind && u.key === x.key);
     if (hit) { picked = x.uid; active = { file: hit[0], ...hit[1] }; shown++; overlay(hit[0]); }
   }
+}, 40);
+/* 2Dの合図が無いカード：そのカードがチェーンから無くなった（解決した）時に出す */
+let inChain = new Map();
+setInterval(() => {
+  const S = window.__duel.state; if (!using || !S) return;
+  const now = new Map((S.chain || []).map(l => [l.uid, S.cards[l.uid]?.code]));
+  for (const [uid, code] of inChain) if (!now.has(uid)) {
+    const hit = Object.entries(USE).find(([, u]) => u.on === 'resolve' && u.card === code);
+    if (hit) { picked = uid; active = { file: hit[0], ...hit[1] }; shown++; overlay(hit[0]); }
+  }
+  inChain = now;
 }, 40);
 /* 相手（上の席）の選択と応答は自動。下の席は自分で操作する */
 let since = 0;
