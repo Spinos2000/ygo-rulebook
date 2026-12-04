@@ -18,7 +18,7 @@ const USE = {
   'lab-pit': { card: '5400', on: 'sig', key: 'pit', tp: 1, set0: ['5400'], hand1: ['5649'], opp: [a => a.type === 'normalSummon'] },
   'lab-call': { card: '4989', on: 'sig', key: 'call', set0: ['4989'], gy0: ['4041'], hint: '伏せた「リビングデッドの呼び声」を発動して、墓地のモンスターを選ぶ' },
   'lab-foolish': { card: '5236', on: 'pick', key: 'foolish', deck0: ['4041', '7094'] },
-  'lab-witch': { card: '4580', on: 'sig', key: 'witch', act: 'normalSummon', actCard: '5559', mons0: ['4580'], hand0: ['5559', '8993', '6161'], deck0: ['7094'], hint: '手札の上級モンスターを、ウィッチを生け贄にして召喚' },
+  'lab-witch': { card: '4580', on: 'resolve', key: 'witch', act: 'normalSummon', actCard: '5559', mons0: ['4580'], hand0: ['5559', '8993', '6161'], deck0: ['7094'], hint: '手札の上級モンスターを、ウィッチを生け贄にして召喚' },
   'lab-swords': { card: '4354', on: 'sig', key: 'swords' },
   'lab-fusion': { card: '4837', on: 'resolve', key: 'fusion', hand0: ['4837', '4041', '4983'], extra0: ['5628'] },
   'lab-torrent': { card: '5114', on: 'sig', key: 'torrent', tp: 1, set0: ['5114'], hand1: ['5649'], opp: [a => a.type === 'normalSummon'] },
@@ -125,8 +125,10 @@ function ready(file) {
   if (using) for (const href of [`./${file}.js`, './lab-3d.js', './lab-common.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }
   oppStep = 0; acted = false; appeared = false; last = null; since = performance.now(); chosen = null; targeted = null; attacker = null; fresh = [null, null];
   atStart = new Set(window.__duel.state.players.flatMap(P => P.mzone.filter(u => u != null)));
+  hand0 = window.__duel.state.players.map(P => new Set(P.hand));
   { const S = window.__duel.state; field0 = []; setTimeout(() => { field0 = S.players.flatMap((P, p) => [...P.szone, ...P.mzone].filter(u => u != null).map(u => ({ uid: u, p, zone: S.cards[u].zone, code: S.cards[u].code, faceUp: S.cards[u].faceUp, rect: rectOfUid(u) }))).filter(f => f.rect); }, 600); }
   list.hidden = true; $('bar').hidden = false;
+  if (using && FXMODE !== 'none') warm(using.file);
   setTimeout(() => { if (!acted) tray(false); }, 150); // 閉じた手札から始める
   closed = false;
   $('name').textContent = `${current + 1}/${FX.length} ${FX[current][0]}`;
@@ -153,6 +155,35 @@ for (const [id, value, key] of [['mode', FXMODE, 'fx3d-mode'], ['quality', QUALI
 function tray(open) {
   const root = host.shadowRoot.querySelector('.droot'), h = host.shadowRoot.getElementById('trayHandle');
   if (root && h && root.classList.contains('tray-closed') === open) h.click();
+}
+/* なめらかさの自動記録：3Dが出ている間のコマの間隔（ミリ秒）。画面には出さない。window.__perf で読む（?perf を付けると、終わるたびに console にも出す）
+ * start＝出始めの0.6秒の中のいちばん長い間隔（読み込みの引っかかり）、avg・p95・worst＝その後。見えていないタブは間引かれるので数えない */
+window.__perf = [];
+{
+  let prev = 0, cur = null;
+  const tick = now => {
+    const f = frame;
+    if (f && document.visibilityState === 'visible') {
+      if (!cur || cur.el !== f) cur = { el: f, file: using?.file, at: now, start: 0, peak: 0, peakAt: 0, list: [] };
+      else if (prev) { const d = now - prev; if (d > cur.peak) { cur.peak = d; cur.peakAt = Math.round(now - cur.at); }
+        if (now - cur.at < 600) cur.start = Math.max(cur.start, d); else cur.list.push(d); }
+    } else if (cur) {
+      const l = [...cur.list].sort((a, b) => a - b), round = v => Math.round(v * 10) / 10;
+      if (l.length) { const r = { file: cur.file, frames: l.length, avg: round(l.reduce((a, b) => a + b, 0) / l.length), p95: round(l[Math.floor(l.length * .95)]), worst: round(l[l.length - 1]), start: round(cur.start), over33: l.filter(d => d > 33.4).length, peakAt: cur.peakAt }; window.__perf.push(r); if (new URLSearchParams(location.search).has('perf')) console.log('perf', JSON.stringify(r)); }
+      cur = null;
+    }
+    prev = now; requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+/* 発動の前に、同じ3Dを見えない所で一度読んで描く準備をさせる（描く部品の準備が済んで、本番で固まらない） */
+let warming = null;
+function warm(file) {
+  warming?.remove();
+  const w = warming = document.createElement('iframe');
+  w.style.cssText = stageCss + ';opacity:0.001;pointer-events:none;z-index:1'; w.setAttribute('aria-hidden', 'true'); w.tabIndex = -1;
+  w.src = `./${file}.html?board=1&q=${QUALITY}&v=${STAMP}`; document.body.appendChild(w);
+  setTimeout(() => { w.remove(); if (warming === w) warming = null; }, 2600);
 }
 function show3d(file, uid) { picked = uid; active = { file, ...USE[file] }; shown++; overlay(file); }
 /* 卓の演出の記録を見て、専用演出の時に3Dを重ねる */
@@ -184,7 +215,7 @@ setInterval(() => {
   // 攻撃しているモンスターの番号と場所（次元幽閉などの3Dが使う）
   if (S.battle?.attacker != null) { const r2 = rectOfUid(S.battle.attacker); if (r2) attacker = { code: S.cards[S.battle.attacker].code, rect: r2 }; }
   if (S !== last) { last = S; since = performance.now(); return; }
-  if (frame || host.shadowRoot.querySelector('.droot.fx-busy')) return;
+  if (frame || warming || host.shadowRoot.querySelector('.droot.fx-busy')) return;
   // 何をしているか分かるように、少し間をおいて打つ（選ぶ画面は長めに見せる）
   const wait = S.pending?.request.player === 0 ? 1500 : !acted ? 1100 : 800;
   // 手札から使う時は、打つ少し前に手札を開く（見せてから出す）
@@ -236,6 +267,9 @@ window.fx3dWait = onStart => new Promise(done => {
   }, 60);
 });
 window.fx3dAttacker = () => attacker;
+/* 手札に新しく加わった札（サーチした札など）の番号 */
+let hand0 = [new Set(), new Set()];
+window.fx3dNewHand = p => { const S = window.__duel.state; return S.players[p].hand.filter(u => !hand0[p].has(u)).map(u => S.cards[u].code); };
 /* 手札の1枚ずつの場所：札が減る直前の並びを覚えておく（3Dの札が実際の場所から出る） */
 let hands = [[], []];
 window.fx3dHandCards = p => hands[p];
@@ -248,6 +282,6 @@ setInterval(() => {
 }, 100);
 window.fx3dThrown = p => { const S = window.__duel.state; return active ? S.players[p].gy.map(u => S.cards[u].code).filter(c => c !== active.card) : []; };
 window.fx3dPicked = () => { const S = window.__duel.state; return picked != null && S.cards[picked] ? S.cards[picked].code : null; };
-addEventListener('message', e => { if (e.origin === location.origin && e.data?.fx3d === 'done') timer = setTimeout(stop, 60); });
+addEventListener('message', e => { if (e.origin === location.origin && e.source === frame?.contentWindow && e.data?.fx3d === 'done') timer = setTimeout(stop, 60); });
 $('shut').onclick = () => { list.hidden = true; $('bar').hidden = false; };
 const q = new URLSearchParams(location.search).get('play'); if (q) ready(q);

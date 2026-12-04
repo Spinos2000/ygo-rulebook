@@ -1,8 +1,10 @@
 // 3Dの演出ページで共通：金の映りこみの景色と、光のにじみ
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
 export { THREE };
+if (new URLSearchParams(location.search).get('q') === 'sp') { const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio'); try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => 1.1 }); } catch (e) { /* 変えられない端末はそのまま */ } }
 
 /* ---- 卓の上に重ねるモード（?board=1）：demo3d.html が本物の卓の上の透ける枠で開く。単体で開いた時は今までどおり ---- */
+export const LIGHT = new URLSearchParams(location.search).get('q') === 'sp';
 export const BOARD = new URLSearchParams(location.search).has('board');
 if (BOARD) {
   const st = document.createElement('style');
@@ -24,7 +26,7 @@ export function environment(renderer) {
 /** 光のにじみ：まぶしい所だけを小さくしてぼかし、足して重ねる */
 export function bloomPipeline(renderer) {
   const rt = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
-  const main = rt(4), a = rt(), b = rt(), c = rt(), d = rt();
+  const main = rt(LIGHT ? 0 : 4), a = rt(), b = rt(), c = rt(), d = rt();
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); scene.add(quad);
   const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 v; ' + fragmentShader });
   const bright = pass('uniform sampler2D map; void main(){ vec3 c = texture2D(map,v).rgb; float l = max(c.r,max(c.g,c.b)); gl_FragColor = vec4(c * smoothstep(.75,1.6,l),1.); }', { map: { value: null } });
