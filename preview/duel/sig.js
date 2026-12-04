@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-0953-bc9dedc145';
+import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261204-1005-f6d5c3914a';
 const TAU = Math.PI * 2;
 /** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
 const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
@@ -13,7 +13,7 @@ const TITLE_OUT = 250;
 const SIG = {
   'ブラック・ホール': 'hole', 'ライトニング・ボルテックス': 'vortex', '激流葬': 'torrent', '聖なるバリアミラーフォース': 'mirror',
   '大嵐': 'storm', 'サイクロン': 'cyclone', 'ハーピィの羽根帚': 'harpie', 'ナイト・ショット': 'night', '神の宣告': 'judgment', '神の警告': 'warning', '奈落の落とし穴': 'pit', '魔宮の賄賂': 'bribe',
-  '強欲な壺': 'greed', '強欲で謙虚な壺': 'humble', '増援': 'reinforce', '封印の黄金櫃': 'sarco', 'テラ・フォーミング': 'terra', 'おろかな埋葬': 'foolish', '手札抹殺': 'erase', '手札断殺': 'sever', '次元幽閉': 'prison', 'ディメンション・マジック': 'dimmagic', '混沌帝龍終焉の使者': 'emperor', '融合': 'fusion', 'エネミーコントローラー': 'controller', '死皇帝の陵墓': 'tomb', '月の書': 'moon', '闇の護封剣': 'darksword', '異次元からの帰還': 'dimreturn', '王家の眠る谷ネクロバレー': 'necro', '魔法の筒': 'cylinder', '砂塵のバリアダスト・フォース': 'dust', '死者蘇生': 'revive',
+  '強欲な壺': 'greed', '強欲で謙虚な壺': 'humble', '増援': 'reinforce', '封印の黄金櫃': 'sarco', 'テラ・フォーミング': 'terra', 'おろかな埋葬': 'foolish', '手札抹殺': 'erase', '手札断殺': 'sever', '次元幽閉': 'prison', 'ディメンション・マジック': 'dimmagic', '混沌帝龍終焉の使者': 'emperor', '融合': 'fusion', 'エネミーコントローラー': 'controller', '死皇帝の陵墓': 'tomb', '月の書': 'moon', '黒き森のウィッチ': 'witch', '苦渋の決断': 'struggle', '龍の鏡': 'mirrordragon', '高等儀式術': 'advritual', '闇の護封剣': 'darksword', '異次元からの帰還': 'dimreturn', '王家の眠る谷ネクロバレー': 'necro', '魔法の筒': 'cylinder', '砂塵のバリアダスト・フォース': 'dust', '死者蘇生': 'revive',
   '早すぎた埋葬': 'burial', 'リビングデッドの呼び声': 'call', '超融合': 'superfusion', '未来融合フューチャー・フュージョン': 'future',
   '洗脳ブレインコントロール': 'brain', '光の護封剣': 'swords', '王宮のお触れ': 'decree', 'スキルドレイン': 'drain',
 };
@@ -318,6 +318,81 @@ HOLD.dimreturn = (c, t, B, U, seed) => {
   c.globalCompositeOperation = 'lighter'; puff(c, B.cx, B.cy, 130 * U * open, '190,150,255', .55 * open);
   if (hh > 1) { for (const [m, col] of [[2.2, 'rgba(160,100,255,.35)'], [1.3, 'rgba(205,170,255,.6)'], [.55, 'rgba(255,250,255,.95)']]) { c.fillStyle = col; c.beginPath(); c.moveTo(B.cx, B.cy - hh); for (let i = 1; i < 12; i++) { const v = i / 12; c.lineTo(B.cx + Math.sin(v * Math.PI) * ww * m + Math.sin(i * 7 + t / 260) * 3 * U, B.cy - hh + hh * 2 * v); } c.lineTo(B.cx, B.cy + hh); for (let i = 11; i > 0; i--) { const v = i / 12; c.lineTo(B.cx - Math.sin(v * Math.PI) * ww * m + Math.sin(i * 5 + t / 290) * 3 * U, B.cy - hh + hh * 2 * v); } c.closePath(); c.fill(); } }
   seed.forEach(([a, b, s]) => { const p = (b + t / (2600 + s * 1800)) % 1, g = a * TAU + p * 2.4, r = p * B.w * .55; c.fillStyle = `rgba(225,205,255,${.8 * (1 - p) * open})`; c.beginPath(); c.arc(B.cx + Math.cos(g) * r, B.cy + Math.sin(g) * r, (1 + s * 1.8) * U, 0, TAU); c.fill(); });
+};
+/* 黒き森のウィッチ：黒い森の幹がせり上がり、霧がにじみ、閉じていた第三の目がゆっくり開く */
+HOLD.witch = (c, t, B, U, seed) => {
+  const k = fadeIn(t, 0, 1000), rise = fadeIn(t, 100, 1500);
+  c.globalAlpha = k * .55; c.fillStyle = '#06100a'; c.fillRect(B.left, B.top, B.w, B.h);
+  c.globalAlpha = k * .8; c.fillStyle = '#030805';
+  for (let i = 0; i < 9; i++) {
+    const [a, b, s] = seed[i], x = B.left + B.w * (i + .3 + a * .4) / 9, top = B.bottom - B.h * (.55 + .4 * b) * rise, wd = (7 + s * 13) * U;
+    c.beginPath(); c.moveTo(x - wd, B.bottom); c.quadraticCurveTo(x - wd * .3, (top + B.bottom) / 2, x - wd * .2, top); c.lineTo(x + wd * .2, top); c.quadraticCurveTo(x + wd * .4, (top + B.bottom) / 2, x + wd, B.bottom); c.fill();
+    c.strokeStyle = '#030805'; c.lineWidth = wd * .28; for (const side of [-1, 1]) { const y = top + (18 + side * 9 + a * 30) * U; c.beginPath(); c.moveTo(x, y + 20 * U); c.quadraticCurveTo(x + side * 18 * U, y + 10 * U, x + side * (26 + b * 18) * U, y - 14 * U); c.stroke(); }
+  }
+  c.globalAlpha = 1;
+  seed.slice(20, 46).forEach(([a, b, s], i) => puff(c, B.left + ((a * B.w + t * (.008 + s * .02) * (i % 2 ? 1 : -1)) % B.w + B.w) % B.w, B.top + B.h * (.45 + b * .55), (40 + s * 60) * U, '130,180,140', .17 * k));
+  const open = fadeIn(t, 1100, 900), ex = B.cx, ey = B.top + B.h * .3, ew = 46 * U, eh = 24 * U * open;
+  puff(c, ex, ey, 80 * U, '180,90,220', .5 * open);
+  if (eh > .5) {
+    c.fillStyle = '#efe6f6'; c.beginPath(); c.moveTo(ex - ew, ey); c.quadraticCurveTo(ex, ey - eh * 1.8, ex + ew, ey); c.quadraticCurveTo(ex, ey + eh * 1.8, ex - ew, ey); c.fill();
+    c.save(); c.clip(); c.fillStyle = '#7a2a9a'; c.beginPath(); c.arc(ex + Math.sin(t / 900) * 4 * U, ey, 14 * U, 0, TAU); c.fill(); c.fillStyle = '#10041a'; c.beginPath(); c.arc(ex + Math.sin(t / 900) * 4 * U, ey, 6 * U, 0, TAU); c.fill(); c.restore();
+  }
+};
+/* 苦渋の決断：重い天秤が落ちてきて、左右に大きく揺れる。片方は墓の闇、片方は手元の光 */
+HOLD.struggle = (c, t, B, U, seed) => {
+  const k = fadeIn(t, 0, 900), cx = B.cx, drop = Math.min(1, Math.max(0, (t - 200) / 550)), land = t - 750;
+  c.globalAlpha = k * .48; c.fillStyle = '#120c08'; c.fillRect(B.left, B.top, B.w, B.h); c.globalAlpha = 1;
+  puff(c, cx - B.w * .3, B.cy, B.w * .45, '70,30,110', .35 * k); puff(c, cx + B.w * .3, B.cy, B.w * .45, '255,210,140', .28 * k);
+  const bounce = land > 0 ? -Math.abs(Math.sin(land / 120)) * 16 * U * Math.max(0, 1 - land / 600) : 0, y = B.top + B.h * .26 - (1 - drop * drop) * B.h * .7 + bounce;
+  const tilt = land > 0 ? Math.sin(land / 420) * .28 * (.35 + .65 * Math.exp(-land / 3200)) : 0, arm = Math.min(B.w * .3, 110 * U);
+  c.strokeStyle = '#c9a85a'; c.fillStyle = '#c9a85a'; c.lineCap = 'round'; c.globalAlpha = k;
+  c.lineWidth = 6 * U; c.beginPath(); c.moveTo(cx, y - 10 * U); c.lineTo(cx, y + 108 * U); c.moveTo(cx - 32 * U, y + 110 * U); c.lineTo(cx + 32 * U, y + 110 * U); c.stroke();
+  c.beginPath(); c.arc(cx, y - 12 * U, 8 * U, 0, TAU); c.fill();
+  c.lineWidth = 4 * U; c.beginPath(); c.moveTo(cx - Math.cos(tilt) * arm, y - Math.sin(tilt) * arm); c.lineTo(cx + Math.cos(tilt) * arm, y + Math.sin(tilt) * arm); c.stroke();
+  for (const side of [-1, 1]) {
+    const px = cx + side * Math.cos(tilt) * arm, py = y + side * Math.sin(tilt) * arm, by = py + 54 * U;
+    c.lineWidth = 1.4 * U; c.beginPath(); c.moveTo(px - 24 * U, by); c.lineTo(px, py); c.lineTo(px + 24 * U, by); c.stroke();
+    c.beginPath(); c.moveTo(px - 28 * U, by); c.quadraticCurveTo(px, by + 20 * U, px + 28 * U, by); c.closePath(); c.fill();
+    puff(c, px, by - 8 * U, 26 * U, side < 0 ? '150,80,220' : '255,235,180', .85 * k);
+  }
+  c.globalAlpha = 1;
+  seed.slice(0, 40).forEach(([a, b, s]) => { const p = (b + t / (4200 + s * 2000)) % 1; c.fillStyle = `rgba(235,210,160,${.5 * k * Math.sin(p * Math.PI)})`; c.fillRect(B.left + a * B.w, B.top + p * B.h, 1.6 * U, 1.6 * U); });
+};
+/* 龍の鏡：大きな鏡が降りてきて、鏡の中で青い煙の龍がうねる */
+HOLD.mirrordragon = (c, t, B, U, seed) => {
+  const k = fadeIn(t, 0, 900), down = fadeIn(t, 200, 1300), cx = B.cx, cy = B.cy - (1 - down) * B.h * .6, rx = Math.min(B.w * .3, 115 * U), ry = Math.min(B.h * .34, 150 * U);
+  c.globalAlpha = k * .52; c.fillStyle = '#060a22'; c.fillRect(B.left, B.top, B.w, B.h); c.globalAlpha = 1;
+  seed.slice(0, 18).forEach(([a, b, s], i) => puff(c, B.left + a * B.w + Math.sin(t / 1700 + i) * 24 * U, B.top + b * B.h, (40 + s * 60) * U, '90,120,220', .16 * k));
+  puff(c, cx, cy, ry * 1.5, '150,190,255', .4 * k);
+  c.save(); c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, TAU); c.clip();
+  const g = c.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry); g.addColorStop(0, 'rgba(190,215,255,.85)'); g.addColorStop(.45, 'rgba(40,60,130,.9)'); g.addColorStop(1, 'rgba(12,16,50,.92)'); c.globalAlpha = k; c.fillStyle = g; c.fillRect(cx - rx, cy - ry, rx * 2, ry * 2); c.globalAlpha = 1;
+  c.globalCompositeOperation = 'lighter';
+  const show = fadeIn(t, 1100, 900);
+  for (let i = 0; i < 34; i++) { const v = i / 34, a = t / 900 - v * 5.2, r = rx * (.62 - v * .2); puff(c, cx + Math.cos(a) * r, cy + Math.sin(a * 1.35) * ry * .55, (30 - v * 22) * U, '110,200,255', show * (.5 - v * .3)); }
+  const a0 = t / 900, hx = cx + Math.cos(a0) * rx * .62, hy = cy + Math.sin(a0 * 1.35) * ry * .55;
+  puff(c, hx, hy, 22 * U, '225,245,255', show * .85); for (const d of [-6, 6]) puff(c, hx + d * U, hy - 4 * U, 5 * U, '255,255,255', show);
+  c.restore();
+  c.globalAlpha = k; c.strokeStyle = '#c9a85a'; c.lineWidth = 8 * U; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, TAU); c.stroke();
+  c.strokeStyle = '#6e5420'; c.lineWidth = 2 * U; c.beginPath(); c.ellipse(cx, cy, rx + 6 * U, ry + 6 * U, 0, 0, TAU); c.stroke();
+  c.fillStyle = '#e8cc80'; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; c.beginPath(); c.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 5 * U, 0, TAU); c.fill(); }
+  c.globalAlpha = 1;
+};
+/* 高等儀式術：床に儀式の陣が引かれ、ろうそくが落ちて立ち、火と煙がにじむ */
+HOLD.advritual = (c, t, B, U) => {
+  const k = fadeIn(t, 0, 900), cx = B.cx, cy = B.cy, R = Math.min(B.w * .4, B.h * .46), draw = fadeIn(t, 300, 1600);
+  c.globalAlpha = k * .54; c.fillStyle = '#0a0a22'; c.fillRect(B.left, B.top, B.w, B.h); c.globalAlpha = 1;
+  puff(c, cx, cy, R * 1.5, '90,120,230', .35 * k);
+  c.save(); c.translate(cx, cy); c.scale(1, .82); c.rotate(t / 9000); c.strokeStyle = `rgba(180,205,255,${.85 * k})`; c.shadowColor = '#7aa0ff'; c.shadowBlur = 12; c.lineWidth = 2 * U;
+  for (const m of [1, .84, .36]) { c.beginPath(); c.arc(0, 0, R * m, 0, TAU * draw); c.stroke(); }
+  c.beginPath(); for (let i = 0; i <= 7 * draw; i++) { const a = (i * 3 % 7) / 7 * TAU - Math.PI / 2, x = Math.cos(a) * R * .84, y = Math.sin(a) * R * .84; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+  c.restore();
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * TAU - Math.PI / 2 + .45, x = cx + Math.cos(a) * R, base = cy + Math.sin(a) * R * .82, p = Math.min(1, Math.max(0, (t - 700 - i * 130) / 380)); if (!p) continue;
+    const land = t - 1080 - i * 130, y = base - (1 - p * p) * B.h * .5 - (land > 0 ? Math.abs(Math.sin(land / 90)) * 8 * U * Math.max(0, 1 - land / 380) : 0);
+    c.globalAlpha = k; c.fillStyle = '#e8e0c8'; c.fillRect(x - 4 * U, y - 24 * U, 8 * U, 24 * U); c.fillStyle = '#8a7a50'; c.fillRect(x - 7 * U, y - 2 * U, 14 * U, 4 * U); c.globalAlpha = 1;
+    const lit = fadeIn(t, 1250 + i * 130, 400), f = 1 + .14 * Math.sin(t / 90 + i * 2);
+    if (lit) { puff(c, x, y - 30 * U, 30 * U * f, '255,180,80', .7 * lit * k); puff(c, x, y - 31 * U, 8 * U * f, '255,248,210', lit * k); for (let j = 0; j < 3; j++) { const q = (t / 1900 + j / 3 + i * .13) % 1; puff(c, x + Math.sin(q * 6 + i) * 9 * U, y - (36 + q * 70) * U, (7 + q * 16) * U, '170,180,220', .22 * (1 - q) * lit * k); } }
+  }
 };
 let swirl = null;
 const SWIRL_BORN = 800;
@@ -808,6 +883,12 @@ function flipDown(S, f, when) {
   });
 }
 const FX = {
+  /* 先輩 12-04 の10枚（第3弾）：背景は startHold の層（選ぶ間も、最後まで止めない）。ここは手札の写しを消すだけ */
+  witch(S) { hideSelfSoon(S); S.end = 2400; },
+  struggle(S) { hideSelfSoon(S); at(S, 750, () => { S.shake = 11 * S.U; }); S.end = 2400; },
+  mirrordragon(S) { hideSelfSoon(S); at(S, 1500, () => { S.shake = 8 * S.U; S.flash = .3; S.flashC = '200,220,255'; }); S.end = 2600; },
+  advritual(S) { hideSelfSoon(S); S.end = 2600; },
+
   /* ---------- 先輩 12-04 の10枚（第2弾）：闇の護封剣／異次元からの帰還／ネクロバレー ---------- */
   /* 闇の護封剣：闇が下り、黒い剣が相手の場へ勢いよく突き刺さって檻になり、モンスターが裏返る */
   darksword(S) {
@@ -1832,6 +1913,8 @@ function drawMat(S) {
   x.save(); x.globalAlpha = al; m.fn(S, x, m.w, m.h, S.t); x.restore();
 }
 const MAT = {
+  // 次の4枚の背景は startHold の層で描く
+  witch() {}, struggle() {}, mirrordragon() {}, advritual() {},
   darksword(S, x, w, h) { matFill(x, w, h, ['rgba(12,4,26,.55)', 'rgba(48,16,72,.34)', 'rgba(8,2,16,.55)']); },
   necro(S, x, w, h) { matFill(x, w, h, ['rgba(70,36,56,.34)', 'rgba(170,104,48,.26)', 'rgba(56,32,14,.34)']); },
   moon(S, x, w, h) { matFill(x, w, h, ['rgba(8,14,44,.5)', 'rgba(24,36,84,.34)', 'rgba(6,10,30,.5)']); },

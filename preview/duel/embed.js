@@ -1,6 +1,6 @@
 // 対戦画面を、ほかのページの中の要素（host）に入れる。Shadow DOM を使うので、置き場所のページのスタイルや id とぶつからない
-import { CSS, MARKUP } from './duel-ui.js?v=20261204-0953-bc9dedc145';
-import { boot, resume } from './app.js?v=20261204-0953-bc9dedc145';
+import { CSS, MARKUP } from './duel-ui.js?v=20261204-1005-f6d5c3914a';
+import { boot, resume } from './app.js?v=20261204-1005-f6d5c3914a';
 
 let mounted = null;
 /** host の中に対戦画面を作る（2回目以降は、止めていたCPUの手番を再開するだけ） */
