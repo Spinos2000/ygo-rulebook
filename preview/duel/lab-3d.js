@@ -2,6 +2,14 @@
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
 export { THREE };
 
+/* ---- 卓の上に重ねるモード（?board=1）：demo3d.html が本物の卓の上の透ける枠で開く。単体で開いた時は今までどおり ---- */
+export const BOARD = new URLSearchParams(location.search).has('board');
+if (BOARD) {
+  const st = document.createElement('style');
+  st.textContent = 'html,body{background:transparent!important}.bar.top{display:none!important}:root{color-scheme:normal}';
+  document.head.appendChild(st);
+}
+
 /** 金の面に映りこむ周りの景色（暗い部屋と、いくつかの明かり） */
 export function environment(renderer) {
   const s = new THREE.Scene();
@@ -21,8 +29,8 @@ export function bloomPipeline(renderer) {
   const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 v; ' + fragmentShader });
   const bright = pass('uniform sampler2D map; void main(){ vec3 c = texture2D(map,v).rgb; float l = max(c.r,max(c.g,c.b)); gl_FragColor = vec4(c * smoothstep(.75,1.6,l),1.); }', { map: { value: null } });
   const blur = pass('uniform sampler2D map; uniform vec2 d; void main(){ vec3 c = texture2D(map,v).rgb*.227; c += (texture2D(map,v+d*1.385).rgb+texture2D(map,v-d*1.385).rgb)*.316; c += (texture2D(map,v+d*3.231).rgb+texture2D(map,v-d*3.231).rgb)*.07; gl_FragColor = vec4(c,1.); }', { map: { value: null }, d: { value: new THREE.Vector2() } });
-  const final = pass(`uniform sampler2D map, s1, s2; void main(){ vec3 c = texture2D(map,v).rgb + texture2D(s1,v).rgb*.55 + texture2D(s2,v).rgb*.7;
-    c = mix(c, .8 + .2 * (1. - exp(-(c - .8) / .2)), step(.8, c)); gl_FragColor = vec4(pow(c, vec3(1./2.2)), 1.); }`, { map: { value: null }, s1: { value: null }, s2: { value: null } });
+  const final = pass(`uniform sampler2D map, s1, s2; void main(){ vec4 m = texture2D(map,v); vec3 glow = texture2D(s1,v).rgb*.55 + texture2D(s2,v).rgb*.7; vec3 c = m.rgb + glow;
+    c = mix(c, .8 + .2 * (1. - exp(-(c - .8) / .2)), step(.8, c)); float a = ${BOARD ? 'clamp(max(m.a, max(glow.r, max(glow.g, glow.b))), 0., 1.)' : '1.'}; gl_FragColor = vec4(pow(c / max(a, .001), vec3(1./2.2)) * a, a); }`, { map: { value: null }, s1: { value: null }, s2: { value: null } });
   const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(scene, cam); };
   const blurTo = (from, tmp, to) => { blur.uniforms.map.value = from.texture; blur.uniforms.d.value.set(1 / tmp.width, 0); draw(blur, tmp); blur.uniforms.map.value = tmp.texture; blur.uniforms.d.value.set(0, 1 / tmp.height); draw(blur, to); };
   return {

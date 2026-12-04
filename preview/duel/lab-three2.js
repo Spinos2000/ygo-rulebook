@@ -1,5 +1,5 @@
 // Three.js 作り込み版：櫃は形そのもの（面取り・段・蓋の厚み・取っ手・留め金・彫り）、金属の映りこみ、影、光のにじみ、奥行きのある穴
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { state, seg, out, io, lerp, SEEDS, FADE_AT, cardCanvas, dotCanvas, run, fail } from './lab-common.js';
 
 const W1 = 1, D1 = .72, T = .3, SLIDE = .76, BACK = .62;
@@ -111,41 +111,9 @@ function buildChest() {
   return { chest, lid, latch, metals: [gold, deep, pale, lapis, red] };
 }
 
-/** 金の面に映りこむ周りの景色（暗い部屋と、いくつかの明かり） */
-function environment(renderer) {
-  const s = new THREE.Scene();
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
-    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: 'varying vec3 p; void main(){ vec3 d = normalize(p); vec3 c = mix(vec3(.05,.03,.015), vec3(.5,.38,.22), smoothstep(-.6,.9,d.y*.6+d.z*.6)); gl_FragColor = vec4(c,1.); }' })));
-  const panel = (x, y, z, w, h, r, g, b) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  panel(-5, 4, 5, 4, 2.5, 6, 5.2, 4); panel(6, 1, 3, 1, 6, 3, 2.4, 1.5); panel(0, -6, 3, 7, 1.2, 1.6, 1.1, .6); panel(2, 6, -1, 5, 1, 1, 1.2, 1.8);
-  const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, .03).texture; pm.dispose(); return t;
-}
-
-/** 光のにじみ：まぶしい所だけを小さくしてぼかし、足して重ねる */
-function bloomPipeline(renderer) {
-  const rt = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
-  const main = rt(4), a = rt(), b = rt(), c = rt(), d = rt();
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); scene.add(quad);
-  const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 v; ' + fragmentShader });
-  const bright = pass('uniform sampler2D map; void main(){ vec3 c = texture2D(map,v).rgb; float l = max(c.r,max(c.g,c.b)); gl_FragColor = vec4(c * smoothstep(.75,1.6,l),1.); }', { map: { value: null } });
-  const blur = pass('uniform sampler2D map; uniform vec2 d; void main(){ vec3 c = texture2D(map,v).rgb*.227; c += (texture2D(map,v+d*1.385).rgb+texture2D(map,v-d*1.385).rgb)*.316; c += (texture2D(map,v+d*3.231).rgb+texture2D(map,v-d*3.231).rgb)*.07; gl_FragColor = vec4(c,1.); }', { map: { value: null }, d: { value: new THREE.Vector2() } });
-  const final = pass(`uniform sampler2D map, s1, s2; void main(){ vec3 c = texture2D(map,v).rgb + texture2D(s1,v).rgb*.55 + texture2D(s2,v).rgb*.7;
-    c = mix(c, .8 + .2 * (1. - exp(-(c - .8) / .2)), step(.8, c)); gl_FragColor = vec4(pow(c, vec3(1./2.2)), 1.); }`, { map: { value: null }, s1: { value: null }, s2: { value: null } });
-  const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(scene, cam); };
-  const blurTo = (from, tmp, to) => { blur.uniforms.map.value = from.texture; blur.uniforms.d.value.set(1 / tmp.width, 0); draw(blur, tmp); blur.uniforms.map.value = tmp.texture; blur.uniforms.d.value.set(0, 1 / tmp.height); draw(blur, to); };
-  return {
-    size(w, h) { main.setSize(w, h); a.setSize(w >> 2, h >> 2); b.setSize(w >> 2, h >> 2); c.setSize(w >> 3, h >> 3); d.setSize(w >> 3, h >> 3); },
-    render(sc, camera) {
-      renderer.setRenderTarget(main); renderer.render(sc, camera);
-      bright.uniforms.map.value = main.texture; draw(bright, a); blurTo(a, b, a); blurTo(a, d, c);
-      final.uniforms.map.value = main.texture; final.uniforms.s1.value = a.texture; final.uniforms.s2.value = c.texture; draw(final, null);
-    },
-  };
-}
-
 async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
+  if (BOARD) renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   document.body.appendChild(renderer.domElement);
@@ -155,10 +123,11 @@ async function main() {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
   // 盤面。穴の中は透けて、奥の漏斗が見える
-  const bu = { glow: { value: 0 }, zone: { value: .3 }, time: { value: 0 }, warp: { value: 0 }, dark: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, hr: { value: 0 }, open: { value: 0 } };
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: bu, transparent: true, depthWrite: false,
+  const bu = { show: { value: 1 }, glow: { value: 0 }, zone: { value: .3 }, time: { value: 0 }, warp: { value: 0 }, dark: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, hr: { value: 0 }, open: { value: 0 } };
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: bu, transparent: true, depthWrite: false, defines: BOARD ? { BOARD: 1 } : {},
+    blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec2 v; uniform float time, warp, dark, hr, open, glow, zone; uniform vec2 size;
+    fragmentShader: `varying vec2 v; uniform float time, warp, dark, hr, open, glow, zone, show; uniform vec2 size;
       float hash(vec2 p){ vec3 v = fract(vec3(p.xyx) * .1031); v += dot(v, v.yzx + 33.33); return fract((v.x + v.y) * v.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + 1.), f.x), f.y); }
       float fbm(vec2 p){ return .55 * noise(p) + .3 * noise(p * 2.1 + 3.) + .15 * noise(p * 4.3 + 7.); }
@@ -184,7 +153,9 @@ async function main() {
         vec2 d = abs(vec2(p.x - col * z.x * 1.08, abs(p.y) - ry * z.y)) - z * .5;
         float box = line(max(d.x, d.y), .007) + line(p.y, .006);
         float flow = pow(.5 + .5 * sin((q.x + q.y) * 4. - time * 2.2), 8.);
+        #ifndef BOARD
         c += (vec3(.10,.17,.11) + vec3(.5,.4,.12) * flow) * box;
+        #endif
         // またたく光の点
         vec2 g = q * 7. + vec2(0., -time * .5); float h = hash(floor(g));
         c += vec3(.9,.7,.25) * step(.9, h) * (1. - smoothstep(0., .16, length(fract(g) - .5))) * (.5 + .5 * sin(time * 3. + h * 40.));
@@ -195,7 +166,12 @@ async function main() {
         vec3 col = bg(q); col = mix(col, vec3(.002,.001,.005), dark);
         float inside = (1. - smoothstep(hr - .02, hr + .01, r)) * open;
         float edge = exp(-pow((r - hr) / .045, 2.)) * open * (.75 + .25 * sin(atan(p.y, p.x) * 5. + time * 8.));
-        gl_FragColor = vec4(col + vec3(.9,.3,1.9) * edge, max(1. - inside, edge)); }` }));
+        gl_FragColor = vec4(col + vec3(.9,.3,1.9) * edge, max(1. - inside, edge));
+        #ifdef BOARD
+        vec3 fx = col * show + vec3(.9,.3,1.9) * edge; float al = max(clamp(dark * .8 + max(fx.r, max(fx.g, fx.b)), 0., 1.) * (1. - inside), edge);
+        gl_FragColor = vec4(fx / max(al, .001), al);
+        #endif
+      }` }));
   board.position.z = -BACK; board.renderOrder = 1; scene.add(board);
 
   // 穴の中：奥へ細くなる漏斗。渦を描いて、底は真っ黒
@@ -252,7 +228,7 @@ async function main() {
     const S = state(t), F = S.fade, R = S.roll, time = t / 1000;
     const hr = .86 * S.hole, open = Math.min(1, S.hole * 3) * F;
     camera.position.x = S.shake * .04;
-    bu.time.value = fu.time.value = performance.now() / 1000; bu.glow.value = Math.min(1, S.glow + S.flash) * F; bu.dark.value = S.dark * F * .8; bu.warp.value = S.hole * F * .5; bu.hr.value = hr; bu.open.value = open;
+    bu.time.value = fu.time.value = performance.now() / 1000; bu.glow.value = Math.min(1, S.glow + S.flash) * F; bu.dark.value = S.dark * F * .8; bu.warp.value = S.hole * F * .5; bu.hr.value = hr; bu.show.value = F * Math.min(1, t / 400); bu.open.value = open;
     funnel.visible = open > 0; funnel.scale.set(hr + .02, 1, hr + .02);
 
     chest.visible = S.chestIn > 0 && R < 1;

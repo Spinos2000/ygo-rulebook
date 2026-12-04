@@ -94,11 +94,12 @@ export function dotCanvas() {
 /** 時計と「もう一度」と重さの表示。draw(t) を毎コマ呼ぶ。?t=ミリ秒 でその瞬間を止めて表示 */
 export function run(draw) {
   const hud = document.getElementById('ms'), fixed = new URLSearchParams(location.search).get('t');
-  let t0 = null, prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0;
-  document.getElementById('again').addEventListener('click', () => { t0 = null; worst = 0; });
+  let t0 = null, prev = 0, work = 0, gap = 0, n = 0, worst = 0, shown = 0, told = false;
+  document.getElementById('again').addEventListener('click', () => { t0 = null; worst = 0; told = false; });
   const tick = now => {
     if (t0 === null) t0 = now;
     const t = fixed === null ? Math.min(TOTAL, now - t0) : Number(fixed);
+    if (!told && fixed === null && t >= TOTAL && parent !== window) { told = true; parent.postMessage({ fx3d: 'done' }, location.origin); }
     const a = performance.now(); draw(t); const ms = performance.now() - a;
     if (prev && now - prev < 500) { work += ms; gap += now - prev; n++; if (t < TOTAL) worst = Math.max(worst, now - prev); }
     prev = now;

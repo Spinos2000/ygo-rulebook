@@ -1,11 +1,79 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3Dアニメーションのデモ</title>
-<style>body{margin:0;padding:24px 16px;background:#0b2b1f;color:#fff;font-family:sans-serif;line-height:1.7}main{max-width:560px;margin:0 auto}h1{font-size:20px}a{display:block;margin:14px 0;padding:18px;border:1px solid #ffd75a;border-radius:10px;color:#ffe08a;text-decoration:none;font-size:18px}small{display:block;color:#cde;font-size:13px}</style></head>
-<body><main><h1>3Dアニメーションのデモ</h1><p>できた3Dの演出をここにためていきます。今のデュエル卓にはまだ入っていません。</p>
-<a href="lab-three2.html">1. 封印の黄金櫃<small>調整中</small></a>
-<a href="lab-pot.html">2. 強欲で謙虚な壺<small>調整中</small></a>
-<a href="lab-sever.html">3. 手札断殺<small>調整中</small></a>
-<a href="lab-bribe.html">4. 魔宮の賄賂<small>調整中</small></a>
-<a href="lab-reinforce.html">5. 増援<small>調整中</small></a>
-<a href="lab-dust.html">6. 砂塵のバリア<small>調整中</small></a>
-<a href="lab-controller.html">7. エネミーコントローラー<small>調整中</small></a></main></body></html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>3Dアニメーションのデモ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* 本物の卓（demo.html と同じ色・同じ部品）の上に、3Dの演出を透ける枠で重ねる */
+:root { --d-bg:#f5f2eb; --d-panel:#fffdf8; --d-panel-2:#f3eee4; --d-ink:#262b3a; --d-sub:#6a6e7e; --d-line:#e2dbcd; --d-edge:#2c3244; --d-mat:#1d4737; --d-mat-2:#163a2c; --d-mat-line:#5c8c78; --d-mat-ink:#d6ece1; --d-accent:#f1c95b; --d-accent-ink:#262b3a; --d-opp:#d75a5f; --d-me:#3e6fd0; --d-bad:#b23a3a; --d-shadow:0 10px 30px rgba(10,30,20,.18) }
+@media (prefers-color-scheme: dark) { :root { --d-bg:#141d33; --d-panel:#1c2742; --d-panel-2:#24314f; --d-ink:#e9ecf4; --d-sub:#a9b2c8; --d-line:#34426a; --d-edge:#0f1628; --d-mat:#173d2f; --d-mat-2:#102c21; --d-mat-line:#3f6e5c; --d-mat-ink:#cfe6da; --d-accent:#f0d27a; --d-opp:#e07479; --d-me:#6b97dd; --d-bad:#e07070; --d-shadow:0 10px 30px rgba(0,0,0,.5) } }
+body { margin:0; background:var(--d-bg); color:var(--d-ink); font-family:"M PLUS Rounded 1c","Hiragino Sans","Yu Gothic",sans-serif }
+#open { position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom,0px)); z-index:60; border:2px solid var(--d-edge); border-radius:999px; background:var(--d-accent); color:var(--d-accent-ink); font:700 16px/1 inherit; padding:14px 18px; box-shadow:var(--d-shadow); cursor:pointer }
+#list { position:fixed; inset:auto 0 0 0; z-index:61; max-height:70vh; overflow-y:auto; background:var(--d-panel); border-top:2px solid var(--d-edge); border-radius:18px 18px 0 0; padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px)) }
+#list h1 { font-size:17px; margin:0 0 8px; display:flex; justify-content:space-between; gap:8px }
+#list .row { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px }
+#list button { min-height:48px; text-align:left; border:1px solid var(--d-line); border-radius:12px; background:var(--d-panel-2); color:var(--d-ink); font:700 13px/1.35 inherit; padding:8px 10px; cursor:pointer }
+#stage { position:fixed; inset:0; width:100%; height:100%; border:0; z-index:50; background:transparent; color-scheme:normal }
+#close { position:fixed; left:12px; top:calc(10px + env(safe-area-inset-top,0px)); z-index:55; border:1px solid #ffd75a; border-radius:999px; background:rgba(20,16,6,.75); color:#ffe08a; font:700 13px/1 inherit; padding:10px 14px; cursor:pointer }
+[hidden] { display:none !important }
+</style>
+<div id="duel-host"></div>
+<button id="open" type="button" hidden>🎬 3D</button>
+<section id="list"><h1>3Dアニメーション<button id="shut" type="button">閉じる</button></h1><div class="row"></div></section>
+<button id="close" type="button" hidden>← 卓にもどる</button>
+<script type="module">
+import { mountDuel } from './embed.js';
+import { CARD_POOL } from './data/cardpool.js';
+import { createGame } from './engine/game.js';
+
+/* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる） */
+const FX = [
+  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
+  ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['エネミーコントローラー', 'lab-controller'],
+];
+const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
+const host = $('duel-host');
+mountDuel(host, { demo: true });
+
+/* 見本の盤面：お互いのモンスター・伏せカード・手札がある、ふつうの中盤 */
+function board() {
+  const sc = { mons: { 0: ['4041', '7094'], 1: ['5752', '5649'] }, set: { 0: ['4887'], 1: ['5114', '4342'] }, hand: { 0: ['7389', '6161', '8993', '7349', '5328'], 1: ['4842', '5544', '4861'] } };
+  const need = p => [...sc.mons[p], ...sc.set[p], ...sc.hand[p]];
+  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('5752'), ...need(p)], extra: [] })), seed: 7, firstPlayer: 0, shuffle: false });
+  for (const p of [0, 1]) {
+    const P = s.players[p];
+    for (const u of P.hand) Object.assign(s.cards[u], { zone: 'deck', faceUp: false }); P.deck.push(...P.hand); P.hand = [];
+    const take = code => { const u = P.deck.find(x => s.cards[x].code === code); P.deck = P.deck.filter(x => x !== u); return u; };
+    sc.mons[p].forEach((code, i) => { const u = take(code); P.mzone[i + 1] = u; Object.assign(s.cards[u], { zone: 'mzone', index: i + 1, faceUp: true, position: 'atk', controller: p, enteredTurn: 1, summonedTurn: 1 }); });
+    sc.set[p].forEach((code, i) => { const u = take(code); P.szone[i + 1] = u; Object.assign(s.cards[u], { zone: 'szone', index: i + 1, faceUp: false, position: null, controller: p, enteredTurn: 1 }); });
+    sc.hand[p].forEach(code => { const u = take(code); P.hand.push(u); Object.assign(s.cards[u], { zone: 'hand', index: P.hand.length - 1, faceUp: false }); });
+    P.deck.forEach((u, i) => { s.cards[u].index = i; });
+  }
+  Object.assign(s, { turn: 3, turnPlayer: 0, phase: 'main1', window: { kind: 'open', respondDue: false }, chain: [], pending: null, battle: null });
+  return s;
+}
+try { window.__duel.load(board()); } catch (e) { console.error(e); }
+
+/** 演出のページが、卓の位置を知るための窓口（parent.fx3dBoard()） */
+window.fx3dBoard = () => {
+  const root = host.shadowRoot, rect = q => { const e = root.querySelector(q); return e ? e.getBoundingClientRect() : null; };
+  return { board: rect('#board'), hand0: rect('#hand0'), hand1: rect('#hand1') };
+};
+
+let frame = null, timer = 0;
+const show = on => { list.hidden = !on; open.hidden = on || !!frame; };
+function stop() { clearTimeout(timer); frame?.remove(); frame = null; close.hidden = true; show(true); }
+function play(file) {
+  stop(); list.hidden = true; open.hidden = true; close.hidden = false;
+  frame = document.createElement('iframe'); frame.id = 'stage'; frame.setAttribute('allowtransparency', 'true');
+  frame.src = `./${file}.html?board=1`;
+  document.body.appendChild(frame);
+}
+for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => play(file); list.querySelector('.row').appendChild(b); }
+addEventListener('message', e => { if (e.origin === location.origin && e.data?.fx3d === 'done') timer = setTimeout(stop, 600); });
+close.onclick = stop; $('shut').onclick = () => show(false); open.onclick = () => show(true);
+const q = new URLSearchParams(location.search).get('play'); if (q) play(q);
+</script>
+</html>

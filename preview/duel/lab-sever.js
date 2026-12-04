@@ -1,5 +1,5 @@
 // 手札断殺（3D）。合格した2Dの流れのまま：お互いの2枚が前に出て並ぶ → 一太刀ずつ両断（自分→相手）→ 墓地へ → 2枚ずつ引く。刀と、切れる札を立体にした
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
 
 const CW = .52, CH = CW * 344 / 236, ROW = .58, CUT = [1350, 1750], DRAW = 2850, END = 3700, FADE = 1800, TILT = .09;
@@ -54,7 +54,8 @@ function katana() {
 }
 
 async function main() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
+  if (BOARD) renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
   document.body.appendChild(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
@@ -64,7 +65,7 @@ async function main() {
 
   // 背景：プレイマットが透ける墨色。墨の流れと、走る刀の筋
   const bu = { time: { value: 0 }, dim: { value: 0 }, flash: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, zone: { value: .4 } };
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false,
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false, defines: BOARD ? { BOARD: 1 } : {}, blending: THREE.NoBlending,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `varying vec2 v; uniform float time, dim, flash, zone; uniform vec2 size;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -87,6 +88,10 @@ async function main() {
         }
         vec3 c = mix(mat, ink, dim * (.62 + .25 * n));
         gl_FragColor = vec4(c + vec3(.5,.62,.75) * flash, 1.);
+        #ifdef BOARD
+        float a = max(dim * (.5 + .22 * n), flash);
+        gl_FragColor = vec4(ink * dim + vec3(.5,.62,.75) * flash, a);
+        #endif
       }` }));
   bg.frustumCulled = false; bg.renderOrder = -1; scene.add(bg);
 
