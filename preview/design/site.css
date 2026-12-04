@@ -145,3 +145,4 @@ html body:not(#_) .srch-back{background:var(--edge)!important;color:var(--bg)!im
 html body:not(#_) .tabbar button{outline-color:var(--sig)!important}
 /* 太い濃い線は site.js が細い線に直す（.v6-thin） */
 html body:not(#_) .v6-thin:not(#_){border-width:1px!important;border-color:var(--line)!important}
+html body:not(#_) *:not(#_){-webkit-text-stroke:0!important;text-shadow:none!important}
