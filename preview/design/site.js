@@ -78,7 +78,7 @@
   var mo=new MutationObserver(later);
   function start(){
     run(document.body); mo.observe(document.body,{childList:true,subtree:true,characterData:true});
-    var t=document.createElement('div'); t.className='v6-tag'; t.textContent='DESIGN v6 見本'; document.body.appendChild(t);
+    if(/design-v6/.test(location.pathname)){ var t=document.createElement('div'); t.className='v6-tag'; t.textContent='DESIGN v6 見本'; document.body.appendChild(t); }
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
 })();
