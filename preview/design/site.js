@@ -123,7 +123,8 @@
     '.box{border:1px solid var(--line)!important;border-radius:8px!important;box-shadow:0 20px 50px -20px rgba(15,27,51,.5)!important}',
     '.pstrip{border:1px solid var(--line)!important;border-radius:6px!important}',
     '.pstrip.me{border-left:4px solid var(--sig)!important}.pstrip.opp{border-left:4px solid var(--obelisk)!important}',
-    '.lp{font-family:var(--num)!important;font-weight:700!important}'
+    '.lp{font-family:var(--num)!important;font-weight:700!important}',
+    'svg.ci{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:-.12em}'
   ].join('\n');
   function inject(){ var h=document.querySelector('.cpu-host'); var r=h&&h.shadowRoot; if(!r||r.querySelector('style[data-v6]')) return;
     var st=document.createElement('style'); st.setAttribute('data-v6',''); st.textContent=CSS; r.appendChild(st); }
