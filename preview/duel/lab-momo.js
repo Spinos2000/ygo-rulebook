@@ -1,5 +1,5 @@
 // MOMOの3Dページで共通：舞台（盤面・カメラ・光のにじみ）、カード、光の粒、にじむ霧
-import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, BOARD, LIGHT, environment, bloomPipeline } from './lab-3d.js';
 import { boardCanvas, dotCanvas, SEEDS } from './lab-common.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -47,10 +47,10 @@ export function shadow() { return () => {}; }
 
 /** 盤の高さに影だけを受ける面を置き、立体の物が影を落とすようにする */
 function realShadows(renderer, scene, sun) {
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0005; sun.shadow.normalBias = .02;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = LIGHT ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  sun.castShadow = true; sun.shadow.mapSize.set(LIGHT ? 512 : 1024, LIGHT ? 512 : 1024); sun.shadow.bias = -.0005; sun.shadow.normalBias = .02;
   Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 8, bottom: -8, near: .5, far: 30 }); sun.position.multiplyScalar(2);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), new THREE.ShadowMaterial({ opacity: .42, depthWrite: false }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(LIGHT ? 6 : 14, LIGHT ? 8.6 : 18), new THREE.ShadowMaterial({ opacity: .42, depthWrite: false }));
   ground.position.z = .006; ground.receiveShadow = true; ground.renderOrder = -1; scene.add(ground);
   return () => scene.traverse(o => { const mat = o.isMesh && o !== ground && o.material; if (mat && mat.isMeshStandardMaterial && mat.depthWrite) o.castShadow = true; });
 }
@@ -98,14 +98,14 @@ export function mist(scene, colorA, colorB, z = .05) {
       float cloud(vec2 p, float time){ return noise(p * .55 + vec2(time * .12, -time * .05)) * .55 + noise(p * 1.3 - time * .17) * .3 + noise(p * 2.9 + time * .2) * .15; }`;
   // 起伏は奥（-z）へ作る。手前に出さないので札は隠れない
   const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18, 70, 90), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: `varying vec2 p; varying float lit; uniform float time; ${noise}
-      void main(){ p = position.xy; float h = cloud(p, time);
+    vertexShader: `varying vec2 p; varying float lit, n; uniform float time; ${noise}
+      void main(){ p = position.xy; float h = cloud(p, time); n = h;
         vec2 g = vec2(cloud(p + vec2(.35, 0.), time) - h, cloud(p + vec2(0., .35), time) - h);
         lit = clamp(1. + (g.x - g.y) * 1.7, .6, 1.45);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, -(1. - h) * 1.6, 1.); }`,
-    fragmentShader: `varying vec2 p; varying float lit; uniform float time, alpha; uniform vec3 a, b; ${noise}
+    // 雑音は点で計算して間を埋める（画面いっぱいの1画素ごとの計算をしない＝軽い）
+    fragmentShader: `varying vec2 p; varying float lit, n; uniform float alpha; uniform vec3 a, b;
       void main(){
-        float n = cloud(p, time);
         vec3 c = mix(a, b, smoothstep(.3, .75, n)) * lit;
         ${FEATHER}
         gl_FragColor = vec4(c, alpha * (.45 + .55 * smoothstep(.25, .8, n)) * feather);
@@ -113,7 +113,7 @@ export function mist(scene, colorA, colorB, z = .05) {
   m.position.z = z; m.renderOrder = 1; scene.add(m);
   // 空中の霧のかたまり（高さがそれぞれ違うので、揺れると前後がずれて見える）
   const puff = tex(dotCanvas()), tint = new THREE.Color(colorB);
-  const puffs = SEEDS.slice(340, 366).map(([x, y, w, h]) => {
+  const puffs = SEEDS.slice(340, LIGHT ? 350 : 366).map(([x, y, w, h]) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: tint, transparent: true, depthWrite: false }));
     s.position.set((x - .5) * 5.4, (y - .5) * 7.6, .3 + w * 2); s.scale.set(1 + h * 1.3, .6 + h * .7, 1); s.renderOrder = 1; scene.add(s);
     return { s, x: s.position.x, k: w * 6.28, o: .07 + h * .09 };
@@ -203,7 +203,7 @@ export function crack3d(scene) {
 export function stage() {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
   if (BOARD) renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(LIGHT ? 1 : 1.75, devicePixelRatio || 1));
   document.body.appendChild(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 200);
   scene.environment = environment(renderer);
