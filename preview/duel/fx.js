@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261204-0848-6ee11ffd06';
+import { partnerLine } from './lines.js?v=20261204-0907-fa4fdebcf9';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -594,8 +594,8 @@ const lerp = (a, b, k) => a + (b - a) * k;
 /** 融合の渦（先輩 12-04：「融合」のカードの絵の色と渦の形）。ぼかさず、平らな塗りの帯：水色と濃い青が交互に中心へ巻きこみ、
  *  中心ほど速く回る。外側は橙の炎の筋2本が逆向きに回る。(cx,cy) 中心・R 半径・t 経過ミリ秒。濃さは呼ぶ側の globalAlpha */
 export function fusionVortex(x, cx, cy, R, t) {
-  const T = Math.PI * 2, N = 30, base = x.globalAlpha;
-  const turn = q => t / 1300 + (1 - q) * (1 - q) * (3.6 + Math.min(t, 4000) / 900); // q = 中心からの割合
+  const T = Math.PI * 2, N = 84, base = x.globalAlpha, now = performance.now() * (window.__fxSlow || 1); // 回る角度は共通の時計（発動→召喚の画面で飛ばないように）
+  const turn = q => now / 1300 + (1 - q) * (1 - q) * (3.6 + 3 * (1 - Math.exp(-t / 2600))); // 巻きこみは、だんだんゆるやかに // q = 中心からの割合
   const band = (q0, q1, ang, half, col) => {
     x.fillStyle = col; x.beginPath();
     const pt = (i, side) => { const q = q0 + (q1 - q0) * i / N, a = ang(q) + side * half(q, i / N); return [cx + Math.cos(a) * q * R, cy + Math.sin(a) * q * R]; };
@@ -607,10 +607,10 @@ export function fusionVortex(x, cx, cy, R, t) {
   const cols = ['#2fb8ec', '#1b2fa8', '#38c8f4', '#1b2fa8', '#5fd8ff', '#1b2fa8'];
   cols.forEach((col, k) => band(.04, 1.05, q => k / cols.length * T + turn(q), q => .27 + .1 * q, col));
   // 炎の筋（渦と逆向き）。先が細く、ゆらめく
-  for (let k = 0; k < 2; k++) for (const [col, wide] of [['#f0642a', 1], ['#ffb347', .42]]) band(.5, 1, q => k * Math.PI - t / 900 - (q - .5) * 4.2, (q, v) => wide * (.2 * Math.sin(Math.PI * Math.min(1, v * .92 + .04)) * (1 + .3 * Math.sin(v * 17 - t / 110 + k * 3))), col);
+  for (let k = 0; k < 2; k++) for (const [col, wide] of [['#f0642a', 1], ['#ffb347', .42]]) band(.5, 1, q => k * Math.PI - now / 900 - (q - .5) * 4.2, (q, v) => wide * (.2 * Math.sin(Math.PI * Math.min(1, v * .92 + .04)) * (1 + .3 * Math.sin(v * 11 - now / 210 + k * 3))), col);
   // 真ん中はほぼ白い水色
-  for (const [r, col, a] of [[.17, '#5fd8ff', .75], [.12, '#8fe4ff', .9], [.07, '#bdefff', 1]]) { x.globalAlpha = base * a; x.fillStyle = col; x.beginPath(); x.arc(cx, cy, R * r * (1 + .06 * Math.sin(t / 130)), 0, T); x.fill(); }
-  for (let k = 0; k < 3; k++) { x.globalAlpha = base; band(0, .24, q => k / 3 * T + t / 260 + (1 - q / .24) * 3, q => .3, '#bdefff'); }
+  for (const [r, col, a] of [[.17, '#5fd8ff', .75], [.12, '#8fe4ff', .9], [.07, '#bdefff', 1]]) { x.globalAlpha = base * a; x.fillStyle = col; x.beginPath(); x.arc(cx, cy, R * r * (1 + .04 * Math.sin(now / 260)), 0, T); x.fill(); }
+  for (let k = 0; k < 3; k++) { x.globalAlpha = base; band(0, .24, q => k / 3 * T + now / 330 + (1 - q / .24) * 3, q => .3, '#bdefff'); }
   x.restore();
 }
 function sumMatStart(S, root, cvEl) {

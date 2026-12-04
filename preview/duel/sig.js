@@ -1,6 +1,6 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex } from './fx.js?v=20261204-0848-6ee11ffd06';
+import { cardImg, backImg, fusionVortex } from './fx.js?v=20261204-0907-fa4fdebcf9';
 const TAU = Math.PI * 2;
 /** なだらかな終わり方（先輩 12-04 の見本）：この長さをかけて、ゆっくり始まりゆっくり終わる形で消える */
 const SOFT_OUT = 1800;
@@ -195,6 +195,94 @@ export async function dimOpen(root, info) {
     await k.run(me.card, [{ transform: 'scale(1.35)', filter: 'brightness(2.2)' }, { transform: `translate(${tx - cx}px,${ty - cy}px) scale(${r.width / (parseFloat(me.card.style.width) || r.width)})`, filter: 'brightness(1.2)' }], 560, { easing: 'cubic-bezier(.5,0,.3,1)' });
     return true;
   } finally { if (coffin === me) dimClear(); }
+}
+
+/* ---------- テラ・フォーミングの背景（先輩 12-04）：虹の光・天の光・後光・オーブ。発動から、選んだカードが手札に加わる最後まで流し続け、
+ * そのあとなだらかに消える。alive() が false になったら消え始める（ひとつ戻した時なども同じ） ---------- */
+let terraCv = null;
+export function startTerra(root, boardEl, alive, speed) {
+  if (!boardEl || (terraCv && terraCv.isConnected)) return;
+  const cv = terraCv = document.createElement('canvas'); cv.className = 'terra-sky'; cv.style.cssText = 'position:fixed;inset:0;z-index:24;pointer-events:none';
+  (root.querySelector('.droot') || root).appendChild(cv);
+  const B = {}, U0 = boardEl.getBoundingClientRect().width / 420, U = Math.max(.7, Math.min(1.6, U0));
+  const measure = () => { const r = boardEl.getBoundingClientRect(); Object.assign(B, { left: r.left, top: r.top, right: r.right, bottom: r.bottom, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }); return r; };
+  let r0 = measure(); const w = r0.width, h = r0.height;
+    let zones = null; // 盤面は演出の始まりの後に分かるので、描く時に測る
+    const power = t => { const a = Math.min(1, Math.max(0, (t - 100) / 2000)); return a * a * (3 - 2 * a); };
+    // 心臓の鼓動（ドクン、ドクン）：強い拍と少し弱い拍の組を、くり返す
+    const beat = t => { const u = t - 1500; if (u < 0) return 0; const p = u % 920, one = (at0, k) => p < at0 ? 0 : Math.exp(-(p - at0) / 110) * k * Math.min(1, (p - at0) / 40); return Math.min(1, one(0, 1) + one(240, .7)); };
+    const floor = (c, t) => {
+      const k = power(t); if (!k) return; const b = beat(t);
+      c.save();
+      const g = c.createLinearGradient(B.left, B.top, B.right, B.bottom);
+      for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 55 + t / 60) % 360},48%,80%,.17)`);
+      c.globalAlpha = k * (.6 + .4 * b); c.fillStyle = g; c.fillRect(B.left, B.top, w, h);
+      const r = c.createRadialGradient(B.cx, B.cy, 0, B.cx, B.cy, Math.max(w, h) * (.55 + .2 * b)); r.addColorStop(0, `rgba(255,252,240,${.14 + .3 * b})`); r.addColorStop(1, 'rgba(255,255,235,0)'); c.globalAlpha = k; c.fillStyle = r; c.fillRect(B.left, B.top, w, h);
+      // 天から差す柔らかな光（幅の広い光の帯が、ゆっくり揺れる）と、白金の後光
+      c.beginPath(); c.rect(B.left, B.top, w, h); c.clip(); c.globalCompositeOperation = 'lighter';
+      [[.18, .2, 0], [.38, .12, 1.7], [.52, .3, 3.1], [.68, .14, 4.4], [.84, .18, 5.6]].forEach(([px, wd, ph]) => {
+        const top = B.cx + (px - .5) * w * .45 + Math.sin(t / 1500 + ph) * 8 * U, bot = B.left + px * w + Math.sin(t / 1100 + ph) * 14 * U, half = wd * w / 2;
+        const al = k * (.7 + .3 * Math.sin(t / 700 + ph)) * (.8 + .45 * b);
+        // 同じ帯を幅を変えて重ね、ふちをぼかす
+        for (const [m, a] of [[1, .07], [.65, .08], [.32, .1]]) {
+          const g2 = c.createLinearGradient(0, B.top, 0, B.top + h); g2.addColorStop(0, `rgba(255,248,222,${a * 2.1})`); g2.addColorStop(.6, `rgba(255,244,214,${a})`); g2.addColorStop(1, 'rgba(255,244,214,0)');
+          c.globalAlpha = Math.min(1, al); c.fillStyle = g2; c.beginPath(); c.moveTo(top - half * m * .3, B.top); c.lineTo(top + half * m * .3, B.top); c.lineTo(bot + half * m, B.top + h); c.lineTo(bot - half * m, B.top + h); c.closePath(); c.fill();
+        }
+      });
+      const R = Math.min(w, h) * (.4 + .04 * b);
+      const core = c.createRadialGradient(B.cx, B.cy, 0, B.cx, B.cy, R * 1.5); core.addColorStop(0, `rgba(255,255,250,${.5 + .35 * b})`); core.addColorStop(.28, `rgba(255,240,200,${.22 + .18 * b})`); core.addColorStop(.62, 'rgba(240,232,255,.1)'); core.addColorStop(1, 'rgba(255,240,210,0)');
+      c.globalAlpha = k; c.fillStyle = core; c.fillRect(B.left, B.top, w, h);
+      // 後光の輪（にじんだ二重の輪）
+      for (const [rr1, a] of [[1, .32], [1.32, .16]]) { const ring = c.createRadialGradient(B.cx, B.cy, R * rr1 * .82, B.cx, B.cy, R * rr1 * 1.18); ring.addColorStop(0, 'rgba(255,236,190,0)'); ring.addColorStop(.5, `rgba(255,240,200,${a * (.7 + .6 * b)})`); ring.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = ring; c.fillRect(B.left, B.top, w, h); }
+      // 天の入口のまぶしさ
+      const sky = c.createRadialGradient(B.cx, B.top, 0, B.cx, B.top, w * .6); sky.addColorStop(0, `rgba(255,253,240,${.6 + .25 * b})`); sky.addColorStop(1, 'rgba(255,248,220,0)'); c.fillStyle = sky; c.fillRect(B.left, B.top, w, h);
+      c.restore();
+    };
+    // 白金のきらめき（十字の小さな光が、ところどころで瞬く）
+    const glints = Array.from({ length: 22 }, () => ({ x: B.left + Math.random() * w, y: B.top + Math.random() * h, born: 1100 + Math.random() * 2800, r: (5 + Math.random() * 7) * U }));
+    const orbs = Array.from({ length: 80 }, () => ({ x: B.left + Math.random() * w, y: B.top + h * (.2 + Math.random() * .85), born: 900 + Math.random() * 2400, v: (.03 + Math.random() * .05) * U, amp: (4 + Math.random() * 10) * U, f: 260 + Math.random() * 260, ph: Math.random() * TAU, r: (1.6 + Math.random() * 2.2) * U, hue: Math.random() * 360 }));
+    const over = (c, t) => {
+      const k = power(t); if (!k) return; const b = beat(t);
+      if (!zones) zones = [...boardEl.querySelectorAll('.zone, [data-pile]')].map(e => e.getBoundingClientRect());
+      c.save(); c.globalAlpha = k;
+      zones.forEach(z => {
+        const col = `hsl(${((z.left - B.left) / w * 220 + (z.top - B.top) / h * 110 + t / 60) % 360},52%,80%)`;
+        c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 3 + 7 * b; c.lineWidth = 1.1; rr(c, z.left, z.top, z.width, z.height, 6); c.stroke();
+      });
+      c.shadowBlur = 0;
+      c.globalCompositeOperation = 'lighter';
+      glints.forEach(q => {
+        if (t < q.born) return; const p = ((t - q.born) % 2800) / 700; if (p > 1) return;
+        const a = Math.sin(p * Math.PI), r = q.r * a; c.globalAlpha = k * a; c.fillStyle = '#fffbea';
+        c.beginPath(); c.moveTo(q.x, q.y - r); c.quadraticCurveTo(q.x, q.y, q.x + r, q.y); c.quadraticCurveTo(q.x, q.y, q.x, q.y + r); c.quadraticCurveTo(q.x, q.y, q.x - r, q.y); c.quadraticCurveTo(q.x, q.y, q.x, q.y - r); c.fill();
+      });
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = k;
+      // 小さいオーブが、左右に揺れながら昇る
+      orbs.forEach(o => {
+        const first = t - o.born; if (first < 0) return; const age = first % 4200;
+        const x = o.x + Math.sin(age / o.f + o.ph) * o.amp, y = o.y - age * o.v, R = o.r * (1 + .35 * b) * 2.6;
+        const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, '#fff'); g.addColorStop(.38, `hsla(${o.hue},60%,82%,.85)`); g.addColorStop(1, `hsla(${o.hue},60%,80%,0)`);
+        c.globalAlpha = k * Math.min(1, age / 600, (4200 - age) / 700); c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill();
+      });
+      c.restore();
+    };
+
+  let t = 0, last = null, quiet = 0, out = 0;
+  const step = now => {
+    if (!cv.isConnected) return;
+    const dt = last === null ? 0 : Math.min(50, now - last) * (speed || 1) * (window.__fxSlow || 1); last = now; t += dt;
+    if (!out) { quiet = alive() ? 0 : quiet + dt; if (quiet > 500) out = t; }
+    const fade = out ? 1 - soft((t - out) / SOFT_OUT) : 1;
+    if (fade <= 0 || !boardEl.isConnected) { cv.remove(); return; }
+    const r = boardEl.getBoundingClientRect(); if (Math.abs(r.left - B.left) > .5 || Math.abs(r.top - B.top) > .5) { measure(); zones = null; }
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1), W = window.innerWidth, H = window.innerHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    cv.style.opacity = String(fade);
+    floor(c, t); over(c, t);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 let swirl = null;
@@ -1219,68 +1307,10 @@ const FX = {
   /* ---------- 先輩 12-03：テラ・フォーミング／おろかな埋葬／手札抹殺／手札断殺／次元幽閉／ディメンション・マジック ---------- */
   /* テラ・フォーミング（先輩 12-04 一新）：場全体が神々しく虹色に光り、置き場の線が虹色に輝き、虹のオーブが浮かび上がる → だんだん消える */
   terra(S) {
-    const B = S.B, U = S.U, w = B.right - B.left, h = B.bottom - B.top, END = 4800;
-    let zones = null; // 盤面は演出の始まりの後に分かるので、描く時に測る
+    // 背景は startTerra の層で、選んだカードが手札に加わる最後まで流し続ける（先輩 12-04）
     at(S, 100, () => { S.dark = .3; });
-    const power = t => { const a = Math.min(1, Math.max(0, (t - 100) / 2000)), z = Math.min(1, Math.max(0, (END - 200 - t) / 1000)); return a * a * (3 - 2 * a) * z; };
-    // 心臓の鼓動（ドクン、ドクン）：強い拍と少し弱い拍の組を、くり返す
-    const beat = t => { const u = t - 1500; if (u < 0) return 0; const p = u % 920, one = (at0, k) => p < at0 ? 0 : Math.exp(-(p - at0) / 110) * k * Math.min(1, (p - at0) / 40); return Math.min(1, one(0, 1) + one(240, .7)); };
-    S.floor = [(c, t) => {
-      const k = power(t); if (!k) return; const b = beat(t);
-      c.save();
-      const g = c.createLinearGradient(B.left, B.top, B.right, B.bottom);
-      for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsla(${(i * 55 + t / 60) % 360},48%,80%,.17)`);
-      c.globalAlpha = k * (.6 + .4 * b); c.fillStyle = g; c.fillRect(B.left, B.top, w, h);
-      const r = c.createRadialGradient(B.cx, B.cy, 0, B.cx, B.cy, Math.max(w, h) * (.55 + .2 * b)); r.addColorStop(0, `rgba(255,252,240,${.14 + .3 * b})`); r.addColorStop(1, 'rgba(255,255,235,0)'); c.globalAlpha = k; c.fillStyle = r; c.fillRect(B.left, B.top, w, h);
-      // 天から差す柔らかな光（幅の広い光の帯が、ゆっくり揺れる）と、白金の後光
-      c.beginPath(); c.rect(B.left, B.top, w, h); c.clip(); c.globalCompositeOperation = 'lighter';
-      [[.18, .2, 0], [.38, .12, 1.7], [.52, .3, 3.1], [.68, .14, 4.4], [.84, .18, 5.6]].forEach(([px, wd, ph]) => {
-        const top = B.cx + (px - .5) * w * .45 + Math.sin(t / 1500 + ph) * 8 * U, bot = B.left + px * w + Math.sin(t / 1100 + ph) * 14 * U, half = wd * w / 2;
-        const al = k * (.7 + .3 * Math.sin(t / 700 + ph)) * (.8 + .45 * b);
-        // 同じ帯を幅を変えて重ね、ふちをぼかす
-        for (const [m, a] of [[1, .07], [.65, .08], [.32, .1]]) {
-          const g2 = c.createLinearGradient(0, B.top, 0, B.top + h); g2.addColorStop(0, `rgba(255,248,222,${a * 2.1})`); g2.addColorStop(.6, `rgba(255,244,214,${a})`); g2.addColorStop(1, 'rgba(255,244,214,0)');
-          c.globalAlpha = Math.min(1, al); c.fillStyle = g2; c.beginPath(); c.moveTo(top - half * m * .3, B.top); c.lineTo(top + half * m * .3, B.top); c.lineTo(bot + half * m, B.top + h); c.lineTo(bot - half * m, B.top + h); c.closePath(); c.fill();
-        }
-      });
-      const R = Math.min(w, h) * (.4 + .04 * b);
-      const core = c.createRadialGradient(B.cx, B.cy, 0, B.cx, B.cy, R * 1.5); core.addColorStop(0, `rgba(255,255,250,${.5 + .35 * b})`); core.addColorStop(.28, `rgba(255,240,200,${.22 + .18 * b})`); core.addColorStop(.62, 'rgba(240,232,255,.1)'); core.addColorStop(1, 'rgba(255,240,210,0)');
-      c.globalAlpha = k; c.fillStyle = core; c.fillRect(B.left, B.top, w, h);
-      // 後光の輪（にじんだ二重の輪）
-      for (const [rr1, a] of [[1, .32], [1.32, .16]]) { const ring = c.createRadialGradient(B.cx, B.cy, R * rr1 * .82, B.cx, B.cy, R * rr1 * 1.18); ring.addColorStop(0, 'rgba(255,236,190,0)'); ring.addColorStop(.5, `rgba(255,240,200,${a * (.7 + .6 * b)})`); ring.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = ring; c.fillRect(B.left, B.top, w, h); }
-      // 天の入口のまぶしさ
-      const sky = c.createRadialGradient(B.cx, B.top, 0, B.cx, B.top, w * .6); sky.addColorStop(0, `rgba(255,253,240,${.6 + .25 * b})`); sky.addColorStop(1, 'rgba(255,248,220,0)'); c.fillStyle = sky; c.fillRect(B.left, B.top, w, h);
-      c.restore();
-    }];
-    // 白金のきらめき（十字の小さな光が、ところどころで瞬く）
-    const glints = Array.from({ length: 22 }, () => ({ x: B.left + Math.random() * w, y: B.top + Math.random() * h, born: 1100 + Math.random() * 2800, r: (5 + Math.random() * 7) * U }));
-    const orbs = Array.from({ length: 80 }, () => ({ x: B.left + Math.random() * w, y: B.top + h * (.2 + Math.random() * .85), born: 900 + Math.random() * 2400, v: (.03 + Math.random() * .05) * U, amp: (4 + Math.random() * 10) * U, f: 260 + Math.random() * 260, ph: Math.random() * TAU, r: (1.6 + Math.random() * 2.2) * U, hue: Math.random() * 360 }));
-    S.over = [(c, t) => {
-      const k = power(t); if (!k) return; const b = beat(t);
-      if (!zones) zones = S.boardEl ? [...S.boardEl.querySelectorAll('.zone, [data-pile]')].map(e => e.getBoundingClientRect()) : [];
-      c.save(); c.globalAlpha = k;
-      zones.forEach(z => {
-        const col = `hsl(${((z.left - B.left) / w * 220 + (z.top - B.top) / h * 110 + t / 60) % 360},52%,80%)`;
-        c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 3 + 7 * b; c.lineWidth = 1.1; rr(c, z.left, z.top, z.width, z.height, 6); c.stroke();
-      });
-      c.shadowBlur = 0;
-      c.globalCompositeOperation = 'lighter';
-      glints.forEach(q => {
-        const p = (t - q.born) / 700; if (p < 0 || p > 1) return;
-        const a = Math.sin(p * Math.PI), r = q.r * a; c.globalAlpha = k * a; c.fillStyle = '#fffbea';
-        c.beginPath(); c.moveTo(q.x, q.y - r); c.quadraticCurveTo(q.x, q.y, q.x + r, q.y); c.quadraticCurveTo(q.x, q.y, q.x, q.y + r); c.quadraticCurveTo(q.x, q.y, q.x - r, q.y); c.quadraticCurveTo(q.x, q.y, q.x, q.y - r); c.fill();
-      });
-      c.globalCompositeOperation = 'source-over'; c.globalAlpha = k;
-      // 小さいオーブが、左右に揺れながら昇る
-      orbs.forEach(o => {
-        const age = t - o.born; if (age < 0) return;
-        const x = o.x + Math.sin(age / o.f + o.ph) * o.amp, y = o.y - age * o.v, R = o.r * (1 + .35 * b) * 2.6;
-        const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, '#fff'); g.addColorStop(.38, `hsla(${o.hue},60%,82%,.85)`); g.addColorStop(1, `hsla(${o.hue},60%,80%,0)`);
-        c.globalAlpha = k * Math.min(1, age / 600); c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill();
-      });
-      c.restore();
-    }];
-    S.end = END;
+    at(S, 3800, () => { S.dark = 0; });
+    S.end = 4800;
   },
 
   /* おろかな埋葬（先輩 12-04 一新）：場が夜の黒になり、薄い霧が覆う → 扇形の選ぶ画面へ（選んだ後は playPickLanding） */
@@ -1763,8 +1793,7 @@ Object.assign(MAT, {
   },
   /* テラ・フォーミング：やわらかい虹と白い光 */
   terra(S, x, w, h, t) {
-    const g = x.createLinearGradient(0, 0, w, h); for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(i * 55 + t / 80) % 360},32%,72%)`); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const r = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * .65); r.addColorStop(0, 'rgba(255,255,240,.65)'); r.addColorStop(1, 'rgba(20,20,60,.35)'); x.fillStyle = r; x.fillRect(0, 0, w, h);
+    // 背景は startTerra の層（演出と一緒に切れないように、ここでは描かない）
   },
   /* おろかな埋葬：夜の黒と、薄い霧 */
   foolish(S, x, w, h, t) {
