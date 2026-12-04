@@ -38,6 +38,18 @@ function glazeCanvas(curve, bump) {
   { const [, , m] = band(-.61, -.56); for (let i = 0; i < 48; i++) { x.beginPath(); x.arc(i * W / 48, m, 6, 0, 7); x.fill(); } }
   return c;
 }
+// 模様の絵は大きいので1回だけ描いて使い回す。スマホ用は半分の大きさにして、毎回の取りこみを軽くする
+const painted = {};
+function glaze(bump) {
+  const key = bump ? 'bump' : 'map';
+  if (painted[key]) return painted[key];
+  const curve = new THREE.SplineCurve(PROFILE.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(160), full = glazeCanvas(curve, bump);
+  if (!LIGHT) return (painted[key] = full);
+  const half = cv(full.width / 2, full.height / 2); half.getContext('2d').drawImage(full, 0, 0, half.width, half.height);
+  return (painted[key] = half);
+}
+/** 発動の前に1回だけ */
+export function load() { glaze(false); glaze(true); }
 function buildPot() {
   const pot = new THREE.Group();
   const gold = new THREE.MeshStandardMaterial({ color: 0xffc45a, metalness: 1, roughness: .24 });
@@ -47,8 +59,8 @@ function buildPot() {
   const gemB = new THREE.MeshStandardMaterial({ color: 0x082040, metalness: .3, roughness: .08, emissive: 0x4aa0ff, emissiveIntensity: 1.2 });
   const add = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); pot.add(o); return o; };
   const curve = new THREE.SplineCurve(PROFILE.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(160);
-  const map = new THREE.CanvasTexture(glazeCanvas(curve, false)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const bumpMap = new THREE.CanvasTexture(glazeCanvas(curve, true));
+  const map = new THREE.CanvasTexture(glaze(false)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const bumpMap = new THREE.CanvasTexture(glaze(true));
   const body = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 5, metalness: .55, roughness: .22, side: THREE.DoubleSide });
   add(new THREE.LatheGeometry(curve, 96), body);
   add(new THREE.CircleGeometry(.27, 48), dark, 0, .6, 0).rotation.x = -Math.PI / 2;
