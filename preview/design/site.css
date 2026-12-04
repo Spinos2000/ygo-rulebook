@@ -293,3 +293,10 @@ body:has(.cpu-host:not([hidden])) .v6-tag{display:none}
 /* ---------- 細い文字は使わない（先輩 12-04「ダサいので全面禁止」） ---------- */
 html body:not(#_){font-weight:500}
 html body:not(#_) :is(small,.note,.muted,.sub,time,.hd-upd){font-weight:700}
+
+/* サイコロ・コインの3D演出（3D室の lab-calc.html を枠で開く） */
+.rng-fx.is3d{background:#08101f;padding:0}
+.rng-fx.is3d::before,.rng-fx.is3d::after,.rng-fx.is3d .rng-h,.rng-fx.is3d .rng-stage,.rng-fx.is3d .rng-res{display:none!important}
+#rng-3d{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0;transition:opacity .15s}
+#rng-3d.on{opacity:1}
+.rng-fx.is3d .rng-tap{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom));font-size:14px;font-weight:700;color:#F2F4F8}

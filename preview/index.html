@@ -1987,7 +1987,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 .cpu-decks{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap">
-<link rel="stylesheet" href="./design/site.css?v=6a">
+<link rel="stylesheet" href="./design/site.css?v=6b">
 </head>
 <body>
 <!-- 名札の帯（先輩 11/23 08:56）：試作版（/preview/）の時だけ出す。版の名前は duel/version.json（作る時に書く）から読む。本番には出さない -->
@@ -4427,7 +4427,25 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       '</svg>';}
   function coinHTML(){return '<div class="rx-coin-wrap" id="rx-wrap"><div class="rx-shadow" id="rx-shadow"></div><div class="rx-coin" id="rx-obj"><div class="rx-cf ob">'+coinSVG(0)+'</div><div class="rx-cf rv">'+coinSVG(1)+'</div></div></div>';}
   function sfx(kind,ev){document.dispatchEvent(new CustomEvent('ygo:rng',{detail:{kind:kind,ev:ev}}));}
-  function rngFx(kind){if(rngBusy)return;var fx=$('rng-fx'),st=$('rng-stage'),res=$('rng-res'),coin=kind==='coin',v=rnd(coin?2:6),txt=coin?(v?'表':'裏'):String(v+1);
+  /* 3Dの演出（3D室の preview/duel/lab-calc.html を枠で開く）。3Dが使えない端末は下の今までの演出 */
+  var GL3D=(function(){try{var c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')));}catch(e){return false;}})();
+  function rng3d(kind){var fx=$('rng-fx'),coin=kind==='coin',v=rnd(coin?2:6),txt=coin?(v?'表':'裏'):String(v+1),fin=false;
+    rngBusy=true;clearTimeout(rngT);fx.hidden=false;fx.className='rng-fx '+kind+' go is3d';$('rng-res').innerHTML='';$('rng-stage').innerHTML='';
+    var old=$('rng-3d');if(old)old.remove();
+    var f=document.createElement('iframe');f.id='rng-3d';f.title=coin?'コイントス':'サイコロ';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
+    f.src='./duel/lab-calc.html?k='+kind+'&me='+(coin?v:v+1);
+    f.addEventListener('load',function(){try{var d=f.contentDocument,s=d.createElement('style');
+      s.textContent='.head,.keys{display:none!important}#res{font-family:Oswald,"Zen Kaku Gothic New",system-ui,sans-serif;font-weight:700;top:14%}#res small{font-weight:700;font-size:15px;font-family:"Zen Kaku Gothic New",system-ui,sans-serif}';
+      d.head.appendChild(s);}catch(e){}f.classList.add('on');});
+    fx.insertBefore(f,fx.firstChild);
+    sfx(kind,coin?'toss':'shake');
+    function done(){if(fin)return;fin=true;window.removeEventListener('message',onMsg);fx.className='rng-fx '+kind+' done is3d';sfx(kind,'win');rngBusy=false;
+      if(D){D.hist.push({k:'rng',who:'me',kind:kind,txt:(coin?'🪙 コイン：':'🎲 サイコロ：')+txt,T:D.T});saveD();if(window.YGO_LOG)YGO_LOG();}
+      rngT=setTimeout(closeRng,6000);}
+    function onMsg(e){if(e.source===f.contentWindow&&e.data&&e.data.fx3d==='done')done();}
+    window.addEventListener('message',onMsg);
+    rngT=setTimeout(done,8000);/* 読みこめない時も止まらない */}
+  function rngFx(kind){if(rngBusy)return;if(GL3D)return rng3d(kind);var fx=$('rng-fx'),st=$('rng-stage'),res=$('rng-res'),coin=kind==='coin',v=rnd(coin?2:6),txt=coin?(v?'表':'裏'):String(v+1);
     rngBusy=true;clearTimeout(rngT);fx.hidden=false;fx.className='rng-fx '+kind+' go';
     $('rng-h').innerHTML=coin?'<span>❦</span> コイントス <span>❦</span>':'🎲 サイコロ';res.innerHTML='';
     st.innerHTML=coin?coinHTML():dieHTML();
@@ -4454,7 +4472,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       sfx(kind,'win');rngBusy=false;
       if(D){D.hist.push({k:'rng',who:'me',kind:kind,txt:(coin?'🪙 コイン：':'🎲 サイコロ：')+txt,T:D.T});saveD();if(window.YGO_LOG)YGO_LOG();}
       rngT=setTimeout(closeRng,6000);},T+80);}
-  function closeRng(){clearTimeout(rngT);rngBusy=false;var f=$('rng-fx');if(f)f.hidden=true;}
+  function closeRng(){clearTimeout(rngT);rngBusy=false;var f=$('rng-fx');if(f)f.hidden=true;var g=$('rng-3d');if(g)g.remove();}
   $('rng-fx').addEventListener('click',function(){if(this.classList.contains('done'))closeRng();});
   $('coin-btn').addEventListener('click',function(){rngFx('coin');});
   $('dice-btn').addEventListener('click',function(){rngFx('dice');});
