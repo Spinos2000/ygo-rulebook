@@ -127,5 +127,5 @@
   ].join('\n');
   function inject(){ var h=document.querySelector('.cpu-host'); var r=h&&h.shadowRoot; if(!r||r.querySelector('style[data-v6]')) return;
     var st=document.createElement('style'); st.setAttribute('data-v6',''); st.textContent=CSS; r.appendChild(st); }
-  setInterval(function(){ inject(); var h=document.querySelector('.cpu-host'); if(h&&h.shadowRoot&&window.v6Run&&h.offsetParent!==null) window.v6Run(h.shadowRoot); },1000);
+  setInterval(function(){ inject(); var h=document.querySelector('.cpu-host'); if(h&&h.shadowRoot&&window.v6Run&&!h.hidden) window.v6Run(h.shadowRoot); },1000);
 })();
