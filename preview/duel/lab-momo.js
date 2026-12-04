@@ -42,11 +42,17 @@ export function makeCard(face, back) {
   return g;
 }
 
-/** やわらかい影 */
-export function shadow(scene, map) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false }));
-  m.position.z = .01; scene.add(m);
-  return (x, y, w, h, a) => { m.position.x = x; m.position.y = y; m.scale.set(w, h, 1); m.material.opacity = a; m.visible = a > 0; };
+/** 影は stage() の光が物の形どおりに落とす本物の影。以前の丸い影の板は出さない（呼び出しだけ残す） */
+export function shadow() { return () => {}; }
+
+/** 盤の高さに影だけを受ける面を置き、立体の物が影を落とすようにする */
+function realShadows(renderer, scene, sun) {
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0005; sun.shadow.normalBias = .02;
+  Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 8, bottom: -8, near: .5, far: 30 }); sun.position.multiplyScalar(2);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 18), new THREE.ShadowMaterial({ opacity: .42, depthWrite: false }));
+  ground.position.z = .006; ground.receiveShadow = true; ground.renderOrder = -1; scene.add(ground);
+  return () => scene.traverse(o => { const mat = o.isMesh && o !== ground && o.material; if (mat && mat.isMeshStandardMaterial && mat.depthWrite) o.castShadow = true; });
 }
 
 /** 卓の上に重ねる時の、本物の盤面の四角（親の画面から受け取る）。単体で開いた時は null */
@@ -158,6 +164,8 @@ export function stage() {
   const post = bloomPipeline(renderer);
   scene.add(new THREE.AmbientLight(0xffffff, .4));
   const sun = new THREE.DirectionalLight(0xfff4e0, 1.5); sun.position.set(-2, 3, 5); scene.add(sun);
+  const casters = realShadows(renderer, scene, sun);
+  let marked = false;
   const board = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 8.4), new THREE.MeshBasicMaterial({ map: tex(boardCanvas(580, 840)) }));
   board.position.z = -2; board.scale.setScalar(1.2); // 立体の霧のくぼみより奥に置く
   if (!BOARD) scene.add(board);
@@ -180,6 +188,7 @@ export function stage() {
       if (innerWidth !== W || innerHeight !== H) layout();
       const t = performance.now();
       camera.position.set(ox + Math.sin(t / 17) * shake, oy + Math.cos(t / 13) * shake, dist);
+      if (!marked) { casters(); marked = true; }
       post.render(scene, camera);
     },
   };
