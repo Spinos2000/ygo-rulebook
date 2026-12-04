@@ -37,10 +37,11 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const USE = {
+  'lab-erase': { card: '4821', on: 'sig', key: 'erase' },
   'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
 };
 const FX = [
-  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
+  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
   ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['エネミーコントローラー', 'lab-controller'],
 ];
 const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
@@ -49,7 +50,7 @@ mountDuel(host, { demo: true });
 
 /* 見本の盤面：お互いのモンスター・伏せカード・手札がある、ふつうの中盤 */
 function board() {
-  const sc = { mons: { 0: ['4041', '7094'], 1: ['5752', '5649'] }, set: { 0: ['4887'], 1: ['5114', '4342'] }, hand: { 0: ['7389', '6161', '8993', '7349', '5328'], 1: ['4842', '5544', '4861'] } };
+  const sc = { mons: { 0: ['4041', '7094'], 1: ['5752', '5649'] }, set: { 0: ['4887'], 1: ['5114', '4342'] }, hand: { 0: ['7389', '6161', '8993', '7349', '5328', '4821'], 1: ['4842', '5544', '4861'] } };
   const need = p => [...sc.mons[p], ...sc.set[p], ...sc.hand[p]];
   const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('5752'), ...need(p)], extra: [] })), seed: 7, firstPlayer: 0, shuffle: false });
   for (const p of [0, 1]) {
@@ -126,7 +127,7 @@ setInterval(() => {
 }, 200);
 /** 切られた札（墓地へ行った手札）と、選んだ札 */
 let picked = null;
-window.fx3dThrown = p => { const S = window.__duel.state; return using ? S.players[p].gy.map(u => S.cards[u].code).filter(c => c !== using.card).slice(-2) : []; };
+window.fx3dThrown = p => { const S = window.__duel.state; return using ? S.players[p].gy.map(u => S.cards[u].code).filter(c => c !== using.card) : []; };
 window.fx3dPicked = () => { const S = window.__duel.state; return using && picked != null && S.cards[picked] ? S.cards[picked].code : null; };
 addEventListener('message', e => { if (e.origin === location.origin && e.data?.fx3d === 'done') timer = setTimeout(stop, 600); });
 close.onclick = () => { stop(); }; $('shut').onclick = () => show(false); open.onclick = () => show(true);
