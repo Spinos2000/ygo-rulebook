@@ -288,3 +288,4 @@ html body:not(#_) .me-card:not(#_) :is(.me-nm small,.me-stats){color:var(--band-
 html body:not(#_) .me-card:not(#_) .acct-out{color:var(--band-sub)!important;border-color:color-mix(in srgb,var(--band-ink) 30%,transparent)!important}
 html body:not(#_) .pv-band:not(#_) a{color:var(--band-ink)!important;border-color:color-mix(in srgb,var(--band-ink) 35%,transparent)!important}
 html body:not(#_) .dv-play:not(#_) :is(.ftabs button[aria-selected="true"],.turn-go2:not(.wait)){background:var(--band)!important;color:var(--band-ink)!important;border-color:var(--band)!important}
+body:has(.cpu-host:not([hidden])) .v6-tag{display:none}
