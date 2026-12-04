@@ -37,6 +37,7 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const USE = {
+  'lab-prison': { card: '7400', on: 'sig', key: 'prison', tp: 1, set0: ['7400'], opp: [a => a.type === 'nextPhase' && a.to === 'battle', a => a.type === 'attack' && a.target != null] },
   'lab-pot': { card: '8993', on: 'sig', key: 'humble' },
   'lab-reinforce': { card: '5328', on: 'pick', key: 'reinforce', deck0: ['5503', '5503', '5719'] },
   'lab-controller': { card: '5505', on: 'sig', key: 'controller' },
@@ -48,7 +49,7 @@ const USE = {
   'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
 };
 const FX = [
-  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
+  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
   ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['エネミーコントローラー', 'lab-controller'],
 ];
 const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
@@ -132,6 +133,8 @@ setInterval(() => {
 let since = 0;
 setInterval(() => {
   const S = window.__duel.state; if (!using || !S || S.winner !== null) return;
+  // 攻撃しているモンスターの番号と場所を覚えておく（次元幽閉などの3Dが使う）
+  if (S.battle?.attacker != null) { const e = host.shadowRoot.querySelector(`#board [data-uid="${S.battle.attacker}"]`), q = e?.getBoundingClientRect(); if (q?.width) attacker = { code: S.cards[S.battle.attacker].code, rect: { left: q.left, top: q.top, width: q.width, height: q.height } }; }
   if (S !== last) { last = S; since = performance.now(); return; }
   if (performance.now() - since < 900 || host.shadowRoot.querySelector('.droot.fx-busy')) return;
   let a = null;
@@ -143,7 +146,8 @@ setInterval(() => {
   if (a) { since = performance.now(); try { window.__duel.act(a); } catch (e) { console.warn(e); } }
 }, 200);
 /** 切られた札（墓地へ行った手札）と、選んだ札 */
-let picked = null;
+let picked = null, attacker = null;
+window.fx3dAttacker = () => attacker;
 window.fx3dThrown = p => { const S = window.__duel.state; return using ? S.players[p].gy.map(u => S.cards[u].code).filter(c => c !== using.card) : []; };
 window.fx3dPicked = () => { const S = window.__duel.state; return using && picked != null && S.cards[picked] ? S.cards[picked].code : null; };
 addEventListener('message', e => { if (e.origin === location.origin && e.data?.fx3d === 'done') timer = setTimeout(stop, 600); });

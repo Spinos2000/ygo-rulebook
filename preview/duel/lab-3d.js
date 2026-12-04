@@ -34,7 +34,7 @@ export function bloomPipeline(renderer) {
   const draw = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(scene, cam); };
   const blurTo = (from, tmp, to) => { blur.uniforms.map.value = from.texture; blur.uniforms.d.value.set(1 / tmp.width, 0); draw(blur, tmp); blur.uniforms.map.value = tmp.texture; blur.uniforms.d.value.set(0, 1 / tmp.height); draw(blur, to); };
   return {
-    size(w, h) { main.setSize(w, h); a.setSize(w >> 2, h >> 2); b.setSize(w >> 2, h >> 2); c.setSize(w >> 3, h >> 3); d.setSize(w >> 3, h >> 3); },
+    size(w, h) { w = Math.max(8, w || 0); h = Math.max(8, h || 0); main.setSize(w, h); a.setSize(w >> 2, h >> 2); b.setSize(w >> 2, h >> 2); c.setSize(w >> 3, h >> 3); d.setSize(w >> 3, h >> 3); },
     render(sc, camera) {
       renderer.setRenderTarget(main); renderer.render(sc, camera);
       bright.uniforms.map.value = main.texture; draw(bright, a); blurTo(a, b, a); blurTo(a, d, c);
