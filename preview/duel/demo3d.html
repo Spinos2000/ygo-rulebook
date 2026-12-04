@@ -17,19 +17,28 @@ body { margin:0; background:var(--d-bg); color:var(--d-ink); font-family:"M PLUS
 #list button { min-height:48px; text-align:left; border:1px solid var(--d-line); border-radius:12px; background:var(--d-panel-2); color:var(--d-ink); font:700 13px/1.35 inherit; padding:8px 10px; cursor:pointer }
 #stage { position:fixed; inset:0; width:100%; height:100%; border:0; z-index:50; background:transparent; color-scheme:normal }
 #close { position:fixed; left:12px; top:calc(10px + env(safe-area-inset-top,0px)); z-index:55; border:1px solid #ffd75a; border-radius:999px; background:rgba(20,16,6,.75); color:#ffe08a; font:700 13px/1 inherit; padding:10px 14px; cursor:pointer }
+#hint { position:fixed; left:50%; transform:translateX(-50%); top:calc(6px + env(safe-area-inset-top,0px)); z-index:55; display:flex; gap:8px; align-items:center; white-space:nowrap; border:1px solid #ffd75a; border-radius:999px; background:rgba(20,16,6,.86); color:#ffe08a; font-size:12px; font-weight:700; padding:5px 6px 5px 12px }
+#hint button { border:0; border-radius:999px; background:#ffe08a; color:#2a1e08; font:700 12px/1 inherit; padding:7px 10px; cursor:pointer }
 [hidden] { display:none !important }
 </style>
 <div id="duel-host"></div>
 <button id="open" type="button" hidden>🎬 3D</button>
 <section id="list"><h1>3Dアニメーション<button id="shut" type="button">閉じる</button></h1><div class="row"></div></section>
 <button id="close" type="button" hidden>← 卓にもどる</button>
+<div id="hint" hidden><span id="hintText"></span><button id="reset" type="button">最初から</button><button id="back" type="button">一覧</button></div>
 <script type="module">
 import { mountDuel } from './embed.js';
 import { CARD_POOL } from './data/cardpool.js';
-import { createGame } from './engine/game.js';
+import { createGame, legalActions } from './engine/game.js';
+import { answerCandidates } from './ai/cpu.js';
 import { cardImg, backImg } from './fx.js';
 
-/* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる） */
+/* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる）。
+ * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
+ * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
+const USE = {
+  'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
+};
 const FX = [
   ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
   ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['エネミーコントローラー', 'lab-controller'],
@@ -68,18 +77,59 @@ window.fx3dCard = code => cardImg(CARD_POOL[code]);
 window.fx3dBack = () => backImg();
 window.fx3dHand = p => { const S = window.__duel.state; return S.players[p].hand.map(u => S.cards[u].code); };
 
-let frame = null, timer = 0;
+let frame = null, timer = 0, using = null, seen = 0;
 const show = on => { list.hidden = !on; open.hidden = on || !!frame; };
-function stop() { clearTimeout(timer); frame?.remove(); frame = null; close.hidden = true; show(true); }
-function play(file) {
-  stop(); list.hidden = true; open.hidden = true; close.hidden = false;
+const hide2d = on => {
+  host.shadowRoot.getElementById('hide2d')?.remove();
+  if (!on) return;
+  const st = document.createElement('style'); st.id = 'hide2d';
+  // 3Dに置きかえる2Dの絵だけを隠す（札の移動・選ぶ画面・光はそのまま）
+  st.textContent = on === 'sig' ? '.fx-layer,.pick-land{visibility:hidden!important}' : '.pick-land{visibility:hidden!important}';
+  host.shadowRoot.appendChild(st);
+};
+function stop() { clearTimeout(timer); frame?.remove(); frame = null; close.hidden = true; if (using) { $('hint').hidden = false; } else show(true); }
+function overlay(file) {
+  clearTimeout(timer); frame?.remove(); list.hidden = true; open.hidden = true; close.hidden = false; $('hint').hidden = true;
   frame = document.createElement('iframe'); frame.id = 'stage'; frame.setAttribute('allowtransparency', 'true');
   frame.src = `./${file}.html?board=1`;
   document.body.appendChild(frame);
 }
-for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => play(file); list.querySelector('.row').appendChild(b); }
+/** 卓でカードを使う準備：盤面を作り直して、手札からそのカードを使えるようにする */
+function ready(file, name) {
+  using = USE[file] ? { file, ...USE[file] } : null; seen = 0;
+  frame?.remove(); frame = null; close.hidden = true;
+  hide2d(using ? using.on : null);
+  try { window.__duel.fxLogClear(); window.__duel.load(board()); } catch (e) { console.error(e); }
+  if (!using) { $('hint').hidden = true; overlay(file); return; }
+  list.hidden = true; open.hidden = true; $('hint').hidden = false;
+  $('hintText').textContent = `手札の「${CARD_POOL[using.card].name}」をタップして発動`;
+}
+for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = USE[file] ? `${name}（卓で使う）` : name; b.onclick = () => ready(file, name); list.querySelector('.row').appendChild(b); }
+$('back').onclick = () => { $('hint').hidden = true; list.hidden = false; };
+$('reset').onclick = () => using && ready(using.file);
+/* 卓の演出の記録を見て、専用演出の時に3Dを重ねる */
+setInterval(() => {
+  const log = window.__duel.fxLog; if (!using) return;
+  if (seen > log.length) seen = 0;
+  for (; seen < log.length; seen++) { const x = log[seen]; if (x.kind === using.on && x.key === using.key) { picked = x.uid; overlay(using.file); } }
+}, 40);
+/* 相手（上の席）の選択と応答は自動。下の席は自分で操作する */
+let last = null, since = 0;
+setInterval(() => {
+  const S = window.__duel.state; if (!using || !S || S.winner !== null) return;
+  if (S !== last) { last = S; since = performance.now(); return; }
+  if (performance.now() - since < 900 || host.shadowRoot.querySelector('.droot.fx-busy')) return;
+  let a = null;
+  if (S.pending) { if (S.pending.request.player === 1) { const c = answerCandidates(S, S.pending.request, 4); if (c.length) a = { type: 'answer', value: c[0] }; } }
+  else if (S.chain.length) { const L = legalActions(S); if (!L.some(x => x.type === 'activate' && S.cards[x.card].controller === 0)) a = L.find(x => x.type === 'offer') || L.find(x => x.type === 'pass'); }
+  if (a) { since = performance.now(); try { window.__duel.act(a); } catch (e) { console.warn(e); } }
+}, 200);
+/** 切られた札（墓地へ行った手札）と、選んだ札 */
+let picked = null;
+window.fx3dThrown = p => { const S = window.__duel.state; return using ? S.players[p].gy.map(u => S.cards[u].code).filter(c => c !== using.card).slice(-2) : []; };
+window.fx3dPicked = () => { const S = window.__duel.state; return using && picked != null && S.cards[picked] ? S.cards[picked].code : null; };
 addEventListener('message', e => { if (e.origin === location.origin && e.data?.fx3d === 'done') timer = setTimeout(stop, 600); });
-close.onclick = stop; $('shut').onclick = () => show(false); open.onclick = () => show(true);
-const q = new URLSearchParams(location.search).get('play'); if (q) play(q);
+close.onclick = () => { stop(); }; $('shut').onclick = () => show(false); open.onclick = () => show(true);
+const q = new URLSearchParams(location.search).get('play'); if (q) ready(q);
 </script>
 </html>
