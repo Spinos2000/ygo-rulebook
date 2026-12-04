@@ -164,7 +164,10 @@ document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', (
   const k = b.dataset.k;
   fxCalc(k, k === 'dice' ? rnd(6) + 1 : k === 'coin' ? rnd(2) : ++count);
 }));
-const q = new URLSearchParams(location.search), first = q.get('k') || 'dice';
-if (first === 'counter') count = Number(q.get('v') || 1);
-fxCalc(first, q.has('v') ? Number(q.get('v')) : first === 'dice' ? rnd(6) + 1 : first === 'coin' ? rnd(2) : (count = 1));
+// 確かめ用の指定：?k=種類 と ?me=結果（範囲の外は無視。ほかの目印は読まない）
+const q = new URLSearchParams(location.search), first = Object.hasOwn(DUR, q.get('k')) ? q.get('k') : 'dice';
+const me = Number(q.get('me') ?? NaN), [lo, hi] = { dice: [1, 6], coin: [0, 1], counter: [1, 99] }[first];
+const given = Number.isInteger(me) && me >= lo && me <= hi ? me : null;
+if (first === 'counter') count = given ?? 1;
+fxCalc(first, given ?? (first === 'dice' ? rnd(6) + 1 : first === 'coin' ? rnd(2) : count));
 renderer.setAnimationLoop(draw);
