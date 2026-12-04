@@ -209,3 +209,7 @@ html body:not(#_) .dv-play .turn-go2:not(.wait){background:var(--edge)!important
   html body:not(#_) .dv-play > .turn-dock{grid-area:dock}
   html body:not(#_) .dv-play .turnbar{padding:2px 10px!important}
 }
+html body:not(#_) .mrc-w{display:block;font-size:0}
+html body:not(#_) .mrc-w::before{display:none}
+html body:not(#_) .mrc-logo{margin:4px 0 8px;padding-left:2px}
+html body:not(#_) .hd-sub .hd-chip{display:none}

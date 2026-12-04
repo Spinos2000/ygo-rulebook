@@ -89,3 +89,16 @@
     new MutationObserver(place).observe(bar,{attributes:true,subtree:true,attributeFilter:['aria-current']}); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
 })();
+/* ロゴ：MASTER RULE CLASSIC（清書は design/logo3.html と同じ形） */
+(function(){
+  function put(){
+    var h=document.querySelector('.mrc-logo .mrc-w'); if(!h||h.dataset.v6) return; h.dataset.v6=1;
+    h.innerHTML='<svg viewBox="0 0 372 68" width="100%" style="max-width:340px;display:block" aria-hidden="true"><defs><clipPath id="mrc-cut"><rect x="0" y="0" width="380" height="25.3"/><rect x="0" y="27.5" width="380" height="45"/></clipPath></defs>'+
+      '<polygon points="7,12 13,12 6,40 0,40" style="fill:var(--ink)"/><polygon points="17,12 23,12 16,40 10,40" style="fill:var(--sig)"/>'+
+      '<g clip-path="url(#mrc-cut)" font-family="Oswald" font-weight="700" font-style="italic" font-size="34" letter-spacing="1"><text x="30" y="40" style="fill:var(--ink)">MASTER RULE</text><text x="245" y="40" style="fill:var(--sig)">CLASSIC</text></g>'+
+      '<line x1="30" y1="50.5" x2="368" y2="50.5" style="stroke:var(--ink)" stroke-opacity=".55" stroke-width=".8"/>'+
+      '<text x="30" y="64" font-family="Zen Kaku Gothic New" font-weight="700" font-size="10" letter-spacing="3" style="fill:var(--muted)">独自環境ルール</text>'+
+      '<text x="368" y="64" text-anchor="end" font-family="Oswald" font-weight="500" font-size="10" letter-spacing="2.5" style="fill:var(--muted)">SINCE 2008.03</text></svg>';
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',put); else put();
+})();
