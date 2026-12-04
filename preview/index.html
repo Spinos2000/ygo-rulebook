@@ -1997,7 +1997,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 .pv-demo{display:block;margin:2px 0 0;text-align:center;font:700 14px/1.4 "Zen Maru Gothic","M PLUS Rounded 1c",sans-serif;color:var(--ink);background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-decoration:none}
 .pv-demo[hidden]{display:none}
 </style>
-<div class="pv-band" id="pv-band" role="note" hidden>🧪 試作版<b id="pv-ver"></b><a href="./duel/demo.html">🎬 デモ版を開く</a></div>
+<div class="pv-band" id="pv-band" role="note" hidden>🧪 試作版<b id="pv-ver"></b><a href="./duel/demo3d.html">🎬 3Dデモを開く</a></div>
 <script>
 (function(){if(location.pathname.indexOf('/preview/')<0)return;var b=document.getElementById('pv-band');b.hidden=false;
 fetch('./duel/version.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(v){if(v&&v.ver)document.getElementById('pv-ver').textContent='版'+String(v.ver).slice(-4);}).catch(function(){});
@@ -2165,7 +2165,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i">🤖</span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
   <button type="button" class="tile big net net-tile" data-go="net-open" id="net-tile" style="display:none"><span class="i">👥</span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
   </div>
-  <a class="pv-demo" id="pv-demo" href="./duel/demo.html" hidden>🎬 デモ版を開く<small>（演出の見本・試作版だけ）</small></a>
+  <a class="pv-demo" id="pv-demo" href="./duel/demo3d.html" hidden>🎬 3Dデモを開く<small>（3Dの演出の見本・試作版だけ）</small></a>
   <div class="srch" id="srch" role="search">
     <div class="srch-box"><button type="button" class="srch-back" id="srch-back" aria-label="1つ前のページに戻る" hidden>←</button><span aria-hidden="true">🔎</span><input type="search" id="srch-q" placeholder="カード・ルール・機能を検索" autocomplete="off" aria-label="ルールブック内を検索"><button type="button" id="srch-x" aria-label="検索をクリア" hidden>✕</button></div>
     <div class="srch-pop" id="srch-pop" hidden>

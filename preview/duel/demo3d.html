@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="ja">
+<head>
 <meta charset="utf-8">
 <title>3Dアニメーションのデモ</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -21,138 +22,23 @@ body { margin:0; background:var(--d-bg); color:var(--d-ink); font-family:"M PLUS
 #hint button { border:0; border-radius:999px; background:#ffe08a; color:#2a1e08; font:700 12px/1 inherit; padding:7px 10px; cursor:pointer }
 [hidden] { display:none !important }
 </style>
+</head>
+<body>
 <div id="duel-host"></div>
 <button id="open" type="button" hidden>🎬 3D</button>
 <section id="list"><h1>3Dアニメーション<button id="shut" type="button">閉じる</button></h1><div class="row"></div></section>
 <button id="close" type="button" hidden>← 卓にもどる</button>
 <div id="hint" hidden><span id="hintText"></span><button id="reset" type="button">最初から</button><button id="back" type="button">一覧</button></div>
-<script type="module">
-import { mountDuel } from './embed.js';
-import { CARD_POOL } from './data/cardpool.js';
-import { createGame, legalActions } from './engine/game.js';
-import { answerCandidates } from './ai/cpu.js';
-import { cardImg, backImg } from './fx.js';
-
-/* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる）。
- * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
- * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
-const USE = {
-  'lab-reborn': { card: '4842', on: 'sig', key: 'revive', gy0: ['4041'] },
-  'lab-prison': { card: '7400', on: 'sig', key: 'prison', tp: 1, set0: ['7400'], opp: [a => a.type === 'nextPhase' && a.to === 'battle', a => a.type === 'attack' && a.target != null] },
-  'lab-pot': { card: '8993', on: 'sig', key: 'humble' },
-  'lab-reinforce': { card: '5328', on: 'pick', key: 'reinforce', deck0: ['5503', '5503', '5719'] },
-  'lab-controller': { card: '5505', on: 'sig', key: 'controller' },
-  'lab-harpie': { card: '4678', on: 'sig', key: 'harpie' },
-  /* 下の2枚は相手の番。opp は相手が自動で進める手順（opp: 1回ずつ、当てはまる手を探して打つ） */
-  'lab-bribe': { card: '7349', on: 'sig', key: 'bribe', tp: 1, set0: ['7349'], gy1: ['4041'], opp: [(a, S) => a.type === 'activate' && S.cards[a.card].code === '4842'] },
-  'lab-dust': { card: '12184', on: 'sig', key: 'dust', tp: 1, set0: ['12184'], opp: [a => a.type === 'nextPhase' && a.to === 'battle', a => /attack/i.test(a.type)] },
-  'lab-erase': { card: '4821', on: 'sig', key: 'erase' },
-  'lab-sever': { card: '7389', on: 'sig', key: 'sever' },
-};
-const FX = [
-  ['封印の黄金櫃', 'lab-three2'], ['手札断殺', 'lab-sever'], ['手札抹殺', 'lab-erase'], ['次元幽閉', 'lab-prison'], ['強欲で謙虚な壺', 'lab-pot'], ['魔宮の賄賂', 'lab-bribe'],
-  ['増援', 'lab-reinforce'], ['砂塵のバリア', 'lab-dust'], ['ハーピィの羽根帚', 'lab-harpie'], ['死者蘇生', 'lab-reborn'], ['エネミーコントローラー', 'lab-controller'],
-];
-const $ = id => document.getElementById(id), list = $('list'), open = $('open'), close = $('close');
-const host = $('duel-host');
-mountDuel(host, { demo: true });
-
-/* 見本の盤面：お互いのモンスター・伏せカード・手札がある、ふつうの中盤 */
-function board(cfg = {}) {
-  const sc = { mons: { 0: ['4041', '7094'], 1: ['4041', '5649'] }, set: { 0: ['4887'], 1: ['5114', '4342'] }, hand: { 0: ['7389', '6161', '8993', '7349', '5328', '4821'], 1: ['4842', '5544', '4861'] } };
-  // 使うカードが手札に無ければ入れる。伏せて使う札（set0）は手札に入れない
-  if (cfg.set0) { sc.set[0] = cfg.set0; sc.hand[0] = ['8993', '6161', '5328']; }
-  else if (cfg.card && !sc.hand[0].includes(cfg.card)) sc.hand[0] = [cfg.card, ...sc.hand[0].slice(0, 4)];
-  const gy1 = cfg.gy1 || [], gy0 = cfg.gy0 || [], deck0 = cfg.deck0 || [], tp = cfg.tp || 0;
-  const need = p => [...sc.mons[p], ...sc.set[p], ...sc.hand[p], ...(p ? gy1 : [...deck0, ...gy0])];
-  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('7094'), ...need(p)], extra: [] })), seed: 7, firstPlayer: tp, shuffle: false });
-  for (const p of [0, 1]) {
-    const P = s.players[p];
-    for (const u of P.hand) Object.assign(s.cards[u], { zone: 'deck', faceUp: false }); P.deck.push(...P.hand); P.hand = [];
-    const take = code => { const u = P.deck.find(x => s.cards[x].code === code); P.deck = P.deck.filter(x => x !== u); return u; };
-    sc.mons[p].forEach((code, i) => { const u = take(code); P.mzone[i + 1] = u; Object.assign(s.cards[u], { zone: 'mzone', index: i + 1, faceUp: true, position: 'atk', controller: p, enteredTurn: 1, summonedTurn: 1 }); });
-    sc.set[p].forEach((code, i) => { const u = take(code); P.szone[i + 1] = u; Object.assign(s.cards[u], { zone: 'szone', index: i + 1, faceUp: false, position: null, controller: p, enteredTurn: 1 }); });
-    sc.hand[p].forEach(code => { const u = take(code); P.hand.push(u); Object.assign(s.cards[u], { zone: 'hand', index: P.hand.length - 1, faceUp: false }); });
-    (p ? gy1 : gy0).forEach(code => { const u = take(code); P.gy.push(u); Object.assign(s.cards[u], { zone: 'gy', index: P.gy.length - 1, faceUp: true }); });
-    if (p === 0) deck0.forEach(code => { const u = take(code); P.deck.push(u); }); // 山札の上へ
-    P.deck.forEach((u, i) => { s.cards[u].index = i; });
-  }
-  Object.assign(s, { turn: 3, turnPlayer: tp, phase: 'main1', window: { kind: 'open', respondDue: false }, chain: [], pending: null, battle: null });
-  return s;
-}
-try { window.__duel.load(board()); } catch (e) { console.error(e); }
-
-/** 演出のページが、卓の位置を知るための窓口（parent.fx3dBoard()） */
-window.fx3dBoard = () => {
-  const root = host.shadowRoot, rect = q => { const e = root.querySelector(q); return e ? e.getBoundingClientRect() : null; };
-  const pile = k => rect(`[data-pile="${k}"]`);
-  return { board: rect('#board'), hand0: rect('#hand0'), hand1: rect('#hand1'), deck0: pile('0:deck'), deck1: pile('1:deck'), gy0: pile('0:gy'), gy1: pile('1:gy') };
-};
-/** 演出のページが使う、本番と同じ札の絵（卓の演出と同じ描き方）。codes を省くと、見本の盤面の手札 */
-window.fx3dCard = code => cardImg(CARD_POOL[code]);
-window.fx3dBack = () => backImg();
-window.fx3dHand = p => { const S = window.__duel.state; return S.players[p].hand.map(u => S.cards[u].code); };
-
-let frame = null, timer = 0, using = null, seen = 0, oppStep = 0, last = null;
-const show = on => { list.hidden = !on; open.hidden = on || !!frame; };
-const hide2d = on => {
-  host.shadowRoot.getElementById('hide2d')?.remove();
-  if (!on) return;
-  const st = document.createElement('style'); st.id = 'hide2d';
-  // 3Dに置きかえる2Dの絵だけを隠す（札の移動・選ぶ画面・光はそのまま）
-  st.textContent = on === 'sig' ? '.fx-layer,.pick-land{visibility:hidden!important}' : '.pick-land{visibility:hidden!important}';
-  host.shadowRoot.appendChild(st);
-};
-function stop() { clearTimeout(timer); frame?.remove(); frame = null; close.hidden = true; if (using) { $('hint').hidden = false; } else show(true); }
-function overlay(file) {
-  clearTimeout(timer); frame?.remove(); list.hidden = true; open.hidden = true; close.hidden = false; $('hint').hidden = true;
-  frame = document.createElement('iframe'); frame.id = 'stage'; frame.setAttribute('allowtransparency', 'true');
-  frame.src = `./${file}.html?board=1`;
-  document.body.appendChild(frame);
-}
-/** 卓でカードを使う準備：盤面を作り直して、手札からそのカードを使えるようにする */
-function ready(file, name) {
-  using = USE[file] ? { file, ...USE[file] } : null; seen = 0;
-  frame?.remove(); frame = null; close.hidden = true;
-  hide2d(using ? using.on : null);
-  try { window.__duel.fxLogClear(); window.__duel.load(board(using || {})); } catch (e) { console.error(e); }
-  oppStep = 0; last = null;
-  if (!using) { $('hint').hidden = true; overlay(file); return; }
-  list.hidden = true; open.hidden = true; $('hint').hidden = false;
-  $('hintText').textContent = using.set0 ? `相手が動いたら、伏せた「${CARD_POOL[using.card].name}」を発動` : `手札の「${CARD_POOL[using.card].name}」をタップして発動`;
-}
-for (const [name, file] of FX) { const b = document.createElement('button'); b.type = 'button'; b.textContent = USE[file] ? `${name}（卓で使う）` : name; b.onclick = () => ready(file, name); list.querySelector('.row').appendChild(b); }
-$('back').onclick = () => { $('hint').hidden = true; list.hidden = false; };
-$('reset').onclick = () => using && ready(using.file);
-/* 卓の演出の記録を見て、専用演出の時に3Dを重ねる */
-setInterval(() => {
-  const log = window.__duel.fxLog; if (!using) return;
-  if (seen > log.length) seen = 0;
-  for (; seen < log.length; seen++) { const x = log[seen]; if (x.kind === using.on && x.key === using.key) { picked = x.uid; overlay(using.file); } }
-}, 40);
-/* 相手（上の席）の選択と応答は自動。下の席は自分で操作する */
-let since = 0;
-setInterval(() => {
-  const S = window.__duel.state; if (!using || !S || S.winner !== null) return;
-  // 攻撃しているモンスターの番号と場所を覚えておく（次元幽閉などの3Dが使う）
-  if (S.battle?.attacker != null) { const e = host.shadowRoot.querySelector(`#board [data-uid="${S.battle.attacker}"]`), q = e?.getBoundingClientRect(); if (q?.width) attacker = { code: S.cards[S.battle.attacker].code, rect: { left: q.left, top: q.top, width: q.width, height: q.height } }; }
-  if (S !== last) { last = S; since = performance.now(); return; }
-  if (performance.now() - since < 900 || host.shadowRoot.querySelector('.droot.fx-busy')) return;
-  let a = null;
-  const step = using.opp?.[oppStep];
-  if (step && !S.pending && !S.chain.length) { a = legalActions(S).find(x => step(x, S)); if (a) oppStep++; else if (S.window?.respondDue) a = { type: 'offer' }; }
-  else if (using.opp && !S.pending && !S.chain.length && S.window?.respondDue) a = { type: 'offer' };
-  else if (S.pending) { if (S.pending.request.player === 1) { const c = answerCandidates(S, S.pending.request, 4); if (c.length) a = { type: 'answer', value: c[0] }; } }
-  else if (S.chain.length) { const L = legalActions(S); if (!L.some(x => x.type === 'activate' && S.cards[x.card].controller === 0)) a = L.find(x => x.type === 'offer') || L.find(x => x.type === 'pass'); }
-  if (a) { since = performance.now(); try { window.__duel.act(a); } catch (e) { console.warn(e); } }
-}, 200);
-/** 切られた札（墓地へ行った手札）と、選んだ札 */
-let picked = null, attacker = null;
-window.fx3dAttacker = () => attacker;
-window.fx3dThrown = p => { const S = window.__duel.state; return using ? S.players[p].gy.map(u => S.cards[u].code).filter(c => c !== using.card) : []; };
-window.fx3dPicked = () => { const S = window.__duel.state; return using && picked != null && S.cards[picked] ? S.cards[picked].code : null; };
-addEventListener('message', e => { if (e.origin === location.origin && e.data?.fx3d === 'done') timer = setTimeout(stop, 600); });
-close.onclick = () => { stop(); }; $('shut').onclick = () => show(false); open.onclick = () => show(true);
-const q = new URLSearchParams(location.search).get('play'); if (q) ready(q);
+<script>
+/* 2Dの演出の部品（sig.js・fx.js の演出）を、このページだけ「何もしない部品」に差しかえてから、卓を開く */
+(async () => {
+  const v = await (await fetch('./version.json', { cache: 'no-store' })).json();
+  const map = document.createElement('script'); map.type = 'importmap';
+  map.textContent = JSON.stringify({ imports: { ['./sig.js?v=' + v.stamp]: './sig-none.js', ['./fx.js?v=' + v.stamp]: './fx-none.js' } });
+  document.head.appendChild(map);
+  const main = document.createElement('script'); main.type = 'module'; main.src = './demo3d-main.js?' + Date.now();
+  document.body.appendChild(main);
+})();
 </script>
+</body>
 </html>
