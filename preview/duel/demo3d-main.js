@@ -3,7 +3,6 @@ import { CARD_POOL } from './data/cardpool.js';
 import { createGame, legalActions } from './engine/game.js';
 import { answerCandidates } from './ai/cpu.js';
 import { cardImg, backImg } from './fx.js';
-import MOMO_PARTS from './lab-ported-momo.js';
 
 /* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる）。
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
@@ -187,6 +186,8 @@ window.__perf = [];
 /* 発動の前に、同じ3Dを見えない所で一度読んで描く準備をさせる（描く部品の準備が済んで、本番で固まらない） */
 let warming = null;
 /* 部品の形に作り直したもの（lab-stage.js の約束）。卓のページの描く場1つで描く。ほかは今までどおり別ページを重ねる */
+// MOMOの名簿は版の印を付けて読む（古いまま残らないように）
+const MOMO_PARTS = (await import(`./lab-ported-momo.js?v=${STAMP}`).catch(() => ({ default: [] }))).default;
 const PARTS = new Set(['lab-sever', 'lab-erase', 'lab-prison', 'lab-tomb', 'lab-judge', 'lab-three2', 'lab-cyclone', 'lab-pit', 'lab-call', 'lab-foolish', ...MOMO_PARTS]);
 const ready3d = new Map();
 async function warm(file) {
