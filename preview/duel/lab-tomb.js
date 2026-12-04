@@ -1,4 +1,5 @@
 // 死皇帝の陵墓（3D）。2Dの流れ（地響きとともに陵墓の建物と炎が立ち上がる）を立体にした
+import { fog3d } from './lab-fog.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
 
@@ -137,6 +138,7 @@ async function main() {
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
   };
 
+  const mist = fog3d(scene, { color: [.11, .06, .12] });
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     // 地響き3回
@@ -163,6 +165,7 @@ async function main() {
     for (let i = 140; i < 260; i++) { const [a, b, c] = SEEDS[i], f = (clock * (.16 + c * .22) + b) % 1; put((a - .5) * 2.5, f * 1.9, (c - .5) * .9, .012 + c * .022, i % 3 ? [2.2, .7, .1] : [1, .4, 2.2], lit * Math.sin(f * Math.PI)); }
     points.geometry.setDrawRange(0, k);
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
+    mist.update(performance.now() / 1000, bu.dim.value);
     post.render(scene, camera);
   };
   layout();

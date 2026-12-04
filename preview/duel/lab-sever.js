@@ -1,4 +1,5 @@
 // 手札断殺（3D）。合格した2Dの流れのまま：お互いの2枚が前に出て並ぶ → 一太刀ずつ両断（自分→相手）→ 墓地へ → 2枚ずつ引く。刀と、切れる札を立体にした
+import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
@@ -149,6 +150,7 @@ async function main() {
   /** 画面の四角の真ん中を、奥行き z の場所に直す。四角が無い時は fallback */
   const at = (r, z, fallback) => { if (!r) return fallback; const k = (dist - z) / dist; return V(((r.left + r.width / 2) / W - .5) * vw * k, (.5 - (r.top + r.height / 2) / H) * vh * k, z); };
   const from0 = host?.fx3dHandCards ? [0, 1].flatMap(p => { const list = host.fx3dHandCards(p); return codes.slice(p * 2, p * 2 + 2).map(c => list.find(x => x.code === c)?.rect || null); }) : [];
+  const mist = fog3d(scene, { color: [.07, .09, .15] });
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     const hit = CUT.reduce((m, at) => Math.max(m, t >= at ? 1 - seg(t, at, at + 220) : 0), 0);
@@ -215,6 +217,7 @@ async function main() {
     for (let i = 200; i < 240; i++) { const [a0, b, c] = SEEDS[i], p = (clock * (.05 + c * .08) + b) % 1; put((a0 - .5) * vw, (p - .5) * vh, -.3 + c, .012 + c * .02, [.35, .5, .8], Math.sin(p * Math.PI) * bu.dim.value); }
     points.geometry.setDrawRange(0, n);
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
+    mist.update(performance.now() / 1000, bu.dim.value);
     post.render(scene, camera);
   };
   solidify(renderer, scene);

@@ -1,4 +1,5 @@
 // 次元幽閉（3D）。合格した2Dの流れのまま：攻撃してきたモンスターの後ろで空間が裂ける → 鎖が巻きつく → 引きずりこまれる → 裂け目が閉じる
+import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
@@ -112,6 +113,7 @@ async function main() {
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
   };
 
+  const mist = fog3d(scene, { color: [.1, .05, .22] });
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     const open = out(seg(t, OPEN, OPEN + 550)), shut = inn(seg(t, SHUT, SHUT + 260)), o = open * (1 - shut);
@@ -158,6 +160,7 @@ async function main() {
     if (flash > 0) for (let i = 130; i < 220; i++) { const [a, b, c] = SEEDS[i], g = a * Math.PI * 2, d = out(1 - flash) * (.2 + b * 1.1); put(T.x + Math.cos(g) * d, T.y + Math.sin(g) * d, .3, (.02 + c * .06) * flash, [2.4, 1.8, 3], flash); }
     points.geometry.setDrawRange(0, k);
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
+    mist.update(performance.now() / 1000, bu.dim.value);
     post.render(scene, camera);
   };
   solidify(renderer, scene);

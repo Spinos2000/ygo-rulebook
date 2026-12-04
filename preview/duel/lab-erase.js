@@ -1,4 +1,5 @@
 // 手札抹殺（3D）。合格した2Dの流れのまま：場の真ん中に底なしの穴が開く → お互いの手札が裏表に回りながら渦に巻かれて落ちる → 穴が薄れて消える → 捨てた枚数を引く
+import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
@@ -111,6 +112,7 @@ async function main() {
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
   };
 
+  const mist = fog3d(scene, { color: [.09, .02, .08] });
   const draw = t => {
     const clock = performance.now() / 1000;
     const open = io(seg(t, 250, 900)), gone = io(seg(t, SHUT, SHUT + 1800)), vis = open * (1 - gone);
@@ -155,6 +157,7 @@ async function main() {
     if (vis > 0) for (let i = 0; i < 220; i++) { const [a, b, c] = SEEDS[i + 60], f = (clock / (1.8 + c * 1.6) + b) % 1, r = rad * (1.35 - f * 1.2), g = a * Math.PI * 2 + f * 4 + clock * .5; put(center.x + Math.cos(g) * r, center.y + Math.sin(g) * r, .15 - f * f * 1.8, .012 + c * .03, i % 3 ? [1.1, .25, 1.4] : [1.8, .3, .6], vis * Math.sin(f * Math.PI) * .9); }
     points.geometry.setDrawRange(0, k);
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
+    mist.update(performance.now() / 1000, bu.dim.value);
     post.render(scene, camera);
   };
   solidify(renderer, scene).visible = false;

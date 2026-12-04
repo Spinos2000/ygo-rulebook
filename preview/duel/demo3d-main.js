@@ -8,6 +8,9 @@ import { cardImg, backImg } from './fx.js';
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
 const STAMP = Date.now();
+const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 保存できない環境 */ } };
+let FXMODE = pref('fx3d-mode', '3d'), QUALITY = pref('fx3d-quality', 'sp');
 const USE = {
   'lab-bm': { card: '4041', on: 'appear', act: 'normalSummon', hand0: ['4041', '8993', '6161'], mons0: ['7094', '5649'] },
   'lab-skilled': { card: '5649', on: 'resolve', mons0: ['5649', '7094'], counters: { magic: 3 }, hand0: ['4041', '8993', '6161'] },
@@ -83,7 +86,7 @@ try { window.__duel.load(board()); } catch (e) { console.error(e); }
 window.fx3dBoard = () => {
   const root = host.shadowRoot, rect = q => { const e = root.querySelector(q); return e ? e.getBoundingClientRect() : null; };
   const pile = k => rect(`[data-pile="${k}"]`);
-  return { board: rect('#board'), hand0: rect('#hand0'), hand1: rect('#hand1'), deck0: pile('0:deck'), deck1: pile('1:deck'), gy0: pile('0:gy'), gy1: pile('1:gy') };
+  return { board: rect('#board'), hand0: rect('#hand0'), hand1: rect('#hand1'), deck0: pile('0:deck'), deck1: pile('1:deck'), gy0: pile('0:gy'), gy1: pile('1:gy'), extra0: pile('0:extra'), extra1: pile('1:extra'), banished0: pile('0:banished'), banished1: pile('1:banished') };
 };
 /** 演出のページが使う、本番と同じ札の絵（卓の演出と同じ描き方）。codes を省くと、見本の盤面の手札 */
 window.fx3dCard = code => cardImg(CARD_POOL[code]);
@@ -93,16 +96,19 @@ window.fx3dHand = p => { const S = window.__duel.state; return S.players[p].hand
 let active = null, shown = 0, frame = null, timer = 0, guard = 0, using = null, current = 0, seen = 0, oppStep = 0, acted = false, appeared = false, last = null, since = 0;
 function stop() {
   clearTimeout(timer); clearTimeout(guard);
+  $('shield').hidden = true;
   const f = frame; frame = null; if (!f) return;
   f.removeAttribute('id'); f.style.cssText = stageCss + ';opacity:0;transition:opacity .25s ease'; setTimeout(() => f.remove(), 270); // 急に消さない
 }
 const stageCss = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;background:transparent;color-scheme:normal';
 function overlay(file) {
   stop();
+  if (FXMODE === 'none') return; // 演出なし：卓の動きだけ
   frame = document.createElement('iframe'); frame.id = 'stage'; frame.setAttribute('allowtransparency', 'true');
   frame.style.cssText = 'opacity:0;transition:opacity .18s ease';
   const f = frame; f.onload = () => setTimeout(() => { if (frame === f) f.style.opacity = '1'; }, 60); // 読み込み中の一瞬は見せない
-  frame.src = `./${file}.html?board=1&v=${STAMP}`;
+  frame.src = `./${file}.html?board=1&q=${QUALITY}&v=${STAMP}`;
+  $('shield').hidden = false;
   document.body.appendChild(frame);
   guard = setTimeout(stop, 15000); // 終わりの知らせが来ないページでも閉じる
 }
@@ -126,6 +132,13 @@ for (const [name, file] of FX) { const b = document.createElement('button'); b.t
 $('again').onclick = () => go(FX[current][1]);
 $('next').onclick = () => go(FX[(current + 1) % FX.length][1]);
 $('back').onclick = () => { stop(); using = null; $('bar').hidden = true; list.hidden = false; };
+/* 演出中に画面を2回タップ（ダブルクリック）したら飛ばす */
+let tap = 0;
+$('shield').addEventListener('pointerup', () => { const now = performance.now(); if (now - tap < 420) { tap = 0; stop(); } else tap = now; });
+for (const [id, value, key] of [['mode', FXMODE, 'fx3d-mode'], ['quality', QUALITY, 'fx3d-quality']]) {
+  const el = $(id); el.value = value;
+  el.onchange = () => { setPref(key, el.value); if (id === 'mode') FXMODE = el.value; else QUALITY = el.value; if (using) go(using.file); };
+}
 function show3d(file, uid) { picked = uid; active = { file, ...USE[file] }; shown++; overlay(file); }
 /* 卓の演出の記録を見て、専用演出の時に3Dを重ねる */
 setInterval(() => {

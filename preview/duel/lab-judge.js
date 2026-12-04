@@ -1,4 +1,5 @@
 // 神の宣告（3D）。天から光が降り、金の輪が相手の札を取り囲む → 裁きの天秤が傾く → 封印の印が打ち下ろされ、札が砕けて光に還る
+import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run, fail } from './lab-common.js';
@@ -143,6 +144,7 @@ async function main() {
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
   };
 
+  const mist = fog3d(scene, { color: [.2, .16, .09] });
   const draw = t => {
     const clock = performance.now() / 1000, fade = 1 - io(seg(t, END, END + FADE));
     const hit = t >= STAMP ? 1 - seg(t, STAMP, STAMP + 420) : 0, brk = seg(t, BREAK, BREAK + 900), flash = (t >= STAMP ? 1 - seg(t, STAMP, STAMP + 260) : 0) * .5 + (t >= BREAK ? 1 - seg(t, BREAK, BREAK + 380) : 0) * .35;
@@ -198,6 +200,7 @@ async function main() {
     if (brk > 0 && brk < 1) for (let i = 150; i < 240; i++) { const [a, b, c] = SEEDS[i], g = a * Math.PI * 2, r = out(brk) * (.15 + b * .8); put(T.x + Math.cos(g) * r, T.y + Math.sin(g) * r + brk * brk * c * .9, .2, (.015 + c * .05) * (1 - brk), [3, 2.5, 1.3], 1 - brk); }
     points.geometry.setDrawRange(0, k);
     for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
+    mist.update(performance.now() / 1000, bu.dim.value);
     post.render(scene, camera);
   };
   solidify(renderer, scene);

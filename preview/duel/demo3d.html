@@ -27,12 +27,19 @@ body { margin:0; background:var(--d-bg); color:var(--d-ink); font-family:"M PLUS
 #bar button { flex:none; border:0; border-radius:10px; background:#f1c95b; color:#1c1606; font:700 13px/1 inherit; padding:11px 10px; cursor:pointer }
 #list { max-height:82vh }
 #list button { font-size:15px }
+/* 設定の行（上の帯のすぐ下）と、演出中の2回タップを受ける透明な板 */
+#opts { position:fixed; left:0; right:0; top:calc(46px + env(safe-area-inset-top,0px)); z-index:54; display:flex; gap:10px; align-items:center; padding:4px 8px; background:rgba(16,20,30,.86); color:#dfe6f4; font-size:11px }
+#opts select { margin-left:4px; font-size:12px; border-radius:6px; padding:2px 4px }
+#opts span { margin-left:auto; opacity:.8 }
+#shield { position:fixed; left:0; right:0; bottom:0; top:calc(72px + env(safe-area-inset-top,0px)); z-index:52; touch-action:manipulation }
 </style>
 </head>
 <body>
 <div id="duel-host"></div>
 <section id="list"><h1>3Dアニメーション<button id="shut" type="button">閉じる</button></h1><div class="row"></div></section>
 <nav id="bar"><b id="name">カードを選んでください</b><button id="again" type="button">もう一度</button><button id="next" type="button">次のカード</button><button id="back" type="button">一覧へ</button></nav>
+<div id="opts"><label>演出<select id="mode"><option value="3d">3D</option><option value="none">なし</option></select></label><label>画質<select id="quality"><option value="sp">スマホ用</option><option value="pc">パソコン用</option></select></label><span>演出中は2回タップで飛ばす</span></div>
+<div id="shield" hidden></div>
 <script>
 /* 2Dの演出の部品（sig.js・fx.js の演出）を、このページだけ「何もしない部品」に差しかえてから、卓を開く */
 (async () => {

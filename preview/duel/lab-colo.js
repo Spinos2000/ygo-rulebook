@@ -1,4 +1,5 @@
 // COLOの3Dページの土台：描く場・卓の上の暗がり・光の粒・札の場所合わせ
+import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, environment, bloomPipeline } from './lab-3d.js';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas, run } from './lab-common.js';
@@ -67,10 +68,12 @@ export function stage({ base, alt, strength = .6 }) {
         const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y); pu.px.value = buf.y / 2 / tan;
         setup();
       };
+      const mist = fog3d(scene, { color: alt.map(v => Math.min(1, v * 2.2 + .02)) });
       const frame = t => {
         const fade = 1 - io(seg(t, S.end, S.end + S.fade));
         bu.time.value = performance.now() / 1000; bu.dim.value = io(seg(t, 0, 600)) * fade; S.n = 0; camera.position.set(0, 0, S.dist);
         draw(t, fade, performance.now() / 1000);
+        mist.update(performance.now() / 1000, bu.dim.value);
         points.geometry.setDrawRange(0, S.n);
         for (const key of ['position', 'color', 'size']) pg.attributes[key].needsUpdate = true;
         post.render(scene, camera);
