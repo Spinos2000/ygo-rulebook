@@ -166,3 +166,46 @@ html body:not(#_) .tabbar-in{grid-template-columns:repeat(4,1fr)!important}
 html body:not(#_) .mrc-logo{padding-left:4px}
 html body:not(#_) .mrc-w{font-size:clamp(22px,7vw,30px)}
 body:has(#home-hub:not(.rt-off)) .stepnav{display:none!important}
+
+/* =====================================================================
+   ライフ電卓 v6：自分のライフを主役に。相手は1行で小さく
+   縦：上に相手の1行 → 自分の大きなライフ → 電卓
+   横（高さの低い画面）：左に自分のライフ、右に電卓
+   ===================================================================== */
+html body:not(#_) .dv-play .lpc{border:1px solid var(--line)!important;border-radius:var(--r1)!important;background:var(--surface)!important}
+html body:not(#_) .dv-play .lpc-op{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"who lp"!important;padding:4px 10px!important;border-left:4px solid var(--obelisk)!important}
+html body:not(#_) .dv-play .lpc-op .lpc-who{flex-direction:row;align-items:baseline;gap:8px}
+html body:not(#_) .dv-play .lpc-op .lpc-who b{font-size:13px;color:var(--muted)!important}
+html body:not(#_) .dv-play .lpc-op .lpc-lp b{font-family:var(--num)!important;font-size:22px!important;color:var(--ink)!important}
+html body:not(#_) .dv-play .lpc-op .meter{display:none}
+html body:not(#_) .dv-play .lpc-me{grid-template-columns:1fr!important;grid-template-areas:"who" "lp" "m"!important;justify-items:center;padding:8px 12px 10px!important;border-left:6px solid var(--sig)!important}
+html body:not(#_) .dv-play .lpc-me .lpc-who{align-items:center;text-align:center}
+html body:not(#_) .dv-play .lpc-me .lpc-who b{color:var(--muted)!important;font-size:13px}
+html body:not(#_) .dv-play .lpc-me .lpc-lp b{font-family:var(--num)!important;font-weight:700!important;font-size:clamp(64px,13vh,120px)!important;color:var(--ink)!important;letter-spacing:-.01em}
+html body:not(#_) .dv-play .lpc-me .meter{width:100%;height:5px}
+html body:not(#_) .dv-play .lpc-me .meter i{background:var(--sig)!important}
+html body:not(#_) .dv-play .lpc-me.my-turn{outline:2px solid var(--sig);outline-offset:-1px}
+html body:not(#_) .dv-play .lpc-op.my-turn{outline:2px solid var(--obelisk);outline-offset:-1px}
+html body:not(#_) .dv-play .lpc-lp b.hit{background:transparent!important;color:var(--sig)!important}
+html body:not(#_) .dv-play .lpc-lp b.heal{background:transparent!important;color:var(--spell)!important}
+html body:not(#_) .dv-play .apply .dmg{background:var(--sig)!important;color:#fff!important;border:0!important}
+html body:not(#_) .dv-play .apply .hel{background:var(--surface)!important;color:var(--spell)!important;border:1px solid var(--spell)!important}
+html body:not(#_) .dv-play :is(.qb,.adds button,.bb,.amt output){background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:var(--r2)!important;color:var(--ink)!important}
+html body:not(#_) .dv-play .qb b,html body:not(#_) .dv-play .adds button{font-family:var(--num)!important;font-weight:700}
+html body:not(#_) .dv-play .turn-go2:not(.wait){background:var(--edge)!important;color:var(--bg)!important}
+/* 3Dの演出（サイコロ・コイン・カウンター）は 3D室が作る：ボタンはそのまま、結果の出し方だけ3Dに差しかえる予定 */
+
+@media (orientation:landscape) and (max-height:560px){
+  html body:not(#_) .dv.dv-play:not([hidden]){max-width:none!important;display:grid!important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto auto auto 1fr auto;
+    grid-template-areas:"top faces" "turn faces" "opp faces" "me faces" "dock faces";column-gap:12px;row-gap:6px;padding:0 8px}
+  html body:not(#_) .dv-play > .topbar{grid-area:top}
+  html body:not(#_) .dv-play > .turnbar{grid-area:turn}
+  html body:not(#_) .dv-play > .lpc-op{grid-area:opp}
+  html body:not(#_) .dv-play > .lpc-me{grid-area:me;align-content:center}
+  html body:not(#_) .dv-play > .lpc-me .lpc-lp b{font-size:clamp(72px,26vh,150px)!important}
+  html body:not(#_) .dv-play > .ftabs{display:none!important}
+  html body:not(#_) .dv-play > .faces{grid-area:faces;min-height:0;overflow:auto}
+  html body:not(#_) .dv-play > .turn-dock{grid-area:dock}
+  html body:not(#_) .dv-play .turnbar{padding:2px 10px!important}
+}
