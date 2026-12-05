@@ -1,5 +1,7 @@
 // 羽根帚：卓の本当の結果を読む（3D と 2D で同じ物を使う）
-import { cardSound } from './lab-sfx45.js?v=20261205224830';
+import { cardSound, unlockAudio } from './lab-sfx45.js?v=20261205225046';
+// 画面（卓の中も）を一度でも押したら、以後は音が出せる
+addEventListener('pointerdown', unlockAudio, true);
 export const CODE = '4678', END = 9600, LAND = 3100, RIP = 6600; // 時刻（ミリ秒）は 3D の傾けた見せ方と同じ
 
 /** 使った側・発動した札・壊れる札（使った側の相手の魔法・罠・フィールドで、場を離れた物） */
@@ -22,7 +24,5 @@ const made = new Map();
 export function soundFor(breaks) {
   const key = breaks.join();
   if (!made.has(key)) made.set(key, cardSound(breaks));
-  const s = made.get(key);
-  if (!soundFor.wired) { soundFor.wired = true; addEventListener('pointerdown', () => { for (const x of made.values()) x.unlock(); }, true); }
-  return s;
+  return made.get(key);
 }

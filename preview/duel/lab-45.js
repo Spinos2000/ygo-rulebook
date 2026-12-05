@@ -248,7 +248,7 @@ async function main() {
     if (gyCount) { gyCount.textContent = got ? String(Number(gyWas) + theirs.length) : gyWas; gyCount.style.scale = String(1 + glow * .6); }
   };
   rest();
-  const { cardSound } = await import('./lab-sfx45.js?v=20261205221233'); const sound = cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0;
+  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0;
   const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
   const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); sound.play(() => elapsed); };
   // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）

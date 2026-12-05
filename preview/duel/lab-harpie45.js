@@ -2,7 +2,7 @@
 import { build as harpie } from './lab-harpie.js?v=20261205224830';
 import { at3d } from './lab-momo.js?v=20261204204445';
 import { puff3d } from './lab-harpie-solid.js?v=20261205224830';
-import { reading, soundFor, CODE } from './lab-harpie-real.js?v=20261205224830';
+import { reading, soundFor, CODE } from './lab-harpie-real.js?v=20261205225046';
 import { THREE } from './lab-3d.js';
 import { SEEDS } from './lab-common.js';
 

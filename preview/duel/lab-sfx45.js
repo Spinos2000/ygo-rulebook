@@ -59,13 +59,17 @@ async function mix(breaks) {
 }
 
 /** breaks＝札が割れる時刻（秒）の並び。割れる順に1枚ずつ鳴らす */
+// 音を出す口はページで1つ（一度画面を押せば、後から作った音も鳴らせる）
+let audio = null;
+export function unlockAudio() { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); }
+
 export function cardSound(breaks = [6.6]) {
   const enabled = () => { try { return localStorage.getItem('gx-duel-sound') !== 'off'; } catch { return true; } }; // 卓の「効果音」の設定に従う
-  let mixed = null, failed = null, audio = null, playing = null, token = 0;
+  let mixed = null, failed = null, playing = null, token = 0;
   const ready = mix(breaks).then(m => { mixed = m; return m; }).catch(e => { failed = e; console.warn('効果音：', e.message); return null; });
   const stop = () => { token++; if (playing) { try { playing.stop(); } catch { /* もう止まっている */ } playing.disconnect(); playing = null; } };
   /** 画面を押した時に呼ぶ（自動で鳴らせるようにする） */
-  const unlock = () => { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); };
+  const unlock = unlockAudio;
   /** 演出の経過ミリ秒を渡して鳴らし始める。前の音は必ず止める */
   const play = elapsed => {
     stop(); if (!enabled()) return;

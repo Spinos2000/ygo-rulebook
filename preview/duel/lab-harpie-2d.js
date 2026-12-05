@@ -1,5 +1,5 @@
 // 羽根帚の 2D 版：3D の流れ（水面 → 荒れて渦 → 大きな羽が回る → 波紋 → 順に割れて墓地へ）を、平らな絵で作り直した物
-import { reading, soundFor, CODE, END, LAND, RIP } from './lab-harpie-real.js?v=20261205224830';
+import { reading, soundFor, CODE, END, LAND, RIP } from './lab-harpie-real.js?v=20261205225046';
 const seg = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a))), io = k => k * k * (3 - 2 * k), lerp = (a, b, k) => a + (b - a) * k;
 const rnd = n => { const v = Math.sin(n * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };
 
