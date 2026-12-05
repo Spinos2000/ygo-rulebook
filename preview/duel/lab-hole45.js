@@ -19,7 +19,7 @@ function space(scene, w, h) {
     float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
     float fbm(vec2 p){ return noise(p) * .55 + noise(p * 2.1 + 3.7) * .3 + noise(p * 4.3 + 9.1) * .15; }
     // 中心のまわりにねじり、斜めに流す。吸い込みの間は外の模様が中心へ引き伸ばされる
-    vec2 warp(vec2 p, float time, float sink){ float r = length(p), a = (1.2 + sink * 2.6) / (r * .55 + .55) - time * .12, c = cos(a), s = sin(a);
+    vec2 warp(vec2 p, float time, float sink){ float r = length(p), a = (1.4 + sink * 2.6) / (r * .55 + .55) - time * (.42 + .5 / (r * .8 + .9)), c = cos(a), s = sin(a);
       vec2 w = mat2(c, s, -s, c) * p; w *= 1. + sink * 1.1 / (r + .7); return w; }
     vec2 slant(vec2 w){ return vec2((w.x + w.y) * .42, (w.y - w.x) * 1.25); }`;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, LIGHT ? 64 : 110, LIGHT ? 90 : 150), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
@@ -29,11 +29,16 @@ function space(scene, w, h) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, z, 1.); }`,
     fragmentShader: `varying vec2 q; uniform float time, alpha, sink; ${noise}
       void main(){ float r = length(q); vec2 w = slant(warp(q, time, sink));
-        float n = fbm(w * .55 + vec2(time * .08, 0.)), n2 = fbm(w * 1.4 + vec2(time * .12, 11.));
-        vec3 col = vec3(.002, .006, .009);
-        col = mix(col, vec3(.004, .055, .04), smoothstep(.34, .62, n));
-        col = mix(col, vec3(.012, .08, .2), smoothstep(.52, .76, n) * (.35 + n2));
-        col += vec3(.09, .27, .25) * smoothstep(.62, .84, n2) * smoothstep(.45, .7, n);
+        float n = fbm(w * .55 + vec2(time * .1, 0.)), n2 = fbm(w * 1.4 + vec2(time * .16, 11.));
+        float fine = fbm(w * 3.1 + vec2(time * .22, 5.)), arm = pow(smoothstep(.46, .8, n * .62 + fine * .38), 2.);
+        // 暗部はほぼ黒、渦の筋と星雲は青白く明るく（明暗の差をはっきり）
+        vec3 col = vec3(.0004, .0012, .0025);
+        col = mix(col, vec3(.002, .035, .026), smoothstep(.42, .66, n));
+        col = mix(col, vec3(.006, .07, .21), smoothstep(.55, .74, n) * smoothstep(.35, .6, n2));
+        col += vec3(.07, .34, .36) * arm * smoothstep(.4, .7, n2);
+        col += vec3(.5, .78, 1.05) * pow(arm, 2.) * smoothstep(.52, .76, n2);
+        col += vec3(.18, .5, .3) * pow(smoothstep(.62, .86, fbm(w * .9 + 21.)), 2.) * smoothstep(.45, .7, fine);
+        col *= 1. - .75 * smoothstep(.55, .28, fbm(w * 1.05 + 40.));
         col += vec3(.35, .55, .7) * pow(smoothstep(.55, .9, fbm(w * 2.6 - time * .1)), 3.) * sink * exp(-r * .5);
         col *= mix(1., smoothstep(.25, 2.4, r), sink * .85);
         gl_FragColor = vec4(col, alpha); }` }));
@@ -64,7 +69,7 @@ export function build(ctx) {
   const FALL = Math.max(5600, lastIn + 350), BACK = FALL + 1700, END = BACK + 1100;
 
   const bg = space(scene, board.w * 2.4, board.h * 3.2); bg.m.position.set(board.x, board.y, .02);
-  const stars = softMotes(scene, LIGHT ? 380 : 640, { order: -1 });
+  const stars = softMotes(scene, LIGHT ? 480 : 800, { order: -1 });
   const swirl = softMotes(scene, LIGHT ? 850 : 1400, { order: 3 });
   const streaks = softMotes(scene, 640, { order: 2.5 });
   const dustFx = softMotes(scene, 400, { order: 5 });
@@ -118,7 +123,7 @@ export function build(ctx) {
     const power = born * (1 - gone);
     const pulling = io(seg(t, PULL, PULL + 900)) * (1 - io(seg(t, FALL - 100, FALL + 350)));
 
-    bg.u.time.value = s; bg.u.alpha.value = .97 * dark; bg.u.sink.value = pulling; bg.u.center.value.set(C.x - board.x, C.y - board.y); bg.m.visible = dark > .002;
+    bg.u.time.value = t / 1000; bg.u.alpha.value = .985 * dark; // 背景の渦は超スローにしない bg.u.sink.value = pulling; bg.u.center.value.set(C.x - board.x, C.y - board.y); bg.m.visible = dark > .002;
 
     let size = .78 * born * (1 + .025 * Math.sin(s * 5)) * (1 - inn(gone));
     for (const c of cards) if (c.destroy) { const d = t - (c.start + SUCK); if (d > 0 && d < 420) size *= 1 + .09 * Math.sin(d / 420 * Math.PI); }
@@ -127,10 +132,14 @@ export function build(ctx) {
 
     // 背景エフェクト：超スローの星の粒（吸い込み中は中心へ寄りながら尾を引く）
     stars.begin();
-    for (let i = 0, n = LIGHT ? 380 : 640; i < n; i++) {
+    for (let i = 0, n = LIGHT ? 420 : 700; i < n; i++) {
       const f = (H(i) + s * (.035 + H(i + 1) * .06)) % 1, k = pulling * f * f;
       const p = spiral(H(i + 2) * 6.283 + s * .08, k, 1 + H(i + 3) * 5.4, .2 + H(i + 4) * 2.8, 2.4);
-      stars.put(p.x, p.y, p.z, .022 + H(i + 5) ** 3 * .11, i % 4 === 0 ? AQUA : i % 5 === 0 ? MINT : PALE, dark * Math.sin(Math.min(1, f * 1.05) * Math.PI) * .9);
+      const tier = i % 23 === 0 ? 2 : i % 4 === 0 ? 1 : 0, twinkle = .75 + .25 * Math.sin(s * (3 + H(i + 6) * 7) + i);
+      const size = tier === 2 ? .12 + H(i + 5) * .1 : tier === 1 ? .045 + H(i + 5) * .05 : .014 + H(i + 5) * .022;
+      const tone = tier === 2 ? [2.6, 3, 3.6] : i % 6 === 0 ? AQUA : i % 7 === 0 ? MINT : PALE;
+      stars.put(p.x, p.y, tier === 0 ? .08 + H(i + 4) * .7 : tier === 1 ? .6 + H(i + 4) * 1.5 : 1.4 + H(i + 4) * 1.9, size, tone, dark * Math.sin(Math.min(1, f * 1.05) * Math.PI) * twinkle * (tier ? 1 : .6));
+      if (tier === 2) stars.put(p.x, p.y, 1.4 + H(i + 4) * 1.9, size * 3.6, AQUA, dark * Math.sin(Math.min(1, f * 1.05) * Math.PI) * twinkle * .13);
     }
     stars.end();
 
