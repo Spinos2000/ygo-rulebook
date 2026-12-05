@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>墓地・デッキの確認の見比べ</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#f5f2eb;font-family:"Hiragino Sans","Yu Gothic",sans-serif;font-weight:700}
+#table{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+#ui{position:fixed;inset:0;pointer-events:none}
+#ui>*{pointer-events:auto}
+button{font:700 12px/1.2 inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#keys{position:fixed;left:0;right:0;bottom:0;z-index:9;display:flex;gap:4px;padding:3px 4px calc(3px + env(safe-area-inset-bottom));background:#000d}
+#keys button{flex:1;min-height:32px;border-radius:8px;border:2px solid #f1c95b;background:#1c2742;color:#ffe9a8}
+#keys button.on{background:#f1c95b;color:#1c1606}
+.hit{position:absolute;border:2px solid rgba(255,225,130,.85);border-radius:8px;background:rgba(255,225,130,.08);padding:0}
+.row{position:absolute;left:4px;right:4px;display:flex;gap:4px}
+.row button{flex:1;min-height:34px;border-radius:9px;border:2px solid #2b3350;background:#fffdf8;color:#232838;white-space:nowrap;padding:0 2px;box-shadow:0 2px 0 #2b3350}
+.row button b{font-size:15px;margin-left:3px}
+.row.opp button{border-color:#a94a50;box-shadow:0 2px 0 #a94a50}
+.row.me button{border-color:#3b5bb0;box-shadow:0 2px 0 #3b5bb0}
+#dim{position:fixed;inset:0;background:rgba(10,14,24,.35);z-index:4}
+#sheet{position:fixed;left:0;right:0;bottom:41px;max-height:48%;z-index:6;display:flex;flex-direction:column;background:#fffdf8;color:#232838;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.4)}
+.head{display:flex;align-items:center;gap:6px;padding:8px 8px 4px}
+.head h2{flex:1;margin:0;font-size:16px}
+.close{min-width:76px;min-height:40px;border-radius:10px;border:2px solid #232838;background:#232838;color:#fff;font-size:14px}
+.tabs{display:flex;gap:4px;padding:0 8px 6px}
+.tabs button{flex:1;min-height:34px;border-radius:8px;border:2px solid #9aa1b5;background:#fff;color:#232838;padding:0 1px;white-space:nowrap;font-size:11px}
+.tabs button.on{border-color:#232838;background:#f1c95b}
+.body{overflow-y:auto;padding:4px 8px 10px;min-height:90px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.grid button,.fan button{border:0;background:none;padding:0}
+.grid img,.fan img{display:block;width:100%;border-radius:4px;box-shadow:0 2px 5px rgba(0,0,0,.45)}
+.note{font-size:14px;line-height:1.6;margin:8px 2px;font-weight:700}
+#detail{position:fixed;left:8px;right:8px;top:70px;z-index:8;max-height:55%;overflow-y:auto;display:flex;gap:10px;padding:10px;background:#fffdf8;color:#232838;border:2px solid #232838;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#detail img{width:96px;align-self:flex-start;border-radius:4px}
+#detail h3{margin:0 0 4px;font-size:16px}
+#detail p{margin:0 0 8px;font-size:13px;line-height:1.6;font-weight:600;white-space:pre-wrap}
+.fan{position:fixed;inset:0;z-index:6;perspective:700px;pointer-events:none}
+.fan button{position:absolute;width:64px;pointer-events:auto;transition:transform .26s cubic-bezier(.2,.8,.3,1.1),opacity .2s;transform-style:preserve-3d;filter:drop-shadow(0 10px 8px rgba(0,0,0,.5))}
+#fanbar{position:fixed;left:6px;right:6px;z-index:7;background:#fffdf8;color:#232838;border:2px solid #232838;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#wait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#000d;color:#fff;padding:12px 18px;border-radius:10px}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<iframe id="table" title="卓" tabindex="-1" scrolling="no"></iframe>
+<div id="ui"></div>
+<div id="wait">読み込み中…</div>
+<nav id="keys"><button type="button" data-k="A">案A 置き場</button><button type="button" data-k="B">案B ボタン列</button><button type="button" data-k="C">案C 扇</button></nav>
+<script type="module" src="lab-piles.js?v=20261205132115"></script>
+</body></html>
