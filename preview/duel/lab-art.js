@@ -135,12 +135,13 @@ let withStars = false;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     const list = Object.entries(ARTS).map(([name, [kind, pal]]) => { const d = Object.values(CARD_POOL).find(c => c.name === name); if (!d) throw new Error('カードがありません：' + name); return { d, kind, pal }; });
     /** w＝画面での幅 */
-    const card = ({ d, kind, pal }, w) => {
+    const card = ({ d, kind, pal, art }, w) => {
       const k = w * dpr / 234, o = cardAt(cardImg, d, k), x = o.getContext('2d');
       x.setTransform(o.width / 78, 0, 0, o.height / 114, 0, 0); x.imageSmoothingQuality = 'high';
       // 絵の欄（fx.js と同じ位置と大きさ）。枠線とつやも同じに引き直す
       const aW = 78 * .76, aX = (78 - aW) / 2, aY = 114 * .2;
-      x.drawImage(paint(kind, pal, Math.round(aW * o.width / 78)), aX, aY, aW, aW);
+      x.imageSmoothingEnabled = true;
+      x.drawImage(art || paint(kind, pal, Math.round(aW * o.width / 78)), aX, aY, aW, aW);
       const g = x.createLinearGradient(aX, aY, aX + aW, aY + aW * .7); g.addColorStop(.35, 'rgba(255,255,255,0)'); g.addColorStop(.47, 'rgba(255,255,255,.14)'); g.addColorStop(.58, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(aX, aY, aW, aW);
       x.lineWidth = 1.2; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeRect(aX, aY, aW, aW); x.lineWidth = .7; x.strokeStyle = 'rgba(255,255,255,.35)'; x.strokeRect(aX + 1.2, aY + 1.2, aW - 2.4, aW - 2.4);
       if (withStars && d.kind === 'monster') {
@@ -153,10 +154,20 @@ let withStars = false;
       return o;
     };
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+    let shots = null, failed = '';
+    try { shots = (await import('./lab-art3d.js?v=20261205194846')).harpieArts(1024); } catch (e) { failed = e.message; console.error(e); }
     const draw = () => {
       main.textContent = '';
       const mat = el('div', 'mat'), row = el('div'); for (const c of list) row.appendChild(card(c, 54)); mat.appendChild(row);
       const hand = el('div', 'hand'); list.forEach((c, i) => { const k = card(c, 96); k.style.transform = `rotate(${(i - 2) * 6}deg) translateY(${Math.abs(i - 2) * 7}px)`; hand.appendChild(k); });
+      if (shots) {
+        main.append(el('h2', '', 'ハーピィ：演出の素材で描いた絵（3案）'));
+        const harpie = list.find(c => c.d.name === 'ハーピィの羽根帚'), three = shots.map(s => ({ d: harpie.d, art: s.canvas, name: s.name }));
+        for (const c of three) { const b = el('div', 'big'); b.append(el('b', '', c.name), card(c, 300)); main.appendChild(b); }
+        const h3 = el('div', 'hand'); three.forEach((c, i) => { const k = card(c, 112); k.style.transform = `rotate(${(i - 1) * 7}deg)`; h3.appendChild(k); });
+        const m3 = el('div', 'mat'), r3 = el('div'); r3.style.gridTemplateColumns = 'repeat(3,54px)'; for (const c of three) r3.appendChild(card(c, 54)); m3.appendChild(r3);
+        main.append(el('h2', '', '3案の手札の大きさ'), h3, el('h2', '', '3案の盤の大きさ'), m3);
+      } else if (failed) main.append(el('p', '', '3Dの絵を描けませんでした：' + failed));
       main.append(el('h2', '', '大きい表示と、使った色'));
       for (const c of list) {
         const b = el('div', 'big'), chips = el('div', 'chips');
