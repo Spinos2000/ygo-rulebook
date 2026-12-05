@@ -25,7 +25,7 @@ export function activation(scene, { from, to, face, back, set = false }) {
     card.opacity(1);
     glow.begin();
     const l = seg(el, 830, 1300);
-    if (l > 0 && l < 1) for (let n = 0; n < 40; n++) { const g = n * 2.4, r = .35 + out(l) * (.25 + (n % 5) * .09); glow.put(to.x + Math.cos(g) * r * k, to.y + Math.sin(g) * r * k * 1.25, .1 + (n % 7) * .03, .05 + (n % 4) * .025, [1.6, 1.8, 2.1], (1 - l) * .75); }
+    if (l > 0 && l < 1) for (let n = 0; n < 40; n++) { const g = n * 2.4 + Math.sin(n * 12.9) * 1.7, w = Math.abs(Math.sin(n * 78.2) * 43758.5) % 1, r = (.1 + Math.sqrt(w) * .55) * (.6 + out(l) * .55); glow.put(to.x + Math.cos(g) * r * k, to.y + Math.sin(g) * r * k * 1.25, .1 + (n % 7) * .03, .05 + (n % 4) * .025, [1.6, 1.8, 2.1], (1 - l) * .75); }
     glow.end();
   };
   draw(-1);

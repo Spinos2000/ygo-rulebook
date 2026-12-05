@@ -58,7 +58,7 @@ function ball(scene) {
   const u = { alpha: { value: 0 }, time: { value: 0 } };
   const haze = new THREE.Mesh(new THREE.SphereGeometry(1.8, 56, 40), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec3 n, e, o; void main(){ o = position; vec4 mv = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix * normal); e = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 n, e, o; uniform float alpha, time; void main(){ float f = abs(dot(normalize(n), normalize(e))); float edge = smoothstep(.0, .8, f) * (1. - smoothstep(.79, .831, f)); float flow = .72 + .28 * sin(o.x * 4. + o.y * 3. + time * 4.) * sin(o.y * 5. - o.x * 2. - time * 3.); vec3 c = mix(vec3(.08,.5,.42), vec3(.55,.95,1.25), smoothstep(.45,.78,f)); c = mix(c, vec3(1.5,1.8,2.1), smoothstep(.7,.8,f)); gl_FragColor = vec4(c, alpha * edge * edge * flow); }' }));
+    fragmentShader: 'varying vec3 n, e, o; uniform float alpha, time; void main(){ float f = abs(dot(normalize(n), normalize(e))); vec3 d = normalize(o); float clump = .5 + .5 * sin(d.x * 7. + d.z * 3. + time * 1.7) * sin(d.y * 6. - d.x * 4. - time * 1.3) + .3 * sin(d.x * 13. - d.y * 11. + time * 2.9); float edge = pow(smoothstep(.0, .85, f + (clump - .5) * .12), 1.7) * (1. - smoothstep(.8, .98, f)) * (.2 + 1.1 * max(0., clump)); float flow = .72 + .28 * sin(o.x * 4. + o.y * 3. + time * 4.) * sin(o.y * 5. - o.x * 2. - time * 3.); vec3 c = mix(vec3(.08,.5,.42), vec3(.55,.95,1.25), smoothstep(.45,.78,f)); c = mix(c, vec3(1.5,1.8,2.1), smoothstep(.7,.8,f)); gl_FragColor = vec4(c, alpha * edge * edge * flow); }' }));
   core.renderOrder = 20; haze.renderOrder = 2; core.layers.set(2); g.add(core, haze); scene.add(g); // 芯はにじみ処理の後に別に描く（lab-45 側）
   return { g, u };
 }
@@ -112,7 +112,7 @@ export function build(ctx) {
   };
   /** 落ちる → 着地 → 枠へ戻る */
   const settle = (c, x, y, t) => {
-    const from = floating(c, x, y, FALL), start = FALL + c.r[2] * 520, dur = 430 + c.r[3] * 200, p = seg(t, start, start + dur);
+    const start = FALL + c.r[2] * 520, from = floating(c, x, y, start), dur = 430 + c.r[3] * 200, p = seg(t, start, start + dur);
     if (t < start) { const f = floating(c, x, y, t); return { ...f, x: lerp(f.x, x, 0), land: -1 }; }
     const ox = x + (c.r[4] - .5) * .55, oy = y + (c.r[5] - .5) * .45, oz = (c.r[0] - .5) * .9;
     const home = io(seg(t, BACK + c.r[1] * 250, BACK + 550 + c.r[1] * 250));
@@ -131,7 +131,8 @@ export function build(ctx) {
     const power = born * (1 - gone);
     const pulling = io(seg(t, PULL, PULL + 900)) * (1 - io(seg(t, FALL - 100, FALL + 350)));
 
-    bg.u.time.value = t / 1000; bg.u.alpha.value = .985 * dark; // 背景の渦は超スローにしない bg.u.sink.value = pulling; bg.m.visible = dark > .002;
+    bg.u.time.value = t / 1000; bg.u.alpha.value = .985 * dark; // 背景の渦は超スローにしない
+    bg.u.sink.value = pulling; bg.m.visible = dark > .002;
     // 漏斗の喉は、球の真後ろに見える場所へ（目の位置と球を結んだ先）
     if (bg.m.parent) {
       bg.m.parent.updateMatrixWorld(); const cam = bg.m.parent.worldToLocal(camera.position.clone()), k = (cam.z + 1.6) / (cam.z - C.z);
@@ -164,7 +165,7 @@ export function build(ctx) {
     }
     vortex.end();
 
-    let size = .78 * born * (1 + .025 * Math.sin(s * 5)) * (1 - inn(gone));
+    let size = .64 * born * (1 + .025 * Math.sin(s * 5)) * (1 - inn(gone));
     for (const c of cards) if (c.destroy) { const d = t - (c.start + SUCK); if (d > 0 && d < 420) size *= 1 + .09 * Math.sin(d / 420 * Math.PI); }
     orb.g.position.copy(C); orb.g.scale.setScalar(Math.max(.001, size)); orb.g.visible = size > .01;
     orb.u.alpha.value = power; orb.u.time.value = s * 2;
@@ -242,12 +243,17 @@ export function build(ctx) {
         dustFx.put(lerp(C.x, c.gy.x, e) + (H(n + c.i * 9) - .5) * .25 * (1 - e), lerp(C.y, c.gy.y, e) + (H(n + c.i * 9 + 1) - .5) * .25 * (1 - e), lerp(C.z, .15, e) + Math.sin(e * Math.PI) * .6, (n % 6 ? .06 : .2) * (1 - n / 40), n % 2 ? MINT : AQUA, Math.sin(go * Math.PI) * (1 - n / 28));
       }
     });
+    // 墓地に光が届いた所：立体の光の粒がふわっと散る（線の枠は使わない）
+    for (const c of cards) if (c.destroy) {
+      const e = seg(t, c.start + SUCK + 700, c.start + SUCK + 1350);
+      if (e > 0 && e < 1) for (let n = 0; n < 16; n++) { const g = H(n + c.i * 17) * 6.283, r = Math.sqrt(H(n + c.i * 17 + 1)) * (.18 + out(e) * .34); dustFx.put(c.gy.x + Math.cos(g) * r, c.gy.y + Math.sin(g) * r, .1 + H(n + c.i * 17 + 2) * .5 + e * .3, .05 + H(n + c.i * 17 + 3) * (n % 5 ? .08 : .3), n % 2 ? AQUA : MINT, (1 - e) * (n % 5 ? .85 : .25)); }
+    }
     dustFx.end();
 
     // 発動した札：手札から魔法・罠の場所へ → 一緒に浮いて落ち、戻ってから墓地へ
     if (cast) {
       const { from, to, gy } = ctx.cast, inK = ctx.cast.placed ? 1 : io(seg(t, 0, 650)), outK = io(seg(t, END - 650, END - 40));
-      const f = t < 650 ? floating(cast, to.x, to.y, 0) : settle(cast, to.x, to.y, t);
+      const f = !ctx.cast.placed && t < 650 ? floating(cast, to.x, to.y, 0) : settle(cast, to.x, to.y, Math.max(0, t));
       const k = to.w / CW;
       if (inK < 1) { const hop = Math.sin(inK * Math.PI) * 1.8; place(cast, { x: lerp(from.x, to.x, inK), y: lerp(from.y, to.y, inK), z: .09 + hop, rx: hop * .18, ry: 0, rz: 0 }, lerp(from.w, to.w, inK) / CW, 0); }
       else if (outK > 0) { const hop = Math.sin(outK * Math.PI) * 1.4; place(cast, { x: lerp(to.x, gy.x, outK), y: lerp(to.y, gy.y, outK), z: .09 + hop, rx: hop * .18, ry: 0, rz: 0 }, lerp(to.w, gy.w, outK) / CW, 0); }
@@ -261,7 +267,7 @@ export function build(ctx) {
     st.render(Math.max(shiver, quake, .04 * land));
   };
 
-  const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + 1.25, 2.9); };
+  const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + 1.55, 2.9); };
   return {
     // 効果音の時刻（秒）：消える・落ちる・枠へ戻る。x は左右の位置（-1〜1）
     cues: (() => {

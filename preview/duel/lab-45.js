@@ -58,7 +58,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206015900' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -161,7 +161,7 @@ async function main() {
 
 
   // 発動モーション：手札から出して置き、札をしっかり見せてから、演出と卓の傾きを始める
-  const { activation, LEAD } = await import('./lab-activate.js?v=20261206011942');
+  const { activation, LEAD } = await import('./lab-activate.js?v=20261206033225');
   let act = null;
   let W, H, camHome;
   const frames = new THREE.Group(); world.add(frames);
@@ -203,7 +203,7 @@ async function main() {
     // 演出の絵も同じだけ縮めて上へ（描画面は画面いっぱいのまま、盤の外の舞台が端まで残る）
     camera.zoom = k; camera.setViewOffset(W, H, -(cx - W / 2) * (1 - k), -((cy - H / 2) * (1 - k) + dy), W, H);
     q1('header').style.opacity = 1 - p;
-    for (const [id, ox] of [['#side1', 'left'], ['#side0', 'right']]) { const e = q1(id); e.style.transformOrigin = ox + ' top'; e.style.transform = `translateY(${-58 * p}px) scale(${1 - .0 * p}, ${1 - .45 * p})`; }
+    for (const [id, ox] of [['#side1', 'left'], ['#side0', 'right']]) { const e = q1(id); e.style.transformOrigin = ox + ' top'; e.style.transform = `translateY(${-50 * p}px) scale(${1 - .0 * p}, ${1 - .45 * p})`; }
     const opp = q1('#hand1'); opp.style.transformOrigin = '50% 0'; opp.style.transform = `translateY(${-92 * p}px) scale(${1 - .4 * p})`; opp.style.opacity = 1 - .5 * p;
     for (const e of handLabel) if (!hand.stowed) e.style.translate = p ? `0 ${96 * p}px` : '';
   };
@@ -282,7 +282,6 @@ async function main() {
     const times = (aimed || []).flatMap((x, i) => x.to === p && fx.arrive[i] != null ? [fx.arrive[i]] : []), got = times.filter(at => t > at).length;
     const glow = times.reduce((m, at) => Math.max(m, 1 - Math.abs(t - at - 120) / 420), 0), mine = p === 0 && t > fx.end - 150 ? 1 : 0;
     g.n.textContent = got + mine ? String(Number(g.was) + got + mine) : g.was; g.n.style.scale = String(1 + Math.max(0, glow) * .6);
-    g.pile.style.outline = glow > 0 ? `3px solid rgba(140,235,235,${glow})` : ''; g.pile.style.outlineOffset = '2px';
   });
   rest();
   const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = HOLE ? (await import('./lab-sfxhole.js?v=20261206030159')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
