@@ -210,7 +210,7 @@ function shatterMesh(scene, map, w, h, seed) {
 export function build(ctx) {
   const stand = !!ctx.stand, HOVER = stand ? 2.15 : 2.35;
   // 傾く見せ方：ふわふわとゆっくり舞い（LAND で着水）→ ひと呼吸 → 起き上がって激しく回る。回り始めから後の長さは同じ（D だけ後ろへ）
-  const D = stand ? 3000 : 0, LAND = 5000, SIZE = stand ? .55 : 1, WATER = .2;
+  const D = stand ? 3000 : 0, LAND = 5000, SIZE = stand ? .65 : 1, WATER = .2;
   const spinAt = SPIN + D, cardAt = CARD0 + D, ripAt = RIP + D, leaveAt = LEAVE + D, offAt = OFF + D, endAt = END + D;
   // 傾く見せ方では、傾き始めと同時に背景・光が立ち上がり、羽も降り始める（降りた後の時間は同じ）
   const F0 = stand ? -450 : FALL0, FADE = stand ? 220 : 400, DIM = stand ? 450 : 700, OPEN = stand ? 700 : 1100, L0 = stand ? 0 : 150, L1 = stand ? 450 : 900;
