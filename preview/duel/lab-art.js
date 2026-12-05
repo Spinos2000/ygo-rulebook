@@ -1,12 +1,13 @@
 // 札の絵の見本（試作版だけ）。札は本番の演出の札（fx.js の cardImg）をそのまま細かい画素で描き、絵の欄だけを差し替える。
 // 絵はこのファイルのシェーダーで端末の画素そのままに描く抽象画。公式の画像は取得も参照もしない（色の印象は一般に知られるもの）
 const FX = new URL('./fx.js', import.meta.url).href;
+// 色と割合は、公式カードデータベースの絵を目で見た印象（目安）。画素は拾っていない。[名前, 色, ％]
 const ARTS = {
-  'ハーピィの羽根帚': [0, [['薄緑', '#a8dcb4'], ['深い赤紫', '#6e1f55'], ['金', '#d8ad48']]],
-  '聖なるバリア －ミラーフォース－': [1, [['青', '#2c62c8'], ['水色', '#74cfe8'], ['白', '#eefaff'], ['桃', '#e58bc8']]],
-  '死者蘇生': [2, [['濃紺', '#18244f'], ['金', '#e0b445'], ['朱', '#b8442e'], ['白', '#fff3cf']]],
-  'ブラック・ホール': [3, [['黒', '#05040c'], ['濃い紫', '#37206a'], ['藍', '#23478f'], ['淡い紫', '#c4a8f4']]],
-  'ブラック・マジシャン': [4, [['紫', '#4c2f8e'], ['黒紫', '#1b1236'], ['赤紫', '#b53fa8'], ['青緑', '#59d9c0']]],
+  'ハーピィの羽根帚': [0, [['すみれ色', '#7650a6', 60], ['灰がかった薄緑', '#a6c2b6', 27], ['藤色', '#c6a6de', 8], ['赤茶', '#9c5660', 5]]],
+  '聖なるバリア －ミラーフォース－': [1, [['青', '#2452d6', 40], ['水色', '#72ccf4', 20], ['白', '#f4fbff', 30], ['赤', '#e4506c', 10]]],
+  '死者蘇生': [2, [['空色', '#2e90d8', 40], ['青緑', '#2c9a7c', 15], ['淡い水色', '#a6e2f8', 15], ['白', '#ffffff', 30]]],
+  'ブラック・ホール': [3, [['黒', '#030507', 60], ['深い青緑', '#0f3c44', 25], ['灰青緑', '#538488', 10], ['白', '#d8ecec', 5]]],
+  'ブラック・マジシャン': [4, [['濃い青', '#233a82', 25], ['黒紫', '#170f34', 15], ['紫', '#69389c', 30], ['黄緑がかった緑', '#8ed486', 30]]],
 };
 
 const FS = `precision highp float;
@@ -23,14 +24,15 @@ void main(){
   if(kind==0){ /* 風に流れる細い毛の束：大きくしなる帯と、その上の細かい筋 */
     vec2 q=rot(-.7)*p; q.y+=.22*sin(q.x*3.6+.6)+.10*fbm(q*3.);
     float n=fbm(vec2(q.x*1.6,q.y*5.));
-    col=mix(b*.55,b,smoothstep(.2,.7,fbm(p*3.+4.)));
-    float band=exp(-pow((q.y-.02)*4.2,2.))+.8*exp(-pow((q.y+.34)*6.,2.))+.5*exp(-pow((q.y-.36)*8.,2.));
-    col=mix(col,a,clamp(band*(.55+n),0.,1.));
+    col=mix(b*.8,b*1.08,smoothstep(.2,.7,fbm(p*3.+4.)));
+    float band=exp(-pow((q.y-.02)*8.5,2.))+.5*exp(-pow((q.y+.34)*14.,2.))+.25*exp(-pow((q.y-.36)*16.,2.));
+    col=mix(col,a,clamp(band*(.7+n),0.,1.));
     float hair=pow(noise(vec2(q.x*5.+n*3.,q.y*85.+q.x*38.*sign(q.y-.02))),4.);
-    col+=mix(a,vec3(1),.6)*hair*band*1.25;
+    col+=mix(a,vec3(1),.3)*hair*band*.9;
     float line=pow(max(0.,1.-abs(fbm(vec2(q.x*2.,q.y*9.))-.5)*7.),3.);
-    col=mix(col,c*1.25,line*(.25+.75*smoothstep(.1,.5,abs(q.y))));
-    col+=vec3(1.,.97,.85)*exp(-pow((q.y-.02)*34.,2.))*smoothstep(.55,-.25,q.x)*.9;
+    col=mix(col,d,smoothstep(.55,.8,fbm(p*4.+11.))*smoothstep(.15,.45,-p.y-p.x*.5)*.85);
+    col=mix(col,c*1.15,line*(1.-clamp(band*1.3,0.,1.))*.85);
+    col+=vec3(.9,.97,.95)*exp(-pow((q.y-.02)*34.,2.))*smoothstep(.55,-.25,q.x)*.55;
     col+=c*dust(uv,26.,.72)*1.6+vec3(1)*dust(uv+.37,60.,.86)*.9;
   } else if(kind==1){ /* 光を返す水面のような幕：重なる波紋と放射の光 */
     vec2 o=p-vec2(-.12,-.08); float r=length(o),t=atan(o.y,o.x); vec2 w=vec2(fbm(p*3.),fbm(p*3.+5.2));
@@ -45,14 +47,15 @@ void main(){
     col+=c*exp(-r*r*70.)*1.2+c*dust(uv,34.,.82)*1.3;
   } else if(kind==2){ /* 下から立ちのぼる光の流れ */
     vec2 q=p; q.x+=.09*sin(q.y*7.+1.)+.12*(fbm(vec2(p.x*3.,p.y*2.))-.5)-.06;
-    col=mix(a*.4,a,smoothstep(-.5,.5,p.y+fbm(p*4.)*.4));
+    col=mix(a*.7,a,smoothstep(-.5,.5,p.y+fbm(p*4.)*.4));
     float core=exp(-q.x*q.x*46.),wide=exp(-q.x*q.x*9.);
     float st=fbm(vec2(q.x*26.,q.y*3.-q.x*q.x*20.));
     col=mix(col,c,clamp(wide*smoothstep(.35,.75,st)*(1.2-uv.y*.7),0.,1.));
-    col=mix(col,b,clamp(core*(.5+st)+wide*pow(noise(vec2(q.x*60.,q.y*5.)),5.)*1.8,0.,1.));
+    col=mix(col,b,clamp(core*(.4+st*.8)+wide*pow(noise(vec2(q.x*60.,q.y*5.)),5.)*1.8,0.,1.));
     col+=d*exp(-q.x*q.x*420.)*(.5+.6*fbm(vec2(q.y*8.,2.)));
     vec2 h=p-vec2(.04,.13); float hr=length(h);
-    col+=d*exp(-hr*hr*55.)*.85+b*exp(-pow((hr-.23-.03*fbm(h*9.))*38.,2.))*.5;
+    col+=d*exp(-hr*hr*55.)*.85;
+    col=mix(col,c,smoothstep(.45,.75,fbm(p*3.+vec2(4.,1.)))*.55);
     col+=b*dust(vec2(uv.x,uv.y*.45),30.,.74)*1.7+d*dust(uv+.21,64.,.88);
   } else if(kind==3){ /* 渦を巻いて吸い込まれる光 */
     vec2 o=rot(.35)*(p-vec2(.02,.01)); o.y*=1.28; float r=length(o),t=atan(o.y,o.x);
@@ -60,7 +63,7 @@ void main(){
     float arm=fbm(k*2.2+vec2(r*5.,0.)),fine=pow(noise(k*13.+vec2(r*22.,3.)),3.);
     col=mix(a,b,smoothstep(.35,.7,arm)*smoothstep(.1,.3,r));
     col=mix(col,c,smoothstep(.5,.8,fbm(k*3.5+7.+r*3.))*smoothstep(.14,.4,r)*.9);
-    col+=d*fine*exp(-pow((r-.25)*4.5,2.))*1.35;
+    col+=d*fine*exp(-pow((r-.25)*4.5,2.))*.8;
     col+=mix(d,vec3(1),.5)*exp(-pow((r-.145)*30.,2.))*(.55+.7*noise(k*5.));
     col*=smoothstep(.085,.15,r);
     col+=d*dust(uv,40.,.84)*smoothstep(.2,.42,r)+vec3(1)*dust(uv+.5,75.,.92)*smoothstep(.16,.3,r);
@@ -72,6 +75,7 @@ void main(){
     col+=c*pow(noise(vec2(q.x*4.,q.y*70.)),5.)*rib*1.8;
     float bolt=abs(q.y-.12*sin(q.x*6.)-.2*(fbm(vec2(q.x*9.,3.))-.5));
     col+=d*(.0042/(bolt+.004))*smoothstep(.55,.1,abs(q.x))*.8;
+    col=mix(col,d*.8,smoothstep(.3,.68,fbm(p*3.4+w*2.+2.))*smoothstep(.72,.12,length(p-vec2(.14,.1)))*.9);
     vec2 m=p-vec2(.18,.2); float mr=length(m),mt=atan(m.y,m.x);
     col+=d*exp(-pow((mr-.16)*80.,2.))*(.35+.5*noise(vec2(mt*6.,1.)))+d*exp(-pow((mr-.125)*120.,2.))*step(.4,fract(mt*5.1))*.55;
     col+=mix(d,vec3(1),.6)*exp(-mr*mr*260.)+d*dust(uv,32.,.8)*1.4+vec3(1)*dust(uv+.13,70.,.9)*.8;
@@ -101,7 +105,8 @@ function paint(kind, pal, size) {
   // 大きめに描いてから縮める（細い線がちらつかない）
   const n = Math.min(2048, size * 2); glc.width = glc.height = n; gl.viewport(0, 0, n, n);
   gl.uniform2f(loc('res'), n, n); gl.uniform1i(loc('kind'), kind);
-  ['a', 'b', 'c', 'd'].forEach((u, i) => { const h = (pal[i] || pal[0])[1]; gl.uniform3f(loc(u), ...[1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255)); });
+  // 羽根帚だけは、束の色（2番目）を a、地の色（1番目）を b で使う
+  (kind ? ['a', 'b', 'c', 'd'] : ['b', 'a', 'c', 'd']).forEach((u, i) => { const h = (pal[i] || pal[0])[1]; gl.uniform3f(loc(u), ...[1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255)); });
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   return glc;
 }
@@ -155,7 +160,7 @@ let withStars = false;
       main.append(el('h2', '', '大きい表示と、使った色'));
       for (const c of list) {
         const b = el('div', 'big'), chips = el('div', 'chips');
-        for (const [name, col] of c.pal) { const s = el('span'), i = el('i'); i.style.background = col; s.append(i, name); chips.appendChild(s); }
+        for (const [name, col, pct] of c.pal) { const s = el('span'), i = el('i'); i.style.background = col; s.append(i, `${name} 約${pct}％`); chips.appendChild(s); }
         b.append(card(c, 300), chips); main.appendChild(b);
       }
       main.append(el('h2', '', '手札の大きさ'), hand, el('h2', '', '盤の大きさ'), mat);
