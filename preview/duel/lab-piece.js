@@ -1,4 +1,4 @@
-// 盤のモンスター札の上に石の彫像の駒が立つ見本（試作版だけ）。卓の角度は普段の60度のまま。台座の色は属性。まず魔法使い・ドラゴン・戦士の3体。
+// 盤のモンスター札の上に駒が立つ見本（試作版だけ）。卓の角度は普段の60度のまま。本体は種族ごとの普通の色と質感、台座の色は属性。まず魔法使い・ドラゴン・戦士の3体。
 // 自分の駒は背中、相手の駒はこちら向き。攻撃表示と守備表示で姿勢が変わる。攻撃宣言などで大きくなって全身が動く。破壊・墓地・召喚の場面。
 // 軽くする工夫：骨のある1つの形へまとめる／盤では面の少ない版／影は丸い絵1枚／動いている間だけ描く
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), OUT = .62, FOV = 35;
@@ -41,7 +41,7 @@ async function main() {
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
   step = '3Dの準備';
   const { THREE, environment } = await import('./lab-3d.js');
-  const { statue, pose, bumpScale, ATTR } = await import('./lab-statue.js?v=20261205114708');
+  const { statue, pose, bumpScale, ATTR } = await import('./lab-statue.js?v=20261205120043');
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   // 卓：9遠近の置き方と60度（lab-motion と同じ）
@@ -111,7 +111,7 @@ async function main() {
   const seg = (t, a, b) => clamp((t - a) / (b - a)), lerp = (a, b, t) => a + (b - a) * t;
   const back = v => 1 + 2.2 * (v - 1) ** 3 + 1.2 * (v - 1) ** 2;
   const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-  const ACT = 2200, STANCE = 700, KILL = 1300, SINK = 1500, APPEAR = 520;
+  const ACT = 2200, MOTION = 1800, STANCE = 700, KILL = 1300, SINK = 1500, APPEAR = 520;
 
   // 召喚で動く札（lab-motion と同じ時間の流れ。表は演出の札、裏は裏面）
   const CH = sample.offsetHeight, tex = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -179,13 +179,14 @@ async function main() {
       const hit = seg(t, 820, 1150); rings(hit, false, 0xffe6a0); burstUp(x, y, hit, CW, CW * .6);
     }
     if (kind !== 'spc') sparks.material.color.set(0xffe6a0);
+    if (piece != null) end = Math.max(end, piece + APPEAR * .5 + MOTION); // 表示ごとの動きが終わるまで
     scene_.piece = piece; scene_.t = t;
     if (q.el) q.el.style.visibility = t >= land && kind !== 'set' ? '' : 'hidden';
     if (kind === 'set') { card.visible = true; face.visible = false; } else face.visible = true;
     if (t >= end) {
       if (kind === 'set') return false;
       for (const o of tributes) { o.gone = true; o.tribute = null; }
-      scene_ = null; card.visible = false; if (queue.length) { setTimeout(queue.shift(), 450); } return false;
+      scene_ = null; card.visible = false; kick(); if (queue.length) { setTimeout(queue.shift(), 450); } return false;
     }
     return true;
   };
@@ -199,7 +200,7 @@ async function main() {
     for (const q of pieces) {
       // 常に対面：自分は背中、相手はこちら向き（少し斜めにして形が分かるように）
       const facing = q.p === 0 ? Math.PI - .42 : -.42;
-      let s = 1, sy = 1, z = 1, turn = facing, x = q.at.x, y = -q.at.y, light = 0, grow = 1, seen = !q.gone, press = 0;
+      let motion = null, mt = 0, stance = null, s = 1, sy = 1, z = 1, turn = facing, x = q.at.x, y = -q.at.y, light = 0, grow = 1, seen = !q.gone;
       // 表示形式の切り替え：姿勢がなめらかに移る
       if (q.stanceAt) { const v = clamp((now - q.stanceAt.t0) / STANCE); q.stance = lerp(q.stanceAt.from, q.stanceAt.to, io(v)); if (v < 1) busy = true; else q.stanceAt = null; }
       // 召喚の場面の駒
@@ -207,14 +208,18 @@ async function main() {
         const { piece, t, kind } = scene_;
         seen = piece != null && t >= piece;
         if (seen) {
-          const v = seg(t, piece, piece + APPEAR);
-          if (kind === 'sum1' || kind === 'adv') { sy = Math.max(.04, back(v)); s = out(seg(v, 0, .5)); press = 1 - out(seg(v, .1, 1)); light = 1 - v; grow = .7 + v * 1.6; }
+          const v = seg(t, piece, piece + APPEAR), def = kind === 'sum2';
+          // 現れながら、表示形式ごとの大きな動きへ
+          mt = seg(t, piece + APPEAR * .5, piece + APPEAR * .5 + MOTION); if (mt < 1) { motion = 'summon'; q.st.to = def ? 1 : 0; stance = def ? io(seg(mt, .14, .6)) : 0; }
+          if (kind === 'sum1' || kind === 'adv') { sy = Math.max(.04, back(v)); s = out(seg(v, 0, .5)); light = 1 - v; grow = .7 + v * 1.6; }
           else if (kind === 'spc') { z = Math.max(1, scene_.height + 2); s = out(seg(t, piece, piece + 350)); light = v < 1 ? Math.sin(v * Math.PI) : 0; }
           else if (kind === 'flip') { sy = Math.max(.04, back(v)); s = out(seg(v, 0, .4)); turn = facing + (1 - out(v)) * 2.6; light = 1 - v; }
           else { s = out(v); sy = Math.max(.04, out(v)); light = (1 - v) * .8; }
         }
       }
       if (q.tribute) { const p = q.tribute.p, to = q.tribute.to; x = lerp(x, to.x, p); y = lerp(y, to.y, p); z = lerp(z, to.z, p) + Math.sin(p * Math.PI) * CW; s *= 1 - p; turn += p * 7; light = Math.max(light, Math.sin(p * Math.PI)); if (q.el && p > .05) q.el.style.visibility = 'hidden'; if (p >= 1) seen = false; }
+      // 守備は少し横向き（膝をつく形が見えるように。向かい合う向きは保つ）
+      turn -= (stance ?? q.stance) * .85;
       // 破壊／墓地
       if (q.out) {
         const el = now - q.out.t0;
@@ -249,8 +254,9 @@ async function main() {
       let a = null, at = 0;
       if (q.act) { at = (now - q.act.t0) / ACT; if (at < 1) { busy = true; if (at > 0) a = q.act.name; } else q.act = null; }
       const swell = a ? io(clamp(at / .16)) * (1 - io(clamp((at - .84) / .16))) : 0;
+      const show = motion ? io(clamp(mt / .2)) * (1 - io(clamp((mt - .8) / .2))) : 0; s *= 1 + show * .45;
       q.st.detail(swell > .02); // 大きくなる間だけ細かい版
-      pose(q.st, press ? lerp(q.stance, 1, press) : q.stance, a, at);
+      pose(q.st, stance ?? q.stance, motion || a, motion ? mt : at);
       s *= 1 + swell * .75; z += swell * 2;
       q.waves.forEach((w, n) => { const v = a ? at * 2.4 - n * .38 : -1; w.visible = v > 0 && v < 1; if (w.visible) { w.position.set(x, y, 1.4 + n * .1); w.scale.setScalar(CW * (.7 + v * 1.7)); w.material.opacity = (1 - v) * .85; } });
       q.motes.visible = q.sand.visible = !!a && swell > .02;
