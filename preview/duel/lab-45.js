@@ -58,13 +58,15 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261205235847' : './lab-harpie.js?v=20261205230933');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206005027' : './lab-harpie.js?v=20261205230933');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
   const cards = { ...S.cards };
-  // 壊れる札：羽根帚は相手の魔法・罠、ブラック・ホールは自分と相手のモンスター全部
-  const theirs = [...root.querySelectorAll(HOLE ? '#board [data-zone*=":mz:"] [data-uid], #board [data-zone*=":emz"] [data-uid]' : '#board [data-zone^="1:st"] [data-uid]')];
+  // 演出が持ち出す札：羽根帚は相手の魔法・罠（壊れる）、ブラック・ホールは盤の札すべて（壊れるのは両者のモンスターだけ）
+  const theirs = [...root.querySelectorAll(HOLE ? '#board [data-zone]:not([data-zone*=":fz:"]) [data-uid]' : '#board [data-zone^="1:st"] [data-uid]')];
+  const doomed = e => /:(mz|emz)/.test(e.closest('[data-zone]').dataset.zone);
+  const { labelled } = await import('./lab-harpie-solid.js?v=20261205230533');
   if (!HOLE) for (const e of theirs) cards[e.dataset.uid] = { ...S.cards[e.dataset.uid], zone: 'gy', owner: 1 };
   const host = { __duel: { state: { ...S, cards } }, document: doc, fx3dBoard: win.fx3dBoard, fx3dCard: win.fx3dCard, fx3dBack: win.fx3dBack, fx3dPicked: () => CODE };
   // このデモの間は盤の大きさを固定する（傾けた後の見かけの大きさで、卓が盤を組み直さないように）
@@ -124,7 +126,7 @@ async function main() {
   let aimed = null;
   const aim = () => aimed ||= theirs.map(e => {
     const c = S.cards[e.dataset.uid], owner = Number(e.closest('[data-zone]').dataset.zone.split(':')[0]);
-    return { owner, at: at3d(e.getBoundingClientRect()), face: e.classList.contains('back') ? win.fx3dBack() : win.fx3dCard(c.code), gy: at3d(root.querySelector(`[data-pile="${c.owner ?? owner}:gy"]`).getBoundingClientRect()), to: c.owner ?? owner };
+    return { owner, destroy: doomed(e), at: at3d(e.getBoundingClientRect()), face: e.classList.contains('back') ? labelled(win.fx3dBack(), e) : win.fx3dCard(c.code), gy: at3d(root.querySelector(`[data-pile="${c.owner ?? owner}:gy"]`).getBoundingClientRect()), to: c.owner ?? owner };
   });
   const boardRect = board.getBoundingClientRect();
   const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, cast: slot && myGy ? cast : null, get board() { return boardRect; }, get targets() { return HOLE ? aim() : null; } });
@@ -222,14 +224,23 @@ async function main() {
     { const on_ = el >= 0 && el < fx.end; for (const e of [board, ...painted]) { e.style.borderColor = on_ ? 'transparent' : ''; e.style.boxShadow = on_ ? 'none' : ''; } }
     inside(t);
     // 演出の札に入れ替えるのは動き始める瞬間（同じ場所・同じ向き）
-    for (const e of theirs) e.style.visibility = t >= 0 ? 'hidden' : '';
+    for (const e of theirs) e.style.visibility = t >= 0 && !(HOLE && t >= fx.end && !doomed(e)) ? 'hidden' : '';
     const on = t >= 0 && t <= fx.end;
     fx.draw(Math.max(0, Math.min(fx.end, t))); weather(t, on && !HOLE);
     if (on) { const [sx, sy] = shakeOf(camera, camHome, H); if (sx || sy) board.style.transform = mat.style.transform = `translate(${sx}px,${sy}px) ${board.style.transform}`; } // 画面の揺れは盤の札も一緒に
     // 禍々しい間は盤と札も暗くする（LP・手札は暗くしない）。壊したあとは、ぱっと明るく戻る
     if (HOLE) {
       board.style.filter = mat.style.filter = on ? `brightness(${fx.light(t)})` : '';
-      if (on) board.style.transform = mat.style.transform = board.style.transform + fx.warp(t);
+      // 盤の枠は中心へ引き伸ばされる（置き場そのものは動かさず、終われば元どおり）
+      const g = fx.pull(on ? t : 0);
+      for (const m of frames.children) {
+        const h = m.userData.home ||= { x: m.position.x, y: m.position.y, rz: m.rotation.z };
+        const dx = g.x - h.x, dy = g.y - h.y, d = Math.hypot(dx, dy), k = g.k * .5 * Math.exp(-d * .2), th = Math.atan2(dy, dx);
+        m.position.x = h.x + dx * k; m.position.y = h.y + dy * k; m.position.z = .03 - g.k * 1.2 * Math.exp(-d * d * .2);
+        const along = m.geometry.parameters.width > m.geometry.parameters.height ? Math.abs(Math.cos(th)) : Math.abs(Math.sin(th));
+        const st = 1 + g.k * .2 * along * Math.exp(-d * .2);
+        m.scale.set(m.geometry.parameters.width > m.geometry.parameters.height ? st : 1, m.geometry.parameters.width > m.geometry.parameters.height ? 1 : st, 1);
+      }
     } else {
       const dark = Math.max(0, Math.min(1, (t - 3900) / 900)) * (1 - Math.max(0, Math.min(1, (t - 7750) / 600)));
       const shine = Math.max(0, 1 - Math.abs(t - 8300) / 700);
@@ -269,10 +280,10 @@ async function main() {
   const graves = [0, 1].map(p => { const pile = root.querySelector(`[data-pile="${p}:gy"]`), n = pile?.querySelector('.cnt'); return { pile, n, was: n?.textContent }; });
   const holeCounts = t => graves.forEach((g, p) => {
     if (!g.n) return;
-    const times = (aimed || []).flatMap((x, i) => x.to === p ? [fx.arrive[i]] : []), got = times.filter(at => t > at).length;
+    const times = (aimed || []).flatMap((x, i) => x.to === p && fx.arrive[i] != null ? [fx.arrive[i]] : []), got = times.filter(at => t > at).length;
     const glow = times.reduce((m, at) => Math.max(m, 1 - Math.abs(t - at - 120) / 420), 0), mine = p === 0 && t > fx.end - 150 ? 1 : 0;
     g.n.textContent = got + mine ? String(Number(g.was) + got + mine) : g.was; g.n.style.scale = String(1 + Math.max(0, glow) * .6);
-    g.pile.style.outline = glow > 0 ? `3px solid rgba(190,160,255,${glow})` : ''; g.pile.style.outlineOffset = '2px';
+    g.pile.style.outline = glow > 0 ? `3px solid rgba(140,235,235,${glow})` : ''; g.pile.style.outlineOffset = '2px';
   });
   rest();
   const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = HOLE ? { play() {}, stop() {}, unlock() {} } : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は次の段階
@@ -290,7 +301,7 @@ async function main() {
   // 始まってから重くならないように、読み込み中のうちに主な場面を1回ずつ描いて準備しておく
   step = '描く準備';
   if (HOLE) document.title = '卓を45度にしたブラック・ホール';
-  for (const t of [300, 2000, 4300, 5600, 6650, 6900, 7600, 8700]) { draw(t); await new Promise(ok => setTimeout(ok, 30)); }
+  for (const t of fx.warm || [300, 2000, 4300, 5600, 6650, 6900, 7600, 8700]) { draw(t); await new Promise(ok => setTimeout(ok, 30)); }
   // 開いた直後は、普段の60度を少し見せてから始める
   $('wait').hidden = true;
   hand.busy(false);
