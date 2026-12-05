@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>盤の札の上に駒が立つ見本</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#f5f2eb;font-family:"Hiragino Sans","Yu Gothic",sans-serif;font-weight:700}
+#table{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#keys{position:fixed;left:4px;right:4px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:9;display:flex;flex-direction:column;gap:4px}
+#keys div{display:flex;gap:4px}
+button{flex:1;font:700 12px/1.2 inherit;min-height:34px;padding:2px 4px;border-radius:9px;border:2px solid #f1c95b;background:#1c2742;color:#ffe9a8;cursor:pointer}
+button.on{background:#f1c95b;color:#1c1606}
+#load{position:fixed;right:6px;bottom:124px;z-index:9;background:#000c;color:#fff;border-radius:8px;padding:4px 8px;font-size:11px}
+#wait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#000d;color:#fff;padding:12px 18px;border-radius:10px}
+#wait[hidden]{display:none}
+</style></head>
+<body>
+<iframe id="table" title="卓" tabindex="-1" scrolling="no"></iframe>
+<canvas id="fx"></canvas>
+<div id="wait">読み込み中…</div>
+<nav id="keys">
+<div id="sizes"></div>
+<div><button type="button" data-in="rise">出方A せり上がる</button><button type="button" data-in="drop">出方B 降りてくる</button></div>
+<div><button type="button" id="again">▶ 召喚</button><button type="button" id="kill">1体 破壊</button><button type="button" id="move">1体 墓地へ</button><button type="button" id="turn">自分の駒：こちら向き</button></div>
+</nav>
+<div id="load"></div>
+<script type="module" src="lab-piece.js?v=20261205201308"></script>
+</body></html>
