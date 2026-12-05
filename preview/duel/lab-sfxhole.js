@@ -67,6 +67,25 @@ async function mix(cues, lead) {
   cue('wind', E(cues.fall + .1), { from: 70, to: 72.6, lp: 1200, hp: 90, env: [[.5, .07], [1.4, .08], [2.4, 0]], pan: swirl(2.4, 1, .5, 1.2) });
   // 枠へ戻る小さな音
   cues.home.forEach((f, i) => hit(i + 2, E(f.at), .26, f.x, 1.35));
+  // 全体に敷く低い「ドゥーン」（計算で作る音）。基音のほかに倍音を重ね、スマホの小さなスピーカーでも分かるようにする
+  const tone = (type, at, stop, freq, gain) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; g.gain.setValueAtTime(0, 0);
+    o.frequency.setValueAtTime(freq[0][1], at); for (const [t, v] of freq.slice(1)) o.frequency.exponentialRampToValueAtTime(v, at + t);
+    g.gain.setValueAtTime(0, at); for (const [t, v] of gain) g.gain.linearRampToValueAtTime(v, at + t);
+    o.connect(g).connect(bus); o.start(at); o.stop(stop);
+  };
+  // うねり：浮き始め → 吸い込み終わりで一瞬の無音 → 落下から明けるまで
+  for (const [a, b, top] of [[0, cues.lastIn + .08, 1], [cues.fall, cues.end, .6]]) {
+    const len = b - a, swell = Array.from({ length: Math.floor((len - .2) / .45) }, (_, i) => [.25 + i * .45, (i % 2 ? .65 : 1) * top * Math.min(1, .7 + i * .1)]);
+    for (const [type, hz, vol, bend] of [['sine', 46, .22, 1], ['sine', 92.6, .16, 1], ['triangle', 139, .09, 1], ['sine', 186, .04, 1]])
+      tone(type, E(a), E(b) + .02, [[0, hz], [len, hz * .88 * bend]], [...swell.map(([t, k]) => [t, vol * k]), [len - (a ? 0 : .09), vol * top * (a ? 0 : .9)], [len, 0]]);
+  }
+  // 節目の沈み込み：超スローと暗転・球の出現・吸い込みのピーク・閉じて落ち始める所
+  for (const [t, k, len] of [[1.1, .7, .9], [2.0, 1, 1.5], [cues.lastIn - 1.1, .9, 1.05], [cues.fall, .8, 1.4]]) {
+    for (const [type, mul, vol] of [['sine', 1, .3], ['sine', 2, .17], ['triangle', 3, .09]])
+      tone(type, E(t), E(t) + len + .02, [[0, 100 * mul], [len * .7, 36 * mul]], [[.02, vol * k], [len * .35, vol * k * .6], [len, 0]]);
+    cue('boom', E(t), { speed: 1.6, hp: 60, lp: 900, env: [[.01, .22 * k], [len * .5, .1 * k], [Math.min(len, 1), 0]] });
+  }
   const out = await ctx.startRendering();
 
   // 大きさをそろえて、山はやわらかく抑える
