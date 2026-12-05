@@ -3,7 +3,7 @@
 // 6素材：メイン背景＝渦／背景エフェクト＝光の粒／メインオブジェクト＝大きな羽／その横＝一筋の光と風の帯／サブ＝小さな羽／メインエフェクト＝波紋と割れる破壊
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
-import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261205120405';
+import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261205031617';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, table, at3d, rectIn, FEATHER, V } from './lab-momo.js?v=20261204204445';
 
 const FALL0 = 300, FALL1 = 3000, SPIN = 3150, CARD0 = 3900, RIP = 5500, RIP_V = 3.1, LEAVE = 7300, OFF = 7700, END = 8500;
@@ -217,7 +217,9 @@ export function build(ctx) {
   begin(ctx);
   const st = stage(ctx), { scene, camera } = st;
   // 傾けて見る時の背景は、プレイマット（盤）の端までちょうど敷く
-  const floor = stand && ctx.host?.fx3dBoard ? at3d(ctx.host.fx3dBoard().board) : null;
+  let floor = stand && ctx.host?.fx3dBoard ? at3d(ctx.host.fx3dBoard().board) : null;
+  // ctx.wide：盤の外（画面の端の先）まで演出の空間にする見比べ用（lab-room）
+  if (floor && ctx.wide) floor = { ...floor, w: floor.w * 2.4, h: floor.h * 4.2, inner: { w: floor.w, h: floor.h } };
   const sea = floor ? seaFloor(scene, floor) : null, bg = sea || vortex(scene, floor), light = beam(scene), waves = [ripple(scene), ripple(scene), ripple(scene)];
   const back = tex(cardBack());
 

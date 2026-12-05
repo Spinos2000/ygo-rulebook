@@ -108,7 +108,7 @@ export function fluffy(len, wid, small = false) {
  *  set(濃さ, 時計, 中心x, 中心y, 着水からの秒, 荒れ 0..1, 渦 0..1) */
 export function seaFloor(scene, f) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, land: { value: -1 }, storm: { value: 0 }, murk: { value: 0 }, center: { value: new THREE.Vector2() } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h, LIGHT ? 96 : 130, LIGHT ? 124 : 168), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, depthTest: true,
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h, (LIGHT ? 96 : 130) * (f.inner ? 1.7 : 1), (LIGHT ? 124 : 168) * (f.inner ? 1.7 : 1)), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, depthTest: true,
     vertexShader: `uniform float time, land, storm, murk; uniform vec2 center; varying vec3 col;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
@@ -146,6 +146,9 @@ export function seaFloor(scene, f) {
         dark = dark * (.25 + 1.35 * diff) * sh * .88 + vec3(.35, .12, .22) * pow(max(0., dot(n, H)), 24.) * sh;
         // 色は中心から外へ染まっていく
         col = mix(sea, dark, clamp(murk * 1.9 - r * .17, 0., 1.));
+        ${f.inner ? `// 盤の外は奥行きを持って暗く沈む
+        float far_ = max(abs(p.x) - ${(f.inner.w / 2).toFixed(3)}, abs(p.y) - ${(f.inner.h / 2).toFixed(3)});
+        col *= mix(1., .34, smoothstep(0., 2.6, far_)); h -= smoothstep(0., 3., far_) * .5 * (1. - noise(p * .8 + time * .1));` : ''}
         float edge = smoothstep(0., .55, min(${(f.w / 2).toFixed(3)} - abs(p.x), ${(f.h / 2).toFixed(3)} - abs(p.y)));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, h * edge, 1.); }`,
     fragmentShader: 'uniform float alpha; varying vec3 col; void main(){ gl_FragColor = vec4(col, alpha); }' }));
