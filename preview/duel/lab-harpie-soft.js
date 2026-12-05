@@ -7,10 +7,11 @@ const rnd = () => { seed = (seed + 1) % 1600; return SEEDS[(seed * 7) % 400][see
 const spineX = (v, wid) => Math.sin(v * v * 2.2) * wid * .55 - wid * .12; // 軸の曲がり（v=0 が根元）
 
 /** 羽の絵。kind 'vane'＝羽枝の面／'wisp'＝ふちの透ける毛羽／'down'＝根元の綿毛のかたまり */
-function featherCanvas(kind) {
+function featherCanvas(kind, jade) {
   const W = kind === 'down' ? 256 : 512, H = kind === 'down' ? 256 : 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); x.lineCap = 'round';
-  const hue = (v, a, light) => `hsla(${146 + v * 22},${74 - v * 8}%,${light - 21}%,${Math.min(1, a * 1.18)})`;
+  // jade：主役の羽は深い翡翠の緑（明るい所も白くしない）
+  const hue = (v, a, light) => jade ? `hsla(${152 + v * 14},${86 - v * 6}%,${Math.max(9, (light - 60) * .62 + 15)}%,${Math.min(1, a * 1.6)})` : `hsla(${146 + v * 22},${74 - v * 8}%,${light - 21}%,${Math.min(1, a * 1.18)})`;
   const puff = (px, py, r, v, a) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, hue(v, a, 88)); g.addColorStop(1, hue(v, 0, 80)); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
   // 縮れた綿毛1本
   const curl = (px, py, ang, len, v, a, w) => {
@@ -48,8 +49,8 @@ function featherCanvas(kind) {
   return c;
 }
 
-let canvases = null;
-const pictures = () => canvases || (canvases = ['vane', 'wisp', 'down'].map(k => { const t = new THREE.CanvasTexture(featherCanvas(k)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }));
+const canvases = {};
+const pictures = jade => canvases[jade] || (canvases[jade] = ['vane', 'wisp', 'down'].map(k => { const t = new THREE.CanvasTexture(featherCanvas(k, jade)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }));
 
 /** 反って曲がった羽の面。毛先（ふち）ほど遅れてそよぐ */
 function vaneMesh(map, u, { len, wid, z = 0, wave = 1, tint = 0xffffff, strength = 1 }) {
@@ -77,19 +78,28 @@ function vaneMesh(map, u, { len, wid, z = 0, wave = 1, tint = 0xffffff, strength
 }
 
 /** ふわふわの一枚羽（軸の長さ len、片側の幅 wid）。根元（金具の側）が y=+len/2。userData.u で time・flow（そよぎ）・alpha */
-export function fluffy(len, wid, small = false) {
+export function fluffy(len, wid, small = false, jade = false) {
   const g = new THREE.Group(), u = { time: { value: 0 }, flow: { value: 0 }, alpha: { value: 1 } };
-  const [vane, wisp, down] = pictures();
-  const add = (m, order) => { m.renderOrder = order; g.add(m); return m; };
-  if (!small) add(vaneMesh(vane, u, { len: len * .96, wid: wid * .94, z: -.09, wave: .7, tint: 0x8fc9b4, strength: .9 }), 1.8);
-  add(vaneMesh(vane, u, { len, wid, strength: 1.05 }), 1.9);
+  const [vane, wisp, down] = pictures(jade);
+  // 主役は光の帯や風より後に描いて、色が白く飛ばないようにする
+  const above = jade ? 1.5 : 0;
+  const add = (m, order) => { m.renderOrder = order + above; g.add(m); return m; };
+  if (!small) add(vaneMesh(vane, u, { len: len * .96, wid: wid * .94, z: -.09, wave: .7, tint: jade ? 0x6fb89a : 0x8fc9b4, strength: jade ? 1.3 : .9 }), 1.8);
+  add(vaneMesh(vane, u, { len, wid, strength: jade ? 1.9 : 1.05 }), 1.9);
+  // 回っている間も形が分かるように、直角に交わる羽の面（回り始めにだけ現れる）
+  let cross = null, crossU = null;
+  if (jade) {
+    crossU = { time: u.time, flow: u.flow, alpha: { value: 0 } };
+    cross = add(vaneMesh(vane, crossU, { len: len * .98, wid: wid * .9, wave: .6, tint: 0x9fe0c0, strength: 1.5 }), 1.95);
+    cross.rotation.y = Math.PI / 2;
+  }
   add(vaneMesh(wisp, u, { len: len * 1.04, wid: wid * 1.2, z: .08, wave: 2.1 }), 2);
   if (!small) {
     // 根元の綿毛：向きの違う面を重ねて、厚みのあるかたまりにする
     const geo = new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < (LIGHT ? 7 : 10); i++) {
       const [a, b, c, d] = SEEDS[(i * 11 + 5) % 400];
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: down, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: i % 3 ? 0xd2f2e2 : 0xa6e0c6 }));
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: down, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: jade ? (i % 3 ? 0xffffff : 0xb9d8c8) : i % 3 ? 0xd2f2e2 : 0xa6e0c6 }));
       m.position.set((a - .5) * wid * .55 + spineX(.1 + b * .14, wid) * .35, len * (.5 - .05 - b * .14), (c - .5) * wid * .6);
       m.rotation.set((c - .5) * 1.4, (a - .5) * 1.8, d * 6.28); m.scale.setScalar(wid * (.36 + d * .42));
       m.userData = { z: m.rotation.z, k: d * 6.28 }; add(m, 2.1);
@@ -97,8 +107,9 @@ export function fluffy(len, wid, small = false) {
   }
   g.userData.u = u;
   /** 時計・そよぎの強さ・濃さ */
-  g.userData.set = (time, flow, alpha) => {
+  g.userData.set = (time, flow, alpha, turning = 0) => {
     u.time.value = time; u.flow.value = flow; u.alpha.value = alpha;
+    if (cross) { crossU.alpha.value = alpha * turning; cross.visible = alpha * turning > .01; }
     for (const m of g.children) if (m.userData.k !== undefined) { m.material.opacity = alpha * .85; m.rotation.z = m.userData.z + Math.sin(time * 3.4 + m.userData.k) * flow * .35; }
   };
   return g;

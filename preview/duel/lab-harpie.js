@@ -3,7 +3,7 @@
 // 6素材：メイン背景＝渦／背景エフェクト＝光の粒／メインオブジェクト＝大きな羽／その横＝一筋の光と風の帯／サブ＝小さな羽／メインエフェクト＝波紋と割れる破壊
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
-import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261205135447';
+import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261205140154';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, table, at3d, rectIn, FEATHER, V } from './lab-momo.js?v=20261204204445';
 
 const FALL0 = 300, FALL1 = 3000, SPIN = 3150, CARD0 = 3900, RIP = 5500, RIP_V = 3.1, LEAVE = 7300, OFF = 7700, END = 8500;
@@ -42,7 +42,7 @@ function bigFeather(soft) {
   const geo = plumeGeo(len, wid, LIGHT ? 130 : 210), mat = plumeMat();
   const quillMat = new THREE.MeshStandardMaterial({ color: 0xfffbe8, emissive: 0x58684c, roughness: .35, metalness: .3, transparent: true });
   const gold = new THREE.MeshStandardMaterial({ color: 0xffc64a, metalness: 1, roughness: .22, emissive: 0x4a2c00, transparent: true });
-  const down = soft ? fluffy(len, wid * 1.06) : null;
+  const down = soft ? fluffy(len, wid * 1.06, false, true) : null;
   g.add(down || new THREE.Mesh(geo, mat), new THREE.Mesh(new THREE.TubeGeometry(geo.userData.spine, 60, soft ? .022 : .038, 9), quillMat));
   const top = geo.userData.spine.getPoint(0);
   const add = (geometry, y, x = 0) => { const m = new THREE.Mesh(geometry, gold); m.position.set(top.x + x, top.y + y, 0); g.add(m); return m; };
@@ -251,7 +251,7 @@ export function build(ctx) {
   const ghostGeo = big.geo;
   const ghosts = [1, 2, 3].map(i => { const m = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x63d8a8, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); holder.add(m); return { m, i }; });
   const smallGeo = plumeGeo(.62, .15, LIGHT ? 40 : 60);
-  const smalls = targets.flatMap((tg, i) => [0, 1, 2].map(k => { const m = stand ? fluffy(1.3, .38) : new THREE.Mesh(smallGeo, plumeMat()); scene.add(m); return { m, tg, k, s: SEEDS[(250 + i * 7 + k) % 400] }; }));
+  const smalls = targets.flatMap((tg, i) => [0, 1, 2].map(k => { const n = i * 3 + k; const m = stand ? fluffy(.78, .23) : new THREE.Mesh(smallGeo, plumeMat()); scene.add(m); return { m, tg, k, n, s: SEEDS[(250 + i * 7 + k) % 400] }; }));
   const motes = st.particles(stand ? (LIGHT ? 900 : 1300) : LIGHT ? 220 : 420), air = st.particles(LIGHT ? 90 : 170);
   const windRoot = new THREE.Group(); scene.add(windRoot); if (stand) windRoot.rotation.x = Math.PI / 2;
   const winds = ribbons(windRoot);
@@ -304,7 +304,7 @@ export function build(ctx) {
     if (stand && t > LAND && t < LAND + 900) { const e = (t - LAND) / 900; for (let n = 0; n < 24; n++) { const [p, q] = SEEDS[60 + n], ang = p * 6.283, d = .25 + out(e) * (.4 + q * .8); motes.put(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, WATER + Math.sin(e * Math.PI) * q * .45, .035 + q * .04, [1.3, 2, 1.9], (1 - e) * .8); } }
     const shown = io(seg(t, Math.max(0, F0), Math.max(0, F0) + FADE)) * (1 - seg(t, offAt, endAt - 200));
     big.g.opacity(shown);
-    if (big.down) big.down.userData.set(clock, .22 + .55 * soft + .8 * storm * (1 - ramp) + .35 * ramp, shown);
+    if (big.down) big.down.userData.set(clock, .22 + .55 * soft + .8 * storm * (1 - ramp) + .35 * ramp, shown, ramp);
     for (const g of ghosts) {
       g.m.position.copy(big.g.position); g.m.rotation.set(0, angle - g.i * .42, 0); g.m.scale.copy(big.g.scale);
       g.m.material.opacity = .2 * ramp * shown * (1 - g.i * .25); g.m.visible = !stand && g.m.material.opacity > .002;
@@ -367,18 +367,21 @@ export function build(ctx) {
     }
     // 小さな羽：札1枚につき3枚。割れた所から舞い上がって、ひらひら落ちる
     for (const f of smalls) {
-      const { s } = f.tg, [a, b, c] = f.s, age = (t - f.tg.hit - f.k * (stand ? 60 : 90)) / (stand ? 2150 : 2100);
+      const { s } = f.tg, [a, b, c, d] = f.s, [e1, e2, e3, e4] = SEEDS[(f.n * 29 + 11) % 400];
+      const age = stand ? (t - f.tg.hit - e1 * 260) / (1500 + e2 * 800) : (t - f.tg.hit - f.k * 90) / 2100;
       f.m.visible = age > 0 && age < 1;
       if (!f.m.visible) continue;
       const dir = (f.k - 1) + (a - .5) * .8, swing = Math.sin(age * 10 + f.k * 2.1);
       f.m.position.set(s.x + dir * out(Math.min(1, age * 2)) * .65 + swing * .22 * age, s.y + out(Math.min(1, age * 3)) * (.5 + b * .6) - age * age * 1.5, .9 + out(Math.min(1, age * 2)) * (.5 + c));
       if (stand) { // 割れた所から舞い上がって、高さを落ちる
         // ガラス片といっしょに弾け出て、そのあと面を見せたままふわふわゆっくり落ちる
-        const burst = out(Math.min(1, age * 3.2)), sway = Math.sin(age * 7.5 + f.k * 2.4);
-        f.m.position.set(s.x + (f.k - 1) * burst * 1.05 + (a - .5) * .5 * burst + sway * .28 * age, s.y + (b - .5) * burst * .9, Math.max(.35, .9 + burst * (1.1 + c * .8 + (f.k === 1 ? .55 : 0)) - age * age * 1.5));
-        f.m.rotation.set(Math.PI / 2 - .35 + sway * .25, (f.k - 1) * .7 + sway * .75, Math.sin(age * 5 + f.k) * .5);
+        // 四方八方へ弾け、高さも奥行きもちがう所を、それぞれの速さで揺れて落ちる
+        const ang = (f.n * 2.4 + a * 1.8), burst = out(Math.min(1, age * (1.8 + e3 * 2.4))), reach = .45 + b * 1.35;
+        const sway = Math.sin(age * (4 + e4 * 8) + d * 6.28), sway2 = Math.cos(age * (3 + c * 7) + e1 * 6.28);
+        f.m.position.set(s.x + Math.cos(ang) * reach * burst + sway * (.12 + e2 * .3) * age, s.y + Math.sin(ang) * reach * .85 * burst + sway2 * .25 * age, Math.max(.3, .8 + burst * (.25 + e3 * 2.5) + (e4 - .3) * age - age * age * (.5 + c * 1.3)));
+        f.m.rotation.set(Math.PI / 2 - .7 + d * 1.4 + sway2 * .5 + age * (e1 - .5) * 3, (a - .5) * 2 + sway * .7 + age * (e2 - .5) * 6, (c - .5) * 3 + age * (e4 - .5) * 7);
       } else f.m.rotation.set(swing * .5, age * (4 + c * 5), 2.2 + dir * .6 + swing * .8);
-      f.m.scale.setScalar(Math.min(1, age * 7) * (stand ? 1.05 : 1));
+      f.m.scale.setScalar(Math.min(1, age * 7) * (stand ? .8 + SEEDS[(f.n * 13 + 3) % 400][1] * .45 : 1));
       if (stand) f.m.userData.set(clock + f.k, .9, 1 - seg(age, .78, 1)); else f.m.material.opacity = 1 - seg(age, .72, 1);
     }
     motes.end();
