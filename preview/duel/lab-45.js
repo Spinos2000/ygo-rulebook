@@ -1,7 +1,7 @@
 // 卓ごと45度に傾けた実際のプレイ画面で、羽根帚を通しで見るデモ（試作版だけ）。今の卓（demo3d.html）を開き、この画面の中だけで重ね方を変える。
 // 低い順：レイヤー1（渦）→ 配置の枠 → レイヤー2（光の粒）＝下の描画面 → カード（本物の卓の札）→ レイヤー3・4＝上の描画面。名前・LP・手札・ボタンは傾けず一番手前
 // 傾き（真上からの角度）：演出中は45度の見下ろし。普段は 60度（30傾ける）／平ら／45度 を切り替えて比べる
-const PLAY = 45, TILT = 1100, HOLD = 1300, BASE = { sixty: 30, flat: 0, keep: 45 };
+const PLAY = 45, TILT = 550, HOLD = 1300, BASE = { sixty: 30, flat: 0, keep: 45 };
 const $ = id => document.getElementById(id);
 main().catch(e => { $('wait').hidden = false; $('wait').textContent = '表示できませんでした：' + e.message; console.error(e); });
 
