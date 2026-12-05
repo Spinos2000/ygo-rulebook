@@ -1,146 +1,166 @@
-// 札の絵の見本（試作版だけ）。土台は demo3d の「演出の札」（fx.js の cardImg）の配色と配置。そこに星を常に出し、字を太く大きくした描き直し。
-// 絵はすべてこのファイルで描く抽象の色面。公式の画像は取得も参照もしない（色の印象は一般に知られるもの）
-const FRAME = { normal: ['#e3be72', '#c99d4c', '#f3e6c4'], effect: ['#d98a4e', '#b4652e', '#f1dfc8'], spell: ['#2fae93', '#127a64', '#e2f0ea'], trap: ['#c46594', '#963f6c', '#f3e2ea'] };
-const ATTR = { 闇: '#534ab7', 光: '#a87f16' };
-const FONT = "'Zen Kaku Gothic New','Hiragino Sans','Yu Gothic',sans-serif", NUM = `Oswald,${FONT}`, TAU = Math.PI * 2;
-
-// 色の組と割合（％）。palette の順に [色の名前, 色, 割合]
+// 札の絵の見本（試作版だけ）。札は本番の演出の札（fx.js の cardImg）をそのまま細かい画素で描き、絵の欄だけを差し替える。
+// 絵はこのファイルのシェーダーで端末の画素そのままに描く抽象画。公式の画像は取得も参照もしない（色の印象は一般に知られるもの）
+const FX = new URL('./fx.js', import.meta.url).href;
 const ARTS = {
-  'ハーピィの羽根帚': { pal: [['薄緑', '#a8dcb4', 52], ['深い赤紫', '#6e1f55', 30], ['金', '#d8ad48', 18]], kind: 'drift' },
-  '聖なるバリア －ミラーフォース－': { pal: [['青', '#2c62c8', 40], ['水色', '#74cfe8', 30], ['白', '#eefaff', 18], ['桃', '#e58bc8', 12]], kind: 'facet' },
-  '死者蘇生': { pal: [['濃紺', '#18244f', 36], ['金', '#e0b445', 34], ['朱', '#b8442e', 18], ['白', '#fff3cf', 12]], kind: 'rise' },
-  'ブラック・ホール': { pal: [['黒', '#07060f', 46], ['濃い紫', '#37206a', 28], ['藍', '#23478f', 18], ['淡い紫', '#b89be8', 8]], kind: 'sink' },
-  'ブラック・マジシャン': { pal: [['紫', '#4c2f8e', 46], ['黒紫', '#1b1236', 28], ['赤紫', '#a83f9c', 16], ['青緑', '#59c9b5', 10]], kind: 'slant' },
+  'ハーピィの羽根帚': [0, [['薄緑', '#a8dcb4'], ['深い赤紫', '#6e1f55'], ['金', '#d8ad48']]],
+  '聖なるバリア －ミラーフォース－': [1, [['青', '#2c62c8'], ['水色', '#74cfe8'], ['白', '#eefaff'], ['桃', '#e58bc8']]],
+  '死者蘇生': [2, [['濃紺', '#18244f'], ['金', '#e0b445'], ['朱', '#b8442e'], ['白', '#fff3cf']]],
+  'ブラック・ホール': [3, [['黒', '#05040c'], ['濃い紫', '#37206a'], ['藍', '#23478f'], ['淡い紫', '#c4a8f4']]],
+  'ブラック・マジシャン': [4, [['紫', '#4c2f8e'], ['黒紫', '#1b1236'], ['赤紫', '#b53fa8'], ['青緑', '#59d9c0']]],
 };
-const rnd = seed => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-const rgba = (h, a) => `rgba(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',')},${a})`;
 
-/** 絵（正方形 512）。小さな色面を、置き場所ごとの値の順に並べて割合どおりに色を配る → その上に光 */
-function paint({ pal, kind }, seed) {
-  const S = 512, N = 20, c = document.createElement('canvas'); c.width = c.height = S;
-  const x = c.getContext('2d'), r = rnd(seed), cell = S / N, tiles = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const u = (i + .5) / N, v = (j + .5) / N, n = r() * .22;
-    const k = kind === 'drift' ? Math.sin(u * 5 + v * 3) * .25 + v * .7 - u * .35 + n
-      : kind === 'facet' ? Math.abs(u - .32) + Math.abs(v - .62) + n
-        : kind === 'rise' ? Math.abs(u - .6 + Math.sin(v * 4) * .08) * 1.3 + v * .25 + n
-          : kind === 'sink' ? Math.hypot((u - .38) * 1.2, v - .58) + n * .7
-            : (u + v) * .5 + Math.sin((u - v) * 7) * .18 + n;
-    tiles.push({ i, j, k });
+const FS = `precision highp float;
+uniform vec2 res; uniform int kind; uniform vec3 a,b,c,d;
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,w=.5;for(int i=0;i<6;i++){s+=w*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p;w*=.5;}return s;}
+/* 細かい光の粒：升目ごとに1つ、ぼんやりした丸 */
+float dust(vec2 p,float n,float keep){vec2 g=p*n,i=floor(g),f=fract(g)-.5;vec2 o=vec2(hash(i),hash(i+7.3))-.5;float h=hash(i+3.1);
+  return h>keep?smoothstep(.22,0.,length(f-o*.6))*(h-keep)/(1.-keep):0.;}
+mat2 rot(float t){return mat2(cos(t),-sin(t),sin(t),cos(t));}
+void main(){
+  vec2 uv=gl_FragCoord.xy/res; vec2 p=uv-.5; vec3 col=vec3(0);
+  if(kind==0){ /* 風に流れる細い毛の束：大きくしなる帯と、その上の細かい筋 */
+    vec2 q=rot(-.7)*p; q.y+=.22*sin(q.x*3.6+.6)+.10*fbm(q*3.);
+    float n=fbm(vec2(q.x*1.6,q.y*5.));
+    col=mix(b*.55,b,smoothstep(.2,.7,fbm(p*3.+4.)));
+    float band=exp(-pow((q.y-.02)*4.2,2.))+.8*exp(-pow((q.y+.34)*6.,2.))+.5*exp(-pow((q.y-.36)*8.,2.));
+    col=mix(col,a,clamp(band*(.55+n),0.,1.));
+    float hair=pow(noise(vec2(q.x*5.+n*3.,q.y*85.+q.x*38.*sign(q.y-.02))),4.);
+    col+=mix(a,vec3(1),.6)*hair*band*1.25;
+    float line=pow(max(0.,1.-abs(fbm(vec2(q.x*2.,q.y*9.))-.5)*7.),3.);
+    col=mix(col,c*1.25,line*(.25+.75*smoothstep(.1,.5,abs(q.y))));
+    col+=vec3(1.,.97,.85)*exp(-pow((q.y-.02)*34.,2.))*smoothstep(.55,-.25,q.x)*.9;
+    col+=c*dust(uv,26.,.72)*1.6+vec3(1)*dust(uv+.37,60.,.86)*.9;
+  } else if(kind==1){ /* 光を返す水面のような幕：重なる波紋と放射の光 */
+    vec2 o=p-vec2(-.12,-.08); float r=length(o),t=atan(o.y,o.x); vec2 w=vec2(fbm(p*3.),fbm(p*3.+5.2));
+    col=mix(c*.9,mix(b,a,smoothstep(.12,.42,r)),smoothstep(0.,.2,r));
+    col=mix(col,a*.35,smoothstep(.4,.85,r));
+    col=mix(col,d,smoothstep(.45,.75,fbm(p*2.2+w*2.))*smoothstep(.08,.4,r)*.85);
+    float ray=pow(noise(vec2(t*14.,1.3))*noise(vec2(t*37.,7.)),1.5)*2.4;
+    col+=mix(b,c,.5)*ray*smoothstep(.05,.2,r)*exp(-r*1.6);
+    float rip=pow(.5+.5*sin((r+.07*w.x)*52.),14.)+.6*pow(.5+.5*sin((length(p-vec2(.34,.28))+.07*w.y)*44.),14.);
+    col+=c*rip*.34;
+    float caust=pow(max(0.,1.-abs(fbm(p*5.+w*3.)-.5)*9.),4.); col+=b*caust*.55;
+    col+=c*exp(-r*r*70.)*1.2+c*dust(uv,34.,.82)*1.3;
+  } else if(kind==2){ /* 下から立ちのぼる光の流れ */
+    vec2 q=p; q.x+=.09*sin(q.y*7.+1.)+.12*(fbm(vec2(p.x*3.,p.y*2.))-.5)-.06;
+    col=mix(a*.4,a,smoothstep(-.5,.5,p.y+fbm(p*4.)*.4));
+    float core=exp(-q.x*q.x*46.),wide=exp(-q.x*q.x*9.);
+    float st=fbm(vec2(q.x*26.,q.y*3.-q.x*q.x*20.));
+    col=mix(col,c,clamp(wide*smoothstep(.35,.75,st)*(1.2-uv.y*.7),0.,1.));
+    col=mix(col,b,clamp(core*(.5+st)+wide*pow(noise(vec2(q.x*60.,q.y*5.)),5.)*1.8,0.,1.));
+    col+=d*exp(-q.x*q.x*420.)*(.5+.6*fbm(vec2(q.y*8.,2.)));
+    vec2 h=p-vec2(.04,.13); float hr=length(h);
+    col+=d*exp(-hr*hr*55.)*.85+b*exp(-pow((hr-.23-.03*fbm(h*9.))*38.,2.))*.5;
+    col+=b*dust(vec2(uv.x,uv.y*.45),30.,.74)*1.7+d*dust(uv+.21,64.,.88);
+  } else if(kind==3){ /* 渦を巻いて吸い込まれる光 */
+    vec2 o=rot(.35)*(p-vec2(.02,.01)); o.y*=1.28; float r=length(o),t=atan(o.y,o.x);
+    float s=t+log(r+.02)*3.4; vec2 k=vec2(cos(s),sin(s));
+    float arm=fbm(k*2.2+vec2(r*5.,0.)),fine=pow(noise(k*13.+vec2(r*22.,3.)),3.);
+    col=mix(a,b,smoothstep(.35,.7,arm)*smoothstep(.1,.3,r));
+    col=mix(col,c,smoothstep(.5,.8,fbm(k*3.5+7.+r*3.))*smoothstep(.14,.4,r)*.9);
+    col+=d*fine*exp(-pow((r-.25)*4.5,2.))*1.35;
+    col+=mix(d,vec3(1),.5)*exp(-pow((r-.145)*30.,2.))*(.55+.7*noise(k*5.));
+    col*=smoothstep(.085,.15,r);
+    col+=d*dust(uv,40.,.84)*smoothstep(.2,.42,r)+vec3(1)*dust(uv+.5,75.,.92)*smoothstep(.16,.3,r);
+  } else { /* 斜めに巻き上がる魔力の帯と稲光の筋 */
+    vec2 w=vec2(fbm(p*2.4+1.7),fbm(p*2.4+8.9))-.5; vec2 q=rot(.85)*(p+w*.55);
+    col=mix(b*.5,a,smoothstep(.3,.75,fbm(p*2.+w*3.)));
+    float rib=exp(-pow((q.y-.12*sin(q.x*6.))*7.,2.));
+    col=mix(col,c,clamp(rib*(.4+fbm(vec2(q.x*3.,q.y*16.))),0.,1.));
+    col+=c*pow(noise(vec2(q.x*4.,q.y*70.)),5.)*rib*1.8;
+    float bolt=abs(q.y-.12*sin(q.x*6.)-.2*(fbm(vec2(q.x*9.,3.))-.5));
+    col+=d*(.0042/(bolt+.004))*smoothstep(.55,.1,abs(q.x))*.8;
+    vec2 m=p-vec2(.18,.2); float mr=length(m),mt=atan(m.y,m.x);
+    col+=d*exp(-pow((mr-.16)*80.,2.))*(.35+.5*noise(vec2(mt*6.,1.)))+d*exp(-pow((mr-.125)*120.,2.))*step(.4,fract(mt*5.1))*.55;
+    col+=mix(d,vec3(1),.6)*exp(-mr*mr*260.)+d*dust(uv,32.,.8)*1.4+vec3(1)*dust(uv+.13,70.,.9)*.8;
   }
-  tiles.sort((a, b) => a.k - b.k);
-  // facet（鏡）は中心ほど明るく：白→水色→青→桃の順に外へ。rise は中心の筋が金
-  const order = kind === 'facet' ? [2, 1, 0, 3] : kind === 'rise' ? [3, 1, 2, 0] : pal.map((_, i) => i);
-  let at = 0;
-  order.forEach((p, o) => {
-    const end = o === order.length - 1 ? tiles.length : at + Math.round(pal[p][2] / 100 * tiles.length);
-    for (; at < end; at++) {
-      const t = tiles[at], X = t.i * cell, Y = t.j * cell, flip = r() < .5, q = order[Math.min(order.length - 1, o + 1)];
-      x.fillStyle = pal[p][1]; x.fillRect(X - .5, Y - .5, cell + 1, cell + 1);
-      // 三角に半分だけ濃淡をつけて、立体の切り子に見せる
-      x.fillStyle = r() < .5 ? `rgba(255,255,255,${r() * .22})` : `rgba(0,0,0,${r() * .24})`;
-      x.beginPath(); x.moveTo(X, flip ? Y : Y + cell); x.lineTo(X + cell, flip ? Y + cell : Y); x.lineTo(X, flip ? Y + cell : Y); x.fill();
-      if (r() < .07) { x.fillStyle = rgba(pal[q][1], .8); x.fillRect(X, Y, cell, cell); }
+  col*=1.-.55*smoothstep(.28,.74,length(p));
+  col=col/(1.+max(col-.85,0.)*.7);
+  col+=(hash(gl_FragCoord.xy)-.5)*.018;
+  gl_FragColor=vec4(col,1.);
+}`;
+
+let gl, loc;
+const glc = document.createElement('canvas');
+function paint(kind, pal, size) {
+  if (!gl) {
+    gl = glc.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }); if (!gl) throw new Error('この端末では絵を描けません');
+    const pr = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'], [gl.FRAGMENT_SHADER, FS]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(pr, s);
     }
-  });
-  // 色面をなじませる
-  const soft = document.createElement('canvas'); soft.width = soft.height = 40; soft.getContext('2d').drawImage(c, 0, 0, 40, 40);
-  x.globalAlpha = .42; x.imageSmoothingEnabled = true; x.drawImage(soft, 0, 0, S, S); x.globalAlpha = 1;
-  const glow = (cx, cy, rad, col, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.fillRect(0, 0, S, S); };
-  const hi = pal.reduce((a, b) => (lum(b[1]) > lum(a[1]) ? b : a))[1];
-  if (kind === 'sink') { glow(S * .38, S * .58, S * .36, '#000000', 1); glow(S * .38, S * .58, S * .2, '#000000', 1); glow(S * .72, S * .24, S * .22, hi, .55); }
-  else if (kind === 'facet') glow(S * .32, S * .62, S * .45, '#ffffff', .75);
-  else if (kind === 'rise') { glow(S * .6, S * .38, S * .4, hi, .8); glow(S * .55, S * .82, S * .3, '#e0b445', .5); }
-  else if (kind === 'drift') { glow(S * .28, S * .25, S * .4, '#eafff0', .55); glow(S * .72, S * .68, S * .32, '#f4d27a', .4); }
-  else { glow(S * .66, S * .3, S * .38, '#d77ad0', .65); glow(S * .3, S * .76, S * .26, '#59c9b5', .45); }
-  x.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 70; i++) { const px = r() * S, py = r() * S, s = 2 + r() * r() * 16; glow(px, py, s, hi, .25 + r() * .55); }
-  x.globalCompositeOperation = 'source-over';
-  const edge = x.createRadialGradient(S / 2, S / 2, S * .35, S / 2, S / 2, S * .75); edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, 'rgba(0,0,0,.4)'); x.fillStyle = edge; x.fillRect(0, 0, S, S);
-  return c;
-}
-function lum(h) { return [1, 3, 5].reduce((s, i, k) => s + parseInt(h.slice(i, i + 2), 16) * [.3, .6, .1][k], 0); }
-
-/** 名前を2行まで。入らない時は字を少しずつ小さくして、省かず出す */
-function nameLines(x, name, width, size) {
-  for (;; size -= .4) {
-    x.font = `900 ${size}px ${FONT}`;
-    if (x.measureText(name).width <= width) return [[name], size];
-    const sp = name.indexOf(' ');
-    const dot = name.indexOf('・');
-    const cuts = sp > 0 ? [sp + 1] : dot > 0 ? [dot + 1] : [...name].map((_, i) => i).slice(1).sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2));
-    for (const k of cuts) { const l = [name.slice(0, k).trim(), name.slice(k)]; if (l.every(s => x.measureText(s).width <= width)) return [l, size]; }
-    if (size < 5) return [[name], size];
+    gl.linkProgram(pr); gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    loc = n => gl.getUniformLocation(pr, n);
   }
-}
-/** 札。w＝画面での幅、full＝大きい表示（種族の行・効果文の頭まで） */
-function card(d, art, w, full) {
-  const CW = 78, CH = 114, dpr = Math.min(3, devicePixelRatio || 1), o = document.createElement('canvas');
-  o.width = Math.round(w * dpr); o.height = Math.round(w * CH / CW * dpr); o.style.width = w + 'px';
-  const x = o.getContext('2d'); x.scale(o.width / CW, o.height / CH); x.imageSmoothingQuality = 'high';
-  const mon = d.kind === 'monster', frame = mon ? d.frame || 'effect' : d.kind, [c0, c1, boxCol] = FRAME[frame] || FRAME.effect;
-  const box = (X, Y, W, H, fill) => { x.fillStyle = fill; x.fillRect(X, Y, W, H); x.lineWidth = .8; x.strokeStyle = 'rgba(0,0,0,.4)'; x.strokeRect(X, Y, W, H); };
-  x.beginPath(); x.roundRect(.75, .75, CW - 1.5, CH - 1.5, 5);
-  const g = x.createLinearGradient(0, 0, CW * .4, CH); g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fill();
-  x.lineWidth = 1; x.strokeStyle = 'rgba(0,0,0,.55)'; x.stroke();
-  const L = 3.5, W = CW - L * 2;
-  // 上：名前（2行まで）と属性の丸
-  box(L, 3.5, W, 21, 'rgba(255,248,230,.82)');
-  x.textBaseline = 'middle'; x.textAlign = 'left';
-  const atR = 5.6, [lines, size] = nameLines(x, d.name, W - atR * 2 - 5, 9.4);
-  x.fillStyle = '#111'; x.font = `900 ${size}px ${FONT}`;
-  lines.forEach((l, i) => x.fillText(l, L + 2, lines.length > 1 ? 9.3 + i * 9.6 : 14.3));
-  x.fillStyle = mon ? ATTR[d.attribute] || '#6a6e7e' : d.kind === 'spell' ? '#0f6e56' : '#993556';
-  x.beginPath(); x.arc(L + W - atR - 1.2, 14, atR, 0, TAU); x.fill();
-  x.fillStyle = '#fff'; x.font = `900 7px ${FONT}`; x.textAlign = 'center'; x.fillText(mon ? d.attribute : d.kind === 'spell' ? '魔' : '罠', L + W - atR - 1.2, 14.3);
-  // 星（魔法・罠は種類の行）
-  if (mon) {
-    const n = Math.min(12, d.level || 0), step = Math.min(7.4, (W - 1) / n);
-    x.font = `900 ${step * 1.18}px ${FONT}`; x.lineWidth = 1.3; x.strokeStyle = '#4a1c05'; x.lineJoin = 'round';
-    for (let i = 0; i < n; i++) { const cx = L + W - step / 2 - i * step; x.strokeText('★', cx, 29.2); x.fillStyle = '#ffd23c'; x.fillText('★', cx, 29.2); }
-  } else { x.textAlign = 'right'; x.fillStyle = '#fff'; x.font = `900 6.6px ${FONT}`; x.fillText(`【${d.kind === 'spell' ? '魔法' : '罠'}カード】`, L + W, 29.2); }
-  // 絵
-  const aW = full ? 53 : 58, aX = (CW - aW) / 2, aY = 33.5;
-  x.drawImage(art, aX, aY, aW, aW);
-  x.lineWidth = 1.3; x.strokeStyle = 'rgba(0,0,0,.6)'; x.strokeRect(aX, aY, aW, aW); x.lineWidth = .7; x.strokeStyle = 'rgba(255,255,255,.45)'; x.strokeRect(aX + 1.2, aY + 1.2, aW - 2.4, aW - 2.4);
-  // 下：攻撃力・守備力／種類。大きい表示は種族の行・効果文の頭も
-  const bY = aY + aW + 2, bH = CH - 3.5 - bY;
-  box(L, bY, W, bH, boxCol);
-  x.textAlign = 'center'; x.fillStyle = '#161616';
-  const kindName = mon ? '' : `${d.subtype}${d.kind === 'spell' ? '魔法' : '罠'}`;
-  if (!full) { x.font = mon ? `700 13.6px ${NUM}` : `900 10.4px ${FONT}`; x.fillText(mon ? `${d.atk} / ${d.def}` : kindName, CW / 2, bY + bH / 2 + .6); return o; }
-  if (mon) {
-    x.font = `900 5.8px ${FONT}`; x.fillText(`【${d.race}／通常】`, CW / 2, bY + 5.4);
-    x.font = `700 11.5px ${NUM}`; x.fillText(`${d.atk} / ${d.def}`, CW / 2, bY + bH - 7.2);
-  } else {
-    x.font = `700 4.7px ${FONT}`;
-    const t = String(d.text || '').replace(/^[①-⑳]：/, '').replace(/\s+/g, '').slice(0, 42);
-    let line = '', n = 0;
-    for (const ch of t) { if (x.measureText(line + ch).width > W - 4) { x.fillText(line, CW / 2, bY + 4 + n++ * 5.2); line = ''; if (n === 3) break; } line += ch; }
-    if (n < 3 && line) x.fillText(line, CW / 2, bY + 4 + n * 5.2);
-    x.font = `900 6.4px ${FONT}`; x.fillText(kindName, CW / 2, bY + bH - 4.2);
-  }
-  return o;
+  // 大きめに描いてから縮める（細い線がちらつかない）
+  const n = Math.min(2048, size * 2); glc.width = glc.height = n; gl.viewport(0, 0, n, n);
+  gl.uniform2f(loc('res'), n, n); gl.uniform1i(loc('kind'), kind);
+  ['a', 'b', 'c', 'd'].forEach((u, i) => { const h = (pal[i] || pal[0])[1]; gl.uniform3f(loc(u), ...[1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255)); });
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  return glc;
 }
 
+/** 本番の cardImg を、そのまま k 倍の画素で描かせる（呼んでいる間だけ、作るキャンバスを大きくする） */
+function cardAt(cardImg, d, k) {
+  const make = document.createElement;
+  document.createElement = function (tag, o) {
+    const el = make.call(document, tag, o);
+    if (tag !== 'canvas') return el;
+    const W = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width'), H = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'height'), get = el.getContext.bind(el);
+    Object.defineProperty(el, 'width', { configurable: true, get: () => W.get.call(el), set: v => W.set.call(el, Math.round(v * k)) });
+    Object.defineProperty(el, 'height', { configurable: true, get: () => H.get.call(el), set: v => H.set.call(el, Math.round(v * k)) });
+    el.getContext = (...a) => { const x = get(...a); x.scale(k, k); el.getContext = get; return x; };
+    return el;
+  };
+  try { return cardImg(d); } finally { document.createElement = make; }
+}
+
+let withStars = false;
 (async () => {
-  const main = document.getElementById('main');
+  const main = document.getElementById('main'), btn = document.getElementById('stars');
   try {
-    const { CARD_POOL } = await import('./data/cardpool.js');
-    await Promise.all([`900 10px 'Zen Kaku Gothic New'`, `700 10px 'Zen Kaku Gothic New'`, '700 10px Oswald'].map(f => document.fonts.load(f, Object.keys(ARTS).join('通常魔法罠カード0123456789★')).catch(() => {})));
-    const list = Object.keys(ARTS).map((name, i) => {
-      const d = Object.values(CARD_POOL).find(c => c.name === name); if (!d) throw new Error('カードがありません：' + name);
-      return { d, art: paint(ARTS[name], 1201 + i * 977), pal: ARTS[name].pal };
-    });
+    const [{ CARD_POOL }, { cardImg }] = await Promise.all([import('./data/cardpool.js'), import(FX)]);
+    await Promise.all(["700 20px 'M PLUS Rounded 1c'", "700 20px 'Zen Maru Gothic'", '600 20px Fredoka'].map(f => document.fonts.load(f, Object.keys(ARTS).join('通常魔法罠闇0123456789/')).catch(() => {})));
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const list = Object.entries(ARTS).map(([name, [kind, pal]]) => { const d = Object.values(CARD_POOL).find(c => c.name === name); if (!d) throw new Error('カードがありません：' + name); return { d, kind, pal }; });
+    /** w＝画面での幅 */
+    const card = ({ d, kind, pal }, w) => {
+      const k = w * dpr / 234, o = cardAt(cardImg, d, k), x = o.getContext('2d');
+      x.setTransform(o.width / 78, 0, 0, o.height / 114, 0, 0); x.imageSmoothingQuality = 'high';
+      // 絵の欄（fx.js と同じ位置と大きさ）。枠線とつやも同じに引き直す
+      const aW = 78 * .76, aX = (78 - aW) / 2, aY = 114 * .2;
+      x.drawImage(paint(kind, pal, Math.round(aW * o.width / 78)), aX, aY, aW, aW);
+      const g = x.createLinearGradient(aX, aY, aX + aW, aY + aW * .7); g.addColorStop(.35, 'rgba(255,255,255,0)'); g.addColorStop(.47, 'rgba(255,255,255,.14)'); g.addColorStop(.58, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(aX, aY, aW, aW);
+      x.lineWidth = 1.2; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeRect(aX, aY, aW, aW); x.lineWidth = .7; x.strokeStyle = 'rgba(255,255,255,.35)'; x.strokeRect(aX + 1.2, aY + 1.2, aW - 2.4, aW - 2.4);
+      if (withStars && d.kind === 'monster') {
+        // 案：Bには星の段がないので、絵の上端に重ねる
+        const n = Math.min(12, d.level || 0), step = Math.min(6.6, (aW - 4) / n);
+        x.font = `700 ${step * 1.15}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 1.4; x.strokeStyle = '#3a1503'; x.fillStyle = '#ffcc3a';
+        for (let i = 0; i < n; i++) { const cx = aX + aW - 2 - step / 2 - i * step; x.strokeText('★', cx, aY + 5.2); x.fillText('★', cx, aY + 5.2); }
+      }
+      o.style.width = w + 'px'; o.style.height = w * 114 / 78 + 'px';
+      return o;
+    };
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-    main.textContent = '';
-    const mat = el('div', 'mat'), row = el('div'); for (const c of list) row.appendChild(card(c.d, c.art, 54)); mat.appendChild(row);
-    const hand = el('div', 'hand'); list.forEach((c, i) => { const k = card(c.d, c.art, 96); k.style.transform = `rotate(${(i - 2) * 6}deg) translateY(${Math.abs(i - 2) * 7}px)`; hand.appendChild(k); });
-    main.append(el('h2', '', '盤の大きさ'), mat, el('h2', '', '手札の大きさ'), hand, el('h2', '', '大きい表示と、使った色'));
-    for (const c of list) {
-      const b = el('div', 'big'), chips = el('div', 'chips');
-      for (const [name, col, pct] of c.pal) { const s = el('span'), i = el('i'); i.style.background = col; s.append(i, `${name} ${pct}％`); chips.appendChild(s); }
-      b.append(card(c.d, c.art, 260, true), chips); main.appendChild(b);
-    }
+    const draw = () => {
+      main.textContent = '';
+      const mat = el('div', 'mat'), row = el('div'); for (const c of list) row.appendChild(card(c, 54)); mat.appendChild(row);
+      const hand = el('div', 'hand'); list.forEach((c, i) => { const k = card(c, 96); k.style.transform = `rotate(${(i - 2) * 6}deg) translateY(${Math.abs(i - 2) * 7}px)`; hand.appendChild(k); });
+      main.append(el('h2', '', '大きい表示と、使った色'));
+      for (const c of list) {
+        const b = el('div', 'big'), chips = el('div', 'chips');
+        for (const [name, col] of c.pal) { const s = el('span'), i = el('i'); i.style.background = col; s.append(i, name); chips.appendChild(s); }
+        b.append(card(c, 300), chips); main.appendChild(b);
+      }
+      main.append(el('h2', '', '手札の大きさ'), hand, el('h2', '', '盤の大きさ'), mat);
+    };
+    btn.onclick = () => { withStars = !withStars; btn.textContent = '星を足す案：' + (withStars ? '入' : '切'); btn.classList.toggle('on', withStars); draw(); };
+    draw();
   } catch (e) { main.textContent = '表示できませんでした：' + e.message; console.error(e); }
 })();
