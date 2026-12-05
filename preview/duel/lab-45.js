@@ -6,7 +6,8 @@ const PLAY = 45, TILT = 350, HOLD = 1300, BASE = { sixty: 30, flat: 0, keep: 45 
 // 左右のデッキ・墓地などの列は切れないように、盤の上下の横並びへなめらかに移る
 const $ = id => document.getElementById(id);
 // 卓の大きさ（下のボタン）：0＝今のまま／8・9＝左右の列を画面の外へはみ出させて中央を大きくする見切れ版（lab-size の案8・9と同じ置き方）。out は列の札の隠れる割合
-const PLAN = Number(new URLSearchParams(location.search).get('v')) || 0, OUT = { 8: .24, 9: .5 }[PLAN] || 0;
+const PLAN = Number(new URLSearchParams(location.search).get('v')) || 0, OUT = { 8: .24, 9: .5, 10: .62 }[PLAN] || 0;
+// 10＝案9の置き方のまま遠近は元の強さ。手前の左右の列は多く隠れてよいが、中央の5列は切らない
 main().catch(e => { $('wait').hidden = false; $('wait').textContent = '表示できませんでした：' + e.message; console.error(e); });
 
 async function main() {
@@ -81,7 +82,7 @@ async function main() {
   // 卓側の指定が強いので、枠の中の塗りは要素に直接はずす（背景が枠の中にも敷かれるように）
   for (const e of root.querySelectorAll('#board [data-zone], #board [data-pile]')) for (const [k, v] of [['background', 'transparent'], ['border-color', 'transparent'], ['box-shadow', 'none']]) e.style.setProperty(k, v, 'important');
 
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(OUT ? 9 : 35, 1, .1, 400); // 見切れ版は遠近を弱める
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(OUT && PLAN !== 10 ? 9 : 35, 1, .1, 400); // 見切れ版は遠近を弱める
   const env = environment(high.r);
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
@@ -164,7 +165,8 @@ async function main() {
     tilt(deg);
     if (OUT) {
       const far = Math.max(...[...board.querySelectorAll('[data-pile], [data-zone*=":fz:"]')].map(e => { const q = e.getBoundingClientRect(); return Math.abs(q.left + q.width / 2 - innerWidth / 2) + q.width * (.5 - OUT); }));
-      return Math.min(1.35, innerWidth / 2 / far);
+      const main = Math.max(...[...board.querySelectorAll('[data-zone]:not([data-zone*=":fz:"])')].map(e => { const q = e.getBoundingClientRect(); return Math.max(innerWidth / 2 - q.left, q.right - innerWidth / 2); }));
+      return Math.min(1.35, innerWidth / 2 / far, (innerWidth / 2 - 1) / main);
     }
     const ext = Math.max(...[...board.querySelectorAll('[data-pile], [data-pile] *, [data-zone*=":fz:"]')].map(e => { const r = e.getBoundingClientRect(); return r.width ? Math.max(innerWidth / 2 - r.left, r.right - innerWidth / 2) : 0; }));
     return Math.min(1, (innerWidth / 2 - 2) / ext);

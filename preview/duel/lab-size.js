@@ -14,6 +14,7 @@ const PLANS = [
   // 見切れ版：案6のまま、左右の列を画面の外へはみ出させて中央を大きくする。out は列の札の隠れる割合
   { name: '案8 見切れ少し（列の7〜8割が見える）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, fov: 9, out: .24 },
   { name: '案9 見切れ大きめ（列の約半分が見える）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, fov: 9, out: .5 },
+  { name: '案9（遠近あり）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, out: .62 },
 ];
 const PLAY = 45, STILL = 7700;
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
@@ -94,7 +95,9 @@ async function main() {
     let ext = 0;
     if (p.out) {
       for (const c of cells) if (c.side) { const r = c.e.getBoundingClientRect(); ext = Math.max(ext, Math.abs(r.left + r.width / 2 - W / 2) + r.width * (.5 - p.out)); }
-      return Math.min(1.35, W / 2 / ext);
+      let main = 0;
+      for (const c of cells) if (!c.side) { const r = c.e.getBoundingClientRect(); main = Math.max(main, W / 2 - r.left, r.right - W / 2); }
+      return Math.min(1.35, W / 2 / ext, (W / 2 - 1) / main);
     }
     for (const c of cells) if (c.side) {
       const r = c.e.getBoundingClientRect(), mid = r.left + r.width / 2, half = r.width / 2 * Math.min(1, p.half * 2 / c.w);
@@ -160,7 +163,9 @@ async function main() {
     const mine = [...root.querySelectorAll('#board [data-zone^="0:mz"] [data-uid]')].map(e => e.getBoundingClientRect()).sort((a, b) => Math.abs(a.left + a.width / 2 - W / 2) - Math.abs(b.left + b.width / 2 - W / 2))[0];
     $('px').textContent = mine ? `札の幅 ${Math.round(mine.width)}px` : '';
     const seen = [...board.querySelectorAll('[data-pile]')].map(e => { const q = e.getBoundingClientRect(); return (Math.min(W, q.right) - Math.max(0, q.left)); });
-    window.__size = { seen: Math.round(Math.min(...seen)), top: Math.round(Math.min(...cells.map(c => c.e.getBoundingClientRect().top))), bottom: Math.round(Math.max(...cells.map(c => c.e.getBoundingClientRect().bottom))), plan: plan.name, mode, card: mine ? Math.round(mine.width * 10) / 10 : 0, k: Math.round(k * 1000) / 1000 };
+    const far = [...root.querySelectorAll('#board [data-zone^="1:mz"] [data-uid]')].map(e => e.getBoundingClientRect().width)[0];
+    if (mine && far) $('px').textContent = `札 手前${Math.round(mine.width)}／奥${Math.round(far)}px`;
+    window.__size = { far: Math.round((far || 0) * 10) / 10, seen: Math.round(Math.min(...seen)), top: Math.round(Math.min(...cells.map(c => c.e.getBoundingClientRect().top))), bottom: Math.round(Math.max(...cells.map(c => c.e.getBoundingClientRect().bottom))), plan: plan.name, mode, card: mine ? Math.round(mine.width * 10) / 10 : 0, k: Math.round(k * 1000) / 1000 };
     for (const b of document.querySelectorAll('[data-v]')) b.classList.toggle('on', PLANS[Number(b.dataset.v)] === plan);
     for (const b of document.querySelectorAll('[data-m]')) b.classList.toggle('on', b.dataset.m === mode);
   };
