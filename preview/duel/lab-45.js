@@ -29,7 +29,7 @@ async function main() {
 
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261204204445');
-  const part = await import('./lab-harpie.js?v=20261205111852');
+  const part = await import('./lab-harpie.js?v=20261205112050');
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
   const cards = { ...S.cards }, theirs = [...root.querySelectorAll('#board [data-zone^="1:st"] [data-uid]')];
@@ -50,13 +50,15 @@ async function main() {
   if (painted[0]) mat.style.backgroundImage = win.getComputedStyle(painted[0]).backgroundImage;
   board.parentNode.insertBefore(mat, board.parentNode.querySelector('canvas'));
   for (const e of painted) e.style.backgroundImage = 'none';
-  for (const e of [board, ...root.querySelectorAll('header, #side0, #side1, #hand1, #tray, #handHold')]) {
+  for (const e of [board, ...root.querySelectorAll('header, #side0, #side1, #hand1, #tray, #hand0, #handHold')]) {
     if (win.getComputedStyle(e).position === 'static') e.style.position = 'relative';
-    e.style.zIndex = e === board ? 1 : 5;
+    e.style.zIndex = e === board ? 1 : /^(tray|hand0|handHold)$/.test(e.id) ? 30 : 5; // 自分の手札はいつも一番手前
   }
   const flat = doc.createElement('style');
   flat.textContent = '#board [data-zone],#board [data-pile]{background:transparent!important;border-color:transparent!important;box-shadow:none!important}';
   root.appendChild(flat);
+  // 卓側の指定が強いので、枠の中の塗りは要素に直接はずす（背景が枠の中にも敷かれるように）
+  for (const e of root.querySelectorAll('#board [data-zone], #board [data-pile]')) for (const [k, v] of [['background', 'transparent'], ['border-color', 'transparent'], ['box-shadow', 'none']]) e.style.setProperty(k, v, 'important');
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
   const env = environment(high.r);

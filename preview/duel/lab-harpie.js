@@ -57,7 +57,7 @@ function bigFeather() {
 /** 怪しい背景：赤紫と黒がうねる渦。中心ほど奥へ沈み、うねりの山と谷に陰が付く */
 function vortex(scene, floor) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, open: { value: 0 }, center: { value: new THREE.Vector2() } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18, LIGHT ? 70 : 110, LIGHT ? 90 : 140), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(floor ? floor.w : 14, floor ? floor.h : 18, LIGHT ? 70 : 110, LIGHT ? 90 : 140), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
     vertexShader: `varying vec2 p; varying vec3 col; varying float far; uniform float time; uniform vec2 center;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
@@ -72,7 +72,7 @@ function vortex(scene, floor) {
         col *= lit * mix(.35, 1., smoothstep(.2, 2.2, r));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, ${floor ? '(h - .55) * .32' : '-(1. - h) * 2.4 - 2.2 * exp(-r * r * .35)'}, 1.); }`,
     fragmentShader: `varying vec2 p; varying vec3 col; varying float far; uniform float alpha, open;
-      void main(){ ${FEATHER} float rim = exp(-pow((far - open) * 3., 2.)) * step(open, 8.8); gl_FragColor = vec4(col + vec3(.9, .15, .4) * rim, alpha * feather * (1. - smoothstep(open - .6, open + .1, far))); }` }));
+      void main(){ ${floor ? 'float feather = 1.;' : FEATHER} float rim = exp(-pow((far - open) * 3., 2.)) * step(open, 8.8); gl_FragColor = vec4(col + vec3(.9, .15, .4) * rim, alpha * feather * (1. - smoothstep(open - .6, open + .1, far))); }` }));
   m.position.z = .02; m.renderOrder = -3; scene.add(m);
   const set = (alpha, time, x, y, open) => { m.visible = alpha > 0; u.open.value = open; u.alpha.value = alpha; u.time.value = time; u.center.value.set(x, y); };
   set.mesh = m;
@@ -187,7 +187,9 @@ export function build(ctx) {
   const stand = !!ctx.stand, HOVER = 2.35;
   begin(ctx);
   const st = stage(ctx), { scene, camera } = st;
-  const bg = vortex(scene, stand), light = beam(scene), waves = [ripple(scene), ripple(scene), ripple(scene)];
+  // 傾けて見る時の背景は、プレイマット（盤）の端までちょうど敷く
+  const floor = stand && ctx.host?.fx3dBoard ? at3d(ctx.host.fx3dBoard().board) : null;
+  const bg = vortex(scene, floor), light = beam(scene), waves = [ripple(scene), ripple(scene), ripple(scene)];
   const back = tex(cardBack());
 
   // 壊す札：卓で使った時は、画面にまだ残っている相手の魔法・罠のうち、状態では墓地へ行った物（本物の場所・枚数・表裏）。見本では伏せ3枚
@@ -232,7 +234,8 @@ export function build(ctx) {
     motes.begin(); air.begin();
     for (let i = 0; i < (LIGHT ? 90 : 170); i++) {
       const [a, b, c, d] = SEEDS[i], ang = a * 6.283 + clock * (.15 + c * .35), r = .3 + b * 3.6;
-      air.put(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r * 1.35, stand ? .05 + d * d * 1.5 : -.6 + d * 2.4, .025 + c * c * .07, i % 3 ? [1.8, .75, 1.1] : [2, 1.8, 1.5], dim * (.35 + .65 * Math.abs(Math.sin(clock * (1 + d * 2) + i))));
+      const px = cx + Math.cos(ang) * r, py = cy + Math.sin(ang) * r * 1.35;
+      air.put(floor ? Math.max(-floor.w / 2, Math.min(floor.w / 2, px)) : px, floor ? Math.max(-floor.h / 2, Math.min(floor.h / 2, py)) : py, stand ? .05 + d * d * 1.5 : -.6 + d * 2.4, .025 + c * c * .07, i % 3 ? [1.8, .75, 1.1] : [2, 1.8, 1.5], dim * (.35 + .65 * Math.abs(Math.sin(clock * (1 + d * 2) + i))));
     }
     air.end();
 
