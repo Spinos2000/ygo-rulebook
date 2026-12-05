@@ -11,6 +11,9 @@ const PLANS = [
   { name: '案6 案5を横いっぱい（遠近を弱く）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, fov: 9 },
   // 案7：遠近はそのままで、奥の段ほど横に広げて大きくし、画面でほぼ長方形にする
   { name: '案7 案5を横いっぱい（奥を広げる）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, flatten: true },
+  // 見切れ版：案6のまま、左右の列を画面の外へはみ出させて中央を大きくする。out は列の札の隠れる割合
+  { name: '案8 見切れ少し（列の7〜8割が見える）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, fov: 9, out: .24 },
+  { name: '案9 見切れ大きめ（列の約半分が見える）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, fov: 9, out: .5 },
 ];
 const PLAY = 45, STILL = 7700;
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
@@ -89,6 +92,10 @@ async function main() {
   const fitK = (p, deg) => {
     board.style.transform = mat.style.transform = tiltCss(deg);
     let ext = 0;
+    if (p.out) {
+      for (const c of cells) if (c.side) { const r = c.e.getBoundingClientRect(); ext = Math.max(ext, Math.abs(r.left + r.width / 2 - W / 2) + r.width * (.5 - p.out)); }
+      return Math.min(1.35, W / 2 / ext);
+    }
     for (const c of cells) if (c.side) {
       const r = c.e.getBoundingClientRect(), mid = r.left + r.width / 2, half = r.width / 2 * Math.min(1, p.half * 2 / c.w);
       ext = Math.max(ext, Math.abs(mid - W / 2) + half);
@@ -141,10 +148,19 @@ async function main() {
     scene.environment = null; camera.layers.set(1); low.post.render(scene, camera);
     scene.environment = env; camera.layers.set(0); high.post.render(scene, camera);
     world.children.forEach((o, i) => { o.visible = was[i]; });
+    // 見切れる列の枚数の数字と名前は、画面の内側へ置き直す
+    for (const n of board.querySelectorAll('[data-pile] .cnt, [data-pile] .pl, [data-pile] .zl, [data-zone*=":fz:"] .cnt, [data-zone*=":fz:"] .zl')) {
+      n.style.translate = '';
+      if (!plan.out) continue;
+      if (win.getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
+      const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > W - 2 ? W - 2 - q.right : 0;
+      if (move) n.style.translate = `${move / k}px 0`;
+    }
     // 中央の札の横幅（自分のモンスターのうち中央に近い1枚の、画面での幅）
     const mine = [...root.querySelectorAll('#board [data-zone^="0:mz"] [data-uid]')].map(e => e.getBoundingClientRect()).sort((a, b) => Math.abs(a.left + a.width / 2 - W / 2) - Math.abs(b.left + b.width / 2 - W / 2))[0];
     $('px').textContent = mine ? `札の幅 ${Math.round(mine.width)}px` : '';
-    window.__size = { plan: plan.name, mode, card: mine ? Math.round(mine.width * 10) / 10 : 0, k: Math.round(k * 1000) / 1000 };
+    const seen = [...board.querySelectorAll('[data-pile]')].map(e => { const q = e.getBoundingClientRect(); return (Math.min(W, q.right) - Math.max(0, q.left)); });
+    window.__size = { seen: Math.round(Math.min(...seen)), top: Math.round(Math.min(...cells.map(c => c.e.getBoundingClientRect().top))), bottom: Math.round(Math.max(...cells.map(c => c.e.getBoundingClientRect().bottom))), plan: plan.name, mode, card: mine ? Math.round(mine.width * 10) / 10 : 0, k: Math.round(k * 1000) / 1000 };
     for (const b of document.querySelectorAll('[data-v]')) b.classList.toggle('on', PLANS[Number(b.dataset.v)] === plan);
     for (const b of document.querySelectorAll('[data-m]')) b.classList.toggle('on', b.dataset.m === mode);
   };
