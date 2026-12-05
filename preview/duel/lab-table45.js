@@ -1,7 +1,8 @@
 // 傾く卓の土台（COLOだけが書く）：普段60度／演出45度（約0.35秒）・卓の大きさ「9遠近」。見本は lab-45。
 // この土台に乗る札は lab-table45-list.js に書いた札だけ（ほかの札は今までどおり）。
 // 演出の部品の約束（lab-stage.js の約束に足す分）：
-//   build({ renderer, scene, camera, host, tex, table }) → { layout(w,h,buf), draw(t), end, lead?, low?, breaks?, dispose?, start?(clock), stop?() }
+//   build({ renderer, scene, camera, host, tex, table }) → { layout(w,h,buf), draw(t), end, lead?, core?, low?, breaks?, dispose?, start?(clock), stop?() }
+//     core:true の時はレイヤー2の物を最後に重ねて描く。table.mat＝プレイマットの板（盤と一緒に暗くする時に使う。stop() で戻す）
 //     table.leadOK：傾きを part.lead ミリ秒あとから始められる（end は lead 込み）
 //     build は傾きを外した状態で呼ぶ（画面の四角がそのまま測れる。後で測る時は table.flat(() => …)）
 //     low：カードより下の層に出す物の配列。start(clock)：出た時に1回（clock() は今の時刻ミリ秒。効果音用）。stop()：飛ばした時・片付けの時
@@ -111,7 +112,7 @@ export async function setupTable(root) {
 
   function build(mod, host) {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, .1, 400);
-    const part = flat(() => mod.build({ renderer: high.r, scene, camera, host, tex, table: { flat, root, board, low: low.r, leadOK: true } }));
+    const part = flat(() => mod.build({ renderer: high.r, scene, camera, host, tex, table: { flat, root, board, low: low.r, mat, leadOK: true } }));
     for (const o of part.low || []) o.traverse(c => c.layers.set(1));
     const world = new THREE.Group();
     for (const o of [...scene.children]) if (!o.isLight) world.add(o);
@@ -140,6 +141,8 @@ export async function setupTable(root) {
     low.r.shadowMap.enabled = false;
     scene.environment = null; camera.layers.set(1); low.post.render(scene, camera);
     scene.environment = env; camera.layers.set(0); high.post.render(scene, camera);
+    // part.core：レイヤー2（黒い球の芯など）は、光のにじみを足した後に描く（灰色にならない）
+    if (p.part.core) { const R = high.r, keep = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); camera.layers.set(2); R.render(scene, camera); camera.layers.set(0); R.autoClear = keep; }
   };
   const show = on => { for (const s of [low, high]) s.r.domElement.style.visibility = on ? 'visible' : 'hidden'; bare.disabled = !on; };
   const drop = () => { cancelAnimationFrame(raf); if (!live) return; const p = live; live = null; p.part.stop?.(); release(p); show(false); pose(0, camera0); };
