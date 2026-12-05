@@ -7,6 +7,10 @@ const PLANS = [
   { name: '案3 傾きを軽く（70度）', s: .9, pitch: 53, side: 152.5, half: 20, mid: 43, gap: 12, rest: 20 },
   { name: '案4 案1＋案2', s: 1.1, pitch: 60.5, side: 162.5, half: 10, mid: 43, gap: 6, rest: 30 },
   { name: '案5 前の大きさ＋間だけ離す', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30 },
+  // 案6：遠近を弱める（同じ角度のままカメラを遠くして画角を狭める）
+  { name: '案6 案5を横いっぱい（遠近を弱く）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, fov: 9 },
+  // 案7：遠近はそのままで、奥の段ほど横に広げて大きくし、画面でほぼ長方形にする
+  { name: '案7 案5を横いっぱい（奥を広げる）', s: 1, pitch: 57, side: 164.5, half: 20, mid: 43, gap: 3, rest: 30, flatten: true },
 ];
 const PLAY = 45, STILL = 7700;
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
@@ -56,22 +60,29 @@ async function main() {
   board.style.transformOrigin = mat.style.transformOrigin = `${cx - br.left}px ${cy - br.top}px`;
   const env = environment(high.r);
 
-  const camera = new THREE.PerspectiveCamera(35, W / H, .1, 100), P = H / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const camera = new THREE.PerspectiveCamera(35, W / H, .1, 400);
+  let P = 0;
+  const lens = fov => { camera.fov = fov || 35; camera.updateProjectionMatrix(); P = H / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); };
+  lens();
   const tiltCss = deg => `translate(${W / 2 - cx}px,${H / 2 - cy}px) perspective(${P}px) translate(${cx - W / 2}px,${cy - H / 2}px) rotateX(${deg}deg)`;
 
   // 案どおりに置き場を並べる
-  const arrange = p => {
+  const arrange = (p, deg = p.rest) => {
+    // 傾けた時の遠近の分を打ち消す倍率（盤の中心から下へ y の段。いちばん手前の段を1にする）
+    const w = y => (p.flatten ? (P - y * Math.sin(deg * Math.PI / 180)) / (P - 230 * Math.sin(deg * Math.PI / 180)) : 1);
     for (const c of cells) {
       const e = c.e;
       if (c.side) {
-        e.style.scale = ''; e.style.translate = `${Math.sign(c.x) * p.side - c.x}px 0`;
+        const f = w(c.y);
+        e.style.scale = p.flatten ? String(f) : ''; e.style.translate = `${Math.sign(c.x) * p.side * f - c.x}px 0`;
         const cut = p.half < c.w / 2 ? `inset(0 ${(1 - p.half * 2 / c.w) * 50}% 0 ${(1 - p.half * 2 / c.w) * 50}%)` : '';
         for (const k of e.children) if (!k.classList.contains('cnt')) k.style.clipPath = cut;
         continue;
       }
       const who = e.dataset.zone.split(':')[0] === '1' ? -1 : 1, col = Math.round(c.x / 57), outer = Math.abs(c.y) > 90;
       const y = who * (p.mid / 2 + c.h * p.s / 2 + (outer ? c.h * p.s + p.gap : 0));
-      e.style.scale = String(p.s); e.style.translate = `${col * p.pitch - c.x}px ${y - c.y}px`;
+      const f = w(y);
+      e.style.scale = String(p.s * f); e.style.translate = `${col * p.pitch * f - c.x}px ${y - c.y}px`;
     }
   };
   // 傾けた時に左右の端（枚数の丸も）が画面に収まる倍率
@@ -83,12 +94,12 @@ async function main() {
       ext = Math.max(ext, Math.abs(mid - W / 2) + half);
       for (const n of c.e.querySelectorAll('.cnt')) { const q = n.getBoundingClientRect(); ext = Math.max(ext, W / 2 - q.left, q.right - W / 2); }
     }
-    return Math.min(1.2, (W / 2 - 2) / ext);
+    return Math.min(1.3, (W / 2 - 2) / ext);
   };
 
   let scene, fx, world, frames, weather, K = { rest: 1, play: 1 }, plan = PLANS[0];
   const build = async () => {
-    board.style.transform = mat.style.transform = 'none'; arrange(plan);
+    board.style.transform = mat.style.transform = 'none'; lens(plan.fov); arrange(plan, mode === 'play' ? PLAY : plan.rest);
     scene = new THREE.Scene();
     for (const e of theirs) e.style.visibility = '';
     fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true });
@@ -100,13 +111,13 @@ async function main() {
     const frameMat = new THREE.MeshBasicMaterial({ color: 0x5c8c78, transparent: true, opacity: .9, depthWrite: false, depthTest: false });
     for (const c of cells) {
       let r = c.e.getBoundingClientRect();
-      if (c.side && p_half(c) < r.width / 2) r = { left: r.left + r.width / 2 - p_half(c), top: r.top, width: p_half(c) * 2, height: r.height };
+      if (c.side && plan.half < c.w / 2) r = { left: r.left + r.width / 2 - p_half(c), top: r.top, width: p_half(c) * 2, height: r.height };
       const a = momo.at3d(r); if (!a) continue;
       for (const [w, h, x, y] of [[a.w, .03, 0, a.h / 2], [a.w, .03, 0, -a.h / 2], [.03, a.h, a.w / 2, 0], [.03, a.h, -a.w / 2, 0]]) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .05), frameMat); m.position.set(a.x + x, a.y + y, .03); m.renderOrder = -2; m.layers.set(1); frames.add(m);
       }
     }
-    K = { rest: Math.min(fitK(plan, plan.rest), 1.2), play: fitK(plan, PLAY) };
+    K = { rest: fitK(plan, plan.rest), play: fitK(plan, PLAY) };
   };
   const p_half = c => Math.min(plan.half, c.w / 2);
 
@@ -114,12 +125,13 @@ async function main() {
   const q1 = s => root.querySelector(s);
   const show = () => {
     const play = mode === 'play', deg = play ? PLAY : plan.rest, k = K[mode], dy = play ? 392 - cy : 0, p = play ? 1 : 0;
+    const wide = plan.flatten ? br.width * .13 : 0; mat.style.left = `${br.left - wide}px`; mat.style.width = `${br.width + wide * 2}px`; mat.style.transformOrigin = `${cx - br.left + wide}px ${cy - br.top}px`;
     board.style.transform = mat.style.transform = `translate(0px,${dy}px) scale(${k}) ` + tiltCss(deg);
     q1('header').style.opacity = 1 - p;
     for (const [id, ox] of [['#side1', 'left'], ['#side0', 'right']]) { const e = q1(id); e.style.transformOrigin = ox + ' top'; e.style.transform = play ? 'translateY(-58px) scale(1,.55)' : ''; }
     const opp = q1('#hand1'); opp.style.transformOrigin = '50% 0'; opp.style.transform = play ? 'translateY(-92px) scale(.6)' : ''; opp.style.opacity = 1 - .5 * p;
     for (const e of root.querySelectorAll('#handHold, #tray')) e.style.translate = play ? '0 60px' : '';
-    for (const e of [board, ...painted]) { e.style.borderColor = play ? 'transparent' : ''; e.style.boxShadow = play ? 'none' : ''; }
+    for (const e of [board, ...painted]) { e.style.borderColor = play || plan.flatten ? 'transparent' : ''; e.style.boxShadow = play || plan.flatten ? 'none' : ''; }
     for (const e of theirs) e.style.visibility = play ? 'hidden' : '';
     camera.zoom = k; camera.setViewOffset(W, H, -(cx - W / 2) * (1 - k), -((cy - H / 2) * (1 - k) + dy), W, H);
     world.rotation.x = -THREE.MathUtils.degToRad(deg);
@@ -138,9 +150,9 @@ async function main() {
   };
   const choose = async i => { plan = PLANS[i] || PLANS[0]; await build(); show(); };
   for (const b of document.querySelectorAll('[data-v]')) b.onclick = () => choose(Number(b.dataset.v));
-  for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => { mode = b.dataset.m; show(); };
+  for (const b of document.querySelectorAll('[data-m]')) b.onclick = async () => { mode = b.dataset.m; if (plan.flatten) await build(); show(); };
   addEventListener('resize', () => show());
-  window.__choose = async (i, m) => { mode = m; await choose(i); return window.__size; };
+  window.__choose = async (i, m) => { mode = m; await choose(i); const side = [...board.querySelectorAll('[data-pile]')].map(e => e.getBoundingClientRect()); return { ...window.__size, left: Math.round(Math.min(...side.map(r => r.left))), right: Math.round(Math.max(...side.map(r => r.right))) }; };
   await choose(Number(Q.get('v')) || 0);
   $('wait').hidden = true;
 }
