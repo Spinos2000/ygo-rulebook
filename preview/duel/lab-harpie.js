@@ -1,5 +1,6 @@
 // ハーピィの羽根帚（3D・手作り）。怪しい渦の中、一筋の光と薄緑の大きな羽がひらひら降り、金具を上に高速で回る。
 // 相手の魔法・罠も回り出し、広がる波紋に触れた札からガラスのように割れて、破片が墓地へ。札1枚につき小さな羽が3枚舞う。
+// 6素材：メイン背景＝渦／背景エフェクト＝光の粒／メインオブジェクト＝大きな羽／その横＝一筋の光と風の帯／サブ＝小さな羽／メインエフェクト＝波紋と割れる破壊
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, table, at3d, rectIn, FEATHER, V } from './lab-momo.js?v=20261204204445';
@@ -25,12 +26,14 @@ function plumeGeo(len, wid, n) {
     }
   }
   const g = new THREE.BufferGeometry();
+  // 厚み：少し奥に、ひと回り小さく濃い層をもう1枚重ねる
+  for (let i = 0, N = pos.length; i < N; i += 3) { pos.push(pos[i] * .9, pos[i + 1] - len * .012, pos[i + 2] - len * .028); col.push(col[i] * .42, col[i + 1] * .55, col[i + 2] * .52); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
   g.userData.spine = new THREE.CatmullRomCurve3(Array.from({ length: 20 }, (_, i) => spine(i / 19 * .96)));
   return g;
 }
-const plumeMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .55, metalness: .1, emissive: 0x2f7a5c, emissiveIntensity: .55, transparent: true });
+const plumeMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .55, metalness: .1, emissive: 0x2f7a5c, emissiveIntensity: .32, transparent: true });
 
 /** 大きな羽：羽枝と軸、先に金の金具（輪・口金・飾り玉） */
 function bigFeather() {
@@ -38,7 +41,7 @@ function bigFeather() {
   const geo = plumeGeo(len, wid, LIGHT ? 130 : 210), mat = plumeMat();
   const quillMat = new THREE.MeshStandardMaterial({ color: 0xfffbe8, emissive: 0x58684c, roughness: .35, metalness: .3, transparent: true });
   const gold = new THREE.MeshStandardMaterial({ color: 0xffc64a, metalness: 1, roughness: .22, emissive: 0x4a2c00, transparent: true });
-  g.add(new THREE.Mesh(geo, mat), new THREE.Mesh(new THREE.TubeGeometry(geo.userData.spine, 60, .026, 7), quillMat));
+  g.add(new THREE.Mesh(geo, mat), new THREE.Mesh(new THREE.TubeGeometry(geo.userData.spine, 60, .038, 9), quillMat));
   const top = geo.userData.spine.getPoint(0);
   const add = (geometry, y, x = 0) => { const m = new THREE.Mesh(geometry, gold); m.position.set(top.x + x, top.y + y, 0); g.add(m); return m; };
   add(new THREE.CylinderGeometry(.062, .1, .26, 20), .08);
@@ -53,25 +56,25 @@ function bigFeather() {
 
 /** 怪しい背景：赤紫と黒がうねる渦。中心ほど奥へ沈み、うねりの山と谷に陰が付く */
 function vortex(scene) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, center: { value: new THREE.Vector2() } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18, LIGHT ? 70 : 110, LIGHT ? 90 : 140), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: `varying vec2 p; varying vec3 col; uniform float time; uniform vec2 center;
+  const u = { time: { value: 0 }, alpha: { value: 0 }, open: { value: 0 }, center: { value: new THREE.Vector2() } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 18, LIGHT ? 70 : 110, LIGHT ? 90 : 140), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
+    vertexShader: `varying vec2 p; varying vec3 col; varying float far; uniform float time; uniform vec2 center;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
       float wave(vec2 q){ float r = length(q), a = r * .75 - time * .35, c = cos(a), s = sin(a); vec2 w = mat2(c, s, -s, c) * q;
         w += vec2(noise(w * .9 + time * .12), noise(w * .9 - time * .1)) * 1.5;
         return noise(w * .8) * .65 + noise(w * 1.9 + time * .15) * .35; }
       void main(){ p = position.xy; vec2 q = p - center; float h = wave(q), r = length(q);
-        float lit = clamp(1. + (wave(q + vec2(.18, 0.)) - wave(q + vec2(0., .18))) * 3.2, .45, 1.7);
+        far = r; float lit = clamp(1. + (wave(q + vec2(.18, 0.)) - wave(q + vec2(0., .18))) * 5., .25, 2.);
         col = mix(vec3(.012, .0, .014), vec3(.11, .002, .055), smoothstep(.3, .56, h));
         col = mix(col, vec3(.36, .006, .055), smoothstep(.56, .74, h));
         col = mix(col, vec3(.55, .035, .2), smoothstep(.73, .86, h));
         col *= lit * mix(.35, 1., smoothstep(.2, 2.2, r));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, -(1. - h) * 1.2 - 1.4 * exp(-r * r * .35), 1.); }`,
-    fragmentShader: `varying vec2 p; varying vec3 col; uniform float alpha;
-      void main(){ ${FEATHER} gl_FragColor = vec4(col, alpha * feather); }` }));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, -(1. - h) * 2.4 - 2.2 * exp(-r * r * .35), 1.); }`,
+    fragmentShader: `varying vec2 p; varying vec3 col; varying float far; uniform float alpha, open;
+      void main(){ ${FEATHER} float rim = exp(-pow((far - open) * 3., 2.)) * step(open, 8.8); gl_FragColor = vec4(col + vec3(.9, .15, .4) * rim, alpha * feather * (1. - smoothstep(open - .6, open + .1, far))); }` }));
   m.position.z = .02; m.renderOrder = -3; scene.add(m);
-  return (alpha, time, x, y) => { m.visible = alpha > 0; u.alpha.value = alpha; u.time.value = time; u.center.value.set(x, y); };
+  return (alpha, time, x, y, open) => { m.visible = alpha > 0; u.open.value = open; u.alpha.value = alpha; u.time.value = time; u.center.value.set(x, y); };
 }
 
 /** 上から差す一筋の光（ふちが薄れる光の筒を二重に） */
@@ -84,6 +87,19 @@ function beam(scene) {
   for (const [top, bottom, k] of [[.22, .95, 1], [.07, .34, 1]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(top * k, bottom * k, 11, 40, 1, true), mat); m.renderOrder = 2; g.add(m); }
   scene.add(g);
   return (alpha, time, x, y, z) => { g.visible = alpha > 0; u.alpha.value = alpha * .19; u.time.value = time; g.position.set(x, y + 2.4, z - .5); g.rotation.x = .1; };
+}
+
+/** 回る羽の横を巻く風の帯：太さのあるらせんの管を3本 */
+function ribbons(scene) {
+  const mat = new THREE.MeshBasicMaterial({ color: 0x8affd0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true });
+  const list = [0, 1, 2].map(i => {
+    const pts = Array.from({ length: 70 }, (_, k) => { const v = k / 69, a = v * Math.PI * 3.2 + i * 2.1, rad = .55 + Math.sin(v * Math.PI) * .5 + i * .08; return V(Math.cos(a) * rad, -1.9 + v * 3.6, Math.sin(a) * rad); });
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 140, .028, 6), uv = geo.attributes.uv, col = new Float32Array(uv.count * 3);
+    for (let k = 0; k < uv.count; k++) col.fill(Math.sin(uv.getX(k) * Math.PI) ** 3, k * 3, k * 3 + 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; scene.add(m); return m;
+  });
+  return (alpha, clock, x, y, z) => { mat.opacity = alpha * .6; list.forEach((m, i) => { m.visible = alpha > 0; m.position.set(x, y, z); m.rotation.y = -clock * (7 + i * 1.3); }); };
 }
 
 /** 波紋：太さのある輪が広がる（半径だけ大きくなって、太さは保つ） */
@@ -103,20 +119,27 @@ function shatterMesh(scene, map, w, h, seed) {
     const [a, b] = SEEDS[(seed + j * (NX + 1) + i) % 400];
     pts.push([(i + (i && i < NX ? (a - .5) * .8 : 0)) / NX, (j + (j && j < NY ? (b - .5) * .8 : 0)) / NY]);
   }
-  const pos = [], uv = [], mid = [], rnd = [], bary = [];
+  const pos = [], uv = [], mid = [], rnd = [], bary = [], nor = [], TH = .035;
   let n = 0;
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
     const at = (x, y) => pts[y * (NX + 1) + x], q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
     for (const tri of (i + j) % 2 ? [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] : [[q[0], q[1], q[3]], [q[1], q[2], q[3]]]) {
       const m = [0, 1].map(k => (tri[0][k] + tri[1][k] + tri[2][k]) / 3), r = SEEDS[(seed + n++ * 3 + 17) % 400];
-      tri.forEach((p, k) => { pos.push((p[0] - m[0]) * w, (p[1] - m[1]) * h, 0); uv.push(p[0], p[1]); mid.push((m[0] - .5) * w, (m[1] - .5) * h, 0); rnd.push(...r); bary.push(k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0); });
+      const put = (p, z, nx, ny, nz, bc) => { pos.push((p[0] - m[0]) * w, (p[1] - m[1]) * h, z); uv.push(p[0], p[1]); mid.push((m[0] - .5) * w, (m[1] - .5) * h, 0); rnd.push(...r); nor.push(nx, ny, nz); bary.push(...bc); };
+      const BC = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+      tri.forEach((p, k) => put(p, TH, 0, 0, 1, BC[k]));
+      tri.forEach((p, k) => put(p, -TH, 0, 0, -1, BC[k]));
+      for (let k = 0; k < 3; k++) { // 割れ口の側面（ガラスの厚み）
+        const a = tri[k], b = tri[(k + 1) % 3], dx = (b[0] - a[0]) * w, dy = (b[1] - a[1]) * h, L = Math.hypot(dx, dy) || 1, side = [9, 9, 9];
+        for (const [p, z] of [[a, TH], [a, -TH], [b, TH], [b, TH], [a, -TH], [b, -TH]]) put(p, z, dy / L, -dx / L, 0, side);
+      }
     }
   }
   const g = new THREE.BufferGeometry();
-  for (const [name, data, size] of [['position', pos, 3], ['uv', uv, 2], ['mid', mid, 3], ['rnd', rnd, 4], ['bary', bary, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+  for (const [name, data, size] of [['position', pos, 3], ['uv', uv, 2], ['mid', mid, 3], ['rnd', rnd, 4], ['bary', bary, 3], ['nrm', nor, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
   const u = { map: { value: map }, p: { value: 0 }, q: { value: 0 }, gy: { value: new THREE.Vector3() } };
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 mid, bary; attribute vec4 rnd; uniform float p, q; uniform vec3 gy; varying vec2 v; varying vec3 b; varying float shine, fade;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 mid, bary, nrm; attribute vec4 rnd; uniform float p, q; uniform vec3 gy; varying vec2 v; varying vec3 b; varying float shine, fade, lit, side;
       mat3 turn(vec3 a, float t){ float s = sin(t), c = cos(t), o = 1. - c; return mat3(o*a.x*a.x+c, o*a.x*a.y+a.z*s, o*a.z*a.x-a.y*s, o*a.x*a.y-a.z*s, o*a.y*a.y+c, o*a.y*a.z+a.x*s, o*a.z*a.x+a.y*s, o*a.y*a.z-a.x*s, o*a.z*a.z+c); }
       void main(){ v = uv; b = bary;
         float e = 1. - pow(1. - clamp(p, 0., 1.), 3.);
@@ -131,15 +154,29 @@ function shatterMesh(scene, map, w, h, seed) {
         vec3 target = gy + vec3((rnd.x - .5) * .25, (rnd.y - .5) * .35, 0.);
         vec3 path = mix(center, target, k) + vec3(0., 0., sin(k * 3.14159) * (1. + rnd.z));
         world.xyz += path - center;
-        vec3 nrm = R * vec3(0., 0., 1.);
-        shine = pow(abs(dot(nrm, normalize(vec3(-.4, .5, .75)))), 14.) * step(.001, p);
+        vec3 n = R * nrm, L = normalize(vec3(-.4, .6, 1.));
+        side = step(abs(nrm.z), .5);
+        lit = .45 + .75 * abs(dot(n, L));
+        shine = pow(abs(dot(n, L)), 18.) * step(.001, p);
+        #ifdef SHADOW
+        world.xy -= max(world.z, 0.) * L.xy / L.z; world.z = .015;
+        #endif
         fade = 1. - smoothstep(.9, 1., k);
         gl_Position = projectionMatrix * viewMatrix * world; }`,
-    fragmentShader: `uniform sampler2D map; uniform float p; varying vec2 v; varying vec3 b; varying float shine, fade;
+    fragmentShader: `uniform sampler2D map; uniform float p; varying vec2 v; varying vec3 b; varying float shine, fade, lit, side;
       void main(){ vec4 c = texture2D(map, v); float edge = 1. - smoothstep(.0, .045, min(b.x, min(b.y, b.z)));
         vec3 col = mix(c.rgb * 1.15, vec3(.7, 1., .92), .08) + vec3(.55, .95, .85) * edge * step(.001, p) + vec3(1.8) * shine + vec3(.8) * max(0., 1. - p * 6.) * step(.001, p);
-        gl_FragColor = vec4(col, c.a * fade); }` }));
+        col = mix(col * lit, vec3(.25, .62, .55) * lit + vec3(1.) * shine, side);
+        #ifdef SHADOW
+        gl_FragColor = vec4(0., 0., 0., .3 * c.a * fade);
+        #else
+        gl_FragColor = vec4(col, c.a * fade);
+        #endif
+      }` }));
   m.frustumCulled = false; m.renderOrder = 2; m.visible = false; scene.add(m);
+  // 影：同じ形と動きを、光の向きに盤へ落とす（子にして一緒に出し入れする）
+  const sm = m.material.clone(); sm.uniforms = u; sm.defines = { SHADOW: '' }; sm.depthWrite = false;
+  const sh = new THREE.Mesh(g, sm); sh.frustumCulled = false; sh.renderOrder = -1; m.add(sh);
   return { m, u };
 }
 
@@ -177,14 +214,14 @@ export function build(ctx) {
   const ghosts = [1, 2, 3].map(i => { const m = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x63d8a8, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); scene.add(m); return { m, i }; });
   const smallGeo = plumeGeo(.62, .15, LIGHT ? 40 : 60);
   const smalls = targets.flatMap((tg, i) => [0, 1, 2].map(k => { const m = new THREE.Mesh(smallGeo, plumeMat()); scene.add(m); return { m, tg, k, s: SEEDS[(250 + i * 7 + k) % 400] }; }));
-  const motes = st.particles(LIGHT ? 220 : 420);
+  const motes = st.particles(LIGHT ? 220 : 420), winds = ribbons(scene);
 
   let cx = 0, cy = 0;
   const FZ = 2; // 大きな羽が舞う高さ
   const draw = t => {
     const clock = t / 1000;
     const dim = io(seg(t, 0, 700)) * (1 - io(seg(t, LEAVE - 200, OFF + 500)));
-    bg(dim * .92, clock * 1.6, cx, cy);
+    bg(dim * .92, clock * 1.6, cx, cy, out(seg(t, 0, 1100)) * 9);
     motes.begin();
     for (let i = 0; i < (LIGHT ? 90 : 170); i++) {
       const [a, b, c, d] = SEEDS[i], ang = a * 6.283 + clock * (.15 + c * .35), r = .3 + b * 3.6;
@@ -207,6 +244,7 @@ export function build(ctx) {
     }
     // 回る羽のまわりの風：らせんに上る光の筋
     const wind = ramp * (1 - seg(t, LEAVE, OFF));
+    winds(wind, clock, cx, cy, FZ);
     for (let i = 0; i < (LIGHT ? 80 : 160); i++) {
       const [a, b, c] = SEEDS[200 + i % 200], f = (a + clock * (.35 + c * .5)) % 1, ang = b * 6.283 + clock * 7 + f * 5, r = .4 + f * .35 + c * .8;
       motes.put(cx + Math.cos(ang) * r, cy - 1.8 + f * 3.7, FZ + Math.sin(ang) * r * .7, .03 + c * .05, [1, 2.2, 1.6], wind * Math.sin(f * Math.PI) * .8);
@@ -217,7 +255,7 @@ export function build(ctx) {
     const rz = .45;
     waves.forEach((w, i) => {
       const age = (t - RIP - i * 260) / 1000, R = age * RIP_V;
-      w(cx, cy, rz, Math.max(0, R), .17 - i * .045, age > 0 && R < 4.2 ? (1 - R / 4.2) * (1 - i * .22) * 1.3 : 0);
+      w(cx, cy, rz, Math.max(0, R), (.17 - i * .045) * (1 + R * .16), age > 0 && R < 6.5 ? (1 - R / 6.5) ** 1.3 * (1 - i * .22) : 0);
       if (i === 0 && age > 0 && R < 3.8) for (let n = 0; n < 70; n++) { const [a, b] = SEEDS[n + 120], ang = n / 70 * 6.283 + a * .2; motes.put(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R, rz + (b - .5) * .6, .025 + b * .045, [1.2, 2, 1.6], 1 - R / 3.8); }
     });
 
