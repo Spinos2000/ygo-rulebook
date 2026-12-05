@@ -232,9 +232,11 @@ function shatterMesh(scene, map, w, h, seed) {
   return { m, u };
 }
 
+import { motes3d, halo3d, labelled } from './lab-harpie-solid.js?v=20261205223933';
+
 // ctx.stand：卓ごと傾けて見る時。羽・光・風を盤の上に立て（高さ＝盤の法線）、背景は床にする
 export function build(ctx) {
-  const stand = !!ctx.stand, HOVER = stand ? 2.15 : 2.35;
+  const stand = !!ctx.stand, HOVER = stand ? (ctx.chain ? 3.2 : 2.15) : 2.35; // chain：中央の札が隠れないように、大きな羽を高く舞わせる
   // 傾く見せ方：ふわふわとゆっくり舞い（LAND で着水）→ ひと呼吸 → 起き上がって激しく回る。回り始めから後の長さは同じ（D だけ後ろへ）
   const D = stand ? 1100 : 0, LAND = 3100, SIZE = stand ? .65 : 1, WATER = .2;
   const spinAt = SPIN + D, cardAt = CARD0 + D, ripAt = RIP + D, leaveAt = LEAVE + D, offAt = OFF + D, endAt = END + D;
@@ -257,7 +259,7 @@ export function build(ctx) {
       const [p, kind] = e.closest('[data-zone]').dataset.zone.split(':'), card = S.cards[Number(e.dataset.uid)];
       if (p !== '1' || (kind !== 'st' && kind !== 'fz') || !card || card.zone === 'szone' || card.zone === 'fzone') continue;
       const at = at3d(e.getBoundingClientRect()); if (!at) continue;
-      const face = e.classList.contains('back') ? null : tex(table.fx3dCard(card.code));
+      const face = e.classList.contains('back') ? (ctx.chain ? tex(labelled(cardBack(), e)) : null) : tex(table.fx3dCard(card.code));
       const gy = at3d(rectIn(`[data-pile="${card.owner ?? 1}:gy"]`));
       real.push({ x: at.x, y: at.y, w: at.w, face, gy });
     }
@@ -281,8 +283,11 @@ export function build(ctx) {
   // ctx.chain：波紋に近い順に1枚ずつ割る（lab-45）。枚数が多い時は間を詰めて、全部で 0.75 秒までに収める
   const STEP = targets.length > 1 ? Math.min(150, 750 / (targets.length - 1)) : 0;
   const breaks = ctx.chain ? targets.map((_, i) => ripAt + i * STEP) : null;
-  const rays = stand ? skyRays(scene) : null, halo = stand ? haloSprite(scene) : null;
-  const motes = st.particles(stand ? (LIGHT ? 1700 : 2400) : LIGHT ? 220 : 420), air = st.particles(LIGHT ? 90 : 170);
+  const rays = stand ? skyRays(scene) : null, halo = stand ? (ctx.chain ? halo3d(scene) : haloSprite(scene)) : null;
+  const dots = n => ctx.chain ? motes3d(scene, n) : st.particles(n);
+  const motes = dots(stand ? (LIGHT ? 1700 : 2400) : LIGHT ? 220 : 420), air = dots(LIGHT ? 90 : 170);
+  // 発動した羽根帚の札（ctx.cast）：手札から出て魔法・罠の場所に置かれ、終わりに自分の墓地へ向かう
+  const cast = ctx.cast ? makeCard(tex(ctx.cast.face), back) : null; if (cast) scene.add(cast);
   const windRoot = new THREE.Group(); scene.add(windRoot); if (stand) windRoot.rotation.x = Math.PI / 2;
   const winds = ribbons(windRoot);
   // 傾ける見せ方：羽を中心に、外側にもう一段の太い風の渦
@@ -409,15 +414,15 @@ export function build(ctx) {
       card.rotation.y = Math.PI * 2 * 8 * turn * turn;
       const p = (t - tg.hit) / 900, q = seg(t, tg.hit + 800, tg.hit + 1900);
       // 傾ける見せ方では墓地へ飛ばさず、散ったその場で薄れて消える（墓地の枚数は卓側が増やす）
-      const gone = stand ? io(seg(t, tg.hit + 750, tg.hit + 1850)) : 0;
-      glass.m.visible = !whole && (stand ? gone < 1 : q < 1); glass.m.position.set(s.x, y, z);
-      glass.u.p.value = Math.max(0, p); glass.u.q.value = stand ? 0 : q; glass.u.gone.value = gone;
+      const gone = stand && !breaks ? io(seg(t, tg.hit + 750, tg.hit + 1850)) : 0;
+      glass.m.visible = !whole && (stand && !breaks ? gone < 1 : q < 1); glass.m.position.set(s.x, y, z);
+      glass.u.p.value = Math.max(0, p); glass.u.q.value = stand && !breaks ? 0 : q; glass.u.gone.value = gone;
       const since = t - tg.hit;
       if (since > 0 && since < 450) {
         shake = Math.max(shake, .07 * (1 - since / 450));
         for (let n = 0; n < 30; n++) { const [a, b, c] = SEEDS[(n * 5 + Math.round((s.x + 4) * 31)) % 400], ang = a * 6.283, d = out(since / 450) * (.3 + b * 1.3) * k; motes.put(s.x + Math.cos(ang) * d, y + Math.sin(ang) * d, z + c * 1.2, .05 + c * .1, [1.8, 2.6, 2.4], 1 - since / 450); }
       }
-      if (!stand && q > 0 && q < 1) for (let n = 0; n < 6; n++) { const [a, b] = SEEDS[300 + n], e = io(Math.max(0, q - n * .05)), gx = glass.u.gy.value; motes.put(lerp(s.x, gx.x, e) + (a - .5) * .3, lerp(y, gx.y, e) + (b - .5) * .3, Math.sin(e * Math.PI) * 1.4 + .2, .1, [1.2, 2.2, 1.7], Math.sin(q * Math.PI)); }
+      if ((!stand || breaks) && q > 0 && q < 1) for (let n = 0; n < 6; n++) { const [a, b] = SEEDS[300 + n], e = io(Math.max(0, q - n * .05)), gx = glass.u.gy.value; motes.put(lerp(s.x, gx.x, e) + (a - .5) * .3, lerp(y, gx.y, e) + (b - .5) * .3, Math.sin(e * Math.PI) * 1.4 + .2, .1, [1.2, 2.2, 1.7], Math.sin(q * Math.PI)); }
     }
     // 小さな羽：札1枚につき3枚。割れた所から舞い上がって、ひらひら落ちる
     for (const f of smalls) {
@@ -458,12 +463,19 @@ export function build(ctx) {
         motes.put(cx + (b - .5) * .8 + Math.sin(q * 5 + d * 6.28) * q * .9, cy + (c - .5) * .6 + Math.cos(q * 4 + a * 6.28) * q * .5, HOVER + (d - .5) * 1.8 + q * q * (1 + c * 3.5), .05 + c * .09, n % 3 ? [1.6, 2.4, 1.9] : [2.4, 2.3, 1.7], Math.sin(q * Math.PI));
       }
     }
+    if (cast) {
+      const { from, to, gy } = ctx.cast, inK = io(seg(t, 0, 650)), outK = io(seg(t, offAt - 300, endAt - 150));
+      const a = outK > 0 ? to : from, b = outK > 0 ? gy : to, k = outK > 0 ? outK : inK, hop = Math.sin(k * Math.PI) * (outK > 0 ? 1.4 : 1.8);
+      cast.position.set(lerp(a.x, b.x, k), lerp(a.y, b.y, k), .09 + hop); cast.scale.setScalar(lerp(a.w, b.w, k) / CW);
+      cast.rotation.set(hop * .18, 0, 0); cast.visible = t >= 0 && outK < 1;
+      if (outK > 0 && outK < 1) for (let n = 0; n < 8; n++) { const e = Math.max(0, outK - n * .045), [u, v] = SEEDS[330 + n]; motes.put(lerp(to.x, gy.x, e) + (u - .5) * .2, lerp(to.y, gy.y, e) + (v - .5) * .2, .1 + Math.sin(e * Math.PI) * 1.4, .13, [1.2, 2.2, 1.7], Math.sin(outK * Math.PI)); }
+    }
     motes.end();
     if (stand) shake = Math.max(shake, .028 * ramp * (1 - seg(t, leaveAt, offAt))); // 風の力で画面が震える
     st.render(shake);
   };
   const layout = (W, H, buf) => { st.layout(W, H, buf); cx = camera.position.x; cy = camera.position.y; };
   // low：カードより下に描く物（レイヤー1の渦、レイヤー2の光の粒）。air は最後に足した粒の面
-  const airPoints = scene.children.filter(o => o.isPoints).pop();
+  const airPoints = air.mesh || scene.children.filter(o => o.isPoints).pop();
   return { ratio: LIGHT ? 1 : 1.6, layout, draw, end: endAt, breaks, low: [bg.mesh, airPoints] };
 }

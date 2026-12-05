@@ -55,7 +55,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261204204445');
-  const part = await import('./lab-harpie.js?v=20261205221233');
+  const part = await import('./lab-harpie.js?v=20261205223933');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -106,7 +106,16 @@ async function main() {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
   { const g = gyPile.getBoundingClientRect(), mid = g.left + g.width / 2, need = Math.max(0, 22 - mid); if (need) gyPile.style.translate = `${parseFloat(gyAt) + need}px 0`; }
-  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true });
+  // 発動する札：自分の手札の中央から、自分の空いている魔法・罠の場所へ。終わりに自分の墓地へ
+  const { at3d } = await import('./lab-momo.js?v=20261204204445');
+  
+  const slot = [...root.querySelectorAll('#board [data-zone^="0:st"]')].find(e => !e.querySelector('[data-uid]'));
+  const myGy = root.querySelector('[data-pile="0:gy"]'), handBox = root.getElementById('hand0').getBoundingClientRect();
+  // 3D の座標は盤の部品と同じ測り方（舞台を置いた後に測る）
+  const cast = { face: win.fx3dCard('4678') };
+  const sceneCast = () => { const s = at3d(slot.getBoundingClientRect()), g = at3d(myGy.getBoundingClientRect()), h = at3d(handBox); return { from: { x: h.x, y: h.y, w: s.w }, to: { x: s.x, y: s.y, w: s.w * .86 }, gy: { x: g.x, y: g.y, w: s.w * .7 } }; };
+  Object.defineProperties(cast, { from: { get: () => (cast.at ||= sceneCast()).from }, to: { get: () => (cast.at ||= sceneCast()).to }, gy: { get: () => (cast.at ||= sceneCast()).gy } });
+  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, cast: slot && myGy ? cast : null });
   gyPile.style.translate = gyAt;
   low.r.shadowMap.enabled = false;
   for (const o of fx.low) o.layers.set(1);
@@ -116,11 +125,12 @@ async function main() {
   // 画面全体が舞台：盤の外に、高さのちがう雲と光の粒を置いて奥行きを出す
   const sky = new THREE.Group(), puffs = [];
   {
-    const { dotCanvas, SEEDS } = await import('./lab-common.js'), dot = tex(dotCanvas());
-    for (let i = 0; i < 90; i++) {
+    const { SEEDS } = await import('./lab-common.js'), { puff3d } = await import('./lab-harpie-solid.js?v=20261205223933');
+    const gem = new THREE.OctahedronGeometry(.5);
+    for (let i = 0; i < 54; i++) {
       const [a, b, c, d] = SEEDS[(i * 3 + 7) % 400], glow = i % 3 === 0;
-      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending }));
-      m.layers.set(1); m.renderOrder = -1; sky.add(m); puffs.push({ m, a: a * 6.283, rad: 3.4 + b * 3.2, z: .3 + c * 2.6, glow, size: glow ? .08 + d * .14 : 1.4 + d * 2.4 });
+      const m = glow ? new THREE.Mesh(gem, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })) : puff3d(i);
+      m.traverse(o => o.layers.set(1)); m.renderOrder = -1; sky.add(m); puffs.push({ m, a: a * 6.283, rad: 3.4 + b * 3.2, z: .3 + c * 2.6, glow, size: glow ? .08 + d * .14 : 1.4 + d * 2.4 });
     }
     world.add(sky);
   }
@@ -129,9 +139,9 @@ async function main() {
     for (const p of puffs) {
       const a = p.a + t / 1000 * (.06 + k * .35) * (p.glow ? 1.6 : 1);
       p.m.position.set(Math.cos(a) * p.rad, Math.sin(a) * p.rad * 1.35, p.z + Math.sin(t / 900 + p.a * 3) * .15);
-      p.m.scale.set(p.size, p.size * (p.glow ? 1 : .62), 1);
+      const s = p.size * (p.glow ? .6 : .8); p.m.scale.set(s, s * (p.glow ? 1.4 : .62), s * .8); p.m.rotation.z = p.glow ? a * 3 : 0;
       p.m.material.color.setRGB(...(p.glow ? (k < .5 ? [.7, 1.5, 1.5] : [1.6, .6, .9]) : [.55 - k * .3, .75 - k * .7, .8 - k * .65]));
-      p.m.material.opacity = on ? dim * (p.glow ? .8 : .3) : 0;
+      p.m.material.opacity = on ? dim * (p.glow ? .8 : .36) : 0;
     }
   };
 
@@ -146,6 +156,7 @@ async function main() {
     fx.layout(W, H, high.r.getDrawingBufferSize(new THREE.Vector2()));
   };
   size();
+  if (slot && myGy) cast.at = sceneCast(); // 傾ける前の位置を測る
   // 配置の枠：厚みのある立体の枠（渦より手前、光の粒より奥、カードより下）
   const frameMat = new THREE.MeshBasicMaterial({ color: 0x5c8c78, transparent: true, opacity: .9, depthWrite: false, depthTest: false });
   for (const z of zones) {
@@ -221,6 +232,7 @@ async function main() {
   const hand = setupHand({ win, root, board, CARD_POOL, ui: $('ui') });
   // 見切れる列の枚数と名前は画面の内側へ。墓地は札が届いた時に光って枚数が増える（このデモの中だけの見せ方）
   const tags = [...board.querySelectorAll('[data-pile] .cnt, [data-pile] .pl, [data-zone*=":fz:"] .cnt')], gyCount = gyPile.querySelector('.cnt'), gyWas = gyCount?.textContent;
+  const myCount = myGy?.querySelector('.cnt'), myWas = myCount?.textContent;
   const inside = t => {
     const k = camera.zoom;
     for (const n of tags) {
@@ -229,8 +241,10 @@ async function main() {
       const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
       if (move) n.style.translate = `${move / k}px 0`;
     }
-    const got = t > 8200 && t < fx.end + TILT, glow = got ? Math.max(0, 1 - Math.abs(t - 9000) / 900) : 0;
+    const got = t > 8200, glow = got ? Math.max(0, 1 - Math.abs(t - 9000) / 900) : 0;
     gyPile.style.outline = glow ? `3px solid rgba(125,255,208,${glow})` : ''; gyPile.style.outlineOffset = '2px';
+    // 発動した羽根帚も、終わりに自分の墓地へ
+    if (myCount) myCount.textContent = t > fx.end - 150 ? String(Number(myWas) + 1) : myWas;
     if (gyCount) { gyCount.textContent = got ? String(Number(gyWas) + theirs.length) : gyWas; gyCount.style.scale = String(1 + glow * .6); }
   };
   rest();
@@ -246,6 +260,9 @@ async function main() {
   window.__sfx = sound;
   $('again').onclick = play;
   addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(Number(new URLSearchParams(location.search).get('t') ?? total)); });
+  // 始まってから重くならないように、読み込み中のうちに主な場面を1回ずつ描いて準備しておく
+  step = '描く準備';
+  for (const t of [300, 2000, 4300, 5600, 6650, 6900, 7600, 8700]) { draw(t); await new Promise(ok => setTimeout(ok, 30)); }
   // 開いた直後は、普段の60度を少し見せてから始める
   $('wait').hidden = true;
   hand.busy(false);
