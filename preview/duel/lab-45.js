@@ -234,8 +234,16 @@ async function main() {
     if (gyCount) { gyCount.textContent = got ? String(Number(gyWas) + theirs.length) : gyWas; gyCount.style.scale = String(1 + glow * .6); }
   };
   rest();
-  const loop = now => { if (!t0) t0 = now; const el = now - t0; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
-  const play = () => { cancelAnimationFrame(raf); t0 = 0; hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); };
+  const { cardSound } = await import('./lab-sfx45.js?v=20261205122951'); const sound = cardSound(); let elapsed = 0;
+  const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
+  const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); sound.play(() => elapsed); };
+  // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）
+  let tapped = 0;
+  for (const target of [document, doc]) target.addEventListener('pointerdown', () => {
+    sound.unlock(); const now = performance.now(), twice = now - tapped < 320; tapped = twice ? 0 : now;
+    if (twice && raf) { cancelAnimationFrame(raf); raf = 0; sound.stop(); draw(total); hand.busy(false); $('keys').style.opacity = 1; }
+  }, true);
+  window.__sfx = sound;
   $('again').onclick = play;
   addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(Number(new URLSearchParams(location.search).get('t') ?? total)); });
   // 開いた直後は、普段の60度を少し見せてから始める
