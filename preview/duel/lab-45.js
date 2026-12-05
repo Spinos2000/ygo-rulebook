@@ -41,7 +41,7 @@ async function main() {
     }, 100);
   });
   const doc = win.document, root = doc.getElementById('duel-host').shadowRoot;
-  const { deckStacks } = await import('./lab-deck.js?v=20261205230101'); deckStacks(root); // デッキの厚み（部品はCOLO）
+  const { deckStacks, shakeOf } = await import('./lab-deck.js?v=20261205233405'); deckStacks(root); // デッキの厚み（部品はCOLO）
   const hide = doc.createElement('style'); hide.textContent = '#list,#bar,#opts,#open,#shield{display:none!important}'; doc.head.appendChild(hide);
   // 札の並びが落ち着くまで（手札が開くと盤の大きさが変わるので、2秒変わらなくなるまで待つ）
   await new Promise(ok => {
@@ -84,7 +84,7 @@ async function main() {
   // 描画面2枚を卓の中に差し込む：下（カードより下）→ #board → 上
   const surface = z => { const c = doc.createElement('canvas'); c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z; board.parentNode.insertBefore(c, board); return c; };
   const make = z => { const r = new THREE.WebGLRenderer({ canvas: surface(z), alpha: true, antialias: false }); r.setClearColor(0x000000, 0); return { r, post: bloomPipeline(r) }; };
-  const low = make(0), high = make(2);
+  const low = make(0), high = make(3);
   // プレイマットの色は渦より下の板に移す（卓の盤の上にあると渦が隠れるので）
   const painted = [board, ...board.querySelectorAll('*')].filter(e => win.getComputedStyle(e).backgroundImage.startsWith('radial-gradient') && e.getBoundingClientRect().width > innerWidth * .8);
   const mat = doc.createElement('div'), br = board.getBoundingClientRect();
@@ -147,7 +147,7 @@ async function main() {
   };
 
 
-  let W, H;
+  let W, H, camHome;
   const frames = new THREE.Group(); world.add(frames);
   const size = () => {
     W = innerWidth; H = innerHeight;
@@ -155,6 +155,7 @@ async function main() {
     for (const s of [low, high]) { s.r.setPixelRatio(ratio); s.r.setSize(W, H, false); const b = s.r.getDrawingBufferSize(new THREE.Vector2()); s.post.size(b.x, b.y); }
     camera.aspect = W / H; camera.updateProjectionMatrix();
     fx.layout(W, H, high.r.getDrawingBufferSize(new THREE.Vector2()));
+    camHome = camera.position.clone();
   };
   size();
   if (slot && myGy) cast.at = sceneCast(); // 傾ける前の位置を測る
@@ -213,6 +214,7 @@ async function main() {
     for (const e of theirs) e.style.visibility = t >= 0 ? 'hidden' : '';
     const on = t >= 0 && t <= fx.end;
     fx.draw(Math.max(0, Math.min(fx.end, t))); weather(t, on);
+    if (on) { const [sx, sy] = shakeOf(camera, camHome, H); if (sx || sy) board.style.transform = mat.style.transform = `translate(${sx}px,${sy}px) ${board.style.transform}`; } // 画面の揺れは盤の札も一緒に
     // 禍々しい間は盤と札も暗くする（LP・手札は暗くしない）。壊したあとは、ぱっと明るく戻る
     {
       const dark = Math.max(0, Math.min(1, (t - 3900) / 900)) * (1 - Math.max(0, Math.min(1, (t - 7750) / 600)));
