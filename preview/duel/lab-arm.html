@@ -10,8 +10,11 @@ button{font:700 12px/1.2 inherit;min-height:34px;padding:2px 7px;border-radius:8
 button.on{background:#f1c95b;color:#1c1606}
 #wait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#000d;color:#fff;padding:12px 18px;border-radius:10px}
 #wait[hidden]{display:none}
+#credit{position:fixed;left:4px;bottom:2px;z-index:9;font-size:10px;color:#222;background:#fffd;border-radius:6px;padding:2px 6px;font-weight:700}
+#credit a{color:inherit}
 </style></head>
 <body>
+<!-- 手のモデル：WebXR Input Profiles generic-hand（@webxr-input-profiles/assets 1.0.20）。MIT License, Copyright (c) 2019 Amazon。models/generic-hand/LICENSE.md -->
 <iframe id="table" title="卓" tabindex="-1" scrolling="no"></iframe>
 <canvas id="fx"></canvas>
 <div id="wait">読み込み中…</div>
@@ -19,5 +22,6 @@ button.on{background:#f1c95b;color:#1c1606}
 <div><button type="button" data-k="glove">手袋</button><button type="button" data-k="light">光の手</button><button type="button" data-k="bare">素手</button></div>
 <div><button type="button" data-m="A">A 持つ</button><button type="button" data-m="B">B 発動</button></div>
 </nav>
-<script type="module" src="lab-arm.js?v=20261205143414"></script>
+<div id="credit">手のモデル：WebXR generic-hand（MIT, © 2019 Amazon）<a href="models/generic-hand/LICENSE.md" target="_blank" rel="noopener">ライセンス</a></div>
+<script type="module" src="lab-arm.js?v=20261205175207"></script>
 </body></html>

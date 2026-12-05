@@ -1,4 +1,4 @@
-// 番外編：3Dの「手と腕」の見本（試作版だけ）。卓は暫定の9遠近・普段60度。発動（B）の間だけ45度。
+// 番外編：3Dの「手と腕」の見本（試作版だけ）。手のモデルは WebXR Input Profiles の generic-hand（MIT, Copyright (c) 2019 Amazon／models/generic-hand/LICENSE.md）。卓は暫定の9遠近・普段60度。発動（B）の間だけ45度。
 // 動き A：左手が手札を扇に持つ／B：右手が1枚抜いて掲げ、盤の置き場へ置いて引く
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), OUT = .62, FOV = 35;
 let step = '読み込み';
@@ -20,8 +20,10 @@ async function main() {
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
   step = '部品を読み込む';
   const { THREE, environment } = await import('./lab-3d.js');
-  const { makeHand } = await import('./lab-arm-hand.js?v=20261205143414');
+  const { makeHand, loadHands } = await import('./lab-arm-hand.js?v=20261205175207');
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  step = '手のモデルを読み込む';
+  await loadHands();
 
   // 卓：9遠近の置き方（lab-45 と同じ）
   const W = innerWidth, H = innerHeight, br = board.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height / 2;
@@ -78,20 +80,20 @@ async function main() {
 
   let kind = Q.get('k') || 'glove', motion = Q.get('m') === 'B' ? 'B' : 'A';
   const hands = {};
-  const pair = k => hands[k] || (hands[k] = (() => { const left = makeHand(k), right = makeHand(k), lw = new THREE.Group(); lw.add(left); left.scale.x = -1; scene.add(lw, right); left.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.material.side = THREE.DoubleSide; }); return { lw, left, right }; })());
+  const pair = k => hands[k] || (hands[k] = (() => { const left = makeHand(k, 'left'), right = makeHand(k, 'right'); scene.add(left, right); return { left, right }; })());
 
   const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k)), seg = (t, a, b) => clamp((t - a) / (b - a)), lerp = (a, b, k) => a + (b - a) * k;
   const at = (sx, sy, z = 0) => V((sx - W / 2) * (1 - z / P), (H / 2 - sy) * (1 - z / P), z); // 画面の場所（奥行き z）
   const euler = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'ZYX'));
 
-  const HOLD = { curl: [.34, .42, .48, .54, .6], spread: .8, thumbIn: .55 };
-  // 扇の位置：親指と指で挟む所（軸）を中心に開く
-    const fanPose = (i, n, p) => { const a = (n > 1 ? .5 - i / (n - 1) : 0) * .95, R = 62; return { pos: V(p.x - Math.sin(a) * R, p.y + Math.cos(a) * R, p.z + i * 1.8), quat: euler(-.12, 0, a) }; };
+  // 扇の持ち方：指は札の後ろ、親指だけが手前から札の下の端を押さえる（絵にかぶらない）
+  const HOLD = { curl: [.16, .12, .18, .26, .36], spread: .1, thumbIn: .65 };
+  const fanPose = (i, n, pivot, size) => { const a = (n > 1 ? .5 - i / (n - 1) : 0) * 1.0, R = CH * size * .4; return { pos: V(pivot.x - Math.sin(a) * R, pivot.y + Math.cos(a) * R, pivot.z - 12 + i * 1.6), quat: euler(0, 0, a) }; };
 
   const BTIME = 5600;
   const draw = now => {
-    const time = now / 1000, { lw, left, right } = pair(kind);
-    for (const k of Object.keys(hands)) { const h = hands[k]; h.lw.visible = h.right.visible = k === kind; }
+    const time = now / 1000, { left, right } = pair(kind);
+    for (const k of Object.keys(hands)) { const h = hands[k]; h.left.visible = h.right.visible = k === kind; }
     const t = motion === 'B' ? (Q.has('t') ? Number(Q.get('t')) : now % (BTIME + 900)) : 0;
     const enter = motion === 'A' ? io(seg(Q.has('t') ? Number(Q.get('t')) : now - opened, 0, 700)) : 1;
     // 卓の傾き：掲げる所で45度へ、置いて引いたら60度へ
@@ -105,18 +107,21 @@ async function main() {
     const breathe = Math.sin(time * 1.6) * 3;
 
     // 左手と扇
-    const p = un(W * (motion === 'B' ? .3 : .44), H - (motion === 'B' ? 92 : 130) + breathe + (1 - enter) * 320, 200);
-    lw.position.set(p.x + 14, p.y - 22, p.z - 18); lw.rotation.set(-.2, .16, -.1); lw.scale.setScalar(1.12 / k);
+    const hold = un(W * (motion === 'B' ? .36 : .54), H - (motion === 'B' ? 104 : 146) + breathe + (1 - enter) * 340, 190);
+    left.rotation.set(-.1, .2, .5); left.scale.setScalar((motion === 'B' ? .82 : .98) / k); left.position.copy(hold);
     left.pose(HOLD); left.set(time, 1);
+    // 扇の軸は親指の先
+    const thumbAt = left.point('thumb').multiply(left.scale).applyQuaternion(left.quaternion).add(left.position);
+    const size = (motion === 'B' ? .98 : 1.16) / k;
     cards.forEach((c, i) => {
       if (motion === 'B' && i === PICK) return;
-      const f = fanPose(i, cards.length, p); c.position.copy(f.pos); c.quaternion.copy(f.quat); c.scale.setScalar((motion === 'B' ? 1 : 1.18) / k); c.alpha(1);
+      const f = fanPose(i, cards.length, thumbAt, size); c.position.copy(f.pos); c.quaternion.copy(f.quat); c.scale.setScalar(size); c.alpha(1);
     });
 
     // 右手（B）
     right.visible = false;
     if (motion === 'B') {
-      const f = fanPose(PICK, cards.length, p), card = cards[PICK];
+      const f = fanPose(PICK, cards.length, thumbAt, size), card = cards[PICK];
       const show = un(W * .52, H * .47, 330);
       // 置き場：盤の面の上
       const slot = V(free.x, -free.y, 3).applyAxisAngle(V(1, 0, 0), -THREE.MathUtils.degToRad(deg)).add(table.position);
@@ -130,13 +135,14 @@ async function main() {
       const scale = lerp(lerp(1 / k, 1.75 / k, lift), free.w / CW * .86, go);
       const back_ = seg(t, BTIME, BTIME + 600); // 次の回の前に、置いた札は薄れて手札に戻る
       card.position.copy(pos); card.quaternion.copy(q); card.scale.setScalar(scale); card.alpha(t < BTIME ? 1 : Math.abs(1 - back_ * 2));
-      if (back_ > .5) { card.position.copy(f.pos); card.quaternion.copy(f.quat); card.scale.setScalar(1 / k); }
+      if (back_ > .5) { card.position.copy(f.pos); card.quaternion.copy(f.quat); card.scale.setScalar(size); }
 
       // 手：下から来て札の下の端をつまみ、一緒に動いて、置いたら指を開いて引き、消える
       const come = io(seg(t, 0, 700)), leave = io(seg(t, 3950, 4750));
       const open = io(seg(t, 3800, 4150));
-      const hs = lerp(1 / k, 1.2 / k, lift) * lerp(1, .78, go);
-      const grip = V(CW * .12, -CH * .36, 0).multiplyScalar(scale).applyQuaternion(q).add(pos);
+      const hs = lerp(.82 / k, .98 / k, lift) * lerp(1, .74, go);
+      // 札の下の端をつまむ（指がかかるのは端だけ）
+      const grip = V(CW * .16, -CH * .43, 0).multiplyScalar(scale).applyQuaternion(q).add(pos);
       const rest = un(W * .86, H + 190, 220);
       const target = leave > 0 ? V(free.x + 12, -free.y, 3).applyAxisAngle(V(1, 0, 0), -THREE.MathUtils.degToRad(deg)).add(table.position).lerp(rest, leave) : rest.clone().lerp(grip, come);
       // 腕はいつも画面の下の外（右寄り）から伸びる向きにする。甲は手前、置く時は指先を盤へ傾ける
@@ -144,11 +150,12 @@ async function main() {
       const yAxis = target.clone().sub(elbow).normalize();
       const zAxis = V(0, -.25 * go, -1).addScaledVector(yAxis, -V(0, -.25 * go, -1).dot(yAxis)).normalize();
       const qq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(yAxis, zAxis), yAxis, zAxis));
-      const tipLocal = V(30, 52, 12).multiplyScalar(hs);
-      right.position.copy(target).sub(tipLocal.applyQuaternion(qq)); right.position.z += 6;
+      const c = open * -.28;
+      right.pose({ curl: [.42 + c, .4 + c, .62 + c * .6, .78 + c * .4, .86 + c * .4], spread: .2 + open * .5, thumbIn: .75 - open * .4 });
+      // 親指と人差し指の間（つまむ点）を目標に合わせる
+      const pinch = right.point('thumb').add(right.point('index')).multiplyScalar(.5).multiplyScalar(hs);
+      right.position.copy(target).sub(pinch.applyQuaternion(qq)); right.position.z += 4;
       right.quaternion.copy(qq); right.scale.setScalar(hs);
-      const c = .5 - open * .3;
-      right.pose({ curl: [c * .8, c * .72, c * .86, c + .18, c + .28], spread: .7 + open * .5, thumbIn: .75 - open * .45 });
       right.set(time, io(seg(t, 0, 300)) * (1 - io(seg(t, 4400, 4800))));
     }
     renderer.render(scene, camera);
