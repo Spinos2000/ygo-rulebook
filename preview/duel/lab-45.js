@@ -234,16 +234,8 @@ async function main() {
     // 禍々しい間は盤と札も暗くする（LP・手札は暗くしない）。壊したあとは、ぱっと明るく戻る
     if (HOLE) {
       board.style.filter = mat.style.filter = on ? `brightness(${fx.light(t)})` : '';
-      // 盤の枠は中心へ引き伸ばされる（置き場そのものは動かさず、終われば元どおり）
-      const g = fx.pull(on ? t : 0);
-      for (const m of frames.children) {
-        const h = m.userData.home ||= { x: m.position.x, y: m.position.y, rz: m.rotation.z };
-        const dx = g.x - h.x, dy = g.y - h.y, d = Math.hypot(dx, dy), k = g.k * .5 * Math.exp(-d * .2), th = Math.atan2(dy, dx);
-        m.position.x = h.x + dx * k; m.position.y = h.y + dy * k; m.position.z = .03 - g.k * 1.2 * Math.exp(-d * d * .2);
-        const along = m.geometry.parameters.width > m.geometry.parameters.height ? Math.abs(Math.cos(th)) : Math.abs(Math.sin(th));
-        const st = 1 + g.k * .2 * along * Math.exp(-d * .2);
-        m.scale.set(m.geometry.parameters.width > m.geometry.parameters.height ? st : 1, m.geometry.parameters.width > m.geometry.parameters.height ? 1 : st, 1);
-      }
+      // 置き場の枠は動かさない：画面の揺れ（カメラのずれ）と同じだけ枠もずらして、見た目の位置と形を保つ
+      frames.position.copy(camera.position).sub(camHome).applyQuaternion(world.quaternion.clone().invert());
     } else {
       const dark = Math.max(0, Math.min(1, (t - 3900) / 900)) * (1 - Math.max(0, Math.min(1, (t - 7750) / 600)));
       const shine = Math.max(0, 1 - Math.abs(t - 8300) / 700);
