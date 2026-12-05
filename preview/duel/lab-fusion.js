@@ -2,7 +2,8 @@
 // 中心へ引きこまれて混ざる → 素材の属性の2色の光が選んだ場所に広がり、融合モンスターが立ち上がる
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
-import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261204204445';
+import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V, FEATHER } from './lab-momo.js?v=20261205230933';
+import { glowCloud } from './lab-soft.js?v=20261205230933';
 
 const OPEN = 200, GATHER = 800, MIX = 2700, BORN = 3000, LAND = 4200;
 function vortex(scene) {
@@ -57,7 +58,7 @@ export function build(ctx) {
   const parts = mats.map((c, i) => { const m = makeCard(face(c), back); scene.add(m); return { m, i, sh: shadow(scene, st.dot) }; });
   const fused = makeCard(face(born), back); scene.add(fused);
   const sh = shadow(scene, st.dot);
-  const rings = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .035, 8, 90), new THREE.MeshBasicMaterial({ color: i % 2 ? new THREE.Color(1.8, .8, 3) : new THREE.Color(3, 2.3, .9), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; });
+  const rings = [0, 1, 2, 3].map(i => { return glowCloud(scene, i % 2 ? new THREE.Color(1.8, .8, 3) : new THREE.Color(3, 2.3, .9), { seed: i * 211 + 3 }); });
   const ps = st.particles(620);
 
   const pop = debris(scene, { at: MIX, shape: 'gem', colors: [0x50d0ff, 0xff9a40, 0xb080ff], glow: .8 }); // 威力の飛び出し

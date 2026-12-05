@@ -1,5 +1,6 @@
 // MOMOの3Dで共通：舞台（盤面・カメラ・影）、カード、光の粒、にじむ霧。描く場・景色・にじみは土台（lab-stage.js）が持つ
 import { THREE, BOARD, LIGHT } from './lab-3d.js';
+import { glowCloud } from './lab-soft.js?v=20261205230933';
 import { boardCanvas, dotCanvas, SEEDS } from './lab-common.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -127,17 +128,10 @@ export function mist(scene, colorA, colorB, z = .05) {
   };
 }
 
-/** 立体の魔法陣（直径1）：太さのある輪・組んだ星の棒・立ち上がる文字の柱。material.opacity で濃さ */
-export function circle3d(scene, color, points = 5, step = 2) {
-  const g = new THREE.Group(), material = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, metalness: .6, roughness: .3, transparent: true, depthWrite: false });
-  const add = o => { o.renderOrder = 2; g.add(o); return o; };
-  for (const [r, w] of [[.47, .011], [.42, .006], [.26, .008]]) add(new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 96), material));
-  const at = (a, r) => V(Math.cos(a) * r, Math.sin(a) * r, 0);
-  const bar = (p, q, w) => { const d = q.clone().sub(p), o = add(new THREE.Mesh(new THREE.CylinderGeometry(w, w, d.length(), 6), material)); o.position.copy(p).add(q).multiplyScalar(.5); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); };
-  for (let k = 0; k < (step === 1 ? 2 : 1); k++) for (let i = 0; i < points; i++) { const turn = k * Math.PI / points - Math.PI / 2; bar(at(i / points * Math.PI * 2 + turn, .42), at((i + step) / points * Math.PI * 2 + turn, .42), .006); }
-  for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, h = .02 + SEEDS[i][0] * .05, o = add(new THREE.Mesh(new THREE.BoxGeometry(.012, .026, h), material)); o.position.copy(at(a, .445)); o.position.z = h / 2; o.rotation.z = a; }
-  for (let i = 0; i < points; i++) { const o = add(new THREE.Mesh(new THREE.OctahedronGeometry(.028), material)); o.position.copy(at(i / points * Math.PI * 2 - Math.PI / 2, .42)); o.position.z = .05; }
-  g.material = material; scene.add(g); return g;
+/** 足元の光（直径およそ1）。魔法陣の図形は使わず、ばらけた光の雲にする（必須事項13）。material.opacity で濃さ */
+export function circle3d(scene, color, points = 5) {
+  const g = new THREE.Group(), cloud = glowCloud(g, color, { n: 220, seed: points * 37 }); cloud.scale.setScalar(.5);
+  g.material = cloud.material; scene.add(g); return g;
 }
 
 /** 光の粒（足し算で光る）。begin() → put(...) → end() */
@@ -161,8 +155,8 @@ export function particles(scene, N, map, additive = true) {
 /** 威力の飛び出し：立体の破片が画面の手前へ飛んでくる（1秒足らずで抜けて、札や数字をふさぎ続けない）。
  *  shape：'shard' 割れた板 'rock' 石 'splinter' 細い破片 'drop' しずく 'gem' 結晶 'coin' 硬貨。戻り値 pop(t, x, y) */
 export function debris(scene, { at, shape = 'shard', colors = [0xffffff], n = 34, size = .17, spread = 2.6, near = 8.5, dur = 950, glow = .25 }) {
-  const geo = { shard: () => new THREE.TetrahedronGeometry(1).scale(1, .8, .22), rock: () => new THREE.DodecahedronGeometry(.8), splinter: () => new THREE.BoxGeometry(.28, 1.8, .2), drop: () => new THREE.SphereGeometry(.55, 10, 8).scale(.8, 1.35, .8), gem: () => new THREE.OctahedronGeometry(.85).scale(.7, 1.25, .7), coin: () => new THREE.CylinderGeometry(.8, .8, .18, 20) }[shape]();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: colors[0], emissiveIntensity: glow, metalness: shape === 'rock' ? .05 : .55, roughness: shape === 'rock' ? .85 : .25, flatShading: true, transparent: true, depthWrite: false });
+  const geo = { shard: () => new THREE.IcosahedronGeometry(.75, 1).scale(1, .75, .55), rock: () => new THREE.DodecahedronGeometry(.8), splinter: () => new THREE.SphereGeometry(1, 8, 6).scale(.16, .9, .13), drop: () => new THREE.SphereGeometry(.55, 10, 8).scale(.8, 1.35, .8), gem: () => new THREE.IcosahedronGeometry(.75, 1).scale(.7, 1.15, .7), coin: () => new THREE.CylinderGeometry(.8, .8, .18, 20) }[shape]();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: colors[0], emissiveIntensity: glow, metalness: shape === 'rock' ? .05 : .55, roughness: shape === 'rock' ? .85 : .25, flatShading: shape === 'rock', transparent: true, depthWrite: false });
   const mesh = new THREE.InstancedMesh(geo, mat, n); mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.visible = false; scene.add(mesh);
   const col = new THREE.Color(); for (let i = 0; i < n; i++) mesh.setColorAt(i, col.set(colors[i % colors.length]));
   const o = new THREE.Object3D();

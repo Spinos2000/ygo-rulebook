@@ -55,8 +55,8 @@ async function main() {
 
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
-  const momo = await import('./lab-momo.js?v=20261204204445');
-  const part = await import('./lab-harpie.js?v=20261205230747');
+  const momo = await import('./lab-momo.js?v=20261205230933');
+  const part = await import('./lab-harpie.js?v=20261205230933');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -108,7 +108,7 @@ async function main() {
   const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
   { const g = gyPile.getBoundingClientRect(), mid = g.left + g.width / 2, need = Math.max(0, 22 - mid); if (need) gyPile.style.translate = `${parseFloat(gyAt) + need}px 0`; }
   // 発動する札：自分の手札の中央から、自分の空いている魔法・罠の場所へ。終わりに自分の墓地へ
-  const { at3d } = await import('./lab-momo.js?v=20261204204445');
+  const { at3d } = await import('./lab-momo.js?v=20261205230933');
   
   const slot = [...root.querySelectorAll('#board [data-zone^="0:st"]')].find(e => !e.querySelector('[data-uid]'));
   const myGy = root.querySelector('[data-pile="0:gy"]'), handBox = root.getElementById('hand0').getBoundingClientRect();

@@ -2,7 +2,7 @@
 // ぎりぎりで急ブレーキ、火花と土煙 → 車体が前のめりになって止まる
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
-import { begin, debris, stage, tex, canvas, mist, V } from './lab-momo.js?v=20261204204445';
+import { begin, debris, stage, tex, canvas, mist, V } from './lab-momo.js?v=20261205230933';
 
 const GO = 900, BRAKE = 2200, STOP = 3200;
 function flameNumberCanvas(n, color) {

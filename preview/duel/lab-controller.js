@@ -2,7 +2,7 @@
 // → 電気が流れてカードとコントローラーが震える → 表示形式が変わる／奪う（「もう一度」を押すと交互）。カードの絵は貼らず、形で作る
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
-import { begin, debris, stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261204204445';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, V, CW, CH, FEATHER, cardFace, cardBack, table, at3d, rectIn, movingCards } from './lab-momo.js?v=20261205230933';
 
 const CORD0 = 1150, CORD1 = 2500, ACT = 3800;
 

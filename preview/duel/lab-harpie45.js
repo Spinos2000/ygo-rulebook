@@ -1,6 +1,6 @@
 // 羽根帚の 3D 部品：傾く卓の土台（lab-table45.js）に乗せる形。中身は lab-harpie.js（見本 lab-45 と同じ作り）
-import { build as harpie } from './lab-harpie.js?v=20261205230747';
-import { at3d } from './lab-momo.js?v=20261204204445';
+import { build as harpie } from './lab-harpie.js?v=20261205230933';
+import { at3d } from './lab-momo.js?v=20261205230933';
 import { puff3d } from './lab-harpie-solid.js?v=20261205224830';
 import { reading, soundFor, CODE } from './lab-harpie-real.js?v=20261205225046';
 import { THREE } from './lab-3d.js';

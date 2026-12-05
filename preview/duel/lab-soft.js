@@ -63,3 +63,22 @@ export function aura(scene, { warm = [1.5, 1.15, .45], cool = [.35, 1.25, .8], s
     dust.end();
   };
 }
+
+/** 輪や魔法陣の代わり：ばらけた光の雲（半径およそ1）。Mesh と同じように position / scale / rotation と material.opacity で使う */
+export function glowCloud(scene, color, { n = 190, seed = 5 } = {}) {
+  const c = new THREE.Color(color), rgb = [c.r * 1.25, c.g * 1.25, c.b * 1.25];
+  const group = new THREE.Group(); scene.add(group);
+  const dust = softMotes(group, n);
+  let op = -1;
+  const paint = v => {
+    if (v === op) return; op = v; dust.begin();
+    for (let i = 0; i < n; i++) {
+      const a = H(seed + i) * 6.283, big = i % 9 === 0, r = big ? H(seed + i + 31) * .75 : .08 + H(seed + i + 31) ** .75 * 1.05;
+      dust.put(Math.cos(a) * r, Math.sin(a) * r, (H(seed + i + 67) - .35) * .45 * (big ? .5 : 1), big ? .45 + H(seed + i + 2) * .45 : .025 + H(seed + i + 3) ** 2 * .13, rgb, v * (big ? .13 : .35 + H(seed + i + 4) * .55));
+    }
+    dust.end();
+  };
+  group.material = { set opacity(v) { paint(v); }, get opacity() { return op; } };
+  paint(0);
+  return group;
+}

@@ -2,7 +2,7 @@
 // → 攻め込んだ相手の3体が壁にぶつかって弾かれ、壁がほどけた砂嵐に飲まれて、順に裏返って横向きになる
 import { THREE, BOARD , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
-import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js?v=20261204204445';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards } from './lab-momo.js?v=20261205230933';
 
 const WALL = 600, CLASH = 2300, BLOW = 2650, FLIPS = 3050;
 const BASE = -1.9, RAD = 2.75;

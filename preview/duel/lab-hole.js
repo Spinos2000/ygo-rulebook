@@ -2,7 +2,8 @@
 // 引き伸ばされながら渦を回って吸い込まれる → 穴が一点につぶれ、衝撃の輪が走る
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
-import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261204204445';
+import { begin, debris, stage, tex, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, movingCards, V } from './lab-momo.js?v=20261205230933';
+import { glowCloud } from './lab-soft.js?v=20261205230933';
 
 const OPEN = 400, PULL = 1500, CRUSH = 4100;
 
@@ -59,7 +60,7 @@ export function build(ctx) {
   // 引き寄せられる岩と破片
   const rockM = new THREE.MeshStandardMaterial({ color: 0x5a4a70, metalness: .35, roughness: .6, flatShading: true, transparent: true });
   const rocks = Array.from({ length: 34 }, (_, i) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.07 + SEEDS[i][3] * .13), rockM); scene.add(m); return m; });
-  const rings = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, .018 + (2 - i) * .012, 8, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(i === 1 ? 1.1 : 1.8, .8, 2.4), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; });
+  const rings = [0, 1, 2].map(i => { return glowCloud(scene, new THREE.Color(i === 1 ? 1.1 : 1.8, .8, 2.4), { seed: i * 211 + 3 }); });
   const ps = st.particles(560);
 
   const pop = debris(scene, { at: CRUSH, shape: 'rock', colors: [0x3a1a5a, 0x6a3aa8, 0x16081f], n: 48, size: .2, glow: .4 }); // 威力の飛び出し

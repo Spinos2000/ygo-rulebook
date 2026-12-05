@@ -2,7 +2,7 @@
 // つかんで無理やり引き上げる → 土を振りまきながら場へ放り出す
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
-import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
+import { begin, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261205230933';
 
 const PAY = 300, CRACK = 1200, DRAG = 2300, THROW = 3500, LAND = 4200;
 function stoneCanvas() {

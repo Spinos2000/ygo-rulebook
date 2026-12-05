@@ -2,7 +2,8 @@
 // 選んだフィールド魔法が昇って手札へ。色は淡く神々しく（派手な虹色にしない：先輩の好み）
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
-import { begin, debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
+import { begin, debris, stage, tex, makeCard, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261205230933';
+import { glowCloud } from './lab-soft.js?v=20261205230933';
 
 const GROW = 300, CARD = 2500;
 export function build(ctx) {
@@ -31,7 +32,7 @@ export function build(ctx) {
   }
   const code = (table && table.fx3dPicked()) || '6759';
   const card = makeCard(tex(cardFace(code)), tex(cardBack())); scene.add(card);
-  const ring = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(.78 + i * .22, .016, 8, 90), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.1), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(m); return m; });
+  const ring = [0, 1].map(i => { return glowCloud(scene, new THREE.Color(2.2, 1.9, 1.1), { seed: i * 211 + 3 }); });
   const ps = st.particles(480);
 
   const pop = debris(scene, { at: 750, shape: 'rock', colors: [0x7a5a38, 0x4a7a3a, 0x9a8a70], size: .17 }); // 威力の飛び出し

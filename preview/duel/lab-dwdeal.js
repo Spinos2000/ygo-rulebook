@@ -2,7 +2,7 @@
 // 影の手が手札から1枚ずつ抜き取って、闇の炎の中へ（お互い1枚引いて1枚捨てる）
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
-import { begin, debris, stage, tex, canvas, makeCard, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261204204445';
+import { begin, debris, stage, tex, canvas, makeCard, mist, CW, CH, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261205230933';
 
 const SEAL = 1000, DRAW = 1800, TAKE = 3000;
 function scrollCanvas() {

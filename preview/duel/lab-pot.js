@@ -1,7 +1,7 @@
 // 強欲で謙虚な壺（3D）。合格した2Dの流れ（左が緑と黒・右が青と白の渦 → 山札の上の3枚が右から表に → 1枚選ぶ）はそのまま、真ん中に立体の壺を足した（顔は付けず、形と金の装飾を作り込む：先輩 12-04）
 import { solidify } from './lab-solid.js';
 import { THREE, BOARD, LIGHT } from './lab-3d.js';
-import { begin, debris, fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js?v=20261204204445';
+import { begin, debris, fitTable, tableRect, cardFace, cardBack, table } from './lab-momo.js?v=20261205230933';
 import { clamp, seg, io, out, inn, lerp, SEEDS, dotCanvas } from './lab-common.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);

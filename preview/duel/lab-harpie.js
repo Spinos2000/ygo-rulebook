@@ -4,7 +4,7 @@
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
 import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261205142139';
-import { begin, stage, tex, makeCard, CW, CH, cardBack, table, at3d, rectIn, FEATHER, V } from './lab-momo.js?v=20261204204445';
+import { begin, stage, tex, makeCard, CW, CH, cardBack, table, at3d, rectIn, FEATHER, V } from './lab-momo.js?v=20261205230933';
 
 const FALL0 = 300, FALL1 = 3000, SPIN = 3150, CARD0 = 3900, RIP = 5500, RIP_V = 3.1, LEAVE = 7300, OFF = 7700, END = 8500;
 
@@ -211,7 +211,7 @@ function shatterMesh(scene, map, w, h, seed) {
 }
 
 import { labelled } from './lab-harpie-solid.js?v=20261205230533';
-import { softMotes, gust, aura } from './lab-soft.js?v=20261205230747';
+import { softMotes, gust, aura } from './lab-soft.js?v=20261205230933';
 
 // ctx.stand：卓ごと傾けて見る時。羽・光・風を盤の上に立て（高さ＝盤の法線）、背景は床にする
 export function build(ctx) {
