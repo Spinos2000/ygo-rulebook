@@ -60,10 +60,10 @@ button{font:700 13px/1.2 inherit;min-height:34px;padding:4px 10px;border-radius:
 <nav id="keys"><button type="button" id="again">▶ もう一度</button></nav>
 <script>
 (() => {
-  const show = why => { const w = document.getElementById('wait'); if (!w || w.dataset.guard || w.querySelector('button')) return; w.dataset.guard = 1; w.hidden = false; w.textContent = '表示できませんでした（ページの読み込み）：' + why; const b = document.createElement('button'); b.textContent = 'もう一度読み込む'; b.onclick = () => location.replace('lab-45.html?r=' + Date.now()); w.append(document.createElement('br'), b); };
+  const show = why => { const w = document.getElementById('wait'); if (!w || w.dataset.guard || w.querySelector('button')) return; w.dataset.guard = 1; w.hidden = false; w.textContent = '表示できませんでした（ページの読み込み）：' + why; const b = document.createElement('button'); b.textContent = 'もう一度読み込む'; b.onclick = () => location.replace('lab-45.html' + (location.search ? location.search + '&' : '?') + 'r=' + Date.now()); w.append(document.createElement('br'), b); };
   addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') show('部品を取得できません'); else if (!window.__started) show(e.message || '不明なエラー'); }, true);
   setTimeout(() => { if (!window.__started) show('60秒たっても動き始めません'); }, 60000);
 })();
 </script>
-<script type="module" src="lab-45.js?v=20261205233405"></script>
+<script type="module" src="lab-45.js?v=20261205235847"></script>
 </body></html>

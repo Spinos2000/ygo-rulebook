@@ -8,6 +8,8 @@ const $ = id => document.getElementById(id);
 // 卓の大きさは暫定の「9遠近」：左右の列を画面の外へはみ出させて中央5列を大きく、遠近あり。OUT は手前の列の隠れる割合
 // 手札を下にしまうと確認ボタンが出る（lab-hand.js）
 const OUT = .62;
+// ?card=hole でブラック・ホール（部品は lab-hole45.js）。指定が無ければ羽根帚
+const HOLE = new URLSearchParams(location.search).get('card') === 'hole', CODE = HOLE ? '4342' : '4678';
 // 失敗した時は、どこで何が起きたかと「もう一度読み込む」を出す（先輩の端末での失敗を調べられるように）
 let step = '読み込みの開始';
 const fail = e => {
@@ -15,7 +17,7 @@ const fail = e => {
   const w = $('wait'); w.hidden = false; w.textContent = '';
   const p = document.createElement('p'); p.textContent = `表示できませんでした（${step}）：${e && e.message || e}`;
   const b = document.createElement('button'); b.type = 'button'; b.textContent = 'もう一度読み込む';
-  b.onclick = () => location.replace(`lab-45.html?r=${Date.now()}`); // 古い保存分を使わずに読み直す
+  b.onclick = () => location.replace(`lab-45.html?${HOLE ? 'card=hole&' : ''}r=${Date.now()}`); // 古い保存分を使わずに読み直す
   w.append(p, b);
 };
 // 古いHTMLと新しいJSが混ざって読まれても動くように、無い部品はここで作る
@@ -56,13 +58,15 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import('./lab-harpie.js?v=20261205230933');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261205235847' : './lab-harpie.js?v=20261205230933');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
-  const cards = { ...S.cards }, theirs = [...root.querySelectorAll('#board [data-zone^="1:st"] [data-uid]')];
-  for (const e of theirs) cards[e.dataset.uid] = { ...S.cards[e.dataset.uid], zone: 'gy', owner: 1 };
-  const host = { __duel: { state: { ...S, cards } }, document: doc, fx3dBoard: win.fx3dBoard, fx3dCard: win.fx3dCard, fx3dBack: win.fx3dBack, fx3dPicked: () => '4678' };
+  const cards = { ...S.cards };
+  // 壊れる札：羽根帚は相手の魔法・罠、ブラック・ホールは自分と相手のモンスター全部
+  const theirs = [...root.querySelectorAll(HOLE ? '#board [data-zone*=":mz:"] [data-uid], #board [data-zone*=":emz"] [data-uid]' : '#board [data-zone^="1:st"] [data-uid]')];
+  if (!HOLE) for (const e of theirs) cards[e.dataset.uid] = { ...S.cards[e.dataset.uid], zone: 'gy', owner: 1 };
+  const host = { __duel: { state: { ...S, cards } }, document: doc, fx3dBoard: win.fx3dBoard, fx3dCard: win.fx3dCard, fx3dBack: win.fx3dBack, fx3dPicked: () => CODE };
   // このデモの間は盤の大きさを固定する（傾けた後の見かけの大きさで、卓が盤を組み直さないように）
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
   // 置き場の間（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ。横は列どうしを少し詰め、
@@ -113,10 +117,17 @@ async function main() {
   const slot = [...root.querySelectorAll('#board [data-zone^="0:st"]')].find(e => !e.querySelector('[data-uid]'));
   const myGy = root.querySelector('[data-pile="0:gy"]'), handBox = root.getElementById('hand0').getBoundingClientRect();
   // 3D の座標は盤の部品と同じ測り方（舞台を置いた後に測る）
-  const cast = { face: win.fx3dCard('4678') };
+  const cast = { face: win.fx3dCard(CODE) };
   const sceneCast = () => { const s = at3d(slot.getBoundingClientRect()), g = at3d(myGy.getBoundingClientRect()), h = at3d(handBox); return { from: { x: h.x, y: h.y, w: s.w }, to: { x: s.x, y: s.y, w: s.w * .86 }, gy: { x: g.x, y: g.y, w: s.w * .7 } }; };
   Object.defineProperties(cast, { from: { get: () => (cast.at ||= sceneCast()).from }, to: { get: () => (cast.at ||= sceneCast()).to }, gy: { get: () => (cast.at ||= sceneCast()).gy } });
-  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, cast: slot && myGy ? cast : null });
+  // ブラック・ホールに渡す札の場所と絵（傾ける前に測る）。座標は舞台を置いた後に読むので、読んだ時に作る
+  let aimed = null;
+  const aim = () => aimed ||= theirs.map(e => {
+    const c = S.cards[e.dataset.uid], owner = Number(e.closest('[data-zone]').dataset.zone.split(':')[0]);
+    return { owner, at: at3d(e.getBoundingClientRect()), face: e.classList.contains('back') ? win.fx3dBack() : win.fx3dCard(c.code), gy: at3d(root.querySelector(`[data-pile="${c.owner ?? owner}:gy"]`).getBoundingClientRect()), to: c.owner ?? owner };
+  });
+  const boardRect = board.getBoundingClientRect();
+  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, cast: slot && myGy ? cast : null, get board() { return boardRect; }, get targets() { return HOLE ? aim() : null; } });
   gyPile.style.translate = gyAt;
   low.r.shadowMap.enabled = false;
   for (const o of fx.low) o.layers.set(1);
@@ -133,7 +144,7 @@ async function main() {
       const m = glow ? new THREE.Mesh(gem, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })) : puff3d(i);
       m.traverse(o => o.layers.set(1)); m.renderOrder = -1; sky.add(m); puffs.push({ m, a: a * 6.283, rad: 3.4 + b * 3.2, z: .3 + c * 2.6, glow, size: glow ? .08 + d * .14 : 1.4 + d * 2.4 });
     }
-    world.add(sky);
+    sky.visible = !HOLE; world.add(sky);
   }
   const weather = (t, on) => {
     const dim = Math.min(1, Math.max(0, t) / 500) * Math.max(0, Math.min(1, (fx.end - t) / 900)), k = Math.max(0, Math.min(1, (t - 3900) / 1500));
@@ -213,10 +224,13 @@ async function main() {
     // 演出の札に入れ替えるのは動き始める瞬間（同じ場所・同じ向き）
     for (const e of theirs) e.style.visibility = t >= 0 ? 'hidden' : '';
     const on = t >= 0 && t <= fx.end;
-    fx.draw(Math.max(0, Math.min(fx.end, t))); weather(t, on);
+    fx.draw(Math.max(0, Math.min(fx.end, t))); weather(t, on && !HOLE);
     if (on) { const [sx, sy] = shakeOf(camera, camHome, H); if (sx || sy) board.style.transform = mat.style.transform = `translate(${sx}px,${sy}px) ${board.style.transform}`; } // 画面の揺れは盤の札も一緒に
     // 禍々しい間は盤と札も暗くする（LP・手札は暗くしない）。壊したあとは、ぱっと明るく戻る
-    {
+    if (HOLE) {
+      board.style.filter = mat.style.filter = on ? `brightness(${fx.light(t)})` : '';
+      if (on) board.style.transform = mat.style.transform = board.style.transform + fx.warp(t);
+    } else {
       const dark = Math.max(0, Math.min(1, (t - 3900) / 900)) * (1 - Math.max(0, Math.min(1, (t - 7750) / 600)));
       const shine = Math.max(0, 1 - Math.abs(t - 8300) / 700);
       board.style.filter = mat.style.filter = on && (dark || shine) ? `brightness(${1 - .52 * dark + .28 * shine})` : '';
@@ -244,14 +258,24 @@ async function main() {
       const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
       if (move) n.style.translate = `${move / k}px 0`;
     }
+    if (HOLE) return holeCounts(t);
     const got = t > 8200, glow = got ? Math.max(0, 1 - Math.abs(t - 9000) / 900) : 0;
     gyPile.style.outline = glow ? `3px solid rgba(125,255,208,${glow})` : ''; gyPile.style.outlineOffset = '2px';
     // 発動した羽根帚も、終わりに自分の墓地へ
     if (myCount) myCount.textContent = t > fx.end - 150 ? String(Number(myWas) + 1) : myWas;
     if (gyCount) { gyCount.textContent = got ? String(Number(gyWas) + theirs.length) : gyWas; gyCount.style.scale = String(1 + glow * .6); }
   };
+  // 墓地：持ち主ごとに、光が届いた順に枚数が増えて光る
+  const graves = [0, 1].map(p => { const pile = root.querySelector(`[data-pile="${p}:gy"]`), n = pile?.querySelector('.cnt'); return { pile, n, was: n?.textContent }; });
+  const holeCounts = t => graves.forEach((g, p) => {
+    if (!g.n) return;
+    const times = (aimed || []).flatMap((x, i) => x.to === p ? [fx.arrive[i]] : []), got = times.filter(at => t > at).length;
+    const glow = times.reduce((m, at) => Math.max(m, 1 - Math.abs(t - at - 120) / 420), 0), mine = p === 0 && t > fx.end - 150 ? 1 : 0;
+    g.n.textContent = got + mine ? String(Number(g.was) + got + mine) : g.was; g.n.style.scale = String(1 + Math.max(0, glow) * .6);
+    g.pile.style.outline = glow > 0 ? `3px solid rgba(190,160,255,${glow})` : ''; g.pile.style.outlineOffset = '2px';
+  });
   rest();
-  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0;
+  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = HOLE ? { play() {}, stop() {}, unlock() {} } : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は次の段階
   const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
   const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); sound.play(() => elapsed); };
   // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）
@@ -265,6 +289,7 @@ async function main() {
   addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(Number(new URLSearchParams(location.search).get('t') ?? total)); });
   // 始まってから重くならないように、読み込み中のうちに主な場面を1回ずつ描いて準備しておく
   step = '描く準備';
+  if (HOLE) document.title = '卓を45度にしたブラック・ホール';
   for (const t of [300, 2000, 4300, 5600, 6650, 6900, 7600, 8700]) { draw(t); await new Promise(ok => setTimeout(ok, 30)); }
   // 開いた直後は、普段の60度を少し見せてから始める
   $('wait').hidden = true;
