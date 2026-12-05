@@ -2,6 +2,7 @@
 // 砕けて魔力があふれ → 熟練の黒魔術師が光に溶けて、ブラック・マジシャンが陣の中から現れる
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS, FADE_AT, FADE } from './lab-common.js';
+import { glowCloud } from './lab-soft.js?v=20261205230933';
 import { begin, circle3d, debris, stage, tex, canvas, makeCard, shadow, mist, CW, CH, cardFace, cardBack, table, at3d, rectIn, V } from './lab-momo.js?v=20261205230933';
 
 const ORB = 500, SPIN = 2300, BURST = 3200, CALL = 3500;
@@ -33,7 +34,7 @@ export function build(ctx) {
   const circle = circle3d(scene, 0xa878f0, 6, 2);
   const rod = staff(); scene.add(rod.g);
   const glass = () => new THREE.MeshStandardMaterial({ color: 0x1a0a50, metalness: .5, roughness: .05, emissive: 0x7a50ff, emissiveIntensity: 1.8, transparent: true });
-  const orbs = [0, 1, 2].map(i => { const g = new THREE.Group(); const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 3), glass()); const halo = new THREE.Mesh(new THREE.TorusGeometry(.26, .012, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.4, 3), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(core, halo); scene.add(g); return { g, core, halo, i }; });
+  const orbs = [0, 1, 2].map(i => { const g = new THREE.Group(); const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 3), glass()); const halo = glowCloud(scene, 0xb090ff, { n: 60, seed: i * 97 + 5 }); halo.scale.setScalar(.34); g.add(core, halo); scene.add(g); return { g, core, halo, i }; });
   const sh = shadow(scene, st.dot);
   const ps = st.particles(560);
   const C = V(at.x, at.y + .1, .5);

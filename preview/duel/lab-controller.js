@@ -31,9 +31,9 @@ function hell(scene) {
         // 亀裂：角度の雑音の細い尾根を、半径に沿ってねじる
         float w = noise(vec2(r * 2.6 - time * .8, a * 3.)) * .42 + noise(vec2(r * 7., a * 9. + time)) * .12;
         float v = noise((ring + w * vec2(-ring.y, ring.x)) * 4.2 + 7.);
-        float bolt = pow(max(0., 1. - abs(v - .5) * 9.), 4.), glow = pow(max(0., 1. - abs(v - .5) * 3.2), 3.);
-        float flick = .65 + .35 * sin(time * 17. + v * 30. + a * 5.);
-        c += (vec3(.85,.04,.02) * bolt + vec3(.09,.0,.004) * glow) * flick * smoothstep(.15, .9, r) * smoothstep(7., 2., r);
+        float bolt = pow(max(0., 1. - abs(v - .5) * 2.6), 3.), glow = pow(max(0., 1. - abs(v - .5) * 3.2), 3.);
+        float flick = .85 + .15 * sin(time * 3. + v * 6.);
+        c += (vec3(.3,.015,.012) * bolt + vec3(.09,.0,.004) * glow) * flick * smoothstep(.15, .9, r) * smoothstep(7., 2., r);
         ${FEATHER}
         gl_FragColor = vec4(c * lit, alpha * feather);
       }` }));
@@ -91,8 +91,7 @@ export function build(ctx) {
   plug.add(new THREE.Mesh(new THREE.BoxGeometry(.19, .26, .13), cordMat));
   for (const x of [-.05, .05]) { const pin = new THREE.Mesh(new THREE.BoxGeometry(.035, .14, .02), new THREE.MeshStandardMaterial({ color: 0xe0e0ea, metalness: 1, roughness: .2, transparent: true })); pin.position.set(x, .2, 0); plug.add(pin); }
   scene.add(plug);
-  const bolts = Array.from({ length: 7 }, () => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 6 }, () => V(0, 0, 0))), new THREE.LineBasicMaterial({ color: new THREE.Color(.7, 1.5, 2.8), transparent: true, blending: THREE.AdditiveBlending })); l.frustumCulled = false; scene.add(l); return l; });
-  const ps = st.particles(360);
+  const ps = st.particles(520);
   let steal = false; // 卓の操作では下の状態で決まる
   const PAD = { x: 0, y: -2.7 }, FROM = { x: .7, y: 1.7 }, TO = { x: -.7, y: -.5 };
 
@@ -156,15 +155,8 @@ export function build(ctx) {
       for (let k = 0; k < 4; k++) { const v = (clock * 2.2 + k / 4) % 1, p = path.getPoint(v); ps.put(p.x, p.y, p.z + .1, .2, [.5, 1.3, 3], live); for (let m = 1; m < 5; m++) { const q = path.getPoint(Math.max(0, v - m * .025)); ps.put(q.x, q.y, q.z + .1, .11, [.4, 1, 2.6], live * .7 * (1 - m / 5)); } }
       ps.put(cx, cy, cz + .2, 1.9, [.1, .3, 1.1], .3 * live);
     }
-    const step = Math.floor(t / 55);
-    bolts.forEach((l, i) => {
-      l.visible = live > 0;
-      if (!l.visible) return;
-      const pos = l.geometry.attributes.position;
-      let [a, b] = SEEDS[(i * 13 + step * 7) % 400], x = cx + (a - .5) * CW * 1.4, y = cy + (b - .5) * CH * 1.4;
-      for (let k = 0; k < 6; k++) { const [c, d] = SEEDS[(i * 29 + step * 11 + k) % 400]; pos.setXYZ(k, x, y, cz + .16); x += (c - .5) * .55; y += (d - .5) * .55; }
-      pos.needsUpdate = true; l.material.opacity = live;
-    });
+    // 札を包む電気：線は引かず、まわりを巡る青白い光の粒ともや
+    if (live > 0) for (let i = 0; i < 90; i++) { const [a, b, c] = SEEDS[(i * 13) % 400], g = a * 6.28 + clock * (1.5 + b * 3), r = .45 + b * .45 + Math.sin(clock * 7 + i) * .08; ps.put(cx + Math.cos(g) * r * CW, cy + Math.sin(g) * r * CH * .8, cz + .16 + (c - .5) * .5, i % 8 ? .05 + c * .1 : .45, [.7, 1.5, 3], live * (i % 8 ? .5 + .5 * Math.abs(Math.sin(clock * 9 + i)) : .25)); }
     // 命令が通った瞬間
     const hit = seg(t, ACT, ACT + 600);
     if (hit > 0 && hit < 1) { shake = Math.max(shake, .08 * (1 - hit)); for (let k = 0; k < 90; k++) { const [a, b, c] = SEEDS[k + 60], g = a * 6.28, r = out(hit) * (.4 + b * 2); ps.put(FROM.x + Math.cos(g) * r, FROM.y + Math.sin(g) * r, .2 + c, .06 + c * .1, k % 2 ? [3.4, .5, .3] : [1.4, 2.4, 3.6], 1 - hit); } }

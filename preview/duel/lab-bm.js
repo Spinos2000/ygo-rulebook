@@ -35,9 +35,8 @@ export function build(ctx) {
     m.frustumCulled = false; scene.add(m); return { m, i };
   });
   const rod = staff(); scene.add(rod);
-  const slash = new THREE.Mesh(new THREE.TorusGeometry(1.7, .06, 8, 80, Math.PI * 1.1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 3, 2.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(slash);
   const sh = shadow(scene, st.dot);
-  const ps = st.particles(520);
+  const ps = st.particles(700);
 
   const pop = debris(scene, { at: SLASH, shape: 'shard', colors: [0x7030c0, 0x2a0a58, 0x60ffb0], glow: .5, size: .2 }); // 威力の飛び出し
   const draw = t => {
@@ -63,7 +62,8 @@ export function build(ctx) {
     rod.position.set(at.x + lerp(0, -1.4 * k, swing), at.y + lerp(2.6, .3, swing) + Math.sin(clock * 2) * .05, 1.5);
     rod.rotation.set(0, 0, (1 - come) * 14 + lerp(-1.0, 2.3, swing) + (swing <= 0 ? Math.sin(clock * 7) * .1 : 0)); rod.scale.setScalar(.9 * k);
     const cut = seg(t, SLASH, SLASH + 500);
-    slash.visible = cut > 0 && cut < 1; slash.position.set(at.x, at.y + .2, 1.3); slash.rotation.set(-.4, 0, 2.2 - cut * 2.2); slash.scale.setScalar((.8 + out(cut) * .6) * k); slash.material.opacity = 1 - cut;
+    // 斬撃：光の粒ともやが弧をなでて抜ける（形の板は使わない）
+    if (cut > 0 && cut < 1) for (let n = 0; n < 150; n++) { const [a, b, c] = SEEDS[n], u = a, g = 2.4 - out(cut) * 2.6 - u * 1.9, r = (1.5 + (b - .5) * .55) * k * (.85 + out(cut) * .4); ps.put(at.x + Math.cos(g) * r, at.y + .2 + Math.sin(g) * r * .8, 1.1 + (c - .5) * .5, (n % 9 ? .06 + c * .12 : .5) * (1 - u * .6), n % 4 ? [1.4, 3, 2.3] : [2.4, 1.6, 3.2], (1 - cut) * (1 - u) * (n % 9 ? .95 : .3)); }
     if (cut > 0 && cut < 1) { shake = .1 * (1 - cut); ps.put(at.x, at.y + .2, 1.2, 2.4 * out(cut), [1.8, 3, 2.6], (1 - cut) * .7); for (let n = 0; n < 110; n++) { const [a, b, c] = SEEDS[200 + n], g = a * 6.28, r = out(cut) * (.4 + b * 2.4); ps.put(at.x + Math.cos(g) * r, at.y + .2 + Math.sin(g) * r, .6 + c, .05 + c * .11, n % 3 ? [2, 1.1, 3.2] : [1.4, 3, 2.2], 1 - cut); } }
     // 降り立つ
     const appear = seg(t, SLASH + 100, SLASH + 500), down = inn(seg(t, SLASH + 300, LAND));
