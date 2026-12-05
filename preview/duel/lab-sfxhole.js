@@ -1,6 +1,6 @@
 // ブラック・ホールの効果音（lab-45.html?card=hole 用）。録音素材（freesound の CC0、出どころは sfx/SOURCES.md）を場面に合わせて重ね、開いた時に左右のある1本へ混ぜる。
-// 時刻は部品が出す cues（秒。演出の始まりから）と、前に付く発動モーションの長さ lead（秒）。大きさは羽根帚と同じ基準（いちばん大きい0.4秒の平均 0.17）。
-// 風が主役：揺れ＝低いうなりが育つ → 超スロー＝こもった静かな風 → 球＝重い一発 → 吸い込み＝嵐が左右を回って強まる → 一瞬の無音 → 落下＝札がばらばらに
+// 時刻は部品が出す cues（秒。演出の始まりから）と、前に付く発動モーションの長さ lead（秒）。大きさは決まった倍率（低い音を足しても他の音が小さく戻らないように）。
+// 風が主役：揺れ＝低いうなりが育つ → 超スロー＝こもった静かな風 → 球＝重い一発 → 吸い込み＝嵐が左右を回って強まる → 球と一緒に凪ぐ → 静かな間 → 落下＝札がばらばらに
 const RATE = 44100;
 const FILES = {
   rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3',
@@ -56,13 +56,13 @@ async function mix(cues, lead) {
     o.type = 'triangle'; o.frequency.setValueAtTime(210, at); o.frequency.exponentialRampToValueAtTime(75, at + .45);
     g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.34, at + .012); g.gain.exponentialRampToValueAtTime(.001, at + .7); o.connect(g).connect(bus); o.start(at); o.stop(at + .75); }
   // 吸い込み：吸われる風と嵐の風を低く。左右をぐるぐる回り、だんだん速く強く → 終わりで一気に消える
-  const quiet = cues.lastIn, long = quiet - 2.7;
-  cue('wind', E(2.7), { from: 44, to: 44 + long * .85 + .1, speed: .85, lp: [[0, 900], [long, 3200]], hp: 55, env: [[.4, .45], [long * .55, .95], [long - .25, 1.6], [long, 1.3], [long + .08, 0]], pan: swirl(long, 0, .8, 3, .9) });
-  cue('wind', E(3.1), { from: 20, to: 20 + (quiet - 3.1) * 1.1 + .1, speed: 1.1, lp: 5200, hp: 320, env: [[.5, .2], [quiet - 3.5, .75], [quiet - 3.1, .6], [quiet - 3.02, 0]], pan: swirl(quiet - 3.1, Math.PI, .95, 4.5, 1.2) });
+  const quiet = cues.fall - .1, long = quiet - 2.7;
+  cue('wind', E(2.7), { from: 44, to: 44 + long * .85 + .5, speed: .85, lp: [[0, 900], [long, 3200]], hp: 55, env: [[.4, .45], [long * .55, .95], [long - .25, 1.6], [long, 1.1], [long + .4, 0]], pan: swirl(long, 0, .8, 3, .9) });
+  cue('wind', E(3.1), { from: 20, to: 20 + (quiet - 3.1) * 1.1 + .5, speed: 1.1, lp: 5200, hp: 320, env: [[.5, .2], [quiet - 3.5, .75], [quiet - 3.1, .6], [quiet - 2.75, 0]], pan: swirl(quiet - 3.1, Math.PI, .95, 4.5, 1.2) });
   for (let at = 2.8, n = 0; at < quiet - .4; at += 1.35, n++) { const len = Math.min(2.2, quiet - at); cue('suck', E(at), { speed: .8 + n * .08, lp: 3800, env: [[.35, .45 + n * .2], [len - .08, .6 + n * .25], [len, 0]], pan: swirl(len, n * 2.1, .85, 4 + n) }); }
   // モンスターが伸びて消える：1体ずつ、消える瞬間に向かって吸い込まれる音（割れる音は鳴らさない）
   cues.gone.forEach((t, i) => { const len = src.whoosh.duration / .9; cue('whoosh', E(t - len + .05), { speed: .9, lp: 7000, hp: 120, env: [[len * .7, .8], [len - .03, .9], [len, 0]], pan: [[0, i % 2 ? .75 : -.75], [len, 0]] }); });
-  // （lastIn〜fall は無音）落下：札の枚数ぶん、落ちる時刻にばらばらに
+  // 球が消えて静かな間 → 落下：札の枚数ぶん、落ちる時刻にばらばらに
   cues.falls.forEach((f, i) => { hit(i + 1, E(f.at), .95 - i % 3 * .15, f.x, .9 + (i % 4) * .07); hit(i + 4, E(f.at + .13), .3, f.x * .6, 1.2); });
   cue('wind', E(cues.fall + .1), { from: 70, to: 72.6, lp: 1200, hp: 90, env: [[.5, .07], [1.4, .08], [2.4, 0]], pan: swirl(2.4, 1, .5, 1.2) });
   // 枠へ戻る小さな音
@@ -74,24 +74,24 @@ async function mix(cues, lead) {
     g.gain.setValueAtTime(0, at); for (const [t, v] of gain) g.gain.linearRampToValueAtTime(v, at + t);
     o.connect(g).connect(bus); o.start(at); o.stop(stop);
   };
-  // うねり：浮き始め → 吸い込み終わりで一瞬の無音 → 落下から明けるまで
-  for (const [a, b, top] of [[0, cues.lastIn + .08, 1], [cues.fall, cues.end, .6]]) {
-    const len = b - a, swell = Array.from({ length: Math.floor((len - .2) / .45) }, (_, i) => [.25 + i * .45, (i % 2 ? .65 : 1) * top * Math.min(1, .7 + i * .1)]);
-    for (const [type, hz, vol, bend] of [['sine', 46, .22, 1], ['sine', 92.6, .16, 1], ['triangle', 139, .09, 1], ['sine', 186, .04, 1]])
-      tone(type, E(a), E(b) + .02, [[0, hz], [len, hz * .88 * bend]], [...swell.map(([t, k]) => [t, vol * k]), [len - (a ? 0 : .09), vol * top * (a ? 0 : .9)], [len, 0]]);
-  }
-  // 節目の沈み込み：超スローと暗転・球の出現・吸い込みのピーク・閉じて落ち始める所
-  for (const [t, k, len] of [[1.1, .7, .9], [2.0, 1, 1.5], [cues.lastIn - 1.1, .9, 1.05], [cues.fall, .8, 1.4]]) {
-    for (const [type, mul, vol] of [['sine', 1, .3], ['sine', 2, .17], ['triangle', 3, .09]])
-      tone(type, E(t), E(t) + len + .02, [[0, 100 * mul], [len * .7, 36 * mul]], [[.02, vol * k], [len * .35, vol * k * .6], [len, 0]]);
-    cue('boom', E(t), { speed: 1.6, hp: 60, lp: 900, env: [[.01, .22 * k], [len * .5, .1 * k], [Math.min(len, 1), 0]] });
+  const LOW = [['sine', 46, .22], ['sine', 92.6, .16], ['triangle', 139, .09], ['sine', 186, .04]];
+  const calm = cues.fall + .35; // 黒い球が消え切る時刻（部品の球は 落下の0.25秒前から縮み、0.35秒後に消える）
+  // うねり：浮き始めから球が消える所まで、どんどん大きくなり、球と一緒にすっと凪ぐ
+  { const top = cues.fall - .25, swell = Array.from({ length: Math.floor((top - .6) / .45) }, (_, i) => { const t = .25 + i * .45; return [t, (.75 + 1.45 * (t / top) ** 2) * (i % 2 ? .75 : 1)]; });
+    for (const [type, hz, vol] of LOW) tone(type, E(0), E(calm) + .05, [[0, hz], [calm, hz * .84]], [...swell.map(([t, k]) => [t, vol * k]), [top, vol * 2.2], [cues.fall + .05, vol * .8], [cues.fall + .2, vol * .22], [calm, 0]]); }
+  // 静かな間のあと、落下から明けるまでの低いうねり
+  { const a = cues.fall + .45, len = cues.end - a, swell = Array.from({ length: Math.floor((len - .2) / .45) }, (_, i) => [.25 + i * .45, (i % 2 ? .65 : 1) * .6 * Math.min(1, .7 + i * .1)]);
+    for (const [type, hz, vol] of LOW) tone(type, E(a), E(cues.end) + .02, [[0, hz], [len, hz * .88]], [...swell.map(([t, k]) => [t, vol * k]), [len, 0]]); }
+  // 節目の沈み込み「どーーん」：超スローと暗転・球の出現・吸い込みのピークから球が消えるまで
+  for (const [t, k, len] of [[1.1, .8, .9], [2.0, 1, 1.5], [cues.fall - 1.2, 1.15, 1.2 + .35]]) {
+    for (const [type, mul, vol] of [['sine', 1, .48], ['sine', 2, .32], ['triangle', 3, .18], ['sine', 5, .05]])
+      tone(type, E(t), E(t) + len + .02, [[0, 100 * mul], [len * .7, 36 * mul]], [[.02, vol * k], [len * .45, vol * k * .7], [len * .75, vol * k * .45], [len, 0]]);
+    cue('boom', E(t), { speed: 1.6, hp: 60, lp: 900, env: [[.01, .34 * k], [len * .5, .16 * k], [Math.min(len, 1), 0]] });
   }
   const out = await ctx.startRendering();
 
   // 大きさをそろえて、山はやわらかく抑える
-  const ch = [out.getChannelData(0), out.getChannelData(1)], w = .4 * RATE | 0; let loud = 1e-6;
-  for (let i = 0; i < out.length; i += w >> 2) { let s = 0; for (let j = i; j < i + w && j < out.length; j++) s += (ch[0][j] ** 2 + ch[1][j] ** 2) / 2; loud = Math.max(loud, Math.sqrt(s / w)); }
-  const k = .17 / loud; let peak = 0;
+  const ch = [out.getChannelData(0), out.getChannelData(1)], k = .305; let peak = 0; // 札の落下より後の音の大きさを変えない倍率
   for (const d of ch) for (let i = 0; i < d.length; i++) { const u = d[i] * k, a = Math.abs(u), o = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); d[i] = o; peak = Math.max(peak, Math.abs(o)); }
   // 確認用：0.5秒ごとの左右の大きさ
   const level = Array.from({ length: Math.ceil(SEC * 2) }, (_, n) => ch.map(d => { let s = 0, c = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; c++; } return Math.round(Math.sqrt(s / Math.max(1, c)) * 100); }));
