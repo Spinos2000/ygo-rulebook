@@ -1,13 +1,13 @@
 // 卓ごと45度に傾けた実際のプレイ画面で、羽根帚を通しで見るデモ（試作版だけ）。今の卓（demo3d.html）を開き、この画面の中だけで重ね方を変える。
 // 低い順：レイヤー1（渦）→ 配置の枠 → レイヤー2（光の粒）＝下の描画面 → カード（本物の卓の札）→ レイヤー3・4＝上の描画面。名前・LP・手札・ボタンは傾けず一番手前
 // 傾き（真上からの角度）：演出中は45度の見下ろし。普段は 60度（30傾ける）／平ら／45度 を切り替えて比べる
-const PLAY = 45, TILT = 350, HOLD = 1300, BASE = { sixty: 30, flat: 0, keep: 45 };
+const PLAY = 45, TILT = 350, HOLD = 1300, BASE = { sixty: 30 };
 // 演出の間は（先輩の暫定採用の案3）：画面全体が舞台になり、LP欄は細く、手札は下がって、卓が中央に大きくなる。
 // 左右のデッキ・墓地などの列は切れないように、盤の上下の横並びへなめらかに移る
 const $ = id => document.getElementById(id);
-// 卓の大きさ（下のボタン）：0＝今のまま／8・9＝左右の列を画面の外へはみ出させて中央を大きくする見切れ版（lab-size の案8・9と同じ置き方）。out は列の札の隠れる割合
-const PLAN = Number(new URLSearchParams(location.search).get('v')) || 0, OUT = { 8: .24, 9: .5, 10: .62 }[PLAN] || 0;
-// 10＝案9の置き方のまま遠近は元の強さ。手前の左右の列は多く隠れてよいが、中央の5列は切らない
+// 卓の大きさは暫定の「9遠近」：左右の列を画面の外へはみ出させて中央5列を大きく、遠近あり。OUT は手前の列の隠れる割合
+// 手札を下にしまうと確認ボタンが出る（lab-hand.js）
+const OUT = .62;
 main().catch(e => { $('wait').hidden = false; $('wait').textContent = '表示できませんでした：' + e.message; console.error(e); });
 
 async function main() {
@@ -45,20 +45,18 @@ async function main() {
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
   // 置き場の間（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ。横は列どうしを少し詰め、
   // デッキ・墓地・除外・EXなどの左右の列は元の位置関係のまま内側へ寄せる（端が切れないように）
-  if (OUT) {
+  // 置き場：位置関係は今の卓のまま、自分と相手の間を離し、左右の列は外側へ。フィールド魔法ゾーンの枠は無し
+  {
     const b = board.getBoundingClientRect(), mx = b.left + b.width / 2, my = b.top + b.height / 2;
     for (const e of board.querySelectorAll('[data-zone], [data-pile]')) {
       const r = e.getBoundingClientRect(), x = r.left + r.width / 2 - mx, y = r.top + r.height / 2 - my, kind = (e.dataset.zone || '').split(':')[1];
-      if (e.dataset.pile || kind === 'fz') { e.style.translate = `${Math.sign(x) * 164.5 - x}px 0`; continue; }
+      if (kind === 'fz') { e.style.visibility = 'hidden'; continue; }
+      if (e.dataset.pile) { e.style.translate = `${Math.sign(x) * 164.5 - x}px 0`; continue; }
       const who = e.dataset.zone.split(':')[0] === '1' ? -1 : 1, outer = Math.abs(y) > 90, to = who * (43 / 2 + r.height / 2 + (outer ? r.height + 3 : 0));
       e.style.translate = `${Math.round(x / 57) * 57 - x}px ${to - y}px`;
     }
-  } else for (const e of board.querySelectorAll('[data-zone], [data-pile]')) {
-    const r = e.getBoundingClientRect(), off = r.left + r.width / 2 - innerWidth / 2, kind = (e.dataset.zone || '').split(':')[1];
-    if (e.dataset.pile || kind === 'fz') { e.style.translate = `${-Math.sign(off) * 12}px 0`; continue; }
-    e.style.scale = '.9'; e.style.translate = `${-off / 57 * 4}px ${e.dataset.zone.split(':')[0] === '1' ? -20 : 20}px`;
   }
-  const cells = [...root.querySelectorAll('#board [data-zone], #board [data-pile]')], zones = cells.map(e => e.getBoundingClientRect());
+  const cells = [...root.querySelectorAll('#board [data-zone]:not([data-zone*=":fz:"]), #board [data-pile]')], zones = cells.map(e => e.getBoundingClientRect());
   const handLabel = [...root.querySelectorAll('#handHold, #tray')];
 
   // 描画面2枚を卓の中に差し込む：下（カードより下）→ #board → 上
@@ -82,7 +80,7 @@ async function main() {
   // 卓側の指定が強いので、枠の中の塗りは要素に直接はずす（背景が枠の中にも敷かれるように）
   for (const e of root.querySelectorAll('#board [data-zone], #board [data-pile]')) for (const [k, v] of [['background', 'transparent'], ['border-color', 'transparent'], ['box-shadow', 'none']]) e.style.setProperty(k, v, 'important');
 
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(OUT && PLAN !== 10 ? 9 : 35, 1, .1, 400); // 見切れ版は遠近を弱める
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 400);
   const env = environment(high.r);
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
@@ -157,23 +155,21 @@ async function main() {
     q1('header').style.opacity = 1 - p;
     for (const [id, ox] of [['#side1', 'left'], ['#side0', 'right']]) { const e = q1(id); e.style.transformOrigin = ox + ' top'; e.style.transform = `translateY(${-58 * p}px) scale(${1 - .0 * p}, ${1 - .45 * p})`; }
     const opp = q1('#hand1'); opp.style.transformOrigin = '50% 0'; opp.style.transform = `translateY(${-92 * p}px) scale(${1 - .4 * p})`; opp.style.opacity = 1 - .5 * p;
-    for (const e of handLabel) e.style.translate = `0 ${96 * p}px`;
+    for (const e of handLabel) if (!hand.stowed) e.style.translate = p ? `0 ${96 * p}px` : '';
   };
 
   // 傾けた時に左右の端（枚数の丸も）が画面に収まる倍率
+  // 傾けた時の倍率：左右の列は決まった割合まではみ出してよいが、中央の5列は切らない
   const fitK = deg => {
     tilt(deg);
-    if (OUT) {
-      const far = Math.max(...[...board.querySelectorAll('[data-pile], [data-zone*=":fz:"]')].map(e => { const q = e.getBoundingClientRect(); return Math.abs(q.left + q.width / 2 - innerWidth / 2) + q.width * (.5 - OUT); }));
-      const main = Math.max(...[...board.querySelectorAll('[data-zone]:not([data-zone*=":fz:"])')].map(e => { const q = e.getBoundingClientRect(); return Math.max(innerWidth / 2 - q.left, q.right - innerWidth / 2); }));
-      return Math.min(1.35, innerWidth / 2 / far, (innerWidth / 2 - 1) / main);
-    }
-    const ext = Math.max(...[...board.querySelectorAll('[data-pile], [data-pile] *, [data-zone*=":fz:"]')].map(e => { const r = e.getBoundingClientRect(); return r.width ? Math.max(innerWidth / 2 - r.left, r.right - innerWidth / 2) : 0; }));
-    return Math.min(1, (innerWidth / 2 - 2) / ext);
+    const half = innerWidth / 2;
+    const far = Math.max(...[...board.querySelectorAll('[data-pile]')].map(e => { const q = e.getBoundingClientRect(); return Math.abs(q.left + q.width / 2 - half) + q.width * (.5 - OUT); }));
+    const main = Math.max(...[...board.querySelectorAll('[data-zone]:not([data-zone*=":fz:"])')].map(e => { const q = e.getBoundingClientRect(); return Math.max(half - q.left, q.right - half); }));
+    return Math.min(1.35, half / far, (half - 1) / main);
   };
   let kRest = 1, kPlay = 1;
   const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k));
-  let base = BASE.sixty, t0 = 0, raf = 0;
+  const base = BASE.sixty; let t0 = 0, raf = 0;
   const draw = el => {
     const t = el, back = clamp((t - fx.end) / TILT); // 演出は傾き始めと同時に始める
     const deg = base + (PLAY - base) * (io(clamp(el / TILT)) - io(back));
@@ -192,13 +188,15 @@ async function main() {
   };
   const total = fx.end + TILT + HOLD;
   kPlay = fitK(PLAY);
-  const rest = () => { kRest = OUT ? fitK(base) : Math.min(fitK(base), 1); };
+  const rest = () => { kRest = fitK(base); };
+  const { CARD_POOL } = await import('./data/cardpool.js'), { setupHand } = await import('./lab-hand.js?v=20261205133253');
+  const hand = setupHand({ win, root, board, CARD_POOL, ui: $('ui') });
   // 見切れる列の枚数と名前は画面の内側へ。墓地は札が届いた時に光って枚数が増える（このデモの中だけの見せ方）
   const tags = [...board.querySelectorAll('[data-pile] .cnt, [data-pile] .pl, [data-zone*=":fz:"] .cnt')], gyCount = gyPile.querySelector('.cnt'), gyWas = gyCount?.textContent;
   const inside = t => {
     const k = camera.zoom;
     for (const n of tags) {
-      n.style.translate = ''; if (!OUT) continue;
+      n.style.translate = '';
       if (win.getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
       const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
       if (move) n.style.translate = `${move / k}px 0`;
@@ -208,17 +206,13 @@ async function main() {
     if (gyCount) { gyCount.textContent = got ? String(Number(gyWas) + theirs.length) : gyWas; gyCount.style.scale = String(1 + glow * .6); }
   };
   rest();
-  const loop = now => { if (!t0) t0 = now; const el = now - t0; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) $('keys').style.opacity = 1; };
-  const play = () => { cancelAnimationFrame(raf); t0 = 0; $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); };
+  const loop = now => { if (!t0) t0 = now; const el = now - t0; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
+  const play = () => { cancelAnimationFrame(raf); t0 = 0; hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); };
   $('again').onclick = play;
-  // 卓の大きさを切り替えたら、読み直して最初から通しで見る
-  for (const b of document.querySelectorAll('[data-v]')) {
-    b.classList.toggle('on', Number(b.dataset.v) === PLAN);
-    b.onclick = () => location.replace(`lab-45.html?v=${b.dataset.v}`);
-  }
   addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(Number(new URLSearchParams(location.search).get('t') ?? total)); });
   // 開いた直後は、普段の60度を少し見せてから始める
   $('wait').hidden = true;
+  hand.busy(false);
   const at = new URLSearchParams(location.search).get('t'); // 確かめ用：その時刻の絵で止める
   if (at != null) draw(Number(at)); else { draw(-1); setTimeout(() => { if (!raf) play(); }, 900); }
 }
