@@ -1,5 +1,6 @@
-// 盤のモンスター札の上に駒が立つ見本（試作版だけ）。卓の角度は普段の60度のまま。駒は種族の形、台座の色は属性。
-// 軽くする工夫：駒1体を材質ごとに1つの形へまとめる／影は丸い絵1枚／動いている間だけ描く
+// 盤のモンスター札の上に石の彫像の駒が立つ見本（試作版だけ）。卓の角度は普段の60度のまま。台座の色は属性。まず魔法使い・ドラゴン・戦士の3体。
+// 自分の駒は背中を向け、相手の駒はこちらを向く。攻撃宣言・効果発動・対象の時だけ、ひとまわり大きくなって上半身が動く。
+// 軽くする工夫：関節ごとに材質別の1つの形へまとめる／影は丸い絵1枚／動いている間だけ描く
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), OUT = .62, FOV = 35;
 const SIZES = [['小', .62], ['中', .82], ['大', 1.05]];
 let step = '読み込み';
@@ -25,8 +26,8 @@ async function main() {
   const pick = (race, attr) => mons.find(c => CARD_POOL[c].race === race && CARD_POOL[c].attribute === attr) || mons.find(c => CARD_POOL[c].race === race) || mons[0];
   // [種族, 属性, 表示形式]  def＝表側守備、set＝裏側守備
   const LINE = [
-    [['魔法使い族', '闇', 'atk'], ['戦士族', '地', 'atk'], ['ドラゴン族', '光', 'atk'], ['獣族', '風', 'def'], ['機械族', '地', 'set']],
-    [['悪魔族', '闇', 'atk'], ['恐竜族', '炎', 'atk'], ['天使族', '光', 'atk'], ['戦士族', '水', 'def'], ['ドラゴン族', '炎', 'atk']],
+    [['魔法使い族', '闇', 'atk'], ['ドラゴン族', '光', 'atk'], ['戦士族', '地', 'atk'], ['魔法使い族', '水', 'def'], ['戦士族', '風', 'set']],
+    [['戦士族', '炎', 'atk'], ['ドラゴン族', '闇', 'atk'], ['魔法使い族', '光', 'atk']],
   ];
   const S0 = structuredClone(win.__duel.state);
   LINE.forEach((line, p) => {
@@ -40,7 +41,7 @@ async function main() {
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
   step = '3Dの準備';
   const { THREE, environment } = await import('./lab-3d.js');
-  const { FIGURES, COLORS, parts } = await import('./lab-figures.js');
+  const { statue, pose, bumpScale, ATTR } = await import('./lab-statue.js?v=20261205113001');
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   // 卓：9遠近の置き方と60度（lab-motion と同じ）
@@ -70,76 +71,53 @@ async function main() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, W / H, 10, P * 4); camera.position.set(0, 0, P);
   camera.zoom = k; camera.setViewOffset(W, H, -(cx - W / 2) * (1 - k), -(cy - H / 2) * (1 - k), W, H);
-  scene.environment = environment(renderer);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x40384c, .8));
-  const sun = new THREE.DirectionalLight(0xfff0dc, 1.9); sun.position.set(-240, 320, 700); scene.add(sun);
+  scene.environment = environment(renderer); scene.environmentIntensity = .55;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x2c2838, .55));
+  const sun = new THREE.DirectionalLight(0xfff0dc, 2.6); sun.position.set(-520, 260, 420); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0xbcd4ff, 1.4); rim.position.set(420, 500, 120); scene.add(rim);
   // 盤の面：この中の x＝右、y＝奥、z＝盤から浮く向き
   const table = new THREE.Group(); table.position.set(cx - W / 2, H / 2 - cy, 0); table.rotation.x = -THREE.MathUtils.degToRad(30); scene.add(table);
 
-  // ---------- 駒の形：材質ごとに1つにまとめて、種族ごとに使い回す ---------- 
-  const merge = list => {
-    const pos = [], nor = [];
-    for (const m of list) { m.updateMatrix(); const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix); pos.push(g.attributes.position.array); nor.push(g.attributes.normal.array); g.dispose(); }
-    const join = a => { const out = new Float32Array(a.reduce((s, x) => s + x.length, 0)); let at = 0; for (const x of a) { out.set(x, at); at += x.length; } return out; };
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(join(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(join(nor), 3)); return g;
-  };
-  const NAMES = ['body', 'trim', 'metal', 'skin', 'glow', 'stone'];
-  const shapes = new Map(), skins = new Map();
-  const shape = race => {
-    if (!shapes.has(race)) {
-      const fig = new THREE.Group(), base = new THREE.Group(), tags = Object.fromEntries(NAMES.map(n => [n, n]));
-      (FIGURES[race] || FIGURES['戦士族'])(parts(fig, tags));
-      for (const m of fig.children) m.position.y -= .24; // 台座を薄くする分だけ下げる
-      parts(base, tags).lathe([[0, 0], [.6, 0], [.62, .04], [.52, .08], [0, .09]], 'stone');
-      shapes.set(race, NAMES.map(n => { const list = [...fig.children, ...base.children].filter(m => m.material === n); return list.length ? [n, merge(list)] : null; }).filter(Boolean));
-    }
-    return shapes.get(race);
-  };
-  const skin = attr => {
-    if (!skins.has(attr)) {
-      const [body, trim, light] = COLORS[attr] || COLORS.地, std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .26, metalness: .3, ...o });
-      skins.set(attr, { body: std(body, { emissive: body, emissiveIntensity: .12 }), trim: std(trim, { metalness: .75 }), metal: std(0xdfe4ee, { metalness: 1, roughness: .2 }),
-        skin: std(new THREE.Color(trim).lerp(new THREE.Color(0xfff4e6), .72), { metalness: .1 }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(light).lerp(new THREE.Color(0xffffff), .35) }),
-        // 台座＝属性の色
-        stone: std(body, { metalness: .5, roughness: .2, emissive: body, emissiveIntensity: .35 }) });
-    }
-    return skins.get(attr);
-  };
   const soft = stops => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [at, col] of stops) g.addColorStop(at, col); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
   const shadowMap = soft([[0, 'rgba(0,0,0,.6)'], [.55, 'rgba(0,0,0,.3)'], [1, 'rgba(0,0,0,0)']]);
+  const dotMap = soft([[0, 'rgba(255,255,255,1)'], [.45, 'rgba(255,255,255,.7)'], [1, 'rgba(255,255,255,0)']]);
   const ringMap = soft([[0, 'rgba(255,255,255,0)'], [.62, 'rgba(255,255,255,0)'], [.8, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']]);
   const flat = (map, extra) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, ...extra }));
 
-  let size = Number(Q.get('size') ?? 1), way = Q.get('in') || 'rise', toward = true;
+  let size = Number(Q.get('size') ?? 1), way = Q.get('in') || 'rise', who = 'all';
   const S = win.__duel.state, pieces = [];
   for (const [key, at] of places) {
     const [p, kind, i] = key.split(':'); if (kind !== 'mz') continue;
     const uid = S.players[p].mzone[i]; if (uid == null) continue;
     const card = S.cards[uid]; if (!card.faceUp) continue; // 裏側守備は駒を出さない
-    const d = CARD_POOL[card.code], mats = skin(d.attribute);
-    const body = new THREE.Group(); // 形は y が上。盤では z が上
-    for (const [name, geo] of shape(d.race)) body.add(new THREE.Mesh(geo, mats[name]));
+    const d = CARD_POOL[card.code], st = statue(d.race, d.attribute);
+    const body = new THREE.Group(); body.add(st.root); // 形は y が上。盤では z が上
     const stand = new THREE.Group(); stand.rotation.x = Math.PI / 2; stand.add(body);
     const holder = new THREE.Group(); holder.add(stand); holder.position.set(at.x, -at.y, 1);
     const shadow = flat(shadowMap); shadow.position.set(at.x + CW * .06, -at.y - CW * .06, .6);
-    const ring = flat(ringMap, { blending: THREE.AdditiveBlending, color: (COLORS[d.attribute] || COLORS.地)[2] }); ring.position.set(at.x, -at.y, 1.2);
+    const ring = flat(ringMap, { blending: THREE.AdditiveBlending, color: st.light }); ring.position.set(at.x, -at.y, 1.2);
+    const waves = [0, 1, 2].map(() => { const w = flat(ringMap, { blending: THREE.AdditiveBlending, color: st.light }); w.visible = false; table.add(w); return w; });
+    const dust = (n, color, px, add) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const o = new THREE.Points(g, new THREE.PointsMaterial({ map: dotMap, color, size: px * renderer.getPixelRatio(), sizeAttenuation: false, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); o.visible = false; o.frustumCulled = false; table.add(o); return o; };
+    const motes = dust(28, st.light, 5, true), sand = dust(36, 0xcdb994, 2.6, false);
     table.add(shadow, ring, holder);
-    pieces.push({ p: Number(p), i: Number(i), uid, at, body, holder, shadow, ring, d, t0: Infinity, out: null, el: root.querySelector(`#board [data-zone="${key}"] .card`) });
+    pieces.push({ p: Number(p), i: Number(i), uid, at, body, holder, shadow, ring, d, st, waves, motes, sand, act: null, t0: Infinity, out: null, el: root.querySelector(`#board [data-zone="${key}"] .card`) });
   }
   pieces.sort((a, b) => a.p - b.p || a.i - b.i);
 
   // ---------- 動き ----------
   const clamp = v => Math.max(0, Math.min(1, v)), out = v => 1 - (1 - v) ** 3, io = v => v * v * (3 - 2 * v);
   const back = v => 1 + 2.2 * (v - 1) ** 3 + 1.2 * (v - 1) ** 2;
-  const IN = { rise: 800, drop: 900 }, OUTMS = { kill: 700, move: 800 };
+  const IN = { rise: 800, drop: 900 }, OUTMS = { kill: 700, move: 800 }, ACT = 2200;
   const bits = Array.from({ length: 26 }, () => { const m = new THREE.Mesh(new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ roughness: .3, metalness: .4, transparent: true })); m.visible = false; table.add(m); return m; });
   const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   let burst = null;
   const draw = now => {
     let busy = false;
     const U = CW * SIZES[size][1] / 1.25; // 形の長さ1が画面の何px か
+    bumpScale.value = U;
     for (const q of pieces) {
-      const own = q.p === 0, face = own ? (toward ? -.45 : Math.PI - .45) : -.35;
+      // 常に対面：自分は背中、相手はこちら向き（少しだけ斜めにして形が分かるように）
+      const face = q.p === 0 ? Math.PI - .32 : -.32;
       let s = 1, sy = 1, z = 1, turn = face, x = q.at.x, y = -q.at.y, light = 0, grow = 1;
       const t = (now - q.t0) / IN[way];
       let seen = now >= q.t0;
@@ -154,6 +132,20 @@ async function main() {
         if (q.out.kind === 'kill') { s *= v < .18 ? 1 + v : 0; x += v < .18 ? Math.sin(v * 160) * 2 : 0; light = Math.max(light, 1 - v); grow = 1 + v * 1.4; }
         else { const gy = places.get(`pile:${q.p}:gy`) || { x: q.at.x + 150, y: q.at.y }, m = io(v); x += (gy.x - q.at.x) * m; y += (-gy.y + q.at.y) * m; z += Math.sin(v * Math.PI) * CW * 1.6; s *= 1 - m * .85; turn += m * 5; if (v >= 1) s = 0; }
         if (q.el && v >= (q.out.kind === 'kill' ? .18 : .1)) q.el.style.visibility = 'hidden';
+      }
+      // 攻撃宣言・効果発動・対象：ひとまわり大きく、上半身が動く
+      let a = null, at = 0;
+      if (q.act) { at = (now - q.act.t0) / ACT; if (at < 1) { busy = true; if (at > 0) a = q.act.name; } else q.act = null; }
+      pose(q.st, a, at);
+      const swell = a ? io(clamp(at / .16)) * (1 - io(clamp((at - .84) / .16))) : 0;
+      s *= 1 + swell * .42; z += swell * 2;
+      q.waves.forEach((w, n) => { const v = a ? at * 2.4 - n * .38 : -1; w.visible = v > 0 && v < 1; if (w.visible) { w.position.set(x, y, 1.4 + n * .1); w.scale.setScalar(CW * (.7 + v * 1.7)); w.material.opacity = (1 - v) * .85; } });
+      q.motes.visible = q.sand.visible = !!a && swell > .02;
+      if (a) {
+        const size0 = U * 1.2, m = q.motes.geometry.attributes.position, d = q.sand.geometry.attributes.position;
+        for (let n = 0; n < m.count; n++) { const ang = rnd(n) * Math.PI * 2 + at * 2.5, r = size0 * (.55 + rnd(n + 7) * .55), v = (rnd(n + 13) + at * 1.7) % 1; m.setXYZ(n, x + Math.cos(ang) * r, y + Math.sin(ang) * r, v * size0 * 2.4); }
+        for (let n = 0; n < d.count; n++) { const ang = rnd(n + 200) * Math.PI * 2, r = size0 * (.2 + rnd(n + 230) * .55), v = (rnd(n + 260) + at * 2.6) % 1; d.setXYZ(n, x + Math.cos(ang) * r, y + Math.sin(ang) * r * .6, (1 - v * v) * size0 * (1 + rnd(n + 290) * .8)); }
+        m.needsUpdate = d.needsUpdate = true; q.motes.material.opacity = swell; q.sand.material.opacity = swell * .9;
       }
       q.holder.visible = seen && s > .001;
       q.holder.position.set(x, y, z); q.holder.scale.set(U * s, U * s, U * s * sy); q.body.rotation.y = turn;
@@ -181,22 +173,61 @@ async function main() {
   const kick = () => { if (!running) { running = true; frames = spent = 0; requestAnimationFrame(tick); } };
   const summon = () => {
     burst = null; const now = performance.now();
-    pieces.forEach((q, n) => { q.out = null; if (q.el) q.el.style.visibility = ''; q.t0 = now + 200 + n * 230; });
+    pieces.forEach((q, n) => { q.out = q.act = null; if (q.el) q.el.style.visibility = ''; q.t0 = now + 200 + n * 230; });
     kick();
   };
   const leave = kind => {
     const now = performance.now(), q = pieces.find(q => !q.out && now >= q.t0 + IN[way]); if (!q) return;
-    q.out = { kind, t0: now }; if (kind === 'kill') burst = { t0: now, x: q.at.x, y: -q.at.y, color: (COLORS[q.d.attribute] || COLORS.地)[0] };
+    q.out = { kind, t0: now }; if (kind === 'kill') burst = { t0: now, x: q.at.x, y: -q.at.y, color: (ATTR[q.d.attribute] || ATTR.地)[0] };
     kick();
   };
   const mark = () => {
     for (const b of $('sizes').children) b.classList.toggle('on', Number(b.dataset.s) === size);
     for (const b of document.querySelectorAll('[data-in]')) b.classList.toggle('on', b.dataset.in === way);
+    for (const b of document.querySelectorAll('[data-who]')) b.classList.toggle('on', b.dataset.who === who);
   };
   SIZES.forEach(([name], n) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.s = n; b.textContent = '大きさ ' + name; b.onclick = () => { size = n; mark(); kick(); }; $('sizes').appendChild(b); });
   for (const b of document.querySelectorAll('[data-in]')) b.onclick = () => { way = b.dataset.in; mark(); summon(); };
   $('again').onclick = summon; $('kill').onclick = () => leave('kill'); $('move').onclick = () => leave('move');
-  $('turn').onclick = () => { toward = !toward; $('turn').textContent = '自分の駒：' + (toward ? 'こちら向き' : '相手向き'); kick(); };
+  const play = name => {
+    const now = performance.now();
+    pieces.filter(q => !q.out && (who === 'all' || q.d.race === who)).forEach((q, n) => { q.act = { name, t0: now + n * 90 }; q.t0 = Math.min(q.t0, now - 5000); });
+    kick(); if (near) near.play(name);
+  };
+  for (const b of document.querySelectorAll('[data-act]')) b.onclick = () => play(b.dataset.act);
+  for (const b of document.querySelectorAll('[data-who]')) b.onclick = () => { who = b.dataset.who; mark(); if (near) near.show(who === 'all' ? '魔法使い族' : who); };
+  // 近くで見る：同じ像を大きく。指で左右に回せる
+  let near = null;
+  const closer = () => {
+    const cv = $('near'), r = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.toneMapping = THREE.ACESFilmicToneMapping;
+    const sc = new THREE.Scene(); sc.background = new THREE.Color(0x14131a); sc.environment = environment(r); sc.environmentIntensity = .55;
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x2c2838, .55));
+    for (const [c, i, x, y, z] of [[0xfff0dc, 2.8, -4, 4, 3], [0xbcd4ff, 1.8, 4, 2, -3]]) { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); sc.add(l); }
+    const cam = new THREE.PerspectiveCamera(30, 1, .1, 40), made = new Map();
+    let cur = null, yaw = -.5, act = null, live = false, sx = null;
+    const frame = () => {
+      const w = cv.clientWidth, h = cv.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.position.set(0, 2.3, Math.max(6.2, 4.6 / cam.aspect)); cam.lookAt(0, 1.3, 0); cam.updateProjectionMatrix();
+      let t = 0; if (act) { t = (performance.now() - act.t0) / ACT; if (t >= 1) act = null; }
+      pose(cur, act?.name, t); cur.root.rotation.y = yaw; bumpScale.value = 1; r.render(sc, cam);
+      live = !!act; if (live) requestAnimationFrame(frame);
+    };
+    const draw1 = () => { if (!live && !cv.hidden) frame(); };
+    cv.onpointerdown = e => { sx = e.clientX; cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = e => { if (sx == null) return; yaw += (e.clientX - sx) * .012; sx = e.clientX; draw1(); };
+    cv.onpointerup = cv.onpointercancel = () => { sx = null; };
+    return {
+      show(race) { for (const o of made.values()) o.root.visible = false; if (!made.has(race)) { const st = statue(race, race === '魔法使い族' ? '闇' : race === 'ドラゴン族' ? '光' : '地'); made.set(race, st); sc.add(st.root); } cur = made.get(race); cur.root.visible = true; draw1(); },
+      play(name) { act = { name, t0: performance.now() }; draw1(); },
+      at(name, t, y) { yaw = y ?? yaw; act = null; pose(cur, name, t); cur.root.rotation.y = yaw; bumpScale.value = 1; r.render(sc, cam); },
+      redraw: draw1,
+    };
+  };
+  let nearView = null;
+  $('look').onclick = () => {
+    const cv = $('near'); cv.hidden = !cv.hidden; $('look').classList.toggle('on', !cv.hidden);
+    if (!cv.hidden) { nearView ||= closer(); near = nearView; near.show(who === 'all' ? '魔法使い族' : who); } else near = null;
+  };
+  window.__near = () => nearView;
   window.__piece = { draw: t => { draw(t); renderer.render(scene, camera); report(); }, pieces };
   mark(); $('wait').hidden = true; summon();
 }

@@ -8,7 +8,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f5f2eb;font-family:"H
 #keys div{display:flex;gap:4px}
 button{flex:1;font:700 12px/1.2 inherit;min-height:34px;padding:2px 4px;border-radius:9px;border:2px solid #f1c95b;background:#1c2742;color:#ffe9a8;cursor:pointer}
 button.on{background:#f1c95b;color:#1c1606}
-#load{position:fixed;right:6px;bottom:124px;z-index:9;background:#000c;color:#fff;border-radius:8px;padding:4px 8px;font-size:11px}
+#near{position:fixed;left:0;top:0;width:100%;height:calc(100% - 190px);z-index:8;touch-action:none}
+#near[hidden]{display:none}
+#load{position:fixed;right:6px;bottom:166px;z-index:9;background:#000c;color:#fff;border-radius:8px;padding:4px 8px;font-size:11px}
 #wait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#000d;color:#fff;padding:12px 18px;border-radius:10px}
 #wait[hidden]{display:none}
 </style></head>
@@ -16,11 +18,13 @@ button.on{background:#f1c95b;color:#1c1606}
 <iframe id="table" title="卓" tabindex="-1" scrolling="no"></iframe>
 <canvas id="fx"></canvas>
 <div id="wait">読み込み中…</div>
+<canvas id="near" hidden></canvas>
 <nav id="keys">
+<div><button type="button" data-act="attack">⚔ 攻撃宣言</button><button type="button" data-act="effect">✦ 効果発動</button><button type="button" data-act="target">◎ 対象</button></div>
+<div><button type="button" data-who="all">全部</button><button type="button" data-who="魔法使い族">魔法使い</button><button type="button" data-who="ドラゴン族">ドラゴン</button><button type="button" data-who="戦士族">戦士</button><button type="button" id="look">近くで見る</button></div>
 <div id="sizes"></div>
-<div><button type="button" data-in="rise">出方A せり上がる</button><button type="button" data-in="drop">出方B 降りてくる</button></div>
-<div><button type="button" id="again">▶ 召喚</button><button type="button" id="kill">1体 破壊</button><button type="button" id="move">1体 墓地へ</button><button type="button" id="turn">自分の駒：こちら向き</button></div>
+<div><button type="button" data-in="rise">出方A</button><button type="button" data-in="drop">出方B</button><button type="button" id="again">▶ 召喚</button><button type="button" id="kill">破壊</button><button type="button" id="move">墓地へ</button></div>
 </nav>
 <div id="load"></div>
-<script type="module" src="lab-piece.js?v=20261205201308"></script>
+<script type="module" src="lab-piece.js?v=20261205113001"></script>
 </body></html>
