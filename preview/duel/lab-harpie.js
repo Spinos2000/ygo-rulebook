@@ -207,6 +207,8 @@ function shatterMesh(scene, map, w, h, seed) {
 // ctx.stand：卓ごと傾けて見る時。羽・光・風を盤の上に立て（高さ＝盤の法線）、背景は床にする
 export function build(ctx) {
   const stand = !!ctx.stand, HOVER = 2.35;
+  // 傾く見せ方では、傾き始めと同時に背景・光が立ち上がり、羽も降り始める（降りた後の時間は同じ）
+  const F0 = stand ? -450 : FALL0, FADE = stand ? 220 : 400, DIM = stand ? 450 : 700, OPEN = stand ? 700 : 1100, L0 = stand ? 0 : 150, L1 = stand ? 450 : 900;
   begin(ctx);
   const st = stage(ctx), { scene, camera } = st;
   // 傾けて見る時の背景は、プレイマット（盤）の端までちょうど敷く
@@ -251,8 +253,8 @@ export function build(ctx) {
   const FZ = 2; // 大きな羽が舞う高さ
   const draw = t => {
     const clock = t / 1000;
-    const dim = io(seg(t, 0, 700)) * (1 - io(seg(t, LEAVE - 200, OFF + 500)));
-    bg(dim * .92, clock * 1.6, cx, cy, out(seg(t, 0, 1100)) * 9);
+    const dim = io(seg(t, 0, DIM)) * (1 - io(seg(t, LEAVE - 200, OFF + 500)));
+    bg(dim * .92, clock * 1.6, cx, cy, out(seg(t, 0, OPEN)) * 9);
     motes.begin(); air.begin();
     for (let i = 0; i < (LIGHT ? 90 : 170); i++) {
       const [a, b, c, d] = SEEDS[i], ang = a * 6.283 + clock * (.15 + c * .35), r = .3 + b * 3.6;
@@ -262,16 +264,16 @@ export function build(ctx) {
     air.end();
 
     // 大きな羽：左右に揺れながら降りる → まっすぐ立つ → 金具を上に高速で回る → 上へ抜けて消える
-    const fall = seg(t, FALL0, FALL1), calm = 1 - io(seg(t, FALL0 + 1500, FALL1)), sway = Math.sin(fall * Math.PI * 4.2);
+    const fall = seg(t, F0, FALL1), calm = 1 - io(seg(t, FALL0 + 1500, FALL1)), sway = Math.sin(fall * Math.PI * 4.2);
     const spin = Math.max(0, t - SPIN) / 1000, ramp = io(seg(t, SPIN, SPIN + 1200)), up = inn(seg(t, LEAVE, OFF + 500));
     const angle = spin < 1.2 ? 9 * spin * spin : 12.96 + 21.6 * (spin - 1.2);
     const fx = cx + sway * 1.25 * calm, fy = cy + (1 - (fall * .7 + out(fall) * .3)) * 5.6 + Math.abs(sway) * .28 * calm + up * 6;
     if (stand) { // 高さから降りる。奥行きにも少し揺れる
-      holder.position.set(fx, cy + Math.cos(fall * 9) * .6 * calm, HOVER + (1 - (fall * .7 + out(fall) * .3)) * 6.5 + Math.abs(sway) * .28 * calm + up * 7);
+      holder.position.set(fx, cy + Math.cos(fall * 9) * .6 * calm, HOVER + (1 - (fall * .7 + out(fall) * .3)) * 4.4 + Math.abs(sway) * .28 * calm + up * 7);
     } else big.g.position.set(fx, fy, FZ + Math.cos(fall * 9) * .6 * calm);
     big.g.rotation.set(Math.sin(fall * 11) * .55 * calm, angle + Math.sin(fall * 6.5) * .9 * calm, Math.cos(fall * Math.PI * 4.2) * .95 * calm);
     big.g.scale.set(1, 1 + up * .5, 1);
-    const shown = io(seg(t, FALL0, FALL0 + 400)) * (1 - seg(t, OFF, END - 200));
+    const shown = io(seg(t, Math.max(0, F0), Math.max(0, F0) + FADE)) * (1 - seg(t, OFF, END - 200));
     big.g.opacity(shown);
     for (const g of ghosts) {
       g.m.position.copy(big.g.position); g.m.rotation.set(0, angle - g.i * .42, 0); g.m.scale.copy(big.g.scale);
@@ -285,7 +287,7 @@ export function build(ctx) {
       if (stand) motes.put(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r * .7, HOVER - 1.8 + f * 3.7, .03 + c * .05, [1, 2.2, 1.6], wind * Math.sin(f * Math.PI) * .8);
       else motes.put(cx + Math.cos(ang) * r, cy - 1.8 + f * 3.7, FZ + Math.sin(ang) * r * .7, .03 + c * .05, [1, 2.2, 1.6], wind * Math.sin(f * Math.PI) * .8);
     }
-    light(io(seg(t, 150, 900)) * (1 - .55 * seg(t, RIP, RIP + 900)) * (1 - seg(t, LEAVE, OFF + 300)), clock, cx + sway * .3 * calm, cy, FZ, stand);
+    light(io(seg(t, L0, L1)) * (1 - .55 * seg(t, RIP, RIP + 900)) * (1 - seg(t, LEAVE, OFF + 300)), clock, cx + sway * .3 * calm, cy, FZ, stand);
 
     // 波紋：羽の中心から3重に広がる
     const rz = .45;
