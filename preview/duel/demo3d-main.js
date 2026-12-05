@@ -105,6 +105,17 @@ const stageCss = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index
 function overlay(file) {
   stop();
   if (FXMODE === 'none') return; // 演出なし：卓の動きだけ
+  if (FXMODE === '2d') { // 2D：作り直した札だけ。無い札は卓の動きだけ
+    const two = ready2d.get(file); if (!two) return;
+    frame = two.play({ host: window, root: host.shadowRoot, onDone: () => { timer = setTimeout(stop, 60); } });
+    $('shield').hidden = false; guard = setTimeout(stop, 15000);
+    return;
+  }
+  if (TABLE[file] && ready45.has(file)) {
+    frame = table45.play(ready45.get(file), window, () => { timer = setTimeout(stop, 60); });
+    $('shield').hidden = false; guard = setTimeout(stop, 20000);
+    return;
+  }
   if (PARTS.has(file) && ready3d.has(file)) {
     const { stage, mod } = ready3d.get(file);
     frame = stage.play(file, mod, window, () => { timer = setTimeout(stop, 60); });
@@ -190,7 +201,32 @@ let warming = null;
 const MOMO_PARTS = (await import(`./lab-ported-momo.js?v=${STAMP}`).catch(() => ({ default: [] }))).default;
 const PARTS = new Set(['lab-sever', 'lab-erase', 'lab-prison', 'lab-tomb', 'lab-judge', 'lab-three2', 'lab-cyclone', 'lab-pit', 'lab-call', 'lab-foolish', ...MOMO_PARTS]);
 const ready3d = new Map();
+// 傾く卓に乗せる札（MOMOの名簿）。名簿に無い札は今までどおり
+const TABLE = (await import(`./lab-table45-list.js?v=${STAMP}`).catch(() => ({ default: {} }))).default;
+const ready45 = new Map(), ready2d = new Map();
+let table45 = null;
+addEventListener('resize', () => table45?.measure());
 async function warm(file) {
+  if (FXMODE === '2d') {
+    const two = TABLE[file]?.two; if (!two) return;
+    warming = true;
+    try { const mod = await import(`${two}?v=${STAMP}`); await mod.load?.(); ready2d.set(file, mod); } catch (e) { console.error(e); }
+    warming = null; since = performance.now();
+    return;
+  }
+  if (TABLE[file]) {
+    warming = true;
+    try {
+      window.__fx3d = { q: QUALITY };
+      const [base, mod] = await Promise.all([import(`./lab-table45.js?v=${STAMP}`), import(`${TABLE[file].part}?v=${STAMP}`)]);
+      table45 ||= await base.setupTable(host.shadowRoot);
+      await mod.load?.();
+      await table45.prepare(mod, window);
+      ready45.set(file, mod);
+      warming = null; since = performance.now();
+      return;
+    } catch (e) { console.error(e); warming = null; } // 準備できない時は、今までの出し方へ
+  }
   if (PARTS.has(file)) {
     warming = true;
     try {
@@ -281,6 +317,8 @@ window.fx3dChosen = () => {
 };
 window.fx3dNewMonster = p => { const S = window.__duel.state; for (const u of S.players[p].mzone) if (u != null && !atStart.has(u)) { const r2 = rectOfUid(u); if (r2) return { code: S.cards[u].code, rect: r2 }; } return fresh[p]; };
 window.fx3dTarget = () => targeted;
+/* 発動の前に場にあった札（本当の結果を見せる部品が使う。場所は index と zone から測る） */
+window.fx3dBefore = () => field0.map(({ uid, p, zone, code, faceUp }) => ({ uid, p, zone, code, faceUp }));
 /* 卓の側（sig-none.js）が、3Dが終わるまで待つための窓口 */
 window.fx3dWait = onStart => new Promise(done => {
   const n = shown, t0 = performance.now(); let started = false;

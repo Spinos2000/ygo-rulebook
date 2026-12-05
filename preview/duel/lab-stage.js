@@ -48,7 +48,7 @@ function make(mod, host) {
 }
 
 /** 場の中の形と絵だけを捨てる（material は捨てない＝シェーダーを作り直さない） */
-function release(p) {
+export function release(p) {
   const seen = new Set();
   const drop = x => { if (x && !seen.has(x)) { seen.add(x); x.dispose?.(); } };
   p.part.dispose?.();
