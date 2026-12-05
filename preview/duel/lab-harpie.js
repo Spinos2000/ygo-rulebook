@@ -255,16 +255,19 @@ export function build(ctx) {
   const real = [];
   if (table) {
     const S = table.__duel.state, root = table.document.getElementById('duel-host').shadowRoot;
+    // 使った側＝羽根帚を発動した札の持ち主。壊すのはその相手の魔法・罠とフィールド魔法（自分の札は残る）
+    const used = Object.values(S.cards).filter(c => c.code === '4678'), caster = (used.find(c => c.zone === 'szone') || used.find(c => c.zone === 'gy'))?.controller ?? 0;
     for (const e of root.querySelectorAll('#board [data-zone] [data-uid]')) {
       const [p, kind] = e.closest('[data-zone]').dataset.zone.split(':'), card = S.cards[Number(e.dataset.uid)];
-      if (p !== '1' || (kind !== 'st' && kind !== 'fz') || !card || card.zone === 'szone' || card.zone === 'fzone') continue;
+      if (p !== String(1 - caster) || (kind !== 'st' && kind !== 'fz') || !card || card.zone === 'szone' || card.zone === 'fzone') continue;
       const at = at3d(e.getBoundingClientRect()); if (!at) continue;
       const face = e.classList.contains('back') ? (ctx.chain ? tex(labelled(cardBack(), e)) : null) : tex(table.fx3dCard(card.code));
       const gy = at3d(rectIn(`[data-pile="${card.owner ?? 1}:gy"]`));
       real.push({ x: at.x, y: at.y, w: at.w, face, gy });
     }
   }
-  const spots = real.length ? real : [-1.25, 0, 1.25].map(x => ({ x, y: 2.1, w: CW, face: null, gy: null }));
+  // 実際の卓では、壊れた札が無ければ何も割らない（見本の札を出さない）
+  const spots = real.length || table ? real : [-1.25, 0, 1.25].map(x => ({ x, y: 2.1, w: CW, face: null, gy: null }));
 
   const targets = spots.map((s, i) => {
     const map = s.face || back, k = s.w / CW;
@@ -282,7 +285,7 @@ export function build(ctx) {
   const smalls = targets.flatMap((tg, i) => [0, 1, 2].map(k => { const n = i * 3 + k; const m = stand ? fluffy(.78, .23) : new THREE.Mesh(smallGeo, plumeMat()); scene.add(m); return { m, tg, k, n, s: SEEDS[(250 + i * 7 + k) % 400] }; }));
   // ctx.chain：波紋に近い順に1枚ずつ割る（lab-45）。枚数が多い時は間を詰めて、全部で 0.75 秒までに収める
   const STEP = targets.length > 1 ? Math.min(150, 750 / (targets.length - 1)) : 0;
-  const breaks = ctx.chain ? targets.map((_, i) => ripAt + i * STEP) : null;
+  const breaks = ctx.chain && targets.length ? targets.map((_, i) => ripAt + i * STEP) : null;
   const rays = stand ? skyRays(scene) : null, halo = stand ? (ctx.chain ? halo3d(scene) : haloSprite(scene)) : null;
   const dots = n => ctx.chain ? motes3d(scene, n) : st.particles(n);
   const motes = dots(stand ? (LIGHT ? 1700 : 2400) : LIGHT ? 220 : 420), air = dots(LIGHT ? 90 : 170);
