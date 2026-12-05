@@ -6,17 +6,31 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f5f2eb;font-family:"H
 #ui{position:fixed;inset:0;pointer-events:none}
 #ui>*{pointer-events:auto}
 button{font:700 12px/1.2 inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#keys{position:fixed;left:0;right:0;bottom:0;z-index:9;display:flex;gap:4px;padding:3px 4px calc(3px + env(safe-area-inset-bottom));background:#000d}
-#keys button{flex:1;min-height:32px;border-radius:8px;border:2px solid #f1c95b;background:#1c2742;color:#ffe9a8}
+#keys{position:fixed;right:6px;top:6px;z-index:9;display:flex;gap:4px;padding:3px;border-radius:10px;background:#000d}
+#keys button{min-width:56px;min-height:34px;border-radius:8px;border:2px solid #f1c95b;background:#1c2742;color:#ffe9a8}
 #keys button.on{background:#f1c95b;color:#1c1606}
-.hit{position:absolute;border:2px solid rgba(255,225,130,.85);border-radius:8px;background:rgba(255,225,130,.08);padding:0}
-.row{position:absolute;left:4px;right:4px;display:flex;gap:4px}
-.row button{flex:1;min-height:34px;border-radius:9px;border:2px solid #2b3350;background:#fffdf8;color:#232838;white-space:nowrap;padding:0 2px;box-shadow:0 2px 0 #2b3350}
-.row button b{font-size:15px;margin-left:3px}
-.row.opp button{border-color:#a94a50;box-shadow:0 2px 0 #a94a50}
-.row.me button{border-color:#3b5bb0;box-shadow:0 2px 0 #3b5bb0}
+#swipe{position:absolute;left:0;right:0;bottom:0;touch-action:none}
+#panel{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:5px;padding:2px 6px calc(6px + env(safe-area-inset-bottom));touch-action:none;transform:translateY(46px);opacity:0;visibility:hidden;transition:transform .3s cubic-bezier(.3,.8,.3,1),opacity .24s,visibility 0s .3s}
+#panel.on{transform:none;opacity:1;visibility:visible;transition:transform .3s .08s cubic-bezier(.3,.8,.3,1),opacity .24s .08s}
+#panel .back{align-self:center;min-width:170px;min-height:30px;border-radius:15px;border:2px solid #232838;background:#fffdf8;color:#232838;font-size:13px}
+.line{display:grid;grid-template-columns:30px repeat(4,1fr);gap:5px}
+.who{display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;border-radius:8px;color:#fff;font-size:14px;font-weight:800;letter-spacing:2px}
+.opp .who{background:#a63f47}.me .who{background:#2f52a8}
+.key{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;padding:2px 0;border-radius:11px;border:2px solid;overflow:hidden}
+.opp .key{border-color:#a63f47;background:#fdeced;color:#6d1d25;box-shadow:0 3px 0 #a63f47}
+.me .key{border-color:#2f52a8;background:#e9eefc;color:#16275c;box-shadow:0 3px 0 #2f52a8}
+.key:active{transform:translateY(2px)}
+.key i{font-style:normal;font-size:12px;font-weight:800;white-space:nowrap}
+.key b{font-size:22px;line-height:1.05;font-weight:800}
+.shape2 .key{flex-direction:row;gap:2px;padding:3px 1px}
+.shape2 .pic{width:24px;height:36px;flex:none;border-radius:3px;box-shadow:1px 2px 0 rgba(0,0,0,.35)}
+.shape2 .pic img{display:block;width:100%;height:100%;border-radius:3px}
+.shape2 .pic.none{border:2px dashed currentColor;box-shadow:none;opacity:.5}
+.shape2 .txt{display:flex;flex-direction:column;align-items:center;min-width:0}
+.shape2 .key i{font-size:10px;letter-spacing:-1px}
+.shape2 .key b{font-size:19px}
 #dim{position:fixed;inset:0;background:rgba(10,14,24,.35);z-index:4}
-#sheet{position:fixed;left:0;right:0;bottom:41px;max-height:48%;z-index:6;display:flex;flex-direction:column;background:#fffdf8;color:#232838;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.4)}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:48%;z-index:6;display:flex;flex-direction:column;background:#fffdf8;color:#232838;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.4)}
 .head{display:flex;align-items:center;gap:6px;padding:8px 8px 4px}
 .head h2{flex:1;margin:0;font-size:16px}
 .close{min-width:76px;min-height:40px;border-radius:10px;border:2px solid #232838;background:#232838;color:#fff;font-size:14px}
@@ -32,9 +46,6 @@ button{font:700 12px/1.2 inherit;cursor:pointer;-webkit-tap-highlight-color:tran
 #detail img{width:96px;align-self:flex-start;border-radius:4px}
 #detail h3{margin:0 0 4px;font-size:16px}
 #detail p{margin:0 0 8px;font-size:13px;line-height:1.6;font-weight:600;white-space:pre-wrap}
-.fan{position:fixed;inset:0;z-index:6;perspective:700px;pointer-events:none}
-.fan button{position:absolute;width:64px;pointer-events:auto;transition:transform .26s cubic-bezier(.2,.8,.3,1.1),opacity .2s;transform-style:preserve-3d;filter:drop-shadow(0 10px 8px rgba(0,0,0,.5))}
-#fanbar{position:fixed;left:6px;right:6px;z-index:7;background:#fffdf8;color:#232838;border:2px solid #232838;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #wait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#000d;color:#fff;padding:12px 18px;border-radius:10px}
 [hidden]{display:none!important}
 </style></head>
@@ -42,6 +53,6 @@ button{font:700 12px/1.2 inherit;cursor:pointer;-webkit-tap-highlight-color:tran
 <iframe id="table" title="卓" tabindex="-1" scrolling="no"></iframe>
 <div id="ui"></div>
 <div id="wait">読み込み中…</div>
-<nav id="keys"><button type="button" data-k="A">案A 置き場</button><button type="button" data-k="B">案B ボタン列</button><button type="button" data-k="C">案C 扇</button></nav>
-<script type="module" src="lab-piles.js?v=20261205132115"></script>
+<nav id="keys"><button type="button" data-k="1">形1 文字</button><button type="button" data-k="2">形2 絵つき</button></nav>
+<script type="module" src="lab-piles.js?v=20261205132657"></script>
 </body></html>
