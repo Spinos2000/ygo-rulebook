@@ -11,3 +11,13 @@
 低いうなり（431390）ときらめき（877981）は前から手元にある素材。
 
 ※ Drop - Water は 2026-12-05 の直しで鳴らさなくなった（ファイルは残してある）。
+
+## ブラック・ホール（2026-12-06。先輩が MOMO のチャットで「4件とも取り込む」と回答。ログイン不要の試聴用 mp3、各ページで CC0 を確認）
+| ファイル | 名前（作者） | ページ | 条件 |
+|---|---|---|---|
+| 453850__kyles__wind-suck.mp3 | cool hollow wind cavern effect chimney fireplace air suck（kyles） | https://freesound.org/people/kyles/sounds/453850/ | CC0 |
+| 856174__brktkrgll__sub-rumble.mp3 | Subterranean Deep Sub-Bass Rumble Drop（brktkrgll） | https://freesound.org/people/brktkrgll/sounds/856174/ | CC0 |
+| 446010__slavicmagic__backwards-whoosh.mp3 | Backwards Whoosh（SlavicMagic） | https://freesound.org/people/SlavicMagic/sounds/446010/ | CC0 |
+| 767310__hano-van-dalen__cards-dropping.mp3 | GAMEMisc_Cards Dropping_HvD_OwSFX（Hano_van_Dalen） | https://freesound.org/people/Hano_van_Dalen/sounds/767310/ | CC0 |
+
+うなり（431390）と嵐の風（735350）は前から手元にある素材。

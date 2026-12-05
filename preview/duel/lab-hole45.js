@@ -263,6 +263,17 @@ export function build(ctx) {
 
   const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + 1.25, 2.9); };
   return {
+    // 効果音の時刻（秒）：消える・落ちる・枠へ戻る。x は左右の位置（-1〜1）
+    cues: (() => {
+      const side = c => Math.max(-.8, Math.min(.8, ((c.at ? c.at.x : ctx.cast.to.x) - board.x) / (board.w / 2 || 1)));
+      const rest = [...cards.filter(c => !c.destroy), ...(cast ? [cast] : [])];
+      return {
+        end: END / 1000, fall: FALL / 1000, lastIn: lastIn / 1000,
+        gone: cards.filter(c => c.destroy).map(c => (c.start + SUCK) / 1000),
+        get falls() { return rest.map(c => ({ at: (FALL + c.r[2] * 520 + 430 + c.r[3] * 200) / 1000, x: side(c) })); },
+        get home() { return rest.map(c => ({ at: (BACK + c.r[1] * 250 + 480) / 1000, x: side(c) })); },
+      };
+    })(),
     end: END, breaks: [], layout, draw, low: [bg.m, vortex.mesh, stars.mesh],
     arrive: list.map(c => c.destroy ? FIRST + list.filter(x => x.destroy).indexOf(c) * STEP + SUCK + 800 : null),
     light: t => 1 - .62 * io(seg(t, SLOW, SLOW + 900)) * (1 - io(seg(t, FALL, FALL + 900))),
