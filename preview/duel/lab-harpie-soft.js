@@ -87,8 +87,12 @@ export function fluffy(len, wid, small = false, jade = false) {
   if (!small) add(vaneMesh(vane, u, { len: len * .96, wid: wid * .94, z: -.09, wave: .7, tint: jade ? 0x6fb89a : 0x8fc9b4, strength: jade ? 1.3 : .9 }), 1.8);
   add(vaneMesh(vane, u, { len, wid, strength: jade ? 1.9 : 1.05 }), 1.9);
   // 回っている間も形が分かるように、直角に交わる羽の面（回り始めにだけ現れる）
-  let cross = null, crossU = null;
+  let cross = null, crossU = null, rim = null, rimU = null;
   if (jade) {
+    // ふちの輝き：ひと回り大きい面を光として足し、本体を上に重ねて、はみ出た所だけが光る
+    rimU = { time: u.time, flow: u.flow, alpha: { value: 0 } };
+    rim = add(vaneMesh(wisp, rimU, { len: len * 1.09, wid: wid * 1.34, z: -.03, wave: .4, tint: 0xffe6a0, strength: 2.2 }), 1.7);
+    rim.material.blending = THREE.AdditiveBlending; rim.visible = false;
     crossU = { time: u.time, flow: u.flow, alpha: { value: 0 } };
     cross = add(vaneMesh(vane, crossU, { len: len * .98, wid: wid * .9, wave: .6, tint: 0x9fe0c0, strength: 1.5 }), 1.95);
     cross.rotation.y = Math.PI / 2;
@@ -107,7 +111,8 @@ export function fluffy(len, wid, small = false, jade = false) {
   }
   g.userData.u = u;
   /** 時計・そよぎの強さ・濃さ */
-  g.userData.set = (time, flow, alpha, turning = 0) => {
+  g.userData.set = (time, flow, alpha, turning = 0, holy = 0) => {
+    if (rim) { rimU.alpha.value = alpha * holy * (.75 + .15 * Math.sin(time * 4)); rim.visible = alpha * holy > .01; }
     u.time.value = time; u.flow.value = flow; u.alpha.value = alpha;
     if (cross) { crossU.alpha.value = alpha * turning; cross.visible = alpha * turning > .01; }
     for (const m of g.children) if (m.userData.k !== undefined) { m.material.opacity = alpha * .85; m.rotation.z = m.userData.z + Math.sin(time * 3.4 + m.userData.k) * flow * .35; }
