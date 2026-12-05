@@ -40,6 +40,11 @@ async function main() {
   const host = { __duel: { state: { ...S, cards } }, document: doc, fx3dBoard: win.fx3dBoard, fx3dCard: win.fx3dCard, fx3dBack: win.fx3dBack, fx3dPicked: () => '4678' };
   // このデモの間は盤の大きさを固定する（傾けた後の見かけの大きさで、卓が盤を組み直さないように）
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
+  // 置き場の間をあける（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ寄せて、境目を大きく離す
+  for (const e of board.querySelectorAll('[data-zone]')) {
+    const [who, kind] = e.dataset.zone.split(':'); if (kind === 'fz') continue;
+    e.style.scale = '.9'; e.style.translate = `0 ${who === '1' ? -20 : 20}px`;
+  }
   const cells = [...root.querySelectorAll('#board [data-zone], #board [data-pile]')], before = cells.map(e => e.getBoundingClientRect());
   const owner = e => (e.dataset.zone || e.dataset.pile).split(':')[0];
   const isSide = (e, i) => !!e.dataset.pile || /:fz:/.test(e.dataset.zone || '');

@@ -19,6 +19,11 @@ async function main() {
   await new Promise(ok => setTimeout(ok, 4000)); // 手札が開いて盤の大きさが決まるまで
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
   const { THREE } = await import('./lab-3d.js');
+  // 置き場の間をあける（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ寄せて、境目を大きく離す
+  for (const e of board.querySelectorAll('[data-zone]')) {
+    const [who, kind] = e.dataset.zone.split(':'); if (kind === 'fz') continue;
+    e.style.scale = '.9'; e.style.translate = `0 ${who === '1' ? -20 : 20}px`;
+  }
   const b = board.getBoundingClientRect(), W = innerWidth, H = innerHeight, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
 
   // プレイマットの色は下の板に移し、その上に描画面、その上に盤（札・枠・数字はいつも手前でそのまま読める）
