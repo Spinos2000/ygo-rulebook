@@ -30,7 +30,7 @@ async function main() {
 
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261204204445');
-  const part = await import('./lab-harpie.js?v=20261205115434');
+  const part = await import('./lab-harpie.js?v=20261205120405');
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
   const cards = { ...S.cards }, theirs = [...root.querySelectorAll('#board [data-zone^="1:st"] [data-uid]')];
