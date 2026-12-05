@@ -10,7 +10,7 @@ const spineX = (v, wid) => Math.sin(v * v * 2.2) * wid * .55 - wid * .12; // 軸
 function featherCanvas(kind) {
   const W = kind === 'down' ? 256 : 512, H = kind === 'down' ? 256 : 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); x.lineCap = 'round';
-  const hue = (v, a, light) => `hsla(${146 + v * 22},${66 - v * 8}%,${light - 8}%,${a})`;
+  const hue = (v, a, light) => `hsla(${146 + v * 22},${74 - v * 8}%,${light - 21}%,${Math.min(1, a * 1.18)})`;
   const puff = (px, py, r, v, a) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, hue(v, a, 88)); g.addColorStop(1, hue(v, 0, 80)); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
   // 縮れた綿毛1本
   const curl = (px, py, ang, len, v, a, w) => {
@@ -89,7 +89,7 @@ export function fluffy(len, wid, small = false) {
     const geo = new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < (LIGHT ? 7 : 10); i++) {
       const [a, b, c, d] = SEEDS[(i * 11 + 5) % 400];
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: down, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: i % 3 ? 0xffffff : 0xcdf5e2 }));
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: down, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: i % 3 ? 0xd2f2e2 : 0xa6e0c6 }));
       m.position.set((a - .5) * wid * .55 + spineX(.1 + b * .14, wid) * .35, len * (.5 - .05 - b * .14), (c - .5) * wid * .6);
       m.rotation.set((c - .5) * 1.4, (a - .5) * 1.8, d * 6.28); m.scale.setScalar(wid * (.36 + d * .42));
       m.userData = { z: m.rotation.z, k: d * 6.28 }; add(m, 2.1);
@@ -109,17 +109,23 @@ export function fluffy(len, wid, small = false) {
 export function seaFloor(scene, f) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, land: { value: -1 }, storm: { value: 0 }, murk: { value: 0 }, center: { value: new THREE.Vector2() } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h, (LIGHT ? 96 : 130) * (f.inner ? 1.7 : 1), (LIGHT ? 124 : 168) * (f.inner ? 1.7 : 1)), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, depthTest: true,
-    vertexShader: `uniform float time, land, storm, murk; uniform vec2 center; varying vec3 col;
+    vertexShader: `uniform float time, land, storm, murk; uniform vec2 center; varying vec3 col; varying vec2 vq, vp; varying float still;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+      // 静かな水面：向きの違ううねりを重ねて高低を作る
+      float calm(vec2 q){
+        float h = sin(q.x * 1.35 + q.y * .75 + time * 1.05) * .075 + sin(q.y * 2.05 - q.x * 1.15 - time * 1.25) * .052 + sin(q.x * 3.3 - q.y * 2.4 + time * 1.7) * .022 + (noise(q * 2.6 + vec2(time * .35, -time * .28)) - .5) * .06;
+        float r = length(q);
+        if (land > 0.) for (int i = 0; i < 3; i++) { float age = land - float(i) * .45; if (age > 0.) { float x = r - age * 1.25; h += (.1 + .09 * storm) * sin(x * 17.) * exp(-x * x * 14.) * exp(-age * .45) * (1. - float(i) * .22); } }
+        return h;
+      }
       // 荒れは着水点から外へ広がる
       float rough(float r){ return clamp(storm * 2.2 - r * .24, 0., 1.); }
       float high(vec2 q){
         float r = length(q), s = rough(r);
         // 渦を巻くほど、波の模様ごとねじれていく
         float tw = murk * 2.2 / (1. + r * .55) + storm * .6 / (1. + r), c = cos(tw), sn = sin(tw); vec2 w = mat2(c, sn, -sn, c) * q;
-        float h = sin(w.x * 2.1 + w.y * .7 + time * .9) * .022 + sin(w.y * 2.9 - w.x * 1.2 - time * 1.1) * .018 + sin((w.x - w.y) * 5.3 + time * 1.6) * .006;
-        if (land > 0.) for (int i = 0; i < 3; i++) { float age = land - float(i) * .45; if (age > 0.) { float x = r - age * 1.25; h += (.075 + .09 * storm) * sin(x * 17.) * exp(-x * x * 14.) * exp(-age * .45) * (1. - float(i) * .22); } }
+        float h = calm(w);
         float chop = (noise(w * 1.5 + vec2(time * 1.3, -time * .7)) - .5) * .42 + (noise(w * 3.4 - time * 2.1) - .5) * .2 + sin(r * 4.2 - time * 7. + noise(w) * 3.) * .09;
         h += chop * s;
         float a = atan(q.y, q.x + .0001), n = noise(q * 1.1 + vec2(time * .32, -time * .24)) - .5;
@@ -145,13 +151,45 @@ export function seaFloor(scene, f) {
         dark = mix(dark, vec3(.58, .045, .22), smoothstep(.72, .95, t));
         dark = dark * (.25 + 1.35 * diff) * sh * .88 + vec3(.35, .12, .22) * pow(max(0., dot(n, H)), 24.) * sh;
         // 色は中心から外へ染まっていく
-        col = mix(sea, dark, clamp(murk * 1.9 - r * .17, 0., 1.));
+        float turned = clamp(murk * 1.9 - r * .17, 0., 1.);
+        col = mix(sea, dark, turned); vq = q; vp = p; still = (1. - s) * (1. - turned);
         ${f.inner ? `// 盤の外は奥行きを持って暗く沈む
         float far_ = max(abs(p.x) - ${(f.inner.w / 2).toFixed(3)}, abs(p.y) - ${(f.inner.h / 2).toFixed(3)});
         col *= mix(1., .34, smoothstep(0., 2.6, far_)); h -= smoothstep(0., 3., far_) * .5 * (1. - noise(p * .8 + time * .1));` : ''}
         float edge = smoothstep(0., .55, min(${(f.w / 2).toFixed(3)} - abs(p.x), ${(f.h / 2).toFixed(3)} - abs(p.y)));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, h * edge, 1.); }`,
-    fragmentShader: 'uniform float alpha; varying vec3 col; void main(){ gl_FragColor = vec4(col, alpha); }' }));
+    fragmentShader: `uniform float alpha, time, land, storm; varying vec3 col; varying vec2 vq, vp; varying float still;
+      float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+      // 静かな水面：向きの違ううねりを重ねて高低を作る
+      float calm(vec2 q){
+        float h = sin(q.x * 1.35 + q.y * .75 + time * 1.05) * .075 + sin(q.y * 2.05 - q.x * 1.15 - time * 1.25) * .052 + sin(q.x * 3.3 - q.y * 2.4 + time * 1.7) * .022 + (noise(q * 2.6 + vec2(time * .35, -time * .28)) - .5) * .06;
+        float r = length(q);
+        if (land > 0.) for (int i = 0; i < 3; i++) { float age = land - float(i) * .45; if (age > 0.) { float x = r - age * 1.25; h += (.1 + .09 * storm) * sin(x * 17.) * exp(-x * x * 14.) * exp(-age * .45) * (1. - float(i) * .22); } }
+        return h;
+      }
+      void main(){
+        vec3 c = col; float a = alpha;
+        if (still > .003) {
+          float h = calm(vq);
+          vec2 g = vec2(calm(vq + vec2(.03, 0.)) - h, calm(vq + vec2(0., .03)) - h) / .03;
+          g += (vec2(noise(vq * 7. + time * .8), noise(vq * 7. - time * .7 + 9.)) - .5) * .09; // 細かいさざ波
+          vec3 n = normalize(vec3(-g * 1.15, 1.)), E = normalize(vec3(0., -.68, .73)), L = normalize(vec3(-.35, .72, .6)), R = reflect(-E, n);
+          // 水の中：斜めに覗くので底は奥へずれて見え、波で屈折して揺れる。底の起伏と、差し込む光の網目
+          vec2 b1 = vq - E.xy / E.z * .55 + n.xy * .45, b2 = vq - E.xy / E.z * 1.2 + n.xy * .7;
+          float bed = noise(b2 * 1.1) * .65 + noise(b2 * 2.7) * .35;
+          float net = pow(1. - abs(noise(b1 * 2.4 + time * .45) - noise(b1 * 2.4 - time * .38 + 5.)), 9.);
+          float far_ = smoothstep(0., 4.4, length(vq * vec2(1.1, .85)));
+          vec3 deep = mix(vec3(.0, .022, .055), vec3(.015, .17, .19), smoothstep(.25, .8, bed)) * (1. - .45 * far_) + vec3(.08, .42, .36) * net * (.45 - .3 * far_);
+          // 水面の反射：空の明るさと、細い光の筋
+          vec3 sky = mix(vec3(.05, .17, .3), vec3(.34, .62, .76), smoothstep(.05, .95, R.y * .8 + R.x * .25 + .25));
+          float fres = clamp(.06 + 2.6 * pow(1. - max(0., dot(n, E)), 3.), 0., .6);
+          vec3 sea = mix(deep, sky, fres) * clamp(1. + h * 2.6, .5, 1.5);
+          sea += vec3(1., 1., .96) * pow(max(0., dot(R, L)), 160.) * .85 + vec3(.5, .85, .8) * pow(max(0., dot(R, L)), 14.) * .13;
+          c = mix(col, sea, still);
+        }
+        gl_FragColor = vec4(c, a);
+      }` }));
   m.position.z = .02; m.renderOrder = -3; scene.add(m);
   const set = (alpha, time, x, y, land, storm, murk) => { m.visible = alpha > 0; u.alpha.value = alpha; u.time.value = time; u.center.value.set(x, y); u.land.value = land; u.storm.value = storm; u.murk.value = murk; };
   set.mesh = m;
