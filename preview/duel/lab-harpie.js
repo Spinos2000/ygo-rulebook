@@ -115,20 +115,6 @@ function beam(scene) {
   return (alpha, time, x, y, z, stand) => { g.visible = alpha > 0; u.alpha.value = alpha * .19; u.time.value = time; if (stand) { g.position.set(x, y, 5.4); g.rotation.x = Math.PI / 2; } else { g.position.set(x, y + 2.4, z - .5); g.rotation.x = .1; } };
 }
 
-/** 後光：輪の形に光る面と、放射状の細い光。主役の羽の後ろに描く */
-function haloSprite(scene) {
-  const make = draw => { const c = document.createElement('canvas'); c.width = c.height = 256; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); };
-  const ring = make(x => { const g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(60,255,170,.10)'); g.addColorStop(.34, 'rgba(90,255,190,.34)'); g.addColorStop(.52, 'rgba(255,224,140,.55)'); g.addColorStop(.7, 'rgba(255,200,110,.14)'); g.addColorStop(1, 'rgba(255,200,110,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); });
-  const beams = make(x => { x.translate(128, 128); for (let i = 0; i < 28; i++) { x.rotate(Math.PI / 14); const len = i % 2 ? 126 : 92, g = x.createLinearGradient(36, 0, len, 0); g.addColorStop(0, 'rgba(255,236,170,.75)'); g.addColorStop(1, 'rgba(255,236,170,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(36, -2.6); x.lineTo(len, -.4); x.lineTo(len, .4); x.lineTo(36, 2.6); x.fill(); } });
-  for (const [s, order] of [[beams, 3.05], [ring, 3.1]]) { s.renderOrder = order; scene.add(s); }
-  return (a, time, x, y, z) => {
-    ring.visible = beams.visible = a > .01;
-    const beat = 1 + Math.sin(time * 3.2) * .05;
-    ring.position.set(x, y, z); ring.scale.set(2.5 * beat, 3.5 * beat, 1); ring.material.opacity = a * .9;
-    beams.position.set(x, y, z); beams.scale.set(3.9, 4.6, 1); beams.material.opacity = a * .6; beams.material.rotation = time * .35;
-  };
-}
-
 /** 空が開ける光の筋：高い所から盤へ斜めに差す光の筒 */
 function skyRays(scene) {
   const list = [[-2.2, 1.4, -.28, .55], [-.8, -2, -.14, .8], [.4, 2.4, .08, .5], [1.5, -.6, .2, .7], [2.5, 1.8, .34, .45]].map(([x, y, lean, wide]) => {
@@ -141,27 +127,19 @@ function skyRays(scene) {
   return (alpha, time, cx, cy) => list.forEach((r, i) => { r.m.visible = alpha > .01; r.mat.uniforms.alpha.value = alpha * (.3 + .08 * Math.sin(time * 3 + i * 2)); r.m.position.set(cx + r.x, cy + r.y, 4.2); r.m.rotation.set(Math.PI / 2, 0, r.lean); });
 }
 
-/** 回る羽の横を巻く風の帯：太さのあるらせんの管を3本 */
+/** 回る羽の横を巻く風：管の線ではなく、らせんに流れる粒ともや（輪に見えないように、半径・高さ・長さをばらす） */
 function ribbons(scene, tube = .028) {
-  const mat = new THREE.MeshBasicMaterial({ color: 0x8affd0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true });
-  const list = [0, 1, 2].map(i => {
-    const pts = Array.from({ length: 70 }, (_, k) => { const v = k / 69, a = v * Math.PI * 3.2 + i * 2.1, rad = .55 + Math.sin(v * Math.PI) * .5 + i * .08; return V(Math.cos(a) * rad, -1.9 + v * 3.6, Math.sin(a) * rad); });
-    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 140, tube, 6), uv = geo.attributes.uv, col = new Float32Array(uv.count * 3);
-    for (let k = 0; k < uv.count; k++) col.fill(Math.sin(uv.getX(k) * Math.PI) ** 3, k * 3, k * 3 + 3);
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; scene.add(m); return m;
-  });
-  return (alpha, clock, x, y, z) => { mat.opacity = alpha * .6; list.forEach((m, i) => { m.visible = alpha > 0; m.position.set(x, y, z); m.rotation.y = -clock * (7 + i * 1.3); }); };
-}
-
-/** 波紋：太さのある輪が広がる（半径だけ大きくなって、太さは保つ） */
-function ripple(scene) {
-  const u = { R: { value: 0 }, w: { value: .1 }, alpha: { value: 0 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 128, 12), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'uniform float R, w; varying float k; void main(){ float a = uv.x * 6.2831853, b = uv.y * 6.2831853; k = sin(b); float r = R + cos(b) * w; gl_Position = projectionMatrix * modelViewMatrix * vec4(cos(a) * r, sin(a) * r, sin(b) * w, 1.); }',
-    fragmentShader: 'uniform float alpha; varying float k; void main(){ float f = pow(max(k, 0.), 3.); gl_FragColor = vec4(mix(vec3(.2,.8,.58), vec3(1.05,1.25,1.15), f), alpha * (.1 + .7 * f)); }' }));
-  m.frustumCulled = false; m.renderOrder = 3; scene.add(m);
-  return (x, y, z, R, w, alpha) => { m.visible = alpha > 0 && R > 0; m.position.set(x, y, z); u.R.value = R; u.w.value = w; u.alpha.value = alpha; };
+  const group = new THREE.Group(); scene.add(group);
+  const dust = softMotes(group, 190);
+  return (alpha, clock, x, y, z) => {
+    dust.begin();
+    if (alpha > 0) for (let i = 0; i < 190; i++) {
+      const [p, q, r, w] = SEEDS[(i * 5 + Math.round(tube * 1000)) % 400], u = (p + clock * (.5 + q * .6)) % 1, ang = r * 6.283 + clock * (4 + w * 5) + u * 4.5;
+      const rad = (.35 + q * 1.05) * (.7 + Math.sin(u * Math.PI) * .45), big = i % 7 === 0;
+      dust.put(x + Math.cos(ang) * rad, y - 1.9 + u * 3.6 + (w - .5) * .7, z + Math.sin(ang) * rad, big ? tube * 9 + w * .22 : tube * (.8 + w * 2.2), [.54, 1.25, 1], alpha * Math.sin(u * Math.PI) * (big ? .14 : .75));
+    }
+    dust.end();
+  };
 }
 
 /** 札の絵が付いたガラスの破片。割れて手前へ飛び（p）、そのあと墓地へ吸い込まれる（q） */
@@ -232,7 +210,8 @@ function shatterMesh(scene, map, w, h, seed) {
   return { m, u };
 }
 
-import { motes3d, halo3d, labelled } from './lab-harpie-solid.js?v=20261205223933';
+import { labelled } from './lab-harpie-solid.js?v=20261205230533';
+import { softMotes, gust, aura } from './lab-soft.js?v=20261205230747';
 
 // ctx.stand：卓ごと傾けて見る時。羽・光・風を盤の上に立て（高さ＝盤の法線）、背景は床にする
 export function build(ctx) {
@@ -248,7 +227,7 @@ export function build(ctx) {
   let floor = stand && ctx.host?.fx3dBoard ? at3d(ctx.host.fx3dBoard().board) : null;
   // ctx.wide：盤の外（画面の端の先）まで演出の空間にする見比べ用（lab-room）
   if (floor && ctx.wide) floor = { ...floor, w: floor.w * 2.4, h: floor.h * 4.2, inner: { w: floor.w, h: floor.h } };
-  const sea = floor ? seaFloor(scene, floor) : null, bg = sea || vortex(scene, floor), light = beam(scene), waves = [ripple(scene), ripple(scene), ripple(scene)];
+  const sea = floor ? seaFloor(scene, floor) : null, bg = sea || vortex(scene, floor), light = beam(scene), waves = [0, 1, 2].map(i => gust(scene, { seed: i * 613, color: i === 1 ? [.9, 1.2, 1.1] : [.35, 1.2, .85] }));
   const back = tex(cardBack());
 
   // 壊す札：卓で使った時は、画面にまだ残っている相手の魔法・罠のうち、状態では墓地へ行った物（本物の場所・枚数・表裏）。見本では伏せ3枚
@@ -286,8 +265,8 @@ export function build(ctx) {
   // ctx.chain：波紋に近い順に1枚ずつ割る（lab-45）。枚数が多い時は間を詰めて、全部で 0.75 秒までに収める
   const STEP = targets.length > 1 ? Math.min(150, 750 / (targets.length - 1)) : 0;
   const breaks = ctx.chain && targets.length ? targets.map((_, i) => ripAt + i * STEP) : null;
-  const rays = stand ? skyRays(scene) : null, halo = stand ? (ctx.chain ? halo3d(scene) : haloSprite(scene)) : null;
-  const dots = n => ctx.chain ? motes3d(scene, n) : st.particles(n);
+  const rays = stand ? skyRays(scene) : null, halo = stand ? aura(scene) : null;
+  const dots = n => softMotes(scene, n);
   const motes = dots(stand ? (LIGHT ? 1700 : 2400) : LIGHT ? 220 : 420), air = dots(LIGHT ? 90 : 170);
   // 発動した羽根帚の札（ctx.cast）：手札から出て魔法・罠の場所に置かれ、終わりに自分の墓地へ向かう
   const cast = ctx.cast ? makeCard(tex(ctx.cast.face), back) : null; if (cast) scene.add(cast);
@@ -348,7 +327,7 @@ export function build(ctx) {
       big.g.scale.set(1, 1 + up * .5, 1);
     }
     // 着水のしぶき（ほんの少し、静かに）
-    if (stand && t > LAND && t < LAND + 900) { const e = (t - LAND) / 900; for (let n = 0; n < 24; n++) { const [p, q] = SEEDS[60 + n], ang = p * 6.283, d = .25 + out(e) * (.4 + q * .8); motes.put(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, WATER + Math.sin(e * Math.PI) * q * .45, .035 + q * .04, [1.3, 2, 1.9], (1 - e) * .8); } }
+    if (stand && t > LAND && t < LAND + 900) { const e = (t - LAND) / 900; for (let n = 0; n < 24; n++) { const [p, q] = SEEDS[60 + n], ang = p * 6.283 + q * 2, d = .1 + out(e) * (.15 + q * 1.15); motes.put(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, WATER + Math.sin(e * Math.PI) * q * .45, .035 + q * .04, [1.3, 2, 1.9], (1 - e) * .8); } }
     const shown = io(seg(t, Math.max(0, F0), Math.max(0, F0) + FADE)) * (stand ? 1 - melt : 1 - seg(t, offAt, endAt - 200));
     big.g.opacity(shown);
     // 降りる間は毛先をほとんど揺らさない（震えて見えないように）
@@ -376,7 +355,7 @@ export function build(ctx) {
         // 水しぶき：床から斜め上へ吹き上がって落ちる
         for (let i = 0; i < (LIGHT ? 220 : 320); i++) { const [a, b, c, d] = SEEDS[(i * 7 + 51) % 400], u = (d + clock * (1.1 + b * .8) + (i % 5) * .13) % 1, ang = a * 6.283 + clock * 1.8 + u * 1.2, rad = .7 + c * 2.3 + u * (.6 + b); motes.put(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad * 1.2, .08 + Math.sin(u * Math.PI) * (.35 + b * 1.7), .035 + c * .07, i % 3 ? [1.5, 2, 2.2] : [2.3, 2.5, 2.5], gale * (1 - u * u) * .9); }
         // 床を押し広げる風の輪
-        for (let k = 0; k < 3; k++) { const u = (clock * 1.25 + k / 3) % 1, R = .4 + u * 3.6; for (let n = 0; n < 60; n++) { const ang = n / 60 * 6.283 + clock * 3 + k; motes.put(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R * 1.15, .12, .07 * (1 - u) + .02, [1.2, 1.9, 1.8], gale * (1 - u) * .85); } }
+        for (let n = 0; n < 150; n++) { const [a, b, c] = SEEDS[(n * 11 + 3) % 400], u = (clock * 1.25 + b) % 1, ang = a * 6.283 + clock * 3 + u * 2.5, R = (.4 + u * 3.6) * (.65 + c * .7); motes.put(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R * 1.15, .1 + c * c * .7, .035 + a * .07, [1.2, 1.9, 1.8], gale * Math.sin(u * Math.PI) * .75); }
       }
       if (gale > 0) {
         for (let i = 0; i < (LIGHT ? 80 : 130); i++) {
@@ -398,7 +377,7 @@ export function build(ctx) {
     waves.forEach((w, i) => {
       const age = (t - ripAt - i * 260) / 1000, R = age * RIP_V;
       w(cx, cy, rz, Math.max(0, R), (.17 - i * .045) * (1 + R * .16), age > 0 && R < 6.5 ? (1 - R / 6.5) ** 1.3 * (1 - i * .22) : 0);
-      if (i === 0 && age > 0 && R < 3.8) for (let n = 0; n < 70; n++) { const [a, b] = SEEDS[n + 120], ang = n / 70 * 6.283 + a * .2; motes.put(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R, rz + (b - .5) * .6, .025 + b * .045, [1.2, 2, 1.6], 1 - R / 3.8); }
+      if (i === 0 && age > 0 && R < 3.8) for (let n = 0; n < 70; n++) { const [a, b, c] = SEEDS[n + 120], ang = a * 6.283 + R * .3, r = R * (.55 + c * .55); motes.put(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, rz + (b - .2) * .9, .03 + b * .06, [1.2, 2, 1.6], 1 - R / 3.8); }
     });
 
     // 相手の札：浮いて高速で回る → 波紋が触れた札から割れる → 破片が墓地へ

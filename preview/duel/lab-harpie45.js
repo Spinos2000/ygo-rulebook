@@ -1,5 +1,5 @@
 // 羽根帚の 3D 部品：傾く卓の土台（lab-table45.js）に乗せる形。中身は lab-harpie.js（見本 lab-45 と同じ作り）
-import { build as harpie } from './lab-harpie.js?v=20261205224830';
+import { build as harpie } from './lab-harpie.js?v=20261205230747';
 import { at3d } from './lab-momo.js?v=20261204204445';
 import { puff3d } from './lab-harpie-solid.js?v=20261205224830';
 import { reading, soundFor, CODE } from './lab-harpie-real.js?v=20261205225046';
@@ -24,7 +24,7 @@ export function build(ctx) {
     },
   });
   // 盤の外まで：高さのちがうもやと光の粒
-  const sky = new THREE.Group(), puffs = [], gem = new THREE.OctahedronGeometry(.5);
+  const sky = new THREE.Group(), puffs = [], gem = new THREE.IcosahedronGeometry(.45, 2);
   for (let i = 0; i < 54; i++) {
     const [a, b, c, d] = SEEDS[(i * 3 + 7) % 400], glow = i % 3 === 0;
     const m = glow ? new THREE.Mesh(gem, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })) : puff3d(i);

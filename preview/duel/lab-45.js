@@ -56,7 +56,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261204204445');
-  const part = await import('./lab-harpie.js?v=20261205223933');
+  const part = await import('./lab-harpie.js?v=20261205230747');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -127,7 +127,7 @@ async function main() {
   const sky = new THREE.Group(), puffs = [];
   {
     const { SEEDS } = await import('./lab-common.js'), { puff3d } = await import('./lab-harpie-solid.js?v=20261205223933');
-    const gem = new THREE.OctahedronGeometry(.5);
+    const gem = new THREE.IcosahedronGeometry(.45, 2);
     for (let i = 0; i < 54; i++) {
       const [a, b, c, d] = SEEDS[(i * 3 + 7) % 400], glow = i % 3 === 0;
       const m = glow ? new THREE.Mesh(gem, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })) : puff3d(i);

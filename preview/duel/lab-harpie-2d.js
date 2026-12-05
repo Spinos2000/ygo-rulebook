@@ -15,6 +15,8 @@ function featherPicture() {
   x.lineWidth = 9; x.beginPath(); x.arc(110, 34, 22, 0, 7); x.stroke(); x.lineWidth = 6; x.beginPath(); x.ellipse(110, 76, 24, 9, 0, 0, 7); x.stroke();
   return c;
 }
+/** ふちのない光のかたまり */
+const blot = (x, px, py, r, rgb, a) => { if (a <= 0 || r <= 0) return; const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
 let feather = null;
 export async function load() { feather ||= featherPicture(); }
 
@@ -49,21 +51,19 @@ export function play({ host, root, onDone }) {
     const g = x.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * .7);
     g.addColorStop(0, `rgba(${col([70, 150, 165], [120, 20, 70])},${.34 * on})`); g.addColorStop(1, `rgba(${col([10, 55, 80], [20, 0, 25])},${.66 * on})`);
     x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.lineCap = 'round';
-    for (let i = 0; i < 34; i++) { // 風の帯
-      const r = 40 + rnd(i) * W * .75, a = rnd(i + 3) * 6.283 + clock * (.5 + storm * 3.2) * (.6 + rnd(i + 7));
-      x.strokeStyle = `rgba(${storm > .5 && i % 3 === 0 ? '255,150,190' : '200,255,230'},${on * (.12 + storm * .22) * (1 - dawn * .7)})`; x.lineWidth = 1 + rnd(i + 11) * 3;
-      x.beginPath(); x.ellipse(cx, cy, r, r * .62, 0, a, a + .5 + storm); x.stroke();
+    for (let i = 0; i < 260; i++) { // 風：線ではなく、渦に流れる粒ともや
+      const r = 30 + rnd(i) * W * .8, a = rnd(i + 3) * 6.283 + clock * (.5 + storm * 3.2) * (.4 + rnd(i + 7)), big = i % 6 === 0;
+      blot(x, cx + Math.cos(a) * r + (rnd(i + 13) - .5) * 30, cy + Math.sin(a) * r * .66 + (rnd(i + 15) - .5) * 60, big ? 26 + rnd(i + 11) * 34 : 1.5 + rnd(i + 11) * 4.5, storm > .5 && i % 3 === 0 ? '255,150,190' : '200,255,230', on * (big ? .13 : .6) * (1 - dawn * .7));
     }
-    if (t > LAND && t < LAND + 1200) for (let i = 0; i < 3; i++) { const k = seg(t, LAND + i * 200, LAND + 800 + i * 200); x.strokeStyle = `rgba(220,255,245,${(1 - k) * .8})`; x.lineWidth = 3; x.beginPath(); x.ellipse(cx, cy, k * W * .35, k * W * .2, 0, 0, 7); x.stroke(); }
-    // 波紋
-    for (let i = 0; i < 3; i++) { const k = seg(t, RIP - 500 + i * 220, RIP + 900 + i * 220); if (k > 0 && k < 1) { x.strokeStyle = `rgba(160,255,215,${(1 - k) * .85})`; x.lineWidth = 10 - i * 2.5; x.beginPath(); x.ellipse(cx, cy, k * W * .9, k * W * .68, 0, 0, 7); x.stroke(); } }
+    if (t > LAND && t < LAND + 1200) for (let i = 0; i < 46; i++) { const k = seg(t, LAND + rnd(i) * 250, LAND + 900 + rnd(i + 2) * 300), a = rnd(i + 4) * 6.283, d = 12 + k * W * (.08 + rnd(i + 6) * .26); blot(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d * .6 - Math.sin(k * 3.14) * 26 * rnd(i + 8), 3 + rnd(i + 9) * 9, '220,255,245', (1 - k) * .8); }
+    // 広がる風：輪の線ではなく、散らばるもやと粒
+    { const k = seg(t, RIP - 500, RIP + 1300); if (k > 0 && k < 1) for (let i = 0; i < 150; i++) { const a = rnd(i + 20) * 6.283 + k, d = k * W * (.45 + rnd(i + 33) * .55), big = i % 5 === 0; blot(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d * .78, big ? 22 + rnd(i) * 30 : 2 + rnd(i) * 6, '170,255,220', (1 - k) * (big ? .3 : .85)); } }
     // 大きな羽：揺れながら降りる → 着水 → 起き上がって回る → 光になって消える
     const fall = io(seg(t, 0, LAND)), rise = io(seg(t, 3600, 4800)), spin = Math.max(0, t - 4250) / 1000;
     const fx_ = cx + Math.sin(fall * 9.4) * W * .22 * (1 - fall), fy = lerp(lerp(-120, cy, fall), cy - H * .17, rise);
     const flip = Math.cos(spin < 1.2 ? 8 * spin * spin : 11.5 + 19 * (spin - 1.2));
     const shown = 1 - io(seg(t, 8000, 8900));
-    if (rise > .5) { const h = x.createRadialGradient(fx_, fy, 10, fx_, fy, W * .3); h.addColorStop(0, `rgba(255,230,150,${.45 * rise * shown})`); h.addColorStop(1, 'rgba(255,230,150,0)'); x.fillStyle = h; x.fillRect(0, 0, W, H); }
+    if (rise > .5) for (let i = 0; i < 70; i++) { const u = (rnd(i + 50) + clock * (.15 + rnd(i + 51) * .2)) % 1, a = rnd(i + 52) * 6.283 + clock * (1 + rnd(i + 53)), d = W * (.05 + rnd(i + 54) * .16), big = i % 6 === 0; blot(x, fx_ + Math.cos(a) * d, fy + (.5 - u) * H * .3, big ? 36 : 2 + rnd(i + 55) * 4, i % 3 ? '255,228,160' : '170,255,215', Math.sin(u * 3.14) * rise * shown * (big ? .22 : .85)); }
     plume(fx_, fy, H * .27, lerp(1.15 + Math.sin(fall * 12) * .35 * (1 - fall), 0, rise), shown, Math.max(.12, Math.abs(flip)) * Math.sign(flip || 1));
     // 相手の札：回る → 順に割れる → 破片が墓地へ
     for (const [n, o] of targets.entries()) {
@@ -79,11 +79,12 @@ export function play({ host, root, onDone }) {
         const px = lerp(o.x + (u - .33) * o.w + Math.cos(a) * d, o.gy.x, q), py = lerp(o.y + (v - .37) * o.h + Math.sin(a) * d, o.gy.y, q) - Math.sin(q * Math.PI) * 60;
         x.save(); x.translate(px, py); x.rotate((p * 5 + q * 4) * (rnd(i + 17) - .5) * 2); x.globalAlpha = 1 - seg(q, .85, 1);
         const sw = o.w / 3 * (1 - .6 * q), sh = o.h / 4 * (1 - .6 * q);
-        x.beginPath(); x.moveTo(-sw / 2, -sh / 2); x.lineTo(sw / 2, i % 2 ? -sh / 2 : 0); x.lineTo(i % 2 ? 0 : -sw / 4, sh / 2); x.closePath(); x.clip();
+        // 角の丸いいびつなかけら
+        x.beginPath(); for (let k = 0; k <= 7; k++) { const g = k / 7 * 6.283, r = .42 + rnd(i * 9 + n + (k % 7)) * .22, qx = Math.cos(g) * sw * r, qy = Math.sin(g) * sh * r; if (!k) x.moveTo(qx, qy); else x.quadraticCurveTo(Math.cos(g - .45) * sw * r * 1.12, Math.sin(g - .45) * sh * r * 1.12, qx, qy); } x.closePath(); x.clip();
         x.drawImage(o.img, u * o.img.width, v * o.img.height, o.img.width / 3, o.img.height / 4, -sw / 2, -sh / 2, sw, sh);
-        x.strokeStyle = 'rgba(200,255,240,.9)'; x.lineWidth = 2; x.stroke(); x.restore();
+        x.restore(); blot(x, px, py, sw * .8, '190,255,235', .25 * (1 - q));
       }
-      const f = seg(t, o.hit, o.hit + 350); if (f < 1) { x.fillStyle = `rgba(230,255,245,${(1 - f) * .75})`; x.beginPath(); x.arc(o.x, o.y, o.w * (.4 + f), 0, 7); x.fill(); }
+      const f = seg(t, o.hit, o.hit + 450); if (f < 1) for (let i = 0; i < 16; i++) { const a = rnd(i + n * 20) * 6.283, d = o.w * f * (.3 + rnd(i + 3) * 1.1); blot(x, o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, o.w * (.12 + rnd(i + 5) * .3), '225,255,240', (1 - f) * .7); }
       for (let k = 0; k < 3; k++) { const age = seg(t, o.hit + k * 40, o.hit + 1800); if (age > 0 && age < 1) plume(o.x + (k - 1) * 46 * age + Math.sin(age * 9 + k) * 14, o.y - Math.sin(age * 2.6) * 60 + age * 40, 52, Math.sin(age * 7 + k * 2) * 1.2, Math.min(1, (1 - age) * 2)); }
     }
     // 発動した羽根帚：手札から出て置かれ、最後に使った側の墓地へ
