@@ -1,10 +1,11 @@
 // 羽根帚の効果音（lab-45 用の見本）。録音素材（freesound の CC0、出どころは sfx/SOURCES.md）を切って並べ、開いた時に左右のある1本へ混ぜる。
 // 流儀は sfx-mix.cjs と同じ：必要な所だけ切る／耳に痛い高音を削る／大きさは「いちばん大きい0.4秒の平均 0.17」にそろえ、山はやわらかく抑える。
 // 時刻（ミリ秒）は lab-harpie.js の傾けた見せ方の値：着水3100・回転4250・割れる6600・風が去る8400・終わり9600
+import { breakSound } from './lab-sfx-break.js?v=20261205124639';
 const RATE = 44100, SEC = 9.9;
 const FILES = {
   rumble: '431390__epicdude959__short-increasing-rumble.mp3', flap: '389633__stubb__wing-flap-2.mp3', drop: '533146__mattfinarelli__drop-water.mp3',
-  wind: '735350__vrymaa__wind-storm.mp3', glass: '221528__unfa__glass-break.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav',
+  wind: '735350__vrymaa__wind-storm.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav',
 };
 
 async function mix() {
@@ -27,23 +28,23 @@ async function mix() {
     p.pan.setValueAtTime(pan[0][1], 0); for (const [t, v] of pan) p.pan.linearRampToValueAtTime(v, at + t);
     s.connect(low).connect(high).connect(g).connect(p).connect(bus); s.start(at, from, (b - a) / rate);
   };
-  // 0〜3.1秒：暗い渦の低いうなり（左右にゆっくり）と、舞い降りる羽のはばたき（遠くから近くへ）
-  cue('rumble', 0, { speed: .86, lp: 900, env: [[.5, .2], [2.4, .34], [3.2, .26], [3.4, 0]], pan: [[0, -.2], [1.7, .2], [3.2, 0]] });
-  [[.25, .16, 1600, -.65, .92], [1.15, .24, 2600, .6, .86], [2.1, .34, 4200, -.2, .8]].forEach(([at, v, lp, x, speed]) => cue('flap', at, { speed, lp, env: [[.12, v], [.8, v * .7], [1.4, 0]], pan: [[0, x], [1.2, x * .4]] }));
-  // 3.1秒：着水（真ん中・近く）
-  cue('drop', 3.07, { env: [[.01, .8], [.5, .55], [.62, 0]] });
-  cue('drop', 3.36, { speed: .7, lp: 1800, env: [[.02, .16], [.6, .08], [.85, 0]], pan: [[0, .45]] });
-  // 3.1〜6.6秒：嵐と高速回転。風を2本、左右で巡らせながら徐々に強く。割れた後は 8.4秒までに引く
-  const swirl = (phase, w) => Array.from({ length: 22 }, (_, i) => { const t = i * .25, grow = Math.min(1, t / 2); return [t, Math.sin(phase + t * (2 + t * .9)) * w * grow]; });
-  cue('wind', 3.1, { from: 44, to: 49.4, lp: 3200, hp: 60, env: [[.4, .08], [1.2, .18], [2.4, .36], [3.4, .55], [3.8, .3], [4.4, .14], [5.3, 0]], pan: swirl(0, .8) });
-  cue('wind', 4.25, { from: 20, to: 24.2, speed: 1.12, lp: 5200, hp: 300, env: [[.8, .08], [2.2, .3], [2.6, .14], [3.7, 0]], pan: swirl(Math.PI, .9).slice(0, 16) });
-  // 6.6秒：伏せ札が割れる。大きいのは1回だけ、少し遅れて右の奥で小さくもう1回
-  cue('glass', 6.6, { from: .27, to: 1.5, env: [[.005, .9], [.4, .6], [1.2, 0]], pan: [[0, -.12]] });
-  cue('glass', 6.76, { from: .27, to: 1.0, speed: 1.14, lp: 4500, env: [[.01, .2], [.3, .12], [.62, 0]], pan: [[0, .55]] });
-  // 6.6〜9.6秒：小さな羽と光の粒のきらめき（左右に分けて少しずらす）
-  cue('sparkle', 6.75, { from: .2, to: 3.1, lp: 7500, env: [[.35, .24], [1.4, .3], [2.3, .16], [2.9, 0]], pan: [[0, -.55], [2.9, -.2]] });
-  cue('sparkle', 7.05, { from: .35, to: 2.9, speed: 1.06, lp: 6500, env: [[.4, .14], [1.3, .2], [2.4, 0]], pan: [[0, .6], [2.4, .25]] });
-  cue('sparkle', 7.9, { from: .35, to: 2.4, speed: .82, lp: 6000, env: [[.45, .16], [1.1, .13], [1.7, 0]], pan: [[0, .1], [1.7, -.35]] });
+  // 風が主役。左右は巡らせる（激しい所ほど速く広く）。うなり・はばたきは控えめ
+  const swirl = (from, len, phase, speed, w) => Array.from({ length: Math.ceil(len / .2) + 1 }, (_, i) => { const t = i * .2; return [t, Math.sin(phase + (from + t) * speed) * w]; });
+  // 0〜3秒：凪いだ静かな風（遠くでこもった音）
+  cue('wind', 0, { from: 60, to: 63.3, lp: 1100, hp: 80, env: [[.7, .11], [2.2, .13], [2.9, .08], [3.15, 0]], pan: swirl(0, 3.2, 0, 1.3, .45) });
+  cue('rumble', 0, { speed: .86, lp: 700, env: [[.6, .06], [2.4, .1], [3.1, 0]], pan: [[0, -.2], [1.7, .2], [3, 0]] });
+  [[.25, .07, 1600, -.65, .92], [1.15, .1, 2400, .6, .86], [2.05, .13, 3600, -.2, .8]].forEach(([at, v, lp, x, speed]) => cue('flap', at, { speed, lp, env: [[.12, v], [.8, v * .7], [1.0, 0]], pan: [[0, x], [1.0, x * .4]] }));
+  // 3.1秒：着水。風はいったん静まり、一滴だけ
+  cue('drop', 3.1, { env: [[.01, .75], [.5, .5], [.62, 0]] });
+  // 3.4〜4秒で強くなり、4〜6.6秒は激しい風（低い唸り・中・高い笛の3層）
+  cue('wind', 3.4, { from: 44, to: 49.4, lp: 3600, hp: 60, env: [[.25, .1], [.6, .42], [1.4, .6], [2.4, .66], [3.15, .7], [3.55, .12], [3.9, 0]], pan: swirl(3.4, 3.9, 0, 4.2, .75) });
+  cue('wind', 3.65, { from: 20, to: 23.8, speed: 1.12, lp: 6500, hp: 350, env: [[.35, .12], [1.1, .34], [2.3, .42], [2.95, .46], [3.3, 0]], pan: swirl(3.65, 3.3, Math.PI, 6.4, .9) });
+  cue('wind', 4.0, { from: 48, to: 51, speed: .8, lp: 700, env: [[.5, .3], [2.0, .4], [2.6, .42], [3.0, 0]], pan: swirl(4, 3, 1.6, 2.2, .5) });
+  // 6.6秒以降：穏やかな風に戻る
+  cue('wind', 6.6, { from: 68, to: 71.4, lp: 1500, hp: 80, env: [[.5, .1], [1.0, .17], [2.2, .14], [3.1, 0]], pan: swirl(6.6, 3.2, 2, 1.2, .5) });
+  // 小さな羽と光の粒のきらめき（風より控えめ）
+  cue('sparkle', 6.9, { from: .2, to: 3.0, lp: 7000, env: [[.35, .1], [1.4, .13], [2.6, 0]], pan: [[0, -.55], [2.6, -.2]] });
+  cue('sparkle', 7.9, { from: .35, to: 2.4, speed: .82, lp: 6000, env: [[.45, .08], [1.1, .07], [1.7, 0]], pan: [[0, .6], [1.7, .2]] });
   const out = await ctx.startRendering();
 
   // 大きさをそろえる
@@ -51,6 +52,9 @@ async function mix() {
   for (let i = 0; i < out.length; i += w >> 2) { let s = 0; for (let j = i; j < i + w && j < out.length; j++) s += (ch[0][j] ** 2 + ch[1][j] ** 2) / 2; loud = Math.max(loud, Math.sqrt(s / w)); }
   const k = .17 / loud; let peak = 0;
   for (const d of ch) for (let i = 0; i < d.length; i++) { const u = d[i] * k, a = Math.abs(u), o = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); d[i] = o; peak = Math.max(peak, Math.abs(o)); }
+  // 6.6秒：伏せ札が割れる音（全カード共通の部品。大きさをそろえた後に足す）
+  (await breakSound(RATE)).addTo(ch, RATE, 6.6);
+  peak = 0; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
   // 確認用：0.5秒ごとの左右の大きさ
   const level = Array.from({ length: Math.ceil(SEC * 2) }, (_, n) => ch.map(d => { let s = 0, c = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; c++; } return Math.round(Math.sqrt(s / Math.max(1, c)) * 100); }));
   return { buffer: out, peak, level };
