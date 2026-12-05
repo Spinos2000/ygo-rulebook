@@ -1,7 +1,8 @@
 // 傾く卓の土台（COLOだけが書く）：普段60度／演出45度（約0.35秒）・卓の大きさ「9遠近」。見本は lab-45。
 // この土台に乗る札は lab-table45-list.js に書いた札だけ（ほかの札は今までどおり）。
 // 演出の部品の約束（lab-stage.js の約束に足す分）：
-//   build({ renderer, scene, camera, host, tex, table }) → { layout(w,h,buf), draw(t), end, low?, breaks?, dispose?, start?(clock), stop?() }
+//   build({ renderer, scene, camera, host, tex, table }) → { layout(w,h,buf), draw(t), end, lead?, low?, breaks?, dispose?, start?(clock), stop?() }
+//     table.leadOK：傾きを part.lead ミリ秒あとから始められる（end は lead 込み）
 //     build は傾きを外した状態で呼ぶ（画面の四角がそのまま測れる。後で測る時は table.flat(() => …)）
 //     low：カードより下の層に出す物の配列。start(clock)：出た時に1回（clock() は今の時刻ミリ秒。効果音用）。stop()：飛ばした時・片付けの時
 //   任意で export async function load()、export const warmAt = [時刻…]（先に1回ずつ描いて準備する場面）
@@ -110,7 +111,7 @@ export async function setupTable(root) {
 
   function build(mod, host) {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, .1, 400);
-    const part = flat(() => mod.build({ renderer: high.r, scene, camera, host, tex, table: { flat, root, board, low: low.r } }));
+    const part = flat(() => mod.build({ renderer: high.r, scene, camera, host, tex, table: { flat, root, board, low: low.r, leadOK: true } }));
     for (const o of part.low || []) o.traverse(c => c.layers.set(1));
     const world = new THREE.Group();
     for (const o of [...scene.children]) if (!o.isLight) world.add(o);
@@ -151,14 +152,14 @@ export async function setupTable(root) {
       for (const t of mod.warmAt || [0, p.part.end * .25, p.part.end * .5, p.part.end * .75]) { p.part.draw(t); render(p); await new Promise(ok => setTimeout(ok, 20)); }
       p.part.stop?.(); release(p); low.r.clear(); high.r.clear();
     },
-    /** 演出を出す。傾き始めと同時に始め、終わったら約0.35秒で普段へ戻って onDone。返り値の close() で飛ばす */
+    /** 演出を出す。傾き始めと同時に始め（part.lead がある時はその分あとで傾ける）、終わったら約0.35秒で普段へ戻って onDone。返り値の close() で飛ばす */
     play(mod, host, onDone) {
       drop();
       const p = live = build(mod, host);
       let t0 = null, el = 0;
       const frame = () => {
         const back = clamp((el - p.part.end) / TILT);
-        pose(io(clamp(el / TILT)) - io(back), p.camera);
+        pose(io(clamp((el - (p.part.lead || 0)) / TILT)) - io(back), p.camera); // lead＝札を置いて見せる間は傾けない
         const on = el <= p.part.end; show(on);
         if (on) {
           p.part.draw(el);
