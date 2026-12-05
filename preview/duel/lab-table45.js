@@ -109,7 +109,7 @@ export async function setupTable(root) {
   function build(mod, host) {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, .1, 400);
     const part = flat(() => mod.build({ renderer: high.r, scene, camera, host, tex, table: { flat, root, board, low: low.r } }));
-    for (const o of part.low || []) o.layers.set(1);
+    for (const o of part.low || []) o.traverse(c => c.layers.set(1));
     const world = new THREE.Group();
     for (const o of [...scene.children]) if (!o.isLight) world.add(o);
     scene.add(world);
