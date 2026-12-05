@@ -3,7 +3,7 @@
 // 6素材：メイン背景＝渦／背景エフェクト＝光の粒／メインオブジェクト＝大きな羽／その横＝一筋の光と風の帯／サブ＝小さな羽／メインエフェクト＝波紋と割れる破壊
 import { THREE , LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
-import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261205140154';
+import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261205141012';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, table, at3d, rectIn, FEATHER, V } from './lab-momo.js?v=20261204204445';
 
 const FALL0 = 300, FALL1 = 3000, SPIN = 3150, CARD0 = 3900, RIP = 5500, RIP_V = 3.1, LEAVE = 7300, OFF = 7700, END = 8500;
@@ -115,6 +115,18 @@ function beam(scene) {
   return (alpha, time, x, y, z, stand) => { g.visible = alpha > 0; u.alpha.value = alpha * .19; u.time.value = time; if (stand) { g.position.set(x, y, 5.4); g.rotation.x = Math.PI / 2; } else { g.position.set(x, y + 2.4, z - .5); g.rotation.x = .1; } };
 }
 
+/** 空が開ける光の筋：高い所から盤へ斜めに差す光の筒 */
+function skyRays(scene) {
+  const list = [[-2.2, 1.4, -.28, .55], [-.8, -2, -.14, .8], [.4, 2.4, .08, .5], [1.5, -.6, .2, .7], [2.5, 1.8, .34, .45]].map(([x, y, lean, wide]) => {
+    const mat = new THREE.ShaderMaterial({ uniforms: { alpha: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 v; varying vec3 n, e; void main(){ v = uv; vec4 mv = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix * normal); e = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec2 v; varying vec3 n, e; uniform float alpha; void main(){ float f = pow(abs(dot(normalize(n), normalize(e))), 2.4); gl_FragColor = vec4(1., .97, .82, alpha * f * smoothstep(0., .25, v.y) * smoothstep(1., .55, v.y)); }' });
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(wide * .35, wide, 10, 24, 1, true), mat); m.renderOrder = 4; m.rotation.set(Math.PI / 2, 0, 0); scene.add(m);
+    return { m, mat, x, y, lean };
+  });
+  return (alpha, time, cx, cy) => list.forEach((r, i) => { r.m.visible = alpha > .01; r.mat.uniforms.alpha.value = alpha * (.3 + .08 * Math.sin(time * 3 + i * 2)); r.m.position.set(cx + r.x, cy + r.y, 4.2); r.m.rotation.set(Math.PI / 2, 0, r.lean); });
+}
+
 /** 回る羽の横を巻く風の帯：太さのあるらせんの管を3本 */
 function ribbons(scene) {
   const mat = new THREE.MeshBasicMaterial({ color: 0x8affd0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true });
@@ -210,7 +222,7 @@ function shatterMesh(scene, map, w, h, seed) {
 export function build(ctx) {
   const stand = !!ctx.stand, HOVER = stand ? 2.15 : 2.35;
   // 傾く見せ方：ふわふわとゆっくり舞い（LAND で着水）→ ひと呼吸 → 起き上がって激しく回る。回り始めから後の長さは同じ（D だけ後ろへ）
-  const D = stand ? 3000 : 0, LAND = 5000, SIZE = stand ? .65 : 1, WATER = .2;
+  const D = stand ? 1100 : 0, LAND = 3100, SIZE = stand ? .65 : 1, WATER = .2;
   const spinAt = SPIN + D, cardAt = CARD0 + D, ripAt = RIP + D, leaveAt = LEAVE + D, offAt = OFF + D, endAt = END + D;
   // 傾く見せ方では、傾き始めと同時に背景・光が立ち上がり、羽も降り始める（降りた後の時間は同じ）
   const F0 = stand ? -450 : FALL0, FADE = stand ? 220 : 400, DIM = stand ? 450 : 700, OPEN = stand ? 700 : 1100, L0 = stand ? 0 : 150, L1 = stand ? 450 : 900;
@@ -252,6 +264,7 @@ export function build(ctx) {
   const ghosts = [1, 2, 3].map(i => { const m = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x63d8a8, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); holder.add(m); return { m, i }; });
   const smallGeo = plumeGeo(.62, .15, LIGHT ? 40 : 60);
   const smalls = targets.flatMap((tg, i) => [0, 1, 2].map(k => { const n = i * 3 + k; const m = stand ? fluffy(.78, .23) : new THREE.Mesh(smallGeo, plumeMat()); scene.add(m); return { m, tg, k, n, s: SEEDS[(250 + i * 7 + k) % 400] }; }));
+  const rays = stand ? skyRays(scene) : null;
   const motes = st.particles(stand ? (LIGHT ? 900 : 1300) : LIGHT ? 220 : 420), air = st.particles(LIGHT ? 90 : 170);
   const windRoot = new THREE.Group(); scene.add(windRoot); if (stand) windRoot.rotation.x = Math.PI / 2;
   const winds = ribbons(windRoot);
@@ -264,10 +277,10 @@ export function build(ctx) {
   const FZ = 2; // 大きな羽が舞う高さ
   const draw = t => {
     const clock = t / 1000;
-    const dim = io(seg(t, 0, DIM)) * (1 - io(seg(t, leaveAt - 200, offAt + 500)));
+    const dim = io(seg(t, 0, DIM)) * (1 - io(stand ? seg(t, endAt - 600, endAt) : seg(t, leaveAt - 200, offAt + 500)));
     // 着水の波紋から荒れ始め、そのまま渦を巻いて禍々しくなる
     const storm = stand ? io(seg(t, LAND + 150, spinAt + 700)) : 0, murk = stand ? io(seg(t, spinAt - 350, spinAt + 1250)) : 1;
-    if (sea) sea(dim * .94, clock, cx, cy, (t - LAND) / 1000, storm * (1 - murk * .4), murk);
+    if (sea) sea(dim * .94, clock, cx, cy, (t - LAND) / 1000, storm * (1 - murk * .4), murk, io(seg(t, ripAt + 1150, ripAt + 1850)));
     else bg(dim * .92, clock * 1.6, cx, cy, out(seg(t, 0, OPEN)) * 9);
     motes.begin(); air.begin();
     for (let i = 0; i < (LIGHT ? 90 : 170); i++) {
@@ -280,20 +293,24 @@ export function build(ctx) {
     // 大きな羽：左右に揺れながら降りる → まっすぐ立つ → 金具を上に高速で回る → 上へ抜けて消える
     const fall = seg(t, F0, FALL1), calm = 1 - io(seg(t, FALL0 + 1500, FALL1)), sway = Math.sin(fall * Math.PI * 4.2);
     // 舞い：左右に大きくゆらゆら（振り子のように端で少し浮く）→ 端から横へスッと滑って着水 → 回り始めの前後で起き上がる
-    const GLIDE = LAND - 1100, fl = seg(t, -600, GLIDE), phase = fl * Math.PI * 3.5, slide = seg(t, GLIDE, LAND + 250), touch = seg(t, GLIDE, LAND);
-    const sideX = t < GLIDE ? Math.sin(phase) * 1.75 : -1.75 * (1 - out(slide)), soft = 1 - io(seg(t, GLIDE - 300, LAND)), bank = t < GLIDE ? Math.cos(phase) : 0;
-    const bankIn = t < GLIDE ? bank : -Math.sin(Math.PI * slide) * .35, rise = io(seg(t, spinAt - 650, spinAt + 550));
-    const spin = Math.max(0, t - spinAt) / 1000, ramp = io(seg(t, spinAt, spinAt + 1200)), up = inn(seg(t, leaveAt, offAt + 500));
+    // 左上から右端へ滑る（TURN で折り返し）→ 中心へ向かって左へ戻りながら、緩やかに着水
+    const TURN = 1350, S0 = -350;
+    const pathX = at => (at < TURN ? lerp(-2.1, 1.85, io(seg(at, S0, TURN))) : lerp(1.85, 0, io(seg(at, TURN, LAND))));
+    const sideX = pathX(t), soft = 1 - io(seg(t, LAND - 900, LAND)), flutter = Math.sin(clock * 8.5) * soft;
+    const bankIn = Math.max(-1, Math.min(1, (pathX(t + 40) - pathX(t - 40)) * 7)), rise = io(seg(t, spinAt - 650, spinAt + 550));
+    // 最後：主役の羽は飛び去らず、光になって消える
+    const melt = stand ? io(seg(t, offAt - 500, offAt + 550)) : 0, dawn = stand ? io(seg(t, ripAt + 1150, ripAt + 1850)) : 0;
+    const spin = Math.max(0, t - spinAt) / 1000, ramp = io(seg(t, spinAt, spinAt + 1200)), up = stand ? 0 : inn(seg(t, leaveAt, offAt + 500));
     // 傾ける見せ方は最高速度を約1.75倍に
     const angle = stand ? (spin < 1.2 ? 15.8 * spin * spin : 22.75 + 38 * (spin - 1.2)) : spin < 1.2 ? 9 * spin * spin : 12.96 + 21.6 * (spin - 1.2);
     const fx = cx + sway * 1.25 * calm, fy = cy + (1 - (fall * .7 + out(fall) * .3)) * 5.6 + Math.abs(sway) * .28 * calm + up * 6;
     if (stand) {
       const bob = Math.sin(clock * (2.1 + storm * 5)) * (.035 + storm * .12) * (1 - rise); // 水面でゆらゆら（荒れると大きく）
-      const high = t < GLIDE ? 1.45 + (1 - (fl * .85 + out(fl) * .15)) * 4.1 + Math.sin(phase) ** 2 * .4 * Math.min(1, (1 - fl) * 3) : lerp(1.45, WATER, io(touch)) + bob * touch;
+      const high = (t < TURN ? lerp(5.5, 2.7, seg(t, S0, TURN)) : lerp(2.7, WATER, out(seg(t, TURN, LAND)))) + Math.abs(flutter) * .22 + bob * seg(t, LAND - 500, LAND);
       holder.position.set(cx + sideX, cy + Math.cos(clock * 1.7) * .4 * soft, lerp(high, HOVER, rise) + up * 7);
       // 舞う間は進む向きへ傾き、着水で水面に寝る → 起き上がって金具が上
-      holder.rotation.set((Math.PI / 2) * lerp((.22 + .16 * Math.sin(phase * 2)) * soft + .02, 1, rise), (bankIn * .75 + Math.sin(clock * 5.5) * .12 * storm) * (1 - rise), 0);
-      big.g.rotation.set(0, angle + (Math.sin(clock * 2.3) * .45 * soft + .3) * (1 - rise), (-sideX * .28 * soft + .75) * (1 - rise));
+      holder.rotation.set((Math.PI / 2) * lerp((.22 + .16 * Math.sin(clock * 7)) * soft + .02, 1, rise), (bankIn * .75 + flutter * .25 + Math.sin(clock * 5.5) * .12 * storm) * (1 - rise), 0);
+      big.g.rotation.set(0, angle + (Math.sin(clock * 2.3) * .45 * soft + .3) * (1 - rise), (-sideX * .28 * soft + flutter * .2 + .75) * (1 - rise));
       big.g.scale.set(SIZE, SIZE * (1 + up * .5), SIZE);
     } else {
       big.g.position.set(fx, fy, FZ + Math.cos(fall * 9) * .6 * calm);
@@ -302,7 +319,7 @@ export function build(ctx) {
     }
     // 着水のしぶき（ほんの少し、静かに）
     if (stand && t > LAND && t < LAND + 900) { const e = (t - LAND) / 900; for (let n = 0; n < 24; n++) { const [p, q] = SEEDS[60 + n], ang = p * 6.283, d = .25 + out(e) * (.4 + q * .8); motes.put(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, WATER + Math.sin(e * Math.PI) * q * .45, .035 + q * .04, [1.3, 2, 1.9], (1 - e) * .8); } }
-    const shown = io(seg(t, Math.max(0, F0), Math.max(0, F0) + FADE)) * (1 - seg(t, offAt, endAt - 200));
+    const shown = io(seg(t, Math.max(0, F0), Math.max(0, F0) + FADE)) * (stand ? 1 - melt : 1 - seg(t, offAt, endAt - 200));
     big.g.opacity(shown);
     if (big.down) big.down.userData.set(clock, .22 + .55 * soft + .8 * storm * (1 - ramp) + .35 * ramp, shown, ramp);
     for (const g of ghosts) {
@@ -368,7 +385,7 @@ export function build(ctx) {
     // 小さな羽：札1枚につき3枚。割れた所から舞い上がって、ひらひら落ちる
     for (const f of smalls) {
       const { s } = f.tg, [a, b, c, d] = f.s, [e1, e2, e3, e4] = SEEDS[(f.n * 29 + 11) % 400];
-      const age = stand ? (t - f.tg.hit - e1 * 260) / (1500 + e2 * 800) : (t - f.tg.hit - f.k * 90) / 2100;
+      const age = stand ? (t - f.tg.hit - e1 * 200) / (1500 + e2 * 450) : (t - f.tg.hit - f.k * 90) / 2100;
       f.m.visible = age > 0 && age < 1;
       if (!f.m.visible) continue;
       const dir = (f.k - 1) + (a - .5) * .8, swing = Math.sin(age * 10 + f.k * 2.1);
@@ -382,7 +399,21 @@ export function build(ctx) {
         f.m.rotation.set(Math.PI / 2 - .7 + d * 1.4 + sway2 * .5 + age * (e1 - .5) * 3, (a - .5) * 2 + sway * .7 + age * (e2 - .5) * 6, (c - .5) * 3 + age * (e4 - .5) * 7);
       } else f.m.rotation.set(swing * .5, age * (4 + c * 5), 2.2 + dir * .6 + swing * .8);
       f.m.scale.setScalar(Math.min(1, age * 7) * (stand ? .8 + SEEDS[(f.n * 13 + 3) % 400][1] * .45 : 1));
-      if (stand) f.m.userData.set(clock + f.k, .9, 1 - seg(age, .78, 1)); else f.m.material.opacity = 1 - seg(age, .72, 1);
+      if (stand) {
+        f.m.userData.set(clock + f.k, .9, 1 - seg(age, .55, .9));
+        const q = seg(age, .55, 1); // ほどけて光の粒に
+        if (q > 0 && q < 1) for (let n = 0; n < 14; n++) { const [u, v, w] = SEEDS[(f.n * 31 + n * 3) % 400]; motes.put(f.m.position.x + (u - .5) * .35 * (1 + q), f.m.position.y + (v - .5) * .3 * (1 + q), f.m.position.z + (w - .5) * .3 + q * (.3 + u * .9), .04 + w * .07, [1.9, 2.5, 2], Math.sin(q * Math.PI)); }
+      } else f.m.material.opacity = 1 - seg(age, .72, 1);
+    }
+    if (rays) rays(dawn * (1 - io(seg(t, endAt - 550, endAt))), clock, cx, cy);
+    if (stand) {
+      // 主役の羽がほどけて、光の粒になって昇る
+      const go = seg(t, offAt - 550, endAt);
+      if (go > 0 && go < 1) for (let n = 0; n < 220; n++) {
+        const [a, b, c, d] = SEEDS[(n * 3 + 7) % 400], q = Math.max(0, Math.min(1, (go - a * .35) * 1.7));
+        if (q <= 0 || q >= 1) continue;
+        motes.put(cx + (b - .5) * .8 + Math.sin(q * 5 + d * 6.28) * q * .9, cy + (c - .5) * .6 + Math.cos(q * 4 + a * 6.28) * q * .5, HOVER + (d - .5) * 1.8 + q * q * (1 + c * 3.5), .05 + c * .09, n % 3 ? [1.6, 2.4, 1.9] : [2.4, 2.3, 1.7], Math.sin(q * Math.PI));
+      }
     }
     motes.end();
     st.render(shake);

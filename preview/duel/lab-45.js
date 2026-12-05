@@ -55,7 +55,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261204204445');
-  const part = await import('./lab-harpie.js?v=20261205140154');
+  const part = await import('./lab-harpie.js?v=20261205141012');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -125,7 +125,7 @@ async function main() {
     world.add(sky);
   }
   const weather = (t, on) => {
-    const dim = Math.min(1, Math.max(0, t) / 500) * Math.max(0, Math.min(1, (fx.end - t) / 900)), k = Math.max(0, Math.min(1, (t - 5800) / 1500));
+    const dim = Math.min(1, Math.max(0, t) / 500) * Math.max(0, Math.min(1, (fx.end - t) / 900)), k = Math.max(0, Math.min(1, (t - 3900) / 1500));
     for (const p of puffs) {
       const a = p.a + t / 1000 * (.06 + k * .35) * (p.glow ? 1.6 : 1);
       p.m.position.set(Math.cos(a) * p.rad, Math.sin(a) * p.rad * 1.35, p.z + Math.sin(t / 900 + p.a * 3) * .15);
@@ -201,6 +201,13 @@ async function main() {
     for (const e of theirs) e.style.visibility = t >= 0 ? 'hidden' : '';
     const on = t >= 0 && t <= fx.end;
     fx.draw(Math.max(0, Math.min(fx.end, t))); weather(t, on);
+    // 禍々しい間は盤と札も暗くする（LP・手札は暗くしない）。壊したあとは、ぱっと明るく戻る
+    {
+      const dark = Math.max(0, Math.min(1, (t - 3900) / 900)) * (1 - Math.max(0, Math.min(1, (t - 7750) / 600)));
+      const shine = Math.max(0, 1 - Math.abs(t - 8300) / 700);
+      board.style.filter = mat.style.filter = on && (dark || shine) ? `brightness(${1 - .52 * dark + .28 * shine})` : '';
+      high.r.domElement.style.filter = '';
+    }
     for (const o of world.children) if (o !== frames) o.userData.was = o.visible;
     if (!on) for (const o of world.children) if (o !== frames) o.visible = false;
     scene.environment = null; camera.layers.set(1); low.post.render(scene, camera);
@@ -222,7 +229,7 @@ async function main() {
       const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
       if (move) n.style.translate = `${move / k}px 0`;
     }
-    const got = t > 10100 && t < fx.end + TILT, glow = got ? Math.max(0, 1 - Math.abs(t - 10900) / 900) : 0;
+    const got = t > 8200 && t < fx.end + TILT, glow = got ? Math.max(0, 1 - Math.abs(t - 9000) / 900) : 0;
     gyPile.style.outline = glow ? `3px solid rgba(125,255,208,${glow})` : ''; gyPile.style.outlineOffset = '2px';
     if (gyCount) { gyCount.textContent = got ? String(Number(gyWas) + theirs.length) : gyWas; gyCount.style.scale = String(1 + glow * .6); }
   };
