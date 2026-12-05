@@ -5,6 +5,8 @@ const PLAY = 45, TILT = 350, HOLD = 1300, BASE = { sixty: 30, flat: 0, keep: 45 
 // 演出の間は（先輩の暫定採用の案3）：画面全体が舞台になり、LP欄は細く、手札は下がって、卓が中央に大きくなる。
 // 左右のデッキ・墓地などの列は切れないように、盤の上下の横並びへなめらかに移る
 const $ = id => document.getElementById(id);
+// 卓の大きさ（下のボタン）：0＝今のまま／8・9＝左右の列を画面の外へはみ出させて中央を大きくする見切れ版（lab-size の案8・9と同じ置き方）。out は列の札の隠れる割合
+const PLAN = Number(new URLSearchParams(location.search).get('v')) || 0, OUT = { 8: .24, 9: .5 }[PLAN] || 0;
 main().catch(e => { $('wait').hidden = false; $('wait').textContent = '表示できませんでした：' + e.message; console.error(e); });
 
 async function main() {
@@ -42,7 +44,15 @@ async function main() {
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
   // 置き場の間（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ。横は列どうしを少し詰め、
   // デッキ・墓地・除外・EXなどの左右の列は元の位置関係のまま内側へ寄せる（端が切れないように）
-  for (const e of board.querySelectorAll('[data-zone], [data-pile]')) {
+  if (OUT) {
+    const b = board.getBoundingClientRect(), mx = b.left + b.width / 2, my = b.top + b.height / 2;
+    for (const e of board.querySelectorAll('[data-zone], [data-pile]')) {
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2 - mx, y = r.top + r.height / 2 - my, kind = (e.dataset.zone || '').split(':')[1];
+      if (e.dataset.pile || kind === 'fz') { e.style.translate = `${Math.sign(x) * 164.5 - x}px 0`; continue; }
+      const who = e.dataset.zone.split(':')[0] === '1' ? -1 : 1, outer = Math.abs(y) > 90, to = who * (43 / 2 + r.height / 2 + (outer ? r.height + 3 : 0));
+      e.style.translate = `${Math.round(x / 57) * 57 - x}px ${to - y}px`;
+    }
+  } else for (const e of board.querySelectorAll('[data-zone], [data-pile]')) {
     const r = e.getBoundingClientRect(), off = r.left + r.width / 2 - innerWidth / 2, kind = (e.dataset.zone || '').split(':')[1];
     if (e.dataset.pile || kind === 'fz') { e.style.translate = `${-Math.sign(off) * 12}px 0`; continue; }
     e.style.scale = '.9'; e.style.translate = `${-off / 57 * 4}px ${e.dataset.zone.split(':')[0] === '1' ? -20 : 20}px`;
@@ -71,10 +81,13 @@ async function main() {
   // 卓側の指定が強いので、枠の中の塗りは要素に直接はずす（背景が枠の中にも敷かれるように）
   for (const e of root.querySelectorAll('#board [data-zone], #board [data-pile]')) for (const [k, v] of [['background', 'transparent'], ['border-color', 'transparent'], ['box-shadow', 'none']]) e.style.setProperty(k, v, 'important');
 
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(OUT ? 9 : 35, 1, .1, 400); // 見切れ版は遠近を弱める
   const env = environment(high.r);
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
+  { const g = gyPile.getBoundingClientRect(), mid = g.left + g.width / 2, need = Math.max(0, 22 - mid); if (need) gyPile.style.translate = `${parseFloat(gyAt) + need}px 0`; }
   const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true });
+  gyPile.style.translate = gyAt;
   low.r.shadowMap.enabled = false;
   for (const o of fx.low) o.layers.set(1);
   const world = new THREE.Group();
@@ -149,6 +162,10 @@ async function main() {
   // 傾けた時に左右の端（枚数の丸も）が画面に収まる倍率
   const fitK = deg => {
     tilt(deg);
+    if (OUT) {
+      const far = Math.max(...[...board.querySelectorAll('[data-pile], [data-zone*=":fz:"]')].map(e => { const q = e.getBoundingClientRect(); return Math.abs(q.left + q.width / 2 - innerWidth / 2) + q.width * (.5 - OUT); }));
+      return Math.min(1.35, innerWidth / 2 / far);
+    }
     const ext = Math.max(...[...board.querySelectorAll('[data-pile], [data-pile] *, [data-zone*=":fz:"]')].map(e => { const r = e.getBoundingClientRect(); return r.width ? Math.max(innerWidth / 2 - r.left, r.right - innerWidth / 2) : 0; }));
     return Math.min(1, (innerWidth / 2 - 2) / ext);
   };
@@ -160,6 +177,7 @@ async function main() {
     const deg = base + (PLAY - base) * (io(clamp(el / TILT)) - io(back));
     camera.zoom = 1; camera.clearViewOffset(); tilt(deg); roomy(io(clamp(el / TILT)) - io(back));
     { const on_ = el >= 0 && el < fx.end; for (const e of [board, ...painted]) { e.style.borderColor = on_ ? 'transparent' : ''; e.style.boxShadow = on_ ? 'none' : ''; } }
+    inside(t);
     // 演出の札に入れ替えるのは動き始める瞬間（同じ場所・同じ向き）
     for (const e of theirs) e.style.visibility = t >= 0 ? 'hidden' : '';
     const on = t >= 0 && t <= fx.end;
@@ -172,17 +190,30 @@ async function main() {
   };
   const total = fx.end + TILT + HOLD;
   kPlay = fitK(PLAY);
-  const rest = () => { kRest = Math.min(fitK(base), 1); };
+  const rest = () => { kRest = OUT ? fitK(base) : Math.min(fitK(base), 1); };
+  // 見切れる列の枚数と名前は画面の内側へ。墓地は札が届いた時に光って枚数が増える（このデモの中だけの見せ方）
+  const tags = [...board.querySelectorAll('[data-pile] .cnt, [data-pile] .pl, [data-zone*=":fz:"] .cnt')], gyCount = gyPile.querySelector('.cnt'), gyWas = gyCount?.textContent;
+  const inside = t => {
+    const k = camera.zoom;
+    for (const n of tags) {
+      n.style.translate = ''; if (!OUT) continue;
+      if (win.getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
+      const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
+      if (move) n.style.translate = `${move / k}px 0`;
+    }
+    const got = t > 10100 && t < fx.end + TILT, glow = got ? Math.max(0, 1 - Math.abs(t - 10900) / 900) : 0;
+    gyPile.style.outline = glow ? `3px solid rgba(125,255,208,${glow})` : ''; gyPile.style.outlineOffset = '2px';
+    if (gyCount) { gyCount.textContent = got ? String(Number(gyWas) + theirs.length) : gyWas; gyCount.style.scale = String(1 + glow * .6); }
+  };
   rest();
   const loop = now => { if (!t0) t0 = now; const el = now - t0; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) $('keys').style.opacity = 1; };
-  const play = () => { cancelAnimationFrame(raf); t0 = 0; $('keys').style.opacity = 0; raf = requestAnimationFrame(loop); };
+  const play = () => { cancelAnimationFrame(raf); t0 = 0; $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); };
   $('again').onclick = play;
-  // 切り替えたら、その普段の角度から通しで見直す
-  for (const b of document.querySelectorAll('[data-base]')) b.onclick = () => {
-    base = BASE[b.dataset.base]; rest();
-    for (const o of document.querySelectorAll('[data-base]')) o.classList.toggle('on', o === b);
-    play();
-  };
+  // 卓の大きさを切り替えたら、読み直して最初から通しで見る
+  for (const b of document.querySelectorAll('[data-v]')) {
+    b.classList.toggle('on', Number(b.dataset.v) === PLAN);
+    b.onclick = () => location.replace(`lab-45.html?v=${b.dataset.v}`);
+  }
   addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(Number(new URLSearchParams(location.search).get('t') ?? total)); });
   // 開いた直後は、普段の60度を少し見せてから始める
   $('wait').hidden = true;
