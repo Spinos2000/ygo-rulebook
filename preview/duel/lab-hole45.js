@@ -44,12 +44,12 @@ function space(scene, w, h) {
 /** 真っ黒な球と、ふちににじむ青白い輝き（線の輪は引かない） */
 function ball(scene) {
   const g = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 40), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
   const u = { alpha: { value: 0 }, time: { value: 0 } };
   const haze = new THREE.Mesh(new THREE.SphereGeometry(1.8, 56, 40), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec3 n, e, o; void main(){ o = position; vec4 mv = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix * normal); e = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 n, e, o; uniform float alpha, time; void main(){ float f = abs(dot(normalize(n), normalize(e))); float edge = smoothstep(.0, .83, f) * smoothstep(.9, .81, f); float flow = .72 + .28 * sin(o.x * 4. + o.y * 3. + time * 4.) * sin(o.y * 5. - o.x * 2. - time * 3.); vec3 c = mix(vec3(.08,.5,.42), vec3(.55,.95,1.25), smoothstep(.45,.78,f)); c = mix(c, vec3(1.5,1.8,2.1), smoothstep(.74,.83,f)); gl_FragColor = vec4(c, alpha * edge * edge * flow); }' }));
-  core.renderOrder = 1; haze.renderOrder = 2; g.add(core, haze); scene.add(g);
+    fragmentShader: 'varying vec3 n, e, o; uniform float alpha, time; void main(){ float f = abs(dot(normalize(n), normalize(e))); float edge = smoothstep(.0, .8, f) * (1. - smoothstep(.79, .831, f)); float flow = .72 + .28 * sin(o.x * 4. + o.y * 3. + time * 4.) * sin(o.y * 5. - o.x * 2. - time * 3.); vec3 c = mix(vec3(.08,.5,.42), vec3(.55,.95,1.25), smoothstep(.45,.78,f)); c = mix(c, vec3(1.5,1.8,2.1), smoothstep(.7,.8,f)); gl_FragColor = vec4(c, alpha * edge * edge * flow); }' }));
+  core.renderOrder = 20; haze.renderOrder = 2; core.layers.set(2); g.add(core, haze); scene.add(g); // 芯はにじみ処理の後に別に描く（lab-45 側）
   return { g, u };
 }
 
@@ -209,10 +209,11 @@ export function build(ctx) {
 
     // 揺れ：始まりの小刻みな揺れ → 超スロー中はゆっくり小さく → 着地の小さな揺れ
     const shiver = .034 * io(seg(t, 0, 250)) * (1 - io(seg(t, SLOW, SLOW + 700)));
-    st.render(Math.max(shiver, .012 * pulling, .04 * land));
+    const quake = pulling * (.085 + .03 * Math.sin(t / 47) * Math.sin(t / 131));
+    st.render(Math.max(shiver, quake, .04 * land));
   };
 
-  const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + .45, 2.1); };
+  const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + 1.25, 2.9); };
   return {
     end: END, breaks: [], layout, draw, low: [bg.m, stars.mesh],
     arrive: list.map(c => c.destroy ? FIRST + list.filter(x => x.destroy).indexOf(c) * STEP + SUCK + 800 : null),
