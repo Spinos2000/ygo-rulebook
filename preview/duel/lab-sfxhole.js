@@ -114,6 +114,7 @@ async function mix(cues, lead) {
 }
 
 let audio = null;
+export function unlockHole() { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } }
 /** cardSound（羽根帚）と同じ使い方。play には「演出の最初（発動モーションの始まり）からの経過ミリ秒」を返す関数を渡す */
 export function holeSound(cues, lead) {
   const enabled = () => { try { return localStorage.getItem('gx-duel-sound') !== 'off'; } catch { return true; } };
