@@ -2,6 +2,7 @@
 //   solidify(renderer, scene)：①札に厚み（ふち）を付ける ②本物の影（光源から落ちる、形どおりの影）を卓の面に落とす
 // 使い方：札やモデルを scene に入れた後に1回呼ぶ。札は「絵を貼った PlaneGeometry の MeshBasicMaterial」を自動で見分ける
 import { THREE } from './lab-3d.js';
+import { softMotes } from './lab-soft.js';
 
 export function solidify(renderer, scene, { floor = -.14, opacity = .42, light = null } = {}) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -37,25 +38,20 @@ export function solidify(renderer, scene, { floor = -.14, opacity = .42, light =
   return ground;
 }
 
-/** 光の粒を立体にする：Points（position・color・size を毎コマ書くもの）と同じ場所に、小さな八面体を置く */
+/** 光の粒を立体にする：Points（position・color・size を毎コマ書くもの）と同じ場所に、ふちのぼけた丸い立体を置く（必須事項13：とがった形は使わない） */
 export function solidDots(scene) {
   const list = []; scene.traverse(o => { if (o.isPoints && !o.userData.solid && o.geometry.attributes.size) list.push(o); });
   for (const pts of list) {
     pts.userData.solid = true;
     const g = pts.geometry, n = g.attributes.position.count;
-    const mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: pts.material.depthTest, blending: THREE.AdditiveBlending }), n);
-    mesh.frustumCulled = false; mesh.renderOrder = pts.renderOrder; mesh.userData.solid = true; mesh.count = 0;
-    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    scene.add(mesh);
+    const motes = softMotes(scene, n, { order: pts.renderOrder });
+    motes.mesh.userData.solid = true; motes.mesh.material.depthTest = pts.material.depthTest;
     pts.material.colorWrite = false; // 点は描かない（毎コマの並びを写すためだけに残す）
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), c = new THREE.Color();
     pts.onBeforeRender = () => {
-      const P = g.attributes.position.array, C = g.attributes.color.array, S = g.attributes.size.array, count = Math.min(n, g.drawRange.count === Infinity ? n : g.drawRange.count), t = performance.now() / 600;
-      for (let i = 0; i < count; i++) {
-        p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); e.set(t + i, t * .7 + i * 2, i); q.setFromEuler(e); s.setScalar(S[i] * .3); s.y *= 1.5;
-        mesh.setMatrixAt(i, m.compose(p, q, s)); mesh.setColorAt(i, c.setRGB(C[i * 3] * .8, C[i * 3 + 1] * .8, C[i * 3 + 2] * .8));
-      }
-      mesh.count = count; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+      const P = g.attributes.position.array, C = g.attributes.color.array, S = g.attributes.size.array, count = Math.min(n, g.drawRange.count === Infinity ? n : g.drawRange.count);
+      motes.begin();
+      for (let i = 0; i < count; i++) motes.put(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], S[i] * 1.1, [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]], 1);
+      motes.end(); motes.mesh.visible = true; // 隠すと次のコマで写せなくなることがある
     };
   }
 }

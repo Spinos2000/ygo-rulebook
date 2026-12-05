@@ -51,11 +51,10 @@ export function build(ctx) {
     fragmentShader: `varying vec2 v; varying vec3 q; uniform float time, alpha; ${NOISE}
       void main(){
         float d = clamp(q.y / ${DEPTH.toFixed(2)}, 0., 1.), a = atan(q.z, q.x + 1e-5);
-        float n = noise(vec2(a * 5. + d * 18. + time * 1.3, d * 14. - time * 2.2));
-        float s = pow(.5 + .5 * sin(a * 7. + d * 20. - time * 5. + n * 2.5), 3.);
-        float ring = pow(.5 + .5 * sin(pow(max(d, 0.), .6) * 46. - time * 6.), 10.);
-        vec3 wall = mix(vec3(.10,.006,.05), vec3(.045,.008,.11), .5 + .5 * sin(a * 3. + d * 9.));
-        vec3 c = wall * (.45 + 1.3 * n) + vec3(.30,.035,.16) * s * .75 + vec3(.22,.06,.34) * ring * .5;
+        float t = a + d * 6. - time * 1.4; vec2 w = vec2(cos(t), sin(t));
+        float n = noise(w * 2.4 + vec2(d * 9. - time * 1.5, 0.)) * .65 + noise(w * 6. + vec2(0., d * 17. - time * 2.4)) * .35;
+        vec3 wall = mix(vec3(.10,.006,.05), vec3(.045,.008,.11), noise(w * 1.5 + d * 4.));
+        vec3 c = wall * (.35 + 1.7 * n) + vec3(.30,.035,.16) * pow(n, 3.) * 1.4;
         c *= pow(max(0., 1. - d * 1.5), 2.2);
         c += vec3(1.5,.2,.55) * pow(max(0., 1. - d * 18.), 2.) * (.6 + .4 * n);
         gl_FragColor = vec4(c, alpha);

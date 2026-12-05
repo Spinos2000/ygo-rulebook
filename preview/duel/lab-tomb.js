@@ -36,10 +36,10 @@ export function build(ctx) {
         vec2 p = (v - .5) * size; float r = length(p), a = atan(p.y, p.x + 1e-5);
         float n = noise(p * 1.7 + vec2(time * .06, -time * .09)) * .6 + noise(p * 4.5 - vec2(0., time * .2)) * .4;
         vec3 dark = mix(vec3(.004,.001,.008), vec3(.035,.012,.04), n);
-        // 地割れ：中心から走る赤い光
-        float k = noise(vec2(a * 9., r * 5.));
-        float cr = line(sin(a * 7. + k * 3.2), .09) * smoothstep(1.7 * crack, 0., r) * crack;
-        dark += vec3(1.1,.22,.05) * cr * (.6 + .4 * sin(time * 7. + r * 9.));
+        // 地の底からにじむ赤い熱のもや（広がっていく）
+        float k = noise(p * 3.2 + vec2(time * .2, -time * .35)) * .65 + noise(p * 7.5 - time * .3) * .35;
+        float cr = smoothstep(.42, .85, k) * smoothstep(1.7 * crack, 0., r) * crack * .75;
+        dark += vec3(1.1,.22,.05) * cr * (.7 + .3 * sin(time * 3. + k * 12.));
         float al = clamp(dim * (.52 + .2 * n) + cr, 0., 1.);
         #ifdef BOARD
         gl_FragColor = vec4(dark, al);

@@ -1,4 +1,5 @@
 // 神の宣告（3D）。天から光が降り、金の輪が相手の札を取り囲む → 裁きの天秤が傾く → 封印の印が打ち下ろされ、札が砕けて光に還る
+import { glowCloud } from './lab-soft.js';
 import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
@@ -45,9 +46,9 @@ export function build(ctx) {
       float line(float d, float w){ return 1. - smoothstep(0., w, abs(d)); }
       void main(){
         vec2 p = (v - .5) * size;
-        // 天から扇のように差す光
+        // 天から降りる光のもや
         vec2 d = p - vec2(T.x, size.y * .62); float a = atan(d.x, -d.y + 1e-5), r = length(d);
-        float beams = pow(.5 + .5 * sin(a * 26. + noise(vec2(a * 7., time * .5)) * 4.), 4.) * smoothstep(.75, .1, abs(a)) * exp(-r * .33) * ray;
+        float beams = smoothstep(.3, .85, noise(vec2(p.x * 2.4 + time * .2, p.y * 1.1 + time * .7))) * exp(-pow((p.x - T.x) / .75, 2.)) * exp(-r * .22) * ray;
         float halo = exp(-dot(p - T, p - T) * 2.6) * ray;
         vec3 sky = mix(vec3(.004,.004,.012), vec3(.02,.016,.03), noise(p * 2. + time * .05));
         vec3 light = vec3(.85,.62,.2) * beams * .5 + vec3(.5,.36,.12) * halo * .55 + vec3(1.,.93,.7) * flash;
@@ -72,15 +73,10 @@ export function build(ctx) {
   const glowMat = (color, k = 1.6) => { const m = new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); m.color.multiplyScalar(k); return m; };
   const add = (g, m, parent = scene, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
 
-  // 文様の輪（床の紋と、降りてくる輪3本）
+  // 床の光の雲と、降りてくる金色の光の雲3つ
   const rune = new THREE.Group(); scene.add(rune);
-  const runeMat = new THREE.MeshStandardMaterial({ color: 0xffd878, metalness: .8, roughness: .28, emissive: 0xc08a20, transparent: true });
-  for (const [r, w] of [[.48, .008], [.43, .004], [.34, .006], [.19, .004]]) add(new THREE.TorusGeometry(r, w, 8, 80), runeMat, rune);
-  const tick = new THREE.BoxGeometry(.008, .055, .016);
-  for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; for (const t of [-.32, .32]) { const m = add(tick, runeMat, rune, Math.cos(a) * (.386 + (i % 3) * .006), Math.sin(a) * (.386 + (i % 3) * .006), 0); m.rotation.z = a - Math.PI / 2 + t; } }
-  const edgeBar = new THREE.BoxGeometry(.48, .006, .012);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(edgeBar, runeMat, rune, Math.cos(a) * .24, Math.sin(a) * .24, 0).rotation.z = a + Math.PI / 2; }
-  const rings = [0, 1, 2].map(i => add(new THREE.TorusGeometry(.5 - i * .06, .014, 10, 90), i === 1 ? pale : gold));
+  const runeFx = glowCloud(scene, 0xc08a20, { seed: 3 }); runeFx.scale.setScalar(.45); rune.add(runeFx);
+  const rings = [0, 1, 2].map(i => glowCloud(scene, i === 1 ? 0xfff0c8 : 0xffc858, { n: 130, seed: 20 + i * 7 }));
   // 光の柱
   const pu0 = { alpha: { value: 0 }, time: { value: 0 } };
   const pillar = add(new THREE.CylinderGeometry(.24, .3, 3.4, 40, 1, true), new THREE.ShaderMaterial({ uniforms: pu0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -103,10 +99,10 @@ export function build(ctx) {
   });
   // 封印の印（打ち下ろされる八角の盤）
   const seal = new THREE.Group(); scene.add(seal);
-  add(new THREE.TorusGeometry(.3, .035, 12, 8), pale, seal);
-  add(new THREE.TorusGeometry(.2, .016, 10, 48), gold, seal);
-  for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(.56, .038, .035), gold, seal).rotation.z = i * Math.PI / 4;
-  add(new THREE.OctahedronGeometry(.085), pale, seal, 0, 0, .02).scale.z = .5;
+  // 分厚い八角の判（面取りの段を重ねたかたまり）
+  add(new THREE.CylinderGeometry(.27, .3, .09, 8), gold, seal).rotation.x = Math.PI / 2;
+  add(new THREE.CylinderGeometry(.17, .22, .08, 8), pale, seal, 0, 0, .08).rotation.x = Math.PI / 2;
+  add(new THREE.CylinderGeometry(.06, .08, .14, 16), gold, seal, 0, 0, .18).rotation.x = Math.PI / 2;
 
   // 打ち消される札（卓の上では本番の札と場所）
   const host = ctx.host;
@@ -151,13 +147,14 @@ export function build(ctx) {
 
     pillar.position.set(T.x, T.y + 1.45, -.2); pillar.scale.set(unit * 1.25 * out(seg(t, 200, 700)) * (1 - .4 * hit), 1, unit * 1.25 * out(seg(t, 200, 700)));
     pu0.alpha.value = out(seg(t, 200, 700)) * (1 - seg(t, BREAK + 300, END)) * fade;
-    rune.position.set(T.x, T.y, -.12); rune.scale.setScalar(unit * 2.0 * out(seg(t, 250, 1000)) * (1 + .12 * hit)); rune.rotation.z = clock * .35; runeMat.opacity = out(seg(t, 250, 900)) * fade * .9;
+    rune.position.set(T.x, T.y, -.12); rune.scale.setScalar(unit * 2.0 * out(seg(t, 250, 1000)) * (1 + .12 * hit)); rune.rotation.z = clock * .35; runeFx.material.opacity = out(seg(t, 250, 900)) * fade * .9;
     rings.forEach((r, i) => {
       const d = out(seg(t, 300 + i * 190, 1150 + i * 190)), squeeze = out(seg(t, STAMP - 150, STAMP));
       r.visible = d > 0 && fade > 0;
       r.position.set(T.x, T.y + (1 - d) * 1.9 + (i - 1) * CH * .28 * (1 - squeeze * .7), .08);
       r.rotation.set(1.28 + Math.sin(clock * 1.4 + i * 2) * .09, Math.sin(clock + i) * .12, clock * (i % 2 ? -.7 : .7));
-      r.scale.setScalar(unit * (1.5 - squeeze * .45) * (1 + brk * 1.2));
+      r.scale.setScalar(unit * (1.5 - squeeze * .45) * (1 + brk * 1.2) * .45);
+      r.material.opacity = d * fade * (1 - seg(t, BREAK + 200, BREAK + 800));
     });
     [gold, pale].forEach(m => { m.opacity = fade * (1 - seg(t, BREAK + 500, END)); });
 

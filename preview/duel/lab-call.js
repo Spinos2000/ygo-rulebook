@@ -1,4 +1,5 @@
 // リビングデッドの呼び声（3D）：暗い緑の霧の中、墓石が立ち、骨の手が伸びる → 魂の火が渦を巻いて、墓地の札が起き上がる
+import { softMotes, gust } from './lab-soft.js';
 import { THREE, V, stage, seg, io, out, lerp, SEEDS } from './lab-colo.js';
 export function build(ctx) {
 const { host } = ctx;
@@ -20,9 +21,8 @@ function boneHand() {
   S.scene.add(g); return { g, joints };
 }
 const hands = [boneHand(), boneHand(), boneHand(), boneHand()];
-const flame = new THREE.MeshBasicMaterial({ color: 0x66ffa0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); flame.color.multiplyScalar(1.8);
-const souls = Array.from({ length: 3 }, () => S.add(new THREE.SphereGeometry(.035, 16, 12), flame));
-const ring = S.add(new THREE.TorusGeometry(.5, .01, 8, 70), flame.clone());
+const souls = softMotes(S.scene, 3 * 24, { order: 3 });
+const mistRise = gust(S.scene, { color: [.35, 1.3, .6], seed: 11, order: 2.5 });
 const target = host?.fx3dNewMonster?.(0);
 const card = S.card(target?.code); S.scene.add(card);
 let T = { p: V(0, -.35, 0), w: .46, h: .67 };
@@ -44,8 +44,14 @@ return S.start(() => { T = S.rect(target?.rect, T); G = S.rect(host?.fx3dBoard?.
   card.rotation.set((1 - rise) * -1.5, (1 - rise) * Math.PI * 2, (1 - rise) * .5);
   card.scale.set(T.w, T.h, 1).multiplyScalar(lerp(.85, 1.15, rise) - .15 * io(seg(t, RISE + 900, S.end)));
   card.material.color.setRGB(lerp(.25, 1, rise), lerp(1.2, 1, rise), lerp(.4, 1, rise)); card.material.opacity = Math.min(1, rise * 2) * fade;
-  souls.forEach((m, i) => { const a = clock * 2.6 + i * 2.09, r = .55 - .25 * rise; m.position.set(T.p.x + Math.cos(a) * r, T.p.y + Math.sin(a * 1.3) * .22 + rise * .1, .25 + Math.sin(a) * .35); m.scale.setScalar(Math.max(.001, born * fade * (1 + Math.sin(clock * 13 + i) * .15))); for (let k = 1; k < 18; k++) { const b = a - k * .1; S.put(T.p.x + Math.cos(b) * r, T.p.y + Math.sin(b * 1.3) * .22 + rise * .1 + k * .006, .25 + Math.sin(b) * .35, .075 * (1 - k / 18), [.4, 2, .8], born * fade * (1 - k / 18)); } });
-  ring.position.set(T.p.x, T.p.y - .1, .05); ring.rotation.set(1.15, 0, clock); ring.scale.setScalar(.4 + out(seg(t, RISE - 200, RISE + 700)) * .9); ring.material.opacity = seg(t, RISE - 200, RISE) * (1 - seg(t, RISE + 500, RISE + 1100));
+  souls.begin();
+  for (let i = 0; i < 3; i++) {
+    const a = clock * 2.6 + i * 2.09, r = .55 - .25 * rise, pulse = born * fade * (1 + Math.sin(clock * 13 + i) * .15);
+    for (let k = 0; k < 24; k++) { const [p, q, s] = SEEDS[(i * 24 + k) % 400]; souls.put(T.p.x + Math.cos(a) * r + (p - .5) * .08, T.p.y + Math.sin(a * 1.3) * .22 + rise * .1 + (q - .5) * .08, .25 + Math.sin(a) * .35 + (s - .5) * .08, k < 4 ? .1 + s * .08 : .012 + s * .028, [.4, 1.8, .8], pulse * (k < 4 ? .22 : .8)); }
+    for (let k = 1; k < 18; k++) { const b = a - k * .1; S.put(T.p.x + Math.cos(b) * r, T.p.y + Math.sin(b * 1.3) * .22 + rise * .1 + k * .006, .25 + Math.sin(b) * .35, .075 * (1 - k / 18), [.4, 2, .8], born * fade * (1 - k / 18)); }
+  }
+  souls.end();
+  mistRise(T.p.x, T.p.y - .1, .05, .2 + out(seg(t, RISE - 200, RISE + 700)) * .45, .05, seg(t, RISE - 200, RISE) * (1 - seg(t, RISE + 500, RISE + 1100)));
   for (let i = 0; i < 150; i++) { const [a, b, c] = SEEDS[i + 60], f = (clock * (.12 + c * .2) + b) % 1, mist = i < 60; S.put(T.p.x + (a - .5) * 2.1 + Math.sin(clock + a * 9) * .08, T.p.y - .6 + f * 1.5, (c - .5) * .7, mist ? .1 + c * .18 : .012 + c * .022, mist ? [.03, .13, .06] : [.35, 1.7, .6], born * fade * Math.sin(f * Math.PI)); }
 }, 1900);
 }

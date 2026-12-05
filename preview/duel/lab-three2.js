@@ -139,14 +139,9 @@ export function build(ctx) {
         float n = fbm(q * 2.2 + w * 2. + vec2(-time * .08, time * .05));
         vec3 c = mix(vec3(.004,.022,.018), vec3(.022,.11,.075), n) * (1.25 - .4 * min(r, 2.));
         c += vec3(.35,.22,.04) * pow(n, 4.) * (.35 + glow);
-        // 中心から回る光の筋
-        c += vec3(.30,.20,.05) * pow(.5 + .5 * sin(a * 12. + time * .8 + n * 2.), 6.) * exp(-r * 1.4) * (.25 + glow);
-        // 回る魔法陣
-        float ring = line(r - .86, .008) + line(r - .98, .005) + line(r - 1.34, .006);
-        float ticks = step(.55, sin((a + time * .25) * 36.)) * step(abs(r - .92), .035);
-        float star = line(r * cos(mod(a - time * .18, .7854) - .3927) - .74, .006) * step(r, .86);
-        float dashes = step(.2, sin((a - time * .35) * 14.)) * line(r - 1.18, .006);
-        c += vec3(.55,.38,.08) * (ring + ticks + star + dashes) * (.12 + .75 * glow);
+        // 光のもや（形の決まらない雲が、ゆっくり巡る）
+        float haze = fbm(q * 3.1 + w * 3. + vec2(time * .1, -time * .14));
+        c += vec3(.5,.34,.08) * pow(haze, 3.) * exp(-r * .9) * (.35 + glow * 1.3);
         // 置き場の枠：光が流れる
         vec2 z = vec2(zone, zone * 1.3), p = q; float row = abs(p.y) / z.y;
         float ry = row < 1.725 ? 1.15 : 2.3; float col = clamp(floor(p.x / (z.x * 1.08) + .5), -2., 2.);
@@ -156,16 +151,13 @@ export function build(ctx) {
         #ifndef BOARD
         c += (vec3(.10,.17,.11) + vec3(.5,.4,.12) * flow) * box;
         #endif
-        // またたく光の点
-        vec2 g = q * 7. + vec2(0., -time * .5); float h = hash(floor(g));
-        c += vec3(.9,.7,.25) * step(.9, h) * (1. - smoothstep(0., .16, length(fract(g) - .5))) * (.5 + .5 * sin(time * 3. + h * 40.));
         return c;
       }
       void main(){ vec2 p = (v - .5) * size; float r = length(p); float k = warp * exp(-max(r - hr, 0.) * 3.2);
         float a = k * (1.8 + .3 * sin(r * 14. - time * 6.)); float c = cos(a), s = sin(a); vec2 q = mat2(c, s, -s, c) * p * (1. + k * .3);
         vec3 col = bg(q); col = mix(col, vec3(.002,.001,.005), dark);
         float inside = (1. - smoothstep(hr - .02, hr + .01, r)) * open;
-        float edge = exp(-pow((r - hr) / .045, 2.)) * open * (.75 + .25 * sin(atan(p.y, p.x) * 5. + time * 8.));
+        float en = fbm(p * 7. + vec2(time * .9, -time * .6)); float edge = exp(-pow((r - hr + (en - .5) * .16) / .08, 2.)) * open * smoothstep(.2, .75, en);
         gl_FragColor = vec4(col + vec3(.9,.3,1.9) * edge, max(1. - inside, edge));
         #ifdef BOARD
         vec3 fx = col * show + vec3(.9,.3,1.9) * edge; float al = max(clamp(dark * .8 + max(fx.r, max(fx.g, fx.b)), 0., 1.) * (1. - inside), edge);
@@ -180,8 +172,11 @@ export function build(ctx) {
   const funnel = new THREE.Mesh(new THREE.LatheGeometry(prof, 56), new THREE.ShaderMaterial({ uniforms: fu, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `varying vec2 v; uniform float time;
-      void main(){ float d = v.y; float s = pow(.5 + .5 * sin(v.x * 6.2832 * 5. + d * 16. - time * 7.), 4.); float ring = pow(.5 + .5 * sin(d * 40. - time * 9.), 8.);
-        float f = pow(max(0., 1. - d * 1.6), 2.); gl_FragColor = vec4(vec3(.32,.07,.8) * (s + .35 * ring + .12) * f * 1.5, 1.); }` }));
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + 1.), f.x), f.y); }
+      void main(){ float d = v.y, a = v.x * 6.2832 + d * 5. - time * 1.6; vec2 c = vec2(cos(a), sin(a));
+        float m = n(c * 2.5 + vec2(d * 7. - time * 1.2, 0.)) * .65 + n(c * 6. + vec2(0., d * 13. - time * 2.)) * .35;
+        float f = pow(max(0., 1. - d * 1.6), 2.); gl_FragColor = vec4(vec3(.32,.07,.8) * (m * m * 1.9 + .08) * f * 1.5, 1.); }` }));
   funnel.rotation.x = -Math.PI / 2; funnel.position.z = -BACK; scene.add(funnel);
 
   const key = new THREE.DirectionalLight(0xfff0d0, 2.4); key.position.set(-1.2, 1.5, 2.6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);

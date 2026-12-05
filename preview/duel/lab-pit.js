@@ -15,7 +15,6 @@ const hole = S.add(new THREE.LatheGeometry(prof, 56), new THREE.ShaderMaterial({
     c += vec3(1.4,.32,.04) * pow(max(0., 1. - d * 14.), 2.) * (.5 + n);
     gl_FragColor = vec4(c, alpha); }` }));
 hole.rotation.x = -Math.PI / 2; hole.renderOrder = -2;
-const cracks = Array.from({ length: 11 }, (_, i) => { const a = i / 11 * 6.28 + SEEDS[i][0] * .4, pts = [0, .3, .65, 1].map((f, k) => V(Math.cos(a + (SEEDS[i + k][1] - .5) * .5) * (.9 + f * 1.1), Math.sin(a + (SEEDS[i + k][2] - .5) * .5) * (.9 + f * 1.1), 0)); return S.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 36, .011, 4), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); });
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x6a4a30, roughness: .9, flatShading: true, transparent: true });
 const rocks = Array.from({ length: 40 }, () => S.add(new THREE.DodecahedronGeometry(1, 0), rockMat));
 const falling = Array.from({ length: 26 }, () => S.add(new THREE.DodecahedronGeometry(1, 0), rockMat));
@@ -28,7 +27,6 @@ return S.start(() => { T = S.rect(target?.rect, T); }, (t, fade, clock) => {
   const quake = t > 200 && t < FALL ? Math.sin(t / 15) * .02 * seg(t, 200, 600) * (1 - seg(t, OPEN + 400, FALL)) : 0;
   S.camera.position.set(quake, quake * .6, S.dist);
   hu.alpha.value = Math.min(1, o * 2.5) * fade; hole.position.copy(T.p); hole.scale.set(R * Math.max(.05, o), 1, R * Math.max(.05, o)); hole.visible = o > .001;
-  cracks.forEach((m, i) => { const g = out(seg(t, 150 + i * 25, OPEN + 100 + i * 25)); m.position.copy(T.p); m.scale.set(Math.max(.001, R * g * .75), Math.max(.001, R * g * .75), 1); m.material.opacity = g * (1 - seg(t, FALL + 600, SHUT + 500)) * fade; });
   rockMat.opacity = fade;
   pop(t - OPEN, T.p, S.camera);
   rocks.forEach((m, i) => { const [a, b, c] = SEEDS[i + 20], g = i / 40 * 6.28 + (a - .5) * .2, r = R * Math.max(.05, o) * (1 + (b - .4) * .14); m.visible = open > 0 && shut < 1; m.position.set(T.p.x + Math.cos(g) * r, T.p.y + Math.sin(g) * r, .02 + (1 - open) * c * .4); m.rotation.set(a * 6, b * 6, c * 6); m.scale.setScalar(Math.max(.001, (.025 + c * .045) * open * (1 - shut))); });

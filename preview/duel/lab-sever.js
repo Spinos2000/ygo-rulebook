@@ -1,4 +1,5 @@
 // 手札断殺（3D）。合格した2Dの流れのまま：お互いの2枚が前に出て並ぶ → 一太刀ずつ両断（自分→相手）→ 墓地へ → 2枚ずつ引く。刀と、切れる札を立体にした
+import { softMotes } from './lab-soft.js';
 import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
@@ -59,7 +60,7 @@ function katana() {
 export function build({ renderer, scene, camera, host }) {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
-  // 背景：プレイマットが透ける墨色。墨の流れと、走る刀の筋
+  // 背景：プレイマットが透ける墨色。墨の流れと青白いもや
   const bu = { time: { value: 0 }, dim: { value: 0 }, flash: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, zone: { value: .4 } };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bu, depthTest: false, depthWrite: false, defines: BOARD ? { BOARD: 1 } : {}, blending: THREE.NoBlending,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
@@ -75,13 +76,9 @@ export function build({ renderer, scene, camera, host }) {
         mat += vec3(.09,.15,.10) * (line(max(d.x, d.y), .007) + line(p.y, .006));
         float n = noise(p * 1.7 + vec2(time * .09, -time * .05)) * .6 + noise(p * 4.3 - vec2(time * .12, 0.)) * .4;
         vec3 ink = mix(vec3(.001,.0015,.004), vec3(.012,.016,.034), smoothstep(.35, .8, n));
-        // 走る刀の筋
-        for (int i = 0; i < 7; i++) {
-          float f = float(i), ph = fract(time * (.35 + .08 * f) + f * .37), a = (mod(f, 2.) < 1. ? .5 : -.5);
-          vec2 q = p - vec2((hash(vec2(f, 3.)) - .5) * size.x, (f / 6. - .5) * size.y * .9); q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
-          float len = .7 * sin(ph * 3.1416);
-          ink += vec3(.16,.24,.36) * line(q.y, .004 + .006 * len) * (1. - smoothstep(0., max(len, .001), abs(q.x))) * len;
-        }
+        // 流れる墨の濃淡（青白いもや）
+        float m = noise(vec2(p.x * 1.3 - time * .55, p.y * 3.6 + n)) * noise(p * 2.7 + vec2(time * .2, 0.));
+        ink += vec3(.07,.11,.17) * smoothstep(.25, .75, m);
         vec3 c = mix(mat, ink, dim * (.62 + .25 * n));
         gl_FragColor = vec4(c + vec3(.5,.62,.75) * flash, 1.);
         #ifdef BOARD
@@ -117,9 +114,8 @@ export function build({ renderer, scene, camera, host }) {
 
   const sword = katana(); sword.g.scale.setScalar(.85); scene.add(sword.g);
   sword.mats[0].emissive.set(0x1c2c48); sword.mats[1].emissive.set(0x6080b0);
-  // 太刀の残光：両端のとがった細い光
-  const slashGeo = new THREE.OctahedronGeometry(1, 0); slashGeo.scale(1.4, .035, .06);
-  const slashes = [0, 1].map(() => { const g = new THREE.Group(), core = new THREE.Mesh(slashGeo, glowMat(0xffffff)), halo = new THREE.Mesh(slashGeo, glowMat(0x3a78c8)); core.material.color.multiplyScalar(1.7); halo.scale.set(1.05, 4, 1); g.add(halo, core); scene.add(g); return { g, core, halo }; });
+  // 太刀の残光：太刀筋に沿って散る、ぼけた光の粒ともや
+  const slashes = [0, 1].map(() => softMotes(scene, 190, { order: 4 }));
 
   const draws = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(CW * .62, CH * .62), basic(back)); scene.add(m); return m; });
 
@@ -181,11 +177,17 @@ export function build({ renderer, scene, camera, host }) {
     const ka = raise * (1 - leave);
     k.visible = ka > 0; sword.mats.forEach(m => { m.opacity = ka; });
 
-    slashes.forEach(({ g, core, halo }, n) => {
+    slashes.forEach((m, n) => {
       const at = CUT[n], on = t >= at - 40 ? 1 - seg(t, at + 90, at + 430) : 0, grow = out(seg(t, at - 60, at + 70));
-      g.visible = on > 0; g.position.set((n ? 1 : -1) * (1 - grow) * 1.2, (n ? ROW : -ROW), .4); g.rotation.z = a;
-      g.scale.set(Math.max(.01, grow) * vw / 2.4, 1 - seg(t, at + 90, at + 430) * .7, 1);
-      core.material.opacity = on; halo.material.opacity = on * .45;
+      m.begin();
+      if (on > 0) {
+        const ang = Math.atan(TILT), ca = Math.cos(ang), sa = Math.sin(ang), x0 = (n ? 1 : -1) * (1 - grow) * 1.2, y0 = n ? ROW : -ROW, len = 2.8 * vw / 2.4 * grow, late = seg(t, at + 90, at + 430);
+        for (let i = 0; i < 190; i++) {
+          const [p, q, r] = SEEDS[(i + n * 190) % 400], mist = i % 5 === 0, along = (p - .5) * len, off = (q - .5) * (mist ? .14 : .05) * (1 + late * 6), thin = 1 - Math.abs(p - .5) * 1.6;
+          m.put(x0 + along * ca - off * sa, y0 + along * sa + off * ca, .4 + (r - .5) * .2, mist ? .12 + r * .14 : .012 + r * .04, mist ? [.3, .6, 1.3] : [1.5, 1.8, 2.2], on * thin * (mist ? .22 : .9));
+        }
+      }
+      m.end();
     });
 
     // 2枚ずつ引く

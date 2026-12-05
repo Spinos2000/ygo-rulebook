@@ -1,4 +1,5 @@
 // 次元幽閉（3D）。合格した2Dの流れのまま：攻撃してきたモンスターの後ろで空間が裂ける → 鎖が巻きつく → 引きずりこまれる → 裂け目が閉じる
+import { softMotes } from './lab-soft.js';
 import { burst } from './lab-burst.js';
 import { fog3d } from './lab-fog.js';
 import { solidify } from './lab-solid.js';
@@ -30,8 +31,8 @@ export function build(ctx) {
       void main(){
         vec2 p = (v - .5) * size, d = p - rift; float r = length(d), a = atan(d.y, d.x + 1e-5);
         float n = noise(p * 1.8 + vec2(time * .07, -time * .05)) * .65 + noise(p * 5. - time * .12) * .35;
-        // 裂け目へ吸いこまれる、ゆがんだ光の筋
-        float s = pow(.5 + .5 * sin(a * 11. + log(r + .05) * 9. + time * 5. + n * 2.), 10.) * pull * exp(-r * 1.6);
+        // 裂け目へ吸いこまれる、ゆがんだ光のもや
+        float s = smoothstep(.45, .9, noise(vec2(cos(a + log(r + .05) * 3. + time * 1.4), sin(a + log(r + .05) * 3. + time * 1.4)) * 2.6 + vec2(r * 4. + time * 1.8, 0.))) * pull * exp(-r * 1.6);
         vec3 dark = mix(vec3(.001,.0005,.004), vec3(.012,.004,.03), n) + vec3(.30,.12,.75) * s;
         float al = clamp(dim * (.5 + .2 * n) + s * .7, 0., 1.);
         vec3 add = vec3(.75,.6,1.) * flash;
@@ -73,8 +74,9 @@ export function build(ctx) {
   edgeMat.color.multiplyScalar(1.8);
   const edge = new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 160, .012, 6, true), edgeMat); edge.renderOrder = 1; rift.add(edge);
   // 空間の破片
-  const shardGeo = new THREE.TetrahedronGeometry(1), shardMat = new THREE.MeshStandardMaterial({ color: 0x6a3fb8, metalness: .9, roughness: .15, flatShading: true, transparent: true, emissive: 0x2a0c5a, depthTest: false });
-  const shards = Array.from({ length: 34 }, () => { const m = new THREE.Mesh(shardGeo, shardMat); m.renderOrder = 2; scene.add(m); return m; });
+  const shardDust = softMotes(scene, 34 * 5, { order: 2 });
+  // 破片1つぶんの置き場。動きは今までどおり計算して、ぼけた粒の集まりとして描く
+  const shards = Array.from({ length: 34 }, () => new THREE.Object3D());
 
   scene.add(new THREE.AmbientLight(0xffffff, .35));
   const sun = new THREE.DirectionalLight(0xf0e8ff, 2.2); sun.position.set(-1, 1.4, 2.4); scene.add(sun);
@@ -124,14 +126,15 @@ export function build(ctx) {
     layers.forEach((m, i) => { const s = 1 - i * .11; m.position.set(Math.sin(clock * 1.7 + i) * .012 * i, 0, 0); m.rotation.z = Math.sin(clock + i * 1.4) * .03 * i; m.scale.set(H0 * .3 * o * s * wob, H0 * (.5 + .5 * open) * s, 1); m.userData.u.time.value = clock; });
     edge.scale.set(H0 * .3 * o * wob, H0 * (.5 + .5 * open), 1);
     glowL.position.set(T.x, T.y, .5); glowL.intensity = o * 5;
-    shardMat.opacity = fade;
+    shardDust.begin();
     shards.forEach((m, i) => {
       const [a, b, c, d] = SEEDS[i + 40], born = seg(t, OPEN, OPEN + 700), back = io(seg(t, PULL, SHUT + 200));
       const ang = a * Math.PI * 2 + clock * .3 * (b - .5), r = (.15 + b * .75) * H0 * .75 * out(born) * (1 - back);
-      m.visible = born > 0 && back < 1 && fade > 0;
-      m.position.set(T.x + Math.cos(ang) * r * .75, T.y + Math.sin(ang) * r, (c - .3) * .6); m.rotation.set(clock * (1 + c) + d * 6, clock * d * 2, a * 6);
-      m.scale.set(.018 + c * .04, .008 + d * .02, .012).multiplyScalar(1 - back * .6);
+      if (!(born > 0 && back < 1 && fade > 0)) return;
+      m.position.set(T.x + Math.cos(ang) * r * .75, T.y + Math.sin(ang) * r, (c - .3) * .6);
+      for (let k = 0; k < 5; k++) { const [p, q, u] = SEEDS[(i * 5 + k + 200) % 400]; shardDust.put(m.position.x + (p - .5) * .09, m.position.y + (q - .5) * .06, m.position.z + (u - .5) * .08, (k ? .012 + u * .035 : .07 + c * .07) * (1 - back * .6), [.55, .3, 1.3], born * (k ? .8 : .3) * fade); }
     });
+    shardDust.end();
 
     // 札：鎖に巻かれて震え、裂け目の奥へ回りながら引きずりこまれる
     const tr = shake * .018;
