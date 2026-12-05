@@ -54,11 +54,33 @@ function bigFeather() {
   return { g, geo };
 }
 
+/** 盤に敷く立体の渦：渦の腕がうねって盛り上がり、中心は沈み、山が斜め上の光で谷に影を落とす。ふちは盤の高さに戻して端まで敷く */
+const floorVertex = f => `varying vec2 p; varying vec3 col; varying float far; uniform float time; uniform vec2 center;
+  float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+  float high(vec2 q){ float r = length(q), a = atan(q.y, q.x + .0001);
+    float n = noise(q * 1.1 + vec2(time * .2, -time * .15)) - .5;
+    float arm = sin(a * 3. + r * 3.4 - time * 2.2 + n * 2.5);
+    float fine = noise(vec2(a * 5. + r * 4. - time, r * 5.5 - time * .6)) * .6 + noise(q * 3.3 + time * .3) * .4 - .5;
+    return arm * .24 * smoothstep(.1, 1.1, r) + n * .36 + fine * .2 * smoothstep(.2, 1., r) - .75 * exp(-r * r * .7); }
+  void main(){ p = position.xy; vec2 q = p - center; float r = length(q), h = high(q); far = r;
+    vec2 g = vec2(high(q + vec2(.08, 0.)) - h, high(q + vec2(0., .08)) - h) / .08;
+    vec3 nr = normalize(vec3(-g, 1.)), L = normalize(vec3(-.55, .6, .55));
+    float shade = 0.; for (int i = 1; i <= 4; i++) { float d = float(i) * .17; shade = max(shade, high(q + L.xy * d) - h - d * .55); }
+    float lit = (.25 + 1.35 * max(0., dot(nr, L))) * (1. - clamp(shade * 4., 0., .75));
+    float t = clamp(h * 1.5 + .5, 0., 1.);
+    col = mix(vec3(.014, .0, .016), vec3(.12, .002, .058), smoothstep(.1, .42, t));
+    col = mix(col, vec3(.38, .006, .058), smoothstep(.42, .72, t));
+    col = mix(col, vec3(.58, .045, .22), smoothstep(.72, .95, t));
+    col = col * lit * .88 + vec3(.35, .12, .22) * pow(max(0., dot(nr, normalize(L + vec3(0., -.5, .8)))), 24.) * (1. - clamp(shade * 4., 0., 1.));
+    float edge = smoothstep(0., .55, min(${(f.w / 2).toFixed(3)} - abs(p.x), ${(f.h / 2).toFixed(3)} - abs(p.y)));
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, h * edge, 1.); }`;
+
 /** 怪しい背景：赤紫と黒がうねる渦。中心ほど奥へ沈み、うねりの山と谷に陰が付く */
 function vortex(scene, floor) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, open: { value: 0 }, center: { value: new THREE.Vector2() } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(floor ? floor.w : 14, floor ? floor.h : 18, LIGHT ? 70 : 110, LIGHT ? 90 : 140), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
-    vertexShader: `varying vec2 p; varying vec3 col; varying float far; uniform float time; uniform vec2 center;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(floor ? floor.w : 14, floor ? floor.h : 18, LIGHT ? 70 : 110, LIGHT ? 90 : 140), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: !!floor, depthTest: !!floor,
+    vertexShader: floor ? floorVertex(floor) : `varying vec2 p; varying vec3 col; varying float far; uniform float time; uniform vec2 center;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
       float wave(vec2 q){ float r = length(q), a = r * .75 - time * .35, c = cos(a), s = sin(a); vec2 w = mat2(c, s, -s, c) * q;
@@ -70,7 +92,7 @@ function vortex(scene, floor) {
         col = mix(col, vec3(.36, .006, .055), smoothstep(.56, .74, h));
         col = mix(col, vec3(.55, .035, .2), smoothstep(.73, .86, h));
         col *= lit * mix(.35, 1., smoothstep(.2, 2.2, r));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, ${floor ? '(h - .55) * .32' : '-(1. - h) * 2.4 - 2.2 * exp(-r * r * .35)'}, 1.); }`,
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, -(1. - h) * 2.4 - 2.2 * exp(-r * r * .35), 1.); }`,
     fragmentShader: `varying vec2 p; varying vec3 col; varying float far; uniform float alpha, open;
       void main(){ ${floor ? 'float feather = 1.;' : FEATHER} float rim = exp(-pow((far - open) * 3., 2.)) * step(open, 8.8); gl_FragColor = vec4(col + vec3(.9, .15, .4) * rim, alpha * feather * (1. - smoothstep(open - .6, open + .1, far))); }` }));
   m.position.z = .02; m.renderOrder = -3; scene.add(m);

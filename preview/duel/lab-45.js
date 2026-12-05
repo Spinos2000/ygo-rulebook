@@ -1,6 +1,7 @@
 // 卓ごと45度に傾けた実際のプレイ画面で、羽根帚を通しで見るデモ（試作版だけ）。今の卓（demo3d.html）を開き、この画面の中だけで重ね方を変える。
 // 低い順：レイヤー1（渦）→ 配置の枠 → レイヤー2（光の粒）＝下の描画面 → カード（本物の卓の札）→ レイヤー3・4＝上の描画面。名前・LP・手札・ボタンは傾けず一番手前
-const ANGLE = 45, TILT = 1100, HOLD = 1300;
+// 傾き（真上からの角度）：演出中は45度の見下ろし。普段は 60度（30傾ける）／平ら／45度 を切り替えて比べる
+const PLAY = 45, TILT = 1100, HOLD = 1300, BASE = { sixty: 30, flat: 0, keep: 45 };
 const $ = id => document.getElementById(id);
 main().catch(e => { $('wait').hidden = false; $('wait').textContent = '表示できませんでした：' + e.message; console.error(e); });
 
@@ -29,7 +30,7 @@ async function main() {
 
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261204204445');
-  const part = await import('./lab-harpie.js?v=20261205112050');
+  const part = await import('./lab-harpie.js?v=20261205113318');
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
   const cards = { ...S.cards }, theirs = [...root.querySelectorAll('#board [data-zone^="1:st"] [data-uid]')];
@@ -101,10 +102,10 @@ async function main() {
   };
 
   const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k));
-  let keep = false, t0 = 0, raf = 0;
+  let base = BASE.sixty, t0 = 0, raf = 0;
   const draw = el => {
     const t = el - TILT, back = clamp((t - fx.end) / TILT);
-    const deg = keep ? ANGLE : ANGLE * (io(clamp(el / TILT)) - io(back));
+    const deg = base + (PLAY - base) * (io(clamp(el / TILT)) - io(back));
     tilt(deg);
     // 演出の札に入れ替えるのは動き始める瞬間（同じ場所・同じ向き）
     for (const e of theirs) e.style.visibility = t >= 0 ? 'hidden' : '';
@@ -120,9 +121,15 @@ async function main() {
   const loop = now => { if (!t0) t0 = now; const el = now - t0; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; };
   const play = () => { cancelAnimationFrame(raf); t0 = 0; raf = requestAnimationFrame(loop); };
   $('again').onclick = play;
-  $('keep').onclick = () => { keep = !keep; $('keep').classList.toggle('on', keep); if (!raf) draw(total); };
+  // 切り替えたら、その普段の角度から通しで見直す
+  for (const b of document.querySelectorAll('[data-base]')) b.onclick = () => {
+    base = BASE[b.dataset.base];
+    for (const o of document.querySelectorAll('[data-base]')) o.classList.toggle('on', o === b);
+    play();
+  };
   addEventListener('resize', () => { size(); if (!raf) draw(total); });
+  // 開いた直後は、普段の60度を少し見せてから始める
   $('wait').hidden = true;
   const at = new URLSearchParams(location.search).get('t'); // 確かめ用：その時刻の絵で止める
-  if (at != null) draw(TILT + Number(at)); else play();
+  if (at != null) draw(TILT + Number(at)); else { draw(0); setTimeout(() => { if (!raf) play(); }, 900); }
 }
