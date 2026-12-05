@@ -7,7 +7,7 @@
 //   任意で export async function load()、export const warmAt = [時刻…]（先に1回ずつ描いて準備する場面）
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
-import { deckStacks } from './lab-deck.js';
+import { deckStacks, shakeOf } from './lab-deck.js';
 
 const REST = 30, PLAY = 45, TILT = 350, OUT = .62; // 傾きは真上からの角度（普段＝60度の見下ろし＝30傾ける）
 const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k));
@@ -46,7 +46,7 @@ export async function setupTable(root) {
   // 描画面2枚：下（カードより下）→ #board → 上。間にプレイマットの色の板
   const surface = z => { const c = document.createElement('canvas'); c.style.cssText = `position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;visibility:hidden;z-index:${z}`; board.parentNode.insertBefore(c, board); return c; };
   const make = z => { const r = new THREE.WebGLRenderer({ canvas: surface(z), alpha: true, antialias: false }); r.setClearColor(0x000000, 0); return { r, post: bloomPipeline(r) }; };
-  const low = make(0), high = make(2), env = environment(high.r);
+  const low = make(0), high = make(3), env = environment(high.r);
   const painted = [board, ...board.querySelectorAll('*')].filter(e => getComputedStyle(e).backgroundImage.startsWith('radial-gradient') && e.getBoundingClientRect().width > innerWidth * .8);
   const mat = document.createElement('div'), br = board.getBoundingClientRect();
   mat.style.cssText = `position:fixed;left:${br.left}px;top:${br.top}px;width:${br.width}px;height:${br.height}px;z-index:0;pointer-events:none`;
@@ -132,7 +132,7 @@ export async function setupTable(root) {
         }
       }
     });
-    return { part, scene, camera, world, frames };
+    return { part, scene, camera, world, frames, base: camera.position.clone() };
   }
   const render = p => {
     const { scene, camera } = p;
@@ -160,7 +160,13 @@ export async function setupTable(root) {
         const back = clamp((el - p.part.end) / TILT);
         pose(io(clamp(el / TILT)) - io(back), p.camera);
         const on = el <= p.part.end; show(on);
-        if (on) { p.part.draw(el); render(p); }
+        if (on) {
+          p.part.draw(el);
+          // 画面が揺れる時は盤の札も同じ量・同じ時刻で（LP欄は動かさない）。次のコマの pose が元の位置から書き直すので、ずれは残らない
+          const [sx, sy] = shakeOf(p.camera, p.base, H);
+          if (sx || sy) board.style.transform = mat.style.transform = `translate(${sx}px,${sy}px) ${board.style.transform}`;
+          render(p);
+        }
       };
       show(true); frame(); p.part.start?.(() => el);
       const tick = now => {
