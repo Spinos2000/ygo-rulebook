@@ -1,15 +1,15 @@
 // 聖なるバリア －ミラーフォース－（作り直し・先輩のイメージ。段階①アニメーション、効果音は次の段階）。傾く卓の見本 lab-45.html?card=mirror で使う。
-// ①伏せ札がめくれて立ち上がる → ②青白いバリアが現れ、攻撃してきたモンスターの暖色の攻撃が当たる → ③バリアが吸収する
-// → ④同じ太さの光で攻撃してきたモンスターを撃ち続ける → ⑤左右から細い光が往復してばら撒かれ、攻撃表示を1体ずつ壊す → ⑥最後に攻撃してきたモンスターが壊れる
-// 6素材：メイン背景＝青白い光が奥から満ちる暗い空間／背景エフェクト＝流れる光の粒ともや／メインオブジェクト＝厚みと丸みのある青白いバリア／
-// その横＝当たった所へ渦を巻いて吸い込まれる光／サブ＝暖色の攻撃・返す太い光・往復する細い光・割れた札の破片／メインエフェクト＝当たった瞬間と最後の閃光、画面と札の揺れ
+// ①伏せ札がめくれて立ち上がる → ②攻撃されたモンスターが宙に浮き、青白い液体のような球体に包まれる（直接攻撃なら自分の側の中央に球体）→ ③攻撃を前面の波紋で受けて吸収
+// → ④太い光で跳ね返して撃ち続ける → ⑤同じ根元から細い光がうねりながら往復し、攻撃表示を1体ずつ壊す → ⑥最後に攻撃してきたモンスターが壊れ、球体と札が静かに降りる
+// 6素材：メイン背景＝青白い光が奥から満ちる暗い空間／背景エフェクト＝流れる光の粒ともや／メインオブジェクト＝中から光る液体の球体／
+// その横＝当たった所へ渦を巻いて吸い込まれる光／サブ＝暖色の攻撃・返す太い光・うねる細い光・割れた札の破片／メインエフェクト＝波紋・閃光・画面と札の揺れ
 import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
 
 const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 3800, RET = 4100, THIN = 4700, FIRST = 5600, STEP = 650;
-const R = .25; // 攻撃と返す光の太さ（同じ）
+const R = .21; // 攻撃と返す光の太さ（同じ）
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const PALE = [1.35, 1.8, 2.5], BLUE = [.35, .95, 2.2], ICE = [.8, 1.55, 2.2], WARM = [2.3, 1, .22], EMBER = [2, .42, .08], GOLD = [2.4, 1.7, .6];
 const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -37,54 +37,57 @@ function space(scene) {
   return { m, u };
 }
 
-/** 厚みと丸みのある青白いバリア。レンズのようにふくらんだ盾を、攻撃の向きへ反らせて立てる。内側の核と外の膜の2層 */
-function barrier(scene, W, Hh) {
+/** 液体のような半透明の球体。表面そのものがゆれ、当たると当たった所から波打つ（輪の線は描かない）。奥の面と手前の面の2枚 */
+function barrier(scene) {
   const group = new THREE.Group(); scene.add(group);
-  const u = { time: { value: 0 }, alpha: { value: 0 }, hit: { value: V(0, 0, 0) }, force: { value: 0 } };
-  const shell = (thick, grow, power, order) => {
-    const geo = new THREE.SphereGeometry(1, LIGHT ? 48 : 96, LIGHT ? 32 : 64), p = geo.attributes.position;
-    const full = v => Math.sign(v) * Math.abs(v) ** .72; // 角の丸い、ふっくらした盾の形
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z) || 1, a = x / r, b = z / r, rr = Math.min(1, r);
-      const xx = full(a) * rr * W / 2 * grow, zz = full(b) * rr * Hh / 2 * grow;
-      p.setXYZ(i, xx, y * thick - (xx / (W / 2)) ** 2 * .55 - (zz / (Hh / 2)) ** 2 * .22, zz);
-    }
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...u, power: { value: power } }, transparent: true, depthWrite: false,
-      vertexShader: `varying vec3 n, e, o; varying float vflow; uniform float time; ${NOISE}
-        void main(){ o = position; vec4 mv = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix * normal); e = -mv.xyz;
-          vflow = noise(o * 1.7 + vec3(0., 0., -time * .8)) * .6 + noise(o * 4.2 + vec3(time * .6, 0., time * .3)) * .4; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying vec3 n, e, o; varying float vflow; uniform float time, alpha, force, power; uniform vec3 hit;
-        void main(){ vec3 nn = normalize(n); float f = abs(dot(nn, normalize(e)));
-          float flow = vflow;
-          float lamp = max(0., dot(nn, normalize(vec3(-.45, .55, .7))));          // 左上からの光で丸みを出す
-          float shine = pow(lamp, 18.);
-          float d = length((o - hit) * vec3(1., .4, 1.));
-          float wave = force * exp(-d * d * 1.3) + force * .45 * exp(-d * .9) * smoothstep(.45, .75, vflow + .22 * sin(d * 7. - time * 9. + o.x * 3.));
-          float rim = pow(1. - f, 1.4) * smoothstep(0., .3, f);                    // ふちは線にせず、外へ向けて溶ける
-          vec3 c = mix(vec3(.015, .1, .34), vec3(.2, .62, 1.05), smoothstep(.3, .75, flow) * .8 + lamp * .25);
-          c += vec3(.75, 1.15, 1.5) * rim + vec3(1.4, 1.6, 1.8) * shine + vec3(1.1, .62, .3) * wave;
-          float a = (.2 + rim * .75 + smoothstep(.5, .8, flow) * .3 + shine * .5 + wave * .4) * smoothstep(0., .22, f);
-          gl_FragColor = vec4(c, clamp(a * power, 0., .8) * alpha * .88); }` }));
-    m.renderOrder = order; group.add(m); return m;
-  };
-  shell(.34, 1, 1, 1.5); shell(.16, .84, .6, 1.4);
+  const u = { time: { value: 0 }, alpha: { value: 0 }, hit: { value: V(0, 1, 0) }, force: { value: 0 }, dent: { value: 0 }, core: { value: 0 } };
+  const geo = new THREE.SphereGeometry(1, LIGHT ? 56 : 88, LIGHT ? 40 : 60);
+  for (const [side, power, order] of [[THREE.BackSide, .55, 1.4], [THREE.FrontSide, 1, 1.5]]) {
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...u, power: { value: power } }, transparent: true, depthWrite: false, side,
+      vertexShader: `varying vec3 n, e, o; varying float vflow, vwave; uniform float time, force, dent; uniform vec3 hit; ${NOISE}
+        float surf(vec3 d, out float wv){
+          float slow = noise(d * 1.8 + vec3(0., time * .7, time * .4)) - .5, fine = noise(d * 3.6 - vec3(time * .9, 0., time * .6)) - .5;
+          float a = acos(clamp(dot(d, hit), -1., 1.)), bend = noise(d * 2.6 + time * 1.3) * 2.6; // 波の間隔と向きは液面の乱れでくずす
+          wv = force * sin(a * 11. - time * 17. + bend * 2.) * exp(-a * .95);
+          return 1. + slow * .09 + fine * .035 + wv * .15 - dent * .2 * exp(-a * a * 5.); }
+        void main(){ vec3 d = normalize(position), t = normalize(cross(d, abs(d.y) < .9 ? vec3(0., 1., 0.) : vec3(1., 0., 0.))), b = cross(d, t); float w0, w1;
+          float r = surf(d, w0); vec3 p = d * r, d1 = normalize(d + t * .05), d2 = normalize(d + b * .05);
+          vec3 nn = normalize(cross(d1 * surf(d1, w1) - p, d2 * surf(d2, w1) - p));
+          if(dot(nn, d) < 0.) nn = -nn;
+          o = d; vwave = w0; vflow = noise(d * 2.2 + vec3(time * .35, -time * .55, 0.)) * .65 + noise(d * 5. + time * .8) * .35;
+          vec4 mv = modelViewMatrix * vec4(p, 1.); n = normalize(normalMatrix * nn); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec3 n, e, o; varying float vflow, vwave; uniform float alpha, force, power, core; uniform vec3 hit;
+        void main(){ vec3 nn = normalize(n), v = normalize(e); if(!gl_FrontFacing) nn = -nn;
+          float f = abs(dot(nn, v)), rim = pow(1. - f, 2.1);
+          float s1 = pow(max(0., dot(nn, normalize(vec3(-.45, .6, .65)))), 26.), s2 = pow(max(0., dot(nn, normalize(vec3(.6, -.2, .75)))), 60.);
+          float vein = smoothstep(.55, .78, vflow);
+          float near = force * pow(max(0., dot(o, hit)), 5.);
+          float crest = smoothstep(.1, .8, vwave), trough = smoothstep(.1, .8, -vwave);
+          vec3 c = mix(vec3(.08, .3, .72), vec3(.42, .82, 1.15), vflow + core * .2);
+          c += vec3(.75, 1.05, 1.35) * rim + vec3(1.5, 1.7, 1.9) * (s1 + s2 * .8) + vec3(.35, .65, .9) * vein + vec3(1.25, 1.1, .85) * (near * .55 + crest * .6);
+          c *= 1. - trough * .62;
+          float a = .09 + rim * .62 + vein * .14 + s1 * .55 + s2 * .45 + near * .22 + crest * .4 + trough * .38;
+          gl_FragColor = vec4(c, clamp(a * power, 0., .85) * alpha); }` }));
+    m.renderOrder = order; group.add(m);
+  }
   return { group, u };
 }
 
 /** 厚みのある光の束：芯・中ほど・外のにじみの3層。ふちは線にせず、流れる濃淡を持つ */
-function beam(scene, core, mid, outer, order = 2.2) {
+function beam(scene, core, mid, outer, order = 2.2, seg_ = LIGHT ? 14 : 22) {
   const group = new THREE.Group(); scene.add(group);
-  const u = { time: { value: 0 }, alpha: { value: 0 }, len: { value: 1 } };
-  const geo = new THREE.CylinderGeometry(1, 1, 1, LIGHT ? 14 : 26, LIGHT ? 22 : 40, true);
+  const u = { time: { value: 0 }, alpha: { value: 0 }, len: { value: 1 }, wig: { value: 0 }, inv: { value: 1 }, seed: { value: 0 } };
+  const geo = new THREE.CylinderGeometry(1, 1, 1, seg_, LIGHT ? 26 : 40, true);
   [[.45, core, 1.1, .95], [1, mid, 1.6, .75], [1.9, outer, 2.8, .45]].forEach(([k, col, soft, op], i) => {
-    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...u, tint: { value: new THREE.Vector3(...col) }, soft: { value: soft }, op: { value: op }, phase: { value: i * 2.3 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      vertexShader: `varying vec3 n, e; varying float run; uniform float time, len, phase; ${NOISE}
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...u, wide: { value: k }, tint: { value: new THREE.Vector3(...col) }, soft: { value: soft }, op: { value: op }, phase: { value: i * 2.3 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: `varying vec3 n, e; varying float run; uniform float time, len, phase, wig, inv, seed, wide; ${NOISE}
         void main(){ float h = (position.y + .5) * len;
           run = noise(vec3(position.x * 2., position.z * 2., h * 2.2 - time * 9. + phase));
           float swell = 1. + (noise(vec3(position.x * 1.5, h * 2.6 - time * 7., position.z * 1.5 + phase)) - .5) * .55;
           float tip = smoothstep(0., .07, .5 - abs(position.y)) * .75 + .25;
-          vec4 mv = modelViewMatrix * vec4(position.x * swell * tip, position.y, position.z * swell * tip, 1.);
+          float s = position.y + .5, amp = wig * sin(s * 3.14159) * inv / wide; // うねり：根元と先は動かさず、間だけ波打つ
+          vec2 sway = vec2(sin(s * 8.5 - time * 9. + seed), cos(s * 6. - time * 7. + seed * 1.7)) * amp;
+          vec4 mv = modelViewMatrix * vec4(position.x * swell * tip + sway.x, position.y, position.z * swell * tip + sway.y, 1.);
           n = normalize(normalMatrix * vec3(position.x, 0., position.z)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying vec3 n, e; varying float run; uniform vec3 tint; uniform float alpha, soft, op;
         void main(){ float f = pow(abs(dot(normalize(n), normalize(e))), soft);
@@ -93,12 +96,12 @@ function beam(scene, core, mid, outer, order = 2.2) {
   });
   const dir = new THREE.Vector3(), up = V(0, 1, 0);
   /** from → to、太さ r、濃さ a */
-  return (from, to, r, a, time) => {
+  return (from, to, r, a, time, wig = 0, seed = 0) => {
     dir.copy(to).sub(from); const len = dir.length();
     group.visible = a > .01 && len > .05 && r > .002;
     if (!group.visible) return;
     group.position.copy(from).addScaledVector(dir, .5); group.quaternion.setFromUnitVectors(up, dir.divideScalar(len));
-    group.scale.set(r, len, r); u.alpha.value = a; u.time.value = time; u.len.value = len;
+    group.scale.set(r, len, r); u.alpha.value = a; u.time.value = time; u.len.value = len; u.wig.value = wig; u.inv.value = 1 / r; u.seed.value = seed;
   };
 }
 
@@ -128,20 +131,27 @@ export function build(ctx) {
   const drift = softMotes(scene, LIGHT ? 420 : 700, { order: -1 });
   const haze = softMotes(scene, 40, { order: -2 });
 
-  const wallY = board.y - 1.15, W = Math.min(4.4, board.w * .8), Hh = 1.55;
-  const wall = barrier(scene, W, Hh);
+  // 守るモンスター（攻撃対象）。直接攻撃の時は札は無く、自分の側の中央に球体だけを浮かせる
+  const guard = ctx.guard || { at: { x: board.x, y: board.y - 1.3, w: .8, h: 1.1 } };
+  const RS = Math.max(.8, Math.hypot(guard.at.w, guard.at.h) * .5 * 1.3);
+  const LIFT = RS * .9;
+  const home = V(guard.at.x, guard.at.y, LIFT);
   const attacker = list[main] ? list[main].at : { x: 0, y: board.y + 1.6, w: .8, h: 1.1 };
-  const WZ = .82;
-  const impact = V(board.x - (attacker.x - board.x) * .25 - .35, wallY + .22, WZ);      // バリアの相手側の面
   const muzzle = V(attacker.x, attacker.y, .75);
-  wall.u.hit.value.set(impact.x - board.x, .22, 0);
-  const swirl = softMotes(scene, LIGHT ? 600 : 900, { order: 3 });
-  const wallDust = softMotes(scene, 420, { order: 1.7 });
+  const face = muzzle.clone().sub(home).normalize().add(V(0, 0, 1.25)).normalize(); // 球の前面（攻撃してくる側）
+  const impact = home.clone().addScaledVector(face, RS);
+  const wall = barrier(scene);
+  wall.u.hit.value.copy(face);
+  const held = ctx.guard?.face ? makeCard(tex(ctx.guard.face), back) : null, hold = new THREE.Group();
+  if (held) { hold.add(held); scene.add(hold); }
+  const swirl = softMotes(scene, LIGHT ? 460 : 700, { order: 3 });
+  const wallDust = softMotes(scene, 300, { order: 1.45 });
   const sparks = softMotes(scene, LIGHT ? 900 : 1300, { order: 3.2 });
+  const inner = glow(scene, [.55, 1.05, 1.9], 1.45), halo = glow(scene, [.18, .5, 1.3], 1.3);
 
   const attack = beam(scene, [1.7, .9, .2], [1.25, .3, .01], [.6, .05, .0]);
   const reply = beam(scene, [1.15, 1.6, 2.1], [.12, .65, 1.7], [.02, .14, .75], 2.3);
-  const N = LIGHT ? 7 : 9, thin = Array.from({ length: N }, () => beam(scene, [.8, 1.2, 1.7], [.1, .5, 1.3], [.01, .12, .55], 2.4));
+  const N = LIGHT ? 7 : 9, thin = Array.from({ length: N }, () => beam(scene, [.8, 1.2, 1.7], [.1, .5, 1.3], [.01, .12, .55], 2.4, 10));
   const flash = glow(scene, [1.7, 1.9, 2.3]), boom = glow(scene, [1.5, 1.8, 2.4]), charge = glow(scene, [2.2, .85, .12], 2.6), seed = glow(scene, [.9, 1.5, 2.4], 2.7);
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card, face }; };
@@ -205,28 +215,42 @@ export function build(ctx) {
     }
     drift.end(); haze.end();
 
-    // メインオブジェクト：バリア。下から厚みを持って立ち上がり、受けると押されて揺れる
-    const born = out(seg(t, BAR, BAR + 800)), gone = io(seg(t, FINAL + 500, FINAL + 1300));
+    // メインオブジェクト：液体の球体。攻撃されたモンスターの札ごと、なめらかに浮き上がり、終わりに静かに降りる
+    const born = io(seg(t, BAR, BAR + 900)), gone = io(seg(t, FINAL + 500, FINAL + 1250));
+    const rise = io(seg(t, BAR - 100, BAR + 900)) * (1 - io(seg(t, FINAL + 850, FINAL + 1850)));
     const taking = io(seg(t, HIT, HIT + 120)) * (1 - io(seg(t, QUIT, QUIT + 300)));
     const push = Math.max(0, 1 - Math.abs(t - HIT - 90) / 260);
+    const kick = t > RET ? Math.exp(-(t - RET) / 380) : 0; // 跳ね返した反動
+    const bob = Math.sin(time * 2.2) * .05 * rise;
+    const C = E.set(home.x, home.y, .09 + (LIFT - .09) * rise + bob).addScaledVector(face, -(push * .2 + kick * .26));
+    if (held) {
+      const k = Math.min(guard.at.w, guard.at.h) / CW;
+      hold.position.set(C.x, C.y, lerp(.09, C.z, rise));
+      held.rotation.set(rise * (.42 + Math.sin(time * 1.4) * .05), rise * Math.sin(time * 1.1) * .1, guard.at.w > guard.at.h ? Math.PI / 2 : 0);
+      held.scale.setScalar(k); held.opacity(t >= 0 ? 1 : 0);
+    }
     wall.group.visible = born > 0 && gone < 1;
-    wall.group.position.set(board.x + Math.sin(t / 23) * .018 * taking, wallY - push * .22 + Math.cos(t / 31) * .015 * taking, WZ * born);
-    wall.group.scale.set(.35 + .65 * born, .4 + .6 * born, (.12 + .88 * born) * (1 + .012 * Math.sin(time * 4)));
+    wall.group.position.copy(C); wall.group.position.z = Math.max(C.z, .2);
+    wall.group.scale.setScalar(RS * (.3 + .7 * born) * (1 + .015 * Math.sin(time * 3.4) + gone * .25));
     wall.u.time.value = time; wall.u.alpha.value = born * (1 - gone);
-    wall.u.force.value = Math.max(taking * (.75 + .25 * Math.sin(t / 47)), push, .55 * io(seg(t, RET - 250, RET)) * (1 - io(seg(t, FINAL, FINAL + 500))));
+    wall.u.force.value = Math.max(taking * (.8 + .2 * Math.sin(t / 47)), push, kick, .22 * io(seg(t, RET, RET + 300)) * (1 - io(seg(t, FINAL, FINAL + 400))));
+    wall.u.dent.value = Math.max(push, taking * .55) * (1 - io(seg(t, QUIT, RET))) - kick * .8;
+    const lit = born * (1 - gone), store = io(seg(t, HIT, QUIT)) * (1 - io(seg(t, RET + 150, RET + 600)));
+    wall.u.core.value = Math.max(store, kick * .4);
+    // 中から放つ光：芯の明かりと、外へにじむ光
+    inner(wall.group.position, RS * (.62 + .1 * Math.sin(time * 3) + store * .2), lit * (.07 + store * .1 + kick * .05));
+    halo(wall.group.position, RS * (1.7 + .08 * Math.sin(time * 2.3)), lit * (.2 + store * .1 + kick * .08));
     wallDust.begin();
-    const near = born * (1 - gone), scatter = gone;
-    for (let i = 0; i < 420 && born > 0; i++) {
-      const u = (H(i + 30) + time * (.08 + H(i + 31) * .16)) % 1, x = (H(i + 32) - .5) * W * 1.04, z = (u - .5) * Hh * 1.05;
-      const y = -.55 * (x / (W / 2)) ** 2 + (H(i + 33) > .5 ? .38 : -.38) * (.7 + H(i + 34) * .6);
-      const come = 1 - born;
-      wallDust.put(board.x + x * (1 + come * 1.4 + scatter * .5), wallY + y + (H(i + 35) - .5) * (come * 3 + scatter * 2), WZ * born + z + scatter * H(i + 36) * 1.4, .02 + H(i + 37) ** 3 * .1, i % 4 ? ICE : PALE, Math.sin(u * Math.PI) * (near > 0 || scatter < 1 ? 1 - scatter : 0) * .8);
+    for (let i = 0; i < 300 && born > 0 && gone < 1; i++) { // 中から立ちのぼって、膜の外へ放たれる光の粒
+      const u = (H(i + 30) + time * (.14 + H(i + 31) * .25)) % 1, g = H(i + 32) * 6.283 + time * .3, h = H(i + 33) * 2 - 1, q = Math.sqrt(1 - h * h), r = RS * born * (.2 + u * (i % 6 ? .78 : 1.5) + gone * .6);
+      wallDust.put(C.x + Math.cos(g) * q * r, C.y + Math.sin(g) * q * r, Math.max(.05, wall.group.position.z + h * r * .8 + u * .25), .012 + H(i + 37) ** 3 * .06, i % 4 ? ICE : PALE, Math.sin(u * Math.PI) * (1 - gone) * born * .75);
     }
     wallDust.end();
+    impact.copy(wall.group.position).addScaledVector(face, RS * born * (1 - Math.max(0, wall.u.dent.value) * .18));
 
     // 暖色の攻撃：攻撃してきた札の前で力をためて、バリアへ撃つ。吸い込まれて細っていく
     const gather = io(seg(t, CHARGE, FIRE)) * (1 - io(seg(t, FIRE + 250, FIRE + 600)));
-    charge(muzzle, .5 * gather, gather * .6);
+    charge(muzzle, .45 * gather, gather * .45);
     const reach = inn(seg(t, FIRE, HIT)), drain = inn(seg(t, QUIT - 350, QUIT + 150));
     A.copy(muzzle).lerp(impact, drain); B.copy(muzzle).lerp(impact, reach);
     attack(A, B, R * (1 - drain * .55), t > FIRE && drain < 1 ? 1 : 0, time);
@@ -236,7 +260,7 @@ export function build(ctx) {
     if (taking > 0) {
       for (let i = 0, n = LIGHT ? 520 : 800; i < n; i++) {
         const u = (H(i + 10) + time * (.7 + H(i + 11) * .8)) % 1, q = 1 - u, r = .08 + q ** 1.3 * (.5 + H(i + 12) * .9), g = (i % 4) / 4 * 6.283 + q * 5.2 + time * 5 + (H(i + 13) - .5) * .8;
-        swirl.put(impact.x + Math.cos(g) * r, impact.y + .08 + q * .4 + (H(i + 14) - .5) * .2, impact.z + Math.sin(g) * r * .85, .018 + H(i + 15) ** 2 * .07 * (.4 + u), u > .93 ? GOLD : i % 3 ? WARM : EMBER, taking * Math.sin(Math.min(1, u * 1.05) * Math.PI) * .6);
+        swirl.put(impact.x + Math.cos(g) * r, impact.y + .08 + q * .4 + (H(i + 14) - .5) * .2, impact.z + Math.sin(g) * r * .85, .014 + H(i + 15) ** 2 * .045 * (.4 + u), u > .93 ? GOLD : i % 3 ? WARM : EMBER, taking * Math.sin(Math.min(1, u * 1.05) * Math.PI) * .42);
       }
       for (let i = 0; i < 80; i++) { // 弾けて散る火の粉
         const u = (H(i + 60) + time * (1.1 + H(i + 61))) % 1, g = H(i + 62) * 6.283, r = out(u) * (.4 + H(i + 63) * 1.3);
@@ -245,24 +269,21 @@ export function build(ctx) {
     }
     swirl.end();
     // 吸い込んだ光が、バリアの中でたまってから撃ち返される
-    const store = io(seg(t, HIT, QUIT)) * (1 - io(seg(t, RET + 150, RET + 600)));
     seed(impact, .22 + .26 * store + .04 * Math.sin(t / 60), store * .35);
 
     // 返す光：当たった攻撃と同じ太さで、攻撃してきた札を撃ち続ける。最後にひときわ太くなる
     const ret = out(seg(t, RET, RET + 300)), surge = io(seg(t, FINAL - 450, FINAL)), off = io(seg(t, FINAL + 120, FINAL + 520));
     E.set(attacker.x, attacker.y, .15);
     B.copy(impact).lerp(E, ret);
-    reply(impact, B, R * (1 + .06 * Math.sin(t / 37) + surge * .55) * (1 - off), t > RET ? 1 - off : 0, time);
-    // 細い光：太い光の左右から、何本も向きを変えながら
+    reply(impact, B, R * (1.15 + .06 * Math.sin(t / 37) + kick * .4 + surge * .5) * (1 - off), t > RET ? 1 - off : 0, time);
+    // 細い光：根元は太い光と同じ所。うねりながら、左右へ往復する
     thin.forEach((set, j) => {
       const born_ = io(seg(t, THIN + j * 90, THIN + j * 90 + 260)), end_ = io(seg(t, FINAL - 700 + j * 25, FINAL - 350 + j * 25));
       const a = others.length ? born_ * (1 - end_) : 0;
-      if (a <= .01) { set(A, A, 0, 0, time); return; }
-      const u = .1 + (j >> 1) / Math.max(1, (N - 1) >> 1) * .75, side = j % 2 ? 1 : -1;
-      A.copy(impact).lerp(E, u); A.x += side * R * 2.4; A.z += (H(j + 71) - .5) * R * 2;
+      if (a <= .01) { set(impact, impact, 0, 0, time); return; }
       aim(j, t, B);
-      set(A, E.clone().copy(A).lerp(B, born_), .05 * (.8 + H(j + 72) * .5), a, time + j);
-      E.set(attacker.x, attacker.y, .15);
+      A.copy(impact).lerp(B, born_);
+      set(impact, A, .05 * (.8 + H(j + 72) * .5), a, time + j, .16 + H(j + 73) * .22, j * 2.1);
     });
 
     // 当たっている所の光の粒（太い光・細い光の先）
@@ -310,7 +331,9 @@ export function build(ctx) {
 
     // メインエフェクト：当たった瞬間と最後の閃光
     const first = seg(t, HIT - 20, HIT + 380), last = seg(t, FINAL - 30, FINAL + 800);
-    flash(impact, .3 + out(first) * 1.7, first > 0 && first < 1 ? (1 - first) * .28 : 0);
+    const back_ = seg(t, RET - 20, RET + 420);
+    if (back_ > 0 && back_ < 1) flash(impact, .35 + out(back_) * 1.6, (1 - back_) * .17);
+    else flash(impact, .3 + out(first) * 1.5, first > 0 && first < 1 ? (1 - first) * .16 : 0);
     E.set(attacker.x, attacker.y, .5);
     boom(E, .5 + out(last) * 3.8, last > 0 && last < 1 ? (1 - last) * .55 : 0);
 
@@ -325,7 +348,7 @@ export function build(ctx) {
 
     const hitShake = .15 * Math.max(0, 1 - Math.max(0, t - HIT) / 450) * (t > HIT ? 1 : 0);
     const beamShake = .022 * taking + .028 * burn;
-    st.render(Math.max(shake, hitShake, beamShake));
+    st.render(Math.max(shake, hitShake, beamShake, .2 * Math.max(0, 1 - Math.max(0, t - RET) / 420) * (t > RET ? 1 : 0)));
   };
 
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
@@ -333,6 +356,6 @@ export function build(ctx) {
     end: END, breaks: brk.slice().sort((a, b) => a - b), layout, draw, low: [bg.m, drift.mesh, haze.mesh],
     arrive: list.map((c, i) => brk[i] + 1100),
     light: t => 1 - .4 * io(seg(t, 250, 1100)) * (1 - io(seg(t, END - 1000, END - 150))),
-    warm: [300, 1300, HIT + 200, RET + 400, FIRST, FINAL + 200],
+    warm: [300, 1700, HIT + 200, RET + 400, FIRST, FINAL + 200],
   };
 }

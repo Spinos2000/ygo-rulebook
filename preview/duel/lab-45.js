@@ -59,7 +59,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206050000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206070500' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -138,8 +138,23 @@ async function main() {
     const c = cards[e.dataset.uid], owner = Number(e.closest('[data-zone]').dataset.zone.split(':')[0]);
     return { owner, destroy: doomed(e), attacker: MIRROR && e === [...theirs].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[Math.floor(theirs.length / 2)], at: at3d(e.getBoundingClientRect()), face: e.classList.contains('back') ? labelled(win.fx3dBack(), e) : win.fx3dCard(c.code), gy: at3d(root.querySelector(`[data-pile="${c.owner ?? owner}:gy"]`).getBoundingClientRect()), to: c.owner ?? owner };
   });
+  // ミラーフォース：攻撃されたモンスター（自分のモンスター）。?direct=1 は直接攻撃（札なし・自分の側の中央）
+  const DIRECT = MIRROR && new URLSearchParams(location.search).has('direct');
+  let mine = null;
+  if (MIRROR && !DIRECT) {
+    const own = [...root.querySelectorAll('#board [data-zone^="0:mz"] [data-uid], #board [data-zone^="0:emz"] [data-uid]')];
+    mine = own[Math.floor(own.length / 2)] || null;
+    if (!mine) { // 見本の卓に自分のモンスターが無い時は、この画面の写しだけ1体置く
+      const src = root.querySelector('#board [data-zone^="1:mz"] [data-uid]'), spot = root.querySelectorAll('#board [data-zone^="0:mz"]')[2];
+      if (src && spot) { mine = src.cloneNode(true); mine.dataset.uid = '99002'; cards[99002] = { ...cards[src.dataset.uid], uid: 99002 }; spot.appendChild(mine); }
+    }
+  }
+  if (DIRECT) for (const e of root.querySelectorAll('#board [data-zone^="0:mz"] [data-uid], #board [data-zone^="0:emz"] [data-uid]')) e.style.visibility = 'hidden'; // 直接攻撃の見本：この画面だけ自分のモンスターを消す
+  const middle = MIRROR ? root.querySelectorAll('#board [data-zone^="0:mz"]')[2] : null;
+  let guarded = null;
+  const guard = () => guarded ||= mine ? { at: at3d(mine.getBoundingClientRect()), face: mine.classList.contains('back') ? win.fx3dBack() : win.fx3dCard(cards[mine.dataset.uid].code) } : middle ? { at: at3d(middle.getBoundingClientRect()) } : null;
   const boardRect = board.getBoundingClientRect();
-  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, cast: slot && myGy ? cast : null, get board() { return boardRect; }, get targets() { return AIMED ? aim() : null; } });
+  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, cast: slot && myGy ? cast : null, get guard() { return MIRROR ? guard() : null; }, get board() { return boardRect; }, get targets() { return AIMED ? aim() : null; } });
   gyPile.style.translate = gyAt;
   low.r.shadowMap.enabled = false;
   for (const o of fx.low) o.layers.set(1);
@@ -238,6 +253,7 @@ async function main() {
     inside(t);
     // 演出の札に入れ替えるのは動き始める瞬間（同じ場所・同じ向き）
     for (const e of theirs) e.style.visibility = t >= 0 && !(HOLE && t >= fx.end && !doomed(e)) ? 'hidden' : '';
+    if (mine) mine.style.visibility = t >= 0 && t < fx.end ? 'hidden' : ''; // 守られる札は、浮いている間だけ演出の札に入れ替える
     if (trap) trap.style.visibility = at_ >= 0 && !(at_ === 0 && !raf) ? 'hidden' : ''; // 伏せ札は発動モーションの札に入れ替わり、終わりには墓地へ
     const on = t >= 0 && t <= fx.end;
     fx.draw(Math.max(0, Math.min(fx.end, t))); weather(t, on && !AIMED);
@@ -307,6 +323,10 @@ async function main() {
   }, true);
   window.__sfx = sound;
   $('again').onclick = play;
+  if (MIRROR) { // 見本の切り替え：モンスターを守る／直接攻撃
+    const swap = document.createElement('button'); swap.type = 'button'; swap.textContent = DIRECT ? 'モンスターを守る' : '直接攻撃';
+    swap.onclick = () => location.replace('lab-45.html?card=mirror' + (DIRECT ? '' : '&direct=1')); $('keys').append(swap);
+  }
   addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(new URLSearchParams(location.search).has('t') ? Number(new URLSearchParams(location.search).get('t')) + LEAD : total); });
   // 始まってから重くならないように、読み込み中のうちに主な場面を1回ずつ描いて準備しておく
   step = '描く準備';
