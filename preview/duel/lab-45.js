@@ -41,6 +41,7 @@ async function main() {
     }, 100);
   });
   const doc = win.document, root = doc.getElementById('duel-host').shadowRoot;
+  const { deckStacks } = await import('./lab-deck.js?v=20261205230101'); deckStacks(root); // デッキの厚み（部品はCOLO）
   const hide = doc.createElement('style'); hide.textContent = '#list,#bar,#opts,#open,#shield{display:none!important}'; doc.head.appendChild(hide);
   // 札の並びが落ち着くまで（手札が開くと盤の大きさが変わるので、2秒変わらなくなるまで待つ）
   await new Promise(ok => {
