@@ -82,8 +82,8 @@ async function mix(cues, lead) {
   // 静かな間のあと、落下から明けるまでの低いうねり
   { const a = cues.fall + .45, len = cues.end - a, swell = Array.from({ length: Math.floor((len - .2) / .45) }, (_, i) => [.25 + i * .45, (i % 2 ? .65 : 1) * .6 * Math.min(1, .7 + i * .1)]);
     for (const [type, hz, vol] of LOW) tone(type, E(a), E(cues.end) + .02, [[0, hz], [len, hz * .88]], [...swell.map(([t, k]) => [t, vol * k]), [len, 0]]); }
-  // 節目の沈み込み「どーーん」：超スローと暗転・球の出現・吸い込みのピークから球が消えるまで
-  for (const [t, k, len] of [[1.1, .8, .9], [2.0, 1, 1.5], [cues.fall - 1.2, 1.15, 1.2 + .35]]) {
+  // 節目の沈み込み「どーーん」：球の出現・吸い込みのピークから球が消えるまで
+  for (const [t, k, len] of [[2.0, 1, 1.5], [cues.fall - 1.2, 1.15, 1.2 + .35]]) {
     for (const [type, mul, vol] of [['sine', 1, .48], ['sine', 2, .32], ['triangle', 3, .18], ['sine', 5, .05]])
       tone(type, E(t), E(t) + len + .02, [[0, 100 * mul], [len * .7, 36 * mul]], [[.02, vol * k], [len * .45, vol * k * .7], [len * .75, vol * k * .45], [len, 0]]);
     cue('boom', E(t), { speed: 1.6, hp: 60, lp: 900, env: [[.01, .34 * k], [len * .5, .16 * k], [Math.min(len, 1), 0]] });

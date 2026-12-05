@@ -294,7 +294,7 @@ async function main() {
     g.pile.style.outline = glow > 0 ? `3px solid rgba(140,235,235,${glow})` : ''; g.pile.style.outlineOffset = '2px';
   });
   rest();
-  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = HOLE ? (await import('./lab-sfxhole.js?v=20261206023331')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
+  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = HOLE ? (await import('./lab-sfxhole.js?v=20261206030159')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
   let sounded = false;
   const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el - LEAD; if (!HOLE && !sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
   const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; sounded = false; sound.stop(); hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); if (HOLE) { elapsed = -LEAD; sound.play(() => elapsed + LEAD); } };
