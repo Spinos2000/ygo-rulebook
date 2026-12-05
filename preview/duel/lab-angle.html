@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>カメラ角度の見比べ</title>
+<style>
+html,body{margin:0;height:100%;background:#0d1320;color:#fff;font-family:"Hiragino Sans","Yu Gothic",sans-serif;font-weight:700}
+button{font:700 14px/1 inherit;min-height:40px;padding:8px 12px;border-radius:10px;border:2px solid #f1c95b;background:#1c2742;color:#ffe9a8;cursor:pointer}
+button.on{background:#f1c95b;color:#1c1606}
+[hidden]{display:none!important}
+#list{position:absolute;inset:0;overflow-y:auto;padding:8px 8px calc(12px + env(safe-area-inset-bottom))}
+#list header{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+#list h1{font-size:17px;margin:0;width:100%}
+#list p{margin:2px 0 8px;font-size:12px;line-height:1.5;color:#cfd8ee}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cell{border:2px solid #34426a;border-radius:10px;overflow:hidden;background:#000;position:relative}
+.cell b{display:block;font-size:22px;text-align:center;padding:6px 0;background:#1c2742}
+.cell .box{position:relative;overflow:hidden}
+.cell iframe{border:0;position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+.cell .hit{position:absolute;inset:0;width:100%;border:0;background:transparent;border-radius:0}
+#full{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:5;background:#0d1320}
+#view{position:absolute;inset:0;overflow:hidden}
+#tilt{position:absolute;inset:0}
+#table{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#tag{position:fixed;left:8px;top:8px;z-index:3;background:#000c;border-radius:10px;padding:8px 12px;font-size:20px}
+#keys{position:fixed;left:0;right:0;bottom:0;z-index:3;background:#000d;padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+#keys div{display:flex;gap:6px}
+#keys button{flex:1;padding:6px 2px;white-space:nowrap}
+</style></head>
+<body>
+<section id="list" hidden>
+<header><h1>カメラ角度の見比べ（羽根帚）</h1><button type="button" data-m="A">A：卓は平らのまま</button><button type="button" data-m="B">B：卓ごと傾ける</button></header>
+<p>同じ瞬間の絵です。90度が今の見え方（真上）。絵を押すと全画面になり、動かして見られます。読み込みに少し時間がかかります。</p>
+<div id="grid"></div>
+</section>
+<iframe id="full" hidden title="全画面"></iframe>
+<main id="view" hidden>
+<div id="tilt"><iframe id="table" title="卓" tabindex="-1" scrolling="no"></iframe></div>
+<canvas id="fx"></canvas>
+<div id="tag">読み込み中…</div>
+<nav id="keys" hidden>
+<div id="angles"></div>
+<div><button type="button" data-m="A">A：卓は平ら</button><button type="button" data-m="B">B：卓ごと傾く</button></div>
+<div><button type="button" id="move">▶ 動かす</button><button type="button" id="close">一覧へ</button></div>
+</nav>
+</main>
+<script type="module" src="lab-angle.js?v=20261205095201"></script>
+</body></html>
