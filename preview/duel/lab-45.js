@@ -55,7 +55,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261204204445');
-  const part = await import('./lab-harpie.js?v=20261205142240');
+  const part = await import('./lab-harpie.js?v=20261205221233');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -106,7 +106,7 @@ async function main() {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
   { const g = gyPile.getBoundingClientRect(), mid = g.left + g.width / 2, need = Math.max(0, 22 - mid); if (need) gyPile.style.translate = `${parseFloat(gyAt) + need}px 0`; }
-  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true });
+  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true });
   gyPile.style.translate = gyAt;
   low.r.shadowMap.enabled = false;
   for (const o of fx.low) o.layers.set(1);
@@ -234,7 +234,7 @@ async function main() {
     if (gyCount) { gyCount.textContent = got ? String(Number(gyWas) + theirs.length) : gyWas; gyCount.style.scale = String(1 + glow * .6); }
   };
   rest();
-  const { cardSound } = await import('./lab-sfx45.js?v=20261205124639'); const sound = cardSound(); let elapsed = 0;
+  const { cardSound } = await import('./lab-sfx45.js?v=20261205221233'); const sound = cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0;
   const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
   const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); sound.play(() => elapsed); };
   // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）

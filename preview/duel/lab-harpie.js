@@ -278,6 +278,9 @@ export function build(ctx) {
   const ghosts = [1, 2, 3].map(i => { const m = new THREE.Mesh(ghostGeo, new THREE.MeshBasicMaterial({ color: 0x63d8a8, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); holder.add(m); return { m, i }; });
   const smallGeo = plumeGeo(.62, .15, LIGHT ? 40 : 60);
   const smalls = targets.flatMap((tg, i) => [0, 1, 2].map(k => { const n = i * 3 + k; const m = stand ? fluffy(.78, .23) : new THREE.Mesh(smallGeo, plumeMat()); scene.add(m); return { m, tg, k, n, s: SEEDS[(250 + i * 7 + k) % 400] }; }));
+  // ctx.chain：波紋に近い順に1枚ずつ割る（lab-45）。枚数が多い時は間を詰めて、全部で 0.75 秒までに収める
+  const STEP = targets.length > 1 ? Math.min(150, 750 / (targets.length - 1)) : 0;
+  const breaks = ctx.chain ? targets.map((_, i) => ripAt + i * STEP) : null;
   const rays = stand ? skyRays(scene) : null, halo = stand ? haloSprite(scene) : null;
   const motes = st.particles(stand ? (LIGHT ? 1700 : 2400) : LIGHT ? 220 : 420), air = st.particles(LIGHT ? 90 : 170);
   const windRoot = new THREE.Group(); scene.add(windRoot); if (stand) windRoot.rotation.x = Math.PI / 2;
@@ -392,9 +395,11 @@ export function build(ctx) {
 
     // 相手の札：浮いて高速で回る → 波紋が触れた札から割れる → 破片が墓地へ
     let shake = 0;
+    const far = tg => Math.hypot(tg.s.x - cx, tg.s.y - cy);
+    if (breaks) [...targets].sort((a, b) => far(a) - far(b) || a.s.x - b.s.x).forEach((tg, i) => { tg.hit = breaks[i]; });
     for (const tg of targets) {
       const { s, k, card, glass } = tg;
-      tg.hit = ripAt + Math.hypot(s.x - cx, s.y - cy) / RIP_V * 1000;
+      if (!breaks) tg.hit = ripAt + far(tg) / RIP_V * 1000;
       const turn = seg(t, cardAt, tg.hit), lift = io(seg(t, cardAt - 250, cardAt + 700));
       const z = .08 + lift * .75, y = s.y + lift * Math.sin(clock * 3 + s.x * 2) * .05;
       const whole = t < tg.hit;
@@ -417,7 +422,7 @@ export function build(ctx) {
     // 小さな羽：札1枚につき3枚。割れた所から舞い上がって、ひらひら落ちる
     for (const f of smalls) {
       const { s } = f.tg, [a, b, c, d] = f.s, [e1, e2, e3, e4] = SEEDS[(f.n * 29 + 11) % 400];
-      const age = stand ? (t - f.tg.hit - e1 * 200) / (1500 + e2 * 450) : (t - f.tg.hit - f.k * 90) / 2100;
+      const age = stand ? (t - f.tg.hit - e1 * (breaks ? 60 : 200)) / (1500 + e2 * 450) : (t - f.tg.hit - f.k * 90) / 2100;
       f.m.visible = age > 0 && age < 1;
       if (!f.m.visible) continue;
       const dir = (f.k - 1) + (a - .5) * .8, swing = Math.sin(age * 10 + f.k * 2.1);
@@ -460,5 +465,5 @@ export function build(ctx) {
   const layout = (W, H, buf) => { st.layout(W, H, buf); cx = camera.position.x; cy = camera.position.y; };
   // low：カードより下に描く物（レイヤー1の渦、レイヤー2の光の粒）。air は最後に足した粒の面
   const airPoints = scene.children.filter(o => o.isPoints).pop();
-  return { ratio: LIGHT ? 1 : 1.6, layout, draw, end: endAt, low: [bg.mesh, airPoints] };
+  return { ratio: LIGHT ? 1 : 1.6, layout, draw, end: endAt, breaks, low: [bg.mesh, airPoints] };
 }

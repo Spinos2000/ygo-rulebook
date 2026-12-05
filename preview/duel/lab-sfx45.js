@@ -1,14 +1,13 @@
 // 羽根帚の効果音（lab-45 用の見本）。録音素材（freesound の CC0、出どころは sfx/SOURCES.md）を切って並べ、開いた時に左右のある1本へ混ぜる。
 // 流儀は sfx-mix.cjs と同じ：必要な所だけ切る／耳に痛い高音を削る／大きさは「いちばん大きい0.4秒の平均 0.17」にそろえ、山はやわらかく抑える。
 // 時刻（ミリ秒）は lab-harpie.js の傾けた見せ方の値：着水3100・回転4250・割れる6600・風が去る8400・終わり9600
-import { breakSound } from './lab-sfx-break.js?v=20261205124639';
+import { breakSound } from './lab-sfx-break.js?v=20261205221233';
 const RATE = 44100, SEC = 9.9;
 const FILES = {
-  rumble: '431390__epicdude959__short-increasing-rumble.mp3', flap: '389633__stubb__wing-flap-2.mp3', drop: '533146__mattfinarelli__drop-water.mp3',
-  wind: '735350__vrymaa__wind-storm.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav',
+  rumble: '431390__epicdude959__short-increasing-rumble.mp3', flap: '389633__stubb__wing-flap-2.mp3', wind: '735350__vrymaa__wind-storm.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav',
 };
 
-async function mix() {
+async function mix(breaks) {
   const ctx = new OfflineAudioContext(2, Math.ceil(SEC * RATE), RATE), src = {};
   await Promise.all(Object.entries(FILES).map(async ([k, f]) => {
     const res = await fetch('sfx/' + f); if (!res.ok) throw new Error('音が読めません ' + f);
@@ -34,8 +33,7 @@ async function mix() {
   cue('wind', 0, { from: 60, to: 63.3, lp: 1100, hp: 80, env: [[.7, .11], [2.2, .13], [2.9, .08], [3.15, 0]], pan: swirl(0, 3.2, 0, 1.3, .45) });
   cue('rumble', 0, { speed: .86, lp: 700, env: [[.6, .06], [2.4, .1], [3.1, 0]], pan: [[0, -.2], [1.7, .2], [3, 0]] });
   [[.25, .07, 1600, -.65, .92], [1.15, .1, 2400, .6, .86], [2.05, .13, 3600, -.2, .8]].forEach(([at, v, lp, x, speed]) => cue('flap', at, { speed, lp, env: [[.12, v], [.8, v * .7], [1.0, 0]], pan: [[0, x], [1.0, x * .4]] }));
-  // 3.1秒：着水。風はいったん静まり、一滴だけ
-  cue('drop', 3.1, { env: [[.01, .75], [.5, .5], [.62, 0]] });
+  // 3.1秒：着水。風はいったん静まる（水の音は鳴らさない）
   // 3.4〜4秒で強くなり、4〜6.6秒は激しい風（低い唸り・中・高い笛の3層）
   cue('wind', 3.4, { from: 44, to: 49.4, lp: 3600, hp: 60, env: [[.25, .1], [.6, .42], [1.4, .6], [2.4, .66], [3.15, .7], [3.55, .12], [3.9, 0]], pan: swirl(3.4, 3.9, 0, 4.2, .75) });
   cue('wind', 3.65, { from: 20, to: 23.8, speed: 1.12, lp: 6500, hp: 350, env: [[.35, .12], [1.1, .34], [2.3, .42], [2.95, .46], [3.3, 0]], pan: swirl(3.65, 3.3, Math.PI, 6.4, .9) });
@@ -52,18 +50,19 @@ async function mix() {
   for (let i = 0; i < out.length; i += w >> 2) { let s = 0; for (let j = i; j < i + w && j < out.length; j++) s += (ch[0][j] ** 2 + ch[1][j] ** 2) / 2; loud = Math.max(loud, Math.sqrt(s / w)); }
   const k = .17 / loud; let peak = 0;
   for (const d of ch) for (let i = 0; i < d.length; i++) { const u = d[i] * k, a = Math.abs(u), o = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); d[i] = o; peak = Math.max(peak, Math.abs(o)); }
-  // 6.6秒：伏せ札が割れる音（全カード共通の部品。大きさをそろえた後に足す）
-  (await breakSound(RATE)).addTo(ch, RATE, 6.6);
+  // 6.6秒から：札が割れる音を枚数分（全カード共通の部品。大きさをそろえた後に足す）
+  (await breakSound(RATE)).addTo(ch, RATE, breaks);
   peak = 0; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
   // 確認用：0.5秒ごとの左右の大きさ
   const level = Array.from({ length: Math.ceil(SEC * 2) }, (_, n) => ch.map(d => { let s = 0, c = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; c++; } return Math.round(Math.sqrt(s / Math.max(1, c)) * 100); }));
   return { buffer: out, peak, level };
 }
 
-export function cardSound() {
+/** breaks＝札が割れる時刻（秒）の並び。割れる順に1枚ずつ鳴らす */
+export function cardSound(breaks = [6.6]) {
   const enabled = () => { try { return localStorage.getItem('gx-duel-sound') !== 'off'; } catch { return true; } }; // 卓の「効果音」の設定に従う
   let mixed = null, failed = null, audio = null, playing = null, token = 0;
-  const ready = mix().then(m => { mixed = m; return m; }).catch(e => { failed = e; console.warn('効果音：', e.message); return null; });
+  const ready = mix(breaks).then(m => { mixed = m; return m; }).catch(e => { failed = e; console.warn('効果音：', e.message); return null; });
   const stop = () => { token++; if (playing) { try { playing.stop(); } catch { /* もう止まっている */ } playing.disconnect(); playing = null; } };
   /** 画面を押した時に呼ぶ（自動で鳴らせるようにする） */
   const unlock = () => { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); };
