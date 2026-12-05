@@ -12,37 +12,42 @@ const FLOAT = 150, SLOW = 1100, BORN = 2000, PULL = 2900, FIRST = 3100, STEP = 4
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const PALE = [1.5, 1.9, 2.5], AQUA = [.55, 1.7, 2.1], MINT = [1, 2, 1.45], DEEP = [.1, .75, .55];
 
-/** メイン背景：黒緑と青の渦が斜めに流れる宇宙。中心ほど深く沈み、吸い込みの間は中心へ引き伸ばされる */
-function space(scene, w, h) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, sink: { value: 0 }, center: { value: new THREE.Vector2() } };
+/** メイン背景：中心へ落ち込むすり鉢の立体の渦。渦の腕は盛り上がり、内側ほど速く回る。画面の外まで広がる */
+const FUNNEL = 3.4, funnelZ = r => -FUNNEL * Math.exp(-r * r / 7) - .25;
+function space(scene) {
+  const u = { time: { value: 0 }, alpha: { value: 0 }, sink: { value: 0 } };
   const noise = `float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
     float fbm(vec2 p){ return noise(p) * .55 + noise(p * 2.1 + 3.7) * .3 + noise(p * 4.3 + 9.1) * .15; }
-    // 中心のまわりにねじり、斜めに流す。吸い込みの間は外の模様が中心へ引き伸ばされる
-    vec2 warp(vec2 p, float time, float sink){ float r = length(p), a = (1.4 + sink * 2.6) / (r * .55 + .55) - time * (.42 + .5 / (r * .8 + .9)), c = cos(a), s = sin(a);
-      vec2 w = mat2(c, s, -s, c) * p; w *= 1. + sink * 1.1 / (r + .7); return w; }
-    vec2 slant(vec2 w){ return vec2((w.x + w.y) * .42, (w.y - w.x) * 1.25); }`;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, LIGHT ? 64 : 110, LIGHT ? 90 : 150), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: `varying vec2 q; uniform float time, sink; uniform vec2 center; ${noise}
-      void main(){ q = position.xy - center; float r = length(q);
-        float z = (fbm(slant(warp(q, time, sink)) * .55) - .5) * .7 - sink * 1.9 * exp(-r * r * .2);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, z, 1.); }`,
-    fragmentShader: `varying vec2 q; uniform float time, alpha, sink; ${noise}
-      void main(){ float r = length(q); vec2 w = slant(warp(q, time, sink));
-        float n = fbm(w * .55 + vec2(time * .1, 0.)), n2 = fbm(w * 1.4 + vec2(time * .16, 11.));
-        float fine = fbm(w * 3.1 + vec2(time * .22, 5.)), arm = pow(smoothstep(.46, .8, n * .62 + fine * .38), 2.);
-        // 暗部はほぼ黒、渦の筋と星雲は青白く明るく（明暗の差をはっきり）
+    // 腕の形：(半径, 回した角度) の模様。内側ほど速く回る
+    vec2 arms(vec2 p, float time){ float r = length(p), a = atan(p.y, p.x) + 2.4 * log(r + .35) - time * (.28 + 1.5 / (r + .9));
+      vec2 w = vec2(cos(a), sin(a)); float n = fbm(w * 2.1 + vec2(r * .75, r * .31)), fine = fbm(w * 5.5 + vec2(-r * 1.9, r * 1.1) + 7.);
+      float ridge = .5 + .5 * sin(a * 3. + n * 3.2); return vec2(pow(ridge, 2.) * smoothstep(.3, .75, n) , fine); }`;
+  // 中心ほど目の細かい、円い網
+  const RS = LIGHT ? 56 : 80, AS = LIGHT ? 96 : 144, pos = [], idx = [];
+  for (let i = 0; i <= RS; i++) { const r = .12 + 17 * (i / RS) ** 1.8; for (let j = 0; j <= AS; j++) { const a = j / AS * Math.PI * 2; pos.push(Math.cos(a) * r, Math.sin(a) * r, 0); } }
+  for (let i = 0; i < RS; i++) for (let j = 0; j < AS; j++) { const k = i * (AS + 1) + j; idx.push(k, k + AS + 1, k + 1, k + 1, k + AS + 1, k + AS + 2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 q; varying float lit; uniform float time, sink; ${noise}
+      void main(){ q = position.xy; float r = length(q); vec2 h = arms(q, time);
+        vec2 h2 = arms(q + vec2(-.16, .16), time); lit = clamp(1. + (h.x - h2.x) * 2.6, .25, 2.1);
+        float z = -${FUNNEL.toFixed(2)} * (1. + sink * .35) * exp(-r * r / 7.) - .25 + (h.x - .35) * .8 * smoothstep(.3, 2., r);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, z, 1.); }`,
+    fragmentShader: `varying vec2 q; varying float lit; uniform float time, alpha, sink; ${noise}
+      void main(){ float r = length(q); vec2 h = arms(q, time); float arm = h.x, fine = h.y;
+        // 暗部はほぼ黒、渦の筋は青白く明るく
         vec3 col = vec3(.0004, .0012, .0025);
-        col = mix(col, vec3(.002, .035, .026), smoothstep(.42, .66, n));
-        col = mix(col, vec3(.006, .07, .21), smoothstep(.55, .74, n) * smoothstep(.35, .6, n2));
-        col += vec3(.07, .34, .36) * arm * smoothstep(.4, .7, n2);
-        col += vec3(.5, .78, 1.05) * pow(arm, 2.) * smoothstep(.52, .76, n2);
-        col += vec3(.18, .5, .3) * pow(smoothstep(.62, .86, fbm(w * .9 + 21.)), 2.) * smoothstep(.45, .7, fine);
-        col *= 1. - .75 * smoothstep(.55, .28, fbm(w * 1.05 + 40.));
-        col += vec3(.35, .55, .7) * pow(smoothstep(.55, .9, fbm(w * 2.6 - time * .1)), 3.) * sink * exp(-r * .5);
-        col *= mix(1., smoothstep(.25, 2.4, r), sink * .85);
+        col = mix(col, vec3(.002, .04, .03), smoothstep(.08, .38, arm));
+        col = mix(col, vec3(.008, .09, .24), smoothstep(.28, .6, arm) * smoothstep(.3, .62, fine));
+        col += vec3(.08, .36, .38) * smoothstep(.45, .85, arm) * smoothstep(.42, .7, fine);
+        col += vec3(.55, .82, 1.05) * pow(smoothstep(.6, .98, arm), 2.) * smoothstep(.52, .78, fine);
+        col += vec3(.16, .46, .28) * pow(smoothstep(.62, .88, fine), 2.) * smoothstep(.2, .55, arm);
+        col *= lit;
+        col *= smoothstep(.15, 1.5, r) * mix(1., .35, smoothstep(5., 13., r));   // 底の喉と遠くは闇へ
+        col += vec3(.3, .55, .7) * exp(-pow((r - 1.15) * 1.7, 2.)) * smoothstep(.4, .8, fine) * (.35 + sink * .5);
         gl_FragColor = vec4(col, alpha); }` }));
-  m.renderOrder = -3; scene.add(m);
+  m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
 }
 
@@ -68,7 +73,10 @@ export function build(ctx) {
   const lastIn = FIRST + Math.max(0, doomed - 1) * STEP + SUCK;
   const FALL = Math.max(5600, lastIn + 350), BACK = FALL + 1700, END = BACK + 1100;
 
-  const bg = space(scene, board.w * 2.4, board.h * 3.2); bg.m.position.set(board.x, board.y, .02);
+  const bg = space(scene);
+  // 高さの違う何層もの渦の腕（粒・もや・光の筋）と、らせんに沈んでいく粒
+  const vortex = softMotes(scene, LIGHT ? 700 : 1100, { order: -2 });
+  const eye = V(0, 0, 0);
   const stars = softMotes(scene, LIGHT ? 480 : 800, { order: -1 });
   const swirl = softMotes(scene, LIGHT ? 850 : 1400, { order: 3 });
   const streaks = softMotes(scene, 640, { order: 2.5 });
@@ -123,7 +131,38 @@ export function build(ctx) {
     const power = born * (1 - gone);
     const pulling = io(seg(t, PULL, PULL + 900)) * (1 - io(seg(t, FALL - 100, FALL + 350)));
 
-    bg.u.time.value = t / 1000; bg.u.alpha.value = .985 * dark; // 背景の渦は超スローにしない bg.u.sink.value = pulling; bg.u.center.value.set(C.x - board.x, C.y - board.y); bg.m.visible = dark > .002;
+    bg.u.time.value = t / 1000; bg.u.alpha.value = .985 * dark; // 背景の渦は超スローにしない bg.u.sink.value = pulling; bg.m.visible = dark > .002;
+    // 漏斗の喉は、球の真後ろに見える場所へ（目の位置と球を結んだ先）
+    if (bg.m.parent) {
+      bg.m.parent.updateMatrixWorld(); const cam = bg.m.parent.worldToLocal(camera.position.clone()), k = (cam.z + 1.6) / (cam.z - C.z);
+      eye.set(cam.x + (C.x - cam.x) * k, cam.y + (C.y - cam.y) * k, 0); eye.lerp(V(C.x, C.y, 0), .35); bg.m.position.set(eye.x, eye.y, 0);
+    }
+    vortex.begin();
+    if (dark > .002) {
+      const time = t / 1000;
+      const put = (r, a, lift, size, rgb, al) => vortex.put(eye.x + Math.cos(a) * r, eye.y + Math.sin(a) * r, funnelZ(r) * (1 + pulling * .35) + lift, size, rgb, al * dark);
+      // 光の筋：腕に沿って連なる粒（3層の高さ）
+      for (let i = 0, n = LIGHT ? 36 : 54; i < n; i++) {
+        const layer = i % 3, f = (H(i + 900) + time * (.06 + H(i + 901) * .09)) % 1;
+        for (let k = 0; k < 11; k++) {
+          const g = f - k * .012; if (g <= 0) break;
+          const r = .35 + 8.5 * (1 - g) ** 1.7, a = (i % 6) / 6 * 6.283 + H(i + 902) * .7 - 2.4 * Math.log(r + .35) + time * (.28 + 1.5 / (r + .9));
+          put(r, a, .25 + layer * .5 + (H(i + 903) - .5) * .3, (.11 - k * .007) * (.7 + layer * .3), i % 5 === 0 ? MINT : i % 2 ? AQUA : PALE, Math.sin(f * Math.PI) * (1 - k / 11) * .8);
+        }
+      }
+      // もや：腕の上に浮く大きく薄いかたまり
+      for (let i = 0, n = LIGHT ? 70 : 110; i < n; i++) {
+        const f = (H(i + 1100) + time * .035) % 1, r = .8 + 7 * (1 - f) ** 1.5, a = (i % 3) / 3 * 6.283 + (H(i + 1101) - .5) * 1.1 - 2.4 * Math.log(r + .35) + time * (.28 + 1.5 / (r + .9));
+        put(r, a, .2 + H(i + 1102) * 1.1, .6 + H(i + 1103) * 1.1, i % 3 ? DEEP : [.2, .55, 1.1], Math.sin(f * Math.PI) * .11);
+      }
+      // 沈んでいく粒
+      for (let i = 0, n = LIGHT ? 230 : 380; i < n; i++) {
+        const f = (H(i + 1300) + time * (.1 + H(i + 1301) * .14)) % 1, r = .25 + 7.5 * (1 - f) ** 1.6;
+        const a = (i % 3) / 3 * 6.283 + (H(i + 1302) - .5) * 1.5 - 2.4 * Math.log(r + .35) + time * (.28 + 1.5 / (r + .9));
+        put(r, a, .1 + H(i + 1303) ** 2 * 1.6, .02 + H(i + 1304) ** 3 * .1, i % 4 === 0 ? AQUA : PALE, Math.sin(f * Math.PI) * .9);
+      }
+    }
+    vortex.end();
 
     let size = .78 * born * (1 + .025 * Math.sin(s * 5)) * (1 - inn(gone));
     for (const c of cards) if (c.destroy) { const d = t - (c.start + SUCK); if (d > 0 && d < 420) size *= 1 + .09 * Math.sin(d / 420 * Math.PI); }
@@ -224,7 +263,7 @@ export function build(ctx) {
 
   const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + 1.25, 2.9); };
   return {
-    end: END, breaks: [], layout, draw, low: [bg.m, stars.mesh],
+    end: END, breaks: [], layout, draw, low: [bg.m, vortex.mesh, stars.mesh],
     arrive: list.map(c => c.destroy ? FIRST + list.filter(x => x.destroy).indexOf(c) * STEP + SUCK + 800 : null),
     light: t => 1 - .62 * io(seg(t, SLOW, SLOW + 900)) * (1 - io(seg(t, FALL, FALL + 900))),
     /** 盤の枠が中心へ引き伸ばされる強さ（0〜1）と中心 */

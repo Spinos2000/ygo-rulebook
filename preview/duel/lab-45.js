@@ -58,7 +58,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206012927' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206014342' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -259,6 +259,7 @@ async function main() {
     if (HOLE) { const keep = high.r.autoClear; high.r.autoClear = false; high.r.setRenderTarget(null); high.r.clearDepth(); camera.layers.set(2); high.r.render(scene, camera); camera.layers.set(0); high.r.autoClear = keep; }
     if (!on) for (const o of world.children) if (o !== frames && o !== act?.group) o.visible = o.userData.was;
   };
+  window.__draw = draw; // 確かめ用（1コマの計算時間を測る）
   const total = LEAD + fx.end + TILT + HOLD;
   if (slot && myGy) act = activation(world, { from: cast.at.from, to: cast.at.to, face: tex(cast.face), back: tex(momo.cardBack()) });
   kPlay = fitK(PLAY);
