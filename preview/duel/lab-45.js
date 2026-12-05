@@ -234,8 +234,7 @@ async function main() {
     // 禍々しい間は盤と札も暗くする（LP・手札は暗くしない）。壊したあとは、ぱっと明るく戻る
     if (HOLE) {
       board.style.filter = mat.style.filter = on ? `brightness(${fx.light(t)})` : '';
-      // 置き場の枠は動かさない：画面の揺れ（カメラのずれ）と同じだけ枠もずらして、見た目の位置と形を保つ
-      frames.position.copy(camera.position).sub(camHome).applyQuaternion(world.quaternion.clone().invert());
+      // 置き場の枠は画面の揺れでは札と一緒に揺れる。吸い込みの引き伸ばしはかけない（形と位置はそのまま）
     } else {
       const dark = Math.max(0, Math.min(1, (t - 3900) / 900)) * (1 - Math.max(0, Math.min(1, (t - 7750) / 600)));
       const shine = Math.max(0, 1 - Math.abs(t - 8300) / 700);
