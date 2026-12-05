@@ -50,11 +50,20 @@ button{font:700 13px/1.2 inherit;min-height:34px;padding:4px 10px;border-radius:
 #ui button{padding:0}
 #ui #panel .key{padding:3px 1px}
 #ui #sheet .close,#ui #detail .close{min-height:40px}
+#wait{z-index:20;max-width:86vw;line-height:1.6;text-align:center;word-break:break-word}
+#wait button{margin-top:6px;min-height:44px}
 </style></head>
 <body>
 <iframe id="table" title="卓" tabindex="-1" scrolling="no"></iframe>
 <div id="wait">読み込み中…</div>
 <div id="ui"></div>
 <nav id="keys"><button type="button" id="again">▶ もう一度</button></nav>
-<script type="module" src="lab-45.js?v=20261205133253"></script>
+<script>
+(() => {
+  const show = why => { const w = document.getElementById('wait'); if (!w || w.dataset.guard || w.querySelector('button')) return; w.dataset.guard = 1; w.hidden = false; w.textContent = '表示できませんでした（ページの読み込み）：' + why; const b = document.createElement('button'); b.textContent = 'もう一度読み込む'; b.onclick = () => location.replace('lab-45.html?r=' + Date.now()); w.append(document.createElement('br'), b); };
+  addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') show('部品を取得できません'); else if (!window.__started) show(e.message || '不明なエラー'); }, true);
+  setTimeout(() => { if (!window.__started) show('60秒たっても動き始めません'); }, 60000);
+})();
+</script>
+<script type="module" src="lab-45.js?v=20261205134249"></script>
 </body></html>

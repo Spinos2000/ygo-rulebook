@@ -8,17 +8,36 @@ const $ = id => document.getElementById(id);
 // 卓の大きさは暫定の「9遠近」：左右の列を画面の外へはみ出させて中央5列を大きく、遠近あり。OUT は手前の列の隠れる割合
 // 手札を下にしまうと確認ボタンが出る（lab-hand.js）
 const OUT = .62;
-main().catch(e => { $('wait').hidden = false; $('wait').textContent = '表示できませんでした：' + e.message; console.error(e); });
+// 失敗した時は、どこで何が起きたかと「もう一度読み込む」を出す（先輩の端末での失敗を調べられるように）
+let step = '読み込みの開始';
+const fail = e => {
+  console.error(e);
+  const w = $('wait'); w.hidden = false; w.textContent = '';
+  const p = document.createElement('p'); p.textContent = `表示できませんでした（${step}）：${e && e.message || e}`;
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'もう一度読み込む';
+  b.onclick = () => location.replace(`lab-45.html?r=${Date.now()}`); // 古い保存分を使わずに読み直す
+  w.append(p, b);
+};
+// 古いHTMLと新しいJSが混ざって読まれても動くように、無い部品はここで作る
+const need = (id, tag, parent) => { let e = $(id); if (!e) { e = document.createElement(tag); e.id = id; (parent || document.body).appendChild(e); } return e; };
+need('wait', 'div'); need('ui', 'div').style.cssText ||= 'position:fixed;inset:0;pointer-events:none';
+need('again', 'button', need('keys', 'nav')).textContent ||= '▶ もう一度';
+main().catch(fail);
 
 async function main() {
+  window.__started = true;
   window.__fx3d = { q: 'sp' };
-  const frame = $('table');
+  step = '卓を開く';
+  const frame = $('table'), seen = [];
+  // 卓の中で起きたエラーも理由に出せるように控える
+  frame.addEventListener('load', () => { try { const w = frame.contentWindow; w.addEventListener('error', e => seen.push(e.message)); w.addEventListener('unhandledrejection', e => seen.push(String(e.reason?.message || e.reason))); } catch (e) { /* 読めない時は控えない */ } });
   frame.src = 'demo3d.html';
   const win = await new Promise((ok, ng) => {
     const t0 = performance.now(), iv = setInterval(() => {
       const w = frame.contentWindow;
       if (w?.__duel?.state && w.fx3dBoard && w.document.getElementById('duel-host')?.shadowRoot?.querySelector('#board [data-uid]')) { clearInterval(iv); ok(w); }
-      else if (performance.now() - t0 > 20000) { clearInterval(iv); ng(new Error('卓が開けません')); }
+      else if (performance.now() - t0 > 90000) { clearInterval(iv); ng(new Error(`90秒待っても卓が開けません（${!w?.__duel ? '卓の読み込みが終わっていない' : !w.fx3dBoard ? 'デモの準備が終わっていない' : '盤面の札が出ていない'}${seen.length ? '・' + seen[0] : ''}）`)); }
+      else $('wait').textContent = `読み込み中…（卓 ${Math.round((performance.now() - t0) / 1000)}秒）`;
     }, 100);
   });
   const doc = win.document, root = doc.getElementById('duel-host').shadowRoot;
@@ -33,9 +52,11 @@ async function main() {
     }, 250);
   });
 
+  step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261204204445');
   const part = await import('./lab-harpie.js?v=20261205121657');
+  step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
   const cards = { ...S.cards }, theirs = [...root.querySelectorAll('#board [data-zone^="1:st"] [data-uid]')];
