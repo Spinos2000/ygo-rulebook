@@ -7,6 +7,7 @@
 //   任意で export async function load()、export const warmAt = [時刻…]（先に1回ずつ描いて準備する場面）
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
+import { deckStacks } from './lab-deck.js';
 
 const REST = 30, PLAY = 45, TILT = 350, OUT = .62; // 傾きは真上からの角度（普段＝60度の見下ろし＝30傾ける）
 const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k));
@@ -41,6 +42,7 @@ export async function setupTable(root) {
     sheet.textContent = rules.join('\n');
   }
   root.appendChild(sheet);
+  deckStacks(root); // デッキは残り枚数の厚みの束に
   // 描画面2枚：下（カードより下）→ #board → 上。間にプレイマットの色の板
   const surface = z => { const c = document.createElement('canvas'); c.style.cssText = `position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;visibility:hidden;z-index:${z}`; board.parentNode.insertBefore(c, board); return c; };
   const make = z => { const r = new THREE.WebGLRenderer({ canvas: surface(z), alpha: true, antialias: false }); r.setClearColor(0x000000, 0); return { r, post: bloomPipeline(r) }; };
