@@ -19,10 +19,12 @@ async function main() {
   await new Promise(ok => setTimeout(ok, 4000)); // 手札が開いて盤の大きさが決まるまで
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
   const { THREE } = await import('./lab-3d.js');
-  // 置き場の間をあける（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ寄せて、境目を大きく離す
-  for (const e of board.querySelectorAll('[data-zone]')) {
-    const [who, kind] = e.dataset.zone.split(':'); if (kind === 'fz') continue;
-    e.style.scale = '.9'; e.style.translate = `0 ${who === '1' ? -20 : 20}px`;
+  // 置き場の間（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ。横は列どうしを少し詰め、
+  // デッキ・墓地・除外・EXなどの左右の列は元の位置関係のまま内側へ寄せる（端が切れないように）
+  for (const e of board.querySelectorAll('[data-zone], [data-pile]')) {
+    const r = e.getBoundingClientRect(), off = r.left + r.width / 2 - innerWidth / 2, kind = (e.dataset.zone || '').split(':')[1];
+    if (e.dataset.pile || kind === 'fz') { e.style.translate = `${-Math.sign(off) * 12}px 0`; continue; }
+    e.style.scale = '.9'; e.style.translate = `${-off / 57 * 4}px ${e.dataset.zone.split(':')[0] === '1' ? -20 : 20}px`;
   }
   const b = board.getBoundingClientRect(), W = innerWidth, H = innerHeight, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
 
@@ -40,13 +42,23 @@ async function main() {
   }
   const P = H / 2 / Math.tan(FOV * Math.PI / 360), dx = W / 2 - cx, dy = H / 2 - cy;
   board.style.transformOrigin = mat.style.transformOrigin = `${cx - b.left}px ${cy - b.top}px`;
-  board.style.transform = mat.style.transform = `translate(${dx}px,${dy}px) perspective(${P}px) translate(${-dx}px,${-dy}px) rotateX(${DEG}deg)`;
+  const tiltCss = `translate(${dx}px,${dy}px) perspective(${P}px) translate(${-dx}px,${-dy}px) rotateX(${DEG}deg)`;
+  const tiltOnly = () => { board.style.transform = mat.style.transform = tiltCss; };
+  // 傾けた時に左右の端（枚数の丸も）が画面に収まる倍率
+  const fitK = deg => {
+    tiltOnly(deg);
+    const ext = Math.max(...[...board.querySelectorAll('[data-pile], [data-pile] *, [data-zone*=":fz:"]')].map(e => { const r = e.getBoundingClientRect(); return r.width ? Math.max(innerWidth / 2 - r.left, r.right - innerWidth / 2) : 0; }));
+    return Math.min(1, (innerWidth / 2 - 2) / ext);
+  };
+  const K = fitK(DEG);
+  board.style.transform = mat.style.transform = `scale(${K}) ` + tiltCss;
 
   // 3D：長さは画面の px。原点は盤の中心、盤は同じ角度に傾ける（卓の見え方とぴったり重なる）
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(1, devicePixelRatio || 1) * .8); renderer.setSize(W, H, false);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, W / H, 10, P * 5);
   camera.position.set(W / 2 - cx, cy - H / 2, P);
+  camera.zoom = K; camera.setViewOffset(W, H, -(cx - W / 2) * (1 - K), -(cy - H / 2) * (1 - K), W, H); camera.updateProjectionMatrix();
   const tilted = new THREE.Group(); tilted.rotation.x = -DEG * Math.PI / 180; scene.add(tilted);
   const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.4, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -81,7 +93,7 @@ async function main() {
   const sky = new THREE.Group(); scene.add(sky);
   const back = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#9fc3e6'); g.addColorStop(.55, '#dbe8f1'); g.addColorStop(1, '#f1e6d6'); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const far = 700, grow = (P + far) / P;
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(W * grow * 1.05, H * grow * 1.05), new THREE.MeshBasicMaterial({ map: back, depthWrite: false, depthTest: false }));
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(W * grow * 1.2, H * grow * 1.2), new THREE.MeshBasicMaterial({ map: back, depthWrite: false, depthTest: false }));
   wall.position.set(camera.position.x, camera.position.y, -far); wall.renderOrder = -3; sky.add(wall);
   const clouds = Array.from({ length: 34 }, (_, i) => {
     const layer = i % 3, z = -520 + layer * 150, k = (P - z) / P;

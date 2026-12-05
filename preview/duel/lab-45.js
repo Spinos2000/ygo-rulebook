@@ -40,29 +40,14 @@ async function main() {
   const host = { __duel: { state: { ...S, cards } }, document: doc, fx3dBoard: win.fx3dBoard, fx3dCard: win.fx3dCard, fx3dBack: win.fx3dBack, fx3dPicked: () => '4678' };
   // このデモの間は盤の大きさを固定する（傾けた後の見かけの大きさで、卓が盤を組み直さないように）
   { const h = board.getBoundingClientRect().height + 'px'; Object.assign(board.style, { height: h, minHeight: h, maxHeight: h, flex: 'none' }); }
-  // 置き場の間をあける（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ寄せて、境目を大きく離す
-  for (const e of board.querySelectorAll('[data-zone]')) {
-    const [who, kind] = e.dataset.zone.split(':'); if (kind === 'fz') continue;
-    e.style.scale = '.9'; e.style.translate = `0 ${who === '1' ? -20 : 20}px`;
+  // 置き場の間（このデモの中だけ）：各マスを少し小さくし、相手の列は上へ・自分の列は下へ。横は列どうしを少し詰め、
+  // デッキ・墓地・除外・EXなどの左右の列は元の位置関係のまま内側へ寄せる（端が切れないように）
+  for (const e of board.querySelectorAll('[data-zone], [data-pile]')) {
+    const r = e.getBoundingClientRect(), off = r.left + r.width / 2 - innerWidth / 2, kind = (e.dataset.zone || '').split(':')[1];
+    if (e.dataset.pile || kind === 'fz') { e.style.translate = `${-Math.sign(off) * 12}px 0`; continue; }
+    e.style.scale = '.9'; e.style.translate = `${-off / 57 * 4}px ${e.dataset.zone.split(':')[0] === '1' ? -20 : 20}px`;
   }
-  const cells = [...root.querySelectorAll('#board [data-zone], #board [data-pile]')], before = cells.map(e => e.getBoundingClientRect());
-  const owner = e => (e.dataset.zone || e.dataset.pile).split(':')[0];
-  const isSide = (e, i) => !!e.dataset.pile || /:fz:/.test(e.dataset.zone || '');
-  const grid = before.filter((b, i) => !isSide(cells[i], i));
-  const gl = Math.min(...grid.map(b => b.left)), gr = Math.max(...grid.map(b => b.right)), gt = Math.min(...grid.map(b => b.top)), gb = Math.max(...grid.map(b => b.bottom));
-  const moves = [];
-  for (const who of ['1', '0']) {
-    const list = cells.map((e, i) => ({ e, b: before[i] })).filter((c, i) => isSide(cells[i], i) && owner(cells[i]) === who).sort((a, b) => a.b.left - b.b.left || a.b.top - b.b.top);
-    const slot = (gr - gl) / Math.max(1, list.length);
-    list.forEach(({ e, b }, i) => {
-      const k = Math.min(.66, slot * .92 / b.width, 62 / b.height), y = who === '1' ? gt - b.height * k / 2 - 5 : gb + b.height * k / 2 + 5;
-      moves.push({ e, dx: gl + slot * (i + .5) - (b.left + b.width / 2), dy: y - (b.top + b.height / 2), k });
-    });
-  }
-  const shift = p => { for (const m of moves) { m.e.style.translate = p ? `${m.dx * p}px ${m.dy * p}px` : ''; m.e.style.scale = p ? String(1 + (m.k - 1) * p) : ''; } };
-  shift(1);
-  const zones = cells.map(e => e.getBoundingClientRect());
-  // 部品（墓地の場所など）は移った先で作るので、作り終わるまで移したままにする
+  const cells = [...root.querySelectorAll('#board [data-zone], #board [data-pile]')], zones = cells.map(e => e.getBoundingClientRect());
   const handLabel = [...root.querySelectorAll('#handHold, #tray')];
 
   // 描画面2枚を卓の中に差し込む：下（カードより下）→ #board → 上
@@ -90,7 +75,6 @@ async function main() {
   const env = environment(high.r);
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true });
-  shift(0);
   low.r.shadowMap.enabled = false;
   for (const o of fx.low) o.layers.set(1);
   const world = new THREE.Group();
@@ -131,16 +115,13 @@ async function main() {
   size();
   // 配置の枠：厚みのある立体の枠（渦より手前、光の粒より奥、カードより下）
   const frameMat = new THREE.MeshBasicMaterial({ color: 0x5c8c78, transparent: true, opacity: .9, depthWrite: false, depthTest: false });
-  const framed = [];
-  before.forEach((z, i) => {
-    const a = momo.at3d(z), b = momo.at3d(zones[i]); if (!a || !b) return;
-    const T = .03, g = new THREE.Group(); g.position.set(a.x, a.y, .03); frames.add(g); framed.push({ g, a, b });
+  for (const z of zones) {
+    const a = momo.at3d(z); if (!a) continue;
+    const T = .03;
     for (const [w, h, x, y] of [[a.w, T, 0, a.h / 2], [a.w, T, 0, -a.h / 2], [T, a.h, a.w / 2, 0], [T, a.h, -a.w / 2, 0]]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .05), frameMat); m.position.set(x, y, 0); m.renderOrder = -2; m.layers.set(1); g.add(m);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .05), frameMat); m.position.set(a.x + x, a.y + y, .03); m.renderOrder = -2; m.layers.set(1); frames.add(m);
     }
-  });
-  // 卓を大きくする倍率：5列の幅が、傾いて手前が広がっても画面に収まるまで
-  const grow = Math.max(1, Math.min(1.24, (innerWidth - 6) / ((gr - gl) * 1.12))) - 1;
+  }
 
   // 傾き：卓の札は CSS の3D、演出は同じ角度の回転。中心は盤の中心、遠近は演出のカメラと同じ
   const rect = win.fx3dBoard().board, b0 = board.getBoundingClientRect();
@@ -154,23 +135,30 @@ async function main() {
 
   // 場所を広げる：LP欄は上端の細い帯へ、手札は下へ、相手の手札は薄く小さく。空いた分、卓を大きく中央へ（p は 0→1）
   const q1 = s => root.querySelector(s), roomy = p => {
-    shift(p);
-    for (const f of framed) { f.g.position.set(f.a.x + (f.b.x - f.a.x) * p, f.a.y + (f.b.y - f.a.y) * p, .03); f.g.scale.set(1 + (f.b.w / f.a.w - 1) * p, 1 + (f.b.h / f.a.h - 1) * p, 1); }
-    const k = 1 + grow * p, dy = (392 - cy) * p;
+    // 卓の大きさは左右の端が切れない倍率まで（普段と演出中で傾きが違うので別々）。中心は少し上へ
+    const k = kRest + (kPlay - kRest) * p, dy = (392 - cy) * p;
     board.style.transform = mat.style.transform = `translate(0px,${dy}px) scale(${k}) ` + (board.style.transform === 'none' ? '' : board.style.transform);
-    for (const c of [low.r.domElement, high.r.domElement]) { c.style.transformOrigin = '0 0'; c.style.transform = `translate(${cx}px,${cy + dy}px) scale(${k}) translate(${-cx}px,${-cy}px)`; }
+    // 演出の絵も同じだけ縮めて上へ（描画面は画面いっぱいのまま、盤の外の舞台が端まで残る）
+    camera.zoom = k; camera.setViewOffset(W, H, -(cx - W / 2) * (1 - k), -((cy - H / 2) * (1 - k) + dy), W, H);
     q1('header').style.opacity = 1 - p;
     for (const [id, ox] of [['#side1', 'left'], ['#side0', 'right']]) { const e = q1(id); e.style.transformOrigin = ox + ' top'; e.style.transform = `translateY(${-58 * p}px) scale(${1 - .0 * p}, ${1 - .45 * p})`; }
     const opp = q1('#hand1'); opp.style.transformOrigin = '50% 0'; opp.style.transform = `translateY(${-92 * p}px) scale(${1 - .4 * p})`; opp.style.opacity = 1 - .5 * p;
     for (const e of handLabel) e.style.translate = `0 ${96 * p}px`;
   };
 
+  // 傾けた時に左右の端（枚数の丸も）が画面に収まる倍率
+  const fitK = deg => {
+    tilt(deg);
+    const ext = Math.max(...[...board.querySelectorAll('[data-pile], [data-pile] *, [data-zone*=":fz:"]')].map(e => { const r = e.getBoundingClientRect(); return r.width ? Math.max(innerWidth / 2 - r.left, r.right - innerWidth / 2) : 0; }));
+    return Math.min(1, (innerWidth / 2 - 2) / ext);
+  };
+  let kRest = 1, kPlay = 1;
   const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k));
   let base = BASE.sixty, t0 = 0, raf = 0;
   const draw = el => {
     const t = el, back = clamp((t - fx.end) / TILT); // 演出は傾き始めと同時に始める
     const deg = base + (PLAY - base) * (io(clamp(el / TILT)) - io(back));
-    tilt(deg); roomy(io(clamp(el / TILT)) - io(back));
+    camera.zoom = 1; camera.clearViewOffset(); tilt(deg); roomy(io(clamp(el / TILT)) - io(back));
     { const on_ = el >= 0 && el < fx.end; for (const e of [board, ...painted]) { e.style.borderColor = on_ ? 'transparent' : ''; e.style.boxShadow = on_ ? 'none' : ''; } }
     // 演出の札に入れ替えるのは動き始める瞬間（同じ場所・同じ向き）
     for (const e of theirs) e.style.visibility = t >= 0 ? 'hidden' : '';
@@ -183,16 +171,19 @@ async function main() {
     if (!on) for (const o of world.children) if (o !== frames) o.visible = o.userData.was;
   };
   const total = fx.end + TILT + HOLD;
+  kPlay = fitK(PLAY);
+  const rest = () => { kRest = Math.min(fitK(base), 1); };
+  rest();
   const loop = now => { if (!t0) t0 = now; const el = now - t0; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) $('keys').style.opacity = 1; };
   const play = () => { cancelAnimationFrame(raf); t0 = 0; $('keys').style.opacity = 0; raf = requestAnimationFrame(loop); };
   $('again').onclick = play;
   // 切り替えたら、その普段の角度から通しで見直す
   for (const b of document.querySelectorAll('[data-base]')) b.onclick = () => {
-    base = BASE[b.dataset.base];
+    base = BASE[b.dataset.base]; rest();
     for (const o of document.querySelectorAll('[data-base]')) o.classList.toggle('on', o === b);
     play();
   };
-  addEventListener('resize', () => { size(); if (!raf) draw(Number(new URLSearchParams(location.search).get('t') ?? total)); });
+  addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(Number(new URLSearchParams(location.search).get('t') ?? total)); });
   // 開いた直後は、普段の60度を少し見せてから始める
   $('wait').hidden = true;
   const at = new URLSearchParams(location.search).get('t'); // 確かめ用：その時刻の絵で止める
