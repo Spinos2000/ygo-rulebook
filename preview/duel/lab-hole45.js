@@ -198,7 +198,7 @@ export function build(ctx) {
 
     // 発動した札：手札から魔法・罠の場所へ → 一緒に浮いて落ち、戻ってから墓地へ
     if (cast) {
-      const { from, to, gy } = ctx.cast, inK = io(seg(t, 0, 650)), outK = io(seg(t, END - 650, END - 40));
+      const { from, to, gy } = ctx.cast, inK = ctx.cast.placed ? 1 : io(seg(t, 0, 650)), outK = io(seg(t, END - 650, END - 40));
       const f = t < 650 ? floating(cast, to.x, to.y, 0) : settle(cast, to.x, to.y, t);
       const k = to.w / CW;
       if (inK < 1) { const hop = Math.sin(inK * Math.PI) * 1.8; place(cast, { x: lerp(from.x, to.x, inK), y: lerp(from.y, to.y, inK), z: .09 + hop, rx: hop * .18, ry: 0, rz: 0 }, lerp(from.w, to.w, inK) / CW, 0); }

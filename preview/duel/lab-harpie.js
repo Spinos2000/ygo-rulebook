@@ -446,7 +446,7 @@ export function build(ctx) {
       }
     }
     if (cast) {
-      const { from, to, gy } = ctx.cast, inK = io(seg(t, 0, 650)), outK = io(seg(t, offAt - 300, endAt - 150));
+      const { from, to, gy } = ctx.cast, inK = ctx.cast.placed ? 1 : io(seg(t, 0, 650)), outK = io(seg(t, offAt - 300, endAt - 150));
       const a = outK > 0 ? to : from, b = outK > 0 ? gy : to, k = outK > 0 ? outK : inK, hop = Math.sin(k * Math.PI) * (outK > 0 ? 1.4 : 1.8);
       cast.position.set(lerp(a.x, b.x, k), lerp(a.y, b.y, k), .09 + hop); cast.scale.setScalar(lerp(a.w, b.w, k) / CW);
       cast.rotation.set(hop * .18, 0, 0); cast.visible = t >= 0 && outK < 1;

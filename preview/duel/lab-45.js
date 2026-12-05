@@ -58,7 +58,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206005820' : './lab-harpie.js?v=20261205230933');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206011954' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -119,7 +119,7 @@ async function main() {
   const slot = [...root.querySelectorAll('#board [data-zone^="0:st"]')].find(e => !e.querySelector('[data-uid]'));
   const myGy = root.querySelector('[data-pile="0:gy"]'), handBox = root.getElementById('hand0').getBoundingClientRect();
   // 3D の座標は盤の部品と同じ測り方（舞台を置いた後に測る）
-  const cast = { face: win.fx3dCard(CODE) };
+  const cast = { face: win.fx3dCard(CODE), placed: true }; // 置くところは発動モーションで先に見せる
   const sceneCast = () => { const s = at3d(slot.getBoundingClientRect()), g = at3d(myGy.getBoundingClientRect()), h = at3d(handBox); return { from: { x: h.x, y: h.y, w: s.w }, to: { x: s.x, y: s.y, w: s.w * .86 }, gy: { x: g.x, y: g.y, w: s.w * .7 } }; };
   Object.defineProperties(cast, { from: { get: () => (cast.at ||= sceneCast()).from }, to: { get: () => (cast.at ||= sceneCast()).to }, gy: { get: () => (cast.at ||= sceneCast()).gy } });
   // ブラック・ホールに渡す札の場所と絵（傾ける前に測る）。座標は舞台を置いた後に読むので、読んだ時に作る
@@ -160,6 +160,9 @@ async function main() {
   };
 
 
+  // 発動モーション：手札から出して置き、札をしっかり見せてから、演出と卓の傾きを始める
+  const { activation, LEAD } = await import('./lab-activate.js?v=20261206011942');
+  let act = null;
   let W, H, camHome;
   const frames = new THREE.Group(); world.add(frames);
   const size = () => {
@@ -217,11 +220,11 @@ async function main() {
   let kRest = 1, kPlay = 1;
   const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k));
   const base = BASE.sixty; let t0 = 0, raf = 0;
-  const draw = el => {
-    const t = el, back = clamp((t - fx.end) / TILT); // 演出は傾き始めと同時に始める
-    const deg = base + (PLAY - base) * (io(clamp(el / TILT)) - io(back));
-    camera.zoom = 1; camera.clearViewOffset(); tilt(deg); roomy(io(clamp(el / TILT)) - io(back));
-    { const on_ = el >= 0 && el < fx.end; for (const e of [board, ...painted]) { e.style.borderColor = on_ ? 'transparent' : ''; e.style.boxShadow = on_ ? 'none' : ''; } }
+  const draw = at_ => {
+    const t = at_ - LEAD, back = clamp((t - fx.end) / TILT); // 演出は傾き始めと同時に始める
+    const deg = base + (PLAY - base) * (io(clamp(t / TILT)) - io(back));
+    camera.zoom = 1; camera.clearViewOffset(); tilt(deg); roomy(io(clamp(t / TILT)) - io(back));
+    { const on_ = t >= 0 && t < fx.end; for (const e of [board, ...painted]) { e.style.borderColor = on_ ? 'transparent' : ''; e.style.boxShadow = on_ ? 'none' : ''; } }
     inside(t);
     // 演出の札に入れ替えるのは動き始める瞬間（同じ場所・同じ向き）
     for (const e of theirs) e.style.visibility = t >= 0 && !(HOLE && t >= fx.end && !doomed(e)) ? 'hidden' : '';
@@ -247,15 +250,17 @@ async function main() {
       board.style.filter = mat.style.filter = on && (dark || shine) ? `brightness(${1 - .52 * dark + .28 * shine})` : '';
       high.r.domElement.style.filter = '';
     }
-    for (const o of world.children) if (o !== frames) o.userData.was = o.visible;
-    if (!on) for (const o of world.children) if (o !== frames) o.visible = false;
+    act?.draw(at_);
+    for (const o of world.children) if (o !== frames && o !== act?.group) o.userData.was = o.visible;
+    if (!on) for (const o of world.children) if (o !== frames && o !== act?.group) o.visible = false;
     scene.environment = null; camera.layers.set(1); low.post.render(scene, camera);
     scene.environment = env; camera.layers.set(0); high.post.render(scene, camera);
     // 黒い球の芯は、光のにじみを足した後に描く（灰色にならない本当の黒）
     if (HOLE) { const keep = high.r.autoClear; high.r.autoClear = false; high.r.setRenderTarget(null); high.r.clearDepth(); camera.layers.set(2); high.r.render(scene, camera); camera.layers.set(0); high.r.autoClear = keep; }
-    if (!on) for (const o of world.children) if (o !== frames) o.visible = o.userData.was;
+    if (!on) for (const o of world.children) if (o !== frames && o !== act?.group) o.visible = o.userData.was;
   };
-  const total = fx.end + TILT + HOLD;
+  const total = LEAD + fx.end + TILT + HOLD;
+  if (slot && myGy) act = activation(world, { from: cast.at.from, to: cast.at.to, face: tex(cast.face), back: tex(momo.cardBack()) });
   kPlay = fitK(PLAY);
   const rest = () => { kRest = fitK(base); };
   const { CARD_POOL } = await import('./data/cardpool.js'), { setupHand } = await import('./lab-hand.js?v=20261205133253');
@@ -289,8 +294,9 @@ async function main() {
   });
   rest();
   const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = HOLE ? { play() {}, stop() {}, unlock() {} } : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は次の段階
-  const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el; draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
-  const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); sound.play(() => elapsed); };
+  let sounded = false;
+  const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el - LEAD; if (!sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
+  const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; sounded = false; sound.stop(); hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); };
   // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）
   let tapped = 0;
   for (const target of [document, doc]) target.addEventListener('pointerdown', () => {
@@ -299,14 +305,15 @@ async function main() {
   }, true);
   window.__sfx = sound;
   $('again').onclick = play;
-  addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(Number(new URLSearchParams(location.search).get('t') ?? total)); });
+  addEventListener('resize', () => { size(); kPlay = fitK(PLAY); rest(); if (!raf) draw(new URLSearchParams(location.search).has('t') ? Number(new URLSearchParams(location.search).get('t')) + LEAD : total); });
   // 始まってから重くならないように、読み込み中のうちに主な場面を1回ずつ描いて準備しておく
   step = '描く準備';
   if (HOLE) document.title = '卓を45度にしたブラック・ホール';
-  for (const t of fx.warm || [300, 2000, 4300, 5600, 6650, 6900, 7600, 8700]) { draw(t); await new Promise(ok => setTimeout(ok, 30)); }
+  for (const t of fx.warm || [300, 2000, 4300, 5600, 6650, 6900, 7600, 8700]) { draw(t + LEAD); await new Promise(ok => setTimeout(ok, 30)); }
+  draw(300); draw(1200);
   // 開いた直後は、普段の60度を少し見せてから始める
   $('wait').hidden = true;
   hand.busy(false);
   const at = new URLSearchParams(location.search).get('t'); // 確かめ用：その時刻の絵で止める
-  if (at != null) draw(Number(at)); else { draw(-1); setTimeout(() => { if (!raf) play(); }, 900); }
+  if (at != null) draw(Number(at) + LEAD); else { draw(-1); setTimeout(() => { if (!raf) play(); }, 900); }
 }
