@@ -88,6 +88,21 @@ async function mix(cues, lead) {
       tone(type, E(t), E(t) + len + .02, [[0, 100 * mul], [len * .7, 36 * mul]], [[.02, vol * k], [len * .45, vol * k * .7], [len * .75, vol * k * .45], [len, 0]]);
     cue('boom', E(t), { speed: 1.6, hp: 60, lp: 900, env: [[.01, .34 * k], [len * .5, .16 * k], [Math.min(len, 1), 0]] });
   }
+  // 吸い込みの轟音「ドーーーー」：吸い込みの始まりから球が消えるまで、強弱をつけず鳴らし続ける（ざらついた中低音の雑音＋低い持続音。計算で作る）
+  { const from = E(2.9), stop = E(calm) + .05, len = stop - from, end = E(cues.fall) - .12 - from;
+    const buf = ctx.createBuffer(2, Math.ceil(len * RATE), RATE);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c); let seed = 1234 + c * 77, v = 0, sum = 0;
+      for (let i = 0; i < d.length; i++) { seed = (seed * 16807) % 2147483647; v = v * .975 + (seed / 1073741824 - 1) * .16; d[i] = v; sum += v * v; }
+      const n = 1 / Math.sqrt(sum / d.length); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * n * 1.1); // 山をそろえて、ざらつかせる
+    }
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, from);
+    for (const [t, v] of [[.35, .85], [end, .85], [end + .25, .26], [len - .05, 0]]) g.gain.linearRampToValueAtTime(v, from + t);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    const src2 = ctx.createBufferSource(); src2.buffer = buf; src2.connect(hp).connect(lp).connect(g).connect(bus); src2.start(from);
+    for (const [type, hz, vol] of [['sawtooth', 55, .17], ['sawtooth', 110.7, .13], ['triangle', 221, .09]]) tone(type, from, stop, [[0, hz], [len, hz * .92]], [[.35, vol * .8], [end, vol], [end + .25, vol * .35], [len - .05, 0]]);
+  }
   const out = await ctx.startRendering();
 
   // 大きさをそろえて、山はやわらかく抑える
