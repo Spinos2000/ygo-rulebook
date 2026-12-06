@@ -158,7 +158,7 @@ export function build(ctx) {
   const guard = ctx.guard || { at: { x: board.x, y: board.y - 1.3, w: .8, h: 1.1 } };
   const attacker = list[main] ? list[main].at : { x: 0, y: board.y + 1.6, w: .8, h: 1.1 };
   const muzzle = V(attacker.x, attacker.y, .75);
-  const dome = { c: V(board.x, guard.at.y - .35, 0), a: Math.min(board.w * .5, 3.1), b: 2.3, z: 2.5 }; // 自分の側ぜんぶを覆う見えないドーム（プレイヤーを守る）
+  const dome = { c: V(board.x, guard.at.y - 1.05, 0), a: Math.min(board.w * .5, 3.1), b: 1.75, z: 2.2 }; // 自分の側ぜんぶを覆う見えないドーム（プレイヤーを守る）
   const onDome = (v, o) => o.set(dome.c.x + v.x * dome.a, dome.c.y + v.y * dome.b, Math.max(0, v.z) * dome.z + .03);
   const d0 = V((muzzle.x - dome.c.x) / dome.a, (muzzle.y - dome.c.y) / dome.b, .55).normalize();
   const t1 = V(0, 0, 1).cross(d0).normalize(), t2 = d0.clone().cross(t1);
