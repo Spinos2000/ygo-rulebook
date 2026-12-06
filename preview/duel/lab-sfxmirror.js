@@ -71,6 +71,23 @@ async function mix(cues, lead) {
   };
   for (let i = 0; i < 46; i++) ping(E(cues.hit + .02 + H(i + 81) * (cues.quit - cues.hit + .3)), .25 + H(i + 91) ** 1.5 * .9, (H(i + 101) - .5) * 1.7);
   impact(E(cues.ret), .7, 0); // 跳ね返す瞬間
+  // 太いレーザー砲：撃ち出しの「ドンッ」＋低く太く伸びつづける持続音（当たっている間も鳴り、吸い込まれて細る）
+  { const f = E(cues.fire), z = E(cues.quit) + .3, len = z - f;
+    impact(f, .85, -.1, 1.15);
+    tone('triangle', f, [[0, 150], [.25, 66], [len * .6, 60], [len, 52]], [[.05, .1], [.5, .16], [len * .8, .13], [len, 0]]);
+    tone('sine', f, [[0, 92], [.3, 49], [len, 44]], [[.06, .2], [.6, .25], [len * .8, .2], [len, 0]]);
+    tone('sawtooth', f, [[0, 98], [.3, 66], [len, 58]], [[.05, .018], [.6, .03], [len * .8, .022], [len, 0]]);
+    cue('wind', f, { from: 8, to: 8 + len * 1.1, speed: 1.1, lp: 1500, hp: 90, env: [[.1, .12], [len * .5, .2], [len, 0]], pan: [[0, -.2], [len, .2]] }); }
+  // 弾かれたレーザーの音：当たって弾く金属的な衝撃＋跳ね返って伸びていく音（6本の時刻に合わせる）
+  (cues.lasers || []).forEach((t, i) => {
+    const at = E(t), pan = (H(i + 401) - .5) * 1.5, p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(bus);
+    const f = 900 + H(i + 411) * 500;
+    for (const [mul, vol, dec] of [[1, 1, .3], [2.4, .55, .2], [3.9, .3, .12], [5.1, .15, .08]]) { if (f * mul > 15000) continue; const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * mul, at); o.frequency.exponentialRampToValueAtTime(f * mul * .96, at + dec); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.075 * vol, at + .002); g.gain.exponentialRampToValueAtTime(.0001, at + dec + .03); o.connect(g).connect(p); o.start(at); o.stop(at + dec + .06); }
+    noise(at, .07, .5, 9000, 1500);
+    tone('sine', at + .02, [[0, 240], [.55, 1700 + H(i + 421) * 600]], [[.04, .07], [.3, .05], [.6, 0]]); // 跳ね返って伸びていく
+    tone('sine', at, [[0, 120], [.3, 56]], [[.006, .2], [.35, 0]]);
+    cue('whoosh', at + .03, { speed: 1.5 + H(i + 431) * .5, lp: 8000, hp: 700, env: [[.12, .22], [.45, 0]], pan: [[0, pan], [.45, -pan]] });
+  });
   // ②彗星の風切り音：弾かれた彗星が飛び散る間、速さと左右を変えて次々に
   cues.comets.forEach((t, i) => cue('whoosh', E(t), { speed: 1.05 + H(i + 7) * .65, lp: 7500, hp: 380 + H(i + 8) * 300, env: [[.15, .32], [src.whoosh.duration / 1.4 - .03, .38], [src.whoosh.duration / 1.4, 0]], pan: [[0, (H(i + 9) - .5) * 1.6], [.5, (H(i + 10) - .5) * 1.6]] }));
   cue('wind', E(cues.hit + .1), { from: 18, to: 22.8, speed: 1.1, lp: 3200, hp: 260, env: [[.5, .12], [cues.quit - cues.hit - .3, .18], [cues.quit - cues.hit + .3, 0]], pan: [[0, -.5], [1.2, .5], [2.4, -.5], [3.6, .4]] });

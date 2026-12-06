@@ -210,6 +210,8 @@ export function build(ctx) {
   const sparks = softMotes(scene, LIGHT ? 320 : 420, { order: 3.2 });
 
   const attack = beam(scene, [2.4, 1.7, 1.5], [2.3, .22, .1], [1.1, .04, .02]); // 攻撃の色：赤が主役、白を添える
+  // 弾かれて、軸に沿って（真横・真上・斜め）まっすぐ跳ね返る太い光の棒6本
+  const LZ = Array.from({ length: 6 }, (_, i) => HIT + 250 + i * 250), LD = [[1, 0], [0, 1], [-1, 0], [1, 1], [-1, 1], [1, .3]], lz = LZ.map(() => beam(scene, [2.4, 2., 1.7], [2.3, .42, .16], [1.1, .09, .03], 2.25));
   const reply = beam(scene, [1.15, 1.6, 2.1], [.12, .65, 1.7], [.02, .14, .75], 2.3);
   const N = LIGHT ? 7 : 9, thin = []; // 細い光線は、降り注ぐ光の粒（rain）に置き換えた
   const rain = softMotes(scene, LIGHT ? 120 : 170, { order: 3.3 });
@@ -295,6 +297,15 @@ export function build(ctx) {
     const reach = inn(seg(t, FIRE, HIT)), drain = inn(seg(t, QUIT - 350, QUIT + 150));
     A.copy(muzzle).lerp(impact, drain); B.copy(muzzle).lerp(impact, reach).lerp(muzzle, clash * (.07 + .04 * Math.sin(t / 33))); // 押し合って、先が少し戻される
     attack(A, B, R * (1 + .22 * clash) * (1 - drain * .55), t > FIRE && drain < 1 ? 1 : 0, time);
+
+    // 弾かれて直線に跳ね返るレーザー：当たった所から、頭が伸びて尾が追いかける
+    for (let i = 0; i < 6; i++) {
+      const u = (t - LZ[i]) / 560, [dx, dy] = LD[i], nn = Math.hypot(dx, dy), L = (LIGHT ? 2.3 : 2.9) * (.85 + H(i + 310) * .3), ox = (H(i + 301) - .5) * .5, oy = (H(i + 302) - .5) * .35;
+      if (u < 0 || u > 1) { lz[i](A, A, 0, 0, time); continue; }
+      const hd = out(seg(u, 0, .38)), tl = io(seg(u, .4, 1)), y0 = board.y - board.h * .55;
+      const p0 = V(impact.x + ox, Math.max(y0, impact.y + oy), impact.z + .05), p1 = V(p0.x + dx / nn * L * tl, Math.max(y0, p0.y + dy / nn * L * tl), p0.z), p2 = V(p0.x + dx / nn * L * hd, Math.max(y0, p0.y + dy / nn * L * hd), p0.z);
+      lz[i](p1, p2, R * .72 * (1 - .35 * u), (1 - u * u * .6) * Math.min(1, u * 14), time, 0, i);
+    }
 
     // 弾かれた攻撃＝彗星：明るい頭と長い尾を持つ光の玉が、当たった所から手前・奥・上・横へ放射状に飛び散る。遠いほど小さくなる
     comet.begin();
@@ -407,6 +418,12 @@ export function build(ctx) {
 
     // 当たっている所の光の粒（太い光・細い光の先）
     sparks.begin();
+    for (let i = 0; i < 6; i++) { // 弾かれた所：空気の揺れ（大きくうすい光）と火花の粒
+      const u = (t - LZ[i]) / 700; if (u < 0 || u > 1) continue;
+      const ox = impact.x + (H(i + 301) - .5) * .5, oy = Math.max(board.y - board.h * .55, impact.y + (H(i + 302) - .5) * .35);
+      sparks.put(ox, oy, impact.z + .06, .5 + .6 * out(u), WARM, .16 * (1 - u));
+      for (let n = 0; n < 12; n++) { const g = H(i * 20 + n + 320) * 6.283, r = out(u) * (.2 + H(i * 20 + n + 340) * .7); sparks.put(ox + Math.cos(g) * r, Math.max(board.y - board.h * .55, oy + Math.sin(g) * r), impact.z + .06 + H(n + i) * .3 * u, .05 * (1 - u) + .012, n % 3 ? WARM : WHITE, (1 - u) * .9); }
+    }
     const burn = ret >= 1 ? 1 - off : 0;
     for (let i = 0; i < 90 && burn > 0; i++) { const u = (H(i + 90) + time * (1.4 + H(i + 91))) % 1, g = H(i + 92) * 6.283, r = out(u) * (.25 + H(i + 93) * .8); sparks.put(attacker.x + Math.cos(g) * r, attacker.y + Math.sin(g) * r * .8, .12 + u * (.3 + H(i + 94) * .9), .09 * (1 - u) + .015, i % 3 ? RED : WHITE, burn * (1 - u) * .6); }
     if (others.length && t > THIN && t < LASTB + 500) for (let j = 0; j < N; j++) {
@@ -491,7 +508,7 @@ export function build(ctx) {
     end: END, breaks: brk.slice().sort((a, b) => a - b), layout, draw, low: [bg.m, drift.mesh, haze.mesh],
     arrive: list.map((c, i) => brk[i] + 1100),
     white: t => io(seg(t, FINAL - 40, FINAL + 110)) * (1 - io(seg(t, FINAL + 280, FINAL + 1500))), // 明転：急に白へ、ピークで一瞬保ち、なめらかに戻る
-    cues: { open: HIT / 1000 - .5, fire: FIRE / 1000, hit: HIT / 1000, clash: [.4, .8, 1.2, 1.6].map(d => HIT / 1000 + d), quit: QUIT / 1000, ret: RET / 1000, comets: [...Array.from({ length: 9 }, (_, i) => HIT / 1000 + .1 + i * .22), ...Array.from({ length: 4 }, (_, i) => RET / 1000 + .1 + i * .28)], breaks: brk.slice().sort((a, b) => a - b).map(v => v / 1000), final: FINAL / 1000, end: END / 1000 }, // 効果音の時刻（秒）
+    cues: { open: HIT / 1000 - .5, fire: FIRE / 1000, hit: HIT / 1000, clash: [.4, .8, 1.2, 1.6].map(d => HIT / 1000 + d), quit: QUIT / 1000, ret: RET / 1000, comets: [...Array.from({ length: 9 }, (_, i) => HIT / 1000 + .1 + i * .22), ...Array.from({ length: 4 }, (_, i) => RET / 1000 + .1 + i * .28)], breaks: brk.slice().sort((a, b) => a - b).map(v => v / 1000), final: FINAL / 1000, lasers: LZ.map(v => v / 1000), end: END / 1000 }, // 効果音の時刻（秒）
     light: t => 1 - .4 * io(seg(t, 250, 1100)) * (1 - io(seg(t, END - 1000, END - 150))),
     warm: [300, 1700, HIT + 200, RET + 400, FIRST, FINAL + 200],
   };
