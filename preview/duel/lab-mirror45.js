@@ -8,28 +8,34 @@ import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
 
-const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 3800, RET = 4100, THIN = 4700, FIRST = 5600, STEP = 650;
+const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600, THIN = 5200, FIRST = 6100, STEP = 650;
 const R = .21; // 攻撃と返す光の太さ（同じ）
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
+const RAIN = [[1.35, 1.8, 2.5], [.5, 1.8, 1.7], [1.1, .8, 2.2], [2.2, 1.4, .9], [.6, 1.5, 2.3]], RAIN_HAZE = [[.1, .5, .5], [.2, .5, .95], [.45, .3, .8], [.8, .5, .3], [.3, .6, 1]];
 const PALE = [1.35, 1.8, 2.5], BLUE = [.35, .95, 2.2], ICE = [.8, 1.55, 2.2], WARM = [2.3, 1, .22], EMBER = [2, .42, .08], GOLD = [2.4, 1.7, .6];
 const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
   float noise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
       mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
 
-/** メイン背景：暗い空間。奥（相手側の向こう）から青白い光が、起伏のあるもやになって満ちてくる */
+/** メイン背景：虹色の立体的な空間。青緑・水色・紫・淡い橙がゆるく混ざり、球体の周りが明るく、遠くへ深くなる */
 function space(scene) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 } };
+  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, center: { value: new THREE.Vector2() } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(22, 26, LIGHT ? 48 : 100, LIGHT ? 62 : 130), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     // 色は点で計算して間を埋める（画面いっぱいの1画素ごとの計算をしない＝軽い）
-    vertexShader: `varying vec3 c; uniform float time, fill; ${NOISE}
+    vertexShader: `varying vec3 c; uniform float time, fill; uniform vec2 center; ${NOISE}
       float cloud(vec2 p){ return noise(vec3(p * .45 + vec2(0., time * .35), time * .12)) * .65 + noise(vec3(p * 1.2 + vec2(0., time * .6), 3.)) * .35; }
       void main(){ vec2 q = position.xy; float n = cloud(q), lit = clamp(1. + (n - cloud(q + vec2(0., .5))) * 2.4, .45, 1.7);
         float far = smoothstep(-5.5, 6.5, q.y + (n - .5) * 3.);
         float wisp = smoothstep(.45, .8, noise(vec3(q.x * 1.6, q.y * .55 + time * .8, time * .2)) * .6 + n * .4);
-        c = mix(vec3(.001, .003, .012), vec3(.012, .06, .17), far * fill);
-        c += vec3(.05, .17, .34) * wisp * (.25 + far) * fill;
-        c += vec3(.2, .36, .62) * pow(far, 3.) * (.35 + wisp * .75) * fill * exp(-q.x * q.x / 30.);
+        vec2 dq = (q - center) * vec2(.8, .6); float near = exp(-dot(dq, dq) / 5.);
+        float hue = clamp(.5 + .5 * sin(q.x * .3 + q.y * .22 + n * 3.4 + time * .12), 0., 1.);     // 青緑→水色→紫→橙が、ゆるく混ざる
+        vec3 teal = vec3(.05, .62, .62), sky = vec3(.3, .72, 1.), violet = vec3(.56, .42, .95), peach = vec3(1., .6, .36);
+        vec3 band = mix(mix(teal, sky, smoothstep(0., .4, hue)), mix(violet, peach, smoothstep(.55, 1., hue)), smoothstep(.35, .7, hue));
+        float depth = .38 + .62 * smoothstep(-6., 6., q.y + (n - .5) * 3.);                          // 遠くほど明るい空、手前の下は深い色
+        c = band * depth * (.5 + wisp * .3) * fill;
+        c += vec3(.55, .85, 1.1) * near * (.5 + wisp * .3) * fill;                                    // 球体の周りを明るく
+        c *= .5 + .5 * exp(-dot(q - center, q - center) / 70.);
         c *= lit;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.8 - .25, 1.); }`,
     fragmentShader: `varying vec3 c; uniform float alpha; void main(){ gl_FragColor = vec4(c, alpha); }` }));
@@ -49,7 +55,7 @@ function barrier(scene) {
           float slow = noise(d * 1.8 + vec3(0., time * .7, time * .4)) - .5, fine = noise(d * 3.6 - vec3(time * .9, 0., time * .6)) - .5;
           float a = acos(clamp(dot(d, hit), -1., 1.)), bend = noise(d * 2.6 + time * 1.3) * 2.6; // 波の間隔と向きは液面の乱れでくずす
           wv = force * sin(a * 11. - time * 17. + bend * 2.) * exp(-a * .95);
-          return 1. + slow * .09 + fine * .035 + wv * .15 - dent * .2 * exp(-a * a * 5.); }
+          return 1. + slow * .012 + fine * .006 + wv * .15 - dent * .2 * exp(-a * a * 5.); }
         void main(){ vec3 d = normalize(position), t = normalize(cross(d, abs(d.y) < .9 ? vec3(0., 1., 0.) : vec3(1., 0., 0.))), b = cross(d, t); float w0, w1;
           float r = surf(d, w0); vec3 p = d * r, d1 = normalize(d + t * .05), d2 = normalize(d + b * .05);
           vec3 nn = normalize(cross(d1 * surf(d1, w1) - p, d2 * surf(d2, w1) - p));
@@ -60,13 +66,13 @@ function barrier(scene) {
         void main(){ vec3 nn = normalize(n), v = normalize(e); if(!gl_FrontFacing) nn = -nn;
           float f = abs(dot(nn, v)), rim = pow(1. - f, 2.1);
           float s1 = pow(max(0., dot(nn, normalize(vec3(-.45, .6, .65)))), 26.), s2 = pow(max(0., dot(nn, normalize(vec3(.6, -.2, .75)))), 60.);
-          float vein = smoothstep(.55, .78, vflow);
+          float vein = smoothstep(.62, .85, vflow) * .5;
           float near = force * pow(max(0., dot(o, hit)), 5.);
           float crest = smoothstep(.1, .8, vwave), trough = smoothstep(.1, .8, -vwave);
-          vec3 c = mix(vec3(.08, .3, .72), vec3(.42, .82, 1.15), vflow + core * .2);
+          vec3 c = mix(vec3(.18, .5, .95), vec3(.55, .92, 1.2), f * .5 + core * .3);
           c += vec3(.75, 1.05, 1.35) * rim + vec3(1.5, 1.7, 1.9) * (s1 + s2 * .8) + vec3(.35, .65, .9) * vein + vec3(1.25, 1.1, .85) * (near * .55 + crest * .6);
           c *= 1. - trough * .62;
-          float a = .09 + rim * .62 + vein * .14 + s1 * .55 + s2 * .45 + near * .22 + crest * .4 + trough * .38;
+          float a = .06 + rim * .7 + vein * .14 + s1 * .55 + s2 * .45 + near * .22 + crest * .4 + trough * .38;
           gl_FragColor = vec4(c, clamp(a * power, 0., .85) * alpha); }` }));
     m.renderOrder = order; group.add(m);
   }
@@ -199,18 +205,18 @@ export function build(ctx) {
     const time = Math.max(0, t) / 1000;
     const dark = io(seg(t, 250, 1100)) * (1 - io(seg(t, END - 1000, END - 150)));
     bg.u.time.value = time; bg.u.alpha.value = .975 * dark; bg.u.fill.value = io(seg(t, 350, 1900)); bg.m.visible = dark > .002;
-    bg.m.position.set(board.x, board.y, 0);
+    bg.m.position.set(board.x, board.y, 0); bg.u.center.value.set(home.x - board.x, home.y - board.y);
 
     // 背景エフェクト：ゆっくり流れる光の粒ともや（奥から手前へ）
     drift.begin(); haze.begin();
     if (dark > .002) {
       for (let i = 0, n = LIGHT ? 420 : 700; i < n; i++) {
         const f = (H(i) + time * (.03 + H(i + 1) * .05)) % 1, y = board.y + 6.5 - f * 12;
-        drift.put(board.x + (H(i + 2) - .5) * 9 + Math.sin(time * .6 + i) * .15, y, .08 + H(i + 3) ** 2 * 2.6, .018 + H(i + 4) ** 3 * .1, i % 5 ? PALE : BLUE, dark * Math.sin(f * Math.PI) * .75);
+        drift.put(board.x + (H(i + 2) - .5) * 9 + Math.sin(time * .6 + i) * .15, y, .08 + H(i + 3) ** 2 * 2.6, .018 + H(i + 4) ** 3 * .1, RAIN[i % 5], dark * Math.sin(f * Math.PI) * .75);
       }
       for (let i = 0; i < 40; i++) {
         const f = (H(i + 800) + time * .022) % 1;
-        haze.put(board.x + (H(i + 801) - .5) * 8 + Math.sin(time * .3 + i) * .4, board.y + 6 - f * 11, .1 + H(i + 802) * .9, 1 + H(i + 803) * 1.5, i % 3 ? [.14, .4, .85] : [.35, .6, 1], dark * Math.sin(f * Math.PI) * .09);
+        haze.put(board.x + (H(i + 801) - .5) * 8 + Math.sin(time * .3 + i) * .4, board.y + 6 - f * 11, .1 + H(i + 802) * .9, 1 + H(i + 803) * 1.5, RAIN_HAZE[i % 5], dark * Math.sin(f * Math.PI) * .11);
       }
     }
     drift.end(); haze.end();
@@ -222,7 +228,8 @@ export function build(ctx) {
     const push = Math.max(0, 1 - Math.abs(t - HIT - 90) / 260);
     const kick = t > RET ? Math.exp(-(t - RET) / 380) : 0; // 跳ね返した反動
     const bob = Math.sin(time * 2.2) * .05 * rise;
-    const C = E.set(home.x, home.y, .09 + (LIFT - .09) * rise + bob).addScaledVector(face, -(push * .2 + kick * .26));
+    const clash = io(seg(t, HIT, HIT + 700)) * (1 - io(seg(t, QUIT - 200, QUIT + 200))), shiver = Math.sin(t / 21) * .02 * clash;
+    const C = E.set(home.x + shiver, home.y + Math.cos(t / 27) * .015 * clash, .09 + (LIFT - .09) * rise + bob).addScaledVector(face, -(push * .2 + clash * (.2 + .05 * Math.sin(t / 53)) + kick * .26));
     if (held) {
       const k = Math.min(guard.at.w, guard.at.h) / CW;
       hold.position.set(C.x, C.y, lerp(.09, C.z, rise));
@@ -234,7 +241,7 @@ export function build(ctx) {
     wall.group.scale.setScalar(RS * (.3 + .7 * born) * (1 + .015 * Math.sin(time * 3.4) + gone * .25));
     wall.u.time.value = time; wall.u.alpha.value = born * (1 - gone);
     wall.u.force.value = Math.max(taking * (.8 + .2 * Math.sin(t / 47)), push, kick, .22 * io(seg(t, RET, RET + 300)) * (1 - io(seg(t, FINAL, FINAL + 400))));
-    wall.u.dent.value = Math.max(push, taking * .55) * (1 - io(seg(t, QUIT, RET))) - kick * .8;
+    wall.u.dent.value = (push * .6 + clash * (.75 + .14 * Math.sin(t / 41))) * (1 - io(seg(t, QUIT, RET))) - kick * .8;
     const lit = born * (1 - gone), store = io(seg(t, HIT, QUIT)) * (1 - io(seg(t, RET + 150, RET + 600)));
     wall.u.core.value = Math.max(store, kick * .4);
     // 中から放つ光：芯の明かりと、外へにじむ光
@@ -252,8 +259,8 @@ export function build(ctx) {
     const gather = io(seg(t, CHARGE, FIRE)) * (1 - io(seg(t, FIRE + 250, FIRE + 600)));
     charge(muzzle, .45 * gather, gather * .45);
     const reach = inn(seg(t, FIRE, HIT)), drain = inn(seg(t, QUIT - 350, QUIT + 150));
-    A.copy(muzzle).lerp(impact, drain); B.copy(muzzle).lerp(impact, reach);
-    attack(A, B, R * (1 - drain * .55), t > FIRE && drain < 1 ? 1 : 0, time);
+    A.copy(muzzle).lerp(impact, drain); B.copy(muzzle).lerp(impact, reach).lerp(muzzle, clash * (.07 + .04 * Math.sin(t / 33))); // 押し込まれて先が戻される
+    attack(A, B, R * (1 + .22 * clash) * (1 - drain * .55), t > FIRE && drain < 1 ? 1 : 0, time);
 
     // バリアの横：当たった所へ、攻撃が渦を巻いて吸い込まれる光
     swirl.begin();
@@ -262,9 +269,9 @@ export function build(ctx) {
         const u = (H(i + 10) + time * (.7 + H(i + 11) * .8)) % 1, q = 1 - u, r = .08 + q ** 1.3 * (.5 + H(i + 12) * .9), g = (i % 4) / 4 * 6.283 + q * 5.2 + time * 5 + (H(i + 13) - .5) * .8;
         swirl.put(impact.x + Math.cos(g) * r, impact.y + .08 + q * .4 + (H(i + 14) - .5) * .2, impact.z + Math.sin(g) * r * .85, .014 + H(i + 15) ** 2 * .045 * (.4 + u), u > .93 ? GOLD : i % 3 ? WARM : EMBER, taking * Math.sin(Math.min(1, u * 1.05) * Math.PI) * .42);
       }
-      for (let i = 0; i < 80; i++) { // 弾けて散る火の粉
+      for (let i = 0, n = 80 + Math.round(clash * 90); i < n; i++) { // 弾けて散る火の粉（鍔迫り合いでは数が増える）
         const u = (H(i + 60) + time * (1.1 + H(i + 61))) % 1, g = H(i + 62) * 6.283, r = out(u) * (.4 + H(i + 63) * 1.3);
-        swirl.put(impact.x + Math.cos(g) * r, impact.y + .25 + u * .5, impact.z + Math.sin(g) * r - u * u * .6, .05 * (1 - u) + .015, i % 2 ? EMBER : GOLD, taking * (1 - u));
+        swirl.put(impact.x + Math.cos(g) * r, impact.y + .25 + u * .5, impact.z + Math.sin(g) * r - u * u * .6, (.05 + clash * .03) * (1 - u) + .015, i % 2 ? EMBER : GOLD, taking * (1 - u));
       }
     }
     swirl.end();
