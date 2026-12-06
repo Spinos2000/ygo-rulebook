@@ -206,6 +206,7 @@ export function build(ctx) {
   const NC = LIGHT ? 20 : 32, TL = LIGHT ? 6 : 7, comet = softMotes(scene, NC * (TL + 12) + 80, { order: 3.1 });
   const shockP = softMotes(scene, LIGHT ? 110 : 170, { order: 3.15 }), bl = softMotes(scene, LIGHT ? 90 : 130, { order: 3.16 });
   const swirl = softMotes(scene, LIGHT ? 180 : 260, { order: 3 });
+  const blast = softMotes(scene, LIGHT ? 90 : 140, { order: 3.4 }), bang = glow(scene, [2.3, 1.6, 1.2], 4.1);
   const sparks = softMotes(scene, LIGHT ? 320 : 420, { order: 3.2 });
 
   const attack = beam(scene, [2.4, 1.7, 1.5], [2.3, .22, .1], [1.1, .04, .02]); // 攻撃の色：赤が主役、白を添える
@@ -453,7 +454,16 @@ export function build(ctx) {
     if (back_ > 0 && back_ < 1) flash(impact, .35 + out(back_) * 1.6, (1 - back_) * .17);
     else flash(impact, .3 + out(first) * 1.5, first > 0 && first < 1 ? (1 - first) * .16 : 0);
     E.set(attacker.x, attacker.y, .5);
-    boom(E, .5 + out(last) * 3.8, last > 0 && last < 1 ? (1 - last) * .55 : 0);
+    boom(E, .5 + out(last) * 5.5, last > 0 && last < 1 ? (1 - last) * .9 : 0);
+    // 大爆発：最後の敵が割れる瞬間、光の球が急に膨らみ、破片と粒が四方八方・手前へ飛ぶ（手札より手前には出さない）
+    const bu = seg(t, FINAL, FINAL + 1200);
+    bang(E, .3 + out(bu) * 7, bu > 0 && bu < 1 ? (1 - bu) * .85 : 0);
+    blast.begin();
+    if (bu > 0 && bu < 1) for (let i = 0, NB = LIGHT ? 90 : 140; i < NB; i++) {
+      const g = H(i + 1200) * 6.283, el = H(i + 1201) * 1.25, sp = (1.6 + H(i + 1202) * 5) * out(bu), ce = Math.cos(el);
+      blast.put(attacker.x + Math.cos(g) * ce * sp, Math.max(board.y - board.h * .55, attacker.y + Math.sin(g) * ce * sp * .9), Math.min(4, .3 + Math.sin(el) * sp * .9), (.07 + H(i + 1203) ** 2 * .16) * (1 - bu * .6), i % 3 ? WHITE : i % 3 === 0 && i % 2 ? GOLD : RED, (1 - bu) * .95);
+    }
+    blast.end();
 
     // 発動した札：伏せ札がその場で平らにめくれた後、そのまま見せる → バリアの手前で寝る → 墓地へ
     if (cast) {
@@ -472,13 +482,15 @@ export function build(ctx) {
     { const w = io(seg(t, HIT, HIT + 400)) * (1 - io(seg(t, FINAL, FINAL + 700))) * (.85 + .15 * Math.sin(t / 61)); bg.u.red.value = w * .9; bg.u.blue.value = w * .85;
       const ph = t >= RET; bg.u.shock.value = t < HIT ? -1 : (t - (ph ? RET : HIT)) / 1000; bg.u.shockP.value.set((ph ? attacker.x : impact.x) - board.x, (ph ? attacker.y : impact.y) - board.y); bg.u.shk.value = t < HIT || t > RET + 1400 ? 0 : 1; }
     bg.u.retK.value = io(seg(t, RET - 50, RET + 250)) * (1 - io(seg(t, FINAL + 200, FINAL + 800))) * (.8 + .2 * Math.sin(t / 45));
-    st.render(Math.max(shake, hitShake, beamShake, .2 * Math.max(0, 1 - Math.max(0, t - RET) / 420) * (t > RET ? 1 : 0)));
+    const bangShake = .5 * (t >= FINAL - 20 ? Math.max(0, 1 - (t - FINAL) / 1300) : 0); // 大爆発の揺れは最大、明転から戻る頃に収まる
+    st.render(Math.max(shake, hitShake, beamShake, bangShake, .2 * Math.max(0, 1 - Math.max(0, t - RET) / 420) * (t > RET ? 1 : 0)));
   };
 
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
   return {
     end: END, breaks: brk.slice().sort((a, b) => a - b), layout, draw, low: [bg.m, drift.mesh, haze.mesh],
     arrive: list.map((c, i) => brk[i] + 1100),
+    white: t => io(seg(t, FINAL - 40, FINAL + 110)) * (1 - io(seg(t, FINAL + 280, FINAL + 1500))), // 明転：急に白へ、ピークで一瞬保ち、なめらかに戻る
     light: t => 1 - .4 * io(seg(t, 250, 1100)) * (1 - io(seg(t, END - 1000, END - 150))),
     warm: [300, 1700, HIT + 200, RET + 400, FIRST, FINAL + 200],
   };

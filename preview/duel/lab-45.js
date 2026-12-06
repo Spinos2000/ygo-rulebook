@@ -59,7 +59,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206232000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206240000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -186,7 +186,7 @@ async function main() {
 
 
   // 発動モーション：手札から出して置き、札をしっかり見せてから、演出と卓の傾きを始める
-  const { activation, LEAD } = await import('./lab-activate.js?v=20261206232000');
+  const { activation, LEAD } = await import('./lab-activate.js?v=20261206240000');
   let act = null;
   let W, H, camHome;
   const frames = new THREE.Group(); world.add(frames);
@@ -245,6 +245,7 @@ async function main() {
   let kRest = 1, kPlay = 1;
   const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k));
   const base = BASE.sixty; let t0 = 0, raf = 0;
+  const wo = document.createElement('div'); wo.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:40'; document.body.append(wo); // 明転（最後の敵が割れる大爆発）
   const draw = at_ => {
     const t = at_ - LEAD, back = clamp((t - fx.end) / TILT); // 演出は傾き始めと同時に始める
     const deg = base + (PLAY - base) * (io(clamp(t / TILT)) - io(back));
@@ -260,6 +261,7 @@ async function main() {
     // 禍々しい間は盤と札も暗くする（LP・手札は暗くしない）。壊したあとは、ぱっと明るく戻る
     if (AIMED) {
       board.style.filter = mat.style.filter = on ? `brightness(${fx.light(t)})` : '';
+      wo.style.opacity = on && fx.white ? fx.white(t) : 0;
       // 置き場の枠は画面の揺れでは札と一緒に揺れる。吸い込みの引き伸ばしはかけない（形と位置はそのまま）
     } else {
       const dark = Math.max(0, Math.min(1, (t - 3900) / 900)) * (1 - Math.max(0, Math.min(1, (t - 7750) / 600)));
