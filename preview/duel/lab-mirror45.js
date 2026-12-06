@@ -109,6 +109,25 @@ function beam(scene, core, mid, outer, order = 2.2, seg_ = LIGHT ? 14 : 22) {
   };
 }
 
+/** 見えないドームの表面：当たった付近だけが光り、波打つ。ドーム自体は描かない（光るのは当たった点を中心にした表面だけ） */
+function domeGlow(scene, dome, hitD) {
+  const u = { time: { value: 0 }, alpha: { value: 0 }, force: { value: 0 }, hitD: { value: hitD }, sc: { value: V(dome.a, dome.b, dome.z) } };
+  const geo = new THREE.SphereGeometry(1, LIGHT ? 40 : 64, LIGHT ? 28 : 40); geo.rotateX(Math.PI / 2); // 上（+z）が空
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec3 n, e; varying float ang, vw, up; uniform float time, force; uniform vec3 hitD, sc; ${NOISE}
+      void main(){ vec3 d = normalize(position); ang = acos(clamp(dot(d, hitD), -1., 1.)); up = d.z;
+        float bend = noise(d * 2.4 + time * .8) * 2.6;                                  // 波の間隔は表面の乱れでくずす（平らな輪にしない）
+        vw = force * sin(ang * 13. - time * 19. + bend * 2.) * exp(-ang * 2.1);
+        vec4 mv = modelViewMatrix * vec4(d * (1. + vw * .06) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 n, e; varying float ang, vw, up; uniform float alpha, force;
+      void main(){ vec3 nn = normalize(n), v = normalize(e); if (!gl_FrontFacing) nn = -nn;
+        float rim = pow(1. - abs(dot(nn, v)), 1.5), core = exp(-ang * ang * 9.), wide = exp(-ang * ang * 2.4);
+        float b = (core + wide * .4 + max(vw, 0.) * 1.2) * (.3 + rim * .9) * smoothstep(-.03, .08, up);
+        gl_FragColor = vec4(mix(vec3(2.2, .28, .1), vec3(2.4, 1.9, 1.6), core * .8), alpha * b); }` }));
+  m.renderOrder = 1.9; m.frustumCulled = false; m.position.copy(dome.c); scene.add(m);
+  return { m, u };
+}
+
 /** 閃光：平らな円ではなく、ふちの無い立体の光のかたまり */
 function glow(scene, col, order = 4) {
   const u = { alpha: { value: 0 }, tint: { value: new THREE.Vector3(...col) } };
@@ -144,6 +163,12 @@ export function build(ctx) {
   const d0 = V((muzzle.x - dome.c.x) / dome.a, (muzzle.y - dome.c.y) / dome.b, .55).normalize();
   const t1 = V(0, 0, 1).cross(d0).normalize(), t2 = d0.clone().cross(t1);
   const impact = onDome(d0, V(0, 0, 0)), W3 = V(0, 0, 0);
+  const dg = domeGlow(scene, dome, d0);
+  // 反射：太いレーザーが当たった点で折れ曲がり、複数本が手前・奥・上へ弾かれる
+  const n0 = V(d0.x / dome.a, d0.y / dome.b, d0.z / dome.z).normalize(), inc = impact.clone().sub(muzzle).normalize();
+  const refl = inc.clone().addScaledVector(n0, -2 * inc.dot(n0)); if (refl.z < .15) refl.z = .15 + Math.abs(refl.z) * .5; refl.normalize();
+  const ru = V(0, 0, 1).cross(refl).normalize(), rv = refl.clone().cross(ru);
+  const NR = LIGHT ? 5 : 7, bounce = Array.from({ length: NR }, () => beam(scene, [1.9, 1.05, .85], [1.9, .1, .04], [.9, .03, .01], 2.25, 10));
   const swirl = softMotes(scene, LIGHT ? 240 : 360, { order: 3 });
   const slide = softMotes(scene, LIGHT ? 360 : 480, { order: 3.1 });
   const sparks = softMotes(scene, LIGHT ? 900 : 1300, { order: 3.2 });
@@ -238,7 +263,7 @@ export function build(ctx) {
     // 滑る攻撃：当たった所からドームの上を四方八方へ滑って飛び散る。赤い光の尾を引く（球面の形が間接的に見える）
     slide.begin();
     const sl = io(seg(t, HIT, HIT + 150)) * (1 - io(seg(t, QUIT, QUIT + 500))), tt = Math.max(0, t - HIT) / 1000;
-    if (sl > .01) for (let i = 0, K = LIGHT ? 36 : 44; i < K; i++) {
+    if (sl > .01) for (let i = 0, K = LIGHT ? 12 : 16; i < K; i++) {
       const psi0 = H(i + 300) * 6.283, sp = .75 + H(i + 301) * .7, u = (H(i + 302) * .45 + tt * sp) % 1;
       for (let k = 0; k < 9; k++) {
         const s_ = u * 2 - k * .075; if (s_ < 0) continue;
@@ -248,10 +273,22 @@ export function build(ctx) {
         onDome(W3, B);
         const fly = Math.max(0, u - .35) * (.6 + H(i + 303) * 1.4); // 球面に沿って盛り上がり、手前・奥・上へ浮いて飛び散る
         B.x += W3.x * fly * .9 + Math.sin(i * 7. + k) * .03; B.y += W3.y * fly * .9; B.z += Math.max(0, W3.z) * fly * 1.1 + fly * .35;
-        slide.put(B.x, B.y, B.z, (.085 * (1 - k / 11) + .02) * (1 - u * .3), k === 0 && i % 3 === 0 ? WHITE : i % 5 ? RED : WARM, sl * (1 - u * .7) * (1 - k / 11) * 1.3);
+        slide.put(B.x, B.y, B.z, (.085 * (1 - k / 11) + .02) * (1 - u * .3), k === 0 && i % 3 === 0 ? WHITE : i % 5 ? RED : WARM, sl * (1 - u * .7) * (1 - k / 11) * .9);
       }
     }
     slide.end();
+    // 弾く：反射レーザーを長く出し続け、向きを変えながら複数本で弾く。当たった付近のドーム表面が光って波打つ
+    const D = W3;
+    bounce.forEach((set, j) => {
+      const a = sl * (j < 3 ? 1 : io(seg(t, HIT + 150 + j * 70, HIT + 420 + j * 70)));
+      if (a < .01) { set(impact, impact, 0, 0, time); return; }
+      const phi = H(j + 400) * 6.283 + time * (.9 + H(j + 401) * 1.1) * (j % 2 ? -1 : 1), sp = .4 + H(j + 402) * .75 + .2 * Math.sin(time * 3 + j);
+      D.copy(refl).addScaledVector(ru, Math.cos(phi) * sp).addScaledVector(rv, Math.sin(phi) * sp).normalize(); if (D.z < .05) D.z = .05 + (.05 - D.z);
+      const L = (2.2 + H(j + 403) * 2.6) * out(seg(t, HIT + 60, HIT + 380));
+      set(impact, B.copy(impact).addScaledVector(D, L), R * (.55 + H(j + 404) * .25) * (1 + .18 * Math.sin(t / 31 + j)), a, time + j);
+    });
+    dg.u.time.value = time; dg.u.alpha.value = io(seg(t, HIT - 80, HIT + 120)) * (1 - io(seg(t, QUIT + 100, QUIT + 700))) * (.8 + .2 * Math.sin(t / 37));
+    dg.u.force.value = push * 1.2 + clash * (.8 + .2 * Math.sin(t / 43));
 
     // 当たった所：赤い火の粉（攻撃のぶつかる所）
     swirl.begin();
