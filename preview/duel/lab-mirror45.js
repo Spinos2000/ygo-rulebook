@@ -123,12 +123,13 @@ function domeGlow(scene, dome, hitD) {
         vw = force * sin(ang * 13. - time * 19. + bend * 2.) * exp(-ang * 2.1);
         vec4 mv = modelViewMatrix * vec4(d * (1. + vw * .06) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 n, e; varying float ang, vw, up; uniform float alpha, force, shell;
-      void main(){ vec3 nn = normalize(n), v = normalize(e); if (!gl_FrontFacing) nn = -nn;
-        float rim = pow(1. - abs(dot(nn, v)), 1.5), core = exp(-ang * ang * 9.), wide = exp(-ang * ang * 2.4);
-        float hide = smoothstep(-.03, .08, up);
-        float b = (core * 1.25 + wide * .6 + max(vw, 0.) * 1.4) * (.4 + rim * 1.3) * hide;
-        float sh = (pow(rim, 2.6) * .75 + max(vw, 0.) * .5 * rim) * shell * hide;   // 球状の薄い殻：縁だけが光り、中はほぼ透明
-        gl_FragColor = vec4(mix(vec3(.1, .45, 2.4), vec3(.45, 1.2, 2.5), core * .7), min(1., alpha * b * .8 + sh)); }` }));
+      void main(){ bool fr = gl_FrontFacing; vec3 nn = normalize(n), v = normalize(e); if (!fr) nn = -nn;
+        float ndv = abs(dot(nn, v)), rim = pow(1. - ndv, 1.7), core = exp(-ang * ang * 9.), wide = exp(-ang * ang * 2.4);
+        float hit = (core * 1.25 + wide * .6 + max(vw, 0.) * 1.4) * (.4 + rim * 1.3);
+        vec3 L = normalize(vec3(-.55, .65, .55)), hv = normalize(L + v); float spec = pow(max(dot(nn, hv), 0.), 110.);   // つや（ハイライト）
+        float sh = (rim * .95 + spec * (fr ? .9 : .2) + .05 + .06 * (1. - ndv) + max(vw, 0.) * .5 * rim) * shell * (fr ? 1. : .5); // 縁の光・つや・内側の薄い青の空気。奥の面は弱く透けて見える
+        vec3 col = mix(vec3(.1, .45, 2.4), vec3(.75, 1.45, 2.5), clamp(core * .7 + spec * .8 + rim * .2, 0., 1.));
+        gl_FragColor = vec4(col, min(1., alpha * hit * (fr ? .8 : .45) + sh)); }` }));
   m.renderOrder = 1.9; m.frustumCulled = false; m.position.copy(dome.c); scene.add(m);
   return { m, u };
 }
@@ -163,7 +164,7 @@ export function build(ctx) {
   const guard = ctx.guard || { at: { x: board.x, y: board.y - 1.3, w: .8, h: 1.1 } };
   const attacker = list[main] ? list[main].at : { x: 0, y: board.y + 1.6, w: .8, h: 1.1 };
   const muzzle = V(attacker.x, attacker.y, .75);
-  const dome = { c: V(board.x, guard.at.y - 1.05, 0), a: Math.min(board.w * .5, 3.1), b: 1.75, z: 2.2 }; // 自分の側ぜんぶを覆う見えないドーム（プレイヤーを守る）
+  const dome = { c: V(board.x, guard.at.y - 1.15, 0), a: Math.min(board.w * .55, 3.1), b: 2.7, z: 2.6 }; // 自分のフィールドぜんぶを包む大きな球（奥の半分は札の後ろ、手前の半分は札の前。プレイヤーを守る）
   const onDome = (v, o) => o.set(dome.c.x + v.x * dome.a, dome.c.y + v.y * dome.b, Math.max(0, v.z) * dome.z + .03);
   const d0 = V((muzzle.x - dome.c.x) / dome.a, (muzzle.y - dome.c.y) / dome.b, .55).normalize();
   const t1 = V(0, 0, 1).cross(d0).normalize(), t2 = d0.clone().cross(t1);
