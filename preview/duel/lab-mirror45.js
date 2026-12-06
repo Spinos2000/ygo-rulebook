@@ -114,7 +114,7 @@ function beam(scene, core, mid, outer, order = 2.2, seg_ = LIGHT ? 14 : 22) {
 
 /** 見えないドームの表面：当たった付近だけが光り、波打つ。ドーム自体は描かない（光るのは当たった点を中心にした表面だけ） */
 function domeGlow(scene, dome, hitD) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, force: { value: 0 }, hitD: { value: hitD }, sc: { value: V(dome.a, dome.b, dome.z) } };
+  const u = { time: { value: 0 }, alpha: { value: 0 }, shell: { value: 0 }, force: { value: 0 }, hitD: { value: hitD }, sc: { value: V(dome.a, dome.b, dome.z) } };
   const geo = new THREE.SphereGeometry(1, LIGHT ? 40 : 64, LIGHT ? 28 : 40); geo.rotateX(Math.PI / 2); // 上（+z）が空
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `varying vec3 n, e; varying float ang, vw, up; uniform float time, force; uniform vec3 hitD, sc; ${NOISE}
@@ -122,11 +122,13 @@ function domeGlow(scene, dome, hitD) {
         float bend = noise(d * 2.4 + time * .8) * 2.6;                                  // 波の間隔は表面の乱れでくずす（平らな輪にしない）
         vw = force * sin(ang * 13. - time * 19. + bend * 2.) * exp(-ang * 2.1);
         vec4 mv = modelViewMatrix * vec4(d * (1. + vw * .06) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 n, e; varying float ang, vw, up; uniform float alpha, force;
+    fragmentShader: `varying vec3 n, e; varying float ang, vw, up; uniform float alpha, force, shell;
       void main(){ vec3 nn = normalize(n), v = normalize(e); if (!gl_FrontFacing) nn = -nn;
         float rim = pow(1. - abs(dot(nn, v)), 1.5), core = exp(-ang * ang * 9.), wide = exp(-ang * ang * 2.4);
-        float b = (core * 1.25 + wide * .6 + max(vw, 0.) * 1.4) * (.4 + rim * 1.3) * smoothstep(-.03, .08, up);
-        gl_FragColor = vec4(mix(vec3(.1, .45, 2.4), vec3(.45, 1.2, 2.5), core * .7), alpha * b * .8); }` }));
+        float hide = smoothstep(-.03, .08, up);
+        float b = (core * 1.25 + wide * .6 + max(vw, 0.) * 1.4) * (.4 + rim * 1.3) * hide;
+        float sh = (pow(rim, 2.6) * .75 + max(vw, 0.) * .5 * rim) * shell * hide;   // 球状の薄い殻：縁だけが光り、中はほぼ透明
+        gl_FragColor = vec4(mix(vec3(.1, .45, 2.4), vec3(.45, 1.2, 2.5), core * .7), min(1., alpha * b * .8 + sh)); }` }));
   m.renderOrder = 1.9; m.frustumCulled = false; m.position.copy(dome.c); scene.add(m);
   return { m, u };
 }
@@ -169,7 +171,7 @@ export function build(ctx) {
   const dg = domeGlow(scene, dome, d0);
   const n0 = V(d0.x / dome.a, d0.y / dome.b, d0.z / dome.z).normalize(), inc = impact.clone().sub(muzzle).normalize();
   const refl = inc.clone().addScaledVector(n0, -2 * inc.dot(n0)); if (refl.z < .15) refl.z = .15 + Math.abs(refl.z) * .5; refl.normalize();
-  const NC = LIGHT ? 20 : 32, TL = LIGHT ? 6 : 7, comet = softMotes(scene, NC * (TL + 12), { order: 3.1 });
+  const NC = LIGHT ? 20 : 32, TL = LIGHT ? 6 : 7, comet = softMotes(scene, NC * (TL + 12) + 80, { order: 3.1 });
   const shockP = softMotes(scene, LIGHT ? 110 : 170, { order: 3.15 }), bl = softMotes(scene, LIGHT ? 90 : 130, { order: 3.16 });
   const swirl = softMotes(scene, LIGHT ? 180 : 260, { order: 3 });
   const sparks = softMotes(scene, LIGHT ? 320 : 420, { order: 3.2 });
@@ -287,6 +289,17 @@ export function build(ctx) {
         pos(W3, out(uk) * far, uk, B); comet.put(B.x + (H(sd + m * 3) - .5) * .12, B.y + (H(sd + m * 3 + 1) - .5) * .12, B.z, hs * .32, m < 3 ? RED : EMBER, a * (1 - m / 5) * .45);
       }
     }
+    // 弾き返された敵自身の攻撃：赤い彗星が次々に最後の敵へ飛び、当たって割れる
+    const rs = io(seg(t, RET, RET + 200)) * (1 - io(seg(t, FINAL + 40, FINAL + 240)));
+    if (rs > .01) for (let j = 0, M = LIGHT ? 5 : 8; j < M; j++) {
+      const q = (H(j + 900) + (t - RET) / 1000 * (1.2 + H(j + 901) * .6)) % 1, side = (H(j + 902) - .5) * 1.6, hs = (.7 + H(j + 903) * .3) * (.55 + .45 * q);
+      for (let k = 0; k < (LIGHT ? 6 : 7); k++) {
+        const qk = q - k * .06; if (qk < 0) break;
+        const e = inn(qk), f = 1 - k / 7;
+        comet.put(lerp(impact.x, attacker.x, e) + side * Math.sin(qk * Math.PI), lerp(impact.y, attacker.y, e), lerp(impact.z, .15, e) + Math.sin(qk * Math.PI) * .7, hs * (k === 0 ? 1 : .25 + f * .55), RED, rs * (k === 0 ? 1 : .35 + f * .6));
+        if (k === 0) comet.put(lerp(impact.x, attacker.x, e) + side * Math.sin(qk * Math.PI), lerp(impact.y, attacker.y, e), lerp(impact.z, .15, e) + Math.sin(qk * Math.PI) * .7 + .01, hs * .42, WHITE, rs);
+      }
+    }
     comet.end();
     // 衝撃波の粒：弾く瞬間と跳ね返す瞬間に、空間を渡って地面の粒と破片を吹き飛ばす
     shockP.begin();
@@ -300,7 +313,7 @@ export function build(ctx) {
     shockP.end();
     // 青いドーム表面を走る青い粒
     bl.begin();
-    const bk = io(seg(t, HIT, HIT + 200)) * (1 - io(seg(t, QUIT, QUIT + 600)));
+    const bk = io(seg(t, HIT, HIT + 200)) * (1 - io(seg(t, FINAL, FINAL + 300)));
     if (bk > .01) for (let i = 0, K = LIGHT ? 50 : 80; i < K; i++) {
       const psi = H(i + 800) * 6.283, u = (H(i + 801) + tt * (.6 + H(i + 802) * .9)) % 1, s_ = out(u) * 1.6, c_ = Math.cos(s_), sn = Math.sin(s_);
       W3.set(d0.x * c_ + (t1.x * Math.cos(psi) + t2.x * Math.sin(psi)) * sn, d0.y * c_ + (t1.y * Math.cos(psi) + t2.y * Math.sin(psi)) * sn, d0.z * c_ + (t1.z * Math.cos(psi) + t2.z * Math.sin(psi)) * sn);
@@ -308,8 +321,10 @@ export function build(ctx) {
       onDome(W3, B); bl.put(B.x, B.y, B.z, .06 * (1 - u * .6) + .02, i % 3 ? ICE : BLUE, bk * (1 - u) * .9);
     }
     bl.end();
-    dg.u.time.value = time; dg.u.alpha.value = io(seg(t, HIT - 80, HIT + 120)) * (1 - io(seg(t, QUIT + 100, QUIT + 700))) * (.8 + .2 * Math.sin(t / 37));
-    dg.u.force.value = push * 1.2 + clash * (.8 + .2 * Math.sin(t / 43));
+    const keep = io(seg(t, HIT - 80, HIT + 120)) * (1 - io(seg(t, FINAL + 60, FINAL + 380))); // 最後の敵が割れるまでバリアを保つ
+    dg.u.time.value = time; dg.u.alpha.value = keep * (.8 + .2 * Math.sin(t / 37));
+    dg.u.shell.value = io(seg(t, 1000, 1800)) * (1 - io(seg(t, FINAL + 60, FINAL + 380))) * (.85 + .15 * Math.sin(t / 53));
+    dg.u.force.value = push * 1.2 + clash * (.8 + .2 * Math.sin(t / 43)) + keep * .5 * (.8 + .2 * Math.sin(t / 51));
 
     // 当たった所：赤い火の粉（攻撃のぶつかる所）
     swirl.begin();
@@ -331,7 +346,7 @@ export function build(ctx) {
     const ret = out(seg(t, RET, RET + 300)), surge = io(seg(t, FINAL - 450, FINAL)), off = io(seg(t, FINAL + 120, FINAL + 520));
     E.set(attacker.x, attacker.y, .15);
     B.copy(impact).lerp(E, ret);
-    reply(impact, B, R * (1.15 + .06 * Math.sin(t / 37) + kick * .4 + surge * .5) * (1 - off), t > RET ? 1 - off : 0, time);
+    reply(impact, B, R * (1.15 + .06 * Math.sin(t / 37) + kick * .4 + surge * .5) * (1 - off), 0, time); // 青い光の筋はやめ、敵自身の赤い彗星で当てる
     // 細い光：根元は太い光と同じ所。うねりながら、左右へ往復する
     thin.forEach((set, j) => {
       const born_ = io(seg(t, THIN + j * 90, THIN + j * 90 + 260)), end_ = io(seg(t, FINAL - 700 + j * 25, FINAL - 350 + j * 25));
@@ -359,7 +374,7 @@ export function build(ctx) {
     // 当たっている所の光の粒（太い光・細い光の先）
     sparks.begin();
     const burn = ret >= 1 ? 1 - off : 0;
-    for (let i = 0; i < 90 && burn > 0; i++) { const u = (H(i + 90) + time * (1.4 + H(i + 91))) % 1, g = H(i + 92) * 6.283, r = out(u) * (.25 + H(i + 93) * .8); sparks.put(attacker.x + Math.cos(g) * r, attacker.y + Math.sin(g) * r * .8, .12 + u * (.3 + H(i + 94) * .9), .09 * (1 - u) + .015, i % 3 ? BLUE : ICE, burn * (1 - u) * .6); }
+    for (let i = 0; i < 90 && burn > 0; i++) { const u = (H(i + 90) + time * (1.4 + H(i + 91))) % 1, g = H(i + 92) * 6.283, r = out(u) * (.25 + H(i + 93) * .8); sparks.put(attacker.x + Math.cos(g) * r, attacker.y + Math.sin(g) * r * .8, .12 + u * (.3 + H(i + 94) * .9), .09 * (1 - u) + .015, i % 3 ? RED : WHITE, burn * (1 - u) * .6); }
     if (others.length && t > THIN && t < LASTB + 500) for (let j = 0; j < N; j++) {
       const a = io(seg(t, THIN + j * 90 + 200, THIN + j * 90 + 400)) * (1 - io(seg(t, LASTB + 100, LASTB + 400)));
       for (let n = 0; n < 22 && a > 0; n++) { // 先がなぞった跡に、粒が舞い上がって残る
