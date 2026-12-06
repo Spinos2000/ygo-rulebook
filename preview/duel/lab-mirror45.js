@@ -134,7 +134,7 @@ function hexSphere(detail) {
 /** 大きな球のバリア：六角形パネルの集合。陰影（上・手前からの光）・手前と奥の二重の面・パネルの縁の光。当たった所から光の波がパネルを伝わる。卓との接地の光と影つき */
 function domeGlow(scene, dome, hitD) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, shell: { value: 0 }, force: { value: 0 }, build: { value: 0 }, hitT: { value: -1 }, hitD: { value: hitD }, sc: { value: V(dome.a, dome.b, dome.z) } };
-  const geo = hexSphere(LIGHT ? 2 : 3);
+  const geo = hexSphere(LIGHT ? 4 : 6);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `attribute float aR, aEdge, aPid; attribute vec3 aCtr; varying vec3 n, e; varying float ang, edge, ap, wp, flow; uniform float time, force, build, hitT; uniform vec3 hitD, sc; ${NOISE}
       void main(){ vec3 d = normalize(position); ang = acos(clamp(dot(d, hitD), -1., 1.)); float angC = acos(clamp(dot(aCtr, hitD), -1., 1.));
@@ -142,15 +142,15 @@ function domeGlow(scene, dome, hitD) {
         float Rv = .25 + build * .85; ap = smoothstep(Rv, Rv * .55, angC) * step(.01, build);                                   // 当たった点の周りのパネルだけが現れる（球全体は見えない）
         float fm = mod(hitT * 1.7, 1.4); wp = force * (hitT < 0. ? 0. : exp(-pow((angC - fm) * 2.6, 2.)) * 1.1) + force * exp(-angC * angC * 9.) * .8; // 当たった所から球面に沿って伝わる光の波
         flow = .5 + .5 * sin(time * 1.7 + aPid * 40. + aCtr.y * 3.);                                                           // ゆっくり脈打つ光の流れ
-        vec4 mv = modelViewMatrix * vec4(d * (aR * (1. + vw * .05) + (1. - ap) * .22) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; edge = aEdge; gl_Position = projectionMatrix * mv; }`,
+        vec4 mv = modelViewMatrix * vec4(d * (aR * (1. + vw * .05) + (1. - ap) * .22) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; edge = aEdge; gl_Position = ap < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix * mv; } // 見えないパネルは描かない`,
     fragmentShader: `varying vec3 n, e; varying float ang, edge, ap, wp, flow; uniform float alpha, shell;
       void main(){ bool fr = gl_FrontFacing; vec3 nn = normalize(n), v = normalize(e); if (!fr) nn = -nn;
         float ndv = abs(dot(nn, v)), rim = pow(1. - ndv, 1.6), core = exp(-ang * ang * 9.);
         vec3 L = normalize(vec3(-.35, .6, .72)), hv = normalize(L + v); float dif = max(dot(nn, L), 0.);
         float sp1 = pow(max(dot(nn, hv), 0.), 12.) * .35, sp2 = pow(max(dot(nn, hv), 0.), 100.) * .7;
         float ed = pow(edge, 3.);                                                                                              // パネルの縁は明るい青白い光
-        float face = (fr ? .16 + dif * .28 : .10 + (1. - dif) * .08) + flow * .06;
-        float sh = (face * (1. - ed * .4) + ed * (fr ? .9 : .55) + rim * .25 + (fr ? sp1 + sp2 : 0.) + wp * .35 * (.5 + ed) + alpha * core * .5 * (.5 + ed)) * shell * ap * .28;
+        float face = (fr ? .06 + dif * .12 : .04 + (1. - dif) * .04) + flow * .03;   // 面はよく透ける
+        float sh = (face * (1. - ed * .4) + ed * (fr ? 1.5 : .8) + rim * .25 + (fr ? sp1 + sp2 : 0.) + wp * .35 * (.5 + ed) + alpha * core * .5 * (.5 + ed)) * shell * ap * .28;
         vec3 col = fr ? mix(vec3(.05, .3, 1.9), vec3(.35, .9, 2.4), dif) : vec3(.03, .14, 1.1);
         col = mix(col, vec3(.8, 1.5, 2.5), clamp(ed * .5 + sp1 + sp2 + wp * .5, 0., 1.));
         gl_FragColor = vec4(col, min(1., sh)); }` }));
