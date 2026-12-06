@@ -314,13 +314,14 @@ async function main() {
   rest();
   const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = MIRROR ? (await import('./lab-sfxmirror.js?v=20261207051000')).mirrorSound(fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-sfxhole.js?v=20261206033928')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
   let sounded = false;
-  const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el - LEAD; if (!AIMED && !sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); $('keys').style.opacity = 1; } };
-  const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; sounded = false; sound.stop(); hand.busy(true); $('keys').style.opacity = .3; raf = requestAnimationFrame(loop); if (HOLE || MIRROR) { elapsed = -LEAD; sound.play(() => elapsed + LEAD); } };
+  const keysShow = on => { const k = $('keys'); k.style.opacity = on ? 1 : MIRROR ? 0 : .3; k.style.pointerEvents = on || !MIRROR ? '' : 'none'; }; // ミラーフォースは演出中、ボタンを隠す（終わったら戻す）
+  const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el - LEAD; if (!AIMED && !sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); keysShow(true); } };
+  const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; sounded = false; sound.stop(); hand.busy(true); keysShow(false); raf = requestAnimationFrame(loop); if (HOLE || MIRROR) { elapsed = -LEAD; sound.play(() => elapsed + LEAD); } };
   // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）
   let tapped = 0;
   for (const target of [document, doc]) target.addEventListener('pointerdown', () => {
     sound.unlock(); const now = performance.now(), twice = now - tapped < 320; tapped = twice ? 0 : now;
-    if (twice && raf) { cancelAnimationFrame(raf); raf = 0; sound.stop(); draw(total); hand.busy(false); $('keys').style.opacity = 1; }
+    if (twice && raf) { cancelAnimationFrame(raf); raf = 0; sound.stop(); draw(total); hand.busy(false); keysShow(true); }
   }, true);
   window.__sfx = sound;
   $('again').onclick = play;
