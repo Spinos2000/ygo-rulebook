@@ -139,8 +139,8 @@ function domeGlow(scene, dome, hitD) {
     vertexShader: `attribute float aR, aEdge, aPid; attribute vec3 aCtr; varying vec3 n, e; varying float ang, edge, ap, wp, flow; uniform float time, force, build, hitT; uniform vec3 hitD, sc; ${NOISE}
       void main(){ vec3 d = normalize(position); ang = acos(clamp(dot(d, hitD), -1., 1.)); float angC = acos(clamp(dot(aCtr, hitD), -1., 1.));
         float bend = noise(d * 2.4 + time * .8) * 2.6, vw = force * sin(ang * 13. - time * 19. + bend * 2.) * exp(-ang * 2.1);
-        float t0 = aPid * .7; ap = smoothstep(t0, t0 + .3, build);                                                            // パネルが一枚ずつ球面に組み上がる
-        float fm = mod(hitT * 2.4, 3.6); wp = force * (hitT < 0. ? 0. : exp(-pow((angC - fm) * 2.6, 2.)) * 1.1) + force * exp(-angC * angC * 9.) * .8; // 当たった所から球面に沿って伝わる光の波
+        float Rv = .25 + build * .85; ap = smoothstep(Rv, Rv * .55, angC) * step(.01, build);                                   // 当たった点の周りのパネルだけが現れる（球全体は見えない）
+        float fm = mod(hitT * 1.7, 1.4); wp = force * (hitT < 0. ? 0. : exp(-pow((angC - fm) * 2.6, 2.)) * 1.1) + force * exp(-angC * angC * 9.) * .8; // 当たった所から球面に沿って伝わる光の波
         flow = .5 + .5 * sin(time * 1.7 + aPid * 40. + aCtr.y * 3.);                                                           // ゆっくり脈打つ光の流れ
         vec4 mv = modelViewMatrix * vec4(d * (aR * (1. + vw * .05) + (1. - ap) * .22) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; edge = aEdge; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 n, e; varying float ang, edge, ap, wp, flow; uniform float alpha, shell;
@@ -355,8 +355,8 @@ export function build(ctx) {
     bl.end();
     const keep = io(seg(t, HIT - 80, HIT + 120)) * (1 - io(seg(t, FINAL + 60, FINAL + 380))); // 最後の敵が割れるまでバリアを保つ
     dg.u.time.value = time; dg.u.alpha.value = keep * (.8 + .2 * Math.sin(t / 37));
-    dg.u.shell.value = io(seg(t, 1000, 1800)) * (1 - io(seg(t, FINAL + 60, FINAL + 380))) * (.85 + .15 * Math.sin(t / 53));
-    dg.gu.alpha.value = dg.u.shell.value; dg.u.build.value = io(seg(t, 1000, 2300)); dg.u.hitT.value = t < HIT ? -1 : (t - HIT) / 1000;
+    dg.u.shell.value = .9 + .1 * Math.sin(t / 53);
+    dg.gu.alpha.value = 0; dg.u.build.value = io(seg(t, HIT - 60, HIT + 450)) * (1 - io(seg(t, FINAL + 60, FINAL + 500))); dg.u.hitT.value = t < HIT ? -1 : (t - HIT) / 1000;
     dg.u.force.value = push * 1.2 + clash * (.8 + .2 * Math.sin(t / 43)) + keep * .5 * (.8 + .2 * Math.sin(t / 51));
 
     // 当たった所：赤い火の粉（攻撃のぶつかる所）
