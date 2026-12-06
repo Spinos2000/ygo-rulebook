@@ -491,6 +491,7 @@ export function build(ctx) {
     end: END, breaks: brk.slice().sort((a, b) => a - b), layout, draw, low: [bg.m, drift.mesh, haze.mesh],
     arrive: list.map((c, i) => brk[i] + 1100),
     white: t => io(seg(t, FINAL - 40, FINAL + 110)) * (1 - io(seg(t, FINAL + 280, FINAL + 1500))), // 明転：急に白へ、ピークで一瞬保ち、なめらかに戻る
+    cues: { open: HIT / 1000 - .5, fire: FIRE / 1000, hit: HIT / 1000, clash: [.4, .8, 1.2, 1.6].map(d => HIT / 1000 + d), quit: QUIT / 1000, ret: RET / 1000, comets: [...Array.from({ length: 9 }, (_, i) => HIT / 1000 + .1 + i * .22), ...Array.from({ length: 4 }, (_, i) => RET / 1000 + .1 + i * .28)], breaks: brk.slice().sort((a, b) => a - b).map(v => v / 1000), final: FINAL / 1000, end: END / 1000 }, // 効果音の時刻（秒）
     light: t => 1 - .4 * io(seg(t, 250, 1100)) * (1 - io(seg(t, END - 1000, END - 150))),
     warm: [300, 1700, HIT + 200, RET + 400, FIRST, FINAL + 200],
   };
