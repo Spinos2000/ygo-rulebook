@@ -12,6 +12,7 @@ const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600
 const R = .21; // 攻撃と返す光の太さ（同じ）
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const RAIN = [[1.35, 1.8, 2.5], [.5, 1.8, 1.7], [1.1, .8, 2.2], [2.2, 1.4, .9], [.6, 1.5, 2.3]], RAIN_HAZE = [[.1, .5, .5], [.2, .5, .95], [.45, .3, .8], [.8, .5, .3], [.3, .6, 1]];
+const WHITE = [2.4, 2.1, 1.6];
 const PALE = [1.35, 1.8, 2.5], BLUE = [.35, .95, 2.2], ICE = [.8, 1.55, 2.2], WARM = [2.3, 1, .22], EMBER = [2, .42, .08], GOLD = [2.4, 1.7, .6];
 const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
   float noise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -21,7 +22,7 @@ const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.
 /** メイン背景：虹色の立体的な空間。青緑・水色・紫・淡い橙がゆるく混ざり、球体の周りが明るく、遠くへ深くなる */
 function space(scene) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, center: { value: new THREE.Vector2() } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(22, 26, LIGHT ? 48 : 100, LIGHT ? 62 : 130), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(22, 26, LIGHT ? 36 : 64, LIGHT ? 46 : 84), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     // 色は点で計算して間を埋める（画面いっぱいの1画素ごとの計算をしない＝軽い）
     vertexShader: `varying vec3 c; uniform float time, fill; uniform vec2 center; ${NOISE}
       float cloud(vec2 p){ return noise(vec3(p * .45 + vec2(0., time * .35), time * .12)) * .65 + noise(vec3(p * 1.2 + vec2(0., time * .6), 3.)) * .35; }
@@ -134,7 +135,7 @@ export function build(ctx) {
 
   const back = tex(cardBack()), dot = SEEDS;
   const bg = space(scene);
-  const drift = softMotes(scene, LIGHT ? 420 : 700, { order: -1 });
+  const drift = softMotes(scene, LIGHT ? 320 : 480, { order: -1 });
   const haze = softMotes(scene, 40, { order: -2 });
 
   // 守るモンスター（攻撃対象）。直接攻撃の時は札は無く、自分の側の中央に球体だけを浮かせる
@@ -155,9 +156,10 @@ export function build(ctx) {
   const sparks = softMotes(scene, LIGHT ? 900 : 1300, { order: 3.2 });
   const inner = glow(scene, [.55, 1.05, 1.9], 1.45), halo = glow(scene, [.18, .5, 1.3], 1.3);
 
-  const attack = beam(scene, [1.7, .9, .2], [1.25, .3, .01], [.6, .05, .0]);
+  const attack = beam(scene, [2.3, 2., 1.5], [2., .8, .14], [1., .3, .02]); // 攻撃の色：オレンジ系の暖色と白
   const reply = beam(scene, [1.15, 1.6, 2.1], [.12, .65, 1.7], [.02, .14, .75], 2.3);
-  const N = LIGHT ? 7 : 9, thin = Array.from({ length: N }, () => beam(scene, [.8, 1.2, 1.7], [.1, .5, 1.3], [.01, .12, .55], 2.4, 10));
+  const N = LIGHT ? 7 : 9, thin = []; // 細い光線は、降り注ぐ光の粒（rain）に置き換えた
+  const rain = softMotes(scene, LIGHT ? 360 : 560, { order: 3.3 });
   const flash = glow(scene, [1.7, 1.9, 2.3]), boom = glow(scene, [1.5, 1.8, 2.4]), charge = glow(scene, [2.2, .85, .12], 2.6), seed = glow(scene, [.9, 1.5, 2.4], 2.7);
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card, face }; };
@@ -210,7 +212,7 @@ export function build(ctx) {
     // 背景エフェクト：ゆっくり流れる光の粒ともや（奥から手前へ）
     drift.begin(); haze.begin();
     if (dark > .002) {
-      for (let i = 0, n = LIGHT ? 420 : 700; i < n; i++) {
+      for (let i = 0, n = LIGHT ? 320 : 480; i < n; i++) {
         const f = (H(i) + time * (.03 + H(i + 1) * .05)) % 1, y = board.y + 6.5 - f * 12;
         drift.put(board.x + (H(i + 2) - .5) * 9 + Math.sin(time * .6 + i) * .15, y, .08 + H(i + 3) ** 2 * 2.6, .018 + H(i + 4) ** 3 * .1, RAIN[i % 5], dark * Math.sin(f * Math.PI) * .75);
       }
@@ -293,6 +295,20 @@ export function build(ctx) {
       set(impact, A, .05 * (.8 + H(j + 72) * .5), a, time + j, .16 + H(j + 73) * .22, j * 2.1);
     });
 
+    // 弾かれた攻撃：同じ根元（球体の当たった所）から、無数の光の粒が弧を描いて、相手の攻撃表示モンスターに降り注ぐ
+    {
+      const on = others.length ? io(seg(t, THIN, THIN + 300)) * (1 - io(seg(t, FINAL - 450, FINAL - 100))) : 0, FL = 760;
+      rain.begin();
+      for (let i = 0, M = LIGHT ? 360 : 560; i < M && on > .01; i++) {
+        const u = (H(i + 200) + time * (.9 + H(i + 201) * .5)) % 1, te = t - u * FL;
+        if (te < THIN) continue;
+        aim(i % N, te, B);
+        const e = io(u), arc = Math.sin(u * Math.PI) * (.35 + H(i + 202) * .9), side = (H(i + 203) - .5) * .5 * Math.sin(u * Math.PI);
+        rain.put(lerp(impact.x, B.x, e) + side, lerp(impact.y, B.y, e) + side * .4, lerp(impact.z, B.z + .12, e) + arc, (.04 + H(i + 204) ** 2 * .08) * (1 - u * .35), i % 5 === 0 ? WHITE : i % 3 ? WARM : EMBER, on * (u > .88 ? (1 - u) / .12 : 1) * 1.1);
+      }
+      rain.end();
+    }
+
     // 当たっている所の光の粒（太い光・細い光の先）
     sparks.begin();
     const burn = ret >= 1 ? 1 - off : 0;
@@ -301,7 +317,7 @@ export function build(ctx) {
       const a = io(seg(t, THIN + j * 90 + 200, THIN + j * 90 + 400)) * (1 - io(seg(t, FINAL - 700 + j * 25, FINAL - 350 + j * 25)));
       for (let n = 0; n < 22 && a > 0; n++) { // 先がなぞった跡に、粒が舞い上がって残る
         const old = t - n * 22; aim(j, old, B);
-        sparks.put(B.x + (H(j * 30 + n) - .5) * .16, B.y + (H(j * 30 + n + 1) - .5) * .16, .08 + n * .018 * (1 + H(j + n)), .09 * (1 - n / 24), n % 3 ? BLUE : ICE, a * (1 - n / 22) * .55);
+        sparks.put(B.x + (H(j * 30 + n) - .5) * .16, B.y + (H(j * 30 + n + 1) - .5) * .16, .08 + n * .018 * (1 + H(j + n)), .09 * (1 - n / 24), n % 3 ? WARM : WHITE, a * (1 - n / 22) * .5);
       }
     }
 
