@@ -6,7 +6,7 @@ import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
 
-const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600, THIN = 3000, FIRST = 3400, STEP = 240;
+const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600, THIN = 3000, FIRST = 3300, STEP = 450;
 const R = .21; // 攻撃と返す光の太さ（同じ）
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const RAIN = [[.5, .8, 2.2], [.8, .5, 2.0], [.4, 1.0, 2.4], [1.0, .7, 2.2], [.6, 1.1, 2.0]], RAIN_HAZE = [[.05, .12, .45], [.15, .08, .5], [.08, .2, .6], [.2, .1, .5], [.1, .15, .55]];
@@ -169,7 +169,7 @@ export function build(ctx) {
   const dg = domeGlow(scene, dome, d0);
   const n0 = V(d0.x / dome.a, d0.y / dome.b, d0.z / dome.z).normalize(), inc = impact.clone().sub(muzzle).normalize();
   const refl = inc.clone().addScaledVector(n0, -2 * inc.dot(n0)); if (refl.z < .15) refl.z = .15 + Math.abs(refl.z) * .5; refl.normalize();
-  const NC = LIGHT ? 16 : 26, TL = LIGHT ? 7 : 8, comet = softMotes(scene, NC * (TL + 12), { order: 3.1 });
+  const NC = LIGHT ? 20 : 32, TL = LIGHT ? 6 : 7, comet = softMotes(scene, NC * (TL + 12), { order: 3.1 });
   const shockP = softMotes(scene, LIGHT ? 110 : 170, { order: 3.15 }), bl = softMotes(scene, LIGHT ? 90 : 130, { order: 3.16 });
   const swirl = softMotes(scene, LIGHT ? 180 : 260, { order: 3 });
   const sparks = softMotes(scene, LIGHT ? 320 : 420, { order: 3.2 });
@@ -264,14 +264,14 @@ export function build(ctx) {
     // 弾かれた攻撃＝彗星：明るい頭と長い尾を持つ光の玉が、当たった所から手前・奥・上・横へ放射状に飛び散る。遠いほど小さくなる
     comet.begin();
     const sl = io(seg(t, HIT, HIT + 150)) * (1 - io(seg(t, QUIT, QUIT + 500))), tt = Math.max(0, t - HIT) / 1000;
-    const pos = (D, dist, u, o) => o.set(impact.x + D.x * dist, impact.y + D.y * dist, impact.z + D.z * dist + Math.sin(u * Math.PI) * .45);
+    const yMin = board.y - board.h * .55, pos = (D, dist, u, o) => o.set(impact.x + D.x * dist, Math.max(yMin, impact.y + D.y * dist), Math.min(4.2, impact.z + D.z * dist + Math.sin(u * Math.PI) * .6)); // 手札の手前には出さない
     if (sl > .01) for (let i = 0; i < NC; i++) {
-      const sp = 1.3 + H(i + 301) * 1.1, q = H(i + 302) + tt * sp, cyc = Math.floor(q), u = q - cyc, sd = i * 7 + cyc * 13;
+      const sp = 1.5 + H(i + 301) * 1.2, q = H(i + 302) + tt * sp, cyc = Math.floor(q), u = q - cyc, sd = i * 7 + cyc * 13;
       const az = H(sd) * 6.283, el = .12 + H(sd + 1) * 1.25, ce = Math.cos(el);
       W3.set(ce * Math.cos(az), ce * Math.sin(az), Math.sin(el)).addScaledVector(refl, .8).normalize(); if (W3.z < .08) W3.z = .08;
-      const far = 5 + H(sd + 2) * 7, hs = (.7 + H(sd + 3) * .25) * (1 - u * .7), a = sl * (1 - io(seg(u, .78, 1))) * io(seg(u, 0, .06));
+      const far = 8 + H(sd + 2) * 10, hs = (.9 + H(sd + 3) * .3) * (1 - u * .7), a = sl * (1 - io(seg(u, .78, 1))) * io(seg(u, 0, .06));
       for (let k = 0; k < TL; k++) {
-        const uk = u - k * .045; if (uk < 0) break;
+        const uk = u - k * .06; if (uk < 0) break;
         pos(W3, out(uk) * far, uk, B);
         const f = 1 - k / TL;
         comet.put(B.x, B.y, B.z, hs * (k === 0 ? 1 : (.25 + f * .55)), k === 0 ? RED : k < 6 ? RED : WARM, a * (k === 0 ? 1 : .35 + f * .6));
@@ -282,8 +282,8 @@ export function build(ctx) {
         }
         else if (k % 4 === 0) comet.put(B.x + (H(sd + k) - .5) * .1, B.y + (H(sd + k + 9) - .5) * .1, B.z, hs * .22, GOLD, a * f * .6); // 通り道に残る光の粒
       }
-      if (i % 2 === 0) for (let m = 1; m <= 4; m++) { // 通り道に残る光（しばらく光って消える）
-        const uk = u - TL * .045 - m * .1; if (uk < 0) break;
+      if (i % 3 === 0) for (let m = 1; m <= 4; m++) { // 通り道に残る光（しばらく光って消える）
+        const uk = u - TL * .06 - m * .12; if (uk < 0) break;
         pos(W3, out(uk) * far, uk, B); comet.put(B.x + (H(sd + m * 3) - .5) * .12, B.y + (H(sd + m * 3 + 1) - .5) * .12, B.z, hs * .32, m < 3 ? RED : EMBER, a * (1 - m / 5) * .45);
       }
     }
@@ -407,10 +407,10 @@ export function build(ctx) {
     E.set(attacker.x, attacker.y, .5);
     boom(E, .5 + out(last) * 3.8, last > 0 && last < 1 ? (1 - last) * .55 : 0);
 
-    // 発動した札：伏せ札がめくれた後、立ち上がって見せる → バリアの手前で寝る → 墓地へ
+    // 発動した札：伏せ札がその場で平らにめくれた後、そのまま見せる → バリアの手前で寝る → 墓地へ
     if (cast) {
       const { to, gy } = ctx.cast, k = to.w / CW, up = io(seg(t, 0, 380)) * (1 - io(seg(t, BAR + 500, BAR + 1100))), outK = io(seg(t, END - 650, END - 40)), hop = Math.sin(outK * Math.PI) * 1.4;
-      const big = 1 + up * .45, rx = up * .95;
+      const big = 1 + up * .1, rx = 0; // 起き上がらず、平らなまま
       if (outK > 0) place(cast, lerp(to.x, gy.x, outK), lerp(to.y, gy.y, outK), .09 + hop, hop * .18, 0, 0, lerp(to.w, gy.w, outK) / CW);
       else place(cast, to.x, to.y, .09 + Math.sin(rx) * CH * k * big / 2 + up * .1, rx, 0, 0, k * big);
       cast.card.opacity(t >= 0 && outK < 1 ? 1 : 0);

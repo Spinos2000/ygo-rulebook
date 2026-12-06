@@ -59,7 +59,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206173000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206180000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -186,7 +186,7 @@ async function main() {
 
 
   // 発動モーション：手札から出して置き、札をしっかり見せてから、演出と卓の傾きを始める
-  const { activation, LEAD } = await import('./lab-activate.js?v=20261206033225');
+  const { activation, LEAD } = await import('./lab-activate.js?v=20261206180000');
   let act = null;
   let W, H, camHome;
   const frames = new THREE.Group(); world.add(frames);
@@ -278,7 +278,7 @@ async function main() {
   };
   window.__draw = draw; // 確かめ用（1コマの計算時間を測る）
   const total = LEAD + fx.end + TILT + HOLD;
-  if (slot && myGy) act = activation(world, { from: cast.at.from, to: cast.at.to, face: tex(cast.face), back: tex(momo.cardBack()), set: MIRROR });
+  if (slot && myGy) act = activation(world, { from: cast.at.from, to: cast.at.to, face: tex(cast.face), back: tex(momo.cardBack()), set: MIRROR, flat: MIRROR });
   kPlay = fitK(PLAY);
   const rest = () => { kRest = fitK(base); };
   const { CARD_POOL } = await import('./data/cardpool.js'), { setupHand } = await import('./lab-hand.js?v=20261205133253');

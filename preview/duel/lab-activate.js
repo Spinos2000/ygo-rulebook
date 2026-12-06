@@ -8,7 +8,7 @@ import { softMotes } from './lab-soft.js?v=20261205230933';
 export const LEAD = 1550;
 
 /** from＝手札の場所、to＝置き場（{x,y,w}）、face/back＝テクスチャ、set＝伏せてあった札をめくる。draw(経過ms)／LEAD 以降は消える（同じ場所・同じ向きで演出の札に引き継ぐ） */
-export function activation(scene, { from, to, face, back, set = false }) {
+export function activation(scene, { from, to, face, back, set = false, flat = false }) {
   const group = new THREE.Group(); scene.add(group);
   const card = makeCard(face, back); group.add(card);
   const glow = softMotes(group, 60);
@@ -17,11 +17,11 @@ export function activation(scene, { from, to, face, back, set = false }) {
     group.visible = el >= 0 && el < LEAD;
     if (!group.visible) return;
     const up = out(seg(el, 0, 520)), down = io(seg(el, 560, 850)), a = set ? to : from;
-    const high = 1.35 * (set ? io(seg(el, 0, 420)) : up) * (1 - down);
+    const high = (flat ? .12 : 1.35) * (set ? io(seg(el, 0, 420)) : up) * (1 - down);
     card.position.set(lerp(a.x, to.x, up), lerp(a.y, to.y, up), .09 + high);
-    card.scale.setScalar(lerp(set ? k : from.w / CW, k, up) * (1 + .22 * high / 1.35));
+    card.scale.setScalar(lerp(set ? k : from.w / CW, k, up) * (1 + .22 * high / (flat ? .12 : 1.35)));
     // 一度立って正体を見せ、寝る。伏せ札は浮いて回りながらめくれる
-    card.rotation.set(.62 * (set ? io(seg(el, 60, 460)) : up) * (1 - down), set ? Math.PI * (1 - io(seg(el, 100, 540))) : 0, 0);
+    card.rotation.set(flat ? 0 : .62 * (set ? io(seg(el, 60, 460)) : up) * (1 - down), set ? Math.PI * (1 - io(seg(el, 100, 540))) : 0, 0);
     card.opacity(1);
     glow.begin();
     const l = seg(el, 830, 1300);
