@@ -19,10 +19,10 @@ const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.
 
 /** メイン背景：虹色の立体的な空間。青緑・水色・紫・淡い橙がゆるく混ざり、球体の周りが明るく、遠くへ深くなる */
 function space(scene) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, center: { value: new THREE.Vector2() }, hitP: { value: new THREE.Vector2() }, retP: { value: new THREE.Vector2() }, hitK: { value: 0 }, retK: { value: 0 } };
+  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, center: { value: new THREE.Vector2() }, hitP: { value: new THREE.Vector2() }, retP: { value: new THREE.Vector2() }, hitK: { value: 0 }, retK: { value: 0 }, red: { value: 0 }, blue: { value: 0 }, shock: { value: -1 }, shk: { value: 0 }, shockP: { value: new THREE.Vector2() } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(22, 26, LIGHT ? 36 : 64, LIGHT ? 46 : 84), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     // 色は点で計算して間を埋める（画面いっぱいの1画素ごとの計算をしない＝軽い）
-    vertexShader: `varying vec3 c; uniform float time, fill, hitK, retK; uniform vec2 center, hitP, retP; ${NOISE}
+    vertexShader: `varying vec3 c; uniform float time, fill, hitK, retK, red, blue, shock, shk; uniform vec2 center, hitP, retP, shockP; ${NOISE}
       float cloud(vec2 p){ return noise(vec3(p * .45 + vec2(0., time * .35), time * .12)) * .65 + noise(vec3(p * 1.2 + vec2(0., time * .6), 3.)) * .35; }
       void main(){ vec2 q = position.xy; float n = cloud(q), lit = clamp(1. + (n - cloud(q + vec2(0., .5))) * 2.4, .45, 1.7);
         float far = smoothstep(-5.5, 6.5, q.y + (n - .5) * 3.);
@@ -32,10 +32,13 @@ function space(scene) {
         float hz = hitK * exp(-dot(d1, d1) / (2.4 + hitK * 3.)), rz = retK * (exp(-dot(d2, d2) / (2.6 + retK * 3.)) + .55 * exp(-dl * dl / 1.3));
         float hue = clamp(.5 + .5 * sin(q.x * .25 + q.y * .2 + n * 3. + time * .1), 0., 1.);
         float depth = .35 + .65 * smoothstep(-6., 6., q.y + (n - .5) * 3.);
-        c = mix(vec3(.01, .05, .32), vec3(.06, .05, .4), hue) * depth * (.55 + wisp * .6) * fill;
-        c += (vec3(1.2, .55, .2) * hz + vec3(.3, .7, 1.9) * rz) * (.55 + wisp * .5) * fill;
-        c *= lit;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.8 - .25 + (hz + rz) * sin(q.x * 3. + q.y * 2. - time * 9.) * .12, 1.); }`,
+        c = mix(vec3(.008, .035, .2), vec3(.02, .07, .32), n) * depth * (.75 + wisp * .2) * fill; // 星も星雲もない、深い青の空気
+        c += (vec3(1.3, .1, .05) * hz + vec3(.3, .7, 1.9) * rz) * (.55 + wisp * .5) * fill;
+        vec2 ds = q - shockP, dc = q - center; float r1 = length(ds) + (noise(vec3(q * .6, time * 1.3)) - .5) * 1.3;
+        float wv = shock < 0. ? 0. : sin(r1 * 2.3 - shock * 15.) * exp(-r1 * .26) * exp(-shock * 1.5);
+        c += (vec3(1.1, .05, .03) * red * .7 * exp(-dot(d2, d2) / 14.) + vec3(.03, .22, 1.3) * blue * exp(-dot(dc, dc) / 24.)) * (.6 + wisp * .5) * fill;
+        c *= lit * (1. + wv * shk * 1.1);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.8 - .25 + (hz + rz) * sin(q.x * 3. + q.y * 2. - time * 9.) * .12 + wv * shk * .45, 1.); }`,
     fragmentShader: `varying vec3 c; uniform float alpha; void main(){ gl_FragColor = vec4(c, alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
@@ -151,7 +154,7 @@ export function build(ctx) {
 
   const back = tex(cardBack()), dot = SEEDS;
   const bg = space(scene);
-  const drift = softMotes(scene, LIGHT ? 110 : 130, { order: -1 });
+  const drift = softMotes(scene, LIGHT ? 40 : 55, { order: -1 });
   const haze = softMotes(scene, 30, { order: -2 });
 
   // 守る範囲は、自分の側ぜんぶを覆う見えないドーム（半楕円体）。見えるのは、赤い攻撃がドームの上を滑って四方八方へ飛び散る様子だけ（直接攻撃でも、モンスターへの攻撃でも同じ）
@@ -166,14 +169,15 @@ export function build(ctx) {
   const dg = domeGlow(scene, dome, d0);
   const n0 = V(d0.x / dome.a, d0.y / dome.b, d0.z / dome.z).normalize(), inc = impact.clone().sub(muzzle).normalize();
   const refl = inc.clone().addScaledVector(n0, -2 * inc.dot(n0)); if (refl.z < .15) refl.z = .15 + Math.abs(refl.z) * .5; refl.normalize();
-  const NC = LIGHT ? 20 : 32, TL = LIGHT ? 8 : 10, comet = softMotes(scene, NC * (TL + 3), { order: 3.1 });
+  const NC = LIGHT ? 16 : 26, TL = LIGHT ? 7 : 8, comet = softMotes(scene, NC * (TL + 12), { order: 3.1 });
+  const shockP = softMotes(scene, LIGHT ? 110 : 170, { order: 3.15 }), bl = softMotes(scene, LIGHT ? 90 : 130, { order: 3.16 });
   const swirl = softMotes(scene, LIGHT ? 180 : 260, { order: 3 });
-  const sparks = softMotes(scene, LIGHT ? 450 : 560, { order: 3.2 });
+  const sparks = softMotes(scene, LIGHT ? 320 : 420, { order: 3.2 });
 
   const attack = beam(scene, [2.4, 1.7, 1.5], [2.3, .22, .1], [1.1, .04, .02]); // 攻撃の色：赤が主役、白を添える
   const reply = beam(scene, [1.15, 1.6, 2.1], [.12, .65, 1.7], [.02, .14, .75], 2.3);
   const N = LIGHT ? 7 : 9, thin = []; // 細い光線は、降り注ぐ光の粒（rain）に置き換えた
-  const rain = softMotes(scene, LIGHT ? 160 : 220, { order: 3.3 });
+  const rain = softMotes(scene, LIGHT ? 120 : 170, { order: 3.3 });
   const flash = glow(scene, [1.7, 1.9, 2.3]), boom = glow(scene, [1.5, 1.8, 2.4]), charge = glow(scene, [2.2, .85, .12], 2.6), seed = glow(scene, [2., .5, .3], 2.7);
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card, face }; };
@@ -229,10 +233,10 @@ export function build(ctx) {
       // 風：弾く衝撃で吹き荒れる。3つの渦が高さ（奥行き）を持って巻き上がり、粒と空気の流れを巻き込む。威力が高いほど速く強く巻く
       const energy = Math.max(io(seg(t, HIT, HIT + 120)) * (1 - io(seg(t, QUIT, QUIT + 300))), io(seg(t, RET - 50, RET + 250)) * (1 - io(seg(t, FINAL + 200, FINAL + 800))), .15);
       const VX = [-2.3, 2.5, .2], VY = [board.y + 1.6, board.y + .1, board.y + 3.6];
-      for (let i = 0, n = LIGHT ? 110 : 130; i < n; i++) { // 風に巻かれる粒
+      for (let i = 0, n = LIGHT ? 40 : 55; i < n; i++) { // 風に巻かれる粒
         const v = i % 3, dir = v === 1 ? -1 : 1, h = (H(i + 1) * 5 + time * (.5 + energy * 1.8)) % 5, r = (.5 + H(i + 2) * 2.4) * (1 + h * .08);
         const ang = H(i + 3) * 6.283 + dir * time * (.6 + H(i + 4) * .8) * (1 + energy * 3.5) + h * .6;
-        drift.put(board.x + VX[v] + Math.cos(ang) * r * 1.2 + h * .25 * dir, VY[v] + Math.sin(ang) * r * .55 + h * .12, .1 + h * .72, .02 + H(i + 5) ** 3 * .09, i % 4 ? RAIN[i % 5] : WHITE, dark * Math.sin(h / 5 * Math.PI) * (.3 + energy * .55));
+        drift.put(board.x + VX[v] + Math.cos(ang) * r * 1.2 + h * .25 * dir, VY[v] + Math.sin(ang) * r * .55 + h * .12, .1 + h * .72, .05 + H(i + 5) ** 3 * .1, RAIN[i % 5], dark * Math.sin(h / 5 * Math.PI) * (.12 + energy * .3));
       }
       for (let i = 0; i < 30; i++) { // 渦を巻く空気の流れ（大きくやわらかい粒。奥ほど大きく、手前は小さく見える）
         const v = i % 3, dir = v === 1 ? -1 : 1, h = (H(i + 810) * 5 + time * (.35 + energy * 1.2)) % 5, r = .8 + H(i + 811) * 2.2;
@@ -271,18 +275,46 @@ export function build(ctx) {
         pos(W3, out(uk) * far, uk, B);
         const f = 1 - k / TL;
         comet.put(B.x, B.y, B.z, hs * (k === 0 ? 1 : (.25 + f * .55)), k === 0 ? RED : k < 6 ? RED : WARM, a * (k === 0 ? 1 : .35 + f * .6));
-        if (k === 0) comet.put(B.x, B.y, B.z + .01, hs * .42, WHITE, a);
+        if (k === 0) {
+          comet.put(B.x, B.y, B.z + .01, hs * .42, WHITE, a);
+          const fl = Math.floor(t / 70); // 頭から赤と白の粒を散らす
+          for (let m = 0; m < 2; m++) comet.put(B.x + (H(sd + m * 5 + fl) - .5) * hs * 2.2, B.y + (H(sd + m * 5 + fl + 1) - .5) * hs * 2.2, B.z + (H(sd + m * 5 + fl + 2) - .5) * hs * 1.5, hs * .16 * (1 + H(sd + m)), m ? WHITE : RED, a * .9);
+        }
         else if (k % 4 === 0) comet.put(B.x + (H(sd + k) - .5) * .1, B.y + (H(sd + k + 9) - .5) * .1, B.z, hs * .22, GOLD, a * f * .6); // 通り道に残る光の粒
+      }
+      if (i % 2 === 0) for (let m = 1; m <= 4; m++) { // 通り道に残る光（しばらく光って消える）
+        const uk = u - TL * .045 - m * .1; if (uk < 0) break;
+        pos(W3, out(uk) * far, uk, B); comet.put(B.x + (H(sd + m * 3) - .5) * .12, B.y + (H(sd + m * 3 + 1) - .5) * .12, B.z, hs * .32, m < 3 ? RED : EMBER, a * (1 - m / 5) * .45);
       }
     }
     comet.end();
+    // 衝撃波の粒：弾く瞬間と跳ね返す瞬間に、空間を渡って地面の粒と破片を吹き飛ばす
+    shockP.begin();
+    for (const [T0, O, big] of [[HIT, impact, 1], [RET, attacker, .7]]) {
+      const su = (t - T0) / 1100; if (su < 0 || su > 1) continue;
+      for (let i = 0, n = LIGHT ? 40 : 60; i < n; i++) {
+        const g = H(i + 700 + T0) * 6.283, r = out(su) * (1.2 + H(i + 701) * 5.8) * big;
+        shockP.put(O.x + Math.cos(g) * r, O.y + Math.sin(g) * r * .85, .06 + Math.sin(su * Math.PI) * (.2 + H(i + 702) * 1.1), (.07 + H(i + 703) * .08) * (1 - su) + .015, i % 3 ? ICE : i % 3 === 0 && big === 1 ? RED : WHITE, (1 - su) * .8);
+      }
+    }
+    shockP.end();
+    // 青いドーム表面を走る青い粒
+    bl.begin();
+    const bk = io(seg(t, HIT, HIT + 200)) * (1 - io(seg(t, QUIT, QUIT + 600)));
+    if (bk > .01) for (let i = 0, K = LIGHT ? 50 : 80; i < K; i++) {
+      const psi = H(i + 800) * 6.283, u = (H(i + 801) + tt * (.6 + H(i + 802) * .9)) % 1, s_ = out(u) * 1.6, c_ = Math.cos(s_), sn = Math.sin(s_);
+      W3.set(d0.x * c_ + (t1.x * Math.cos(psi) + t2.x * Math.sin(psi)) * sn, d0.y * c_ + (t1.y * Math.cos(psi) + t2.y * Math.sin(psi)) * sn, d0.z * c_ + (t1.z * Math.cos(psi) + t2.z * Math.sin(psi)) * sn);
+      if (W3.z < -.04) continue;
+      onDome(W3, B); bl.put(B.x, B.y, B.z, .06 * (1 - u * .6) + .02, i % 3 ? ICE : BLUE, bk * (1 - u) * .9);
+    }
+    bl.end();
     dg.u.time.value = time; dg.u.alpha.value = io(seg(t, HIT - 80, HIT + 120)) * (1 - io(seg(t, QUIT + 100, QUIT + 700))) * (.8 + .2 * Math.sin(t / 37));
     dg.u.force.value = push * 1.2 + clash * (.8 + .2 * Math.sin(t / 43));
 
     // 当たった所：赤い火の粉（攻撃のぶつかる所）
     swirl.begin();
     if (taking > 0) {
-      for (let i = 0, n = LIGHT ? 300 : 460; i < n; i++) {
+      for (let i = 0, n = LIGHT ? 200 : 320; i < n; i++) {
         const u = (H(i + 10) + time * (.7 + H(i + 11) * .8)) % 1, q = 1 - u, r = .08 + q ** 1.3 * (.5 + H(i + 12) * .9), g = (i % 4) / 4 * 6.283 + q * 5.2 + time * 5 + (H(i + 13) - .5) * .8;
         swirl.put(impact.x + Math.cos(g) * r, impact.y + .08 + q * .4 + (H(i + 14) - .5) * .2, impact.z + Math.sin(g) * r * .85, .014 + H(i + 15) ** 2 * .045 * (.4 + u), u > .93 ? GOLD : i % 3 ? WARM : EMBER, taking * Math.sin(Math.min(1, u * 1.05) * Math.PI) * .42);
       }
@@ -314,7 +346,7 @@ export function build(ctx) {
     {
       const on = others.length ? io(seg(t, THIN, THIN + 300)) * (1 - io(seg(t, LASTB + 150, LASTB + 450))) : 0, FL = 620;
       rain.begin();
-      for (let i = 0, M = LIGHT ? 160 : 220; i < M && on > .01; i++) {
+      for (let i = 0, M = LIGHT ? 120 : 170; i < M && on > .01; i++) {
         const u = (H(i + 200) + time * (.9 + H(i + 201) * .5)) % 1, te = t - u * FL;
         if (te < THIN) continue;
         aim(i % N, te, B);
@@ -389,6 +421,8 @@ export function build(ctx) {
     // 背景へ：攻撃が当たる所（暖色）と跳ね返る所（青白）だけ明るくする
     bg.u.hitP.value.set(impact.x - board.x, impact.y - board.y); bg.u.retP.value.set(attacker.x - board.x, attacker.y - board.y);
     bg.u.hitK.value = Math.max(taking * (.7 + .3 * clash), push) * (1 - io(seg(t, RET - 300, RET + 100)));
+    { const w = io(seg(t, HIT, HIT + 400)) * (1 - io(seg(t, FINAL, FINAL + 700))) * (.85 + .15 * Math.sin(t / 61)); bg.u.red.value = w * .9; bg.u.blue.value = w * .85;
+      const ph = t >= RET; bg.u.shock.value = t < HIT ? -1 : (t - (ph ? RET : HIT)) / 1000; bg.u.shockP.value.set((ph ? attacker.x : impact.x) - board.x, (ph ? attacker.y : impact.y) - board.y); bg.u.shk.value = t < HIT || t > RET + 1400 ? 0 : 1; }
     bg.u.retK.value = io(seg(t, RET - 50, RET + 250)) * (1 - io(seg(t, FINAL + 200, FINAL + 800))) * (.8 + .2 * Math.sin(t / 45));
     st.render(Math.max(shake, hitShake, beamShake, .2 * Math.max(0, 1 - Math.max(0, t - RET) / 420) * (t > RET ? 1 : 0)));
   };
