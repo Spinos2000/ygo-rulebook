@@ -140,16 +140,16 @@ function domeGlow(scene, dome, hitD) {
       void main(){ vec3 d = normalize(position); ang = acos(clamp(dot(d, hitD), -1., 1.)); float angC = acos(clamp(dot(aCtr, hitD), -1., 1.));
         float bend = noise(d * 2.4 + time * .8) * 2.6, vw = force * sin(ang * 13. - time * 19. + bend * 2.) * exp(-ang * 2.1);
         float Rv = .25 + build * .85; ap = smoothstep(Rv, Rv * .55, angC) * step(.01, build);                                   // 当たった点の周りのパネルだけが現れる（球全体は見えない）
-        float fm = mod(hitT * 1.7, 1.4); wp = force * (hitT < 0. ? 0. : exp(-pow((angC - fm) * 2.6, 2.)) * 1.1) + force * exp(-angC * angC * 9.) * .8; // 当たった所から球面に沿って伝わる光の波
+        float fm = mod(hitT * 1.7, 1.4); wp = force * (hitT < 0. ? 0. : exp(-pow((angC - fm) * 4., 2.)) * 1.1) + force * exp(-angC * angC * 28.) * .8; // 当たった所から球面に沿って伝わる光の波
         flow = .5 + .5 * sin(time * 1.7 + aPid * 40. + aCtr.y * 3.);                                                           // ゆっくり脈打つ光の流れ
         vec4 mv = modelViewMatrix * vec4(d * (aR * (1. + vw * .05) + (1. - ap) * .22) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; edge = aEdge; gl_Position = ap < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix * mv; } // 見えないパネルは描かない`,
     fragmentShader: `varying vec3 n, e; varying float ang, edge, ap, wp, flow; uniform float alpha, shell;
       void main(){ bool fr = gl_FrontFacing; vec3 nn = normalize(n), v = normalize(e); if (!fr) nn = -nn;
-        float ndv = abs(dot(nn, v)), rim = pow(1. - ndv, 1.6), core = exp(-ang * ang * 9.);
+        float ndv = abs(dot(nn, v)), rim = pow(1. - ndv, 1.6), core = exp(-ang * ang * 28.);
         vec3 L = normalize(vec3(-.35, .6, .72)), hv = normalize(L + v); float dif = max(dot(nn, L), 0.);
         float sp1 = pow(max(dot(nn, hv), 0.), 12.) * .35, sp2 = pow(max(dot(nn, hv), 0.), 100.) * .7;
         float ed = pow(edge, 3.);                                                                                              // パネルの縁は明るい青白い光
-        float face = (fr ? .06 + dif * .12 : .04 + (1. - dif) * .04) + flow * .03;   // 面はよく透ける
+        float face = (fr ? .025 + dif * .05 : .018 + (1. - dif) * .018) + flow * .012;   // 面はよく透ける
         float sh = (face * (1. - ed * .4) + ed * (fr ? 1.5 : .8) + rim * .25 + (fr ? sp1 + sp2 : 0.) + wp * .35 * (.5 + ed) + alpha * core * .5 * (.5 + ed)) * shell * ap * .28;
         vec3 col = fr ? mix(vec3(.05, .3, 1.9), vec3(.35, .9, 2.4), dif) : vec3(.03, .14, 1.1);
         col = mix(col, vec3(.8, 1.5, 2.5), clamp(ed * .5 + sp1 + sp2 + wp * .5, 0., 1.));
@@ -373,7 +373,7 @@ export function build(ctx) {
     }
     swirl.end();
     // 吸い込んだ光が、バリアの中でたまってから撃ち返される
-    seed(impact, .22 + .26 * store + .04 * Math.sin(t / 60), store * .35);
+    seed(impact, .15 + .16 * store + .04 * Math.sin(t / 60), store * .35);
 
     // 返す光：当たった攻撃と同じ太さで、攻撃してきた札を撃ち続ける。最後にひときわ太くなる
     const ret = out(seg(t, RET, RET + 300)), surge = io(seg(t, FINAL - 450, FINAL)), off = io(seg(t, FINAL + 120, FINAL + 520));
