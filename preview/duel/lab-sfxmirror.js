@@ -86,9 +86,10 @@ async function mix(cues, lead) {
     cue('wind', at + .05, { from: 30, to: 33, speed: .8, lp: 1400, hp: 70, env: [[.2, .3], [1.2, .22], [2.8, 0]], pan: [[0, -.4], [1.4, .4], [2.8, 0]] }); }
   const out = await ctx.startRendering(), ch = [out.getChannelData(0), out.getChannelData(1)];
   // 大きさをそろえて、山はやわらかく抑える（バリーンは後から足して、どのカードでも同じ大きさにする）
-  const k = .55; for (const d of ch) for (let i = 0; i < d.length; i++) { const u = d[i] * k, a = Math.abs(u); d[i] = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); }
+  const fz = E(cues.final) * RATE | 0; for (const d of ch) for (let i = 0; i < d.length; i++) { const k = .5 + .55 * Math.min(1, Math.max(0, (i - fz + 1500) / 3000)), u = d[i] * k, a = Math.abs(u); d[i] = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); }
   // ③敵が壊れるたび、統一の「バリーン」を1体ずつ順番に（0.45秒間隔に合わせる）
   (await breakSound(RATE)).addTo(ch, RATE, cues.breaks.map(E));
+  for (const d of ch) for (let i = 0; i < d.length; i++) d[i] *= .78 + .22 * Math.min(1, Math.max(0, (i - fz + 1500) / 3000)); // バリーンなど爆発前の音は少し抑え、最後の爆発を一番大きく
   let peak = 0; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
   if (peak > .94) { const g = .94 / peak; for (const d of ch) for (let i = 0; i < d.length; i++) d[i] *= g; peak = .94; } // 音割れを避ける
   const level = Array.from({ length: Math.ceil(SEC * 2) }, (_, n) => ch.map(d => { let s = 0, c = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; c++; } return Math.round(Math.sqrt(s / Math.max(1, c)) * 100); }));
