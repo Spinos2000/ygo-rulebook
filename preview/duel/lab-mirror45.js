@@ -139,7 +139,7 @@ export function build(ctx) {
   const guard = ctx.guard || { at: { x: board.x, y: board.y - 1.3, w: .8, h: 1.1 } };
   const attacker = list[main] ? list[main].at : { x: 0, y: board.y + 1.6, w: .8, h: 1.1 };
   const muzzle = V(attacker.x, attacker.y, .75);
-  const dome = { c: V(board.x, guard.at.y - .35, 0), a: Math.min(board.w * .5, 3.1), b: 2.3, z: 1.7 };
+  const dome = { c: V(board.x, guard.at.y - .35, 0), a: Math.min(board.w * .5, 3.1), b: 2.3, z: 2.5 };
   const onDome = (v, o) => o.set(dome.c.x + v.x * dome.a, dome.c.y + v.y * dome.b, Math.max(0, v.z) * dome.z + .03);
   const d0 = V((muzzle.x - dome.c.x) / dome.a, (muzzle.y - dome.c.y) / dome.b, .55).normalize();
   const t1 = V(0, 0, 1).cross(d0).normalize(), t2 = d0.clone().cross(t1);
@@ -204,15 +204,18 @@ export function build(ctx) {
     // 背景エフェクト：ゆっくり流れる光の粒ともや（奥から手前へ）
     drift.begin(); haze.begin();
     if (dark > .002) {
-      for (let i = 0, n = LIGHT ? 220 : 300; i < n; i++) {
-        const f = (H(i) + time * (.03 + H(i + 1) * .05)) % 1, y = board.y + 6.5 - f * 12;
-        drift.put(board.x + (H(i + 2) - .5) * 9 + Math.sin(time * .6 + i) * .15, y, .08 + H(i + 3) ** 2 * 2.6, .018 + H(i + 4) ** 3 * .1, RAIN[i % 5], dark * Math.sin(f * Math.PI) * .75);
-      }
-      // 白い煙：攻撃の威力で勢いよく巻き上がる（粒の立体。威力が高いほど速く渦を巻く）
+      // 風：弾く衝撃で吹き荒れる。3つの渦が高さ（奥行き）を持って巻き上がり、粒と空気の流れを巻き込む。威力が高いほど速く強く巻く
       const energy = Math.max(io(seg(t, HIT, HIT + 120)) * (1 - io(seg(t, QUIT, QUIT + 300))), io(seg(t, RET - 50, RET + 250)) * (1 - io(seg(t, FINAL + 200, FINAL + 800))), .15);
-      for (let i = 0; i < 56; i++) {
-        const ang = H(i + 800) * 6.283 + time * (.2 + H(i + 801) * .3) * (1 + energy * 3), rad = 1.2 + H(i + 802) * 3.4, yy = (H(i + 803) * 10 + time * (.4 + energy * 2.4)) % 10;
-        haze.put(board.x + Math.cos(ang) * rad * 1.15, board.y + (yy - 5) * .9 + Math.sin(ang) * rad * .7, .3 + H(i + 804) * 2.2 + Math.sin(time + i) * .3, 1.5 + H(i + 805) * 1.8 + energy * .5, [.92, .94, 1.06], dark * Math.sin(yy / 10 * Math.PI) * (.07 + energy * .1));
+      const VX = [-2.3, 2.5, .2], VY = [board.y + 1.6, board.y + .1, board.y + 3.6];
+      for (let i = 0, n = LIGHT ? 220 : 300; i < n; i++) { // 風に巻かれる粒
+        const v = i % 3, dir = v === 1 ? -1 : 1, h = (H(i + 1) * 5 + time * (.5 + energy * 1.8)) % 5, r = (.5 + H(i + 2) * 2.4) * (1 + h * .08);
+        const ang = H(i + 3) * 6.283 + dir * time * (.6 + H(i + 4) * .8) * (1 + energy * 3.5) + h * .6;
+        drift.put(board.x + VX[v] + Math.cos(ang) * r * 1.2 + h * .25 * dir, VY[v] + Math.sin(ang) * r * .55 + h * .12, .1 + h * .72, .02 + H(i + 5) ** 3 * .09, i % 4 ? RAIN[i % 5] : WHITE, dark * Math.sin(h / 5 * Math.PI) * (.3 + energy * .55));
+      }
+      for (let i = 0; i < 56; i++) { // 渦を巻く空気の流れ（大きくやわらかい粒。奥ほど大きく、手前は小さく見える）
+        const v = i % 3, dir = v === 1 ? -1 : 1, h = (H(i + 810) * 5 + time * (.35 + energy * 1.2)) % 5, r = .8 + H(i + 811) * 2.2;
+        const ang = H(i + 812) * 6.283 + dir * time * (.4 + H(i + 813) * .5) * (1 + energy * 3) + h * .5;
+        haze.put(board.x + VX[v] + Math.cos(ang) * r * 1.3, VY[v] + Math.sin(ang) * r * .6, .2 + h * .8, 1.1 + H(i + 814) * 1.6, RAIN_HAZE[i % 5], dark * Math.sin(h / 5 * Math.PI) * (.05 + energy * .08));
       }
     }
     drift.end(); haze.end();
@@ -243,6 +246,8 @@ export function build(ctx) {
         W3.set(d0.x * c + (t1.x * Math.cos(psi) + t2.x * Math.sin(psi)) * sn, d0.y * c + (t1.y * Math.cos(psi) + t2.y * Math.sin(psi)) * sn, d0.z * c + (t1.z * Math.cos(psi) + t2.z * Math.sin(psi)) * sn);
         if (W3.z < -.04) continue; // 盤より下へは回りこまない
         onDome(W3, B);
+        const fly = Math.max(0, u - .35) * (.6 + H(i + 303) * 1.4); // 球面に沿って盛り上がり、手前・奥・上へ浮いて飛び散る
+        B.x += W3.x * fly * .9 + Math.sin(i * 7. + k) * .03; B.y += W3.y * fly * .9; B.z += Math.max(0, W3.z) * fly * 1.1 + fly * .35;
         slide.put(B.x, B.y, B.z, (.085 * (1 - k / 11) + .02) * (1 - u * .3), k === 0 && i % 3 === 0 ? WHITE : i % 5 ? RED : WARM, sl * (1 - u * .7) * (1 - k / 11) * 1.3);
       }
     }
@@ -353,8 +358,8 @@ export function build(ctx) {
       cast.card.opacity(t >= 0 && outK < 1 ? 1 : 0);
     }
 
-    const hitShake = .15 * Math.max(0, 1 - Math.max(0, t - HIT) / 450) * (t > HIT ? 1 : 0);
-    const beamShake = .022 * taking + .028 * burn;
+    const hitShake = .24 * Math.max(0, 1 - Math.max(0, t - HIT) / 450) * (t > HIT ? 1 : 0);
+    const beamShake = .022 * taking + .028 * burn + .07 * io(seg(t, HIT, HIT + 250)) * (1 - io(seg(t, RET + 200, RET + 1000))) * (.75 + .25 * Math.sin(t / 29)); // 弾いている間は揺れつづけ、跳ね返しの後に収まる
     // 背景へ：攻撃が当たる所（暖色）と跳ね返る所（青白）だけ明るくする
     bg.u.hitP.value.set(impact.x - board.x, impact.y - board.y); bg.u.retP.value.set(attacker.x - board.x, attacker.y - board.y);
     bg.u.hitK.value = Math.max(taking * (.7 + .3 * clash), push) * (1 - io(seg(t, RET - 300, RET + 100)));
