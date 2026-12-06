@@ -11,7 +11,7 @@ import { softMotes } from './lab-soft.js?v=20261205230933';
 const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600, THIN = 5200, FIRST = 6100, STEP = 650;
 const R = .21; // 攻撃と返す光の太さ（同じ）
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
-const RAIN = [[1.35, 1.8, 2.5], [.5, 1.8, 1.7], [1.1, .8, 2.2], [2.2, 1.4, .9], [.6, 1.5, 2.3]], RAIN_HAZE = [[.1, .5, .5], [.2, .5, .95], [.45, .3, .8], [.8, .5, .3], [.3, .6, 1]];
+const RAIN = [[.5, .8, 2.2], [.8, .5, 2.0], [.4, 1.0, 2.4], [1.0, .7, 2.2], [.6, 1.1, 2.0]], RAIN_HAZE = [[.05, .12, .45], [.15, .08, .5], [.08, .2, .6], [.2, .1, .5], [.1, .15, .55]];
 const WHITE = [2.4, 2.1, 1.6];
 const PALE = [1.35, 1.8, 2.5], BLUE = [.35, .95, 2.2], ICE = [.8, 1.55, 2.2], WARM = [2.3, 1, .22], EMBER = [2, .42, .08], GOLD = [2.4, 1.7, .6];
 const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -21,24 +21,23 @@ const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.
 
 /** メイン背景：虹色の立体的な空間。青緑・水色・紫・淡い橙がゆるく混ざり、球体の周りが明るく、遠くへ深くなる */
 function space(scene) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, center: { value: new THREE.Vector2() } };
+  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, center: { value: new THREE.Vector2() }, hitP: { value: new THREE.Vector2() }, retP: { value: new THREE.Vector2() }, hitK: { value: 0 }, retK: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(22, 26, LIGHT ? 36 : 64, LIGHT ? 46 : 84), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     // 色は点で計算して間を埋める（画面いっぱいの1画素ごとの計算をしない＝軽い）
-    vertexShader: `varying vec3 c; uniform float time, fill; uniform vec2 center; ${NOISE}
+    vertexShader: `varying vec3 c; uniform float time, fill, hitK, retK; uniform vec2 center, hitP, retP; ${NOISE}
       float cloud(vec2 p){ return noise(vec3(p * .45 + vec2(0., time * .35), time * .12)) * .65 + noise(vec3(p * 1.2 + vec2(0., time * .6), 3.)) * .35; }
       void main(){ vec2 q = position.xy; float n = cloud(q), lit = clamp(1. + (n - cloud(q + vec2(0., .5))) * 2.4, .45, 1.7);
         float far = smoothstep(-5.5, 6.5, q.y + (n - .5) * 3.);
         float wisp = smoothstep(.45, .8, noise(vec3(q.x * 1.6, q.y * .55 + time * .8, time * .2)) * .6 + n * .4);
-        vec2 dq = (q - center) * vec2(.8, .6); float near = exp(-dot(dq, dq) / 5.);
-        float hue = clamp(.5 + .5 * sin(q.x * .3 + q.y * .22 + n * 3.4 + time * .12), 0., 1.);     // 青緑→水色→紫→橙が、ゆるく混ざる
-        vec3 teal = vec3(.05, .62, .62), sky = vec3(.3, .72, 1.), violet = vec3(.56, .42, .95), peach = vec3(1., .6, .36);
-        vec3 band = mix(mix(teal, sky, smoothstep(0., .4, hue)), mix(violet, peach, smoothstep(.55, 1., hue)), smoothstep(.35, .7, hue));
-        float depth = .38 + .62 * smoothstep(-6., 6., q.y + (n - .5) * 3.);                          // 遠くほど明るい空、手前の下は深い色
-        c = band * depth * (.5 + wisp * .3) * fill;
-        c += vec3(.55, .85, 1.1) * near * (.5 + wisp * .3) * fill;                                    // 球体の周りを明るく
-        c *= .5 + .5 * exp(-dot(q - center, q - center) / 70.);
+        // 暗く深い青〜紫の空間。攻撃が当たる所と跳ね返る所だけが明るく浮かび、熱で空気が揺らぐ
+        vec2 d1 = q - hitP, d2 = q - retP, ab = retP - hitP; float sl = clamp(dot(q - hitP, ab) / max(.01, dot(ab, ab)), 0., 1.), dl = length(q - hitP - ab * sl);
+        float hz = hitK * exp(-dot(d1, d1) / (2.4 + hitK * 3.)), rz = retK * (exp(-dot(d2, d2) / (2.6 + retK * 3.)) + .55 * exp(-dl * dl / 1.3));
+        float hue = clamp(.5 + .5 * sin(q.x * .25 + q.y * .2 + n * 3. + time * .1), 0., 1.);
+        float depth = .35 + .65 * smoothstep(-6., 6., q.y + (n - .5) * 3.);
+        c = mix(vec3(.012, .03, .15), vec3(.075, .03, .22), hue) * depth * (.55 + wisp * .6) * fill;
+        c += (vec3(1.2, .55, .2) * hz + vec3(.45, .7, 1.4) * rz) * (.55 + wisp * .5) * fill;
         c *= lit;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.8 - .25, 1.); }`,
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.8 - .25 + (hz + rz) * sin(q.x * 3. + q.y * 2. - time * 9.) * .12, 1.); }`,
     fragmentShader: `varying vec3 c; uniform float alpha; void main(){ gl_FragColor = vec4(c, alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
@@ -70,8 +69,8 @@ function barrier(scene) {
           float vein = smoothstep(.62, .85, vflow) * .5;
           float near = force * pow(max(0., dot(o, hit)), 5.);
           float crest = smoothstep(.1, .8, vwave), trough = smoothstep(.1, .8, -vwave);
-          vec3 c = mix(vec3(.18, .5, .95), vec3(.55, .92, 1.2), f * .5 + core * .3);
-          c += vec3(.75, 1.05, 1.35) * rim + vec3(1.5, 1.7, 1.9) * (s1 + s2 * .8) + vec3(.35, .65, .9) * vein + vec3(1.25, 1.1, .85) * (near * .55 + crest * .6);
+          vec3 c = mix(vec3(.03, .28, 1.), vec3(.2, .62, 1.3), f * .5 + core * .3);
+          c += vec3(.2, .55, 1.3) * rim + vec3(.75, 1.05, 1.6) * (s1 + s2 * .8) + vec3(.1, .4, .95) * vein + vec3(1.25, 1.1, .85) * (near * .55 + crest * .6);
           c *= 1. - trough * .62;
           float a = .06 + rim * .7 + vein * .14 + s1 * .55 + s2 * .45 + near * .22 + crest * .4 + trough * .38;
           gl_FragColor = vec4(c, clamp(a * power, 0., .85) * alpha); }` }));
@@ -154,7 +153,7 @@ export function build(ctx) {
   const swirl = softMotes(scene, LIGHT ? 460 : 700, { order: 3 });
   const wallDust = softMotes(scene, 300, { order: 1.45 });
   const sparks = softMotes(scene, LIGHT ? 900 : 1300, { order: 3.2 });
-  const inner = glow(scene, [.55, 1.05, 1.9], 1.45), halo = glow(scene, [.18, .5, 1.3], 1.3);
+  const inner = glow(scene, [.15, .55, 2.1], 1.45), halo = glow(scene, [.04, .25, 1.4], 1.3);
 
   const attack = beam(scene, [2.3, 2., 1.5], [2., .8, .14], [1., .3, .02]); // 攻撃の色：オレンジ系の暖色と白
   const reply = beam(scene, [1.15, 1.6, 2.1], [.12, .65, 1.7], [.02, .14, .75], 2.3);
@@ -371,6 +370,10 @@ export function build(ctx) {
 
     const hitShake = .15 * Math.max(0, 1 - Math.max(0, t - HIT) / 450) * (t > HIT ? 1 : 0);
     const beamShake = .022 * taking + .028 * burn;
+    // 背景へ：攻撃が当たる所（暖色）と跳ね返る所（青白）だけ明るくする
+    bg.u.hitP.value.set(impact.x - board.x, impact.y - board.y); bg.u.retP.value.set(attacker.x - board.x, attacker.y - board.y);
+    bg.u.hitK.value = Math.max(taking * (.7 + .3 * clash), push) * (1 - io(seg(t, RET - 300, RET + 100)));
+    bg.u.retK.value = io(seg(t, RET - 50, RET + 250)) * (1 - io(seg(t, FINAL + 200, FINAL + 800))) * (.8 + .2 * Math.sin(t / 45));
     st.render(Math.max(shake, hitShake, beamShake, .2 * Math.max(0, 1 - Math.max(0, t - RET) / 420) * (t > RET ? 1 : 0)));
   };
 
