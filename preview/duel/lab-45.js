@@ -9,8 +9,9 @@ const $ = id => document.getElementById(id);
 // 手札を下にしまうと確認ボタンが出る（lab-hand.js）
 const OUT = .62;
 // ?card=hole でブラック・ホール（部品は lab-hole45.js）。指定が無ければ羽根帚
+// ?card=decree で神の宣告（部品は lab-decree45.js。伏せ札から発動し、相手のモンスター（既定）か、&kind=st で相手の魔法・罠を無効にする）
 // ?card=mirror で聖なるバリア －ミラーフォース－（部品は lab-mirror45.js。伏せ札から発動する）
-const CARD = new URLSearchParams(location.search).get('card'), HOLE = CARD === 'hole', MIRROR = CARD === 'mirror', AIMED = HOLE || MIRROR, CODE = HOLE ? '4342' : MIRROR ? '4887' : '4678';
+const CARD = new URLSearchParams(location.search).get('card'), HOLE = CARD === 'hole', MIRROR = CARD === 'mirror', DECREE = CARD === 'decree', KIND = new URLSearchParams(location.search).get('kind'), AIMED = HOLE || MIRROR || DECREE, CODE = HOLE ? '4342' : MIRROR ? '4887' : DECREE ? '4861' : '4678';
 // 失敗した時は、どこで何が起きたかと「もう一度読み込む」を出す（先輩の端末での失敗を調べられるように）
 let step = '読み込みの開始';
 const fail = e => {
@@ -59,7 +60,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : DECREE ? './lab-decree45.js?v=20261207073000' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -70,13 +71,14 @@ async function main() {
     if (one && empty) { const copy = one.cloneNode(true); copy.dataset.uid = '99001'; cards[99001] = { ...S.cards[one.dataset.uid], uid: 99001 }; empty.appendChild(copy); }
   }
   // 発動する伏せ札（ミラーフォース）
-  const trap = MIRROR ? [...root.querySelectorAll('#board [data-zone^="0:st"] [data-uid]')].find(e => S.cards[e.dataset.uid]?.code === CODE) : null;
+  const trap = MIRROR ? [...root.querySelectorAll('#board [data-zone^="0:st"] [data-uid]')].find(e => S.cards[e.dataset.uid]?.code === CODE) : DECREE ? root.querySelector('#board [data-zone^="0:st"] [data-uid]') : null; // 神の宣告：自分の伏せ札の1枚（伏せたままの絵は同じ）が発動する
   // 演出が持ち出す札：羽根帚は相手の魔法・罠（壊れる）、ブラック・ホールは盤の札すべて（壊れるのは両者のモンスターだけ）
-  const theirs = [...root.querySelectorAll(MIRROR ? '#board [data-zone^="1:mz"] [data-uid], #board [data-zone^="1:emz"] [data-uid]' : HOLE ? '#board [data-zone]:not([data-zone*=":fz:"]) [data-uid]' : '#board [data-zone^="1:st"] [data-uid]')];
+  const theirs = [...root.querySelectorAll(DECREE ? (KIND === 'st' ? '#board [data-zone^="1:st"] [data-uid]' : '#board [data-zone^="1:mz"] [data-uid], #board [data-zone^="1:emz"] [data-uid]') : MIRROR ? '#board [data-zone^="1:mz"] [data-uid], #board [data-zone^="1:emz"] [data-uid]' : HOLE ? '#board [data-zone]:not([data-zone*=":fz:"]) [data-uid]' : '#board [data-zone^="1:st"] [data-uid]')];
   const doomed = e => /:(mz|emz)/.test(e.closest('[data-zone]').dataset.zone);
   const { labelled } = await import('./lab-harpie-solid.js?v=20261205230533');
   if (!AIMED) for (const e of theirs) cards[e.dataset.uid] = { ...S.cards[e.dataset.uid], zone: 'gy', owner: 1 };
   const host = { __duel: { state: { ...S, cards } }, document: doc, fx3dBoard: win.fx3dBoard, fx3dCard: win.fx3dCard, fx3dBack: win.fx3dBack, fx3dPicked: () => CODE };
+  if (DECREE) theirs.splice(1); // 無効にするのは1枚
   // 攻撃表示だけが壊れる（守備表示は横向き）
   if (MIRROR) for (let n = theirs.length - 1; n >= 0; n--) { const r = theirs[n].getBoundingClientRect(); if (r.width > r.height) theirs.splice(n, 1); }
   // このデモの間は盤の大きさを固定する（傾けた後の見かけの大きさで、卓が盤を組み直さないように）
@@ -136,7 +138,7 @@ async function main() {
   let aimed = null;
   const aim = () => aimed ||= theirs.map(e => {
     const c = cards[e.dataset.uid], owner = Number(e.closest('[data-zone]').dataset.zone.split(':')[0]);
-    return { owner, destroy: doomed(e), attacker: MIRROR && e === [...theirs].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[Math.floor(theirs.length / 2)], at: at3d(e.getBoundingClientRect()), face: e.classList.contains('back') ? labelled(win.fx3dBack(), e) : win.fx3dCard(c.code), gy: at3d(root.querySelector(`[data-pile="${c.owner ?? owner}:gy"]`).getBoundingClientRect()), to: c.owner ?? owner };
+    return { owner, destroy: doomed(e), attacker: MIRROR && e === [...theirs].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[Math.floor(theirs.length / 2)], at: at3d(e.getBoundingClientRect()), face: e.classList.contains('back') && !DECREE ? labelled(win.fx3dBack(), e) : win.fx3dCard(c.code), gy: at3d(root.querySelector(`[data-pile="${c.owner ?? owner}:gy"]`).getBoundingClientRect()), to: c.owner ?? owner };
   });
   // ミラーフォース：攻撃されたモンスター（自分のモンスター）。?direct=1 は直接攻撃（札なし・自分の側の中央）
   const DIRECT = MIRROR && new URLSearchParams(location.search).has('direct');
@@ -280,7 +282,7 @@ async function main() {
   };
   window.__draw = draw; // 確かめ用（1コマの計算時間を測る）
   const total = LEAD + fx.end + TILT + HOLD;
-  if (slot && myGy) act = activation(world, { from: cast.at.from, to: cast.at.to, face: tex(cast.face), back: tex(momo.cardBack()), set: MIRROR, flat: MIRROR });
+  if (slot && myGy) act = activation(world, { from: cast.at.from, to: cast.at.to, face: tex(cast.face), back: tex(momo.cardBack()), set: MIRROR || DECREE, flat: MIRROR || DECREE });
   kPlay = fitK(PLAY);
   const rest = () => { kRest = fitK(base); };
   const { CARD_POOL } = await import('./data/cardpool.js'), { setupHand } = await import('./lab-hand.js?v=20261205133253');
@@ -312,9 +314,9 @@ async function main() {
     g.n.textContent = got + mine ? String(Number(g.was) + got + mine) : g.was; g.n.style.scale = String(1 + Math.max(0, glow) * .6);
   });
   rest();
-  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = MIRROR ? (await import('./lab-sfxmirror.js?v=20261207051000')).mirrorSound(fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-sfxhole.js?v=20261206033928')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
+  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = DECREE ? { play() {}, stop() {}, unlock() {} } : MIRROR ? (await import('./lab-sfxmirror.js?v=20261207051000')).mirrorSound(fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-sfxhole.js?v=20261206033928')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
   let sounded = false;
-  const keysShow = on => { const k = $('keys'); k.style.opacity = on ? 1 : MIRROR ? 0 : .3; k.style.pointerEvents = on || !MIRROR ? '' : 'none'; }; // ミラーフォースは演出中、ボタンを隠す（終わったら戻す）
+  const keysShow = on => { const k = $('keys'); k.style.opacity = on ? 1 : MIRROR || DECREE ? 0 : .3; k.style.pointerEvents = on || !(MIRROR || DECREE) ? '' : 'none'; }; // ミラーフォースは演出中、ボタンを隠す（終わったら戻す）
   const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el - LEAD; if (!AIMED && !sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); keysShow(true); } };
   const play = () => { cancelAnimationFrame(raf); t0 = 0; elapsed = 0; sounded = false; sound.stop(); hand.busy(true); keysShow(false); raf = requestAnimationFrame(loop); if (HOLE || MIRROR) { elapsed = -LEAD; sound.play(() => elapsed + LEAD); } };
   // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）
@@ -334,6 +336,7 @@ async function main() {
   step = '描く準備';
   if (HOLE) document.title = '卓を45度にしたブラック・ホール';
   if (MIRROR) document.title = '卓を45度にしたミラーフォース';
+  if (DECREE) document.title = '卓を45度にした神の宣告';
   for (const t of fx.warm || [300, 2000, 4300, 5600, 6650, 6900, 7600, 8700]) { draw(t + LEAD); await new Promise(ok => setTimeout(ok, 30)); }
   draw(300); draw(1200);
   // 開いた直後は、普段の60度を少し見せてから始める
