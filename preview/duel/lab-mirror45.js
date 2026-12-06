@@ -112,31 +112,48 @@ function beam(scene, core, mid, outer, order = 2.2, seg_ = LIGHT ? 14 : 22) {
   };
 }
 
-/** 大きな球のバリア：陰影（上・手前からの光）・手前の面と奥の面の二重・つや・球面を回る光の流れ。当たった付近は強く光って波打つ。卓との接地の光と影つき */
+/** 六角形パネルの球：正二十面体を細かく割った点の双対（サッカーボール状。六角形＋12個の五角形）。パネルごとに厚みと隙間があり、球面に沿って曲がる */
+function hexSphere(detail) {
+  const ico = new THREE.IcosahedronGeometry(1, detail).toNonIndexed ? new THREE.IcosahedronGeometry(1, detail) : null, pa = ico.attributes.position;
+  const key = i => pa.getX(i).toFixed(4) + ',' + pa.getY(i).toFixed(4) + ',' + pa.getZ(i).toFixed(4), vid = new Map(), verts = [], faces = [];
+  for (let f = 0; f < pa.count; f += 3) { const ids = [0, 1, 2].map(k => { const kk = key(f + k); if (!vid.has(kk)) { vid.set(kk, verts.length); verts.push(new THREE.Vector3(pa.getX(f + k), pa.getY(f + k), pa.getZ(f + k)).normalize()); } return vid.get(kk); });
+    faces.push({ ids, c: new THREE.Vector3().add(verts[ids[0]]).add(verts[ids[1]]).add(verts[ids[2]]).normalize() }); }
+  const around = verts.map(() => []); faces.forEach(f => f.ids.forEach(i => around[i].push(f.c)));
+  const pos = [], R = [], E = [], C = [], P = [], idx = [], GAP = .9, TH = .93;
+  const add = (p, r, e, c, id) => { pos.push(p.x, p.y, p.z); R.push(r); E.push(e); C.push(c.x, c.y, c.z); P.push(id); return R.length - 1; };
+  verts.forEach((c, vi) => {
+    const t1 = Math.abs(c.y) < .9 ? new THREE.Vector3(0, 1, 0).cross(c).normalize() : new THREE.Vector3(1, 0, 0).cross(c).normalize(), t2 = c.clone().cross(t1);
+    const cs = around[vi].map(f => ({ f, a: Math.atan2(f.dot(t2), f.dot(t1)) })).sort((x, y) => x.a - y.a).map(o => c.clone().lerp(o.f, GAP).normalize());
+    const id = ((vi * 37) % verts.length) / verts.length, ci = add(c, 1, 0, c, id), top = cs.map(p => add(p, 1, 1, c, id)), low = cs.map(p => add(p, TH, 1, c, id));
+    for (let k = 0; k < cs.length; k++) { const k2 = (k + 1) % cs.length; idx.push(ci, top[k], top[k2], top[k], low[k], top[k2], top[k2], low[k], low[k2]); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(R, 1)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(E, 1));
+  g.setAttribute('aCtr', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aPid', new THREE.Float32BufferAttribute(P, 1)); g.setIndex(idx); return g;
+}
+
+/** 大きな球のバリア：六角形パネルの集合。陰影（上・手前からの光）・手前と奥の二重の面・パネルの縁の光。当たった所から光の波がパネルを伝わる。卓との接地の光と影つき */
 function domeGlow(scene, dome, hitD) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, shell: { value: 0 }, force: { value: 0 }, hitD: { value: hitD }, sc: { value: V(dome.a, dome.b, dome.z) } };
-  const geo = new THREE.SphereGeometry(1, LIGHT ? 40 : 64, LIGHT ? 28 : 40); geo.rotateX(Math.PI / 2); // 上（+z）が手前
+  const u = { time: { value: 0 }, alpha: { value: 0 }, shell: { value: 0 }, force: { value: 0 }, build: { value: 0 }, hitT: { value: -1 }, hitD: { value: hitD }, sc: { value: V(dome.a, dome.b, dome.z) } };
+  const geo = hexSphere(LIGHT ? 2 : 3);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `varying vec3 n, e; varying float ang, vw, flow; uniform float time, force; uniform vec3 hitD, sc; ${NOISE}
-      void main(){ vec3 d = normalize(position); ang = acos(clamp(dot(d, hitD), -1., 1.));
-        float bend = noise(d * 2.4 + time * .8) * 2.6;
-        vw = force * sin(ang * 13. - time * 19. + bend * 2.) * exp(-ang * 2.1);
-        vec3 q = d * 2.6 + vec3(noise(d * 2. + time * .3), noise(d.yzx * 2. - time * .25), noise(d.zxy * 2. + time * .2)) * 1.5; // 球面に沿って回り込む光の流れ（渦）
-        flow = smoothstep(.45, .82, noise(q * 1.5 + vec3(0., 0., time * .6)));
-        vec4 mv = modelViewMatrix * vec4(d * (1. + vw * .06) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 n, e; varying float ang, vw, flow; uniform float alpha, force, shell;
+    vertexShader: `attribute float aR, aEdge, aPid; attribute vec3 aCtr; varying vec3 n, e; varying float ang, edge, ap, wp, flow; uniform float time, force, build, hitT; uniform vec3 hitD, sc; ${NOISE}
+      void main(){ vec3 d = normalize(position); ang = acos(clamp(dot(d, hitD), -1., 1.)); float angC = acos(clamp(dot(aCtr, hitD), -1., 1.));
+        float bend = noise(d * 2.4 + time * .8) * 2.6, vw = force * sin(ang * 13. - time * 19. + bend * 2.) * exp(-ang * 2.1);
+        float t0 = aPid * .7; ap = smoothstep(t0, t0 + .3, build);                                                            // パネルが一枚ずつ球面に組み上がる
+        float fm = mod(hitT * 2.4, 3.6); wp = force * (hitT < 0. ? 0. : exp(-pow((angC - fm) * 2.6, 2.)) * 1.1) + force * exp(-angC * angC * 9.) * .8; // 当たった所から球面に沿って伝わる光の波
+        flow = .5 + .5 * sin(time * 1.7 + aPid * 40. + aCtr.y * 3.);                                                           // ゆっくり脈打つ光の流れ
+        vec4 mv = modelViewMatrix * vec4(d * (aR * (1. + vw * .05) + (1. - ap) * .22) * sc, 1.); n = normalize(normalMatrix * normalize(d / sc)); e = -mv.xyz; edge = aEdge; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 n, e; varying float ang, edge, ap, wp, flow; uniform float alpha, shell;
       void main(){ bool fr = gl_FrontFacing; vec3 nn = normalize(n), v = normalize(e); if (!fr) nn = -nn;
-        float ndv = abs(dot(nn, v)), rim = pow(1. - ndv, 1.6), core = exp(-ang * ang * 9.), wide = exp(-ang * ang * 2.4);
-        float hit = (core * 1.25 + wide * .6 + max(vw, 0.) * 1.4) * (.4 + rim * 1.3);
-        vec3 L = normalize(vec3(-.35, .6, .72)), hv = normalize(L + v); float dif = max(dot(nn, L), 0.);          // 光は上・手前から
-        float sp1 = pow(max(dot(nn, hv), 0.), 12.) * .45, sp2 = pow(max(dot(nn, hv), 0.), 100.) * .9;              // 大きな柔らかいハイライトと小さなつや
-        float thick = .04 + .16 * rim;                                                                              // 内側の青い空気：中心で薄く縁で濃い
-        float body = fr ? .06 + dif * .22 + thick : .13 + (1. - dif) * .1 + thick * .8;                           // 手前の面は明るく、奥の面は暗い青ではっきり
-        float refl = rim * (.15 + .25 * max(nn.y, 0.));                                                             // 周りの光の映り込み
-        float sh = (body + rim * .8 + (fr ? sp1 + sp2 : .0) + refl * .5 + flow * (.1 + .2 * rim) * (fr ? 1. : .6) + max(vw, 0.) * .5 * rim) * shell * .36;
+        float ndv = abs(dot(nn, v)), rim = pow(1. - ndv, 1.6), core = exp(-ang * ang * 9.);
+        vec3 L = normalize(vec3(-.35, .6, .72)), hv = normalize(L + v); float dif = max(dot(nn, L), 0.);
+        float sp1 = pow(max(dot(nn, hv), 0.), 12.) * .35, sp2 = pow(max(dot(nn, hv), 0.), 100.) * .7;
+        float ed = pow(edge, 3.);                                                                                              // パネルの縁は明るい青白い光
+        float face = (fr ? .16 + dif * .28 : .10 + (1. - dif) * .08) + flow * .06;
+        float sh = (face * (1. - ed * .4) + ed * (fr ? .9 : .55) + rim * .25 + (fr ? sp1 + sp2 : 0.) + wp * .35 * (.5 + ed) + alpha * core * .5 * (.5 + ed)) * shell * ap * .28;
         vec3 col = fr ? mix(vec3(.05, .3, 1.9), vec3(.35, .9, 2.4), dif) : vec3(.03, .14, 1.1);
-        col = mix(col, vec3(.9, 1.5, 2.5), clamp(sp1 + sp2 * 1.5 + rim * .3 + core * .5, 0., 1.));
-        gl_FragColor = vec4(col, min(1., alpha * hit * (fr ? .8 : .45) + sh)); }` }));
+        col = mix(col, vec3(.8, 1.5, 2.5), clamp(ed * .5 + sp1 + sp2 + wp * .5, 0., 1.));
+        gl_FragColor = vec4(col, min(1., sh)); }` }));
   m.renderOrder = 1.9; m.frustumCulled = false; m.position.copy(dome.c); scene.add(m);
   // 卓との接地：卓の面に沿った楕円の、青い光（ふちの無いやわらかな光）と影
   const gu = { alpha: { value: 0 } };
@@ -339,7 +356,7 @@ export function build(ctx) {
     const keep = io(seg(t, HIT - 80, HIT + 120)) * (1 - io(seg(t, FINAL + 60, FINAL + 380))); // 最後の敵が割れるまでバリアを保つ
     dg.u.time.value = time; dg.u.alpha.value = keep * (.8 + .2 * Math.sin(t / 37));
     dg.u.shell.value = io(seg(t, 1000, 1800)) * (1 - io(seg(t, FINAL + 60, FINAL + 380))) * (.85 + .15 * Math.sin(t / 53));
-    dg.gu.alpha.value = dg.u.shell.value;
+    dg.gu.alpha.value = dg.u.shell.value; dg.u.build.value = io(seg(t, 1000, 2300)); dg.u.hitT.value = t < HIT ? -1 : (t - HIT) / 1000;
     dg.u.force.value = push * 1.2 + clash * (.8 + .2 * Math.sin(t / 43)) + keep * .5 * (.8 + .2 * Math.sin(t / 51));
 
     // 当たった所：赤い火の粉（攻撃のぶつかる所）

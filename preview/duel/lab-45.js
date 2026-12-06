@@ -59,7 +59,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206212000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206222000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -186,7 +186,7 @@ async function main() {
 
 
   // 発動モーション：手札から出して置き、札をしっかり見せてから、演出と卓の傾きを始める
-  const { activation, LEAD } = await import('./lab-activate.js?v=20261206212000');
+  const { activation, LEAD } = await import('./lab-activate.js?v=20261206222000');
   let act = null;
   let W, H, camHome;
   const frames = new THREE.Group(); world.add(frames);
