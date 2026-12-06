@@ -59,7 +59,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206100000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : MIRROR ? './lab-mirror45.js?v=20261206110000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -253,7 +253,6 @@ async function main() {
     inside(t);
     // 演出の札に入れ替えるのは動き始める瞬間（同じ場所・同じ向き）
     for (const e of theirs) e.style.visibility = t >= 0 && !(HOLE && t >= fx.end && !doomed(e)) ? 'hidden' : '';
-    if (mine) mine.style.visibility = t >= 0 && t < fx.end ? 'hidden' : ''; // 守られる札は、浮いている間だけ演出の札に入れ替える
     if (trap) trap.style.visibility = at_ >= 0 && !(at_ === 0 && !raf) ? 'hidden' : ''; // 伏せ札は発動モーションの札に入れ替わり、終わりには墓地へ
     const on = t >= 0 && t <= fx.end;
     fx.draw(Math.max(0, Math.min(fx.end, t))); weather(t, on && !AIMED);
