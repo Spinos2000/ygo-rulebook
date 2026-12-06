@@ -6,7 +6,7 @@ import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
 
-const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600, THIN = 5200, FIRST = 6100, STEP = 650;
+const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600, THIN = 3000, FIRST = 3400, STEP = 240;
 const R = .21; // 攻撃と返す光の太さ（同じ）
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const RAIN = [[.5, .8, 2.2], [.8, .5, 2.0], [.4, 1.0, 2.4], [1.0, .7, 2.2], [.6, 1.1, 2.0]], RAIN_HAZE = [[.05, .12, .45], [.15, .08, .5], [.08, .2, .6], [.2, .1, .5], [.1, .15, .55]];
@@ -146,19 +146,19 @@ export function build(ctx) {
   const list = ctx.targets || [];
   const at = list.findIndex(c => c.attacker), main = at < 0 ? 0 : at;   
   const others = list.map((c, i) => i).filter(i => i !== main).sort((a, b) => list[a].at.x - list[b].at.x);
-  const FINAL = others.length ? FIRST + (others.length - 1) * STEP + 1250 : RET + 1300, END = FINAL + 2300;
+  const LASTB = FIRST + Math.max(0, others.length - 1) * STEP, FINAL = RET + 1300, END = FINAL + 2300;
   const brk = list.map((c, i) => i === main ? FINAL : FIRST + others.indexOf(i) * STEP);
 
   const back = tex(cardBack()), dot = SEEDS;
   const bg = space(scene);
-  const drift = softMotes(scene, LIGHT ? 150 : 180, { order: -1 });
+  const drift = softMotes(scene, LIGHT ? 110 : 130, { order: -1 });
   const haze = softMotes(scene, 30, { order: -2 });
 
   // 守る範囲は、自分の側ぜんぶを覆う見えないドーム（半楕円体）。見えるのは、赤い攻撃がドームの上を滑って四方八方へ飛び散る様子だけ（直接攻撃でも、モンスターへの攻撃でも同じ）
   const guard = ctx.guard || { at: { x: board.x, y: board.y - 1.3, w: .8, h: 1.1 } };
   const attacker = list[main] ? list[main].at : { x: 0, y: board.y + 1.6, w: .8, h: 1.1 };
   const muzzle = V(attacker.x, attacker.y, .75);
-  const gs = Math.max(.9, Math.max(guard.at.w || .8, guard.at.h || 1.1) * 1.15), dome = { c: V(guard.at.x, guard.at.y, 0), a: gs, b: gs * 1.05, z: gs * .95 }; // 対象にされた札を包む小さめの見えないドーム
+  const dome = { c: V(board.x, guard.at.y - .35, 0), a: Math.min(board.w * .5, 3.1), b: 2.3, z: 2.5 }; // 自分の側ぜんぶを覆う見えないドーム（プレイヤーを守る）
   const onDome = (v, o) => o.set(dome.c.x + v.x * dome.a, dome.c.y + v.y * dome.b, Math.max(0, v.z) * dome.z + .03);
   const d0 = V((muzzle.x - dome.c.x) / dome.a, (muzzle.y - dome.c.y) / dome.b, .55).normalize();
   const t1 = V(0, 0, 1).cross(d0).normalize(), t2 = d0.clone().cross(t1);
@@ -166,14 +166,14 @@ export function build(ctx) {
   const dg = domeGlow(scene, dome, d0);
   const n0 = V(d0.x / dome.a, d0.y / dome.b, d0.z / dome.z).normalize(), inc = impact.clone().sub(muzzle).normalize();
   const refl = inc.clone().addScaledVector(n0, -2 * inc.dot(n0)); if (refl.z < .15) refl.z = .15 + Math.abs(refl.z) * .5; refl.normalize();
-  const NC = LIGHT ? 15 : 22, TL = LIGHT ? 10 : 13, comet = softMotes(scene, NC * (TL + 3), { order: 3.1 });
+  const NC = LIGHT ? 20 : 32, TL = LIGHT ? 8 : 10, comet = softMotes(scene, NC * (TL + 3), { order: 3.1 });
   const swirl = softMotes(scene, LIGHT ? 180 : 260, { order: 3 });
-  const sparks = softMotes(scene, LIGHT ? 600 : 800, { order: 3.2 });
+  const sparks = softMotes(scene, LIGHT ? 450 : 560, { order: 3.2 });
 
   const attack = beam(scene, [2.4, 1.7, 1.5], [2.3, .22, .1], [1.1, .04, .02]); // 攻撃の色：赤が主役、白を添える
   const reply = beam(scene, [1.15, 1.6, 2.1], [.12, .65, 1.7], [.02, .14, .75], 2.3);
   const N = LIGHT ? 7 : 9, thin = []; // 細い光線は、降り注ぐ光の粒（rain）に置き換えた
-  const rain = softMotes(scene, LIGHT ? 240 : 360, { order: 3.3 });
+  const rain = softMotes(scene, LIGHT ? 160 : 220, { order: 3.3 });
   const flash = glow(scene, [1.7, 1.9, 2.3]), boom = glow(scene, [1.5, 1.8, 2.4]), charge = glow(scene, [2.2, .85, .12], 2.6), seed = glow(scene, [2., .5, .3], 2.7);
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card, face }; };
@@ -229,7 +229,7 @@ export function build(ctx) {
       // 風：弾く衝撃で吹き荒れる。3つの渦が高さ（奥行き）を持って巻き上がり、粒と空気の流れを巻き込む。威力が高いほど速く強く巻く
       const energy = Math.max(io(seg(t, HIT, HIT + 120)) * (1 - io(seg(t, QUIT, QUIT + 300))), io(seg(t, RET - 50, RET + 250)) * (1 - io(seg(t, FINAL + 200, FINAL + 800))), .15);
       const VX = [-2.3, 2.5, .2], VY = [board.y + 1.6, board.y + .1, board.y + 3.6];
-      for (let i = 0, n = LIGHT ? 150 : 180; i < n; i++) { // 風に巻かれる粒
+      for (let i = 0, n = LIGHT ? 110 : 130; i < n; i++) { // 風に巻かれる粒
         const v = i % 3, dir = v === 1 ? -1 : 1, h = (H(i + 1) * 5 + time * (.5 + energy * 1.8)) % 5, r = (.5 + H(i + 2) * 2.4) * (1 + h * .08);
         const ang = H(i + 3) * 6.283 + dir * time * (.6 + H(i + 4) * .8) * (1 + energy * 3.5) + h * .6;
         drift.put(board.x + VX[v] + Math.cos(ang) * r * 1.2 + h * .25 * dir, VY[v] + Math.sin(ang) * r * .55 + h * .12, .1 + h * .72, .02 + H(i + 5) ** 3 * .09, i % 4 ? RAIN[i % 5] : WHITE, dark * Math.sin(h / 5 * Math.PI) * (.3 + energy * .55));
@@ -262,12 +262,12 @@ export function build(ctx) {
     const sl = io(seg(t, HIT, HIT + 150)) * (1 - io(seg(t, QUIT, QUIT + 500))), tt = Math.max(0, t - HIT) / 1000;
     const pos = (D, dist, u, o) => o.set(impact.x + D.x * dist, impact.y + D.y * dist, impact.z + D.z * dist + Math.sin(u * Math.PI) * .45);
     if (sl > .01) for (let i = 0; i < NC; i++) {
-      const sp = 1.15 + H(i + 301) * .95, q = H(i + 302) + tt * sp, cyc = Math.floor(q), u = q - cyc, sd = i * 7 + cyc * 13;
+      const sp = 1.3 + H(i + 301) * 1.1, q = H(i + 302) + tt * sp, cyc = Math.floor(q), u = q - cyc, sd = i * 7 + cyc * 13;
       const az = H(sd) * 6.283, el = .12 + H(sd + 1) * 1.25, ce = Math.cos(el);
       W3.set(ce * Math.cos(az), ce * Math.sin(az), Math.sin(el)).addScaledVector(refl, .8).normalize(); if (W3.z < .08) W3.z = .08;
-      const far = 3.6 + H(sd + 2) * 5.2, hs = (.5 + H(sd + 3) * .2) * (1 - u * .7), a = sl * (1 - io(seg(u, .78, 1))) * io(seg(u, 0, .06));
+      const far = 5 + H(sd + 2) * 7, hs = (.7 + H(sd + 3) * .25) * (1 - u * .7), a = sl * (1 - io(seg(u, .78, 1))) * io(seg(u, 0, .06));
       for (let k = 0; k < TL; k++) {
-        const uk = u - k * .032; if (uk < 0) break;
+        const uk = u - k * .045; if (uk < 0) break;
         pos(W3, out(uk) * far, uk, B);
         const f = 1 - k / TL;
         comet.put(B.x, B.y, B.z, hs * (k === 0 ? 1 : (.25 + f * .55)), k === 0 ? RED : k < 6 ? RED : WARM, a * (k === 0 ? 1 : .35 + f * .6));
@@ -312,9 +312,9 @@ export function build(ctx) {
 
     // 弾かれた攻撃：同じ根元（球体の当たった所）から、無数の光の粒が弧を描いて、相手の攻撃表示モンスターに降り注ぐ
     {
-      const on = others.length ? io(seg(t, THIN, THIN + 300)) * (1 - io(seg(t, FINAL - 450, FINAL - 100))) : 0, FL = 760;
+      const on = others.length ? io(seg(t, THIN, THIN + 300)) * (1 - io(seg(t, LASTB + 150, LASTB + 450))) : 0, FL = 620;
       rain.begin();
-      for (let i = 0, M = LIGHT ? 240 : 360; i < M && on > .01; i++) {
+      for (let i = 0, M = LIGHT ? 160 : 220; i < M && on > .01; i++) {
         const u = (H(i + 200) + time * (.9 + H(i + 201) * .5)) % 1, te = t - u * FL;
         if (te < THIN) continue;
         aim(i % N, te, B);
@@ -328,8 +328,8 @@ export function build(ctx) {
     sparks.begin();
     const burn = ret >= 1 ? 1 - off : 0;
     for (let i = 0; i < 90 && burn > 0; i++) { const u = (H(i + 90) + time * (1.4 + H(i + 91))) % 1, g = H(i + 92) * 6.283, r = out(u) * (.25 + H(i + 93) * .8); sparks.put(attacker.x + Math.cos(g) * r, attacker.y + Math.sin(g) * r * .8, .12 + u * (.3 + H(i + 94) * .9), .09 * (1 - u) + .015, i % 3 ? BLUE : ICE, burn * (1 - u) * .6); }
-    if (others.length && t > THIN && t < FINAL) for (let j = 0; j < N; j++) {
-      const a = io(seg(t, THIN + j * 90 + 200, THIN + j * 90 + 400)) * (1 - io(seg(t, FINAL - 700 + j * 25, FINAL - 350 + j * 25)));
+    if (others.length && t > THIN && t < LASTB + 500) for (let j = 0; j < N; j++) {
+      const a = io(seg(t, THIN + j * 90 + 200, THIN + j * 90 + 400)) * (1 - io(seg(t, LASTB + 100, LASTB + 400)));
       for (let n = 0; n < 22 && a > 0; n++) { // 先がなぞった跡に、粒が舞い上がって残る
         const old = t - n * 22; aim(j, old, B);
         sparks.put(B.x + (H(j * 30 + n) - .5) * .16, B.y + (H(j * 30 + n + 1) - .5) * .16, .08 + n * .018 * (1 + H(j + n)), .09 * (1 - n / 24), n % 3 ? WARM : WHITE, a * (1 - n / 22) * .5);
