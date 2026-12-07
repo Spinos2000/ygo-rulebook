@@ -195,18 +195,27 @@ function rocks(scene, N) {
 }
 
 /* ---------- 扇の札と案内（画面の文字がくっきり読めるように、卓の札と同じ絵を立体に傾けて重ねる） ---------- */
-function panel(R, pick, place, back_) {
+function panel(R, pick, place, back_, turn) {
   const doc = document, box = doc.createElement('div');
   box.id = 'reborn'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;perspective:900px;perspective-origin:50% 40%';
   const css = doc.createElement('style');
-  css.textContent = `#reborn button{position:absolute;left:0;top:0;margin:0;padding:0;border:0;background:none;min-height:0;touch-action:manipulation;pointer-events:auto;cursor:pointer;transform-style:preserve-3d}
+  css.textContent = `#reborn{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#reborn button{position:absolute;left:0;top:0;margin:0;padding:0;border:0;background:none;min-height:0;touch-action:none;pointer-events:auto;cursor:pointer;transform-style:preserve-3d}
+#reborn .pad{position:absolute;inset:0;pointer-events:auto;touch-action:none}
 #reborn .c canvas{display:block;width:100%;height:100%;border-radius:5px;box-shadow:1px 1px 0 #cdbb92,2px 2px 0 #a8966f,3px 3px 0 #7c6d4d,0 10px 22px rgba(0,0,0,.65),0 0 20px rgba(70,255,214,.5)}
 #reborn .c .cap{position:absolute;left:50%;top:calc(100% + 5px);transform:translateX(-50%);padding:2px 9px 3px;border-radius:9px;background:#2f52a8;color:#fff;font-size:11px;font-weight:800;line-height:1.35;white-space:nowrap}
 #reborn .c.opp .cap{background:#a63f47}
 #reborn .say{position:absolute;left:50%;transform:translateX(-50%);max-width:92vw;width:max-content;padding:8px 14px;border-radius:14px;border:2px solid #59e7c6;background:rgba(3,24,26,.9);color:#eafff9;font-size:15px;font-weight:800;text-align:center;line-height:1.45;box-shadow:0 0 22px rgba(70,255,214,.4)}
 #reborn .say small{display:block;font-size:12px;font-weight:700;color:#9ff5de}
-#reborn .z{background:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}`;
+#reborn .say b span{display:inline-block}
+#reborn .z{background:transparent}
+#reborn .mode{position:absolute;left:0;top:0;transform:translate(-50%,0);white-space:nowrap;padding:2px 12px 3px;border-radius:11px;border:2px solid #ffb45c;background:rgba(52,22,4,.95);color:#fff2e2;font-size:13px;font-weight:800;line-height:1.5;box-shadow:0 0 16px rgba(255,170,80,.55);font-variant-numeric:tabular-nums}
+#reborn .mode b{font-size:15px;font-weight:900;margin-right:8px}
+#reborn .mode small{font-size:11px;font-weight:700;margin-left:8px;opacity:.85}
+#reborn .mode.def{border-color:#7fc4ff;background:rgba(5,28,52,.95);color:#eaf6ff;box-shadow:0 0 16px rgba(110,190,255,.55)}`;
   box.appendChild(css);
+  // 札を選んだ後は画面のどこを滑らせても効くように、いちばん下に画面いっぱいの受け皿を敷く
+  const pad = doc.createElement('div'); pad.className = 'pad'; pad.style.display = 'none'; box.appendChild(pad);
   const say = doc.createElement('div'); say.className = 'say'; say.setAttribute('role', 'status'); box.appendChild(say);
   const cards = R.monsters.map((m, i) => {
     const b = doc.createElement('button'); b.type = 'button'; b.className = 'c' + (m.owner ? ' opp' : '');
@@ -215,30 +224,36 @@ function panel(R, pick, place, back_) {
     const cv = doc.createElement('canvas'); cv.width = m.face.width; cv.height = m.face.height; cv.getContext('2d').drawImage(m.face, 0, 0);
     const cap = doc.createElement('div'); cap.className = 'cap';
     cap.textContent = who + 'の墓地';
-    b.append(cv, cap); b.onclick = () => pick(i); box.appendChild(b); return { b, cap };
+    b.append(cv, cap); b.dataset.card = i; box.appendChild(b); return { b, cap };
   });
-  // 出現先の操作は、卓の「置いた後の切り替え」と同じ区切り：横に30pxより大きく払う＝守備表示／30px以内で離す＝押した＝攻撃表示／下に40pxより大きく払う＝やめて扇に戻る（マウスの引きずりも同じ）
-  const spots = R.zones.map((z, i) => {
-    const b = doc.createElement('button'); b.type = 'button'; b.className = 'z'; b.setAttribute('aria-label', `左から${z.col + 1}番目のモンスターゾーンに召喚。タップで攻撃表示、横にフリックで守備表示`);
-    let from = null;
-    b.onpointerdown = e => { if (e.button > 0) return; from = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { b.setPointerCapture(e.pointerId); } catch (_) { /* つかめない時はそのまま */ } };
-    b.onpointercancel = () => { from = null; };
-    b.onpointerup = e => {
-      if (!from || e.pointerId !== from.id) return;
-      const dx = e.clientX - from.x, dy = e.clientY - from.y; from = null;
-      if (dy > 40 && dy > Math.abs(dx)) back_();
-      else if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) place(i, true);
-      else if (Math.hypot(dx, dy) <= 30) place(i, false);
-    };
-    b.onclick = e => { if (e.detail === 0) place(i, false); };   // キーボードで押した時
+  const spots = R.zones.map((_, i) => {
+    const b = doc.createElement('button'); b.type = 'button'; b.className = 'z'; b.dataset.zone = i;
     box.appendChild(b); return b;
   });
+  const mode = doc.createElement('div'); mode.className = 'mode'; mode.setAttribute('role', 'status'); mode.style.visibility = 'hidden'; box.appendChild(mode);
+  // 指（マウス）の動きは、扇の札・出すマス・背景の分をここ1か所で受ける。区切りは卓の「置いた後の切り替え」と同じ：
+  // 横に30pxより大きく滑らせる＝攻撃表示⇔守備表示（召喚はしない）／30px以内で離す＝押した／下に40pxより大きく払う＝やめて扇に戻る
+  const tap = el => { if (el.dataset.card !== undefined) pick(+el.dataset.card); else if (el.dataset.zone !== undefined) place(+el.dataset.zone); };
+  let from = null;
+  box.addEventListener('pointerdown', e => {
+    const el = e.target.closest('button, .pad'); if (!el || !e.isPrimary || e.button > 0) return;
+    from = { x: e.clientX, y: e.clientY, id: e.pointerId, el }; try { el.setPointerCapture(e.pointerId); } catch (_) { /* つかめない時はそのまま */ }
+  });
+  box.addEventListener('pointercancel', () => { from = null; });
+  box.addEventListener('pointerup', e => {
+    if (!from || e.pointerId !== from.id) return;
+    const dx = e.clientX - from.x, dy = e.clientY - from.y, el = from.el; from = null;
+    if (dy > 40 && dy > Math.abs(dx)) back_();
+    else if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) turn();
+    else if (Math.hypot(dx, dy) <= 30) tap(el);
+  });
+  box.addEventListener('click', e => { const el = e.target.closest('button'); if (el && e.detail === 0) tap(el); });   // キーボードで押した時
   R.ui.appendChild(box);
   // 守備で出た直後だけ、読める向きで守備力を出す（盤の札の数字は横向きで小さいので）
   const tag = doc.createElement('div'); tag.id = 'reborn-def';
   tag.style.cssText = 'position:fixed;left:0;top:0;z-index:8;pointer-events:none;visibility:hidden;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 11px 5px;border-radius:10px;border:2px solid #7fc4ff;background:rgba(5,22,38,.93);color:#eaf6ff;font-size:14px;font-weight:800;box-shadow:0 0 18px rgba(110,190,255,.5);font-variant-numeric:tabular-nums';
   R.ui.appendChild(tag);
-  return { box, say, cards, spots, tag };
+  return { box, pad, say, cards, spots, mode, tag };
 }
 
 /** ctx.reborn：{ ui, monsters:[{code, owner, def, face}], zones:[{el, col}], sample（場の札の大きさの要素）, defRatio（守備の札の大きさ÷攻撃の札の大きさ）, piles:[自分の墓地, 相手の墓地], counts:[数字の要素, 数字の要素], base:[枚数, 枚数], put(zone, monster, 守備か), clear() }／cast：{ face, from, to, gy } */
@@ -278,12 +293,15 @@ export function build(ctx) {
   for (const r of revived) for (const m of r.card.children) m.material.clippingPlanes = [clip];
 
   /* ---- 選ぶ ---- */
-  const sel = { card: -1, zone: -1, def: false, at: 0 };
+  const sel = { card: -1, zone: -1, def: false, at: 0, turnFrom: 0, turnAt: 0 };
   let waitFrom = 0, idle = 0, cur = 0;
   const now = () => performance.now();
-  const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; sel.at = now(); render(); },
-    (i, def) => { if (!choosing() || sel.card < 0) return; sel.zone = i; sel.def = def; sel.at = now(); render(); },
-    () => { if (!choosing() || sel.card < 0) return; sel.card = -1; sel.at = now(); render(); });
+  const upright = () => { sel.def = false; sel.turnFrom = 0; sel.turnAt = 0; };   // 札を選び直したら攻撃表示から
+  const turned = () => lerp(sel.turnFrom, sel.def ? 1 : 0, smoother(Math.min(1, (now() - sel.turnAt) / 240)));   // 浮いている札の向き（0＝縦／1＝横）
+  const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; upright(); sel.at = now(); render(); },
+    i => { if (!choosing() || sel.card < 0) return; sel.zone = i; sel.at = now(); render(); },
+    () => { if (!choosing() || sel.card < 0) return; sel.card = -1; upright(); sel.at = now(); render(); },
+    () => { if (!choosing() || sel.card < 0) return; sel.turnFrom = turned(); sel.def = !sel.def; sel.turnAt = now(); render(); });
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.zone < 0;
   const defaults = () => ({ card: sel.card >= 0 ? sel.card : 0, zone: sel.zone >= 0 ? sel.zone : Math.floor((ZONES.length - 1) / 2), def: sel.def });
   const render = () => ctx.redraw?.();   // 動いている間は次のコマで描かれる
@@ -300,7 +318,7 @@ export function build(ctx) {
       const row = Math.floor(i / per), m = row === rows - 1 ? n - per * (rows - 1) : per, k = i - row * per, uu = k - (m - 1) / 2;
       return { x: W / 2 + uu * cw * 1.05, y: y0 + row * (chh + 36) + uu * uu * 7, z: -Math.abs(uu) * 16 + row * 24, rz: uu * 5.5, ry: -uu * 8 };
     });
-    const say2 = Math.min(...zr.map(r => r.top)) - 68, ws = Math.min(.8, (say2 - 30 - 76) / chh);   // 選んだ札は出現先のマスより上に
+    const say2 = Math.min(...zr.map(r => r.top)) - (W < 480 ? 88 : 68), ws = Math.min(.8, (say2 - 30 - 76) / chh);   // 選んだ札は出現先のマスより上に
     return measured = { zr, pr, W, Hh, cw, chh, slots, sayY: y0 + (rows - 1) * (chh + 36) + chh / 2 + (rows === 2 ? 34 : 52), say2, ws, wait: { x: W / 2, y: say2 - 30 - chh * ws / 2 } };
   };
   const put = (el, w, h, x, y, z, rx, ry, rz, s, a) => {
@@ -321,22 +339,32 @@ export function build(ctx) {
       if (chosen >= 0) {
         const k = t > HOLD + 1 ? 1 : smoother(Math.min(1, since / .42));
         if (i === chosen) {
-          x = lerp(x, L.wait.x, k); y = lerp(y, L.wait.y + Math.sin(clock * 2.2) * 4, k); z = lerp(z, 40, k); rz = lerp(rz, 0, k); ry = lerp(ry, Math.sin(clock * 1.4) * 9, k); sc = lerp(sc, L.ws, k);
+          x = lerp(x, L.wait.x, k); y = lerp(y, L.wait.y + Math.sin(clock * 2.2) * 4, k); z = lerp(z, 40, k); rz = lerp(rz, 90 * turned(), k); ry = lerp(ry, Math.sin(clock * 1.4) * 9, k); sc = lerp(sc, L.ws, k);
           const d = smoother(seg(t, HOLD, HOLD + 800)); // 札は光になって、選んだマスの地面へ沈む
-          if (d > 0) { const zr = L.zr[pickNow.zone]; x = lerp(L.wait.x, zr.left + zr.width / 2, d); y = lerp(L.wait.y, zr.top + zr.height / 2, d) - Math.sin(d * Math.PI) * 40; rx = 62 * d; if (pickNow.def) rz = lerp(rz, 90, d); sc = lerp(L.ws, zr.width / L.cw * .7, d); a = 1 - seg(d, .6, 1); }
+          if (d > 0) { const zr = L.zr[pickNow.zone]; x = lerp(L.wait.x, zr.left + zr.width / 2, d); y = lerp(L.wait.y, zr.top + zr.height / 2, d) - Math.sin(d * Math.PI) * 40; rx = 62 * d; sc = lerp(L.ws, zr.width / L.cw * .7, d); a = 1 - seg(d, .6, 1); }
         } else { x = lerp(x, g.x, k); y = lerp(y, g.y, k); sc = lerp(sc, .2, k); ry = lerp(ry, -100, k); a = 1 - seg(k, .55, 1); }
       }
       b.style.filter = waiting && i === chosen ? 'brightness(1.12)' : '';
-      cap.style.opacity = chosen < 0 ? seg(p, .75, 1) : i === chosen ? 1 - seg(t, HOLD, HOLD + 200) : 0;
+      cap.style.opacity = chosen < 0 ? seg(p, .75, 1) : 0;   // 選んだ札の持ち主は、下の向きの札に書く（札と一緒に回らないように）
       b.style.pointerEvents = waiting && (chosen < 0 || i === chosen) ? 'auto' : 'none';
       put(b, L.cw, L.chh, x, y, z, rx, ry, rz, sc, a);
     });
+    // 選んだ札の下に、今の向き（攻撃表示／守備表示）と持ち主
+    const ma = chosen < 0 ? 0 : (t > HOLD + 1 ? 1 - seg(t, HOLD, HOLD + 200) : smoother(Math.min(1, since / .42)));
+    ui.mode.style.visibility = ma > .02 ? 'visible' : 'hidden';
+    if (ma > .02) {
+      const m = R.monsters[chosen], key = chosen + ':' + sel.def;
+      if (ui.mode.dataset.k !== key) { ui.mode.dataset.k = key; ui.mode.classList.toggle('def', sel.def); ui.mode.innerHTML = `<b>${sel.def ? '守備表示' : '攻撃表示'}</b>${sel.def ? 'DEF ' + m.def.def : 'ATK ' + m.def.atk}<small>${m.owner ? '相手' : '自分'}の墓地</small>`; }
+      ui.mode.style.opacity = ma; ui.mode.style.left = L.wait.x + 'px'; ui.mode.style.top = (L.wait.y + L.chh * L.ws / 2 + 3) + 'px';
+    }
+    ui.pad.style.display = waiting && sel.card >= 0 ? '' : 'none';
     ui.spots.forEach((b, i) => {
       const r = L.zr[i], on = waiting && sel.card >= 0;
+      if (on && b.dataset.def !== String(sel.def)) { b.dataset.def = String(sel.def); b.setAttribute('aria-label', `左から${R.zones[i].col + 1}番目のモンスターゾーンに${sel.def ? '守備' : '攻撃'}表示で召喚`); }
       b.style.display = on ? '' : 'none';
       if (on) { b.style.width = r.width + 'px'; b.style.height = r.height + 'px'; b.style.transform = `translate(${r.left}px,${r.top}px)`; }
     });
-    const text = sel.card < 0 ? '<b>墓地から蘇らせるモンスターをタップ</b><small>自分と相手の墓地のモンスターから1体</small>' : '<b>タップで攻撃表示／横にフリックで守備表示</b><small>光っているマスで。札をもう一度タップで選び直し</small>';
+    const text = sel.card < 0 ? '<b>墓地から蘇らせるモンスターをタップ</b><small>自分と相手の墓地のモンスターから1体</small>' : '<b><span>横にスライドで守備表示⇔攻撃表示／</span><span>光るマスをタップで召喚</span></b><small>札をもう一度タップで選び直し</small>';
     if (ui.say.dataset.k !== String(sel.card < 0)) { ui.say.dataset.k = String(sel.card < 0); ui.say.innerHTML = text; }
     const sa = seg(t, HOLD - 500, HOLD - 100) * (1 - seg(t, HOLD, HOLD + 200));
     ui.say.style.opacity = sa; ui.say.style.visibility = sa > .02 ? 'visible' : 'hidden';
@@ -550,7 +578,7 @@ export function build(ctx) {
     low: [bg.m, mFar.mesh, mMid.mesh, ...aura.meshes, motes.mesh, floor.mesh, dark.mesh, low.mesh],
     light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, HIT, HIT + 300)), done = io(seg(t, END - 1200, END - 250)), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, CRACK, EMERGE)); return 1 - dim * (.84 - .22 * pick - .4 * back) * (1 - done); },
     chosen: () => sel.zone >= 0,
-    reset() { sel.card = -1; sel.zone = -1; sel.def = false; waitFrom = 0; idle = 0; ui.say.dataset.k = ''; },
+    reset() { sel.card = -1; sel.zone = -1; upright(); waitFrom = 0; idle = 0; ui.say.dataset.k = ''; },
     close() { ui.box.style.display = 'none'; ui.tag.style.visibility = 'hidden'; },
     result: () => { const d = defaults(); return R.monsters[d.card]; },
     warm: [300, 900, 1500, 2600, 3500, HOLD, CRACK + 500, EMERGE + 700, SPIN + 400, HIT + 200, HIT + 900],
