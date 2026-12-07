@@ -63,7 +63,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(REBORN ? './lab-reborn45.js?v=20261209354000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(REBORN ? './lab-reborn45.js?v=20261209360600' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -125,6 +125,14 @@ async function main() {
   for (const e of root.querySelectorAll('#board [data-zone], #board [data-pile]')) for (const [k, v] of [['background', 'transparent'], ['border-color', 'transparent'], ['box-shadow', 'none']]) e.style.setProperty(k, v, 'important');
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 400);
+  // 死者蘇生だけ：外の部品（光の筋・ゆがみ・SMAA・火花と煙）を足す。読めない時や ?ext=0 では今までのまま
+  let ext = null;
+  if (REBORN && new URLSearchParams(location.search).get('ext') !== '0') try {
+    $('wait').textContent = '読み込み中…（追加の部品）';
+    const mod = await import('./lab-reborn-fx.js?v=20261209360800');
+    ext = { mod, ...await mod.load() };
+    if (ext.pp) { const post = mod.pipeline(ext.pp, high.r, camera, high.post); high.post = post; ext.look = post.look; }
+  } catch (e) { console.warn('追加の部品を使えません', e); }
   const env = environment(high.r);
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
@@ -192,7 +200,7 @@ async function main() {
     };
   }
   let hand = null;
-  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, reborn, redraw: () => { if (!raf) draw(shown); }, cast: slot && myGy ? cast : null, get guard() { return MIRROR ? guard() : null; }, get board() { return boardRect; }, get targets() { return AIMED ? aim() : null; } });
+  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, reborn, ext, redraw: () => { if (!raf) draw(shown); }, cast: slot && myGy ? cast : null, get guard() { return MIRROR ? guard() : null; }, get board() { return boardRect; }, get targets() { return AIMED ? aim() : null; } });
   gyPile.style.translate = gyAt;
   low.r.shadowMap.enabled = false;
   for (const o of fx.low) o.layers.set(1);

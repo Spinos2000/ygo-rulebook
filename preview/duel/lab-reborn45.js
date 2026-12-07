@@ -287,6 +287,19 @@ export function build(ctx) {
   const gemMat = new THREE.MeshStandardMaterial({ color: 0x7fffe0, metalness: .6, roughness: .15, emissive: 0x14c39c, emissiveIntensity: .9, flatShading: true });
   const gems = ZONES.map(() => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), gemMat); m.renderOrder = 3.45; m.visible = false; scene.add(m); return m; }); // 出現先を指し示す光の結晶
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
+  // 外の部品（lab-reborn-fx.js）。読めない時や ?ext=0 では null のままで、今までの描き方
+  const look = ctx.ext?.look || null;
+  let grains = null;
+  if (ctx.ext?.tq) try { grains = ctx.ext.mod.particles(ctx.ext.tq, scene, sample.w); } catch (e) { console.warn('粒の部品を使えません', e); }
+  let ankhLight = null, slit = null;   // 光の筋の出どころ（アンクと同じ形／地面の裂け目）。画面には描かない
+  if (look) {
+    const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(.22, .95, .78), transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+    const parts = cross.g.children.filter(o => o.isMesh);
+    ankhLight = new THREE.Mesh(parts[0].geometry, lit);
+    for (const p of parts.slice(1)) { const m = new THREE.Mesh(p.geometry, lit); m.position.copy(p.position); m.rotation.copy(p.rotation); m.scale.copy(p.scale); ankhLight.add(m); }
+    slit = new THREE.Mesh(new THREE.CircleGeometry(.5, 24), lit);
+    for (const o of [ankhLight, slit]) { o.visible = false; scene.add(o); }
+  }
   const castCard = cc ? make(cc.face) : null;
   const revived = R.monsters.map(m => make(m.face));
   const clip = new THREE.Plane(), CLIP0 = new THREE.Plane(new THREE.Vector3(0, 0, 1), -.012);
@@ -541,7 +554,7 @@ export function build(ctx) {
       for (let n = 0; n < 7; n++) { const g = n * 2.4 + clock * .5; beam.put(B.set(zx + Math.cos(g) * w * .5, zy + Math.sin(g) * w * .6, .1), V(zx + Math.cos(g) * (1.2 + H(n + 131) * 1.3), zy + Math.sin(g) * (1.2 + H(n + 131) * 1.3), 1.4 + H(n + 132) * 2.2), .04, .24, pillar * .55 * (1 - hit), TEAL, n); }
     }
     if (t >= HIT && hit < 1) {
-      for (let n = 0, nn = LIGHT ? 120 : 200; n < nn; n++) { const g = H(n + 141) * 6.283, sp = out(Math.min(1, hit * (1 + H(n + 142)))), r = sp * (.25 + H(n + 143) ** .7 * 2.7), vz = H(n + 144); sparks.put(zx + Math.cos(g) * r, zy + Math.sin(g) * r * .85, Math.max(.05, .1 + vz * 2.4 * sp - hit * hit * 1.1), (.025 + H(n + 145) ** 3 * .14) * (1 - hit * .5), n % 5 === 0 ? WARM : n % 3 ? TEAL : MINT, (1 - hit) * .95); }
+      for (let n = 0, nn = (LIGHT ? 120 : 200) * (grains ? .4 : 1); n < nn; n++) { const g = H(n + 141) * 6.283, sp = out(Math.min(1, hit * (1 + H(n + 142)))), r = sp * (.25 + H(n + 143) ** .7 * 2.7), vz = H(n + 144); sparks.put(zx + Math.cos(g) * r, zy + Math.sin(g) * r * .85, Math.max(.05, .1 + vz * 2.4 * sp - hit * hit * 1.1), (.025 + H(n + 145) ** 3 * .14) * (1 - hit * .5), n % 5 === 0 ? WARM : n % 3 ? TEAL : MINT, (1 - hit) * .95); }
       for (let n = 0; n < (LIGHT ? 40 : 64); n++) { const g = H(n + 151) * 6.283, r = out(hit) * (.35 + H(n + 152) * 1.5); dust.put(zx + Math.cos(g) * r, zy + Math.sin(g) * r * .8, .08 + H(n + 153) * .4 * out(hit), .25 + H(n + 154) * .55 + hit * .4, [.02, .12, .11], (1 - hit) * (1 - hit) * .5 * seg(hit, 0, .08)); }
       shake = Math.max(shake, .3 * (1 - seg(t, HIT, HIT + 650)));
     }
@@ -555,6 +568,18 @@ export function build(ctx) {
     if (t > CRACK && t < SLAM) shake = Math.max(shake, .022 * (1 - seg(t, SPIN - 300, SPIN)));
 
     sparks.end(); beam.end(); low.end(); floor.end(); dark.end(); lift.end(); stones.end(); dust.end();
+
+    // 外の部品：光の筋の強さと出どころ、召喚の瞬間の画面のゆがみ、煙と火花
+    if (look) {
+      let src = null, k = 0;
+      if (t < CRACK) { src = ankhLight; ankhLight.position.copy(cross.g.position); ankhLight.quaternion.copy(cross.g.quaternion); ankhLight.scale.copy(cross.g.scale); k = aAnkh * (.4 + .6 * Math.sin(seg(t, BLOOM - 300, BLOOM + 1300) * Math.PI)) * (1 - .55 * io(seg(t, FAN, HOLD))); }
+      else if (t < SPIN + 400) { src = slit; slit.position.set(zx, zy, .1); slit.scale.set(w * 1.15, w * .22, 1); k = .34 * crack * (1 - seg(t, SPIN, SPIN + 400)); }
+      else if (t >= HIT && t < HIT + 850) { src = slit; slit.position.set(zx, zy, .12); slit.scale.set(fw * .55, fh * .3, 1); k = .22 * (1 - seg(t, HIT, HIT + 850)) * seg(t, HIT, HIT + 60); }
+      look.source = src; look.rays = k;
+      look.wave = t >= HIT && t < HIT + 750 ? (t - HIT) / 1000 : -1;
+      if (look.wave >= 0) { const parent = cross.g.parent; parent.updateMatrixWorld(); look.waveAt.set(zx, zy, .2).applyMatrix4(parent.matrixWorld); }
+    }
+    grains?.draw(t, EMERGE - 150, HIT, zx, zy);
 
     // 墓地の枚数：選んだ札が出ると持ち主の墓地が1減り、最後に死者蘇生が自分の墓地へ入る
     const outOf = t > HOLD + 1 ? R.monsters[pickNow.card].owner : -1;
