@@ -11,7 +11,7 @@ const OUT = .62;
 // ?card=hole でブラック・ホール（部品は lab-hole45.js）。指定が無ければ羽根帚
 // ?card=decree で神の宣告（部品は lab-decree45.js。伏せ札から発動し、相手のモンスター（既定）か、&kind=st で相手の魔法・罠を無効にする）
 // ?card=mirror で聖なるバリア －ミラーフォース－（部品は lab-mirror45.js。伏せ札から発動する）
-// ?card=reborn で死者蘇生（部品は lab-reborn45.js。墓地のモンスターと出現させるマスをタップで選ぶので、選ぶまで止まって待つ）
+// ?card=reborn で死者蘇生（部品は lab-reborn45.js。墓地のモンスターをタップし、出現させるマスをタップ＝攻撃表示／横にフリック＝守備表示。選ぶまで止まって待つ）
 const CARD = new URLSearchParams(location.search).get('card'), HOLE = CARD === 'hole', MIRROR = CARD === 'mirror', PIT = CARD === 'pit', DECREE = CARD === 'decree' || PIT, KIND = new URLSearchParams(location.search).get('kind'), REBORN = CARD === 'reborn', AIMED = HOLE || MIRROR || DECREE || REBORN, CODE = REBORN ? '4842' : HOLE ? '4342' : MIRROR ? '4887' : PIT ? '5400' : DECREE ? '4861' : '4678';
 // 失敗した時は、どこで何が起きたかと「もう一度読み込む」を出す（先輩の端末での失敗を調べられるように）
 let step = '読み込みの開始';
@@ -61,7 +61,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(REBORN ? './lab-reborn45.js?v=20261209351000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(REBORN ? './lab-reborn45.js?v=20261209352100' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -167,15 +167,19 @@ async function main() {
     const piles = [0, 1].map(p => root.querySelector(`[data-pile="${p}:gy"]`));
     const standing = [...root.querySelectorAll('#board [data-uid]')].find(e => (q => q.height > q.width)(e.getBoundingClientRect()));
     let placed = null, label = null;
+    // 守備表示（横向き）の札の大きさ：卓の決まりのまま置いてみて測る
+    const zones = [...root.querySelectorAll('#board [data-zone^="0:mz"]')].map((el, col) => ({ el, col })).filter(z => !z.el.querySelector('[data-uid]'));
+    const probe = doc.createElement('button'); probe.className = 'card f-effect def'; zones[0].el.appendChild(probe);
+    const defRatio = probe.offsetWidth / standing.offsetWidth || 1; probe.remove();
     reborn = {
+      defRatio, zones,
       ui: $('ui'), piles, counts: piles.map(e => e.querySelector('.cnt')), base: graves.map(g => g.length), graves, sample: standing,
       monsters: graves.flatMap((g, owner) => g.filter(c => pool[c].kind === 'monster').map(c => ({ code: c, owner, def: pool[c], face: win.fx3dCard(c) }))),
-      zones: [...root.querySelectorAll('#board [data-zone^="0:mz"]')].map((el, col) => ({ el, col })).filter(z => !z.el.querySelector('[data-uid]')),
-      put(z, m) { // 卓の場の札と同じ形で、そのマスに残す。墓地の一覧からは抜き、死者蘇生が入る
-        const key = z.col + ':' + m.owner + ':' + m.code; if (placed?.dataset.key === key && placed.isConnected) return; reborn.clear();
+      put(z, m, def) { // 卓の場の札と同じ形で、そのマスに残す（守備表示は横向き）。墓地の一覧からは抜き、死者蘇生が入る
+        const key = z.col + ':' + m.owner + ':' + m.code + ':' + !!def; if (placed?.dataset.key === key && placed.isConnected) return; reborn.clear();
         const d = m.def, color = { 闇: '#534ab7', 光: '#b8902a', 地: '#8a6a3a', 水: '#2f6fb0', 炎: '#c4473a', 風: '#2e8b57', 神: '#a9841f' }[d.attribute] || '#6a6e7e';
         const ch = { ドラゴン族: '竜', 魔法使い族: '魔', 機械族: '機', 戦士族: '戦', 悪魔族: '悪' }[d.race] || d.race.charAt(0), kind = { normal: '通常', effect: '効果', ritual: '儀式', fusion: '融合' }[d.frame] || '効果';
-        placed = doc.createElement('button'); placed.type = 'button'; placed.className = `card f-${d.frame} r-n`; placed.dataset.uid = '99003'; placed.dataset.key = key; placed.setAttribute('aria-label', d.name);
+        placed = doc.createElement('button'); placed.type = 'button'; placed.className = `card f-${d.frame} r-n${def ? ' def' : ''}`; placed.dataset.uid = '99003'; placed.dataset.key = key; placed.setAttribute('aria-label', d.name + (def ? '（表側守備表示）' : '（攻撃表示）'));
         placed.innerHTML = `<span class="top"><span class="n">${d.name}</span><b class="at" style="background:${color}">${d.attribute}</b></span><span class="lv">${'<i></i>'.repeat(d.level)}</span><span class="art" style="--atc:${color}">${ch}</span><span class="tb"><b>【${d.race}／${kind}】</b><span class="ad"><span><i>ATK/</i>${d.atk}</span><span><i>DEF/</i>${d.def}</span></span></span>`;
         label = z.el.querySelector('.zl'); if (label) label.style.display = 'none';
         z.el.appendChild(placed);
