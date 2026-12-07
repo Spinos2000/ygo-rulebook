@@ -46,14 +46,14 @@ function sky(scene, board) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 46, LIGHT ? 30 : 56, LIGHT ? 44 : 84), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: `varying vec3 c; varying vec2 vq; uniform float time, fill; ${NOISE}
       void main(){ vec2 q = position.xy; vq = q; float n = n2(q * .35 + vec2(0., time * .2)) * .65 + n2(q * 1. + vec2(time * .3, 3.)) * .35;
-        float far = smoothstep(2., 22., q.y);   // 床：遠い（上）ほど暗く霞む
-        vec3 deep = vec3(.002, .004, .028), high = vec3(.006, .02, .09);
-        c = mix(deep, high, (.25 + n * .6) * (1. - far * .75)) * fill;
-        c += vec3(.012, .002, .006) * (1. - smoothstep(-6., 4., q.y)) * fill; // 手前は赤黒い底の気配
+        float far = smoothstep(0., 16., q.y);   // 床：遠い（上）ほど暗く霞む
+        vec3 deep = vec3(.001, .002, .012), high = vec3(.003, .01, .042);
+        c = mix(deep, high, (.2 + n * .5) * (1. - far * .95)) * fill * (1. - far * .6);
+        c += vec3(.004, .001, .003) * (1. - smoothstep(-6., 4., q.y)) * fill; // 手前は赤黒い底の気配
         gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -.2, 1.); }`,
     fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc, spin, inw, eat, sink, flow; uniform vec2 hc, brd; ${NOISE} ${SWIRL}
-      void main(){ vec2 d = vq - hc; float r = length(d) / sc; float outS = smoothstep(0., .6, max(abs(vq.x) - brd.x, abs(vq.y) - brd.y)); float Rv = 12. * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); float gy = .1, dyc = clamp(d.y, -9., 16.), ew = exp(gy * dyc); vec2 dw = vec2(d.x * exp(gy * clamp(d.y, -9., 16.)), (ew - 1.) / gy + (d.y - dyc) * ew); vec3 add = swirl(dw, sc * .5, time, spin, inw, sink, outS) * (.38 + .12 * sink) * em * (1. - smoothstep(2., 16., vq.y) * .5);
-        float farF = smoothstep(2., 14., vq.y); add += vec3(.004, .012, .05) * fb2(dw * .6 + 3.) * (1. - farF * .6) * smoothstep(.5, 1.6, r);   // 星なし：床の濃淡だけ
+      void main(){ vec2 d = vq - hc; float r = length(d) / sc; float outS = smoothstep(0., .6, max(abs(vq.x) - brd.x, abs(vq.y) - brd.y)); float Rv = 12. * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); float gy = .1, dyc = clamp(d.y, -9., 16.), ew = exp(gy * dyc); vec2 dw = vec2(d.x * exp(gy * clamp(d.y, -9., 16.)), (ew - 1.) / gy + (d.y - dyc) * ew); vec3 add = swirl(dw, sc * .5, time, spin, inw, sink, outS) * (.19 + .09 * sink) * em * (1. - smoothstep(0., 12., vq.y) * .85);
+        float farF = smoothstep(2., 14., vq.y); add += vec3(.002, .005, .02) * fb2(dw * .6 + 3.) * (1. - farF * .8) * smoothstep(.5, 1.6, r);   // 星なし：床の濃淡だけ
         gl_FragColor = vec4(c + add * fill, alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
