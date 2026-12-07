@@ -14,7 +14,7 @@ const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 
   float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }`;
 
 // 時刻（ms）。0＝発動モーションの後
-const DARK = 150, OPEN = 800, WISP = 1300, SHAKE = 2300, PULL = 2800, VANISH = 4300, CLOSE = 4700, BACK = 5600, END = 7200;
+const DARK = 150, CRACK = 500, OPEN = 2000, WISP = 2300, SHAKE = 3100, PULL = 3500, VANISH = 5000, CLOSE = 5400, BACK = 6300, END = 7900;
 
 /** メイン背景：青と紺に暗くなる天。下へ向かうほど暗く沈む */
 function sky(scene) {
@@ -32,39 +32,55 @@ function sky(scene) {
   return { m, u };
 }
 
-/** 盤の面に寝た穴：縁は不規則な割れ目、中は暗い赤黒く深い。縁を赤黒い光で縁取り、まわりに割れ目が走る（1枚の平面に描く。盤の外には出さない） */
+/** 盤の面に寝た穴：地面（盤の面）にヒビが段階的に入り、中央が裂けて次元の穴が開く。縁は不規則な割れ目、中は暗い赤黒く深い。縁は赤黒い光で縁取る（1枚の平面。盤の外には出さない） */
 function pit(scene, S, cx, cy, board) {
-  const u = { time: { value: 0 }, open: { value: 0 }, bb: { value: new THREE.Vector4(board.x, board.y, board.w * .48, board.h * .44) } };
+  const u = { time: { value: 0 }, open: { value: 0 }, cr: { value: 0 }, bb: { value: new THREE.Vector4(board.x, board.y, board.w * .48, board.h * .44) } };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true,
     vertexShader: 'varying vec2 p, wp; void main(){ p = position.xy * 2.; wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 p, wp; uniform float time, open; uniform vec4 bb; ${NOISE}
+    fragmentShader: `varying vec2 p, wp; uniform float time, open, cr; uniform vec4 bb; ${NOISE}
       void main(){
-        if (open < .01 || abs(wp.x - bb.x) > bb.z || abs(wp.y - bb.y) > bb.w) discard;
-        float a = atan(p.y, p.x), L = length(p);
-        float edge = (.5 + .12 * sin(a * 3. + 1.3) + .08 * sin(a * 7. + .4) + .045 * sin(a * 13. + 2.1) + (n2(vec2(a * 4., 2.)) - .5) * .16 + (n2(vec2(a * 17., 7.)) - .5) * .05) * open; // 縁を大きく不規則にゆがめる
+        if ((open < .01 && cr < .02) || abs(wp.x - bb.x) > bb.z || abs(wp.y - bb.y) > bb.w) discard;
+        float Lp = length(p);
+        vec2 q = vec2(p.x * mix(3.4, 1., pow(open, .6)), p.y); // 開き始めは細い裂け目、広がって穴になる
+        float a = atan(q.y, q.x), L = length(q);
+        float edge = (.5 + .12 * sin(a * 3. + 1.3) + .08 * sin(a * 7. + .4) + .045 * sin(a * 13. + 2.1) + (n2(vec2(a * 4., 2.)) - .5) * .16 + (n2(vec2(a * 17., 7.)) - .5) * .05) * open * .78;
         float d = L - edge;
         float sw = n2(p * 3. + vec2(time * .35, -time * .25));
         vec3 col = vec3(0.); float al = 0.;
-        if (d < 0.) { // 穴の中：縁は血のような赤黒、奥は黒、底からかすかな禍々しい赤い光
+        if (open > .01 && d < 0.) { // 穴の中：縁は血のような赤黒、奥はほぼ黒、底からかすかな赤い光
           float dv = clamp(-d / max(edge, .05), 0., 1.);
-          col = mix(vec3(.2, .008, .014), vec3(.008, 0., .004), smoothstep(0., .45, dv)) + vec3(.4, .015, .03) * pow(dv, 2.2) * (.35 + .8 * sw) * (.85 + .15 * sin(time * 3.));
-          col += vec3(.012, .02, .09) * smoothstep(.15, .5, dv) * (1. - smoothstep(.5, .9, dv)) * sw; // 中ほどに青紺の気配
+          col = mix(vec3(.13, .005, .01), vec3(.004, 0., .002), smoothstep(0., .4, dv)) + vec3(.2, .008, .016) * pow(dv, 2.4) * (.3 + .6 * sw) * (.85 + .15 * sin(time * 3.));
           al = 1.;
-          float inl = 1. - smoothstep(0., .035, -d); col = mix(col, vec3(.85, .04, .05), inl * (.5 + .5 * n2(vec2(a * 9., time * 2.))));
+          float inl = 1. - smoothstep(0., .035, -d); col = mix(col, vec3(.8, .035, .045), inl * (.5 + .5 * n2(vec2(a * 9., time * 2.))));
         } else {
-          float dk = (1. - smoothstep(0., .3, d)) * .5 * open; col = vec3(.03, 0., .012); al = dk; // 縁のまわりを少し暗く（明るい縁を際立たせる）
-          float cr = 1. - abs(n2(p * 6. + 3.) * 2. - 1.), cr2 = 1. - abs(n2(p * 11. + 9.) * 2. - 1.);
-          float thin = max(smoothstep(.925, .985, cr), smoothstep(.95, .99, cr2) * .7), halo = smoothstep(.8, .93, cr) * .5;
-          float mk = 1. - smoothstep(.03, .08 + .34 * open, d);
-          col = mix(col, vec3(.45, .015, .03), halo * mk); al = max(al, halo * mk * .6);
-          col = mix(col, vec3(1., .05, .06) * (.7 + .5 * sin(time * 3. + L * 9.)), thin * mk); al = max(al, thin * mk);
-          float rim = (1. - smoothstep(0., .075, d)) * (.65 + .5 * n2(vec2(a * 10., time * 2.))); // 縁の赤黒い光
-          col = mix(col, vec3(.95, .04, .05), min(1., rim)); al = max(al, min(1., rim * 1.1));
+          float reach = .34 + .5 * cr, mk = 1. - smoothstep(reach * .55, reach, Lp);
+          float dk = (1. - smoothstep(0., .34, Lp)) * .35 * cr; col = vec3(.03, 0., .012); al = dk; // ヒビのまわりを少し暗く
+          float thr1 = mix(.93, .84, cr), thr2 = mix(.965, .89, cr);
+          float r1 = 1. - abs(n2(p * 5. + 3.) * 2. - 1.), r2 = 1. - abs(n2(p * 10. + 9.) * 2. - 1.);
+          float line = max(smoothstep(thr1, thr1 + .012, r1), smoothstep(thr2, thr2 + .01, r2) * smoothstep(.3, .6, cr)); // 細い筋→太く枝分かれ
+          float halo = smoothstep(thr1 - .1, thr1, r1) * .5 * smoothstep(.2, .6, cr);
+          col = mix(col, vec3(.4, .012, .025), halo * mk); al = max(al, halo * mk * .6);
+          col = mix(col, vec3(1., .05, .06) * (.7 + .5 * sin(time * 3. + Lp * 9.)), line * mk); al = max(al, line * mk);
+          if (open > .01) { float rim = (1. - smoothstep(0., .075, d)) * (.65 + .5 * n2(vec2(a * 10., time * 2.))); // 縁の赤黒い光
+            col = mix(col, vec3(.95, .04, .05), min(1., rim)); al = max(al, min(1., rim * 1.1)); }
         }
         if (al < .02) discard;
         gl_FragColor = vec4(min(col, vec3(1.)), al); }` }));
   mesh.position.set(cx, cy, .015); mesh.scale.set(S * 2, S * 2, 1); mesh.renderOrder = -1.8; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
   return { mesh, u };
+}
+
+/** 立体の小さな塊（雲・トゲ・カケラ）をまとめて描く。多面体にやわらかい陰影と縁の光をつける（盤の面に乗せる） */
+function solids(scene, geo, n, o) {
+  const u = { alpha: { value: o.alpha }, rim: { value: new THREE.Vector3(...o.rim) }, rimK: { value: o.rimK }, lump: { value: o.lump || 0 } };
+  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: o.alpha < 1, depthWrite: o.alpha >= 1,
+    vertexShader: 'varying vec3 n, vc; uniform float lump; void main(){ vec3 pos = position * (1. + lump * sin(position.x * 5. + position.y * 4.) * sin(position.z * 6. + position.x * 3.)); vec4 mv = modelViewMatrix * instanceMatrix * vec4(pos, 1.); n = normalize(normalMatrix * mat3(instanceMatrix) * normal); vc = instanceColor; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 n, vc; uniform vec3 rim; uniform float alpha, rimK; void main(){ vec3 N = normalize(n); float dif = .3 + .7 * max(dot(N, normalize(vec3(.35, .55, .75))), 0.); float r = pow(1. - abs(N.z), 2.2); gl_FragColor = vec4(vc * dif + rim * r * rimK, alpha); }' }), n);
+  mesh.frustumCulled = false; mesh.renderOrder = o.order; mesh.count = n;
+  for (let i = 0; i < n; i++) mesh.setColorAt(i, new THREE.Color(0, 0, 0));
+  scene.add(mesh);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), C = new THREE.Color();
+  return { mesh, put(i, x, y, z, sx, sy, sz, q, col) { Sc.set(Math.max(1e-4, sx), Math.max(1e-4, sy), Math.max(1e-4, sz)); M.compose(P.set(x, y, z), q || Q.identity(), Sc); mesh.setMatrixAt(i, M); mesh.setColorAt(i, C.setRGB(col[0], col[1], col[2])); }, end() { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; } };
 }
 
 /** targets：除外する相手のモンスター [{ at, face, gy, ban, to }]（1枚）／cast：{ face, from, to, gy } */
@@ -78,12 +94,16 @@ export function build(ctx) {
   const bg = sky(scene); lows.push(bg.m);
   const foeAt = tg ? tg.at : { x: board.x, y: board.y + 1.6, w: .8, h: 1.1 };
   const to = ctx.cast ? ctx.cast.to : { x: board.x, y: board.y - 1.3, w: .8 }, gyMine = ctx.cast ? ctx.cast.gy : to;
-  // 穴の大きさ：相手モンスターのマス（カード）より大きめ。盤の幅の中に収める。座標は神の宣告の光と同じ foeAt（盤面座標）
-  const U = Math.max(foeAt.w, foeAt.h || foeAt.w * 1.4), R = Math.min(U * .62, board.w * .12), S = Math.min(U * 1.12, board.w * .22); // 穴はマス1つ分ほど（カード約1.2倍）。割れ目も穴のすぐまわりだけ
+  // 穴の中心＝相手モンスターのカード中心（foeAt）。大きさはマス1つ分ほど（カード約1.1倍）
+  const U = Math.max(foeAt.w, foeAt.h || foeAt.w * 1.4), S = Math.min(U * 1.45, board.w * .26);
   const hole = pit(scene, S, foeAt.x, foeAt.y, board); lows.push(hole.mesh);
-  const NM = LIGHT ? 80 : 130;
-  const mist = softMotes(scene, NM, { order: -1.5 }), orbs = softMotes(scene, 30, { order: -1.3 });
-  lows.push(mist.mesh, orbs.mesh);
+  const NC = LIGHT ? 12 : 20, NK = LIGHT ? 10 : 16, NS = LIGHT ? 12 : 20, NT = LIGHT ? 8 : 12;
+  const clouds = solids(scene, new THREE.IcosahedronGeometry(1, LIGHT ? 1 : 2), NC * 3, { alpha: .62, rim: [.3, .5, 1], rimK: .5, lump: .22, order: -1.5 });
+  const geoSpike = new THREE.ConeGeometry(1, 1, 5, 1); geoSpike.translate(0, .5, 0);
+  const claws = solids(scene, geoSpike, NK + NT, { alpha: 1, rim: [1, .05, .07], rimK: 1.6, order: -1.6 });
+  const shards = solids(scene, new THREE.OctahedronGeometry(1, 0), NS, { alpha: 1, rim: [.9, .1, .12], rimK: .9, order: -1.4 });
+  const orbs = softMotes(scene, 30, { order: -1.3 });
+  lows.push(clouds.mesh, claws.mesh, orbs.mesh); // カケラは宙に舞うので、盤の札より上の面に描く
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
   const cast = ctx.cast ? make(ctx.cast.face) : null;
   const foe = tg ? make(tg.face) : null;
@@ -91,37 +111,59 @@ export function build(ctx) {
   const kc = to.w / CW, kf = Math.min(foeAt.w, foeAt.h || foeAt.w * 1.4) / CW;
   const ban = tg ? (tg.ban || tg.gy) : gyMine;
   const inBoard = (x, y) => Math.abs(x - board.x) < board.w * .47 && Math.abs(y - board.y) < board.h * .43;
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3(), AZ = new THREE.Vector3(0, 0, 1), AX = new THREE.Vector3(1, 0, 0);
+  const edgeAt = a => (.5 + .12 * Math.sin(a * 3 + 1.3) + .08 * Math.sin(a * 7 + .4) + .045 * Math.sin(a * 13 + 2.1)) * .78;
+  const SHARD = [[.1, .06, .12], [.75, .05, .07], [.08, .2, .7], [.35, .03, .06]];
 
-  const draw = t => { try { draw0(t); } catch (e) { console.error('PIT ' + e.stack); } };
   const draw0 = t => {
     const time = Math.max(0, t) / 1000;
     const dark = io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300)));
     bg.u.time.value = time; bg.u.alpha.value = .98 * dark; bg.u.fill.value = io(seg(t, 300, 1400)); bg.m.visible = dark > .002; bg.m.position.set(board.x, board.y, 0);
-    const open = io(seg(t, OPEN, OPEN + 1500)) * (1 - io(seg(t, CLOSE, CLOSE + 1100))); // 穴の開き具合
-    let shake = 0;
+    const open = io(seg(t, OPEN, OPEN + 1100)) * (1 - io(seg(t, CLOSE, CLOSE + 1100))); // 穴の開き具合
+    const cr = io(seg(t, CRACK, OPEN + 300)) * (1 - io(seg(t, CLOSE + 500, CLOSE + 1400))); // ヒビの進み具合（細い筋→太く枝分かれ→中央が裂ける）
+    let shake = Math.max(.03 * io(seg(t, CRACK + 300, CRACK + 600)) * (1 - seg(t, CRACK + 600, CRACK + 900)), .05 * io(seg(t, OPEN - 100, OPEN + 200)) * (1 - seg(t, OPEN + 200, OPEN + 700)));
 
-    // メインオブジェクト：盤の面に寝た穴（縁の割れ目・光、底からの光まで1枚のシェーダー）
-    hole.mesh.visible = open > .012; hole.u.open.value = open; hole.u.time.value = time;
+    // メインオブジェクト：盤の面に寝た穴（ヒビ・縁の光・底の光を1枚のシェーダーで）
+    hole.mesh.visible = open > .012 || cr > .02; hole.u.open.value = open; hole.u.cr.value = cr; hole.u.time.value = time;
 
-    // 背景エフェクト：盤の面に最初から漂う青紺のもや（低く平たい塊）。穴が開くと盤に沿って滑って穴へ集まり、縁で暗い赤黒に変わって消える
-    mist.begin();
-    const suck = io(seg(t, WISP, WISP + 1200)) * (1 - io(seg(t, CLOSE, CLOSE + 900))), amb = (.55 + .45 * dark) * (1 - io(seg(t, END - 1200, END - 200)));
-    for (let i = 0; i < NM; i++) {
-      const sp = .08 + H(i + 3) * .07, p = (H(i + 1) + Math.max(0, time - WISP / 1000) * sp) % 1, pe = p * suck;
-      const hx = board.x + (H(i + 11) - .5) * board.w * .9 + Math.sin(time * .35 + i) * U * .25, hy = board.y + (H(i + 12) - .5) * board.h * .74 + Math.cos(time * .3 + i * 1.3) * U * .2;
-      const k = Math.pow(1 - pe, 1.8), x = foeAt.x + (hx - foeAt.x) * k, y = foeAt.y + (hy - foeAt.y) * k, r = Math.hypot(hx - foeAt.x, hy - foeAt.y) * k;
-      if (!inBoard(x, y)) continue;
-      const near = io(seg(r, U * .35, U * .95)), env = lerp(1, Math.sin(Math.PI * p) ** .6, suck); // 穴に入るところで薄れて消える
-      mist.put(x, y, .05 + H(i + 5) * .06, U * (.55 + H(i + 6) * .75) * (1 - pe * .4), r < U * 1.2 && suck > .2 ? DARKRED : i % 3 ? BLUE : NAVY, amb * env * near * .16 * (.75 + .25 * Math.sin(time * 1.7 + i * 1.7)));
+    // 背景エフェクト：盤の上に浮く青紺の立体の雲。穴が開くと、盤に沿って穴の中心へまっすぐ吸い込まれる（近いほど速く・小さく・暗い赤黒に変わって消える）
+    const suck = io(seg(t, WISP, WISP + 600)) * (1 - io(seg(t, CLOSE + 300, CLOSE + 900))), amb = (.5 + .5 * dark) * (1 - io(seg(t, END - 1200, END - 200)));
+    for (let c = 0; c < NC; c++) {
+      const sp = .06 + H(c + 3) * .05, p = (H(c + 1) + Math.max(0, time - WISP / 1000) * sp) % 1, pe = p * p * suck; // p² で近づくほど速い
+      const hx = board.x + (H(c + 11) - .5) * board.w * .86 + Math.sin(time * .3 + c) * U * .2, hy = board.y + (H(c + 12) - .5) * board.h * .7 + Math.cos(time * .26 + c * 1.3) * U * .15;
+      const f = 1 - pe, x = foeAt.x + (hx - foeAt.x) * f, y = foeAt.y + (hy - foeAt.y) * f, r = Math.hypot(hx - foeAt.x, hy - foeAt.y) * f;
+      const fade = inBoard(x, y) ? io(seg(r, U * .25, U * 1.0)) * amb * (suck > .01 ? io(seg(p, 0, .08)) : 1) : 0; // 穴に入るところで小さく消える
+      const hot = suck * io(seg(r, U * 2.4, U * .7)), col = [lerp(.05, .38, hot), lerp(.12, .015, hot), lerp(.42, .04, hot)];
+      const base = U * (.22 + H(c + 6) * .2) * (1 - pe * .3) * fade, z = .1 + H(c + 5) * .1;
+      for (let j = 0; j < 3; j++) { const ox = [0, .55, -.5][j] * base, oy = [0, .12, -.1][j] * base, k = [1, .72, .62][j]; clouds.put(c * 3 + j, x + ox, y + oy, z, base * k, base * k * .8, base * k * .55, null, col); }
     }
-    mist.end();
+    clouds.end();
 
-    // サブオブジェクト：相手のモンスター。穴の上で震え、縁から傾いて落ち、穴の中で見えなくなる（除外）
+    // 穴の縁の禍々しい立体の装飾：トゲ状の爪と黒いとげ（穴に合わせて伸びる）
+    for (let i = 0; i < NK + NT; i++) {
+      const big = i < NK, a = (big ? i / NK : (i - NK + .5) / NT) * 6.283 + (H(i + 40) - .5) * .35, e = edgeAt(a) * S * (big ? 1.02 : 1.08), g = io(seg(open, .25 + (i % 4) * .08, 1));
+      const len = U * (big ? .36 + H(i + 41) * .2 : .16 + H(i + 42) * .1) * g, rb = U * (big ? .06 : .035) * g, el = big ? .55 + H(i + 43) * .35 : 1.0 + H(i + 44) * .3;
+      qa.setFromAxisAngle(AZ, a - Math.PI / 2); qb.setFromAxisAngle(AX, el); qa.multiply(qb);
+      claws.put(i, foeAt.x + Math.cos(a) * e, foeAt.y + Math.sin(a) * e, 0.02, rb, len, rb, qa, big ? [.3, .04, .06] : [.12, .03, .1]);
+    }
+    claws.end();
+
+    // 割れた地面のカケラ：穴の縁から宙へ舞い上がり、ゆっくり回りながら浮く。穴が閉じる頃に穴へ落ちて消える
+    for (let i = 0; i < NS; i++) {
+      const tb = OPEN + 150 + H(i + 50) * 1200, rise = io(seg(t, tb, tb + 900)), td = CLOSE - 300 + H(i + 51) * 700, fall = io(seg(t, td, td + 800));
+      const a = H(i + 52) * 6.283, r0 = edgeAt(a) * S * 1.05, r1 = U * (.4 + H(i + 53) * .3), rr = lerp(lerp(r0, r1, rise), 0, fall);
+      const zf = .12 + H(i + 54) * .25, z = zf * rise * (1 - fall) + Math.sin(time * 1.3 + i * 2.1) * .03 * rise * (1 - fall), sz = U * (.05 + H(i + 55) * .05) * io(seg(t, tb, tb + 400)) * (1 - seg(fall, .7, 1)) * (1 - fall * .3);
+      const x = foeAt.x + Math.cos(a + time * .15 * rise) * rr, y = foeAt.y + Math.sin(a + time * .15 * rise) * rr;
+      ax.set(H(i + 56) - .5, H(i + 57) - .5, H(i + 58) - .5).normalize(); qa.setFromAxisAngle(ax, time * (.5 + H(i + 59)) * 1.2 + i);
+      shards.put(i, x, y, z, sz * 1.3, sz, sz * 1.5, qa, SHARD[i % 4]);
+    }
+    shards.end();
+
+    // サブオブジェクト：相手のモンスター。穴の上で震え、穴の中心で傾いて小さく暗く沈み、見えなくなる（除外）
     orbs.begin();
     if (foe) {
       const trem = io(seg(t, SHAKE, PULL)) * (1 - seg(t, PULL, PULL + 200)) * .03, pull = io(seg(t, PULL, VANISH));
       foe.holder.quaternion.identity();
-      // 穴の中心（マスの中心）へ寄り、縁から傾いて、小さく暗く沈んで見えなくなる。立ったまま・穴の外に残らない
       foe.holder.position.set(foeAt.x + Math.sin(t / 23) * trem, foeAt.y + Math.cos(t / 29) * trem * .6, .06 + .1 * io(seg(t, OPEN + 600, SHAKE)) * (1 - pull) - .04 * pull);
       foe.card.rotation.set(.7 * Math.pow(pull, .7), .3 * Math.sin(pull * 3.1), .35 * pull);
       foe.card.scale.setScalar(kf * (1 + .06 * io(seg(t, OPEN + 600, SHAKE))) * (1 - .93 * Math.pow(pull, 1.1)));
@@ -130,7 +172,7 @@ export function build(ctx) {
       // 除外：消えた所から青と赤黒い光の粒が盤の面を滑って、除外ゾーンへ向かう
       for (let n = 0; n < 30; n++) {
         const tb = VANISH - 300 + H(n + 70) * 600, age = (t - tb) / 1300; if (age < 0 || age > 1) continue;
-        const a = H(n + 71) * 6.283, rr = R * .5 * H(n + 72) * (1 - age * .5), g = n % 3 === 0 ? io(seg(t, tb + 500, tb + 1300)) : 0;
+        const a = H(n + 71) * 6.283, rr = S * .3 * H(n + 72) * (1 - age * .5), g = n % 3 === 0 ? io(seg(t, tb + 500, tb + 1300)) : 0;
         const x = lerp(foeAt.x + Math.cos(a) * rr, ban.x, g), y = lerp(foeAt.y + Math.sin(a) * rr, ban.y, g), z = .1 + age * .5 * (1 - g) + g * .25;
         orbs.put(x, y, z, .05 + H(n + 74) * .06, n % 3 === 0 ? RED : n % 3 === 1 ? BLUE : NAVY, Math.sin(Math.min(1, age * 1.1) * Math.PI) ** .6 * .9);
       }
@@ -147,13 +189,14 @@ export function build(ctx) {
     }
     st.render(shake);
   };
+  const draw = t => { try { draw0(t); } catch (e) { console.error('PIT ' + e.stack); } };
 
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
   return {
     end: END, layout, draw, low: lows,
     arrive: (ctx.targets || []).map(() => null),
     light: t => 1 - .7 * io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))),
-    cues: { open: OPEN / 1000, pull: PULL / 1000, vanish: VANISH / 1000, close: CLOSE / 1000, back: BACK / 1000, end: END / 1000 },
-    warm: [300, 1000, 2000, 2800, 3500, 4300, 5000, 6000],
+    cues: { crack: CRACK / 1000, open: OPEN / 1000, pull: PULL / 1000, vanish: VANISH / 1000, close: CLOSE / 1000, back: BACK / 1000, end: END / 1000 },
+    warm: [300, 1000, 2000, 2800, 3500, 4300, 5000, 6000, 7000],
   };
 }
