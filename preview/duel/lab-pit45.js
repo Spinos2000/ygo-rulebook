@@ -46,14 +46,14 @@ function sky(scene, board) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 46, LIGHT ? 30 : 56, LIGHT ? 44 : 84), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: `varying vec3 c; varying vec2 vq; uniform float time, fill; ${NOISE}
       void main(){ vec2 q = position.xy; vq = q; float n = n2(q * .35 + vec2(0., time * .2)) * .65 + n2(q * 1. + vec2(time * .3, 3.)) * .35;
-        float far = smoothstep(-6., 7., q.y + (n - .5) * 3.);
-        vec3 deep = vec3(.001, .002, .018), high = vec3(.006, .02, .09);
-        c = mix(deep, high, far * (.55 + n * .5)) * fill * (.3 + .7 * far);
-        c += vec3(.012, .002, .006) * (1. - far) * fill; // 下は赤黒い底の気配
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.4 - .3, 1.); }`,
+        float far = smoothstep(2., 22., q.y);   // 床：遠い（上）ほど暗く霞む
+        vec3 deep = vec3(.002, .004, .028), high = vec3(.006, .02, .09);
+        c = mix(deep, high, (.25 + n * .6) * (1. - far * .75)) * fill;
+        c += vec3(.012, .002, .006) * (1. - smoothstep(-6., 4., q.y)) * fill; // 手前は赤黒い底の気配
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -.2, 1.); }`,
     fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc, spin, inw, eat, sink, flow; uniform vec2 hc, brd; ${NOISE} ${SWIRL}
-      void main(){ vec2 d = vq - hc; float r = length(d) / sc; float outS = smoothstep(0., .6, max(abs(vq.x) - brd.x, abs(vq.y) - brd.y)); float Rv = 12. * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); vec3 add = swirl(d, sc * .5, time, spin, inw, sink, outS) * (.38 + .12 * sink) * em;
-        add += vec3(.45, .6, 1.) * starDots(hc + d * (1. + flow), time) * (.75 + .3 * sink) * smoothstep(.5, 1.6, r);
+      void main(){ vec2 d = vq - hc; float r = length(d) / sc; float outS = smoothstep(0., .6, max(abs(vq.x) - brd.x, abs(vq.y) - brd.y)); float Rv = 12. * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); vec3 add = swirl(d, sc * .5, time, spin, inw, sink, outS) * (.38 + .12 * sink) * em * (1. - smoothstep(2., 16., vq.y) * .5);
+        float farF = smoothstep(2., 14., vq.y); vec2 sp = hc + d * (1. + flow); add += vec3(.45, .6, 1.) * (starDots(sp, time) * (1. - farF * .55) + starDots(sp * 2.3 + 5., time + 3.) * (.25 + farF * .9)) * (.75 + .3 * sink) * smoothstep(.5, 1.6, r);
         gl_FragColor = vec4(c + add * fill, alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
