@@ -102,7 +102,7 @@ function glow(scene, col, order = 4) {
     vertexShader: 'varying vec3 n, e; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix * normal); e = -mv.xyz; gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'varying vec3 n, e; uniform vec3 tint; uniform float alpha; void main(){ float f = pow(abs(dot(normalize(n), normalize(e))), 3.2); gl_FragColor = vec4(tint, alpha * f); }' }));
   m.renderOrder = order; scene.add(m);
-  return (p, s, a) => { m.visible = a > .005 && s > .01; if (!m.visible) return; m.position.copy(p); m.scale.setScalar(s); u.alpha.value = a; };
+  return (p, s, a, q, sy, sz) => { m.visible = a > .005 && s > .01; if (!m.visible) return; m.position.copy(p); m.scale.set(s, sy ?? s, sz ?? s); if (q) m.quaternion.copy(q); else m.quaternion.identity(); u.alpha.value = a; };
 }
 
 /** targets：無効にする相手の札 [{ at, face, gy, to }]（1枚）／cast：{ face, from, to, gy } */
@@ -114,10 +114,10 @@ export function build(ctx) {
   const back = tex(cardBack());
   const bg = sky(scene);
   const drift = softMotes(scene, LIGHT ? 50 : 90, { order: -1 }), haze = softMotes(scene, 34, { order: -2 });
-  const NR = 7, ray = rays(scene, NR, -1.5), clouds = softMotes(scene, LIGHT ? 70 : 110, { order: -1.8 }); // 背景：雲間からさす細い光の帯（カードより下の層）と金色の雲
+  const NR = 7, ray = rays(scene, NR, -1.5), clouds = softMotes(scene, LIGHT ? 70 : 110, { order: -1.8 }), NF = LIGHT ? 16 : 28, fog = softMotes(scene, NF, { order: -1.7 }); // 背景：雲間からさす細い光の帯（カードより下の層）と金色の雲
   const mainP = pillars(scene, 1, 3.2)[0], tgtP = pillars(scene, 1, 3.3)[0]; // 神の宣告に降りる柱／無効にされる札に降りる柱
   const sparks = softMotes(scene, LIGHT ? 200 : 300, { order: 3.4 }), orbs = softMotes(scene, LIGHT ? 90 : 150, { order: 3.5 });
-  const halo = glow(scene, [.45, .9, 2.2], 3.1), halo2 = glow(scene, [2., 1.5, .4], 3.15), tHalo = glow(scene, [.6, 1.1, 2.3], 3.25), flash = glow(scene, [1.6, 1.8, 2.3], 4);
+  const halo = glow(scene, [2., 1.55, .5], 3.1), halo2 = glow(scene, [2.2, 2.05, 1.6], 3.15), tHalo = glow(scene, [.6, 1.1, 2.3], 3.25), flash = glow(scene, [1.6, 1.8, 2.3], 4);
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
   const cast = ctx.cast ? make(ctx.cast.face) : null;
   const foe = tg ? make(tg.face) : null;
@@ -153,24 +153,32 @@ export function build(ctx) {
       for (let j = 0; j < 5; j++) clouds.put(cx + (j - 2) * sz * .32 + (H(i * 7 + j) - .5) * .4, cy + (H(i * 7 + j + 3) - .5) * sz * .3, z + (H(i * 7 + j + 6) - .5) * .4, sz * (.55 + H(i * 7 + j + 9) * .5), j % 3 ? [2.2, 1.55, .4] : [1.9, 1.5, .85], dark * (.05 + top * .07) * (.8 + .2 * Math.sin(time * .5 + i + j)));
     }
     clouds.end();
+    fog.begin(); // 立体の霧：ふくらみのある大きな塊がゆっくり漂う。天（上）ほど明るく、下は青く沈む。カードの文字が読める薄さ
+    if (dark > .002) for (let i = 0; i < NF; i++) {
+      const y = board.y + (H(i + 951) - .45) * board.h * .95 + Math.cos(time * .09 + i) * .5, top = Math.min(1, Math.max(0, (y - board.y) / board.h + .5));
+      fog.put(board.x + (H(i + 950) - .5) * board.w * 1.5 + Math.sin(time * .12 + i * 1.7) * .8, y, .25 + H(i + 952) * .9, 2 + H(i + 953) * 1.8, top > .55 ? [1.5, 1.45, 1.2] : [.55, .7, 1.1], dark * (.022 + top * .04) * (.8 + .2 * Math.sin(time * .4 + i)));
+    }
+    fog.end();
     drift.end(); haze.end();
 
     // メインオブジェクト：神の宣告。表で現れ、ふわふわ浮き上がり、自分へ裏を向けたまま相手の札の方へ向く。終わりに墓地へ
     if (cast) {
-      const up = io(seg(t, RISE, RISE + 1000)), turn = smoother(seg(t, LOCK - 200, LOCK + 1500)), outK = io(seg(t, BACK, END - 350)), p = up * (1 - outK), hop = Math.sin(outK * Math.PI) * 1.2;
+      const up = io(seg(t, RISE, RISE + 1000)), turn = smoother(seg(t, LOCK - 200, LOCK + 1500)), outK = io(seg(t, BACK, END - 120)), p = up * (1 - outK), hop = Math.sin(outK * Math.PI) * 1.2;
       const dA = ((toFoe - Math.PI / 2 + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, a = Math.PI / 2 + dA * turn + .22 * Math.sin(t / 360) * (1 - .7 * turn) * up; // 向く間も浮遊のゆれは続く（ゆっくり始まりゆっくり止まる） // 初めは自分と同じ向き（背を向けたまま）、相手の札へ向く
-      cast.holder.quaternion.copy(Qz.setFromAxisAngle(AZ, a - Math.PI / 2 + Math.PI * p)).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * p)); // 起き上がり→向きを、軸を固定した合成で回す（寝た札→立つ札が真後ろ180°で、球面補間の回り方が反転して飛ぶのを避ける）
+      cast.holder.quaternion.copy(Qz.setFromAxisAngle(AZ, (a - Math.PI / 2) * (1 - outK) + Math.PI * p)).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * p)); // 起き上がり→向きを、軸を固定した合成で回す（寝た札→立つ札が真後ろ180°で、球面補間の回り方が反転して飛ぶのを避ける）
       const bob = Math.sin(t / 520) * .12 * p, h = p * (CH * kc * .6 * 1.25 + .5);
       const adv = turn * .3, px = lerp(to.x, foeAt.x, adv), py = lerp(to.y, foeAt.y, adv), sideway = Math.sin(turn * Math.PI) * .25; // 回りながら相手へ少し進む弧
       cast.holder.position.set(lerp(px - Math.sin(toFoe) * sideway, gyMine.x, outK), lerp(py + Math.cos(toFoe) * sideway, gyMine.y, outK), .09 + h + bob + hop);
       cast.card.rotation.set(0, 0, 0); cast.card.scale.setScalar(lerp(kc * (1 + .25 * up), gyMine.w / CW, outK));
-      cast.card.opacity(t >= 0 && outK < 1 ? 1 : 0);
-      // メインオブジェクトエフェクト：青白い柱が降りて宣告の札を貫き、淡い光が札を包む
+      cast.card.opacity(t >= 0 ? 1 : 0); // 墓地に着くまで（終わりまで）同じ札が見え続ける
+      // メインオブジェクトエフェクト：宣告そのものが内側から金白に光り始める。向く間も光り続け、相手の札が消えたあと墓地へ行く間に静まる
       const cx = cast.holder.position.x, cy = cast.holder.position.y, cz = cast.holder.position.z; decX = cx; decY = cy; decZ = cz;
-      const pl = io(seg(t, GATHER + 200, GATHER + 1600)) * (1 - io(seg(t, BACK - 200, BACK + 500)));
-      mainP(cx, cy, 8.2 * (1 - pl), 9, .38 + .03 * Math.sin(time * 5), .6 * pl * flick(11, time), time, .35);
-      halo(A.set(cx, cy, cz), 1.3 + .1 * Math.sin(time * 3), .24 * up * (1 - outK) * (.8 + .2 * Math.sin(time * 4)));
-      halo2(A.set(cx, cy, cz + .1), .95, .22 * up * (1 - outK) * (.7 + .3 * Math.sin(time * 5 + 1)));
+      mainP(0, 0, 0, 0, 0, 0, 0);
+      const gl = io(seg(t, RISE, STRIKE)) * (1 - io(seg(t, MELT + 500, END - 500))) * (.88 + .12 * Math.sin(time * 3.1));
+      const [ce, cf, cb] = cast.card.children; cf.material.color.setRGB(1 + gl * .9, 1 + gl * .8, 1 + gl * .35); cb.material.color.setRGB(1 + gl * .9, 1 + gl * .8, 1 + gl * .35); ce.material.emissive.setRGB(1, .8, .35); ce.material.emissiveIntensity = gl * 1.6; // 内側からじわじわ強くなる光
+      const sk = cast.card.scale.x;
+      halo(A.set(cx, cy, cz), CW * sk * .78, gl * .34, cast.holder.quaternion, CH * sk * .78, .45);
+      halo2(A.set(cx, cy, cz), CW * sk * .52, gl * .3, cast.holder.quaternion, CH * sk * .52, .3);
       sparks.begin();
       for (let n = 0; n < 36 && up > .05 && outK < 1; n++) { // 浮く時の光の粒（札のまわりでゆるく立ちのぼる）
         const u = (H(n + 40) + time * (.2 + H(n + 41) * .3)) % 1, g = H(n + 42) * 6.283 + time * .5;
@@ -226,7 +234,7 @@ export function build(ctx) {
 
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
   return {
-    end: END, layout, draw, low: [bg.m, drift.mesh, haze.mesh, ray.mesh, clouds.mesh],
+    end: END, layout, draw, low: [bg.m, drift.mesh, haze.mesh, ray.mesh, clouds.mesh, fog.mesh],
     arrive: (ctx.targets || []).map(() => ARRIVE),
     white: t => io(seg(t, MELT - 350, MELT + 120)) * (1 - io(seg(t, MELT + 380, MELT + 1700))), // 明転：相手の札を打つ光で画面が白くなり、白の中で札が消え、白から戻る
     light: t => 1 - .8 * io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))),
