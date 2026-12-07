@@ -1,17 +1,22 @@
 // 死者蘇生の見本だけで使う外の部品。版を固定した jsdelivr から読み、読めない部品は使わない（今までの描き方のまま動く）。
 //   postprocessing 6.39.6（Zlib） https://github.com/pmndrs/postprocessing … 光の筋・衝撃波のゆがみ・輪郭のなめらか化（SMAA）
 //   three.quarks 0.16.0（MIT） https://quarks.art … 火花と煙の粒
-// どちらも three は lab-3d.js と同じ cdnjs の 0.170.0 を使う（lab-45.html の対応表）。?ext=0 で使わない
+//   troika-three-text 0.54.0（MIT） https://github.com/protectwise/troika … 3Dの中の文字（カード名・攻撃力）。字は M PLUS 1p 太さ700（OFL-1.1、版固定の jsdelivr・829KB）
+// どれも three は lab-3d.js と同じ cdnjs の 0.170.0 を使う（lab-45.html の対応表）。?ext=0 で使わない
 import { THREE, LIGHT, BOARD } from './lab-3d.js';
 
 const PP = 'https://cdn.jsdelivr.net/npm/postprocessing@6.39.6/build/index.js';
 const TQ = 'https://cdn.jsdelivr.net/npm/three.quarks@0.16.0/dist/three.quarks.esm.js';
+const TT = 'https://cdn.jsdelivr.net/npm/troika-three-text@0.54.0/dist/troika-three-text.esm.js';
+const FONT = 'https://cdn.jsdelivr.net/npm/@fontsource/m-plus-1p@5.3.1/files/m-plus-1p-japanese-700-normal.woff';
 
 export async function load(ms = 6000) {
   const late = new Promise(ok => setTimeout(() => ok(null), ms));
   const one = u => Promise.race([import(u).catch(e => { console.warn('追加の部品を読めません', u, e); return null; }), late]);
-  const [pp, tq] = await Promise.all([one(PP), one(TQ)]);
-  return { pp, tq };
+  // 字のファイルが読めない時は3Dの文字を使わない（代わりの細い字で出てしまわないように）
+  const font = Promise.race([fetch(FONT).then(r => r.ok ? r.arrayBuffer().then(() => true) : false).catch(() => false), late]);
+  const [pp, tq, tt, got] = await Promise.all([one(PP), one(TQ), one(TT), font]);
+  return { pp, tq, tx: tt && got ? tt : null };
 }
 
 /* ---------- 仕上げの描き方 ----------
@@ -105,6 +110,48 @@ export function particles(tq, parent, u) {
       sparks.ps.emitter.updateWorldMatrix(true, false); smoke.ps.emitter.updateWorldMatrix(true, false);
       step(smoke, (t - smokeAt) / 1000); step(sparks, (t - sparkAt) / 1000);
       for (const v of batch.batches) v.update();
+    },
+  };
+}
+
+/* ---------- 3Dの中の文字（troika-three-text） ----------
+   召喚した札の上に、カード名と攻撃力（守備表示なら守備力）を、いつも読める向きで浮かべる。太さは700 */
+export function labels(tx, parent, u) {
+  const make = (size, color) => {
+    const m = new tx.Text();
+    Object.assign(m, { font: FONT, fontSize: size, color, anchorX: 'center', anchorY: 'bottom', outlineWidth: size * .11, outlineColor: 0x01211b, whiteSpace: 'nowrap', sdfGlyphSize: 64 });
+    m.material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+    m.renderOrder = 3.9; m.visible = false; m.frustumCulled = false; parent.add(m); return m;
+  };
+  const name = make(u * .36, 0xe4f6ef), num = make(u * .5, 0xf2dc8e);
+  const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), at = new THREE.Vector3(), side = new THREE.Vector3(), p = new THREE.Vector3();
+  let key = '';
+  const ready = () => !!(name.textRenderInfo && num.textRenderInfo);
+  return {
+    ready,
+    /** monster＝{ def:{ name, atk, def } }。選んだ時点で呼ぶと、召喚の時には字の準備が出来ている */
+    set(monster, defense) {
+      const k = monster.def.name + ':' + defense; if (k === key) return; key = k;
+      name.text = monster.def.name; num.text = defense ? `守備表示 DEF ${monster.def.def}` : `ATK ${monster.def.atk}`;
+      num.color = defense ? 0xbfe2ff : 0xf2dc8e;
+      name.sync(); num.sync();
+    },
+    /** k＝濃さ(0〜1)、x,y,z＝足元の位置（卓の座標）。画面の左右からはみ出す時だけ内へ寄せる */
+    draw(k, x, y, z, camera) {
+      const on = k > .01 && ready();
+      name.visible = num.visible = on;
+      if (!on) return;
+      const half = Math.max(...[name, num].map(m => (m.textRenderInfo.blockBounds[2] - m.textRenderInfo.blockBounds[0]) / 2));
+      const host = name.parent; host.updateWorldMatrix(true, false);   // 組み立ての後で卓の入れ物へ移されるので、今の親を見る
+      q.copy(host.getWorldQuaternion(q2)).invert().multiply(camera.getWorldQuaternion(q2));
+      const rise = (1 - (1 - k) ** 3) * u * .18;
+      // 画面の上での左右の位置と幅（-1〜1）を測って、端を超える分だけ横へずらす
+      camera.updateWorldMatrix(true, false); at.set(x, y, z + u * .5); host.localToWorld(at); side.setFromMatrixColumn(camera.matrixWorld, 0);
+      const wide = half * host.getWorldScale(p).x, mid = p.copy(at).project(camera).x, span = Math.abs(p.copy(at).addScaledVector(side, wide).project(camera).x - mid);
+      const shift = mid + span > .95 ? .95 - span - mid : mid - span < -.95 ? span - .95 - mid : 0;
+      if (shift && span > 0) { at.addScaledVector(side, shift / span * wide); x = host.worldToLocal(at).x; }
+      for (const m of [name, num]) { m.quaternion.copy(q); m.fillOpacity = k; m.outlineOpacity = k * .95; }
+      num.position.set(x, y, z + rise); name.position.set(x, y + u * .08, z + rise + u * .62);
     },
   };
 }

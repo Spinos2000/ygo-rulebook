@@ -4,7 +4,7 @@
 const STATS = 'https://cdn.jsdelivr.net/npm/stats-gl@4.2.3/dist/main.js';
 const LIMIT = 33.4;
 
-export async function meter(gl) {
+export async function meter() {
   const box = document.createElement('div');
   box.id = 'perf'; box.setAttribute('aria-hidden', 'true');
   box.style.cssText = 'position:fixed;left:4px;top:4px;z-index:10000;pointer-events:none;font:800 12px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#eafff6;background:rgba(0,10,12,.86);border:2px solid #3fd6a8;border-radius:8px;padding:4px 9px 5px;white-space:nowrap';
@@ -15,8 +15,7 @@ export async function meter(gl) {
   let stats = null;
   try {
     const { default: Stats } = await import(STATS);
-    stats = new Stats({ trackGPU: true, horizontal: true });
-    await stats.init(gl);
+    stats = new Stats({ trackGPU: false, horizontal: true });   // GPU の時間は取らない（描く面が別の枠の中にあり、iPhone の Safari では取れないため）
     stats.dom.style.cssText = 'position:fixed;left:4px;top:70px;z-index:10000;opacity:.92;pointer-events:none';
     document.body.appendChild(stats.dom);
   } catch (e) { console.warn('メーターの部品を読めません（数字だけ出します）', e); stats = null; }

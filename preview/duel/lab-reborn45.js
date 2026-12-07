@@ -291,6 +291,8 @@ export function build(ctx) {
   const look = ctx.ext?.look || null;
   let grains = null;
   if (ctx.ext?.tq) try { grains = ctx.ext.mod.particles(ctx.ext.tq, scene, sample.w); } catch (e) { console.warn('粒の部品を使えません', e); }
+  let words = null;   // 召喚した札の名前と攻撃力（3Dの文字）。読めない時は今までの表示
+  if (ctx.ext?.tx) try { words = ctx.ext.mod.labels(ctx.ext.tx, scene, sample.w); } catch (e) { console.warn('3Dの文字を使えません', e); }
   let ankhLight = null, slit = null;   // 光の筋の出どころ（アンクと同じ形／地面の裂け目）。画面には描かない
   if (look) {
     const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(.22, .95, .78), transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
@@ -585,7 +587,12 @@ export function build(ctx) {
     // 墓地の枚数：選んだ札が出ると持ち主の墓地が1減り、最後に死者蘇生が自分の墓地へ入る
     const outOf = t > HOLD + 1 ? R.monsters[pickNow.card].owner : -1;
     for (const o of [0, 1]) { const n = R.counts[o]; if (n) n.textContent = String(R.base[o] - (outOf === o ? 1 : 0) + (o === 0 && t >= CAST + 930 ? 1 : 0)); }
-    const note = pickNow.def ? seg(t, HIT + 250, HIT + 500) * (1 - seg(t, END - 260, END - 20)) : 0;
+    if (words) {
+      if (t > HOLD + 1) words.set(R.monsters[pickNow.card], pickNow.def);
+      const k = t > HOLD + 1 ? seg(t, HIT + 260, HIT + 560) * (1 - seg(t, END - 280, END - 40)) : 0;
+      words.draw(k, zx, zy + sample.w * .55, .55, ctx.camera);
+    }
+    const note = pickNow.def && !words?.ready() ? seg(t, HIT + 250, HIT + 500) * (1 - seg(t, END - 260, END - 20)) : 0;
     ui.tag.style.visibility = note > .02 ? 'visible' : 'hidden';
     if (note > .02) {
       const r = layoutFan().zr[pickNow.zone], text = `守備表示　DEF ${R.monsters[pickNow.card].def.def}`;
