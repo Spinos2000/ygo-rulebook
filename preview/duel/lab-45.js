@@ -32,6 +32,8 @@ main().catch(fail);
 async function main() {
   window.__started = true;
   window.__fx3d = { q: 'sp' };
+  // 幅860pxをまたぐと卓が丸ごと作り直され、覚えているマスや見本の墓地が消える（死者蘇生は札も出すマスも選べなくなる）ので、読み込み直す
+  if (REBORN) matchMedia('(max-width: 860px)').addEventListener('change', () => location.reload());
   step = '卓を開く';
   const frame = $('table'), seen = [];
   // 卓の中で起きたエラーも理由に出せるように控える
