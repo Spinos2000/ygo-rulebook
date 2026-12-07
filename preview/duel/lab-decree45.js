@@ -52,11 +52,12 @@ function pillars(scene, n, order) {
         float dust = smoothstep(.92, 1., dh) * .5; // 光の中に舞うちり
         float mott = .45 + .55 * sin(vz * 8. - time * .5 + ph * 2.) * sin(vz * 3.3 + ph); // 明暗のむら
         float band = .5 + .5 * sin(ang * 24. + ph * 3. + vz * 1.5 - time * .3), band2 = .5 + .5 * sin(ang * 9. - ph * 2. + vz * 2. + time * .2); // 縦に細かい明暗のすじ（オーロラの帯）
-        float streak = (.15 + .85 * band * (.45 + .55 * band2)) * mott + dust;
+        float fl = .5 + .5 * sin(vz * 15. + time * 3.6 + ang * 2. + ph), fl2 = .5 + .5 * sin(vz * 6. + time * 2.2 - ph * 2.); // 筋が上から下へ流れ落ち続ける
+        float streak = (.3 + .7 * band * (.45 + .55 * band2)) * mott * (.55 + .3 * fl + .15 * fl2) * 1.5 + dust;
         float flow = .5 + .5 * sin(vz * 6. - time * 1.6 + ph * 2.);
         vec3 col = mix(mix(vec3(.95, .9, .7), vec3(1., .72, .18), mixY + smoothstep(.75, 1., vz) * .15), vec3(.9, .55, .08), band2 * .55); // 白・黄・金の濃淡（1以下で白に飽和させない）
         float fade = smoothstep(0., .3, vz) * (.5 + .5 * vz); // 上が明るく、下は地面の近くで溶けて消える
-        gl_FragColor = vec4(col, alpha * op * f * (.25 + streak * .75) * fade); }` }));
+        gl_FragColor = vec4(col, alpha * op * f * (.35 + streak * .75) * fade); }` }));
   return Array.from({ length: n }, (_, i) => {
     const g = new THREE.Group(); scene.add(g);
     const meshes = [mk(.55, 1.2, .95, i * 2.1), mk(1, 1.7, .7, i * 1.3 + 1), mk(1.9, 2.8, .42, i * .7 + 2)].map((m, j) => { m.scale.set(1, 1, 1); m.renderOrder = order + j * .01; m.frustumCulled = false; g.add(m); return m; });
@@ -88,7 +89,7 @@ function rays(scene, N, order) {
         float g = .5 + .5 * sin(p * 2.3 + vz * 1.2); // 白と黄色の2系統（動かない）
         vec3 col = mix(vec3(.95, .9, .72), vec3(1., .7, .16), g);
         float fade = smoothstep(0., .32, vz) * (.45 + .55 * vz);
-        gl_FragColor = vec4(col, a * f * fade * ((.2 + .8 * (.5 + .5 * sin(atan(lp.y, lp.x) * 14. + p * 3. + vz * 1.2))) * (.4 + .6 * mott) + dust * f * .4)); }` }), N);
+        gl_FragColor = vec4(col, a * f * fade * ((.2 + .8 * (.5 + .5 * sin(atan(lp.y, lp.x) * 14. + p * 3. + vz * 1.2))) * (.4 + .6 * mott) * (.6 + .4 * sin(vz * 12. + time * 2.8 + p * 2.)) + dust * f * .4)); }` }), N);
   mesh.frustumCulled = false; mesh.renderOrder = order; mesh.count = 0; scene.add(mesh);
   const o = new THREE.Object3D(), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1); let n = 0;
   return { mesh,
@@ -119,7 +120,7 @@ export function build(ctx) {
   const NR = 11, ray = rays(scene, NR, -1.5), clouds = softMotes(scene, LIGHT ? 70 : 110, { order: -1.8 }), NF = LIGHT ? 16 : 28, fog = softMotes(scene, NF, { order: -2.5 }), NF2 = LIGHT ? 12 : 20, fog2 = softMotes(scene, NF2, { order: -1.6 }), NC2 = LIGHT ? 6 : 10, cloud2 = softMotes(scene, NC2 * 4, { order: -1.55 }); // 背景：雲間からさす細い光の帯（カードより下の層）と金色の雲
   const mainP = pillars(scene, 1, 3.2)[0], tgtP = pillars(scene, 1, 3.3)[0]; // 神の宣告に降りる柱／無効にされる札に降りる柱
   const sparks = softMotes(scene, LIGHT ? 200 : 300, { order: 3.4 }), orbs = softMotes(scene, LIGHT ? 90 : 150, { order: 3.5 });
-  const halo = glow(scene, [2., 1.55, .5], 3.1), halo2 = glow(scene, [2.2, 2.05, 1.6], 3.15), tHalo = glow(scene, [.6, 1.1, 2.3], 3.25), flash = glow(scene, [1.6, 1.8, 2.3], 4);
+  const halo = glow(scene, [2., 1.55, .5], 3.1), halo2 = glow(scene, [2.2, 2.05, 1.6], 3.15), tHalo = glow(scene, [1., .72, .22], 3.25), flash = glow(scene, [1., .85, .45], 4);
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
   const cast = ctx.cast ? make(ctx.cast.face) : null;
   const foe = tg ? make(tg.face) : null;
@@ -210,8 +211,8 @@ export function build(ctx) {
       foe.card.opacity(t >= 0 && fade > 0 ? fade : 0);
       // メインエフェクト：太い光の柱が降りて札を打つ
       const gw = Math.pow(seg(t, STRIKE, MELT), 1.2), pl = io(seg(t, STRIKE - 450, STRIKE)) * (1 - io(seg(t, MELT + 100, MELT + 500)));
-      tgtP(foeAt.x, foeAt.y, 8.2 * (1 - pl), 9, .7 + .06 * Math.sin(time * 6) + hit * .1 + gw * .25, .85 * pl * (.55 + .45 * gw) * (.85 + .15 * flick(12, time)), time, .5);
-      tHalo(A.set(foeAt.x, foeAt.y, fz_), 1.2 + melt * 1.2, (.2 * rise + .5 * Math.sin(Math.min(1, hit) * Math.PI)) * (1 - io(seg(t, MELT + 100, MELT + 600))) * (t > STAND ? 1 : 0));
+      tgtP(foeAt.x, foeAt.y, 8.2 * (1 - pl), 9, .7 + .06 * Math.sin(time * 6) + hit * .1 + gw * .25, 1.5 * pl * (.7 + .3 * gw) * (.88 + .12 * flick(12, time)), time, .5);
+      tHalo(A.set(foeAt.x, foeAt.y, fz_), 1.2 + melt * 1.2, (.12 * rise + .22 * Math.sin(Math.min(1, hit) * Math.PI)) * (1 - io(seg(t, MELT + 100, MELT + 600))) * (t > STAND ? 1 : 0));
       shake = Math.max(shake, t > STRIKE - 300 ? (.05 + .27 * gw) * (1 - io(seg(t, MELT + 250, MELT + 600))) * (.85 + .15 * Math.sin(t / 45)) : 0); // 強い光がさしている間、揺れは徐々に大きくなる
       // 札と同じ色のオーブ：札の形からほどけて立ちのぼり、消えていく。一部は相手の墓地へ向かう
       const NO = LIGHT ? 56 : 96, rv = V(-Math.sin(toMe), Math.cos(toMe), 0);
@@ -239,7 +240,7 @@ export function build(ctx) {
       ray.put(A, thick ? P : P.set(lerp(A.x, r.x, g), r.y, lerp(9, .1, g)), r.r, dark * f * (thick ? g : 1) * flick(i * 5 + 30, time) * (thick ? .5 : .42) * (1 - gone * .8) * (1 - bye), i * 1.7);
     }
     ray.end();
-    flash(A.set(foeAt.x, foeAt.y, .6), .6 + out(seg(t, STRIKE, STRIKE + 700)) * 3.2, (t > STRIKE && t < STRIKE + 700) ? (1 - seg(t, STRIKE, STRIKE + 700)) * .4 : 0);
+    flash(A.set(foeAt.x, foeAt.y, .6), .6 + out(seg(t, STRIKE, STRIKE + 700)) * 3.2, (t > STRIKE && t < STRIKE + 700) ? (1 - seg(t, STRIKE, STRIKE + 700)) * .2 : 0);
     st.render(shake);
   };
 
