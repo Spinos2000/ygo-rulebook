@@ -13,6 +13,24 @@ const BLUE = [.25, .55, 1.15], NAVY = [.1, .2, .75], RED = [.95, .1, .08], DARKR
 const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }`;
 
+// 穴へ向かって巻き込む暗い渦の腕（ブラック・ホールの背景と同じ作り：内側ほど速く回る、層の違う腕）。NOISE の後に入れる
+const SWIRL = `float fb2(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.7) * .3 + n2(p * 4.3 + 9.1) * .15; }
+  vec3 swirl(vec2 d, float sc, float time){
+    float r = length(d) / sc + .001, a = atan(d.y, d.x) + 2.4 * log(r + .35) - time * (.28 + 1.5 / (r + .9)); vec2 w = vec2(cos(a), sin(a));
+    float n = fb2(w * 2.1 + vec2(r * .75, r * .31)), fine = fb2(w * 5.5 + vec2(-r * 1.9, r * 1.1) + 7.);
+    float ridge = pow(.5 + .5 * sin(a * 3. + n * 3.2), 2.) * smoothstep(.3, .75, n);
+    float glow = exp(-r * .6);
+    vec3 c = vec3(.002, .003, .014);
+    c = mix(c, vec3(.006, .03, .15), smoothstep(.12, .45, ridge));
+    c = mix(c, vec3(.03, .1, .42), smoothstep(.35, .7, ridge) * smoothstep(.35, .65, fine));
+    c += vec3(.2, .4, 1.) * pow(smoothstep(.65, .99, ridge), 2.2) * smoothstep(.5, .8, fine) * .7;
+    c = mix(c, c * vec3(2.6, .3, .3) + vec3(.1, .008, .012), glow);   // 穴の近くは血の赤
+    return c * smoothstep(.15, .8, r) * mix(1., .4, smoothstep(5., 12., r)); }
+  float starDots(vec2 p, float time){ float s = 0.;
+    for (int k = 0; k < 2; k++) { vec2 g = p * (k == 0 ? 6. : 13.), id = floor(g), f = fract(g) - .5; float h = h2(id + float(k) * 17.); vec2 o = (vec2(h2(id + 3.1), h2(id + 7.7)) - .5) * .6;
+      s += step(k == 0 ? .8 : .86, h) * smoothstep(k == 0 ? .16 : .1, 0., length(f - o)) * (.55 + .45 * sin(time * 2. + h * 40.)) * (k == 0 ? 1. : .7); }
+    return s; }`;
+
 // 時刻（ms）。0＝発動モーションの後
 const DARK = 150, CRACK = 500, OPEN = 2000, SHAKE = 3100, PULL = 3500, VANISH = 5000, CLOSE = 5400, BACK = 6300, END = 7900;
 
@@ -23,17 +41,13 @@ function sky(scene) {
     vertexShader: `varying vec3 c; varying vec2 vq; uniform float time, fill; ${NOISE}
       void main(){ vec2 q = position.xy; vq = q; float n = n2(q * .35 + vec2(0., time * .2)) * .65 + n2(q * 1. + vec2(time * .3, 3.)) * .35;
         float far = smoothstep(-6., 7., q.y + (n - .5) * 3.);
-        vec3 deep = vec3(.002, .004, .035), high = vec3(.012, .04, .18);
+        vec3 deep = vec3(.001, .002, .018), high = vec3(.006, .02, .09);
         c = mix(deep, high, far * (.55 + n * .5)) * fill * (.3 + .7 * far);
         c += vec3(.012, .002, .006) * (1. - far) * fill; // 下は赤黒い底の気配
         gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.4 - .3, 1.); }`,
-    fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc; uniform vec2 hc; ${NOISE}
-      void main(){ vec2 d = vq - hc; float r = length(d) / sc + .001, a = atan(d.y, d.x), lr = log(r + .35), sp = a + lr * 1.6; vec2 dir = vec2(cos(sp), sin(sp));
-        float v = n2(dir * 2.6 + vec2(lr * 4. + time * .55, -lr * 3.)) * .6 + n2(dir * 5.5 + vec2(lr * 9. + time * 1.0, lr * 5.)) * .4;
-        float glow = exp(-r * .5);
-        vec3 add = mix(vec3(.01, .04, .22), vec3(.35, .015, .03), glow * glow) * pow(v, 2.6) * (.2 + glow * .7) * .4; // 穴へ流れ込む暗い層
-        add += vec3(.3, .008, .015) * exp(-r * 1.6) * .3;                                                       // 穴のまわりだけ赤く
-        float star = step(.994, h2(floor(vq * 6.))) * (.5 + .5 * sin(time * 2. + h2(floor(vq * 6.)) * 40.)); add += vec3(.3, .4, .9) * star * .5 * (1. - glow);
+    fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc; uniform vec2 hc; ${NOISE} ${SWIRL}
+      void main(){ vec2 d = vq - hc; float r = length(d) / sc; vec3 add = swirl(d, sc * .5, time) * .85;
+        add += vec3(.45, .6, 1.) * starDots(vq, time) * .75 * smoothstep(.5, 1.6, r);
         gl_FragColor = vec4(c + add * fill, alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
@@ -119,9 +133,9 @@ function veil(scene, S, cx, cy, board) {
   const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time;
-      void main(){ float r = length(wp - c) / S; float dk = smoothstep(.1, 1.6, r) * 1.0, rg = exp(-r * 2.6) * (.8 + .2 * sin(time * 3.));
-        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); float al = min(.97, max(dk, rg * .6)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
+    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time; ${NOISE} ${SWIRL}
+      void main(){ float r = length(wp - c) / S; float dk = smoothstep(.1, .95, r) * 1.0, rg = exp(-r * 4.2) * (.8 + .2 * sin(time * 3.));
+        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); vec3 sw = swirl(wp - c, S * .5, time) + vec3(.45, .6, 1.) * starDots(wp, time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .6)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
   m.position.set(board.x, board.y, .012); m.renderOrder = -1.9; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -130,8 +144,8 @@ function veil(scene, S, cx, cy, board) {
 function solids(scene, geo, n, o) {
   const u = { alpha: { value: o.alpha }, rim: { value: new THREE.Vector3(...o.rim) }, rimK: { value: o.rimK } };
   const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: o.alpha < 1, depthWrite: o.alpha >= 1,
-    vertexShader: 'varying vec3 n, vc; void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.); n = normalize(normalMatrix * mat3(instanceMatrix) * normal); vc = instanceColor; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 n, vc; uniform vec3 rim; uniform float alpha, rimK; void main(){ vec3 N = normalize(n); float dif = .1 + 1.05 * pow(max(dot(N, normalize(vec3(.1, .75, .65))), 0.), 1.2); float r = pow(1. - abs(N.z), 2.2); gl_FragColor = vec4(vc * dif + rim * r * rimK, alpha); }' }), n);
+    vertexShader: 'varying vec3 n, nw, vc; void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.); mat3 im = mat3(instanceMatrix); vec3 sc = vec3(length(im[0]), length(im[1]), length(im[2])); nw = normalize(im * (normal / sc)); n = normalize(normalMatrix * nw); vc = instanceColor; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 n, nw, vc; uniform vec3 rim; uniform float alpha, rimK; void main(){ vec3 N = normalize(n); float dif = .05 + 1.25 * pow(max(dot(normalize(nw), normalize(vec3(-.25, -.45, .85))), 0.), 1.6); float r = pow(1. - abs(N.z), 2.2); gl_FragColor = vec4(vc * dif + rim * r * rimK, alpha); }' }), n);
   mesh.frustumCulled = false; mesh.renderOrder = o.order; mesh.count = n;
   for (let i = 0; i < n; i++) mesh.setColorAt(i, new THREE.Color(0, 0, 0));
   scene.add(mesh);
@@ -207,7 +221,7 @@ export function build(ctx) {
       const lag = io(seg(open, .1 + H(i + 103) * .3, .7 + H(i + 103) * .3)), tilt = lag * (.45 + H(i + 104) * .55);
       qa.setFromAxisAngle(AZ, a); qb.setFromAxisAngle(AY, -tilt); qa.multiply(qb);
       const r = R + len * (.35 + .1 * Math.cos(tilt)), sm = open > .02 ? 1 : 0;
-      slabs.put(i, foeAt.x + Math.cos(a) * r, foeAt.y + Math.sin(a) * r, .03 + Math.sin(tilt) * len * .18 - lag * .02, len * sm * closeK, wid * sm * closeK, th * sm * closeK, qa, i % 3 ? [.5, .42, .5] : [.62, .36, .4]);
+      slabs.put(i, foeAt.x + Math.cos(a) * r, foeAt.y + Math.sin(a) * r, .03 + Math.sin(tilt) * len * .18 - lag * .02, len * sm * closeK, wid * sm * closeK, th * sm * closeK, qa, i % 3 ? [.62, .55, .66] : [.72, .46, .5]);
     }
     slabs.end();
 
