@@ -16,9 +16,10 @@ const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 
 // 穴へ向かって巻き込む暗い渦の腕（ブラック・ホールの背景と同じ作り：内側ほど速く回る、層の違う腕）。NOISE の後に入れる
 const SWIRL = `float fb2(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.7) * .3 + n2(p * 4.3 + 9.1) * .15; }
   vec3 swirl(vec2 d, float sc, float time, float spin, float inw, float sink, float hi){
-    float r = length(d) / sc + .001, rp = r + inw * .14 + inw * inw * .006, a = atan(d.y, d.x) + (2.4 + sink * .25) * log(r + .35) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .9); vec2 w = vec2(cos(a), sin(a));
+    float r = length(d) / sc + .001, rp = r + inw * .14 + inw * inw * .006, a = atan(d.y, d.x) + (2.4 + sink * .08) * log(r + .35) - spin * .28 - (2.2 * (1. - exp(-time / 2.2)) * .9 + spin * .1) * 1.5 / (r + .9); vec2 w = vec2(cos(a), sin(a));
     float n = fb2(w * 2.1 + vec2(rp * .75, rp * .31)), fine = fb2(w * 5.5 + vec2(-rp * 1.9, rp * 1.1) + 7.);
-    float ridge = pow(.5 + .5 * sin(a * 3. + n * 3.2), 2.) * smoothstep(.3, .75, n);
+    float pt = n2(normalize(d + 1e-5) * 2.4 + vec2(r * 1.5 + time * .04, -r * .8) + 11.); // 渦の弧を輪に見せない：方向ごとにまだらに途切れさせる
+    float ridge = pow(.5 + .5 * sin(a * 3. + n * 3.2), 2.) * smoothstep(.3, .75, n) * (.3 + .7 * smoothstep(.32, .6, pt));
     float glow = exp(-r * .6);
     vec3 c = vec3(.002, .003, .014);
     c = mix(c, vec3(.006, .03, .15), smoothstep(.12, .45, ridge));
@@ -27,10 +28,11 @@ const SWIRL = `float fb2(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.7) * .3 + 
     c = mix(c, c * vec3(2.6, .3, .3) + vec3(.1, .008, .012), glow * clamp(.35 + 1.1 * n, 0., 1.));   // 穴の近くは血の赤
     return c * smoothstep(.15, .8, r) * mix(1., .4, smoothstep(5., 12., r)); }
   vec4 vortex(vec2 d, float sc, float time, float spin, float inw, float sink){
-    float r = length(d) / sc + .001, rp = r + inw * .14 + inw * inw * .006, a = atan(d.y, d.x) + (2.6 + sink * .5) * log(r + .3) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .7); vec2 w = vec2(cos(a), sin(a));
+    float r = length(d) / sc + .001, rp = r + inw * .14 + inw * inw * .006, a = atan(d.y, d.x) + (2.6 + sink * .12) * log(r + .3) - spin * .28 - (2.2 * (1. - exp(-time / 2.2)) * .9 + spin * .1) * 1.5 / (r + .7); vec2 w = vec2(cos(a), sin(a));
     float n = fb2(w * 2.1 + vec2(rp * .75, rp * .31)), fine = fb2(w * 5.5 + vec2(-rp * 1.9, rp * 1.1) + 7.);
-    float band = .5 + .5 * sin(a * 2. + n * 2.4);
-    float m = smoothstep(.3, .95, band) * (.55 + .45 * n);
+    float band = .5 + .5 * sin(a * 2. + n * 4.2 + fine * 1.6);
+    float pt = n2(normalize(d + 1e-5) * 2.4 + vec2(r * 1.5 + time * .04, -r * .8) + 11.);
+    float m = smoothstep(.3, .95, band) * (.55 + .45 * n) * (.3 + .7 * smoothstep(.32, .6, pt));
     return vec4(mix(vec3(.002, .006, .045), vec3(.01, .028, .13), m), m); }
   float starDots(vec2 p, float time, float rad){ float s = 0.;
     for (int k = 0; k < 2; k++) { vec2 g = p * (k == 0 ? 6. : 13.), id = floor(g), f = fract(g) - .5; float h = h2(id + float(k) * 17.); vec2 o = (vec2(h2(id + 3.1), h2(id + 7.7)) - .5) * .6;
@@ -79,11 +81,12 @@ function pit(scene, S, cx, cy, board) {
   const u = { time: { value: 0 }, open: { value: 0 }, cr: { value: 0 }, arm: { value: Array.from({ length: 13 }, () => new THREE.Vector4()) }, grow: { value: new Array(13).fill(0) }, wid: { value: .07 }, hwM: { value: .1 }, rcM: { value: .3 }, bb: { value: new THREE.Vector4(board.x, board.y, board.w * .48, board.h * .44) } };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 p, wp; void main(){ p = position.xy * 2.; wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 p, wp; uniform float time, cr; uniform vec4 bb; ${NOISE} ${HOLE}
+    extensions: { derivatives: true }, fragmentShader: `varying vec2 p, wp; uniform float time, cr; uniform vec4 bb; ${NOISE} ${HOLE}
       void main(){
         if (abs(wp.x - bb.x) > bb.z || abs(wp.y - bb.y) > bb.w) discard;
         float Lp = length(p);
         float d = open > .01 ? holeD(p) : 1.;
+        vec2 gdH = normalize(vec2(dFdx(d), dFdy(d)) + 1e-6), Lg = normalize(vec2(-.55, .6)); float rk = n2(p * 38.) * .5 + n2(p * 90.) * .5; // 縁の岩のふち：光は左上
         vec3 col = vec3(0.); float al = 0.;
         if (open > .01 && d < 0.) discard; // 穴の中は下の立体の穴
         // 割れた地面のまわりを暗く
@@ -96,13 +99,15 @@ function pit(scene, S, cx, cy, board) {
           float pp = dot(qq, vec2(-dd.y, dd.x)) + (n2(vec2(t * 6., float(k) * 5.3)) - .5) * wid * 2.6;
           float w = wid * pow(1. - clamp(t, 0., 1.), .7) * (.5 + 1.1 * n2(vec2(t * 11., float(k) * 3.7))) + .004 * (1. - t), sd = abs(pp) - w;
           if (sd < best) { best = sd; bw = w; bside = pp; } }
-        if (best < .05) {
+        vec2 gdC = normalize(vec2(dFdx(best), dFdy(best)) + 1e-6);
+        if (best < .06) {
           if (best < 0.) { float dpt = clamp(-best / bw, 0., 1.); float glow = 1. - smoothstep(0., .2, dpt); col = vec3(.005, 0., .002) + vec3(.8, .12, .035) * glow * glow * .6; al = 1.; }
           else if (best < .0035) { col = vec3(.75, .12, .04); al = .75; }
-          else if (best < .022) { col = vec3(.015, 0., .006); al = .9; }
-          else { float lip = 1. - smoothstep(.022, .05, best); al = max(al, lip * (bside > 0. ? .45 : .7)); col = vec3(.015, 0., .006); }
+          else if (best < .034) { float lit = clamp(dot(-gdC, Lg) * .5 + .5, 0., 1.), th = 1. - smoothstep(.0035, .034, best); col = mix(vec3(.008, .002, .004), vec3(.14, .06, .065), lit * lit * (.4 + .6 * th)) * (.55 + .7 * rk); al = mix(.6, .94, th); } // 岩のふち：厚みの斜面（光側は明るく、反対側は影）
+          else { float lip = 1. - smoothstep(.034, .06, best); al = max(al, lip * (bside > 0. ? .45 : .7)); col = vec3(.015, 0., .006); }
         }
         if (open > .01) {
+          float lg = 1. - smoothstep(.012, .055, d); if (lg > 0.) { float lit = clamp(dot(-gdH, Lg) * .5 + .5, 0., 1.); col = mix(col, mix(vec3(.008, .002, .004), vec3(.14, .06, .065), lit * lit * (.4 + .6 * lg)) * (.55 + .7 * rk), lg * .92); al = max(al, lg * .94); } // 穴の縁の岩のふち
           float rim = (1. - smoothstep(0., .011, d)) * (.65 + .5 * n2(p * 16. + vec2(time * 2., 0.))); // 縁の赤橙の溶岩の光
           col = mix(col, vec3(1., .16, .04), min(1., rim)); al = max(al, min(1., rim * 1.1));
           float lava = exp(-d * 26.) * .22 * min(1., open * 1.5); col += vec3(.45, .02, .03) * lava; al = max(al, lava * .6); // 縁のまわりを赤く照らす
@@ -159,13 +164,18 @@ function veil(scene, S, cx, cy, board) {
 
 /** 穴の手前（盤の上）に重なって中心へ巻き込まれる暗い青紺の渦。穴の縁にかぶさり、中心へ向かって薄れて消える。明るい線や弧は出さない */
 function vortex(scene, S, cx, cy, board) {
-  const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, inw: { value: 0 }, eat: { value: 0 }, sink: { value: 0 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, inw, eat, sink; ${NOISE} ${SWIRL}
-      void main(){ float r = length(wp - c) / S; float Rv = 1.5 * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); float win = em *  smoothstep(.03, .2, r) * (1. - smoothstep(.55, 1.25, r)); vec4 v = vortex(wp - c, S * .5, time, spin, inw, sink); float al = v.a * win * k * .8; if (al < .01) discard; gl_FragColor = vec4(v.rgb, al); }` }));
-  m.position.set(board.x, board.y, .03); m.renderOrder = -1.6; m.frustumCulled = false; m.visible = false; scene.add(m);
-  return { m, u };
+  // 2枚重ねの立体のもや：下の層（盤のすぐ上）と、少し浮いた上の層（回る速さ・広がり・濃さが違う。傾いた画面で視差が出て、もやの厚みに見える）
+  const mk = lay => {
+    const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, inw: { value: 0 }, eat: { value: 0 }, sink: { value: 0 }, lay: { value: lay } };
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+      vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, inw, eat, sink, lay; ${NOISE} ${SWIRL}
+        void main(){ float r = length(wp - c) / S; float Rv = 1.5 * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); float win = em * smoothstep(.03, .2, r) * (1. - smoothstep(.55, 1.25 + .35 * lay, r)); vec4 v = vortex(wp - c, S * .5 * (1. + .35 * lay), time * (1. - .25 * lay) + lay * 3., spin * (1. - .3 * lay) - lay * .5, inw * (1. - .2 * lay), sink); float al = v.a * win * k * mix(.8, .38, lay); if (al < .01) discard; gl_FragColor = vec4(v.rgb * mix(1., 1.35, lay), al); }` }));
+    m.position.set(board.x, board.y, lay ? .55 : .03); m.renderOrder = lay ? -1.55 : -1.6; m.frustumCulled = false; m.visible = false; scene.add(m);
+    return { m, u };
+  };
+  const lo = mk(0), hi = mk(1);
+  return { m: lo.m, u: lo.u, hi, sync() { for (const key of ['k', 'time', 'spin', 'inw', 'eat', 'sink']) hi.u[key].value = lo.u[key].value; hi.m.visible = lo.m.visible; } };
 }
 
 /** 立体の小さな塊（石板・カケラ）をまとめて描く。多面体にやわらかい陰影と縁の光をつける */
@@ -195,7 +205,7 @@ export function build(ctx) {
   // 穴の中心＝相手モンスターのカード中心（foeAt）。穴と亀裂はマス3〜4つ分、盤の枠の内側
   const U = Math.max(foeAt.w, foeAt.h || foeAt.w * 1.4), S = Math.min(U * 3.3, board.w * .6), D = S * .42;
   const vl = veil(scene, S, foeAt.x, foeAt.y, board); lows.push(vl.m);
-  const vx = vortex(scene, S, foeAt.x, foeAt.y, board); lows.push(vx.m);
+  const vx = vortex(scene, S, foeAt.x, foeAt.y, board); lows.push(vx.m, vx.hi.m);
   bg.u.hc.value.set(foeAt.x - board.x, foeAt.y - board.y); bg.u.sc.value = S;
   const hole = pit(scene, S, foeAt.x, foeAt.y, board); lows.push(hole.mesh);
   const deep = shaft(scene, S, D, foeAt.x, foeAt.y, board, { open: hole.u.open, wid: hole.u.wid, hwM: hole.u.hwM, rcM: hole.u.rcM, arm: hole.u.arm, grow: hole.u.grow }); lows.push(deep.mesh);
@@ -243,7 +253,7 @@ export function build(ctx) {
     const cr = io(seg(t, CRACK, OPEN)) * (1 - io(seg(t, CLOSE, CLOSE + 450)));
     const closeK = 1 - io(seg(t, CLOSE, CLOSE + 420));
     vl.u.spin.value = bg.u.spin.value; vl.u.inw.value = inwT; vl.u.eat.value = eatK; vl.u.sink.value = bg.u.sink.value; vl.u.flow.value = bg.u.flow.value; vl.m.visible = dark > .01; vl.u.k.value = dark * (1 - seg(t, CLOSE, CLOSE + 900) * .6) * (1 + .25 * io(seg(t, PULL, VANISH)) * (1 - io(seg(t, VANISH, VANISH + 600)))); vl.u.time.value = time;
-    vx.u.spin.value = spinT; vx.u.inw.value = inwT; vx.u.eat.value = eatK; vx.u.sink.value = bg.u.sink.value; vx.u.time.value = time; vx.u.k.value = dark * io(seg(t, OPEN0 - 100, OPEN + 500)) * (.45 + .55 * io(seg(t, PULL - 800, PULL + 700))) * (1 - io(seg(t, VANISH + 100, VANISH + 300))); vx.m.visible = vx.u.k.value > .01;
+    vx.u.spin.value = spinT; vx.u.inw.value = inwT; vx.u.eat.value = eatK; vx.u.sink.value = bg.u.sink.value; vx.u.time.value = time; vx.u.k.value = dark * io(seg(t, OPEN0 - 100, OPEN + 500)) * (.45 + .55 * io(seg(t, PULL - 800, PULL + 700))) * (1 - io(seg(t, VANISH + 100, VANISH + 300))); vx.m.visible = vx.u.k.value > .01; vx.sync();
     let shake = 0;
 
     // メインオブジェクト：亀裂（黒・縁だけ赤い光）→ 穴（段のある岩の壁）
@@ -346,7 +356,7 @@ export function build(ctx) {
   return {
     end: END, layout, draw, low: lows,
     arrive: (ctx.targets || []).map(() => null),
-    light: t => 1 - (.78 + .1 * io(seg(t, PULL, PULL + 600)) * (1 - io(seg(t, VANISH, VANISH + 600)))) * io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))),
+    light: t => 1 - (.64 + .1 * io(seg(t, PULL, PULL + 600)) * (1 - io(seg(t, VANISH, VANISH + 600)))) * io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))),
     // 効果音（lab-sfxpit.js）に渡す時刻（秒。演出の始まりから）。x は盤の中心からの左右（-1〜1）
     cues: (() => {
       const bx = x => Math.max(-1, Math.min(1, (x - board.x) / (board.w * .5)));
