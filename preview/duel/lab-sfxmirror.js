@@ -1,7 +1,7 @@
 // ミラーフォースの効果音（lab-45.html?card=mirror 用・試作版）。素材は、すでに先輩の許可を得て取り込んである CC0 の録音（出どころは sfx/SOURCES.md）と、計算で作る音だけ。新しい素材は使っていない。
 // ①受け止める衝撃音（当たるたび）②彗星の風切り音③敵が壊れるたびの統一の「バリーン」を順番に④最後の大爆発（低音の余韻）⑤バリア展開の低い共鳴音
 // 時刻は部品が出す cues（秒。演出の始まりから）と、前に付く発動モーションの長さ lead（秒）。1本の左右つき音へ混ぜて、一度に鳴らす
-import { breakSound } from './lab-sfx-break.js?v=20261209510000';
+import { breakSound } from './lab-sfx-break.js?v=20261209520000';
 const RATE = 44100;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', wind: '735350__vrymaa__wind-storm.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };

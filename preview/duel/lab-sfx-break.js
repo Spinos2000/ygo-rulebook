@@ -1,10 +1,10 @@
 // カードが壊れる音（全部のカードで同じ音を使う部品）。素材は sfx の Glass Break（unfa、CC0。出どころは sfx/SOURCES.md）と、計算で作る音だけ。
 // 長い「パリーーーン！」（12-08 作り直し）：①立ち上がりの「パ」（ごく短い打撃。重さはここだけで出す）②「リ」（Glass Break の本体を速さ違いで重ねる）
-// ③「ーーーン」（Glass Break の割れた直後の破片の音を細かく切って散らす＋小さなかけらの「チッ」＋高いざらつき）。約2秒かけてまばらになる。
+// ③「ーーーン」（Glass Break の割れた直後の破片の音を細かく切って散らす＋小さなかけらの「チッ」＋高いざらつき）。まばらになり、約1.5秒で消える（TAIL の間で、終わりのパラパラを早めに消す）。
 // 決まった高さで長く伸びる音は使わない（鐘のように「ゴーン」と聞こえるため）。
 // 重ね方・大きさはここで固定。カードごとの1本は、大きさをそろえた「後」に足す（どのカードでも同じ大きさで鳴るように）。
 // 使い方：const hit = await breakSound(44100); hit.addTo([左, 右], 44100, 割れる時刻の秒 または [1枚目, 2枚目, …])
-const FILE = 'sfx/221528__unfa__glass-break.mp3', FROM = .27, LEN = 3.2, PEAK = .95, DRIVE = 2.0;
+const FILE = 'sfx/221528__unfa__glass-break.mp3', FROM = .27, LEN = 1.85, TAIL = [.95, 1.78], PEAK = .95, DRIVE = 2.0;
 const made = new Map();
 // 山をやわらかく抑える（1 を超えない）
 const soft = u => { const a = Math.abs(u); return a < .7 ? u : Math.sign(u) * (.7 + .255 * Math.tanh((a - .7) / .255)); };
@@ -72,9 +72,9 @@ async function render(rate, buf, heavy) {
   }
   const out = await ctx.startRendering(), ch = [out.getChannelData(0), out.getChannelData(1)];
   let peak = 1e-6; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
-  // 少し押し込んで太くする。終わりの 0.4 秒は必ず 0 まで下げる
-  const n = ch[0].length, fade = .4 * rate;
-  for (const d of ch) for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] / peak * DRIVE) / Math.tanh(DRIVE) * PEAK * Math.min(1, (n - i) / fade);
+  // 少し押し込んで太くする。終わりのパラパラは TAIL の間でなめらかに消す（それより前は変えない）
+  const n = ch[0].length, tail = i => Math.pow(1 - Math.min(1, Math.max(0, (i / rate - TAIL[0]) / (TAIL[1] - TAIL[0]))), 2);
+  for (const d of ch) for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] / peak * DRIVE) / Math.tanh(DRIVE) * PEAK * tail(i);
   return out;
 }
 
