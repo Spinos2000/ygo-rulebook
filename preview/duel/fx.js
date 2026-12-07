@@ -1,6 +1,6 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261204-1326-a056e87fec';
+import { partnerLine } from './lines.js?v=20261204-1326-15f1a036a7';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -364,6 +364,8 @@ function godSetup(S) {
 
 /* ---------- 1コマ進めて描く ---------- */
 const ease = x => 1 - Math.pow(1 - x, 3);
+/* 攻撃の踏みこみと戻りは GSAP の動き方（出だしと着地はゆっくり・間はすばやく）。GSAP が無い時は今までの ease */
+const gEase = (name, fb) => { try { return window.gsap ? window.gsap.parseEase(name) : fb; } catch (e) { return fb; } };
 function frame(S, now) {
   const dt = Math.min(32, now - (S.last || now)) * S.speed; S.last = now;
   if (S.freeze > 0) { S.freeze -= dt; draw(S); return; }
@@ -392,8 +394,12 @@ function raceTick(S, t) {
     for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, d = (60 + Math.random() * 40) * S.U; P(S, { x: A.x + Math.cos(a) * d, y: A.y + Math.sin(a) * d, vx: -Math.cos(a) * 3.2, vy: -Math.sin(a) * 3.2, life: 20, sz: 2.2, c: Math.random() < .5 ? c : '#ffffff', drag: .99 }); }
   } else if (S.ret < 0) A.glow = Math.max(.6, A.glow);
   const near = { x: D.x, y: D.y - S.dir * (D.h * .5 + A.h * .55 + 6) };
-  if (S.dash && t >= S.dash[0] && S.ret < 0) { const p = Math.min(1, (t - S.dash[0]) / S.dash[1]); A.x = A.x0 + (near.x - A.x0) * ease(p); A.y = A.y0 + (near.y - A.y0) * ease(p); S.ghosts.push({ x: A.x, y: A.y, a: .45 }); }
-  if (S.ret >= 0) { const r = Math.min(1, (t - S.ret) / 420); if (S.dash) { A.x = near.x + (A.x0 - near.x) * ease(r); A.y = near.y + (A.y0 - near.y) * ease(r); } A.s = 1.1 - .1 * r; A.glow = Math.max(0, .6 * (1 - r)); S.dark *= .92; }
+  // 弧：進む向きに対して横へふくらむ（行きと帰りで反対側）
+  const arcX = (q, k) => Math.sin(Math.PI * q) * k * Math.min(48, Math.hypot(near.x - A.x0, near.y - A.y0) * .16);
+  if (S.dash && t >= S.dash[0] && S.ret < 0) { const p = gEase('power3.inOut', ease)(Math.min(1, (t - S.dash[0]) / S.dash[1])); A.x = A.x0 + (near.x - A.x0) * p + arcX(p, 1); A.y = A.y0 + (near.y - A.y0) * p; S.ghosts.push({ x: A.x, y: A.y, a: .45 }); }
+  if (S.ret >= 0) { const r0 = Math.min(1, (t - S.ret) / 420), r = gEase('power2.inOut', ease)(r0); if (S.dash) { A.x = near.x + (A.x0 - near.x) * r - arcX(r, 1); A.y = near.y + (A.y0 - near.y) * r; }
+    // 着地で小さくはずむ
+    const b = Math.min(1, Math.max(0, (t - S.ret - 420) / 200)); A.s = 1.1 - .1 * r - (b > 0 && b < 1 ? .05 * Math.sin(Math.PI * b) * (1 - b) : 0); A.glow = Math.max(0, .6 * (1 - r)); S.dark *= .92; }
   const from = { x: A.x, y: A.y + S.dir * A.h * .45 };
   S.fx.forEach(f => {
     if (f.k === 'stream' && t >= f.from && t < f.to) {
