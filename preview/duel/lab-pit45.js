@@ -57,14 +57,14 @@ function sky(scene) {
 const HOLE = `uniform float open, wid, hwM, rcM; uniform vec4 arm[13]; uniform float grow[13];
   float holeD(vec2 p){
     float a = atan(p.y, p.x);
-    float rb = rcM * open * (1. + .2 * sin(a * 3. + 1.3) + .12 * sin(a * 7. + .4) + .07 * sin(a * 13. + 2.1)) + (n2(p * 9.) - .5) * .05 * open;
+    float rb = rcM * open * (1. + .2 * sin(a * 3. + 1.3) + .12 * sin(a * 7. + .4) + .07 * sin(a * 13. + 2.1)) + (n2(p * 6.) - .5) * .025 * open;
     float d = length(p) - rb;
     for (int k = 0; k < 13; k++) { float g = grow[k]; if (g < .003) continue;
       vec2 dd = vec2(cos(arm[k].x), sin(arm[k].x)), qq = p - arm[k].zw; float L = arm[k].y, t = dot(qq, dd) / L;
       if (t < -.15 || t > g + .1) continue;
-      float pp = dot(qq, vec2(-dd.y, dd.x)) + (n2(vec2(t * 6., float(k) * 5.3)) - .5) * wid * 2.6;
+      float pp = dot(qq, vec2(-dd.y, dd.x)) + (n2(vec2(t * 6., float(k) * 5.3)) - .5) * wid * 1.2;
       float tt = clamp(t, 0., g), lag = smoothstep(0., .5, g - tt);
-      float hw = hwM * open * lag * (1. - tt * .55) * (.6 + .8 * n2(vec2(tt * 9., float(k) * 3.1)));
+      float hw = hwM * open * lag * (1. - tt * .55) * (.8 + .4 * n2(vec2(tt * 5., float(k) * 3.1)));
       d = min(d, length(vec2((t - tt) * L, pp)) - hw); }
     return d; }`;
 
@@ -97,9 +97,9 @@ function pit(scene, S, cx, cy, board) {
           else { float lip = 1. - smoothstep(.022, .05, best); al = max(al, lip * (bside > 0. ? .45 : .7)); col = vec3(.015, 0., .006); }
         }
         if (open > .01) {
-          float rim = (1. - smoothstep(0., .03, d)) * (.65 + .5 * n2(p * 16. + vec2(time * 2., 0.))); // 縁の赤橙の溶岩の光
+          float rim = (1. - smoothstep(0., .011, d)) * (.65 + .5 * n2(p * 16. + vec2(time * 2., 0.))); // 縁の赤橙の溶岩の光
           col = mix(col, vec3(1., .16, .04), min(1., rim)); al = max(al, min(1., rim * 1.1));
-          float lava = exp(-d * 11.) * .3 * min(1., open * 1.5); col += vec3(.45, .02, .03) * lava; al = max(al, lava * .6); // 縁のまわりを赤く照らす
+          float lava = exp(-d * 26.) * .22 * min(1., open * 1.5); col += vec3(.45, .02, .03) * lava; al = max(al, lava * .6); // 縁のまわりを赤く照らす
         }
         if (al < .02) discard;
         gl_FragColor = vec4(min(col, vec3(1.)), al); }` }));
@@ -145,8 +145,8 @@ function veil(scene, S, cx, cy, board) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, sink, flow; ${NOISE} ${SWIRL}
-      void main(){ float r = length(wp - c) / S; float dk = smoothstep(.1, .95, r) * 1.0, rg = exp(-r * 4.2) * (.8 + .2 * sin(time * 3.));
-        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); vec3 sw = swirl(wp - c, S * .5, time, spin, sink) * .4 + vec3(.45, .6, 1.) * starDots(c + (wp - c) * (1. + flow), time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .45)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
+      void main(){ float r = length(wp - c) / S; float dk = smoothstep(.1, .95, r) * 1.0, rg = exp(-r * 6.) * (.8 + .2 * sin(time * 3.));
+        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); vec3 sw = swirl(wp - c, S * .5, time, spin, sink) * .4 + vec3(.45, .6, 1.) * starDots(c + (wp - c) * (1. + flow), time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .3)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
   m.position.set(board.x, board.y, .012); m.renderOrder = -1.9; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -156,7 +156,7 @@ function solids(scene, geo, n, o) {
   const u = { alpha: { value: o.alpha }, rim: { value: new THREE.Vector3(...o.rim) }, rimK: { value: o.rimK } };
   const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: o.alpha < 1, depthWrite: o.alpha >= 1,
     vertexShader: 'varying vec3 n, nw, vc; void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.); mat3 im = mat3(instanceMatrix); vec3 sc = vec3(length(im[0]), length(im[1]), length(im[2])); nw = normalize(im * (normal / sc)); n = normalize(normalMatrix * nw); vc = instanceColor; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 n, nw, vc; uniform vec3 rim; uniform float alpha, rimK; void main(){ vec3 N = normalize(n); float dif = .05 + 1.25 * pow(max(dot(normalize(nw), normalize(vec3(-.25, -.45, .85))), 0.), 1.6); float r = pow(1. - abs(N.z), 2.2); gl_FragColor = vec4(vc * dif + rim * r * rimK, alpha); }' }), n);
+    fragmentShader: 'varying vec3 n, nw, vc; uniform vec3 rim; uniform float alpha, rimK; void main(){ vec3 N = normalize(n); float dif = .03 + 1.6 * pow(max(dot(normalize(nw), normalize(vec3(-.45, -.3, .8))), 0.), 2.); float r = pow(1. - abs(N.z), 2.2); gl_FragColor = vec4(vc * dif + rim * r * rimK, alpha); }' }), n);
   mesh.frustumCulled = false; mesh.renderOrder = o.order; mesh.count = n;
   for (let i = 0; i < n; i++) mesh.setColorAt(i, new THREE.Color(0, 0, 0));
   scene.add(mesh);
@@ -189,7 +189,7 @@ export function build(ctx) {
   const NWR = LIGHT ? 20 : 32, MR = LIGHT ? 9 : 12, RDP = .034, ribPos = new Float32Array(NWR * MR * 6), ribCol = new Float32Array(NWR * MR * 8), ribP = new Float32Array(MR * 4), ribIdx = [];
   for (let n = 0; n < NWR; n++) for (let j = 0; j < MR - 1; j++) { const v = (n * MR + j) * 2; ribIdx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
   const ribGeo = new THREE.BufferGeometry(); ribGeo.setAttribute('position', new THREE.BufferAttribute(ribPos, 3)); ribGeo.setAttribute('col', new THREE.BufferAttribute(ribCol, 4)); ribGeo.setIndex(ribIdx);
-  const ribbons = new THREE.Mesh(ribGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  const ribbons = new THREE.Mesh(ribGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'attribute vec4 col; varying vec4 c; void main(){ c = col; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = vec4(c.rgb, c.a); }' }));
   ribbons.renderOrder = -1.25; ribbons.frustumCulled = false; ribbons.visible = false; scene.add(ribbons); lows.push(ribbons);
   const debris = solids(scene, new THREE.OctahedronGeometry(1, 0), NDB, { alpha: 1, rim: [1, .25, .06], rimK: 1.1, order: -1.5 });
@@ -214,7 +214,7 @@ export function build(ctx) {
   const hwMW = hole.u.hwM.value * S; // 穴の幅の最大（世界座標）
   const AXX = new THREE.Vector3(1, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3(), AZ = new THREE.Vector3(0, 0, 1), AY = new THREE.Vector3(0, 1, 0);
   const edgeAt = a => (.5 + .12 * Math.sin(a * 3 + 1.3) + .08 * Math.sin(a * 7 + .4) + .045 * Math.sin(a * 13 + 2.1)) * .78;
-  const NW = LIGHT ? 22 : 40, TRW = LIGHT ? 5 : 8, WIND = [.28, .5, 1], WINDHOT = [1, .38, .08], smoothstep01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const NW = LIGHT ? 22 : 40, TRW = LIGHT ? 5 : 8, WIND = [.03, .1, .5], WINDHEAD = [.14, .34, 1], WINDHOT = [1, .38, .08], smoothstep01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const SHARD = [[.1, .07, .09], [.7, .05, .07], [.07, .15, .6], [.14, .1, .12]];
   const quake = (t, t0, amp, dur) => t < t0 || t > t0 + dur ? 0 : amp * Math.exp(-(t - t0) / dur * 3.2) * (.6 + .4 * Math.abs(Math.sin((t - t0) / 38)));
 
@@ -244,11 +244,11 @@ export function build(ctx) {
     for (let i = 0; i < NSL; i++) {
       const k = i % NA, j = (i / NA) | 0, tpos = .16 + ((j + H(i + 100)) / SLPER) * .62, side = i % 2 ? 1 : -1;
       const gk = io(seg(t, t0s[k], t0s[k] + durs[k])), coll = io(seg(gk - tpos, 0, .5)) * open, vis = io(seg(gk - tpos, -.04, .06));
-      const len = U * (.55 + H(i + 101) * .4), wd = U * (.34 + H(i + 102) * .34), th = U * .12, tilt = coll * (.85 + H(i + 104) * .4);
+      const len = U * (.7 + H(i + 101) * .5), wd = U * (.42 + H(i + 102) * .4), th = U * .14, tilt = coll * (.85 + H(i + 104) * .4);
       const hwHere = hwMW * (1 - tpos * .55) * coll, lat = side * (hwHere + wd * .5 * Math.cos(tilt) + .015 * U), al = armLen[k] * tpos, dx = Math.cos(armAng[k]), dy = Math.sin(armAng[k]);
       const x = armOx[k] + dx * al - dy * lat, y = armOy[k] + dy * al + dx * lat, sm = inBoard(x, y) ? vis * closeK : 0;
       qa.setFromAxisAngle(AZ, armAng[k]); qb.setFromAxisAngle(AXX, side * tilt); qa.multiply(qb);
-      slabs.put(i, x, y, .04 - coll * U * .17, len * sm, wd * sm, th * sm, qa, i % 3 ? [.85, .76, .86] : [.95, .6, .62]);
+      slabs.put(i, x, y, .04 - coll * U * .17, len * sm, wd * sm, th * sm, qa, i % 3 ? [.95, .86, .95] : [1, .66, .68]);
     }
     slabs.end();
 
@@ -311,12 +311,12 @@ export function build(ctx) {
         for (let j = 0; j < MR; j++) {
           const pr = base - j * RDP, j0 = Math.max(0, j - 1), j1 = Math.min(MR - 1, j + 1);
           let tx = P[j1 * 4] - P[j0 * 4], ty = P[j1 * 4 + 1] - P[j0 * 4 + 1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-          const r = P[j * 4 + 3], fade = 1 - j / (MR - 1), hw = U * .055 * (.25 + .75 * fade) * (.3 + .7 * Math.min(1, r / rS)), near = 1 - smoothstep01(r / (S * .45));
-          const ok = pr > 0 && inBoard(P[j * 4], P[j * 4 + 1]), al = ok ? Math.min(1, windK * Math.pow(Math.sin(Math.min(1, pr) * Math.PI), .6) * Math.pow(fade, 1.2) * .85) : 0;
+          const r = P[j * 4 + 3], fade = 1 - j / (MR - 1), hw = U * .07 * (.25 + .75 * fade) * (.3 + .7 * Math.min(1, r / rS)), near = 1 - smoothstep01(r / (S * .45));
+          const ok = pr > 0 && inBoard(P[j * 4], P[j * 4 + 1]), al = ok ? Math.min(1, windK * Math.pow(Math.sin(Math.min(1, pr) * Math.PI), .6) * Math.pow(fade, 1.1) * .75) : 0;
           for (let sd = 0; sd < 2; sd++) {
             const v = (n * MR + j) * 2 + sd, q = sd ? 1 : -1;
             ribPos[v * 3] = P[j * 4] - ty * hw * q; ribPos[v * 3 + 1] = P[j * 4 + 1] + tx * hw * q; ribPos[v * 3 + 2] = P[j * 4 + 2];
-            ribCol[v * 4] = lerp(WIND[0], WINDHOT[0], near) * (.7 + .3 * fade); ribCol[v * 4 + 1] = lerp(WIND[1], WINDHOT[1], near) * (.7 + .3 * fade); ribCol[v * 4 + 2] = lerp(WIND[2], WINDHOT[2], near) * (.7 + .2 * fade); ribCol[v * 4 + 3] = al;
+            ribCol[v * 4] = lerp(lerp(WIND[0], WINDHEAD[0], fade), WINDHOT[0], near); ribCol[v * 4 + 1] = lerp(lerp(WIND[1], WINDHEAD[1], fade), WINDHOT[1], near); ribCol[v * 4 + 2] = lerp(lerp(WIND[2], WINDHEAD[2], fade), WINDHOT[2], near); ribCol[v * 4 + 3] = al;
           }
         }
       }
