@@ -8,6 +8,7 @@ import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
 
+const smoother = x => x * x * x * (x * (x * 6 - 15) + 10); // 始めも終わりも速さ・加速が0（カクつかない）
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const BLUE = [.55, 1.15, 2.4], PALE = [1.3, 1.8, 2.5], GOLD = [2.4, 1.75, .45], WHITE = [2.2, 2.1, 1.9];
 const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -153,8 +154,8 @@ export function build(ctx) {
 
     // メインオブジェクト：神の宣告。表で現れ、ふわふわ浮き上がり、自分へ裏を向けたまま相手の札の方へ向く。終わりに墓地へ
     if (cast) {
-      const up = io(seg(t, RISE, RISE + 1000)), turn = io(seg(t, LOCK, LOCK + 800)), outK = io(seg(t, BACK, END - 350)), p = up * (1 - outK), hop = Math.sin(outK * Math.PI) * 1.2;
-      const a = Math.PI / 2 + (toFoe - Math.PI / 2) * turn + .32 * Math.sin(t / 360) * (1 - turn) * up; // 初めは自分と同じ向き（背を向けたまま）、相手の札へ向く
+      const up = io(seg(t, RISE, RISE + 1000)), turn = smoother(seg(t, LOCK - 200, LOCK + 1500)), outK = io(seg(t, BACK, END - 350)), p = up * (1 - outK), hop = Math.sin(outK * Math.PI) * 1.2;
+      const a = Math.PI / 2 + (toFoe - Math.PI / 2) * turn + .22 * Math.sin(t / 360) * (1 - .7 * turn) * up; // 向く間も浮遊のゆれは続く（ゆっくり始まりゆっくり止まる） // 初めは自分と同じ向き（背を向けたまま）、相手の札へ向く
       cast.holder.quaternion.copy(Q0.identity()).slerp(stand(a, Qs), p);
       const bob = Math.sin(t / 520) * .12 * p, h = p * (CH * kc * .6 * 1.25 + .5);
       cast.holder.position.set(lerp(to.x, gyMine.x, outK), lerp(to.y, gyMine.y, outK), .09 + h + bob + hop);
