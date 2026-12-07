@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
 <style>
-/* レアリティ別の光り方（GX時代の8種）
+/* レアリティ別の光り方（GX時代の8種・audit-suite と AnimatedWebs の2つの作り方を比べる）
    本物のカードは「傾けた時だけ」光るので、傾きで光が動く作り（audit-suite の動きの決まり）を土台にし、
    レアリティごとに 名前の箔・絵の加工・全面の加工 を組み合わせて近づけた */
 :root{
@@ -134,30 +134,58 @@ dialog[open]::backdrop{animation:fade 200ms var(--ease-out)}
 .note b{color:var(--ink);font-weight:700}
 .note ul{margin:6px 0 0;padding-left:1.2em}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}dialog[open] .viewer,dialog.closing .viewer,dialog[open]::backdrop{animation:none}}
+
+/* ---- 2つの作り方を並べる ---- */
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;margin-top:16px}
+@media (max-width:860px){.rows{grid-template-columns:1fr}}
+.pair{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.pair h3{margin:0;font-size:18px;font-weight:900;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pair .real{margin:0;font-size:14px;color:var(--ink);text-wrap:pretty}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:4px}
+.var{display:flex;flex-direction:column;gap:6px}
+.vhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--muted);min-height:24px}
+.vhead .k{font-family:var(--num);font-weight:700;font-size:12px;letter-spacing:.04em;color:var(--ink);border:1px solid var(--line);background:var(--surface);padding:0 6px;border-radius:4px}
+.pick{font-size:12px;font-weight:700;color:#fff;background:var(--sig-fill);padding:0 8px;border-radius:4px}
+.var.is-pick .card{outline:3px solid var(--sig);outline-offset:3px}
+.var .how{margin:0;font-size:13px;font-weight:700;color:var(--muted);text-wrap:pretty}
+.why{margin:2px 0 0;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--sig);border-radius:4px;padding:6px 10px;text-wrap:pretty}
+
+/* WebGL（AnimatedWebs）の光を描く板 */
+.glc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+.gl-name .name{background:rgba(20,14,8,.62)}
+.gl-name .name .t{color:transparent}
+.gl-name .name .glc{z-index:1;filter:drop-shadow(0 .3cqw 0 rgba(0,0,0,.5))}
+.art .glc{z-index:2}
+.card > .glc{z-index:5}
+.tone-ult .art svg.pic{filter:sepia(.55) saturate(.7) contrast(1.05)}
+.tone-ult .stars i{background:linear-gradient(135deg,#7a5a14,#f3d377 50%,#7a5a14);border-color:#4a370c}
+.tone-ult .attr{background:radial-gradient(circle at 35% 30%,#f3d377,#8a6418 70%)!important;color:#3a2a06}
+.tone-ult .base{background:linear-gradient(160deg,#b98a46,#94662e 60%,#7a5226)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="kicker">SHINE SAMPLE · RARITY</div>
-    <h1>レアリティ別の光り方（GX時代の8種）</h1>
-    <p class="lead">本物のカードと同じく、傾けた時だけ光ります。「8枚をいっしょに揺らす」で同じ角度にそろえて比べられます。カードを押すと大きくなり、左右のボタンで同じ角度のままレアリティを切りかえられます。カードの絵は仮の絵です。</p>
+    <h1>レアリティ別の光り方（GX時代の8種・2つの作り方）</h1>
+    <p class="lead">レアリティごとに、2つのプラグインの作り方を左右に並べました。左は「傾きで光の層を動かす」作り（audit-suite）、右は AnimatedWebs Gradient Studio のWebGLの光を、傾きに合わせて動かす作り。本物により近いと選んだ方に「近い」の印を付けています。「全部いっしょに揺らす」で同じ角度にそろえて比べられます。カードを押すと大きく見られます。カードの絵は仮の絵です。</p>
   </header>
 
   <div class="bar">
-    <button class="btn main" id="sway" type="button" aria-pressed="false">8枚をいっしょに揺らす</button>
+    <button class="btn main" id="sway" type="button" aria-pressed="false">全部いっしょに揺らす</button>
     <button class="btn" id="reset" type="button">正面にもどす</button>
     <span class="meter" id="meter">1コマ —</span>
   </div>
 
-  <div class="grid" id="grid"></div>
+  <div class="rows" id="rows"></div>
 
   <div class="note">
     <b>選び方</b>
     <ul>
-      <li>本物の加工は、光が勝手に流れるのではなく、カードを傾けた角度で光る場所が変わります。そのため、前の2つの見本のうち「傾けると光が動く」作り（audit-suite の決まり）を土台にしました。WebGLで流れ続ける光（AnimatedWebs）は、本物の見え方からは遠いので使っていません。</li>
-      <li>見分けの目印：名前の文字（黒・銀・金・虹）と、光る場所（なし・絵だけ・カード全体）。アルティメットだけは、光ではなく凹凸（浮き彫り）で見分けます。</li>
-      <li>動かすのは傾き・光の層の位置だけ。止まっている時は計算しません。動きを減らす設定の端末では揺らしません。</li>
+      <li>本物の加工は、光が勝手に流れるのではなく、傾けた角度で光る場所が変わります。そのため、どちらの作り方も「傾けた時だけ光が動く」ようにそろえて比べています（止まっている時は計算しません）。</li>
+      <li>左（audit-suite）：箔・細い線・粒・浮き彫りを、模様の層の位置をずらして表現。模様の形を決めて作れるので、細い線や粒などの決まった模様に強い。</li>
+      <li>右（AnimatedWebs）：Gradient Studio の書き出し（シェーダーはそのまま、色と形の設定だけ変更）を、傾きで時間と光の位置を進めて描く。液体のようになめらかに色が変わるのが得意。</li>
+      <li>動きを減らす設定の端末では揺らしません。</li>
     </ul>
   </div>
 </div>
@@ -166,9 +194,9 @@ dialog[open]::backdrop{animation:fade 200ms var(--ease-out)}
   <div class="viewer">
     <h3 id="vt"></h3>
     <div class="vs">
-      <button class="btn nav" id="prev" type="button" aria-label="前のレアリティ">&lt;</button>
+      <button class="btn nav" id="prev" type="button" aria-label="前のカード">&lt;</button>
       <div id="vslot"></div>
-      <button class="btn nav" id="next" type="button" aria-label="次のレアリティ">&gt;</button>
+      <button class="btn nav" id="next" type="button" aria-label="次のカード">&gt;</button>
     </div>
     <p class="vreal" id="vr"></p>
     <div class="row">
@@ -195,11 +223,15 @@ dialog[open]::backdrop{animation:fade 200ms var(--ease-out)}
 </template>
 
 <script>
+/* ===== AnimatedWebs Gradient Studio export のシェーダー（そのまま） ===== */
+var AW_F="precision highp float;\nuniform vec2 u_res; uniform float u_time; uniform vec3 u_c[6]; uniform float u_n; uniform int u_style;\nuniform float u_scale; uniform float u_warp; uniform float u_angle; uniform float u_soft; uniform float u_seed; uniform float u_detail; uniform float u_bands;\nuniform float u_loop; uniform vec2 u_flow; uniform vec2 u_mouse; uniform float u_mstr; uniform int u_mmode;\nuniform float u_grain; uniform float u_vig; uniform float u_pix; uniform float u_post; uniform float u_dither; uniform float u_glow;\nuniform float u_hue; uniform float u_sat; uniform float u_con; uniform float u_bri;\n#define TAU 6.28318530718\nvec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;} vec2 mod289(vec2 x){return x-floor(x*(1./289.))*289.;}\nvec3 permute(vec3 x){return mod289(((x*34.)+1.)*x);}\nfloat snoise(vec2 v){const vec4 C=vec4(.211324865405187,.366025403784439,-.577350269189626,.024390243902439);\nvec2 i=floor(v+dot(v,C.yy));vec2 x0=v-i+dot(i,C.xx);vec2 i1=(x0.x>x0.y)?vec2(1.,0.):vec2(0.,1.);vec4 x12=x0.xyxy+C.xxzz;x12.xy-=i1;\ni=mod289(i);vec3 p=permute(permute(i.y+vec3(0.,i1.y,1.))+i.x+vec3(0.,i1.x,1.));vec3 m=max(.5-vec3(dot(x0,x0),dot(x12.xy,x12.xy),dot(x12.zw,x12.zw)),0.);\nm=m*m;m=m*m;vec3 x=2.*fract(p*C.www)-1.;vec3 h=abs(x)-.5;vec3 ox=floor(x+.5);vec3 a0=x-ox;m*=1.79284291400159-.85373472095314*(a0*a0+h*h);\nvec3 g;g.x=a0.x*x0.x+h.x*x0.y;g.yz=a0.yz*x12.xz+h.yz*x12.yw;return 130.*dot(m,g);}\nfloat fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){if(float(i)>=u_detail)break;s+=a*snoise(p);p=p*2.02+11.3;a*=.5;}return s;}\nfloat hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\nvec2 hash2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}\nvec3 ramp(float t){t=clamp(t,0.,1.);float f=t*(u_n-1.);vec3 col=u_c[0];\nfor(int i=1;i<6;i++){float k=float(i);if(k<u_n){float w=smoothstep(k-.5-u_soft*.5,k-.5+u_soft*.5,f);col=mix(col,u_c[i],w);}}return col;}\nvec3 rampB(float t){if(u_bands>1.5){t=floor(t*u_bands)/(u_bands-1.);}return ramp(t);}\nvec3 hueShift(vec3 c,float a){const vec3 k=vec3(.57735);float ca=cos(a);return c*ca+cross(k,c)*sin(a)+k*dot(k,c)*(1.-ca);}\nfloat bayer(vec2 p){vec2 q=mod(floor(p),4.);float b=0.;\n if(q.y==0.)b=q.x==0.?0.:q.x==1.?8.:q.x==2.?2.:10.;else if(q.y==1.)b=q.x==0.?12.:q.x==1.?4.:q.x==2.?14.:6.;\n else if(q.y==2.)b=q.x==0.?3.:q.x==1.?11.:q.x==2.?1.:9.;else b=q.x==0.?15.:q.x==1.?7.:q.x==2.?13.:5.;return b/16.-.5;}\nfloat vor(vec2 p,out float edge){vec2 n=floor(p),f=fract(p);float d1=8.,d2=8.;\n for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 o=hash2(n+g);o=.5+.45*sin(u_time*.4+TAU*o);float d=length(g+o-f);\n  if(d<d1){d2=d1;d1=d;}else if(d<d2){d2=d;}}edge=d2-d1;return d1;}\nvec3 field(vec2 p,vec2 T,float tt){vec3 col;\nif(u_style==1){col=vec3(0.);float tw=0.;\n for(int i=0;i<6;i++){float k=float(i);if(k<u_n){vec2 q=vec2(sin(tt+k*2.1+u_seed),cos(tt*1.+k*1.7-u_seed))*(.35+.25*u_warp)*u_scale;\n  q+=vec2(fbm(q+T+k),fbm(q-T-k))*.25*u_warp;float d=length(p-q);float w=exp(-d*d/(.18+.5*u_soft)/u_scale);col+=u_c[i]*w;tw+=w;}}col/=max(tw,1e-3);}\nelse if(u_style==2){float n=fbm(p*.6+T);col=rampB(.5+.5*sin((p.y+u_warp*1.4*n)*3.1415+tt));}\nelse if(u_style==3){vec2 q=p+u_warp*.35*vec2(fbm(p+T),fbm(p-T));float r=length(q)/(.55*u_scale+.2);col=rampB(clamp(r+.06*sin(tt),0.,1.));}\nelse if(u_style==4){float x=p.x*.9+u_warp*.6*fbm(vec2(p.x*.5,0.)+T);float curtain=0.;\n for(int i=0;i<3;i++){float k=float(i);curtain+=smoothstep(.0,1.,1.-abs(p.y-(.25*sin(x*2.+tt+k*2.)+.4*fbm(vec2(x*1.5+k,k)+T)-.1+k*.18)))*.55;}\n col=mix(u_c[0],rampB(clamp(curtain*.8+.15*p.y+.3,0.,1.)),clamp(curtain,0.,1.));}\nelse if(u_style==5){vec2 e=vec2(.02,0.);float h=fbm(p+u_warp*vec2(fbm(p+T),fbm(p-T)));\n float hx=fbm(p+e+u_warp*vec2(fbm(p+e+T),fbm(p+e-T)))-h,hy=fbm(p+e.yx+u_warp*vec2(fbm(p+e.yx+T),fbm(p+e.yx-T)))-h;\n vec3 nrm=normalize(vec3(-hx*18.,-hy*18.,1.));float fres=pow(1.-nrm.z,1.5);float spec=pow(max(dot(reflect(vec3(0.,0.,-1.),nrm),normalize(vec3(.4,.6,1.))),0.),24.);\n col=rampB(clamp(.5+nrm.y*.9+nrm.x*.3,0.,1.))+spec*u_glow*.9+fres*.25;}\nelse if(u_style==6){float v=sin(p.x*2.+tt)+sin(p.y*2.3+tt*2.)+sin((p.x+p.y)*1.7-tt)+sin(length(p+vec2(sin(tt),cos(tt)))*3.);v+=u_warp*fbm(p+T)*2.;col=rampB(.5+.125*v);}\nelse if(u_style==7){float v=fbm(p*.8+u_warp*vec2(fbm(p+T),fbm(p+3.1-T)));float lines=abs(fract(v*(6.+u_bands*.5)+tt/TAU)-.5);\n float l=1.-smoothstep(.0,.06*(.4+u_soft),lines);col=mix(ramp(.5+.6*v),ramp(1.-(.5+.6*v)),l*.85);}\nelse if(u_style==8){float ed;vec2 q=p*1.6+u_warp*.4*vec2(fbm(p+T),fbm(p-T));float d=vor(q,ed);col=rampB(clamp(d*1.1,0.,1.));col+=(1.-smoothstep(0.,.08,ed))*u_glow*.6;}\nelse if(u_style==9){float r=length(p);float a=atan(p.y,p.x)+u_warp*1.6/(r+.35)+tt;vec2 q=vec2(cos(a),sin(a))*r;col=rampB(.5+.55*fbm(q*1.3+T));}\nelse if(u_style==10){float a=atan(p.y,p.x)/TAU+.5;a+=u_warp*.25*fbm(p+T)+tt/TAU;col=rampB(fract(a));}\nelse if(u_style==11){vec2 g=p*(5.+u_bands);vec2 id=floor(g),f=fract(g)-.5;float v=.5+.6*fbm(id/(5.+u_bands)*1.2+T);float r=.5*clamp(v,0.,1.)*(.6+u_soft*.5);\n float dot_=1.-smoothstep(r-.04,r+.04,length(f));col=mix(u_c[0],rampB(v),dot_);}\nelse if(u_style==12){float v=0.;for(int i=0;i<4;i++){float k=float(i);v+=sin(p.x*(1.2+k*.4)+p.y*(.6-k*.25)+tt*(1.+k)+u_warp*1.5*fbm(p*.5+T+k))/(1.+k);}\n float sheen=pow(.5+.5*sin(v*2.2),6.)*u_glow;col=rampB(.5+.28*v)+sheen*.45;}\nelse if(u_style==13){float y=p.y;float layer=0.;for(int i=0;i<6;i++){float k=float(i);float wv=.18*sin(p.x*(1.3+k*.37)+tt+k*1.9)+u_warp*.12*fbm(vec2(p.x*.7,k)+T);if(y>wv-.9+k*.32)layer=k;}\n col=rampB(layer/5.);}\nelse if(u_style==14){float flutes=8.+u_bands*2.;float fx=fract(p.x*flutes/u_scale);float bend=(fx-.5)*u_warp*.6;vec2 q=p+vec2(bend,bend*.3);\n vec2 r=vec2(fbm(q+T),fbm(q+vec2(4.1,2.3)-T));col=rampB(.5+.6*fbm(q+1.6*r));col+=pow(1.-abs(fx-.5)*2.,8.)*u_glow*.25;}\nelse if(u_style==15){vec2 q=p;float d=(q.x+q.y)*.7+u_warp*.5*fbm(q*.6+T);float v=fract(d*(1.+u_bands*.4)+tt/TAU);col=rampB(step(.5,v)*.5+.5*smoothstep(0.,1.,fract(d*.5)));}\nelse{vec2 q=vec2(fbm(p+T),fbm(p+vec2(5.2,1.3)-T));vec2 r=vec2(fbm(p+u_warp*2.*q+vec2(1.7,9.2)+T*1.3),fbm(p+u_warp*2.*q+vec2(8.3,2.8)-T*1.1));\n col=rampB(.5+.62*fbm(p+u_warp*2.4*r));}\nreturn col;}\nvoid main(){vec2 fc=gl_FragCoord.xy;if(u_pix>1.){fc=(floor(fc/u_pix)+.5)*u_pix;}\nvec2 uv=fc/u_res;float mn=min(u_res.x,u_res.y);vec2 p=(fc-.5*u_res)/mn;vec2 m=(u_mouse-.5)*u_res/mn;\nfloat c=cos(u_angle),s=sin(u_angle);p=mat2(c,-s,s,c)*p;m=mat2(c,-s,s,c)*m;\nif(u_mmode>0){vec2 d=p-m;float fall=exp(-dot(d,d)*6.)*u_mstr;\n if(u_mmode==1)p-=d*fall*.6;else if(u_mmode==2)p+=d*fall*.6;else{float a=fall*2.2;float cs=cos(a),sn=sin(a);p=m+mat2(cs,-sn,sn,cs)*d;}}\np*=u_scale;p+=u_seed;\nvec2 T;float tt;if(u_loop>0.){float a=TAU*u_time/u_loop;T=vec2(cos(a),sin(a))*.6;tt=a;}else{T=u_flow*u_time*.12;tt=u_time;}\nvec3 col=field(p,T,tt);\ncol=hueShift(col,u_hue);float L=dot(col,vec3(.299,.587,.114));col=mix(vec3(L),col,u_sat);col=(col-.5)*u_con+.5+u_bri;\nif(u_post>1.5){col=floor(col*u_post+.5)/u_post;}\nif(u_dither>0.){col+=bayer(fc/max(u_pix,1.))*u_dither*.12;}\nfloat v=length(uv-.5);col*=mix(1.,smoothstep(.85,.2,v),u_vig);\ncol+=(hash(gl_FragCoord.xy+fract(u_time))-.5)*u_grain*.18;\ngl_FragColor=vec4(clamp(col,0.,1.),1.);}";
+var AW_V="attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
+</script>
+<script>
 (function(){
 var REDUCE=matchMedia("(prefers-reduced-motion: reduce)").matches;
 var FINE=matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-/* cls：見た目の組み合わせ。real：本物の特徴。how：この見本での作り方 */
 var ART={
   knight:'<rect width="100" height="100" fill="#4a5a3a"/><rect x="34" y="22" width="32" height="56" fill="#c9b37a"/><rect x="46" y="10" width="8" height="40" fill="#e8e8e8"/><rect x="10" y="82" width="80" height="8" fill="#2c3622"/>',
   bird:'<rect width="100" height="100" fill="#5a8fc9"/><path d="M14 58 L50 34 L86 58 L50 48Z" fill="#fff"/><circle cx="50" cy="52" r="8" fill="#203a6b"/>',
@@ -210,59 +242,137 @@ var ART={
   beast:'<rect width="100" height="100" fill="#6b2f2f"/><circle cx="50" cy="54" r="28" fill="#c96a3a"/><polygon points="28,34 36,12 44,32" fill="#c96a3a"/><polygon points="56,32 64,12 72,34" fill="#c96a3a"/><circle cx="40" cy="50" r="5" fill="#111"/><circle cx="60" cy="50" r="5" fill="#111"/>',
   machine:'<rect width="100" height="100" fill="#2f3a44"/><circle cx="50" cy="50" r="30" fill="none" stroke="#9fb0c0" stroke-width="8" stroke-dasharray="10 6"/><circle cx="50" cy="50" r="12" fill="#9fb0c0"/><rect x="46" y="10" width="8" height="18" fill="#c0cbd6"/>'
 };
-var CARDS=[
-  {id:"n",cls:"",en:"N",label:"ノーマル",name:"サンプル・ナイト",attr:["地","#7a5a1f"],lv:4,type:"【戦士族】",atk:"ATK/1800　DEF/1200",art:"knight",
-   real:"加工なし。名前は黒。",how:"表面のつやだけ"},
-  {id:"r",cls:"foilname f-silver",en:"R",label:"レア",name:"サンプル・バード",attr:["風","#2f7a4a"],lv:4,type:"【鳥獣族／効果】",atk:"ATK/1600　DEF/1000",art:"bird",
-   real:"名前が銀の箔押し。絵は加工なし。",how:"名前に銀の箔"},
-  {id:"sr",cls:"a-super",en:"SR",label:"スーパー",name:"サンプル・ゴーレム",attr:["地","#7a5a1f"],lv:6,type:"【岩石族／効果】",atk:"ATK/2300　DEF/2000",art:"golem",
-   real:"絵だけに虹色の光沢（スーパー加工）。名前は黒。",how:"絵に虹の帯＋縦の細い線"},
-  {id:"ur",cls:"foilname f-gold a-super",en:"UR",label:"ウルトラ",name:"サンプル・ドラゴン",attr:["光","#7a1f1f"],lv:8,type:"【ドラゴン族／効果】",atk:"ATK/3000　DEF/2500",art:"dragon",
-   real:"名前が金の箔押し＋絵にスーパー加工。",how:"金の名前＋スーパーと同じ絵の光"},
-  {id:"ul",cls:"foilname f-gold a-ult",en:"UL",label:"アルティメット",name:"サンプル・ビースト",attr:["炎","#a0401a"],lv:7,type:"【獣族／効果】",atk:"ATK/2600　DEF/1800",art:"beast",
-   real:"絵・枠・星などが浮き彫り（レリーフ）。くすんだ金色で、光より凹凸で見分ける。",how:"光の向きで影が変わる浮き彫り"},
-  {id:"se",cls:"foilname f-secret a-secret",en:"SE",label:"シークレット",name:"サンプル・ウィザード",attr:["闇","#4a2f8a"],lv:7,type:"【魔法使い族／効果】",atk:"ATK/2500　DEF/2100",art:"wizard",
-   real:"名前が虹がかった銀＋絵に斜めの細い線の虹（シークレット加工）。",how:"斜線の虹が、傾きで流れる"},
-  {id:"hr",cls:"foilname f-holo a-holo",en:"HR",label:"ホログラフィック",name:"サンプル・エンジェル",attr:["光","#7a1f1f"],lv:8,type:"【天使族／効果】",atk:"ATK/2800　DEF/2400",art:"angel",
-   real:"名前がホログラム（はっきりした虹）＋絵が角度で色の変わるホログラム。",how:"虹の縞の名前＋同心円のホログラム"},
-  {id:"p",cls:"c-para",en:"P",label:"パラレル",name:"サンプル・マシン",attr:["闇","#4a2f8a"],lv:4,type:"【機械族／効果】",atk:"ATK/1900　DEF/1500",art:"machine",
-   real:"カード全体に細かい粒の光（パラレル加工）。名前は黒（ノーマルパラレルの場合）。",how:"全面の粒が、2枚逆に動いてきらめく"}
+
+/* WebGL版の設定（Gradient Studio の設定と同じ形） */
+var RB=["#ff4fa3","#ffd84a","#5cf2c8","#4c8dff","#b06cff","#ff7a40"];
+function P(o){var b={speed:0.35,scale:1.1,warp:0.8,angle:20,soft:0.85,detail:3,bands:0,flowX:1,flowY:-0.6,mstr:0.8,grain:0,vig:0,pix:1,post:0,dither:0,glow:0.5,hue:0,sat:1,con:1,bri:0};for(var k in o)b[k]=o[k];return b;}
+var SILVER=["#5f6873","#ffffff","#9aa3ad","#e9eef3"],GOLD=["#6b4f12","#fff3b8","#b8902f","#f3d377"];
+var G={
+  chromeSilver:{style:5,name:"Chrome",cols:SILVER,p:P({})},
+  chromeGold:{style:5,name:"Chrome",cols:GOLD,p:P({})},
+  chromeRainbow:{style:5,name:"Chrome",cols:RB,p:P({})},
+  chromeRelief:{style:5,name:"Chrome",cols:["#2a1d06","#d9b04a","#fff1c4","#7a5a14"],p:P({warp:1.1,scale:1.6,glow:.9})},
+  silkGloss:{style:12,name:"Silk",cols:["#000000","#3a3a3a","#ffffff"],p:P({glow:1,warp:.6})},
+  flutedSecret:{style:14,name:"Fluted",cols:["#e9eef7","#ff9ad5","#9fe8ff","#fff3a8","#b9a6ff"],p:P({angle:-45,bands:8,warp:.9,glow:1,con:1.1})},
+  flutedSilver:{style:14,name:"Fluted",cols:["#7d8794","#ffd6ec","#ffffff","#c8f3ff","#fff6c4"],p:P({angle:-45,bands:4,glow:1})},
+  conicHolo:{style:10,name:"Conic",cols:RB,p:P({warp:.6,soft:.4})},
+  halftonePara:{style:11,name:"Halftone",cols:["#000000","#ffffff","#9ff6ff","#ffd1f3"],p:P({bands:34,soft:.5,warp:.5,scale:1})}
+};
+
+/* css：左（audit-suite）の見た目。gl：右（AnimatedWebs）の層 {name,art,card:[設定,重ね方,濃さ]}。pick：近い方 */
+var R=[
+  {id:"n",en:"N",label:"ノーマル",name:"サンプル・ナイト",attr:["地","#7a5a1f"],lv:4,type:"【戦士族】",atk:"ATK/1800　DEF/1200",art:"knight",
+   real:"加工なし。名前は黒。表面の印刷のつやだけ。",
+   css:"",cssHow:"表面のつやだけ",gl:{card:["silkGloss","soft-light",.35]},glHow:"Silk（つやの帯）を全体に薄く",
+   pick:"css",why:"本物は光らないので、つやの玉が動くだけの左が近い。右は布のような帯が出て、加工があるように見える。"},
+  {id:"r",en:"R",label:"レア",name:"サンプル・バード",attr:["風","#2f7a4a"],lv:4,type:"【鳥獣族／効果】",atk:"ATK/1600　DEF/1000",art:"bird",
+   real:"名前が銀の箔押し。絵は加工なし。",
+   css:"foilname f-silver",cssHow:"名前に銀の箔（光の帯が走る）",gl:{name:["chromeSilver"]},glHow:"Chrome（液体金属）を銀色で名前に",
+   pick:"css",why:"箔押しは平らな金属なので、光の帯がまっすぐ走る左が近い。右は液体のようにうねる。"},
+  {id:"sr",en:"SR",label:"スーパー",name:"サンプル・ゴーレム",attr:["地","#7a5a1f"],lv:6,type:"【岩石族／効果】",atk:"ATK/2300　DEF/2000",art:"golem",
+   real:"絵だけに虹色の光沢（スーパー加工）。名前は黒。",
+   css:"a-super",cssHow:"絵に虹の帯＋縦の細い線",gl:{art:["chromeRainbow","color-dodge",.5]},glHow:"Chrome（液体金属）を虹色で絵に",
+   pick:"css",why:"スーパー加工は細かい縦の線の中を虹が流れる。線の模様が出せる左が近い。"},
+  {id:"ur",en:"UR",label:"ウルトラ",name:"サンプル・ドラゴン",attr:["光","#7a1f1f"],lv:8,type:"【ドラゴン族／効果】",atk:"ATK/3000　DEF/2500",art:"dragon",
+   real:"名前が金の箔押し＋絵にスーパー加工。",
+   css:"foilname f-gold a-super",cssHow:"金の名前＋スーパーと同じ絵の光",gl:{name:["chromeGold"],art:["chromeRainbow","color-dodge",.5]},glHow:"Chrome を金色で名前に、虹色で絵に",
+   pick:"css",why:"スーパーと同じ理由で左。金の名前はどちらも近いが、左の方が箔らしい。"},
+  {id:"ul",en:"UL",label:"アルティメット",name:"サンプル・ビースト",attr:["炎","#a0401a"],lv:7,type:"【獣族／効果】",atk:"ATK/2600　DEF/1800",art:"beast",
+   real:"絵・枠・星などが浮き彫り（レリーフ）。くすんだ金色で、光より凹凸で見分ける。",
+   css:"foilname f-gold a-ult",cssHow:"絵の形から凹凸を作り、光の向きで影が変わる",gl:{name:["chromeGold"],art:["chromeRelief","overlay",.85]},glHow:"Chrome（液体金属）をくすんだ金で絵に",tone:"tone-ult",
+   pick:"css",why:"本物は絵の形どおりに盛り上がる。絵の形から凹凸を作る左が近い。右は金属の模様が絵と関係なく出る。"},
+  {id:"se",en:"SE",label:"シークレット",name:"サンプル・ウィザード",attr:["闇","#4a2f8a"],lv:7,type:"【魔法使い族／効果】",atk:"ATK/2500　DEF/2100",art:"wizard",
+   real:"名前が虹がかった銀＋絵に斜めの細い線の虹（シークレット加工）。",
+   css:"foilname f-secret a-secret",cssHow:"斜線の虹が、傾きで流れる",gl:{name:["flutedSilver"],art:["flutedSecret","color-dodge",.55]},glHow:"Fluted（すじガラス）を斜め45°で",
+   pick:"css",why:"シークレットの目印は細かくそろった斜線。細い線をきっちり引ける左が近い。右は筋が太くゆがむ。"},
+  {id:"hr",en:"HR",label:"ホログラフィック",name:"サンプル・エンジェル",attr:["光","#7a1f1f"],lv:8,type:"【天使族／効果】",atk:"ATK/2800　DEF/2400",art:"angel",
+   real:"名前がホログラム（はっきりした虹）＋絵が角度で色の変わるホログラム。",
+   css:"foilname f-holo a-holo",cssHow:"虹の縞の名前＋同心円のホログラム",gl:{name:["conicHolo"],art:["conicHolo","overlay",.6]},glHow:"Conic（回る虹）を名前と絵に",
+   pick:"gl",why:"ホログラムは角度で色がなめらかに回って変わる。色の移り変わりが得意な右が近い。左は的のような輪に見える。"},
+  {id:"p",en:"P",label:"パラレル",name:"サンプル・マシン",attr:["闇","#4a2f8a"],lv:4,type:"【機械族／効果】",atk:"ATK/1900　DEF/1500",art:"machine",
+   real:"カード全体に細かい粒の光（パラレル加工）。名前は黒（ノーマルパラレルの場合）。",
+   css:"c-para",cssHow:"全面の粒が、2枚逆に動いてきらめく",gl:{card:["halftonePara","color-dodge",.55]},glHow:"Halftone（網点）の粒を全体に",
+   pick:"css",why:"本物の粒は細かく、角度でばらばらにきらめく。2枚の粒がずれて光る左が近い。右は粒が規則正しく並びすぎる。"}
 ];
 
-var tpl=document.getElementById("tpl"),grid=document.getElementById("grid");
-var uid=0;
-function build(d){
+/* ===== WebGL：1つだけ作り、各カードの板（2Dのcanvas）に写す。カードが何枚でも描く場所は1つ ===== */
+var GLW=160,glc=document.createElement("canvas");glc.width=glc.height=GLW;
+var g=glc.getContext("webgl",{preserveDrawingBuffer:true,antialias:false});
+var U={};
+if(g){
+  var sh=function(t,x){var o=g.createShader(t);g.shaderSource(o,x);g.compileShader(o);return o;};
+  var pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,AW_V));g.attachShader(pr,sh(g.FRAGMENT_SHADER,AW_F));g.linkProgram(pr);g.useProgram(pr);
+  var b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  var l=g.getAttribLocation(pr,"a");g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);g.viewport(0,0,GLW,GLW);
+  ["u_res","u_time","u_c","u_n","u_style","u_scale","u_warp","u_angle","u_soft","u_seed","u_detail","u_bands","u_loop","u_flow","u_mouse","u_mstr","u_mmode","u_grain","u_vig","u_pix","u_post","u_dither","u_glow","u_hue","u_sat","u_con","u_bri"].forEach(function(n){U[n]=g.getUniformLocation(pr,n);});
+}
+var curCfg=null;
+function useCfg(C){
+  if(curCfg===C)return;curCfg=C;var p=C.p,D=Math.PI/180,cols=[];
+  for(var i=0;i<6;i++){var h=C.cols[Math.min(i,C.cols.length-1)];cols.push(parseInt(h.substr(1,2),16)/255,parseInt(h.substr(3,2),16)/255,parseInt(h.substr(5,2),16)/255);}
+  g.uniform3fv(U.u_c,cols);g.uniform1f(U.u_n,C.cols.length);g.uniform1i(U.u_style,C.style);g.uniform1f(U.u_scale,p.scale);g.uniform1f(U.u_warp,p.warp);g.uniform1f(U.u_angle,p.angle*D);g.uniform1f(U.u_soft,p.soft);g.uniform1f(U.u_seed,0);
+  g.uniform1f(U.u_detail,p.detail);g.uniform1f(U.u_bands,p.bands);g.uniform1f(U.u_loop,0);g.uniform2f(U.u_flow,p.flowX,p.flowY);g.uniform1f(U.u_mstr,p.mstr);g.uniform1i(U.u_mmode,1);
+  g.uniform1f(U.u_grain,p.grain);g.uniform1f(U.u_vig,p.vig);g.uniform1f(U.u_pix,p.pix);g.uniform1f(U.u_post,p.post);g.uniform1f(U.u_dither,p.dither);g.uniform1f(U.u_glow,p.glow);g.uniform1f(U.u_hue,0);g.uniform1f(U.u_sat,p.sat);g.uniform1f(U.u_con,p.con);g.uniform1f(U.u_bri,p.bri);
+  g.uniform2f(U.u_res,GLW,GLW);
+}
+/* 傾き（dx,dy）で時間と光の位置を進める＝傾けた時だけ模様が変わる */
+function glPaint(cv,C,dx,dy,mask){
+  if(!g)return;useCfg(C);
+  g.uniform1f(U.u_time,7.3+dx*4.2+dy*2.6);g.uniform2f(U.u_mouse,.5+dx*1.4,.5-dy*1.4);g.drawArrays(g.TRIANGLES,0,3);
+  var r=Math.min(devicePixelRatio||1,1.5),w=Math.max(1,Math.round(cv.clientWidth*r)),h=Math.max(1,Math.round(cv.clientHeight*r));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  var x=cv.getContext("2d");x.globalCompositeOperation="copy";x.drawImage(glc,0,0,w,h);
+  if(mask){/* 名前の文字の形で切り抜く */
+    var t=mask,s=w/cv.clientWidth,fs=parseFloat(getComputedStyle(t).fontSize)*s;
+    x.globalCompositeOperation="destination-in";x.fillStyle="#000";x.textBaseline="middle";
+    x.font="900 "+fs+"px 'Zen Kaku Gothic New','Hiragino Sans',sans-serif";
+    if("letterSpacing" in x)x.letterSpacing=(fs*.02)+"px";
+    x.fillText(t.textContent,t.offsetLeft*s,(t.offsetTop+t.offsetHeight/2)*s);
+  }
+}
+
+var tpl=document.getElementById("tpl"),uid=0;
+function build(d,v){
   var n=tpl.content.firstElementChild.cloneNode(true);
-  if(d.cls)d.cls.split(" ").forEach(function(c){n.classList.add(c);});
-  n.setAttribute("aria-label",d.label+"を大きく見る");
+  var cls=v==="css"?d.css:(d.gl.name?"gl-name ":"")+(d.tone||"");
+  cls.split(" ").forEach(function(c){if(c)n.classList.add(c);});
+  n.setAttribute("aria-label",d.label+"（"+(v==="css"?"audit-suite":"AnimatedWebs")+"）を大きく見る");
   n.querySelector(".t").textContent=d.name;
   var a=n.querySelector(".attr");a.textContent=d.attr[0];a.style.background=d.attr[1];
   n.querySelector(".stars").innerHTML=new Array(d.lv+1).join("<i></i>");
   n.querySelector("svg.pic").innerHTML=ART[d.art];
   n.querySelector(".txt b").textContent=d.type;n.querySelector(".atk").textContent=d.atk;
-  if(d.id==="ul"){
-    /* 浮き彫り：絵の形から凹凸を作り、光の位置（fePointLight）を傾きで動かす */
-    var f="rel"+(uid++);
-    var s=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  if(v==="css"&&d.id==="ul"){
+    var f="rel"+(uid++),s=document.createElementNS("http://www.w3.org/2000/svg","svg");
     s.setAttribute("class","relief");s.setAttribute("viewBox","0 0 100 100");s.setAttribute("aria-hidden","true");
     s.innerHTML='<defs><filter id="'+f+'" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">'+
       '<feColorMatrix type="luminanceToAlpha" in="SourceGraphic" result="l"/><feGaussianBlur in="l" stdDeviation="1.1" result="b"/>'+
       '<feSpecularLighting in="b" surfaceScale="5" specularConstant="1.1" specularExponent="18" lighting-color="#fff1c4" result="s"><fePointLight x="20" y="10" z="40"/></feSpecularLighting>'+
-      '<feComposite in="s" in2="SourceGraphic" operator="in"/></filter></defs>'+
-      '<g filter="url(#'+f+')">'+ART[d.art]+'</g>';
+      '<feComposite in="s" in2="SourceGraphic" operator="in"/></filter></defs><g filter="url(#'+f+')">'+ART[d.art]+'</g>';
     n.querySelector(".art").appendChild(s);
   }
+  var layers=[];
+  if(v==="gl"){
+    var mk=function(parent,spec,mask){var c=document.createElement("canvas");c.className="glc";c.setAttribute("aria-hidden","true");
+      if(spec[1])c.style.mixBlendMode=spec[1];if(spec[2]!=null)c.style.opacity=spec[2];parent.appendChild(c);layers.push({cv:c,C:G[spec[0]],mask:mask});};
+    if(d.gl.name)mk(n.querySelector(".name"),d.gl.name,n.querySelector(".name .t"));
+    if(d.gl.art)mk(n.querySelector(".art"),d.gl.art,null);
+    if(d.gl.card)mk(n.querySelector(".card"),d.gl.card,null);
+  }
+  n._layers=layers;
   return n;
 }
 
-/* ---- 傾き：目標へ毎コマ少しずつ近づける（途中で向きを変えても自然） ---- */
+/* ---- 傾き：目標へ毎コマ少しずつ近づける ---- */
 var all=[],raf=0,frames=[];
-function Tilt(stage,d,big){
-  this.d=d;this.big=big;this.card=stage.querySelector(".card");this.stage=stage;
+function Tilt(stage,d,v,big){
+  this.d=d;this.v=v;this.big=big;this.card=stage.querySelector(".card");this.stage=stage;
   this.glare=stage.querySelector(".glare");this.af=stage.querySelector(".artfoil");
   this.cf=stage.querySelectorAll(".cardfoil");this.name=stage.querySelector(".name .t");
-  this.light=stage.querySelector("fePointLight");
-  this.x=this.tx=.5;this.y=this.ty=.5;this.max=big?16:12;this.apply();
+  this.light=stage.querySelector("fePointLight");this.layers=stage._layers;this.seen=true;
+  this.x=this.tx=.5;this.y=this.ty=.5;this.max=big?16:12;
+  var self=this;
+  if(this.layers.length&&"IntersectionObserver" in window){new IntersectionObserver(function(es){self.seen=es[0].isIntersecting;if(self.seen)self.apply();}).observe(stage);}
 }
 Tilt.prototype.set=function(x,y){this.tx=Math.min(1,Math.max(0,x));this.ty=Math.min(1,Math.max(0,y));if(REDUCE){this.x=this.tx;this.y=this.ty;this.apply();}else wake();};
 Tilt.prototype.step=function(){this.x+=(this.tx-this.x)*.16;this.y+=(this.ty-this.y)*.16;this.apply();return Math.abs(this.tx-this.x)+Math.abs(this.ty-this.y)>.0008;};
@@ -270,12 +380,13 @@ Tilt.prototype.apply=function(){
   var dx=this.x-.5,dy=this.y-.5,m=this.max,id=this.d.id;
   this.card.style.transform="rotateY("+(dx*2*m).toFixed(2)+"deg) rotateX("+(-dy*2*m).toFixed(2)+"deg)";
   this.glare.style.transform="translate("+(dx*50).toFixed(2)+"%,"+(dy*50).toFixed(2)+"%)";
+  if(this.v==="gl"){if(this.seen)for(var i=0;i<this.layers.length;i++){var L=this.layers[i];glPaint(L.cv,L.C,dx,dy,L.mask);}return;}
   if(id==="sr"||id==="ur")this.af.style.transform="translate("+(-dx*30-dy*10).toFixed(2)+"%,"+(-dy*30).toFixed(2)+"%)";
   if(id==="se")this.af.style.transform="translate("+(-dx*28+dy*28).toFixed(2)+"%,"+(-dy*12).toFixed(2)+"%)";
   if(id==="hr")this.af.style.transform="translate("+(-dx*14).toFixed(2)+"%,"+(-dy*14).toFixed(2)+"%) scale("+(1+Math.abs(dx)*.3).toFixed(3)+")";
   if(id==="p"){this.cf[0].style.transform="translate("+(-dx*12).toFixed(2)+"%,"+(-dy*12).toFixed(2)+"%)";this.cf[1].style.transform="translate("+(dx*8).toFixed(2)+"%,"+(dy*8).toFixed(2)+"%)";
     this.cf[0].style.opacity=(.25+Math.min(.4,(Math.abs(dx)+Math.abs(dy))*1.1)).toFixed(3);}
-  if(this.name&&this.stage.classList.contains("foilname"))this.name.style.setProperty("--gx",(50+(dx+dy*.5)*(id==="hr"?160:110)).toFixed(1)+"%");
+  if(this.stage.classList.contains("foilname"))this.name.style.setProperty("--gx",(50+(dx+dy*.5)*(id==="hr"?160:110)).toFixed(1)+"%");
   if(this.light){this.light.setAttribute("x",(50+dx*160).toFixed(1));this.light.setAttribute("y",(50+dy*160).toFixed(1));}
 };
 var swaying=false,swayStart=0;
@@ -287,8 +398,6 @@ function loop(now){
   raf=moving?requestAnimationFrame(loop):0;
 }
 function wake(){if(!raf&&!REDUCE)raf=requestAnimationFrame(loop);}
-function setAll(x,y){all.forEach(function(o){o.set(x,y);});}
-
 function bindPointer(o,drag){
   var el=o.stage;
   function pos(e){if(swaying)return;var r=el.getBoundingClientRect();o.set((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);}
@@ -301,43 +410,54 @@ function bindPointer(o,drag){
   }
 }
 
-CARDS.forEach(function(d,i){
-  var item=document.createElement("div");item.className="item";
-  var st=build(d);item.appendChild(st);
-  var h=document.createElement("h3");h.innerHTML='<span class="rar">'+d.en+'</span>'+d.label;item.appendChild(h);
-  var p=document.createElement("p");p.className="real";p.textContent=d.real;item.appendChild(p);
-  var q=document.createElement("p");q.className="how";q.textContent="見本："+d.how;item.appendChild(q);
-  grid.appendChild(item);
-  var o=new Tilt(st,d,false);all.push(o);bindPointer(o,false);
-  st.addEventListener("click",function(){openViewer(i);});
+/* ---- 並べる ---- */
+var rows=document.getElementById("rows"),LIST=[];
+R.forEach(function(d){
+  var pair=document.createElement("section");pair.className="pair";
+  pair.innerHTML='<h3><span class="rar">'+d.en+'</span>'+d.label+'</h3><p class="real"></p><div class="two"></div><p class="why"></p>';
+  pair.querySelector(".real").textContent="本物："+d.real;
+  pair.querySelector(".why").textContent="近い方："+(d.pick==="css"?"左":"右")+"。"+d.why;
+  var two=pair.querySelector(".two");
+  ["css","gl"].forEach(function(v){
+    var box=document.createElement("div");box.className="var"+(d.pick===v?" is-pick":"");
+    box.innerHTML='<div class="vhead"><span class="k">'+(v==="css"?"audit-suite":"AnimatedWebs")+'</span>'+(d.pick===v?'<span class="pick">近い</span>':'')+'</div>';
+    var st=build(d,v);box.appendChild(st);
+    var h=document.createElement("p");h.className="how";h.textContent=v==="css"?d.cssHow:d.glHow;box.appendChild(h);
+    two.appendChild(box);
+    var o=new Tilt(st,d,v,false);all.push(o);bindPointer(o,false);
+    var idx=LIST.length;LIST.push({d:d,v:v});
+    st.addEventListener("click",function(){openViewer(idx);});
+  });
+  rows.appendChild(pair);
 });
 
 /* ---- いっしょに揺らす ---- */
 var swayBtn=document.getElementById("sway"),vsway=document.getElementById("vsway");
 function paint(){swayBtn.setAttribute("aria-pressed",swaying);vsway.setAttribute("aria-pressed",swaying);
-  swayBtn.textContent=swaying?"揺らすのを止める":"8枚をいっしょに揺らす";vsway.textContent=swaying?"止める":"揺らす";}
+  swayBtn.textContent=swaying?"揺らすのを止める":"全部いっしょに揺らす";vsway.textContent=swaying?"止める":"揺らす";}
 function startSway(){swaying=true;swayStart=performance.now();paint();wake();}
 function stopSway(){if(!swaying)return;swaying=false;paint();}
 function toggle(){swaying?stopSway():startSway();}
 swayBtn.addEventListener("click",toggle);vsway.addEventListener("click",toggle);
-document.getElementById("reset").addEventListener("click",function(){stopSway();setAll(.5,.5);});
+document.getElementById("reset").addEventListener("click",function(){stopSway();all.forEach(function(o){o.set(.5,.5);});});
 if(REDUCE){swayBtn.disabled=vsway.disabled=true;swayBtn.textContent="動きを減らす設定のため揺らしません";}
-/* 最初は全部を同じ角度に傾けて止めておく（光る場所の違いが一目でわかる） */
-all.forEach(function(o){o.x=o.tx=.78;o.y=o.ty=.3;o.apply();});
+/* 最初は全部を同じ角度に傾けて止める。文字の形で切り抜くので、文字の読みこみ後にもう一度描く */
+function first(){all.forEach(function(o){o.x=o.tx=.78;o.y=o.ty=.3;o.apply();});}
+first();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){all.forEach(function(o){o.apply();});});
 
-/* ---- 大きく見る（同じ角度のまま切りかえ） ---- */
+/* ---- 大きく見る（同じ角度のまま、左右で切りかえ） ---- */
 var dlg=document.getElementById("dlg"),slot=document.getElementById("vslot"),big=null,cur=0;
 function show(i){
-  cur=(i+CARDS.length)%CARDS.length;var d=CARDS[cur];
+  cur=(i+LIST.length)%LIST.length;var e=LIST[cur],d=e.d;
   var keep=big?{x:big.x,y:big.y,tx:big.tx,ty:big.ty}:{x:.3,y:.35,tx:.5,ty:.5};
-  slot.innerHTML="";var st=build(d);st.tabIndex=-1;slot.appendChild(st);
-  document.getElementById("vt").textContent=d.en+"　"+d.label;
-  document.getElementById("vr").textContent=d.real;
+  slot.innerHTML="";var st=build(d,e.v);st.tabIndex=-1;slot.appendChild(st);
+  document.getElementById("vt").textContent=d.en+"　"+d.label+"（"+(e.v==="css"?"audit-suite":"AnimatedWebs")+(d.pick===e.v?"・近い":"")+"）";
+  document.getElementById("vr").textContent=e.v==="css"?d.cssHow:d.glHow;
   if(big)all.splice(all.indexOf(big),1);
-  big=new Tilt(st,d,true);all.push(big);bindPointer(big,true);
+  big=new Tilt(st,d,e.v,true);all.push(big);bindPointer(big,true);
   big.x=keep.x;big.y=keep.y;big.apply();big.set(keep.tx,keep.ty);
 }
-function openViewer(i){big=null;show(i);dlg.classList.remove("closing");dlg.showModal();}
+function openViewer(i){big=null;dlg.classList.remove("closing");dlg.showModal();show(i);}
 function closeViewer(){
   var done=function(){dlg.close();dlg.classList.remove("closing");if(big){all.splice(all.indexOf(big),1);big=null;}};
   if(REDUCE){done();return;}dlg.classList.add("closing");setTimeout(done,150);
@@ -349,7 +469,6 @@ dlg.addEventListener("cancel",function(e){e.preventDefault();closeViewer();});
 dlg.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")show(cur-1);if(e.key==="ArrowRight")show(cur+1);});
 dlg.addEventListener("click",function(e){if(e.target===dlg||e.target.classList.contains("viewer"))closeViewer();});
 
-/* スマホの傾き（押した時だけ許可を求める） */
 var gyroOn=false,gyroBtn=document.getElementById("gyro");
 function onOrient(e){if(!big||e.gamma==null||swaying)return;big.set(.5+Math.max(-30,Math.min(30,e.gamma))/60,.5+Math.max(-30,Math.min(30,(e.beta||45)-45))/60);}
 if(!("DeviceOrientationEvent" in window)||FINE)gyroBtn.hidden=true;
@@ -360,7 +479,6 @@ gyroBtn.addEventListener("click",function(){
   else go();
 });
 
-/* ---- 1コマの時間（動いている間だけ。直近1秒の平均） ---- */
 var meter=document.getElementById("meter");
 setInterval(function(){var now=performance.now();while(frames.length&&now-frames[0]>1000)frames.shift();
   meter.textContent=frames.length>2?"1コマ "+((frames[frames.length-1]-frames[0])/(frames.length-1)).toFixed(1)+"ms":"1コマ —";},500);
