@@ -68,8 +68,8 @@ async function mix(cues, lead) {
   // ⑤ワンテンポの静けさは、最後に音を一瞬引く（下の仕上げ）
   // ⑥太い光が落ちている間：徐々に大きくなる低い唸りと光の音、揺れ（約3.5回/秒）に合わせた低音の脈動
   { const b = E(L.beam), z = E(L.melt), len = z - b;
-    tone('triangle', b, [[0, 46], [len, 62]], [[.4, .03], [len * .9, .2], [len, .22]], -.1);
-    tone('sine', b, [[0, 34], [len, 46]], [[.4, .04], [len * .9, .26], [len, .28]], .1);
+    tone('triangle', b, [[0, 46], [len, 62]], [[.4, .03], [len * .9, .15], [len, .17]], -.1);
+    tone('sine', b, [[0, 34], [len, 46]], [[.4, .04], [len * .9, .2], [len, .22]], .1);
     tone('sawtooth', b, [[0, 55], [len, 74]], [[.4, .004], [len * .9, .04], [len, .045]]);
     cue('rumble', b, { speed: .7, lp: 700, hp: 30, env: [[.8, .05], [len * .9, .26], [len, .3]], pan: [[0, -.2], [len, .2]] });
     cue('wind', b, { from: 5, to: 5 + len * 1.1, speed: 1, lp: 2000, hp: 120, env: [[.4, .04], [len * .85, .26], [len, .3]], pan: [[0, -.3], [len * .5, .3], [len, 0]] });
@@ -96,6 +96,21 @@ async function mix(cues, lead) {
   { const at = E(L.end) - .2;
     tone('sine', at, [[0, 96], [.5, 54]], [[.01, .13], [.55, 0]]); noise(at, .07, .1, 1600, 200); chime(at + .04, 1318, .22, 0, .8); }
 
+  // 天使の合唱「あーーー」：母音「あ」のフォルマント（口の共鳴の山）を重ねた声の和音。ゆっくりしたビブラート、声ごとに少しずつ音程をずらして重ね、長めの余韻（リバーブ）
+  { const imp = ctx.createBuffer(2, Math.ceil(3.4 * RATE), RATE); for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); let sd = 12345 + c * 777; for (let i = 0; i < d.length; i++) { sd = (sd * 48271) % 2147483647; d[i] = (sd / 1073741824 - 1) * Math.exp(-i / (RATE * .85)) * (1 - Math.exp(-i / (RATE * .03))); } }
+    const conv = ctx.createConvolver(); conv.buffer = imp; const wet = ctx.createGain(); wet.gain.value = .75; conv.connect(wet).connect(bus);
+    const a0 = E(L.rise) - .1, melt = E(L.melt), strike = E(L.strike);
+    // 声（高さ Hz、鳴り始め＝浮かび上がりからの遅れ秒、大きさ、左右）：発光が強まるにつれ、和音が増え、高い声が加わる
+    [[110, 0, 1, -.1], [165, .2, .9, .1], [220, .4, 1, -.2], [277.2, 1.2, .8, .25], [329.6, 1.8, .85, -.3], [440, 2.4, .8, .3], [554.4, 3, .6, -.15], [659.3, 3.6, .55, .15], [880, 4.2, .4, 0]].forEach(([hz, dl, v, pn], vi) => {
+      const at = a0 + dl, vol = .26 * v, g = ctx.createGain(), p = ctx.createStereoPanner(); p.pan.value = pn;
+      g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * .5, at + 1.6); g.gain.linearRampToValueAtTime(vol, strike); g.gain.linearRampToValueAtTime(vol * 1.12, melt - .1); g.gain.linearRampToValueAtTime(0, melt + .9);
+      g.connect(p); p.connect(bus); const send = ctx.createGain(); send.gain.value = .9; p.connect(send).connect(conv);
+      for (const det of [-7, 7]) {
+        const o = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = det + (H(vi + 501) - .5) * 6;
+        l.frequency.value = 4.6 + H(vi + 511) * 1.4; lg.gain.value = 9 + H(vi + 521) * 5; l.connect(lg).connect(o.detune); // ゆっくりしたビブラート
+        for (const [f, q, am] of [[800, 7, 1], [1150, 9, .55], [2900, 12, .18]]) { const bp = ctx.createBiquadFilter(), fg = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; fg.gain.value = am * 5; o.connect(bp).connect(fg).connect(g); } // 「あ」の共鳴
+        o.start(at); l.start(at); o.stop(melt + 1); l.stop(melt + 1); } }); }
   const out = await ctx.startRendering(), ch = [out.getChannelData(0), out.getChannelData(1)];
   const fz = E(L.melt) * RATE | 0;
   // ⑤ワンテンポ：向き終わってから太い光が降り始めるまで、音を一瞬引く（なめらかに下げて戻す）
