@@ -1,40 +1,66 @@
-// カードが壊れる音（全部のカードで同じ音を使う部品）。素材は sfx の Glass Break（unfa、CC0。出どころは sfx/SOURCES.md）。
-// 「バリーン！」：Glass Break を速さ違いで重ね（本体・遅くした重み・速くした細かい破片）、立ち上がりの打撃音と低い「ドン」は計算で足す。
+// カードが壊れる音（全部のカードで同じ音を使う部品）。素材は sfx の Glass Break（unfa、CC0。出どころは sfx/SOURCES.md）と、計算で作る音だけ。
+// 重厚な「バリーン！」（12-08 作り直し）：①立ち上がりの「バ」（腹に来る打撃とざらつき）②「リ」（Glass Break を低めの速さで重ねる）
+// ③「ーン」（ガラスと金属の混じった余韻の鳴りと残響）④低い芯（下がる低音。小さなスピーカーでも聞こえるように倍音も足す）。
 // 重ね方・大きさはここで固定。カードごとの1本は、大きさをそろえた「後」に足す（どのカードでも同じ大きさで鳴るように）。
 // 使い方：const hit = await breakSound(44100); hit.addTo([左, 右], 44100, 割れる時刻の秒 または [1枚目, 2枚目, …])
-const FILE = 'sfx/221528__unfa__glass-break.mp3', FROM = .27, LEN = 1.2, PEAK = .95, DRIVE = 1.9;
+const FILE = 'sfx/221528__unfa__glass-break.mp3', FROM = .27, LEN = 2.0, PEAK = .95, DRIVE = 2.0;
 const made = new Map();
 // 山をやわらかく抑える（1 を超えない）
-const soft = u => { const a = Math.abs(u); return a < .7 ? u : Math.sign(u) * (.7 + .28 * Math.tanh((a - .7) / .28)); };
+const soft = u => { const a = Math.abs(u); return a < .7 ? u : Math.sign(u) * (.7 + .255 * Math.tanh((a - .7) / .255)); };
 
-/** heavy＝低い重みと「ドン」付き（最初と最後の1枚）。間の札は軽い方にして、音がにごらないようにする */
+/** heavy＝低い芯と長い余韻の全部入り（最初と最後の1枚）。間の札は低い芯と余韻を控えめにして、続けて割れても音がにごらないようにする */
 async function render(rate, buf, heavy) {
   const ctx = new OfflineAudioContext(2, Math.ceil(LEN * rate), rate);
-  const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.frequency.value = 10000; top.connect(ctx.destination); // 耳に痛い高音を削る
-  const layer = (speed, gain, at, type, freq) => {
+  const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.frequency.value = 9000; top.connect(ctx.destination); // 耳に痛い高音を削る
+  // 残響（計算で作る。左右で別の雑音。高い所ほど早く消える）
+  const verb = ctx.createConvolver(), ir = ctx.createBuffer(2, Math.ceil(1.8 * rate), rate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let x = 733 + c * 41, lp = 0; for (let i = 0; i < d.length; i++) { x = (x * 48271) % 2147483647; const k = .5 * Math.exp(-i / (rate * .35)) + .06; lp += (x / 1073741824 - 1 - lp) * k; d[i] = lp * Math.exp(-i / (rate * .6)) * Math.min(1, i / 600); } }
+  verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = heavy ? .62 : .38; verb.connect(wet).connect(top);
+  const out_ = (node, rv) => { node.connect(top); if (rv) { const r = ctx.createGain(); r.gain.value = rv; node.connect(r).connect(verb); } };
+  /** Glass Break を1枚：速さ・大きさ・出る時刻・通す帯・消えるまでの秒 */
+  const glass = (speed, gain, at, type, freq, tail, rv) => {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = buf; s.playbackRate.value = speed; f.type = type; f.frequency.value = freq;
-    g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain, at + .003); g.gain.linearRampToValueAtTime(gain * .6, at + .45); g.gain.linearRampToValueAtTime(0, LEN);
-    s.connect(f).connect(g).connect(top); s.start(at, FROM);
+    g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain, at + .003); g.gain.linearRampToValueAtTime(gain * .6, at + tail * .4); g.gain.linearRampToValueAtTime(0, at + tail);
+    s.connect(f).connect(g); out_(g, rv); s.start(at, FROM);
   };
-  layer(1, 1, 0, 'highpass', 60);
-  layer(1.32, .55, .028, 'highpass', 1600);
-  if (heavy) layer(.6, .8, 0, 'lowpass', 2600);
-  // 立ち上がりの打撃音（ごく短いざらっとした音）
-  const click = ctx.createBuffer(1, Math.ceil(.05 * rate), rate), n = click.getChannelData(0); let seed = 7;
-  for (let i = 0; i < n.length; i++) { seed = (seed * 48271) % 2147483647; n[i] = (seed / 1073741824 - 1) * Math.exp(-i / (rate * .009)); }
-  const c = ctx.createBufferSource(), cf = ctx.createBiquadFilter(), cg = ctx.createGain();
-  c.buffer = click; cf.type = 'highpass'; cf.frequency.value = 900; cg.gain.value = .8; c.connect(cf).connect(cg).connect(top); c.start(0);
-  if (heavy) {
+  /** 下がっていく音（低い芯）。attack 秒で立ち上がり、len 秒で消える */
+  const drop = (type, at, from, to, glide, gain, len, rv = 0) => {
     const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.setValueAtTime(150, 0); o.frequency.exponentialRampToValueAtTime(48, .22);
-    g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(.9, .006); g.gain.exponentialRampToValueAtTime(.001, .4);
-    o.connect(g).connect(top); o.start(0); o.stop(.42);
+    o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + glide);
+    g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain, at + .006); g.gain.exponentialRampToValueAtTime(.001, at + len);
+    o.connect(g); out_(g, rv); o.start(at); o.stop(at + len + .02);
+  };
+  /** ざらっとした打撃 */
+  const burst = (at, len, decay, gain, hp, lp, seed, rv = 0) => {
+    const b = ctx.createBuffer(1, Math.ceil(len * rate), rate), n = b.getChannelData(0); let x = seed;
+    for (let i = 0; i < n.length; i++) { x = (x * 48271) % 2147483647; n[i] = (x / 1073741824 - 1) * Math.exp(-i / (rate * decay)); }
+    const s = ctx.createBufferSource(), h = ctx.createBiquadFilter(), l = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = b; h.type = 'highpass'; h.frequency.value = hp; l.type = 'lowpass'; l.frequency.value = lp; g.gain.value = gain;
+    s.connect(h).connect(l).connect(g); out_(g, rv); s.start(at);
+  };
+  // ①「バ」
+  burst(0, .05, .009, .75, 900, 9000, 7);
+  burst(0, .28, .055, heavy ? 1.15 : .8, 110, 1100, 11, .35);
+  // ②「リ」：速さを下げて、薄い高音より中の厚みを前に
+  glass(.86, 1.15, 0, 'highpass', 70, 1.35, .3);
+  glass(1.2, .5, .03, 'highpass', 1500, .8, .25);
+  glass(.52, heavy ? .9 : .5, 0, 'lowpass', 2400, heavy ? 1.8 : 1.1, .3);
+  // ③「ーン」：きれいな倍音にならない高さを少しずつずらして重ね、うなりながら消える
+  for (const [hz, gain, len, pan] of [[523, .24, 1.95, -.3], [531, .16, 1.85, .35], [842, .2, 1.75, .25], [1267, .15, 1.55, -.2], [1881, .09, 1.25, .15], [2710, .05, .9, -.1]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner(), l = heavy ? len : len * .6;
+    o.frequency.value = hz; p.pan.value = pan; g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(gain * (heavy ? 1 : .7), .012); g.gain.exponentialRampToValueAtTime(.001, .012 + l);
+    o.connect(g).connect(p); out_(p, .5); o.start(0); o.stop(l + .05);
   }
+  // ④ 低い芯
+  drop('triangle', 0, 230, 82, .16, heavy ? .75 : .5, heavy ? .5 : .3, .2);
+  drop('sine', 0, 150, 46, .28, heavy ? .8 : .4, heavy ? .75 : .35);
+  if (heavy) { drop('sine', .05, 68, 40, 1.2, .45, 1.8); drop('triangle', .04, 131, 96, 1.0, .2, 1.5, .3); }
   const out = await ctx.startRendering(), ch = [out.getChannelData(0), out.getChannelData(1)];
   let peak = 1e-6; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
-  // 少し押し込んで、短い間の鳴りを太くする
-  for (const d of ch) for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] / peak * DRIVE) / Math.tanh(DRIVE) * PEAK;
+  // 少し押し込んで太くする。終わりの 0.25 秒は必ず 0 まで下げる
+  const n = ch[0].length, fade = .25 * rate;
+  for (const d of ch) for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] / peak * DRIVE) / Math.tanh(DRIVE) * PEAK * Math.min(1, (n - i) / fade);
   return out;
 }
 
@@ -58,7 +84,8 @@ export function breakSound(rate = 44100) {
           const side = last ? (n % 2 ? .3 : -.3) * Math.min(1, n) : 0, start = Math.round(at * rate);
           bus.forEach((d, c) => { const a = src.getChannelData(c), g = gain * (1 - Math.max(0, c ? -side : side)); for (let i = 0; i < a.length && start + i < d.length; i++) d[start + i] += a[i] * g; });
         });
-        dest.forEach((d, c) => { for (let i = 0; i < d.length; i++) if (bus[c][i]) d[i] = soft(d[i] + bus[c][i]); });
+        // 1本の長さが足りず余韻が途中で切れる時は、最後の 0.3 秒でなめらかに消す（ぷつっと鳴らない）
+        dest.forEach((d, c) => { const n = d.length, fade = .3 * rate; for (let i = 0; i < n; i++) if (bus[c][i]) d[i] = soft(d[i] + bus[c][i] * Math.min(1, (n - i) / fade)); });
       },
     };
   })());

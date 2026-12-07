@@ -5,7 +5,7 @@
 //   B（タップの後）：短い帯電 → 雷「パリィｨッ」（全体で一番大きい）→ 腹に響く雷鳴 → 札が砕ける → 風が吸い込まれて静かになる → 札が墓地へ
 //   ほかにタップの反応音
 // 映像との合わせ方は frame() が1か所で行う（毎コマ呼ばれ、足りない音を今の時刻の位置から鳴らす。端末の音の出遅れぶんは前倒し）
-import { breakSound } from './lab-sfx-break.js?v=20261205225046';
+import { breakSound } from './lab-sfx-break.js?v=20261209490000';
 const RATE = 44100, TAU = Math.PI * 2;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', suck: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', glass: '221528__unfa__glass-break.mp3' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
@@ -252,9 +252,9 @@ async function partB(src, T, roar, seed) {
 }
 
 /* ---------- 札が砕ける「バリーン」 ----------
-   全カード共通の部品の音を足す。音量は BREAK 倍（1 が他のカードと同じ。雷を一番大きいままにするため下げている）。共通の addTo は割れる前後の下の音を下げるので、
+   全カード共通の部品の音を足す。音量は BREAK 倍（1 が他のカードと同じ）。0.8 は、耳の感じ方で雷の裂けがはっきり一番大きいままで、重ねた所が潰れすぎない大きさ。共通の addTo は割れる前後の下の音を下げるので、
    雷と風を変えないために使わない。重なって大きくなりすぎる所だけ、山をやわらかく抑える（0.96 を超えない） */
-const BREAK = .5;
+const BREAK = .8;
 async function addBreak(dest, at) {
   const brk = (await breakSound(RATE)).buffer, start = Math.round(at * RATE);
   const soft = u => { const a = Math.abs(u); return a < .7 ? u : Math.sign(u) * (.7 + .255 * Math.tanh((a - .7) / .255)); };
