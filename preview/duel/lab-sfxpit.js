@@ -75,6 +75,11 @@ async function mix(c, lead) {
     tone('triangle', at, [[0, f], [.05, f * .62]], [[.002, .06 * v], [.05 + H(at * 53) * .05, 0]], { pan, rv });
     noise(at, .03 + H(at * 31) * .03, .3 * v, 3800 + H(at * 11) * 2500, 500, { pan, rv: rv * .5, decay: .35 }); };
 
+  // 乾いた「パキッ」：氷や岩が細かく割れる短い高め音（高さ・長さ・音量・左右は毎回違う）。たまに2連
+  const pak = (at, v, pan, k) => { const f = 2100 + H(k * 3.1 + 1) * 3600, len = .008 + H(k * 1.7 + 2) * .02;
+    noise(at, len, .5 * v, 9500, 1900 + H(k + 5) * 900, { pan, rv: .12, decay: .3, seed: k * 131 + 17 });
+    tone('triangle', at, [[0, f], [len * 1.6, f * (.45 + H(k + 7) * .2)]], [[.001, .06 * v], [len * 1.8 + .004, 0]], { pan, rv: .1 });
+    if (H(k * 2.3 + 9) < .3) { const d = .014 + H(k + 11) * .03; noise(at + d, len * .8, .3 * v, 8500, 2400, { pan: pan * .9, rv: .1, decay: .3, seed: k * 131 + 99 }); } };
   const hits = onsets(src.cards), hit = (n, at, vol, x, speed = 1) => { const from = hits[n % hits.length]; cue('cards', at, { from, to: from + .26, speed, lp: 7000, hp: 90, env: [[.004, vol], [.12, vol * .6], [.26 / speed, 0]], pan: [[0, x]] }); };
 
   // ── 札を置く（発動モーションの小さな置き音）
@@ -94,6 +99,11 @@ async function mix(c, lead) {
     // 走る間、岩の裂ける細かい音（間隔も大きさもばらばら）
     for (let t = .04, n = 0; t < a.dur; n++, t += .03 + H(i * 17 + n) * .07) clack(at + t, (.25 + H(i * 31 + n) * .75) * v, a.x * .8 + (H(i * 7 + n) - .5) * .6, 520 + H(i * 5 + n) * 500, .3);
   });
+  // パキパキ：亀裂の先端が伸びる間（走り始めは速く、終わりへ向けて間引く）、1本ごとに細かい破裂音を連続で。先端が進むにつれて左右の位置も動く
+  c.arms.forEach((a, i) => { const main = a.main, dir = H(i + 120) < .5 ? -1 : 1;
+    for (let t = .01, n = 0; t < a.dur; n++) { const u = t / a.dur, k = i * 100 + n, lift = Math.sin(Math.PI * Math.min(1, u * .92 + .04)) ** .6;
+      pak(E(a.t + t), (main ? 1 : .65) * (.25 + .75 * H(k + 130)) * (.45 + .55 * lift), clamp(a.x * .8 + dir * (u - .5) * .5 + (H(k + 131) - .5) * .5, -1, 1), k);
+      t += (.022 + H(k + 132) * .05) * (.7 + .9 * u) * (H(k + 133) < .12 ? 2.8 : 1); } });
   // 亀裂が全部走り終わるまで、低く長い「ゴゴゴ…」
   cue('rumble', E(c.crack), { speed: .62, lp: 700, hp: 38, env: [[.5, .2], [c.open - c.crack - .3, .5], [c.open - c.crack + .3, .42]], pan: [[0, -.3], [.7, .3], [1.4, -.2], [1.9, .1]], rv: .45 });
 
