@@ -5,7 +5,7 @@
 //   B（タップの後）：短い帯電 → 雷「パリィｨッ」（全体で一番大きい）→ 腹に響く雷鳴 → 札が砕ける → 風が吸い込まれて静かになる → 札が墓地へ
 //   ほかにタップの反応音
 // 映像との合わせ方は frame() が1か所で行う（毎コマ呼ばれ、足りない音を今の時刻の位置から鳴らす。端末の音の出遅れぶんは前倒し）
-import { breakSound } from './lab-sfx-break.js?v=20261209490000';
+import { breakSound } from './lab-sfx-break.js?v=20261209500000';
 const RATE = 44100, TAU = Math.PI * 2;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', suck: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', glass: '221528__unfa__glass-break.mp3' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };

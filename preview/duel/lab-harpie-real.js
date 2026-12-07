@@ -1,5 +1,5 @@
 // 羽根帚：卓の本当の結果を読む（3D と 2D で同じ物を使う）
-import { cardSound, unlockAudio } from './lab-sfx45.js?v=20261209490000';
+import { cardSound, unlockAudio } from './lab-sfx45.js?v=20261209500000';
 // 画面（卓の中も）を一度でも押したら、以後は音が出せる
 addEventListener('pointerdown', unlockAudio, true);
 export const CODE = '4678', END = 9600, LAND = 3100, RIP = 6600; // 時刻（ミリ秒）は 3D の傾けた見せ方と同じ

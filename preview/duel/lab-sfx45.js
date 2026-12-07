@@ -1,7 +1,7 @@
 // 羽根帚の効果音（lab-45 用の見本）。録音素材（freesound の CC0、出どころは sfx/SOURCES.md）を切って並べ、開いた時に左右のある1本へ混ぜる。
 // 流儀は sfx-mix.cjs と同じ：必要な所だけ切る／耳に痛い高音を削る／大きさは「いちばん大きい0.4秒の平均 0.17」にそろえ、山はやわらかく抑える。
 // 時刻（ミリ秒）は lab-harpie.js の傾けた見せ方の値：着水3100・回転4250・割れる6600・風が去る8400・終わり9600
-import { breakSound } from './lab-sfx-break.js?v=20261209490000';
+import { breakSound } from './lab-sfx-break.js?v=20261209500000';
 const RATE = 44100, SEC = 9.9;
 const FILES = {
   rumble: '431390__epicdude959__short-increasing-rumble.mp3', flap: '389633__stubb__wing-flap-2.mp3', wind: '735350__vrymaa__wind-storm.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav',
@@ -51,11 +51,15 @@ async function mix(breaks) {
   const k = .17 / loud; let peak = 0;
   for (const d of ch) for (let i = 0; i < d.length; i++) { const u = d[i] * k, a = Math.abs(u), o = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); d[i] = o; peak = Math.max(peak, Math.abs(o)); }
   // 6.6秒から：札が割れる音を枚数分（全カード共通の部品。大きさをそろえた後に足す）
-  (await breakSound(RATE)).addTo(ch, RATE, breaks);
+  const hit = await breakSound(RATE), total = Math.max(SEC, Math.max(0, ...[breaks].flat()) + hit.buffer.duration);
+  // 長い余韻が切れないように、後ろに場所だけ足す（他の音はそのまま）
+  let done = out;
+  if (total > SEC) { done = new AudioBuffer({ numberOfChannels: 2, length: Math.ceil(total * RATE), sampleRate: RATE }); ch.forEach((d, c) => { done.getChannelData(c).set(d); ch[c] = done.getChannelData(c); }); }
+  hit.addTo(ch, RATE, breaks);
   peak = 0; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
   // 確認用：0.5秒ごとの左右の大きさ
   const level = Array.from({ length: Math.ceil(SEC * 2) }, (_, n) => ch.map(d => { let s = 0, c = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; c++; } return Math.round(Math.sqrt(s / Math.max(1, c)) * 100); }));
-  return { buffer: out, peak, level };
+  return { buffer: done, peak, level };
 }
 
 /** breaks＝札が割れる時刻（秒）の並び。割れる順に1枚ずつ鳴らす */

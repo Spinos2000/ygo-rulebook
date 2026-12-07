@@ -1,7 +1,7 @@
 // ミラーフォースの効果音（lab-45.html?card=mirror 用・試作版）。素材は、すでに先輩の許可を得て取り込んである CC0 の録音（出どころは sfx/SOURCES.md）と、計算で作る音だけ。新しい素材は使っていない。
 // ①受け止める衝撃音（当たるたび）②彗星の風切り音③敵が壊れるたびの統一の「バリーン」を順番に④最後の大爆発（低音の余韻）⑤バリア展開の低い共鳴音
 // 時刻は部品が出す cues（秒。演出の始まりから）と、前に付く発動モーションの長さ lead（秒）。1本の左右つき音へ混ぜて、一度に鳴らす
-import { breakSound } from './lab-sfx-break.js?v=20261209490000';
+import { breakSound } from './lab-sfx-break.js?v=20261209500000';
 const RATE = 44100;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', wind: '735350__vrymaa__wind-storm.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
@@ -101,16 +101,20 @@ async function mix(cues, lead) {
     cue('boom', at, { speed: .8, hp: 28, env: [[.01, .85], [1.2, .45], [2.8, 0]] });
     cue('boom', at, { speed: 2.2, hp: 110, lp: 1600, env: [[.01, .4], [.5, .15], [1.1, 0]] });
     cue('wind', at + .05, { from: 30, to: 33, speed: .8, lp: 1400, hp: 70, env: [[.2, .3], [1.2, .22], [2.8, 0]], pan: [[0, -.4], [1.4, .4], [2.8, 0]] }); }
-  const out = await ctx.startRendering(), ch = [out.getChannelData(0), out.getChannelData(1)];
+  const base = await ctx.startRendering(), hit = await breakSound(RATE);
+  // 最後に割れる音の長い余韻が切れないように、後ろに場所だけ足す（他の音はそのまま）
+  const total = Math.max(SEC, E(Math.max(0, ...cues.breaks)) + hit.buffer.duration);
+  const out = new AudioBuffer({ numberOfChannels: 2, length: Math.ceil(total * RATE), sampleRate: RATE });
+  const ch = [0, 1].map(c => { const d = out.getChannelData(c); d.set(base.getChannelData(c)); return d; });
   // 大きさをそろえて、山はやわらかく抑える（バリーンは後から足して、どのカードでも同じ大きさにする）
   const fz = E(cues.final) * RATE | 0; for (const d of ch) for (let i = 0; i < d.length; i++) { const k = .5 + .55 * Math.min(1, Math.max(0, (i - fz + 1500) / 3000)), u = d[i] * k, a = Math.abs(u); d[i] = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); }
   // ③敵が壊れるたび、統一の「バリーン」を1体ずつ順番に（0.45秒間隔に合わせる）
-  (await breakSound(RATE)).addTo(ch, RATE, cues.breaks.map(E));
+  hit.addTo(ch, RATE, cues.breaks.map(E));
   for (const d of ch) for (let i = 0; i < d.length; i++) d[i] *= .78 + .22 * Math.min(1, Math.max(0, (i - fz + 1500) / 3000)); // バリーンなど爆発前の音は少し抑え、最後の爆発を一番大きく
   let peak = 0; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
   if (peak > .94) { const g = .94 / peak; for (const d of ch) for (let i = 0; i < d.length; i++) d[i] *= g; peak = .94; } // 音割れを避ける
-  const level = Array.from({ length: Math.ceil(SEC * 2) }, (_, n) => ch.map(d => { let s = 0, c = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; c++; } return Math.round(Math.sqrt(s / Math.max(1, c)) * 100); }));
-  return { buffer: out, peak, level, sec: SEC };
+  const level = Array.from({ length: Math.ceil(total * 2) }, (_, n) => ch.map(d => { let s = 0, c = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; c++; } return Math.round(Math.sqrt(s / Math.max(1, c)) * 100); }));
+  return { buffer: out, peak, level, sec: total };
 }
 
 let audio = null;
