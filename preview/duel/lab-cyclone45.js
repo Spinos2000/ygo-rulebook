@@ -332,7 +332,43 @@ function sparks(tq, parent, u) {
   };
 }
 
-/* ---------- 選ぶ時の案内と、タップする所 ---------- */
+/* ---------- 選べる札の縁：札の形に沿った、厚みのある枠と、縁から立ちのぼる薄い光。単位は札の幅＝1 ---------- */
+function frames(scene, count) {
+  const rrect = (hw, hh, r, p) => {
+    p.moveTo(-hw + r, -hh); p.lineTo(hw - r, -hh); p.absarc(hw - r, -hh + r, r, -Math.PI / 2, 0); p.lineTo(hw, hh - r); p.absarc(hw - r, hh - r, r, 0, Math.PI / 2);
+    p.lineTo(-hw + r, hh); p.absarc(-hw + r, hh - r, r, Math.PI / 2, Math.PI); p.lineTo(-hw, -hh + r); p.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5); return p;
+  };
+  const shape = rrect(.555, CR / 2 + .055, .11, new THREE.Shape());
+  shape.holes.push(rrect(.51, CR / 2 + .01, .07, new THREE.Path()));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: .05, bevelThickness: .025, bevelSize: .02, bevelSegments: 2, curveSegments: 6 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x9ffbe6, metalness: .45, roughness: .22, emissive: 0x12a88f, emissiveIntensity: 1, transparent: true });
+  // 立ちのぼる光：縁の上に立つ、外へ少し開いた薄い壁。明るい所が縁を回る
+  const pts = rrect(.545, CR / 2 + .045, .1, new THREE.Shape()).getSpacedPoints(72), pos = [], uv = [], idx = [];
+  pts.forEach((p, i) => { pos.push(p.x, p.y, 0, p.x * 1.08, p.y * 1.06, 1); uv.push(i / (pts.length - 1), 0, i / (pts.length - 1), 1); if (i) { const b = (i - 1) * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } });
+  const wallGeo = new THREE.BufferGeometry(); wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wallGeo.setIndex(idx);
+  const u = { alpha: { value: 0 }, time: { value: 0 } };
+  const wallMat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float alpha, time; varying vec2 v;
+      void main(){ float run = smoothstep(.55, 1., sin((v.x * 2. - time * .8) * 6.28318) * .5 + .5);
+        gl_FragColor = vec4(mix(vec3(.03, .75, .6), vec3(.5, 1.7, 1.5), run), alpha * pow(1. - v.y, 1.7) * (.55 + .45 * run)); }` });
+  const list = Array.from({ length: count }, () => {
+    const frame = new THREE.Mesh(geo, mat), wall = new THREE.Mesh(wallGeo, wallMat);
+    frame.renderOrder = 3.42; wall.renderOrder = 3.43; for (const m of [frame, wall]) { m.frustumCulled = false; m.visible = false; scene.add(m); }
+    return { frame, wall };
+  });
+  /** k＝0〜1（選べる間は1）。出る時は少し大きい所から札の縁に寄る */
+  return (i, at, w, k, clock) => {
+    const { frame, wall } = list[i];
+    frame.visible = wall.visible = k > .004; if (!frame.visible) return;
+    const size = w * (1 + .14 * (1 - k)), beat = .5 + .5 * Math.sin(clock * 5);
+    frame.position.set(at.x, at.y, .075); frame.scale.set(size, size, w);
+    wall.position.set(at.x, at.y, .1); wall.scale.set(size, size, w * (.2 + .05 * beat));
+    mat.opacity = k; mat.emissiveIntensity = .55 + .4 * beat; u.alpha.value = k * (.28 + .12 * beat); u.time.value = clock;
+  };
+}
+
+/* ---------- 選ぶ時の「相手」「自分」の札と、タップする所 ---------- */
 function panel(C, choose) {
   const box = document.createElement('div');
   box.id = 'cyclone'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;display:none';
@@ -341,11 +377,8 @@ function panel(C, choose) {
 #cyclone button{position:absolute;left:0;top:0;margin:0;padding:0;border:0;background:none;min-height:0;touch-action:manipulation;pointer-events:auto;cursor:pointer;border-radius:8px}
 #cyclone button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #cyclone .cap{position:absolute;left:50%;transform:translateX(-50%);padding:1px 8px 2px;border-radius:9px;background:#2f52a8;color:#fff;font-size:12px;font-weight:800;line-height:1.4;white-space:nowrap;box-shadow:0 0 10px rgba(0,0,0,.6);pointer-events:none}
-#cyclone .cap.opp{background:#a63f47}
-#cyclone .say{position:absolute;left:50%;transform:translateX(-50%);max-width:92vw;width:max-content;padding:8px 16px;border-radius:14px;border:2px solid #59e7c6;background:rgba(2,22,24,.93);color:#eafffa;font-size:16px;font-weight:800;text-align:center;line-height:1.45;box-shadow:0 0 22px rgba(60,230,200,.45)}
-#cyclone .say small{display:block;font-size:12px;font-weight:700;color:#a6f5e0}`;
+#cyclone .cap.opp{background:#a63f47}`;
   box.appendChild(css);
-  const say = document.createElement('div'); say.className = 'say'; say.setAttribute('role', 'status'); say.innerHTML = '<b>破壊する魔法・罠カードをタップ</b><small>自分・相手の場の魔法・罠から1枚</small>'; box.appendChild(say);
   const spots = C.targets.map((T, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.t = i; b.setAttribute('aria-label', `${T.owner ? '相手' : '自分'}の${T.faceUp ? T.name : '伏せカード'}（左から${T.col + 1}番目）を破壊する`);
     const cap = document.createElement('span'); cap.className = 'cap' + (T.owner ? ' opp' : ''); cap.textContent = T.owner ? '相手' : '自分';
@@ -355,7 +388,7 @@ function panel(C, choose) {
   box.addEventListener('pointerdown', e => { const el = e.target.closest('button'); if (el && e.isPrimary && !(e.button > 0)) choose(+el.dataset.t); });
   box.addEventListener('click', e => { const el = e.target.closest('button'); if (el && e.detail === 0) choose(+el.dataset.t); });   // キーボードで押した時
   C.ui.appendChild(box);
-  return { box, say, spots };
+  return { box, spots };
 }
 
 /** ctx.cyclone：{ ui, targets:[{ el, owner（持ち主0/1）, side（置いてある側）, col, faceUp, name, face（表の絵の canvas）}], others:[選べない盤の札], piles:[自分の墓地, 相手の墓地], counts, base }／cast：{ face, from, to, gy } */
@@ -420,6 +453,8 @@ export function build(ctx) {
   const gemMat = new THREE.MeshStandardMaterial({ color: 0xbffff0, metalness: .6, roughness: .15, emissive: 0x14b89c, emissiveIntensity: .9, flatShading: true, transparent: true });
   const gems = TG.map(() => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), gemMat); m.renderOrder = 3.45; m.visible = false; scene.add(m); return m; });
 
+  const rim = frames(scene, TG.length);
+
   /* ---- 選ぶ ---- */
   const sel = { i: -1 };
   let waitFrom = 0, idle = 0, cur = 0, onUi = () => {};
@@ -445,11 +480,6 @@ export function build(ctx) {
       b.style.pointerEvents = waiting ? 'auto' : 'none';
       cap.style.left = (r.left + r.width / 2) + 'px'; cap.style.top = (r.bottom + 1) + 'px'; cap.style.opacity = a;
     });
-    const opp = TG.map((T, i) => T.side === 1 ? L.rects[i].top : null).filter(v => v != null), low = TG.map((T, i) => T.side === 1 ? L.rects[i].bottom : null).filter(v => v != null);
-    // 案内は相手の魔法・罠の列のすぐ下（盤の中央の上寄り）。どの札にも重ねない
-    ui.say.style.top = (low.length ? Math.max(...low) + 26 : (opp[0] || L.Hh * .3)) + 'px';
-    ui.say.style.left = (ctx.board.left + ctx.board.width / 2) + 'px';
-    ui.say.style.opacity = a; ui.say.style.visibility = a > .02 ? 'visible' : 'hidden';
   };
   // 選ぶ間：選べない札は沈めて、選べる札の所は風をよける
   const setPick = (pickK, aim) => {
@@ -632,8 +662,9 @@ export function build(ctx) {
       lift.put(to.x, to.y, .13, to.w * 1.1, to.w * 1.4, [.02, .9, .72], lit * .2 * (1 - pickK));
     }
 
-    /* 選ぶ：札の下の光・目印の結晶・帯電 */
+    /* 選ぶ：札の縁の枠・札の下の光・目印の結晶・帯電 */
     TG.forEach((G, k) => {
+      rim(k, G.at, G.w, pickK, clock);
       const m = gems[k]; m.visible = pickK > .004; if (!m.visible) return;
       const w = G.w, h = w * CR, pulse = .8 + .2 * Math.sin(clock * 5 + k * 1.7), bob = Math.sin(clock * 3.2 + k * 1.7) * .08;
       floor.put(G.at.x, G.at.y, .065, w * 1.05, h * .86, [.04, 1.35, 1.08], pickK * pulse);
