@@ -15,8 +15,8 @@ const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 
 
 // 穴へ向かって巻き込む暗い渦の腕（ブラック・ホールの背景と同じ作り：内側ほど速く回る、層の違う腕）。NOISE の後に入れる
 const SWIRL = `float fb2(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.7) * .3 + n2(p * 4.3 + 9.1) * .15; }
-  vec3 swirl(vec2 d, float sc, float time, float spin, float sink, float hi){
-    float r = length(d) / sc + .001, rp = r + spin * .14 + spin * spin * .006, a = atan(d.y, d.x) + (2.4 + sink * .25) * log(r + .35) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .9); vec2 w = vec2(cos(a), sin(a));
+  vec3 swirl(vec2 d, float sc, float time, float spin, float inw, float sink, float hi){
+    float r = length(d) / sc + .001, rp = r + inw * .14 + inw * inw * .006, a = atan(d.y, d.x) + (2.4 + sink * .25) * log(r + .35) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .9); vec2 w = vec2(cos(a), sin(a));
     float n = fb2(w * 2.1 + vec2(rp * .75, rp * .31)), fine = fb2(w * 5.5 + vec2(-rp * 1.9, rp * 1.1) + 7.);
     float ridge = pow(.5 + .5 * sin(a * 3. + n * 3.2), 2.) * smoothstep(.3, .75, n);
     float glow = exp(-r * .6);
@@ -26,8 +26,8 @@ const SWIRL = `float fb2(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.7) * .3 + 
     c += vec3(.2, .4, 1.) * pow(smoothstep(.65, .99, ridge), 2.2) * smoothstep(.5, .8, fine) * .7 * hi;
     c = mix(c, c * vec3(2.6, .3, .3) + vec3(.1, .008, .012), glow * clamp(.35 + 1.1 * n, 0., 1.));   // 穴の近くは血の赤
     return c * smoothstep(.15, .8, r) * mix(1., .4, smoothstep(5., 12., r)); }
-  vec4 vortex(vec2 d, float sc, float time, float spin, float sink){
-    float r = length(d) / sc + .001, rp = r + spin * .14 + spin * spin * .006, a = atan(d.y, d.x) + (2.6 + sink * .5) * log(r + .3) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .7); vec2 w = vec2(cos(a), sin(a));
+  vec4 vortex(vec2 d, float sc, float time, float spin, float inw, float sink){
+    float r = length(d) / sc + .001, rp = r + inw * .14 + inw * inw * .006, a = atan(d.y, d.x) + (2.6 + sink * .5) * log(r + .3) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .7); vec2 w = vec2(cos(a), sin(a));
     float n = fb2(w * 2.1 + vec2(rp * .75, rp * .31)), fine = fb2(w * 5.5 + vec2(-rp * 1.9, rp * 1.1) + 7.);
     float band = .5 + .5 * sin(a * 2. + n * 2.4);
     float m = smoothstep(.3, .95, band) * (.55 + .45 * n);
@@ -42,7 +42,7 @@ const DARK = 150, CRACK = 500, OPEN0 = 700, OPEN = 2000, SHAKE = 2900, PULL = 33
 
 /** メイン背景：青と紺に暗くなる天。下へ向かうほど暗く沈む */
 function sky(scene, board) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, hc: { value: new THREE.Vector2() }, sc: { value: 3 }, spin: { value: 0 }, sink: { value: 0 }, flow: { value: 0 }, brd: { value: new THREE.Vector2(board.w * .5, board.h * .46) } };
+  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, hc: { value: new THREE.Vector2() }, sc: { value: 3 }, spin: { value: 0 }, inw: { value: 0 }, eat: { value: 0 }, sink: { value: 0 }, flow: { value: 0 }, brd: { value: new THREE.Vector2(board.w * .5, board.h * .46) } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 46, LIGHT ? 30 : 56, LIGHT ? 44 : 84), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: `varying vec3 c; varying vec2 vq; uniform float time, fill; ${NOISE}
       void main(){ vec2 q = position.xy; vq = q; float n = n2(q * .35 + vec2(0., time * .2)) * .65 + n2(q * 1. + vec2(time * .3, 3.)) * .35;
@@ -51,8 +51,8 @@ function sky(scene, board) {
         c = mix(deep, high, far * (.55 + n * .5)) * fill * (.3 + .7 * far);
         c += vec3(.012, .002, .006) * (1. - far) * fill; // 下は赤黒い底の気配
         gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.4 - .3, 1.); }`,
-    fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc, spin, sink, flow; uniform vec2 hc, brd; ${NOISE} ${SWIRL}
-      void main(){ vec2 d = vq - hc; float r = length(d) / sc; float outS = smoothstep(0., .6, max(abs(vq.x) - brd.x, abs(vq.y) - brd.y)); vec3 add = swirl(d, sc * .5, time, spin, sink, outS) * (.38 + .12 * sink);
+    fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc, spin, inw, eat, sink, flow; uniform vec2 hc, brd; ${NOISE} ${SWIRL}
+      void main(){ vec2 d = vq - hc; float r = length(d) / sc; float outS = smoothstep(0., .6, max(abs(vq.x) - brd.x, abs(vq.y) - brd.y)); float Rv = 12. * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); vec3 add = swirl(d, sc * .5, time, spin, inw, sink, outS) * (.38 + .12 * sink) * em;
         add += vec3(.45, .6, 1.) * starDots(hc + d * (1. + flow), time) * (.75 + .3 * sink) * smoothstep(.5, 1.6, r);
         gl_FragColor = vec4(c + add * fill, alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
@@ -147,23 +147,23 @@ function shaft(scene, S, D, cx, cy, board, shared) {
 
 /** 盤の面の暗転：穴から離れるほど暗く、穴のまわりだけ赤く照らす（盤の枠の内側だけ） */
 function veil(scene, S, cx, cy, board) {
-  const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, sink: { value: 0 }, flow: { value: 0 } };
+  const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, inw: { value: 0 }, eat: { value: 0 }, sink: { value: 0 }, flow: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, sink, flow; ${NOISE} ${SWIRL}
+    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, inw, eat, sink, flow; ${NOISE} ${SWIRL}
       void main(){ float r = length(wp - c) / S; float dk = smoothstep(.1, .95, r) * 1.0, rg = exp(-r * 6.) * (.8 + .2 * sin(time * 3.));
-        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); vec3 sw = swirl(wp - c, S * .5, time, spin, sink, 0.) * .3 + vec3(.45, .6, 1.) * starDots(c + (wp - c) * (1. + flow), time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .3)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
+        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); float Rv = 1.5 * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); vec3 sw = swirl(wp - c, S * .5, time, spin, inw, sink, 0.) * .3 * em + vec3(.45, .6, 1.) * starDots(c + (wp - c) * (1. + flow), time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .3)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
   m.position.set(board.x, board.y, .012); m.renderOrder = -1.9; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
 
 /** 穴の手前（盤の上）に重なって中心へ巻き込まれる暗い青紺の渦。穴の縁にかぶさり、中心へ向かって薄れて消える。明るい線や弧は出さない */
 function vortex(scene, S, cx, cy, board) {
-  const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, sink: { value: 0 } };
+  const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, inw: { value: 0 }, eat: { value: 0 }, sink: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, sink; ${NOISE} ${SWIRL}
-      void main(){ float r = length(wp - c) / S; float win = smoothstep(.03, .2, r) * (1. - smoothstep(.55, 1.25, r)); vec4 v = vortex(wp - c, S * .5, time, spin, sink); float al = v.a * win * k * .8; if (al < .01) discard; gl_FragColor = vec4(v.rgb, al); }` }));
+    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, inw, eat, sink; ${NOISE} ${SWIRL}
+      void main(){ float r = length(wp - c) / S; float Rv = 1.5 * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); float win = em *  smoothstep(.03, .2, r) * (1. - smoothstep(.55, 1.25, r)); vec4 v = vortex(wp - c, S * .5, time, spin, inw, sink); float al = v.a * win * k * .8; if (al < .01) discard; gl_FragColor = vec4(v.rgb, al); }` }));
   m.position.set(board.x, board.y, .03); m.renderOrder = -1.6; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -229,19 +229,21 @@ export function build(ctx) {
   const SHARD = [[.1, .07, .09], [.7, .05, .07], [.07, .15, .6], [.14, .1, .12]];
   const quake = (t, t0, amp, dur) => t < t0 || t > t0 + dur ? 0 : amp * Math.exp(-(t - t0) / dur * 3.2) * (.6 + .4 * Math.abs(Math.sin((t - t0) / 38)));
 
-  // 渦の回転の位相：最初はゆっくり、穴が開くにつれて急加速（速さ 1 + 8q²、q は 0→1）。吸い込みに入ると一気に速い
-  const PD = PULL + 900 - OPEN0;
-  const phase = t => { if (t < OPEN0) return Math.max(0, t) / 1000; const x = Math.min(t - OPEN0, PD); let ph = OPEN0 + x + 8 * PD * Math.pow(x / PD, 3) / 3; if (t - OPEN0 > PD) { const d = t - OPEN0 - PD; ph += d + 8 * 450 * (1 - Math.exp(-d / 450)); } return ph / 1000; };
+  // 渦の位相：回転（符号つき）と、中心へ流れ込む位相（常に増える）。最初はゆっくり→吸い込み直前までなめらかに加速→吸い込み開始で急ブレーキして逆回転へ、そのまま急加速
+  const TS = PULL - 200, TR = 420, V0 = 6, PD0 = TS - OPEN0, FW = x => { x = Math.min(Math.max(x, 0), PD0); return x + 5 * PD0 * Math.pow(x / PD0, 3) / 3; };
+  const fwd = t => t < OPEN0 ? Math.max(0, t) : OPEN0 + FW(t - OPEN0), TAU = 600;
+  const inflowPh = t => { let p = fwd(t); if (t > TS) { const d = t - TS; p += V0 * d + 8 * (d - TAU * (1 - Math.exp(-d / TAU))); } return p / 1000; };
+  const rotPh = t => { let p = fwd(t); if (t > TS) { if (t < TS + TR) p += V0 * TR * Math.sin(Math.PI * (t - TS) / TR) / Math.PI; else { const d = t - TS - TR; p -= V0 * d + 14 * (d - TAU * (1 - Math.exp(-d / TAU))); } } return p / 1000; };
   const draw0 = t => {
     const time = Math.max(0, t) / 1000;
-    const spinT = phase(t), suck = seg(t, PULL - 300, VANISH), pullIn = .82 * Math.pow(suck, 1.8) * (1 - io(seg(t, VANISH, VANISH + 300)) * 0); // 粒・カケラが穴へ吸い込まれる割合
+    const spinT = rotPh(t), inwT = inflowPh(t), eatK = io(seg(t, VANISH - 700, VANISH + 200)), suck = seg(t, PULL - 300, VANISH), pullIn = .82 * Math.pow(suck, 1.8) * (1 - io(seg(t, VANISH, VANISH + 300)) * 0); // 粒・カケラが穴へ吸い込まれる割合
     const dark = io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300)));
-    bg.u.spin.value = spinT; bg.u.sink.value = Math.pow(suck, 1.4) * (1 - io(seg(t, VANISH, VANISH + 700))); bg.u.flow.value = Math.min(.9, (spinT - time) * .035) * (1 - io(seg(t, CLOSE, CLOSE + 1000))); bg.u.time.value = time; bg.u.alpha.value = .98 * dark; bg.u.fill.value = io(seg(t, 300, 1400)); bg.m.visible = dark > .002; bg.m.position.set(board.x, board.y, 0);
+    bg.u.spin.value = spinT; bg.u.inw.value = inwT; bg.u.eat.value = eatK; bg.u.sink.value = Math.pow(suck, 1.4) * (1 - io(seg(t, VANISH, VANISH + 700))); bg.u.flow.value = Math.min(.9, (inwT - time) * .035) * (1 - io(seg(t, CLOSE, CLOSE + 1000))); bg.u.time.value = time; bg.u.alpha.value = .98 * dark; bg.u.fill.value = io(seg(t, 300, 1400)); bg.m.visible = dark > .002; bg.m.position.set(board.x, board.y, 0);
     const open = io(seg(t, OPEN0, OPEN + 100)) * (1 - io(seg(t, CLOSE, CLOSE + 520))); // 穴の開き具合
     const cr = io(seg(t, CRACK, OPEN)) * (1 - io(seg(t, CLOSE, CLOSE + 450)));
     const closeK = 1 - io(seg(t, CLOSE, CLOSE + 420));
-    vl.u.spin.value = bg.u.spin.value; vl.u.sink.value = bg.u.sink.value; vl.u.flow.value = bg.u.flow.value; vl.m.visible = dark > .01; vl.u.k.value = dark * (1 - seg(t, CLOSE, CLOSE + 900) * .6) * (1 + .25 * io(seg(t, PULL, VANISH)) * (1 - io(seg(t, VANISH, VANISH + 600)))); vl.u.time.value = time;
-    vx.u.spin.value = spinT; vx.u.sink.value = bg.u.sink.value; vx.u.time.value = time; vx.u.k.value = dark * io(seg(t, OPEN0 - 100, OPEN + 500)) * (.45 + .55 * io(seg(t, PULL - 800, PULL + 700))) * (1 - io(seg(t, CLOSE - 100, CLOSE + 450))); vx.m.visible = vx.u.k.value > .01;
+    vl.u.spin.value = bg.u.spin.value; vl.u.inw.value = inwT; vl.u.eat.value = eatK; vl.u.sink.value = bg.u.sink.value; vl.u.flow.value = bg.u.flow.value; vl.m.visible = dark > .01; vl.u.k.value = dark * (1 - seg(t, CLOSE, CLOSE + 900) * .6) * (1 + .25 * io(seg(t, PULL, VANISH)) * (1 - io(seg(t, VANISH, VANISH + 600)))); vl.u.time.value = time;
+    vx.u.spin.value = spinT; vx.u.inw.value = inwT; vx.u.eat.value = eatK; vx.u.sink.value = bg.u.sink.value; vx.u.time.value = time; vx.u.k.value = dark * io(seg(t, OPEN0 - 100, OPEN + 500)) * (.45 + .55 * io(seg(t, PULL - 800, PULL + 700))) * (1 - io(seg(t, VANISH + 100, VANISH + 300))); vx.m.visible = vx.u.k.value > .01;
     let shake = 0;
 
     // メインオブジェクト：亀裂（黒・縁だけ赤い光）→ 穴（段のある岩の壁）
