@@ -2,7 +2,7 @@
 // 中身は見本（今の卓の状態は墓地などが空）。デッキは枚数だけ、相手の裏側のフィールド魔法は中身を出さない
 const KIND = { gy: '墓地', banished: '除外', deck: 'デッキ', field: 'フィールド' };
 
-export function setupHand({ win, root, board, CARD_POOL, ui }) {
+export function setupHand({ win, root, board, CARD_POOL, ui, graves }) {
   const W = innerWidth, H = innerHeight;
   const piles = [...root.querySelectorAll('#board [data-pile]')];
   // 見本の中身（0＝自分、1＝相手）
@@ -12,6 +12,7 @@ export function setupHand({ win, root, board, CARD_POOL, ui }) {
     { gy: pick(['死者蘇生', '手札抹殺', '熟練の黒魔術師', '増援', 'ブラック・ホール', 'サイクロン', '魔宮の賄賂']), banished: pick(['封印の黄金櫃', 'ブラック・マジシャン']), deck: S.players[0].deck.length, field: { code: pick(['チキンレース'])[0] || null } },
     { gy: pick(['激流葬', '神の宣告', 'ボマー・ドラゴン']), banished: pick(['手札断殺']), deck: S.players[1].deck.length, field: { code: pick(['死皇帝の陵墓'])[0] || null, down: true } },
   ];
+  if (graves) for (const p of [0, 1]) DATA[p].gy = graves[p]; // 死者蘇生の見本は、墓地の中身を差し替える
   const count = (p, k) => (k === 'deck' ? DATA[p].deck : k === 'field' ? (DATA[p].field.code ? 1 : 0) : DATA[p][k].length);
   // そのとき見える中身：相手のEXと裏側の札は枚数だけ。デッキはどちらも中を見られない
   const view = (p, k) => {
@@ -112,6 +113,8 @@ export function setupHand({ win, root, board, CARD_POOL, ui }) {
   swipe.hidden = false;
   return {
     stow,
+    /** 墓地の中身を差し替える（蘇った札が抜ける） */
+    set(now) { for (const p of [0, 1]) DATA[p].gy = now[p]; fill(); },
     get stowed() { return stowed; },
     /** 演出の間はボタンもスワイプも出さない */
     busy(v) { if (v) stow(false); swipe.hidden = v; },
