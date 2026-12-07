@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>カードが散る動きの試し</title>
+<style>
+html,body{margin:0;height:100%;background:#10261f;overflow:hidden;color:#eafff6;font:700 14px/1.6 system-ui,sans-serif}
+canvas{display:block}
+#bar{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 8px}
+button{font:800 14px/1.5 system-ui,sans-serif;padding:10px 14px;border-radius:10px;border:2px solid #7fffd4;background:#062a23;color:#eafff6}
+button[aria-pressed="true"]{background:#7fffd4;color:#062a23}
+#note{position:fixed;left:12px;top:10px;right:12px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="note">読み込み中…</div>
+<div id="bar">
+  <button type="button" data-k="light">軽い</button>
+  <button type="button" data-k="normal">ふつう</button>
+  <button type="button" data-k="heavy">重い</button>
+  <button type="button" id="again">▶ もう一度</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { load, bake } from './lab-physics.js?v=20261209413000';
+
+const note = document.getElementById('note');
+const q = new URLSearchParams(location.search);
+const lib = q.get('ext') === '0' ? null : await load();
+// 重さの感じ：落ちる強さ・空気の抵抗・はね返り
+const FEEL = {
+  light: { gravity: 9, drag: .45, spinDrag: .35, bounce: .2 },
+  normal: { gravity: 18, drag: .12, spinDrag: .18, bounce: .32 },
+  heavy: { gravity: 34, drag: .02, spinDrag: .08, bounce: .42 },
+};
+const COUNT = 36;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const cards = Array.from({ length: COUNT }, (_, i) => {
+  const a = i / COUNT * Math.PI * 2 + rnd() * .5, v = 2 + rnd() * 5;
+  return {
+    pos: [Math.cos(a) * .3, .4 + i * .02, Math.sin(a) * .3], vel: [Math.cos(a) * v, 5 + rnd() * 6, Math.sin(a) * v],
+    spin: [(rnd() - .5) * 16, (rnd() - .5) * 10, (rnd() - .5) * 16], rot: [-Math.PI / 2, 0, rnd() * 6], delay: .2 + rnd() * .12,
+  };
+});
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x10261f);
+scene.fog = new THREE.Fog(0x10261f, 30, 60);
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
+scene.add(new THREE.HemisphereLight(0xcfeee4, 0x0a1a14, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(5, 12, 6); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 }); sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x1d4a3a, roughness: .9 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+// 札の裏の絵（この場で描く。外の素材は使わない）
+const face = (fill, edge) => {
+  const c = document.createElement('canvas'); c.width = 200; c.height = 290; const g = c.getContext('2d');
+  g.fillStyle = edge; g.fillRect(0, 0, 200, 290); g.fillStyle = fill; g.fillRect(10, 10, 180, 270);
+  g.strokeStyle = edge; g.lineWidth = 8; g.strokeRect(40, 70, 120, 150);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
+const side = new THREE.MeshStandardMaterial({ color: 0xd8c38a });
+const mats = [side, side, side, side,
+  new THREE.MeshStandardMaterial({ map: face('#7a3f1d', '#2a1406'), roughness: .6 }),
+  new THREE.MeshStandardMaterial({ map: face('#c9a15a', '#5a3b12'), roughness: .6 })];
+const geo = new THREE.BoxGeometry(1, 1.45, .05);
+const meshes = cards.map(() => { const m = new THREE.Mesh(geo, mats); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m; });
+
+const resize = () => {
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
+  const d = Math.max(1, 1.15 / camera.aspect); camera.position.set(0, 11 * d, 15 * d); camera.lookAt(0, 1.2, 0); const far = camera.position.length(); scene.fog.near = far + 8; scene.fog.far = far + 40; camera.updateProjectionMatrix();
+};
+resize(); addEventListener('resize', () => { resize(); draw(shown); });
+
+let motion = null, shown = 0, raf = 0, t0 = 0, cost = 0;
+const draw = t => {
+  shown = t;
+  meshes.forEach((m, i) => { m.visible = motion.pose(i, t, m.position, m.quaternion); });
+  renderer.render(scene, camera);
+};
+const play = () => { cancelAnimationFrame(raf); t0 = 0; const loop = now => { if (!t0) t0 = now; const t = (now - t0) / 1000; draw(Math.min(t, motion.seconds)); raf = t < motion.seconds ? requestAnimationFrame(loop) : 0; }; raf = requestAnimationFrame(loop); };
+const pick = key => {
+  const t = performance.now(); motion = bake(lib, cards, FEEL[key]); cost = performance.now() - t;
+  for (const b of document.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', String(b.dataset.k === key));
+  note.textContent = `${COUNT}枚が散る動き（${motion.physics ? '重さ・回転・はね返りを計算' : '予備の動き：部品を読めません'}。計算 ${cost.toFixed(0)}ミリ秒）`;
+  window.__motion = motion; window.__cost = cost; window.__draw = draw;
+  if (q.has('t')) draw(Number(q.get('t'))); else play();
+};
+for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => pick(b.dataset.k);
+document.getElementById('again').onclick = play;
+pick(q.get('k') in FEEL ? q.get('k') : 'normal');
+</script>
+</body>
+</html>
