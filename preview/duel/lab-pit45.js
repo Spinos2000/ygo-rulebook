@@ -46,26 +46,38 @@ function sky(scene) {
         c += vec3(.012, .002, .006) * (1. - far) * fill; // 下は赤黒い底の気配
         gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.4 - .3, 1.); }`,
     fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc, spin, sink, flow; uniform vec2 hc; ${NOISE} ${SWIRL}
-      void main(){ vec2 d = vq - hc; float r = length(d) / sc; vec3 add = swirl(d, sc * .5, time, spin, sink) * (.85 + .35 * sink);
+      void main(){ vec2 d = vq - hc; float r = length(d) / sc; vec3 add = swirl(d, sc * .5, time, spin, sink) * (.38 + .12 * sink);
         add += vec3(.45, .6, 1.) * starDots(hc + d * (1. + flow), time) * (.75 + .3 * sink) * smoothstep(.5, 1.6, r);
         gl_FragColor = vec4(c + add * fill, alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
 }
 
+/** 穴の形：亀裂が決める。亀裂の腕の先端が進んだ後ろから、そのまわりの地面が崩れて穴が広がる（先端の近くは細く、後ろほど広い）。真ん中は小さな崩れ。負＝穴の中（単位：穴の大きさ S） */
+const HOLE = `uniform float open, wid, hwM, rcM; uniform vec4 arm[13]; uniform float grow[13];
+  float holeD(vec2 p){
+    float a = atan(p.y, p.x);
+    float rb = rcM * open * (1. + .2 * sin(a * 3. + 1.3) + .12 * sin(a * 7. + .4) + .07 * sin(a * 13. + 2.1)) + (n2(p * 9.) - .5) * .05 * open;
+    float d = length(p) - rb;
+    for (int k = 0; k < 13; k++) { float g = grow[k]; if (g < .003) continue;
+      vec2 dd = vec2(cos(arm[k].x), sin(arm[k].x)), qq = p - arm[k].zw; float L = arm[k].y, t = dot(qq, dd) / L;
+      if (t < -.15 || t > g + .1) continue;
+      float pp = dot(qq, vec2(-dd.y, dd.x)) + (n2(vec2(t * 6., float(k) * 5.3)) - .5) * wid * 2.6;
+      float tt = clamp(t, 0., g), lag = smoothstep(0., .5, g - tt);
+      float hw = hwM * open * lag * (1. - tt * .55) * (.6 + .8 * n2(vec2(tt * 9., float(k) * 3.1)));
+      d = min(d, length(vec2((t - tt) * L, pp)) - hw); }
+    return d; }`;
+
 /** 盤の面に寝た穴の上の層（1枚の平面）：太く鋭い黒い亀裂（縁だけ細く赤く光る）、穴の縁の発光と、まわりを照らす赤い光。穴の中は下の立体の穴が見える（ここは抜く） */
 function pit(scene, S, cx, cy, board) {
-  const u = { time: { value: 0 }, open: { value: 0 }, cr: { value: 0 }, arm: { value: Array.from({ length: 13 }, () => new THREE.Vector4()) }, grow: { value: new Array(13).fill(0) }, wid: { value: .07 }, bb: { value: new THREE.Vector4(board.x, board.y, board.w * .48, board.h * .44) } };
+  const u = { time: { value: 0 }, open: { value: 0 }, cr: { value: 0 }, arm: { value: Array.from({ length: 13 }, () => new THREE.Vector4()) }, grow: { value: new Array(13).fill(0) }, wid: { value: .07 }, hwM: { value: .1 }, rcM: { value: .3 }, bb: { value: new THREE.Vector4(board.x, board.y, board.w * .48, board.h * .44) } };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 p, wp; void main(){ p = position.xy * 2.; wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 p, wp; uniform float time, open, cr, wid; uniform vec4 bb; uniform vec4 arm[13]; uniform float grow[13]; ${NOISE}
+    fragmentShader: `varying vec2 p, wp; uniform float time, cr; uniform vec4 bb; ${NOISE} ${HOLE}
       void main(){
         if (abs(wp.x - bb.x) > bb.z || abs(wp.y - bb.y) > bb.w) discard;
         float Lp = length(p);
-        vec2 q = vec2(p.x * mix(3.4, 1., pow(open, .6)), p.y);
-        float a = atan(q.y, q.x), L = length(q);
-        float edge = (.5 + .12 * sin(a * 3. + 1.3) + .08 * sin(a * 7. + .4) + .045 * sin(a * 13. + 2.1) + (n2(vec2(a * 4., 2.)) - .5) * .16 + (n2(vec2(a * 17., 7.)) - .5) * .05) * open * .78;
-        float d = L - edge;
+        float d = open > .01 ? holeD(p) : 1.;
         vec3 col = vec3(0.); float al = 0.;
         if (open > .01 && d < 0.) discard; // 穴の中は下の立体の穴
         // 割れた地面のまわりを暗く
@@ -73,8 +85,9 @@ function pit(scene, S, cx, cy, board) {
         // 太く鋭い黒い亀裂：ギザギザ、縁だけ細く赤く光る。縁に影の壁（段差・厚み）
         float best = 9., bw = 1., bside = 0.;
         for (int k = 0; k < 13; k++) { float g = grow[k]; if (g < .003) continue;
-          vec2 dd = vec2(cos(arm[k].x), sin(arm[k].x)), qq = p - arm[k].zw; float t = dot(qq, dd) / arm[k].y, pp = dot(qq, vec2(-dd.y, dd.x)) + (n2(vec2(t * 6., float(k) * 5.3)) - .5) * wid * 2.6;
+          vec2 dd = vec2(cos(arm[k].x), sin(arm[k].x)), qq = p - arm[k].zw; float t = dot(qq, dd) / arm[k].y;
           if (t < -.02 || t > g) continue;
+          float pp = dot(qq, vec2(-dd.y, dd.x)) + (n2(vec2(t * 6., float(k) * 5.3)) - .5) * wid * 2.6;
           float w = wid * pow(1. - clamp(t, 0., 1.), .7) * (.5 + 1.1 * n2(vec2(t * 11., float(k) * 3.7))) + .004 * (1. - t), sd = abs(pp) - w;
           if (sd < best) { best = sd; bw = w; bside = pp; } }
         if (best < .05) {
@@ -84,9 +97,9 @@ function pit(scene, S, cx, cy, board) {
           else { float lip = 1. - smoothstep(.022, .05, best); al = max(al, lip * (bside > 0. ? .45 : .7)); col = vec3(.015, 0., .006); }
         }
         if (open > .01) {
-          float rim = (1. - smoothstep(0., .06, d)) * (.65 + .5 * n2(vec2(a * 10., time * 2.))); // 縁の赤黒い光
+          float rim = (1. - smoothstep(0., .03, d)) * (.65 + .5 * n2(p * 16. + vec2(time * 2., 0.))); // 縁の赤橙の溶岩の光
           col = mix(col, vec3(1., .16, .04), min(1., rim)); al = max(al, min(1., rim * 1.1));
-          float lava = exp(-d * 9.) * .3 * open; col += vec3(.45, .02, .03) * lava; al = max(al, lava * .6); // 縁のまわりを赤く照らす
+          float lava = exp(-d * 11.) * .3 * min(1., open * 1.5); col += vec3(.45, .02, .03) * lava; al = max(al, lava * .6); // 縁のまわりを赤く照らす
         }
         if (al < .02) discard;
         gl_FragColor = vec4(min(col, vec3(1.)), al); }` }));
@@ -94,33 +107,31 @@ function pit(scene, S, cx, cy, board) {
   return { mesh, u };
 }
 
-/** 穴の立体：盤の面より下へ、段のついた岩の壁が何層も落ち込む。縁の内側は溶岩のように赤黒く光り、奥は黒く、底からかすかな赤い光 */
-function shaft(scene, S, D, cx, cy, board) {
-  const RS = LIGHT ? 30 : 46, AS = LIGHT ? 64 : 110, pos = [], idx = [];
-  for (let i = 0; i <= RS; i++) for (let j = 0; j <= AS; j++) pos.push(i / RS, j / AS * 6.2832, 0);
-  for (let i = 0; i < RS; i++) for (let j = 0; j < AS; j++) { const k = i * (AS + 1) + j; idx.push(k, k + 1, k + AS + 1, k + 1, k + AS + 2, k + AS + 1); }
+/** 穴の立体：亀裂の形の穴の中へ、段のついた岩の壁が落ち込む（高さ場）。縁の内側だけ溶岩の赤橙、奥は黒 */
+function shaft(scene, S, D, cx, cy, board, shared) {
+  const N = LIGHT ? 72 : 112, pos = [], idx = [];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) pos.push(i / N * 2 - 1, j / N * 2 - 1, 0);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * (N + 1) + i; idx.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-  const u = { time: { value: 0 }, open: { value: 0 }, S: { value: S }, D: { value: D }, bb: { value: new THREE.Vector4(board.x, board.y, board.w * .48, board.h * .44) } };
-  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, side: THREE.BackSide,
-    vertexShader: `varying float vU, vS, vA; varying vec2 wp; uniform float open, S, D, time; uniform vec4 bb; ${NOISE}
-      void main(){ float uu = position.x, a = position.y;
-        float ed = (.5 + .12 * sin(a * 3. + 1.3) + .08 * sin(a * 7. + .4) + .045 * sin(a * 13. + 2.1) + (n2(vec2(a * 4., 2.)) - .5) * .16 + (n2(vec2(a * 17., 7.)) - .5) * .05) * open * .78;
-        float m = mix(3.4, 1., pow(open, .6)), R = ed * S;
-        float s = (1. - uu) * 5. + (n2(vec2(a * 6., 3.)) - .5) * .7 * (1. - uu); // 段の縁もギザギザ
-        float f = fract(s), st = floor(s) + smoothstep(.55, .9, f);
-        float z = -D * st / 5. * smoothstep(0., .5, open);
-        vec2 pxy = vec2(cos(a) / m, sin(a)) * uu * R;
-        vU = uu; vS = s; vA = a; wp = vec2(bb.x, bb.y);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(pxy, z, 1.); }`,
-    fragmentShader: `varying float vU, vS, vA; uniform float time, open; ${NOISE}
-      void main(){ if (open < .012) discard;
+  const u = { time: { value: 0 }, S: { value: S }, D: { value: D }, cc: { value: new THREE.Vector2(cx, cy) }, bb: { value: new THREE.Vector4(board.x, board.y, board.w * .48, board.h * .44) }, ...shared };
+  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, side: THREE.DoubleSide,
+    vertexShader: `varying float vS, vD; varying vec2 vP; uniform float S, D, time; ${NOISE} ${HOLE}
+      void main(){ vec2 p = position.xy; float d = open > .005 ? holeD(p) : 1.;
+        float x = clamp(-d / (rcM * .6), 0., 1.);
+        float s = x * 5. + (n2(p * 14.) - .5) * .5 * x; float f = fract(s), st = floor(s) + smoothstep(.55, .9, f); // 段（亀裂の形に沿って）
+        float z = d < 0. ? -D * st / 5. * smoothstep(0., .5, open) : 0.;
+        vD = d; vS = s; vP = p;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p * S, z, 1.); }`,
+    fragmentShader: `varying float vS, vD; varying vec2 vP; uniform float time, S, open; uniform vec2 cc; uniform vec4 bb; ${NOISE}
+      void main(){ if (open < .012 || vD > 0.) discard;
+        vec2 w = cc + vP * S; if (abs(w.x - bb.x) > bb.z || abs(w.y - bb.y) > bb.w) discard;
         float f = fract(vS), dep = clamp(vS / 5., 0., 1.);
         float riser = smoothstep(.5, .62, f) * (1. - smoothstep(.86, .92, f));
-        float rock = n2(vec2(vA * 5., vS * 2. + time * .1)) * .6 + n2(vec2(vA * 13., vS * 4.)) * .4;
+        float rock = n2(vP * 11.) * .6 + n2(vP * 27.) * .4;
         vec3 tread = vec3(.016, .008, .012) * (.5 + rock), face = vec3(.26, .018, .016) * (.2 + rock);
         float stepK = exp(-floor(vS) * .95) * (1. - dep * .8); // 段ごとに暗さを落とす（赤紫にしない）
         vec3 col = mix(tread, face, riser) * stepK;
-        col += vec3(1., .2, .035) * exp(-vS * 4.5) * (.85 + .5 * sin(vA * 9. + time * 2. + rock * 4.)); // 縁のすぐ内側だけ溶岩の赤橙
+        col += vec3(1., .2, .035) * exp(-vS * 6.5) * (.85 + .5 * sin(vP.x * 23. + vP.y * 17. + time * 2. + rock * 4.)); // 縁のすぐ内側だけ溶岩の赤橙
         col += vec3(.45, .02, .02) * exp(-vS * 1.4) * .25 * riser;
         col *= 1. - smoothstep(.55, 1., dep) * .9; // 奥は真っ黒に近づける
         gl_FragColor = vec4(min(col, vec3(1.)), 1.); }` }));
@@ -135,7 +146,7 @@ function veil(scene, S, cx, cy, board) {
     vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, sink, flow; ${NOISE} ${SWIRL}
       void main(){ float r = length(wp - c) / S; float dk = smoothstep(.1, .95, r) * 1.0, rg = exp(-r * 4.2) * (.8 + .2 * sin(time * 3.));
-        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); vec3 sw = swirl(wp - c, S * .5, time, spin, sink) + vec3(.45, .6, 1.) * starDots(c + (wp - c) * (1. + flow), time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .6)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
+        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); vec3 sw = swirl(wp - c, S * .5, time, spin, sink) * .4 + vec3(.45, .6, 1.) * starDots(c + (wp - c) * (1. + flow), time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .6)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
   m.position.set(board.x, board.y, .012); m.renderOrder = -1.9; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -169,12 +180,13 @@ export function build(ctx) {
   const vl = veil(scene, S, foeAt.x, foeAt.y, board); lows.push(vl.m);
   bg.u.hc.value.set(foeAt.x - board.x, foeAt.y - board.y); bg.u.sc.value = S;
   const hole = pit(scene, S, foeAt.x, foeAt.y, board); lows.push(hole.mesh);
-  const deep = shaft(scene, S, D, foeAt.x, foeAt.y, board); lows.push(deep.mesh);
-  const NSL = LIGHT ? 14 : 22, NS = LIGHT ? 24 : 40, NA = 7, NBR = 6;
+  const deep = shaft(scene, S, D, foeAt.x, foeAt.y, board, { open: hole.u.open, wid: hole.u.wid, hwM: hole.u.hwM, rcM: hole.u.rcM, arm: hole.u.arm, grow: hole.u.grow }); lows.push(deep.mesh);
+  const NA = 7, NBR = 6, SLPER = LIGHT ? 2 : 3, NSL = NA * SLPER, NS = LIGHT ? 24 : 40, NDB = LIGHT ? 14 : 26;
   const slabs = solids(scene, new THREE.BoxGeometry(1, 1, 1), NSL, { alpha: 1, rim: [1, .08, .1], rimK: 1.6, order: -1.6 });
   const shards = solids(scene, new THREE.OctahedronGeometry(1, 0), NS, { alpha: 1, rim: [.9, .1, .12], rimK: .9, order: -1.4 });
-  const orbs = softMotes(scene, LIGHT ? 140 : 250, { order: -1.3 });
-  lows.push(slabs.mesh, orbs.mesh);
+  const orbs = softMotes(scene, LIGHT ? 300 : 520, { order: -1.3 });
+  const debris = solids(scene, new THREE.OctahedronGeometry(1, 0), NDB, { alpha: 1, rim: [1, .25, .06], rimK: 1.1, order: -1.5 });
+  lows.push(slabs.mesh, debris.mesh, orbs.mesh);
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
   const cast = ctx.cast ? make(ctx.cast.face) : null;
   const foe = tg ? make(tg.face) : null;
@@ -183,17 +195,19 @@ export function build(ctx) {
   const ban = tg ? (tg.ban || tg.gy) : gyMine;
   const inBoard = (x, y) => Math.abs(x - board.x) < board.w * .47 && Math.abs(y - board.y) < board.h * .43;
   // 亀裂の腕：穴の中心から数本の太い亀裂＋短い枝。盤の枠の内側で止まる
-  const armLen = [], armDir = [];
+  const armLen = [], armDir = [], armOx = [], armOy = [], armAng = [], t0s = [], durs = [];
   for (let k = 0; k < NA + NBR; k++) {
     const main = k < NA, kk = main ? k : k - NA; let ang, L, ox = foeAt.x, oy = foeAt.y;
     if (main) { ang = kk / NA * 6.283 + (H(kk + 80) - .5) * .5; L = U * (1.5 + H(kk + 81) * .9); armDir[k] = ang; }
     else { const pk = (kk * 2 + 1) % NA, f = .35 + H(kk + 82) * .2; ang = armDir[pk] + (kk % 2 ? .7 : -.7); L = U * (.9 + H(kk + 83) * .6); ox += Math.cos(armDir[pk]) * armLen[pk] * f; oy += Math.sin(armDir[pk]) * armLen[pk] * f; }
     let ok = 1; for (let q = 1; q <= 10; q++) if (!inBoard(ox + Math.cos(ang) * L * q / 10, oy + Math.sin(ang) * L * q / 10)) { ok = (q - 1) / 10; break; }
-    armLen[k] = L * ok; hole.u.arm.value[k].set(ang, Math.max(.01, armLen[k] / S), (ox - foeAt.x) / S, (oy - foeAt.y) / S);
+    armLen[k] = L * ok; armOx[k] = ox; armOy[k] = oy; armAng[k] = ang; t0s[k] = CRACK + (main ? kk * 130 : 450 + kk * 110); durs[k] = main ? 760 : 620; hole.u.arm.value[k].set(ang, Math.max(.01, armLen[k] / S), (ox - foeAt.x) / S, (oy - foeAt.y) / S);
   }
-  hole.u.wid.value = U * .1 / S;
-  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3(), AZ = new THREE.Vector3(0, 0, 1), AY = new THREE.Vector3(0, 1, 0);
+  hole.u.wid.value = U * .1 / S; hole.u.hwM.value = hole.u.wid.value * 2.9; hole.u.rcM.value = .3;
+  const hwMW = hole.u.hwM.value * S; // 穴の幅の最大（世界座標）
+  const AXX = new THREE.Vector3(1, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3(), AZ = new THREE.Vector3(0, 0, 1), AY = new THREE.Vector3(0, 1, 0);
   const edgeAt = a => (.5 + .12 * Math.sin(a * 3 + 1.3) + .08 * Math.sin(a * 7 + .4) + .045 * Math.sin(a * 13 + 2.1)) * .78;
+  const NW = LIGHT ? 22 : 40, TRW = LIGHT ? 5 : 8, WIND = [.28, .5, 1], WINDHOT = [1, .38, .08], smoothstep01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const SHARD = [[.1, .07, .09], [.7, .05, .07], [.07, .15, .6], [.14, .1, .12]];
   const quake = (t, t0, amp, dur) => t < t0 || t > t0 + dur ? 0 : amp * Math.exp(-(t - t0) / dur * 3.2) * (.6 + .4 * Math.abs(Math.sin((t - t0) / 38)));
 
@@ -219,15 +233,28 @@ export function build(ctx) {
       hole.u.grow.value[k] = g; if (main) shake = Math.max(shake, quake(t, t0 + 120, .07, 380));
     }
 
-    // 砕けた石板：盤の面が割れ、縁から内側へ傾いて落ち込む（閉じる時は戻る）
+    // 砕けた石板：亀裂の先端が通り過ぎた後ろで、亀裂の両側の地面が割れて、亀裂（穴）の方へ傾いて沈む
     for (let i = 0; i < NSL; i++) {
-      const a = i / NSL * 6.2832 + (H(i + 100) - .5) * .35, R = edgeAt(a) * S * open, len = U * (.35 + H(i + 101) * .35), wid = U * (.3 + H(i + 102) * .3), th = U * .1;
-      const lag = io(seg(open, .1 + H(i + 103) * .3, .7 + H(i + 103) * .3)), tilt = lag * (.45 + H(i + 104) * .55);
-      qa.setFromAxisAngle(AZ, a); qb.setFromAxisAngle(AY, -tilt); qa.multiply(qb);
-      const r = R + len * (.35 + .1 * Math.cos(tilt)), sm = open > .02 ? 1 : 0;
-      slabs.put(i, foeAt.x + Math.cos(a) * r, foeAt.y + Math.sin(a) * r, .03 + Math.sin(tilt) * len * .18 - lag * .02, len * sm * closeK, wid * sm * closeK, th * sm * closeK, qa, i % 3 ? [.62, .55, .66] : [.72, .46, .5]);
+      const k = i % NA, j = (i / NA) | 0, tpos = .16 + ((j + H(i + 100)) / SLPER) * .62, side = i % 2 ? 1 : -1;
+      const gk = io(seg(t, t0s[k], t0s[k] + durs[k])), coll = io(seg(gk - tpos, 0, .5)) * open, vis = io(seg(gk - tpos, -.04, .06));
+      const len = U * (.4 + H(i + 101) * .35), wd = U * (.28 + H(i + 102) * .3), th = U * .1, tilt = coll * (.5 + H(i + 104) * .5);
+      const hwHere = hwMW * (1 - tpos * .55) * coll, lat = side * (hwHere + wd * .5 * Math.cos(tilt) + .015 * U), al = armLen[k] * tpos, dx = Math.cos(armAng[k]), dy = Math.sin(armAng[k]);
+      const x = armOx[k] + dx * al - dy * lat, y = armOy[k] + dy * al + dx * lat, sm = inBoard(x, y) ? vis * closeK : 0;
+      qa.setFromAxisAngle(AZ, armAng[k]); qb.setFromAxisAngle(AXX, side * tilt); qa.multiply(qb);
+      slabs.put(i, x, y, .03 - coll * U * .1, len * sm, wd * sm, th * sm, qa, i % 3 ? [.62, .55, .66] : [.72, .46, .5]);
     }
     slabs.end();
+
+    // 崩れ落ちる石片：亀裂の縁から外れて、穴の中へ加速して落ちる
+    for (let i = 0; i < NDB; i++) {
+      const k = i % NA, tpos = .1 + H(i + 600) * .7, side = H(i + 601) < .5 ? -1 : 1, tb = t0s[k] + durs[k] * (tpos + .28), life = 800 + H(i + 602) * 500, age = (t - tb) / life;
+      if (age < 0 || age > 1) { debris.put(i, 0, 0, -9, 0, 0, 0, null, SHARD[0]); continue; }
+      const lat = side * (hwMW * (1 - tpos * .55) * Math.max(open, .3) + .02 * U) * (1 - age * .9), al = armLen[k] * tpos, dx = Math.cos(armAng[k]), dy = Math.sin(armAng[k]);
+      const x = armOx[k] + dx * al - dy * lat, y = armOy[k] + dy * al + dx * lat, z = .06 - age * age * D * 1.2, sz = inBoard(x, y) ? U * (.05 + H(i + 603) * .06) * (1 - Math.pow(age, 1.6)) * closeK : 0;
+      ax.set(H(i + 604) - .5, H(i + 605) - .5, H(i + 606) - .5).normalize(); qa.setFromAxisAngle(ax, age * (4 + H(i + 607) * 5) + i);
+      debris.put(i, x, y, z, sz * 1.3, sz, sz * 1.5, qa, SHARD[(i + 1) % 4]);
+    }
+    debris.end();
 
     // 砕け散った地面のカケラ：穴の割れ目から、四方八方へ不規則に、ゆっくり回りながら低い空中を漂って遠ざかり、薄れて消える
     for (let i = 0; i < NS; i++) {
@@ -262,6 +289,20 @@ export function build(ctx) {
         const life = 3000 + H(n + 410) * 2200, age = ((t - OPEN - H(n + 411) * life) % life + life) % life / life, a = H(n + 412) * 6.283, rr = S * (.35 + H(n + 413) * .95) * (1 - age * age * .75) * (1 - pullIn * .95);
         const x = foeAt.x + Math.cos(a + age * 1.6 + pullIn * 2.8) * rr, y = foeAt.y + Math.sin(a + age * 1.6 + pullIn * 2.8) * rr; if (!inBoard(x, y)) continue;
         orbs.put(x, y, 1.1 + H(n + 414) * 1.1 - age * 1.7, .045 + H(n + 415) * .04, n % 3 === 0 ? [1, .35, .08] : RED, Math.sin(age * Math.PI) ** .7 * .85 * open * dark * closeK);
+      }
+    }
+
+    // 地面を這う風：四方から盤の面すれすれの低い層で穴へ巻き込まれる。最初はゆっくり、穴が開くにつれて急加速。穴に近づくほど速く細く、縁で赤橙に染まって吸われる
+    {
+      const windK = io(seg(t, 600, 1800)) * (1 - io(seg(t, VANISH + 300, VANISH + 1200))) * dark;
+      if (windK > .01) for (let n = 0; n < NW; n++) {
+        const rS = S * (.45 + H(n + 500) * .6), a0 = H(n + 501) * 6.283, base = (H(n + 502) + spinT * (.1 + H(n + 503) * .04)) % 1;
+        for (let j = 0; j < TRW; j++) {
+          const pr = base - j * .02; if (pr < 0) continue;
+          const e = Math.pow(pr, 1.7), r = rS * (1 - e) + .1 * S, a = a0 + 2.6 * e, x = foeAt.x + Math.cos(a) * r, y = foeAt.y + Math.sin(a) * r; if (!inBoard(x, y)) continue;
+          const near = 1 - smoothstep01(r / (S * .45)), fade = 1 - j / TRW;
+          orbs.put(x, y, .03 + (.05 + H(n + 504) * .12) * (1 - e) + Math.sin(time * 1.3 + n) * .015, (.05 + .055 * fade) * (.35 + .65 * Math.min(1, r / rS)) * (1 + (1 - H(n + 505)) * .5), [lerp(WIND[0], WINDHOT[0], near), lerp(WIND[1], WINDHOT[1], near), lerp(WIND[2], WINDHOT[2], near)], Math.min(1, windK * Math.pow(Math.sin(pr * Math.PI), .6) * (.45 + .8 * fade)));
+        }
       }
     }
 
