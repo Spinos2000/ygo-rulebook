@@ -21,7 +21,7 @@ const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.
 
 // 時刻（ms）。0＝発動モーションの後
 // 流れ：細い光が順に差す → 宣告が浮かぶ → 向く → ワンテンポ → 太い光が相手の札に落ち、揺れと白が徐々に強まる → 一気に明転して消滅 → 宣告は墓地へ
-const DARK = 150, RAYS = 300, GATHER = 1700, RISE = 3000, LOCK = 4100, STAND = 4200, STRIKE = 5700, MELT = 8300, GONE = 8950, ARRIVE = 10150, BACK = 9200, END = 11000;
+const DARK = 150, RAYS = 300, GATHER = 1700, RISE = 3000, LOCK = 3800, STAND = 3700, STRIKE = 6200, MELT = 8700, GONE = 9350, ARRIVE = 10550, BACK = 9500, END = 11200;
 
 /** メイン背景：暗い深い青の天。奥（上）ほど淡く、金の光がにじむ */
 function sky(scene) {
@@ -185,7 +185,7 @@ export function build(ctx) {
 
     // メインオブジェクト：神の宣告。表で現れ、ふわふわ浮き上がり、自分へ裏を向けたまま相手の札の方へ向く。終わりに墓地へ
     if (cast) {
-      const up = io(seg(t, RISE, RISE + 1000)), turn = smoother(seg(t, LOCK - 200, LOCK + 1500)), outK = io(seg(t, BACK, END - 120)), p = up * (1 - outK), hop = Math.sin(outK * Math.PI) * 1.2;
+      const up = io(seg(t, RISE, RISE + 1000)), turn = smoother(seg(t, LOCK - 200, LOCK + 1300)), outK = io(seg(t, BACK, END - 120)), p = up * (1 - outK), hop = Math.sin(outK * Math.PI) * 1.2;
       const dA = ((toFoe - Math.PI / 2 + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, a = Math.PI / 2 + dA * turn + .22 * Math.sin(t / 360) * (1 - .7 * turn) * up; // 向く間も浮遊のゆれは続く（ゆっくり始まりゆっくり止まる） // 初めは自分と同じ向き（背を向けたまま）、相手の札へ向く
       cast.holder.quaternion.copy(Qz.setFromAxisAngle(AZ, (a - Math.PI / 2) * (1 - outK) + Math.PI * p)).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * p)); // 起き上がり→向きを、軸を固定した合成で回す（寝た札→立つ札が真後ろ180°で、球面補間の回り方が反転して飛ぶのを避ける）
       const bob = Math.sin(t / 520) * .12 * p, h = p * (CH * kc * .6 * 1.25 + .5);
@@ -262,6 +262,7 @@ export function build(ctx) {
     white: t => Math.max(.3 * Math.pow(seg(t, STRIKE, MELT - 150), 1.5), io(seg(t, MELT - 120, MELT + 90))) * (1 - io(seg(t, MELT + 380, MELT + 1700))), // 明転：徐々に白くなり、最後に一気に全画面白、白から戻る
     // 明転：相手の札を打つ光で画面が白くなり、白の中で札が消え、白から戻る
     light: t => 1 - .85 * io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))),
+    cues: { thin: Array.from({ length: 9 }, (_, i) => (RAYS + i * 250) / 1000), rise: RISE / 1000, turn: [(LOCK - 200) / 1000, (LOCK + 1300) / 1000], beam: (STRIKE - 450) / 1000, strike: STRIKE / 1000, melt: MELT / 1000, back: BACK / 1000, end: END / 1000 },
     warm: [300, 1200, 2300, 3300, 4300, 5700, 7500, 8300, 9500],
   };
 }
