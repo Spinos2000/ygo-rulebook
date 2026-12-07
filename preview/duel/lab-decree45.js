@@ -39,67 +39,140 @@ function sky(scene) {
   return { m, u };
 }
 
-/** 雲の絵（4種）：球をいくつも重ねた高さから、もくもくの輪郭と陰影を計算で作る（上と左は金の照り、下の面は青紫の影）。1回だけ作る */
+/** 雲の絵（16種）：積雲を1つずつ違う形で描く。丸いふくらみを重ねた形を何段ものノイズでほぐし、内部の濃淡・金の逆光の縁・青紫の下面を付ける。画面描画の装置（GPU）で1回だけ作る */
+const COLS = 4, ROWS = 4, CWpx = 384, CHpx = 240, NB = 26;
+function cloudShape(k) {
+  const type = [0, 2, 1, 0, 2, 1, 3, 0, 1, 2, 0, 3, 2, 1, 0, 2][k], base = .24 + H(k * 31 + 5) * .07; let n = 0;
+  const rnd = () => H(k * 977 + (++n) * 13.7), balls = [];
+  const add = (x, y, r) => { if (balls.length >= NB) return null; r = Math.min(r, .27); const b = [Math.min(1.5 - r, Math.max(.1 + r, x)), Math.min(.9 - r, y), r]; balls.push(b); return b; };
+  const mains = [];
+  if (type === 3) { // ちぎれ雲：小さな塊が離れて横に並ぶ
+    for (let i = 0; i < 7; i++) mains.push(add(.3 + i * .17 + (rnd() - .5) * .12, base + .1 + rnd() * .22, .045 + rnd() * .08));
+  } else {
+    const m = type === 1 ? 7 : type === 0 ? 5 : 4, x0 = type === 1 ? .25 : type === 0 ? .42 : .5, x1 = type === 1 ? 1.35 : type === 0 ? 1.18 : 1.12, lean = .2 + rnd() * .6;
+    for (let i = 0; i < m; i++) {
+      const t = (i + .5) / m, bump = Math.max(.15, 1 - Math.abs(t - lean) * 1.6), r = (type === 1 ? .07 + .09 * bump : type === 0 ? .09 + .13 * bump : .08 + .1 * bump) * (.65 + rnd() * .7);
+      mains.push(add(x0 + (x1 - x0) * t + (rnd() - .5) * .1, base + r * .45 + rnd() * .04, r));
+    }
+    if (type === 0) { const x = x0 + (x1 - x0) * lean; mains.push(add(x + (rnd() - .5) * .14, base + .3 + rnd() * .1, .13 + rnd() * .08)); mains.push(add(x + (rnd() - .5) * .3, base + .4 + rnd() * .12, .08 + rnd() * .07)); }
+  }
+  const ms = mains.filter(Boolean);
+  for (let i = 0; balls.length < NB; i++) { // 肩や頭に小さなふくらみ（カリフラワー状）
+    const p = ms[(i * 5 + k) % ms.length], a = .1 + rnd() * 2.94, r = p[2] * (.26 + rnd() * .36);
+    add(p[0] + Math.cos(a) * p[2] * (.75 + rnd() * .4), p[1] + Math.sin(a) * p[2] * (.7 + rnd() * .35), r);
+  }
+  return { base, balls: balls.flat() };
+}
+const CLOUD_FS = `precision highp float;
+  uniform vec2 org; uniform float seed, base; uniform vec3 B[${NB}];
+  float hs(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1., 0.)), f.x), mix(hs(i + vec2(0., 1.)), hs(i + vec2(1., 1.)), f.x), f.y); }
+  float f3(vec2 p){ return vn(p) * .57 + vn(p * 2.03 + 7.1) * .29 + vn(p * 4.01 + 3.3) * .14; }
+  float hgt(vec2 p){
+    vec2 w = p + (vec2(f3(p * 4.3 + seed), f3(p * 4.3 + seed + 17.3)) - .5) * .13 + (vec2(f3(p * 13. + seed + 4.), f3(p * 13. + seed + 9.)) - .5) * .038;
+    float s4 = 0.; for (int i = 0; i < ${NB}; i++) { vec2 d = w - B[i].xy; float q = B[i].z * B[i].z - dot(d, d); if (q > 0.) s4 += q * q; }
+    return sqrt(sqrt(s4)) * smoothstep(base - .075, base + .085, w.y + (f3(p * vec2(6., 11.) + seed) - .5) * .09); }
+  vec3 ramp(float v){ vec3 c = mix(vec3(24., 27., 74.), vec3(50., 52., 108.), smoothstep(0., .26, v)); c = mix(c, vec3(98., 84., 134.), smoothstep(.24, .47, v));
+    c = mix(c, vec3(182., 128., 112.), smoothstep(.45, .65, v)); c = mix(c, vec3(244., 186., 108.), smoothstep(.63, .83, v)); return mix(c, vec3(255., 230., 176.), smoothstep(.82, 1.05, v)) / 255.; }
+  void main(){
+    vec2 px = gl_FragCoord.xy - org, p = px / ${CHpx}.;
+    float h = hgt(p), e = .011; vec2 L = vec2(-.36, .933);
+    vec3 n = normalize(vec3((h - hgt(p + vec2(e, 0.))) / e * .62, (h - hgt(p + vec2(0., e))) / e * .62, 1.));
+    float det = f3(p * 10. + seed * 1.7), fine = f3(p * 21. + seed * 2.9), up = hgt(p + L * .05), deep = hgt(p + L * .15);
+    float d = h + (det - .5) * .1 + (fine - .5) * .034, a = smoothstep(.002, .098, d);
+    float env = 0.; for (int i = 0; i < ${NB}; i++) env = max(env, B[i].z * 1.5 + .02 - length(p - B[i].xy));
+    float wisp = smoothstep(.46, .8, f3(p * vec2(5.5, 14.) + seed + 31.) * .75 + fine * .25) * smoothstep(0., .09, env) * smoothstep(base - .11, base + .04, p.y);
+    a = max(a * (.9 + .1 * det), wisp * .46);
+    float diff = clamp(dot(n, normalize(vec3(-.4, .76, .5))) * .55 + .45, 0., 1.), v = smoothstep(base - .02, base + .44, p.y);
+    float val = diff * .66 + v * .4 - clamp(deep * 2.6, 0., 1.) * .27 + (det - .5) * .4 + (fine - .5) * .05 - .03;
+    vec3 col = ramp(val);
+    float rim = (1. - smoothstep(0., .085, up)) * smoothstep(base + .03, base + .22, p.y);
+    col = mix(col, vec3(1., .855, .53), rim * .85);
+    col = mix(col, vec3(.2, .22, .48), (1. - smoothstep(base - .02, base + .1, p.y)) * .6);
+    vec2 q = min(px, vec2(${CWpx}., ${CHpx}.) - px); a *= smoothstep(0., 22., min(q.x, q.y));
+    gl_FragColor = vec4(col * a, a); }`;
 let ATLAS = null;
 function cloudAtlas() {
   if (ATLAS) return ATLAS;
-  const W = 384, Hh = 240, cv = document.createElement('canvas'); cv.width = W * 2; cv.height = Hh * 2; const g = cv.getContext('2d');
-  const R = new Float32Array(65536); for (let i = 0; i < 65536; i++) R[i] = H(i * .731 + 3);
-  const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, a = xf * xf * (3 - 2 * xf), b = yf * yf * (3 - 2 * yf), i = xi & 255, j = (yi & 255) * 256, i1 = (xi + 1) & 255, j1 = ((yi + 1) & 255) * 256;
-    return (R[j + i] * (1 - a) + R[j + i1] * a) * (1 - b) + (R[j1 + i] * (1 - a) + R[j1 + i1] * a) * b; };
-  const RAMP = [[0, 38, 42, 96], [.28, 70, 66, 124], [.5, 140, 108, 128], [.68, 220, 162, 108], [.86, 255, 212, 130], [1, 255, 242, 206]];
-  const field = new Float32Array(W * Hh), lx = -.42, ly = -.76, lz = .5, ll = Math.hypot(lx, ly, lz);
-  for (let k = 0; k < 4; k++) {
-    const base = Hh * .73, balls = [], rnd = n => H(k * 101 + n);
-    for (let i = 0; i < 9; i++) { const t = (i + .5) / 9, bump = Math.sin(Math.PI * t), r = Hh * (.1 + .17 * bump * (.55 + rnd(i) * .75)); balls.push([W * (.15 + .7 * t) + (rnd(i + 20) - .5) * 22, base - r * .6 - rnd(i + 40) * Hh * .05 * bump, r]); }
-    for (let i = 0; i < 9; i++) { const t = .22 + .56 * rnd(i + 60), r = Hh * (.07 + .1 * rnd(i + 80)); balls.push([W * t, Math.max(r + 18, base - Hh * (.16 + .3 * rnd(i + 100) * Math.sin(Math.PI * t))), r]); }
-    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
-      const wx = x + (vn(x / 24 + k * 7, y / 24) - .5) * 24 + (vn(x / 9, y / 9 + k * 5) - .5) * 5, wy = y + (vn(x / 24 + 31, y / 24 + k * 3) - .5) * 24 + (vn(x / 9 + 17, y / 9) - .5) * 5;
-      let s4 = 0; for (const [cx, cy, r] of balls) { const d2 = (wx - cx) * (wx - cx) + (wy - cy) * (wy - cy); if (d2 < r * r) { const q = r * r - d2; s4 += q * q; } }
-      let h = Math.sqrt(Math.sqrt(s4));
-      if (h > 0) h += (vn(x / 15 + 9, y / 15 + k) - .5) * 8 * Math.min(1, h / 14);
-      if (wy > base) h *= Math.max(0, 1 - (wy - base) / 26);
-      field[y * W + x] = Math.max(0, h);
-    }
-    // 高さを2回ならして、陰影をふんわりさせる（岩のように固く見せない）
-    const tmp = new Float32Array(W * Hh), RB = 4;
-    for (let pass = 0; pass < 2; pass++) {
-      for (let y = 0; y < Hh; y++) { let sum = 0; for (let x = -RB; x < W; x++) { if (x + RB < W) sum += field[y * W + x + RB]; if (x - RB - 1 >= 0) sum -= field[y * W + x - RB - 1]; if (x >= 0) tmp[y * W + x] = sum / (RB * 2 + 1); } }
-      for (let x = 0; x < W; x++) { let sum = 0; for (let y = -RB; y < Hh; y++) { if (y + RB < Hh) sum += tmp[(y + RB) * W + x]; if (y - RB - 1 >= 0) sum -= tmp[(y - RB - 1) * W + x]; if (y >= 0) field[y * W + x] = sum / (RB * 2 + 1); } }
-    }
-    const img = g.createImageData(W, Hh), d = img.data;
-    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
-      const h = field[y * W + x]; if (h <= 0) continue;
-      const gx = (field[y * W + Math.min(W - 1, x + 7)] - field[y * W + Math.max(0, x - 7)]) / 14, gy = (field[Math.min(Hh - 1, y + 7) * W + x] - field[Math.max(0, y - 7) * W + x]) / 14;
-      const nl = Math.hypot(gx, gy, .9), diff = Math.max(0, (-gx * lx - gy * ly + .9 * lz) / nl / ll), v = Math.min(1, Math.max(0, (y - base * .4) / (base * .65)));
-      let sh = Math.min(1, diff * 1.08) * (1 - .66 * v * v) + (vn(x / 17 + 40, y / 17) - .5) * .14;
-      if (h < 18 && gy > .15) sh = Math.max(sh, (.92 - v * .5) * (1 - Math.max(0, h - 10) / 8)); // 上の縁の金の照り
-      sh = Math.min(1, Math.max(0, sh)); let j = 1; while (j < RAMP.length - 1 && sh > RAMP[j][0]) j++;
-      const a = RAMP[j - 1], b = RAMP[j], f = (sh - a[0]) / (b[0] - a[0]), o = (y * W + x) * 4, edge = Math.min(1, Math.min(x, W - 1 - x, y, Hh - 1 - y) / 20);
-      d[o] = a[1] + (b[1] - a[1]) * f; d[o + 1] = a[2] + (b[2] - a[2]) * f; d[o + 2] = a[3] + (b[3] - a[3]) * f; const t_ = Math.min(1, h / 26), soft = t_ * t_ * (3 - 2 * t_); d[o + 3] = 255 * soft * (.86 + .14 * vn(x / 11, y / 11 + 60)) * Math.max(0, edge);
-    }
-    g.putImageData(img, (k % 2) * W, ((k / 2) | 0) * Hh);
+  const cv = document.createElement('canvas'); cv.width = CWpx * COLS; cv.height = CHpx * ROWS;
+  const gc = document.createElement('canvas'); gc.width = cv.width; gc.height = cv.height;
+  const gl = gc.getContext('webgl', { premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+  const pg = gl.createProgram(); gl.attachShader(pg, sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }')); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, CLOUD_FS)); gl.linkProgram(pg); gl.useProgram(pg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pg, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = n => gl.getUniformLocation(pg, n);
+  for (let k = 0; k < COLS * ROWS; k++) {
+    const x = (k % COLS) * CWpx, y = Math.floor(k / COLS) * CHpx, c = cloudShape(k);
+    gl.viewport(x, y, CWpx, CHpx); gl.uniform2f(U('org'), x, y); gl.uniform1f(U('seed'), k * 7.31 + 1.7); gl.uniform1f(U('base'), c.base); gl.uniform3fv(U('B'), c.balls);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+  cv.getContext('2d').drawImage(gc, 0, 0);
+  const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
   ATLAS = new THREE.CanvasTexture(cv); ATLAS.colorSpace = THREE.SRGBColorSpace; ATLAS.anisotropy = 4;
   return ATLAS;
 }
 
-/** 雲の層：いつも画面の方を向く雲を、高さと奥行きを変えて並べる（流れる速さの差で視差が出る） */
+/** 雲の層：いつも画面の方を向く雲を、高さと奥行きを変えて並べる（流れる速さの差で視差が出る）。遠い雲（hz）ほど夜の青に霞んで薄い */
 function cloudLayer(scene, order, list) {
-  const N = list.length, geo = new THREE.PlaneGeometry(1, .625), al = new THREE.InstancedBufferAttribute(new Float32Array(N), 1), cell = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
-  geo.setAttribute('al', al); geo.setAttribute('cell', cell);
+  const N = list.length, geo = new THREE.PlaneGeometry(1, .625), al = new THREE.InstancedBufferAttribute(new Float32Array(N), 1), cell = new THREE.InstancedBufferAttribute(new Float32Array(N), 1), look = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2);
+  geo.setAttribute('al', al); geo.setAttribute('cell', cell); geo.setAttribute('look', look);
   const u = { map: { value: cloudAtlas() }, tint: { value: new THREE.Vector3(1, 1, 1) } };
-  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
-    vertexShader: 'attribute float al, cell; varying vec2 vu; varying float a; void main(){ vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.); c.xy += position.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)); vu = (uv + vec2(mod(cell, 2.), 1. - floor(cell * .5))) * .5; a = al; gl_Position = projectionMatrix * c; }',
-    fragmentShader: 'uniform sampler2D map; uniform vec3 tint; varying vec2 vu; varying float a; void main(){ vec4 t = texture2D(map, vu); if (t.a * a < .004) discard; gl_FragColor = vec4(t.rgb * tint, t.a * a); }' }), N);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+    vertexShader: `attribute float al, cell; attribute vec2 look; varying vec2 vu; varying float a, hz;
+      void main(){ vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.); c.xy += position.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+        vec2 q = vec2(look.y > .5 ? 1. - uv.x : uv.x, uv.y); vu = (q + vec2(mod(cell, ${COLS}.), floor(cell / ${COLS}.))) / vec2(${COLS}., ${ROWS}.); a = al; hz = look.x; gl_Position = projectionMatrix * c; }`,
+    fragmentShader: 'uniform sampler2D map; uniform vec3 tint; varying vec2 vu; varying float a, hz; void main(){ vec4 t = texture2D(map, vu); float o = t.a * a * (1. - hz * .3); if (o < .004) discard; gl_FragColor = vec4(mix(t.rgb * tint, vec3(.008, .022, .1), hz), o); }' }), N);
   mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh);
   list.sort((p, q) => q.y - p.y); // 奥（上）の雲から先に描き、手前の雲が重なる
-  const o = new THREE.Object3D(); list.forEach((c, i) => { cell.array[i] = c.v; });
+  const o = new THREE.Object3D(); list.forEach((c, i) => { cell.array[i] = c.v; look.array[i * 2] = c.hz || 0; look.array[i * 2 + 1] = c.flip ? 1 : 0; });
   return { mesh, set(time, a, tint) {
     mesh.visible = a > .004; if (!mesh.visible) return; u.tint.value.set(tint[0], tint[1], tint[2]);
     list.forEach((c, i) => { o.position.set(c.x + time * c.spd, c.y + Math.sin(time * .35 + i * 1.7) * .04, c.z); o.scale.set(c.w, c.w * (c.tall || 1), 1); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); al.array[i] = a * c.a; });
     mesh.instanceMatrix.needsUpdate = true; al.needsUpdate = true;
   } };
+}
+
+/** 霧の模様（継ぎ目なくくり返せる、256角）。1回だけ作る */
+let NOISETEX = null;
+function noiseTex() {
+  if (NOISETEX) return NOISETEX;
+  const S = 256, d = new Uint8Array(S * S * 4);
+  for (let ch = 0; ch < 2; ch++) {
+    const acc = new Float32Array(S * S);
+    for (let oct = 0, per = 4, amp = .52; oct < 5; oct++, per *= 2, amp *= .52) {
+      const R = new Float32Array(per * per); for (let i = 0; i < R.length; i++) R[i] = H(i * .613 + oct * 71 + ch * 997);
+      const step = per / S;
+      for (let y = 0; y < S; y++) { const fy = y * step, yi = fy | 0, ty = fy - yi, b = ty * ty * (3 - 2 * ty), r0 = yi * per, r1 = ((yi + 1) % per) * per;
+        for (let x = 0; x < S; x++) { const fx = x * step, xi = fx | 0, tx = fx - xi, a = tx * tx * (3 - 2 * tx), x1 = (xi + 1) % per;
+          acc[y * S + x] += amp * ((R[r0 + xi] * (1 - a) + R[r0 + x1] * a) * (1 - b) + (R[r1 + xi] * (1 - a) + R[r1 + x1] * a) * b); } }
+    }
+    let lo = 9, hi = -9; for (const v of acc) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    for (let i = 0; i < S * S; i++) { d[i * 4 + ch] = 255 * (acc[i] - lo) / (hi - lo); d[i * 4 + 3] = 255; }
+  }
+  NOISETEX = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+  NOISETEX.wrapS = NOISETEX.wrapT = THREE.RepeatWrapping; NOISETEX.magFilter = THREE.LinearFilter; NOISETEX.minFilter = THREE.LinearMipmapLinearFilter; NOISETEX.generateMipmaps = true; NOISETEX.needsUpdate = true;
+  return NOISETEX;
+}
+
+/** 霧の層：高さの違う面に、薄い霧がほぐれながらゆっくり流れる（上の方は光を受けて金に色づく）。端は画面の外 */
+function mist(scene, order, scale, vx, vy) {
+  const u = { map: { value: noiseTex() }, time: { value: 0 }, alpha: { value: 0 }, col: { value: new THREE.Vector3() }, lit: { value: new THREE.Vector3() }, sun: { value: new THREE.Vector2(0, 1) }, band: { value: new THREE.Vector3(0, 0, 1) }, veil: { value: new THREE.Vector3(0, 0, 0) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 40), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
+    vertexShader: 'varying vec2 wp; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wp = (position.xy + modelMatrix[3].xy); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform sampler2D map; uniform float time, alpha; uniform vec3 col, lit, band, veil; uniform vec2 sun; varying vec2 wp;
+      void main(){
+        vec2 q = wp * ${scale.toFixed(4)} * vec2(.7, 1.45);                                      // 横にたなびく形
+        float w = texture2D(map, q * 1.9 + vec2(time * ${(-vx * .6).toFixed(4)}, .37)).g;
+        float n = texture2D(map, q + vec2(w * .13, w * .07) + vec2(time * ${vx.toFixed(4)}, time * ${vy.toFixed(4)})).r;
+        float d = smoothstep(.47, .84, n * .74 + w * .26); d *= d * (3. - 2. * d);                 // 濃い所と晴れた所のむらをはっきり
+        float t = smoothstep(sun.x, sun.y, wp.y);
+        float k = mix(1., band.z, smoothstep(band.x, band.y, wp.y));                              // 奥行きで濃さを変える
+        float yy = wp.y + (n - .5) * 2.6 + (w - .5) * .9, v = veil.z * (exp(-pow((yy - veil.x) * 1.25, 2.)) + exp(-pow((yy - veil.y) * .95, 2.))); // たなびく霧の帯（ふちは模様でほどける）
+        v *= .3 + 1.1 * smoothstep(.28, .8, w);
+        gl_FragColor = vec4(mix(col, lit, t * max(d, v * .6)), alpha * min(1.35, d * k + v)); }` }));
+  m.renderOrder = order; m.frustumCulled = false; scene.add(m);
+  return { mesh: m, u };
 }
 
 /** 光の当たり：盤の面に沿って落ちる光。中心がいちばん明るく、外へなめらかに消える（板の端は必ず透明＝四角や線の縁は出ない） */
@@ -151,24 +224,25 @@ function pillars(scene, n, order) {
 
 /** 細い光の帯（立体）：上から下へ、オーロラのようにゆらゆら揺れ、青・青緑・金に移ろう。1回の描画でまとめて描く。put(上の点, 下の点, 太さ, 濃さ, 位相) */
 function rays(scene, N, order) {
-  const geo = new THREE.CylinderGeometry(1, 1, 1, 5, LIGHT ? 8 : 14, true); geo.rotateX(Math.PI / 2);
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 10, LIGHT ? 8 : 14, true); geo.rotateX(Math.PI / 2);
   const al = new THREE.InstancedBufferAttribute(new Float32Array(N), 1), ph = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
   geo.setAttribute('al', al); geo.setAttribute('ph', ph);
-  const u = { time: { value: 0 } };
+  const u = { time: { value: 0 }, fogMap: { value: noiseTex() } };
   const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `attribute float al, ph; varying vec3 n, e; varying float vz, a, p; varying vec2 lp; uniform float time;
+    vertexShader: `attribute float al, ph; varying vec3 n, e, ax; varying float vz, a, p; varying vec2 lp; uniform float time;
       void main(){ vz = position.z + .5; a = al; p = ph; lp = position.xy; vec3 q = position;
-        q.xy *= (2.1 - 1.4 * vz) * 2.3; // 薄明光線（外側は淡いにじみの分だけ太く描く）：雲間の根元は細く、下へ向かって広がる
-        vec4 mv = modelViewMatrix * instanceMatrix * vec4(q, 1.); n = normalize(normalMatrix * mat3(instanceMatrix) * vec3(position.xy, 0.)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 n, e; varying float vz, a, p; varying vec2 lp; uniform float time;
-      void main(){ float k = abs(dot(normalize(n), normalize(e)));
-        float body = pow(k, 5.), core = pow(k, 22.), haze = k * k * k;      // 芯は細いまま、外へ淡くにじむ
+        q.xy *= (2.1 - 1.4 * vz) * 3.4; // 薄明光線（外側は淡いにじみの分だけ太く描く）：雲間の根元は細く、下へ向かって広がる
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(q, 1.); n = normalize(normalMatrix * mat3(instanceMatrix) * vec3(position.xy, 0.)); ax = normalize(normalMatrix * mat3(instanceMatrix) * vec3(0., 0., 1.)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 n, e, ax; varying float vz, a, p; varying vec2 lp; uniform float time; uniform sampler2D fogMap;
+      void main(){ vec3 A = normalize(ax); float k = abs(dot(normalize(n), normalize(e - A * dot(e, A)))); // 軸まわりの断面で芯を決める（見る角度が浅くても芯が消えない）
+        float body = pow(k, 22.), core = pow(k, 84.), haze = pow(k, 4.);    // 芯は細いまま、外へ淡くにじむ
+        float mi = smoothstep(.34, .78, texture2D(fogMap, gl_FragCoord.xy * vec2(.0017, .0031) + vec2(time * .018, -time * .006) + p * .13).r); // 外側は霧が光を受けた濃淡
         vec2 cell = floor(vec2(lp.x * 2.5 + p, vz * 38. - time * 1.2)); float dh = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
         float dust = smoothstep(.91, 1., dh) * .9;
         float flow = .82 + .18 * sin(vz * 9. + time * 2.8 + p * 2.) * sin(vz * 3.7 + p);
         vec3 col = mix(vec3(1., .56, .01), vec3(1., .85, .2), body); col = mix(col, vec3(1., .99, .8), core); // 夜の青に重ねても灰茶にならないよう、青みを抜いた黄
         float fade = smoothstep(0., .26, vz) * (.55 + .45 * vz) * (1. - smoothstep(.84, 1., vz));  // 上の端も溶かす（切り口を出さない）
-        gl_FragColor = vec4(col, a * (haze * .14 + body * 1.05 * flow + core * 1.25 + dust * body * .5) * fade); }` }), N);
+        gl_FragColor = vec4(col, a * (haze * (.008 + .16 * mi) + body * .44 * flow * (.62 + .6 * mi) + core * .6 + dust * body * .35) * fade); }` }), N);
   mesh.frustumCulled = false; mesh.renderOrder = order; mesh.count = 0; scene.add(mesh);
   const o = new THREE.Object3D(), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1); let n = 0;
   return { mesh,
@@ -206,17 +280,22 @@ export function build(ctx) {
   const back = tex(cardBack());
   const bg = sky(scene);
   const drift = softMotes(scene, LIGHT ? 50 : 90, { order: -1 });
-  const NR = 11, ray = rays(scene, NR, -1.5), NF = LIGHT ? 16 : 28, fog = softMotes(scene, NF, { order: -2.5 }), NF2 = LIGHT ? 12 : 20, fog2 = softMotes(scene, NF2, { order: -1.6 }); // 背景：雲間からさす細い光の帯（カードより下の層）と霧
+  const NR = 11, ray = rays(scene, NR, -1.37), NF2 = LIGHT ? 12 : 20, fog2 = softMotes(scene, NF2, { order: -1.6 }); // 背景：雲間からさす細い光の帯（カードより下の層）と霧
   const mainP = pillars(scene, 1, 3.2)[0], tgtP = pillars(scene, 1, 3.3)[0]; // 神の宣告に降りる柱／無効にされる札に降りる柱
   const sparks = softMotes(scene, LIGHT ? 200 : 300, { order: 3.4 }), orbs = softMotes(scene, LIGHT ? 90 : 150, { order: 3.5 });
   const floorPool = pools(scene, 11 * 3 + 6, -1.52), cardLight = pools(scene, 11 + 6, 3.05), floorDark = pools(scene, 14, -1.56, false); // 光溜まり（床）／札と枠に当たる光（手前の層）／雲の落とす影
   const bx = board.x, by = board.y, bw = board.w, bh = board.h, wide = Math.min(1, Math.max(0, innerWidth / Math.max(1, innerHeight) - .5)); // 横長ほど雲を大きく・多く（まばらな小島にしない）
-  const bank = (n, seed, f) => Array.from({ length: Math.round(n * (1 + .5 * wide)) }, (_, i) => { const c = { v: (i + seed) % 4, a: 1, spd: 0, ...f(i % n, k => H(seed * 37 + i * 11 + k), n) }; c.w *= 1 + .6 * wide; if (i >= n) { c.x += (i % 2 ? -1 : 1) * bw * .37; c.y -= bh * .09; } return c; });
-  const cFar = cloudLayer(scene, -2.8, bank(LIGHT ? 12 : 18, 1, (i, r, n) => ({ x: bx + (((i * .618) % 1) - .5) * bw * 2.1 + (r(1) - .5) * .5, y: by + bh * (-.02 + .66 * ((i + r(2)) / n)), z: -.9, w: 1.5 + r(3) * 1.5, spd: .025 + r(4) * .03 })));
-  const cSea = cloudLayer(scene, -2.6, bank(LIGHT ? 14 : 20, 2, (i, r, n) => ({ x: bx + (((i * .618) % 1) - .5) * bw * 1.9 + (r(1) - .5) * .6, y: by - bh * (.34 + .52 * ((i + r(2)) / n)), z: -.8 + r(3) * .5, w: 2 + r(4) * 1.9, spd: .03 + r(5) * .05 })));
-  const cMid = cloudLayer(scene, -2.2, bank(7, 3, (i, r) => ({ x: bx + (i % 2 ? 1 : -1) * bw * (.24 + r(1) * .46), y: by + bh * (.08 + .5 * ((i + r(2)) / 7)), z: .1 + r(3) * .8, w: 1.9 + r(4) * 1.5, spd: (i % 2 ? -1 : 1) * (.06 + r(5) * .06) })));
-  const cOver = cloudLayer(scene, -1.4, bank(4, 4, (i, r) => ({ x: bx + [-.62, -.16, .3, .66][i] * bw + (r(1) - .5) * .4, y: by + bh * [.56, .72, .5, .66][i], z: .5 + r(3) * .7, w: 1.8 + r(4) * 1.2, spd: .05 + r(5) * .07, a: .96 })));
-  const cSide = cloudLayer(scene, -1.55, bank(10, 5, (i, r) => ({ x: bx + (i % 2 ? 1 : -1) * bw * (.5 + r(1) * .14), y: by + bh * (((i + r(2)) / 10 - .5) * .98), z: .12 + r(3) * .35, w: 1.2 + r(4) * 1, spd: (i % 2 ? -1 : 1) * .035, a: .82 })));
+  const bank = (n, seed, f) => Array.from({ length: Math.round(n * (1 + .5 * wide)) }, (_, i) => { const r = k => H(seed * 137 + i * 17 + k), c = { v: (i * 7 + seed * 5) % 16, a: 1, spd: 0, flip: r(8) > .5, tall: .82 + r(9) * .4, ...f(i % n, r, n) }; c.w *= (1 + .6 * wide) * (.76 + .95 * r(7) * r(7) + .14 * r(6)); if (i >= n) { c.x += (i % 2 ? -1 : 1) * bw * .37; c.y -= bh * .09; } return c; });
+  const cFar = cloudLayer(scene, -2.8, bank(LIGHT ? 16 : 22, 1, (i, r, n) => { const t = (i + r(2)) / n; return { x: bx + (((i * .618) % 1) - .5) * bw * 2.1 + (r(1) - .5) * .9, y: by + bh * (-.05 + .72 * t), z: -.9, w: 1.2 + r(3) * 1.6, spd: .02 + r(4) * .03, hz: .46 + .38 * t, tall: .62 + r(5) * .3 }; }));
+  const cSea = cloudLayer(scene, -2.6, bank(LIGHT ? 18 : 24, 2, (i, r, n) => { const t = (i + r(2)) / n; return { x: bx + (((i * .618) % 1) - .5) * bw * 1.9 + (r(1) - .5) * .9, y: by - bh * (.3 + .58 * t), z: -.8 + r(3) * .5, w: 1.8 + r(4) * 2.2, spd: .03 + r(5) * .05, hz: .26 * (1 - t) }; }));
+  const cMid = cloudLayer(scene, -2.2, bank(7, 3, (i, r) => ({ x: bx + (i % 2 ? 1 : -1) * bw * (.2 + r(1) * .52), y: by + bh * (.04 + .56 * ((i + r(2)) / 7)), z: .1 + r(3) * .8, w: 1.9 + r(4) * 1.9, spd: (i % 2 ? -1 : 1) * (.06 + r(5) * .06), hz: .08 + r(6) * .22 })));
+  const cOver = cloudLayer(scene, -1.4, bank(4, 4, (i, r) => ({ x: bx + [-.62, -.16, .3, .66][i] * bw + (r(1) - .5) * .6, y: by + bh * [.56, .72, .5, .66][i], z: .5 + r(3) * .7, w: 1.8 + r(4) * 1.5, spd: .05 + r(5) * .07, a: .94, hz: .1 })));
+  const cSide = cloudLayer(scene, -1.55, bank(10, 5, (i, r) => ({ x: bx + (i % 2 ? 1 : -1) * bw * (.5 + r(1) * .16), y: by + bh * (((i + r(2)) / 10 - .5) * .98), z: .12 + r(3) * .35, w: 1.3 + r(4) * 1.2, spd: (i % 2 ? -1 : 1) * .035, a: .84, hz: r(5) * .2 })));
+  // 霧：空の奥／枠の上（札の下）／いちばん手前（ごく薄く）。高さが違うので流れに視差が出る
+  const mSky = mist(scene, -2.4, .092, .009, .0016), mBoard = mist(scene, -1.34, .19, -.019, .004), mFront = mist(scene, 3.0, .15, .027, -.003);
+  mSky.mesh.position.set(bx, by, -.55); mSky.u.col.value.set(.016, .05, .22); mSky.u.lit.value.set(.34, .22, .09); mSky.u.sun.value.set(by + bh * .12, by + bh * .75); mSky.u.band.value.set(by - bh * .5, by + bh * .3, 1.1); mSky.u.veil.value.set(by + bh * .42, by - bh * .4, .42);
+  mBoard.mesh.position.set(bx, by, .2); mBoard.u.col.value.set(.045, .1, .32); mBoard.u.lit.value.set(.26, .2, .16); mBoard.u.sun.value.set(by, by + bh * .7); mBoard.u.band.value.set(by - bh * .45, by + bh * .1, .7); mBoard.u.veil.value.set(by + bh * .24, by - bh * .2, .55);
+  mFront.mesh.position.set(bx, by, .55); mFront.u.col.value.set(.085, .15, .42); mFront.u.lit.value.set(.2, .18, .26); mFront.u.sun.value.set(by, by + bh); mFront.u.band.value.set(by - bh * .62, by - bh * .2, .3); mFront.u.veil.value.set(by - bh * .54, by - bh * .86, 1.1);
   const footShade = shade(scene, 3.0), halo = glow(scene, [2., 1.55, .5], 3.1), halo2 = glow(scene, [2.2, 2.05, 1.6], 3.15), tHalo = glow(scene, [1., .72, .22], 3.25), flash = glow(scene, [1., .85, .45], 4);
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
   const cast = ctx.cast ? make(ctx.cast.face) : null;
@@ -252,12 +331,7 @@ export function build(ctx) {
     cMid.set(time, ca * .97, [.74 + .3 * lit, .68 + .28 * lit, .66 + .16 * lit]);
     cOver.set(time, ca * .97, [.86 + .24 * lit, .8 + .22 * lit, .74 + .16 * lit]);
     cSide.set(time, ca * .9, [.6 + .3 * lit, .54 + .28 * lit, .56 + .16 * lit]);
-    fog.begin(); // 立体の霧：ふくらみのある大きな塊がゆっくり漂う。青く薄く（灰色に濁らせない）
-    if (dark > .002) for (let i = 0; i < NF; i++) {
-      const y = board.y + (H(i + 951) - .45) * board.h * .95 + Math.cos(time * .09 + i) * .5;
-      fog.put(board.x + (H(i + 950) - .5) * board.w * 1.5 + Math.sin(time * .12 + i * 1.7) * .8, y, .25 + H(i + 952) * .9, 2 + H(i + 953) * 1.8, [.1, .2, .75], dark * .008 * (.8 + .2 * Math.sin(time * .4 + i)));
-    }
-    fog.end();
+    for (const [m, a] of [[mSky, .42], [mBoard, .26], [mFront, .15]]) { m.u.time.value = time; m.u.alpha.value = a * ca; m.mesh.visible = ca > .004; }
     fog2.begin(); // レイヤー2の霧：枠の上・カードの下に低く浮かぶ立体の霧。枠線が読める薄さ
     if (dark > .002) for (let i = 0; i < NF2; i++) fog2.put(board.x + (H(i + 960) - .5) * board.w * 1.2 + Math.sin(time * .15 + i * 2.1) * .6, board.y + (H(i + 961) - .5) * board.h * .8 + Math.cos(time * .11 + i) * .4, .12 + H(i + 962) * .35, 1.5 + H(i + 963) * 1.3, i % 3 ? [.18, .3, .8] : [.8, .6, .2], dark * .009 * (.75 + .25 * Math.sin(time * .5 + i)));
     fog2.end();
@@ -332,7 +406,7 @@ export function build(ctx) {
       const r = RP[i], thick = i < 2, g = io(seg(t, thick ? STRIKE - 450 + i * 300 : RAYS + (i - 2) * 250, thick ? STRIKE + 350 + i * 300 : RAYS + (i - 2) * 250 + 1000)), gone = io(seg(t, MELT, MELT + 900)), bye = io(seg(t, END - 1700, END - 500));
       A.set(r.x + 8.9 * TAN, r.y, 9); P.set(r.x, r.y, .1);
       const f = thick ? 1 : seg(g, 0, .08);
-      ray.put(A, thick ? P : P.set(lerp(A.x, r.x, g), r.y, lerp(9, .1, g)), r.r, dark * f * (thick ? g : 1) * flick(i * 5 + 30, time) * (thick ? .5 : .52) * (1 - gone * .8) * (1 - bye), i * 1.7);
+      ray.put(A, thick ? P : P.set(lerp(A.x, r.x, g), r.y, lerp(9, .1, g)), r.r, dark * f * (thick ? g : 1) * flick(i * 5 + 30, time) * (thick ? .5 : .46) * (1 - gone * .8) * (1 - bye), i * 1.7);
     }
     ray.end();
     floorPool.begin(); cardLight.begin(); floorDark.begin();
@@ -360,7 +434,7 @@ export function build(ctx) {
 
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
   return {
-    end: END, layout, draw, low: [bg.m, drift.mesh, ray.mesh, cFar.mesh, cSea.mesh, cMid.mesh, cOver.mesh, cSide.mesh, fog.mesh, fog2.mesh, floorPool.mesh, floorDark.mesh],
+    end: END, layout, draw, low: [bg.m, drift.mesh, ray.mesh, cFar.mesh, cSea.mesh, cMid.mesh, cOver.mesh, cSide.mesh, fog2.mesh, floorPool.mesh, floorDark.mesh, mSky.mesh, mBoard.mesh],
     arrive: (ctx.targets || []).map(() => ARRIVE),
     white: t => Math.max(.3 * Math.pow(seg(t, STRIKE, MELT - 150), 1.5), io(seg(t, MELT - 120, MELT + 90))) * (1 - io(seg(t, MELT + 380, MELT + 1700))), // 明転：徐々に白くなり、最後に一気に全画面白、白から戻る
     // 明転：相手の札を打つ光で画面が白くなり、白の中で札が消え、白から戻る
