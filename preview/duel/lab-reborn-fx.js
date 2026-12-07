@@ -53,7 +53,7 @@ export function pipeline(pp, renderer, camera, base) {
   const render = (sc, camera_) => {
     renderer.setRenderTarget(main); renderer.render(sc, camera_);
     let src = main;
-    if (look.wave >= 0 && look.wave < .75) { shock.position.copy(look.waveAt); shock.explode(); wavePass.render(renderer, main, waved, look.wave); src = waved; }
+    if (look.wave >= 0 && look.wave < .75) { const amp = shock.uniforms.get('amplitude'); if (amp) amp.value = .04 * (look.waveGain ?? 1); shock.position.copy(look.waveAt); shock.explode(); wavePass.render(renderer, main, waved, look.wave); src = waved; }
     const lit = look.rays > .01 && look.source;
     if (lit) { god.lightSource = look.source; look.source.visible = true; god.update(renderer, src, 0); look.source.visible = false; }
     bright.uniforms.map.value = src.texture; draw(bright, a); blurTo(a, b, a); blurTo(a, d, c);
@@ -137,11 +137,12 @@ export function labels(tx, parent, u) {
       name.sync(); num.sync();
     },
     /** k＝濃さ(0〜1)、x,y,z＝足元の位置（卓の座標）。画面の左右からはみ出す時だけ内へ寄せる */
-    draw(k, x, y, z, camera) {
+    draw(k, x, y, z, camera, size = 1) {
       const on = k > .01 && ready();
       name.visible = num.visible = on;
       if (!on) return;
-      const half = Math.max(...[name, num].map(m => (m.textRenderInfo.blockBounds[2] - m.textRenderInfo.blockBounds[0]) / 2));
+      for (const m of [name, num]) m.scale.setScalar(size);
+      const half = size * Math.max(...[name, num].map(m => (m.textRenderInfo.blockBounds[2] - m.textRenderInfo.blockBounds[0]) / 2));
       const host = name.parent; host.updateWorldMatrix(true, false);   // 組み立ての後で卓の入れ物へ移されるので、今の親を見る
       q.copy(host.getWorldQuaternion(q2)).invert().multiply(camera.getWorldQuaternion(q2));
       const rise = (1 - (1 - k) ** 3) * u * .18;
@@ -151,7 +152,7 @@ export function labels(tx, parent, u) {
       const shift = mid + span > .95 ? .95 - span - mid : mid - span < -.95 ? span - .95 - mid : 0;
       if (shift && span > 0) { at.addScaledVector(side, shift / span * wide); x = host.worldToLocal(at).x; }
       for (const m of [name, num]) { m.quaternion.copy(q); m.fillOpacity = k; m.outlineOpacity = k * .95; }
-      num.position.set(x, y, z + rise); name.position.set(x, y + u * .08, z + rise + u * .62);
+      num.position.set(x, y, z + rise); name.position.set(x, y + u * .08 * size, z + rise + u * .62 * size);
     },
   };
 }

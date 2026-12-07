@@ -63,7 +63,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(REBORN ? './lab-reborn45.js?v=20261209390000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(REBORN ? './lab-reborn45.js?v=20261209400000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -129,7 +129,7 @@ async function main() {
   let ext = null;
   if (REBORN && new URLSearchParams(location.search).get('ext') !== '0') try {
     $('wait').textContent = '読み込み中…（追加の部品）';
-    const mod = await import('./lab-reborn-fx.js?v=20261209390000');
+    const mod = await import('./lab-reborn-fx.js?v=20261209400000');
     ext = { mod, ...await mod.load() };
     if (ext.pp) { const post = mod.pipeline(ext.pp, high.r, camera, high.post); high.post = post; ext.look = post.look; }
   } catch (e) { console.warn('追加の部品を使えません', e); }
@@ -361,16 +361,23 @@ async function main() {
   });
   rest();
   const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = REBORN ? (await import('./lab-sfxreborn.js?v=20261209370000')).rebornSound(fx.times, LEAD) : PIT ? (await import('./lab-sfxpit.js?v=20261209250400')).pitSound(fx.cues, LEAD / 1000) : DECREE ? (await import('./lab-sfxdecree.js?v=20261208120000')).decreeSound(fx.cues, LEAD / 1000) : MIRROR ? (await import('./lab-sfxmirror.js?v=20261207051000')).mirrorSound(fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-sfxhole.js?v=20261206033928')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
-  let sounded = false;
+  let sounded = false, from = 0;
   if (REBORN) { fx.listen(k => sound.ui(k)); await Promise.race([sound.ready, new Promise(ok => setTimeout(ok, 6000))]); } // 音を作り終えてから始める（始まりの引っかかりを避ける）
   // ?perf の時だけ：隅に1コマの時間のメーター（付けない時は読み込みもしない）
   const perf = new URLSearchParams(location.search).has('perf') ? await import('./lab-perf.js?v=20261209390000').then(m => m.meter()).catch(e => { console.warn('メーターを使えません', e); return null; }) : null;
+  // ?edit の時だけ（死者蘇生）：強さや速さのつまみと時間の線（付けない時は読み込みもしない）
+  const edit = REBORN && new URLSearchParams(location.search).has('edit') ? await import('./lab-edit.js?v=20261209401000').then(m => m.editor({ tune: fx.tune, seconds: fx.end / 1000,
+    marks: [['アンク', fx.times.ANKH], ['墓地', fx.times.GY], ['選ぶ', fx.times.HOLD], ['出現', fx.times.EMERGE], ['一撃', fx.times.HIT], ['余韻', fx.times.CAST]],
+    seek: ms => { cancelAnimationFrame(raf); raf = 0; sound.stop(); hand.busy(false); draw(ms + LEAD); keysShow(true); },
+    resume: ms => { cancelAnimationFrame(raf); edit.restart(); t0 = 0; from = ms + LEAD; sound.stop(); sound.play(); hand.busy(true); keysShow(false); raf = requestAnimationFrame(loop); }, redraw: () => { if (!raf && shown != null) draw(shown); } }))
+    .catch(e => { console.warn('調整画面を使えません', e); return null; }) : null;
   const keysShow = on => { const k = $('keys'); k.style.opacity = on ? 1 : MIRROR || DECREE || REBORN ? 0 : .3; k.style.pointerEvents = on || !(MIRROR || DECREE || REBORN) ? '' : 'none'; }; // ミラーフォースは演出中、ボタンを隠す（終わったら戻す）
-  const loop = now => { if (!t0) t0 = now; let el = now - t0; if (fx.hold && !fx.chosen() && el > LEAD + fx.hold) { el = LEAD + fx.hold; t0 = now - el; } /* 選ぶまで、この場面で止まる */ elapsed = el - LEAD; if (REBORN) sound.frame(el, fx.chosen()); if (!AIMED && !sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } perf?.begin(); draw(Math.min(el, total)); perf?.end(now); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); keysShow(true); } };
-  const play = () => { cancelAnimationFrame(raf); fx.reset?.(); perf?.reset(); t0 = 0; elapsed = 0; sounded = false; sound.stop(); hand.busy(true); keysShow(false); raf = requestAnimationFrame(loop); if (HOLE || MIRROR || DECREE) { elapsed = -LEAD; sound.play(() => elapsed + LEAD); } if (REBORN) sound.play(); };
+  const loop = now => { if (edit) now = edit.clock(now); if (!t0) { t0 = now - from; from = 0; } let el = now - t0; if (fx.hold && !fx.chosen() && el > LEAD + fx.hold) { el = LEAD + fx.hold; t0 = now - el; } /* 選ぶまで、この場面で止まる */ elapsed = el - LEAD; if (REBORN) { if (!edit || edit.speed === 1) sound.frame(el, fx.chosen()); else sound.stop(); } edit?.at(elapsed); if (!AIMED && !sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } perf?.begin(); draw(Math.min(el, total)); perf?.end(now); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { edit?.done(); hand.busy(false); keysShow(true); } };
+  const play = () => { cancelAnimationFrame(raf); fx.reset?.(); perf?.reset(); edit?.restart(); t0 = 0; elapsed = 0; sounded = false; sound.stop(); hand.busy(true); keysShow(false); raf = requestAnimationFrame(loop); if (HOLE || MIRROR || DECREE) { elapsed = -LEAD; sound.play(() => elapsed + LEAD); } if (REBORN) sound.play(); };
   // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）
   let tapped = 0;
-  for (const target of [document, doc]) target.addEventListener('pointerdown', () => {
+  for (const target of [document, doc]) target.addEventListener('pointerdown', e => {
+    if (edit?.owns(e)) return;
     sound.unlock(); const now = performance.now(), twice = now - tapped < 320; tapped = twice ? 0 : now;
     if (fx.hold && !fx.chosen() && raf) { // 選ぶ所は飛ばさない。その前のダブルタップは選ぶ所まで進む
       if (shown >= LEAD + fx.hold - 1) { tapped = 0; return; }

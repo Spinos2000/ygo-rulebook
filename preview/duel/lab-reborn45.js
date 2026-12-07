@@ -15,6 +15,8 @@ const TEAL = [.05, 1.7, 1.35], MINT = [.7, 2.3, 1.95], DEEP = [.1, .75, .8], WAR
 // 時刻（ms）。0＝発動モーションの後。HOLD で止まって選ぶのを待つ。そこから後が召喚
 const ANKH = 250, BLOOM = 1150, GY = 2300, FAN = 2750, HOLD = 4300;
 const CRACK = HOLD + 450, EMERGE = HOLD + 950, SPIN = HOLD + 2350, SLAM = HOLD + 3250, HIT = HOLD + 3600, CAST = HOLD + 4700, END = HOLD + 6300;
+// 強さの倍率（?edit の調整画面で決めた値は、ここの1行を入れ替える）
+const TUNE = { rays: 1, glow: 1, wave: 1, shake: 1, ankh: 1, words: 1 };
 
 /* ---------- 背景 ---------- */
 /** メイン背景：深い青緑の闇。奥の中央がかすかに明るい */
@@ -259,6 +261,7 @@ function panel(R, pick, place, back_, turn) {
 /** ctx.reborn：{ ui, monsters:[{code, owner, def, face}], zones:[{el, col}], sample（場の札の大きさの要素）, defRatio（守備の札の大きさ÷攻撃の札の大きさ）, piles:[自分の墓地, 相手の墓地], counts:[数字の要素, 数字の要素], base:[枚数, 枚数], put(zone, monster, 守備か), clear() }／cast：{ face, from, to, gy } */
 export function build(ctx) {
   begin(ctx);
+  const K = { ...TUNE };   // ?edit の時は調整画面がここを書き換える
   const st = stage(ctx), { scene } = st, R = ctx.reborn;
   ctx.renderer.localClippingEnabled = true;
   const board = at3d(ctx.board) || { x: 0, y: 0, w: 5.6, h: 8 };
@@ -419,12 +422,12 @@ export function build(ctx) {
     const P = A.copy(home).lerp(high, io(seg(t, BLOOM - 200, BLOOM + 900))).lerp(lift2 > 0 && toZone < 1 ? onScreen(innerWidth / 2 - (innerWidth > innerHeight ? 190 * pickK : 0), (46 + layoutFan().slots[0].y - layoutFan().chh / 2) / 2 + 8, 2.2, park) : park, lift2).lerp(V(zone.at.x * .45, zone.at.y + 2.1, 2.6), toZone);
     P.z += Math.sin(clock * 1.8) * .09; P.x += Math.sin(clock * 1.1) * .05;
     const aAnkh = io(seg(t, ANKH, ANKH + 600)) * (1 - io(seg(t, HIT + 500, HIT + 1400))) * (1 - .1 * lift2 * (1 - toZone));
-    const aScale = lerp(.55, 1.5, io(seg(t, ANKH, BLOOM + 300))) * (1 - .36 * lift2) * (1 + .1 * toZone);
+    const aScale = lerp(.55, 1.5, io(seg(t, ANKH, BLOOM + 300))) * (1 - .36 * lift2) * (1 + .1 * toZone) * K.ankh;
     const shine = Math.max(bloom, .35 + .15 * Math.sin(clock * 3), seg(t, SPIN, HIT) * (1 - seg(t, HIT, HIT + 600)));
     const yaw = Math.sin(clock * 1.25 + .9) * .56 + (1 - out(seg(t, ANKH, ANKH + 900))) * 3.4;
     cross.set(P, aScale, yaw, .84, aAnkh, shine, clock);
-    halo(B.set(P.x, P.y + .02, P.z - .6), aScale * (1.55 + .4 * bloom), aAnkh * (.1 + .17 * shine));
-    heart(B.set(P.x, P.y, P.z), aScale * .42, aAnkh * (.03 + .3 * Math.sin(seg(t, BLOOM, BLOOM + 700) * Math.PI)));
+    halo(B.set(P.x, P.y + .02, P.z - .6), aScale * (1.55 + .4 * bloom), aAnkh * (.1 + .17 * shine) * K.glow);
+    heart(B.set(P.x, P.y, P.z), aScale * .42, aAnkh * (.03 + .3 * Math.sin(seg(t, BLOOM, BLOOM + 700) * Math.PI)) * K.glow);
     for (const [m, a] of [[mFar, .6], [mMid, .26], [mFront, .1]]) { m.u.time.value = clock; m.u.alpha.value = a * dim; m.mesh.visible = dim > .004; m.u.src.value.set(P.x, P.y, aAnkh * (.5 + shine)); }
     aura.set(clock, dim * (.5 + .4 * bloom + .3 * after * (1 - seg(t, HIT + 600, END - 800))), seg(t, 200, 2200) * 1.25);
 
@@ -455,7 +458,7 @@ export function build(ctx) {
     }
 
     // アンクから四方八方への立体の光（長さも向きもばらばら。ゆっくり回りながら、霧が光を受ける）
-    const burst = io(seg(t, BLOOM, BLOOM + 650)), keep = burst * (1 - .6 * lift2) * (1 - after) * aAnkh * (1 + .6 * seg(t, SPIN, HIT));
+    const burst = io(seg(t, BLOOM, BLOOM + 650)), keep = burst * (1 - .6 * lift2) * (1 - after) * aAnkh * (1 + .6 * seg(t, SPIN, HIT)) * K.glow;
     for (let i = 0, n = LIGHT ? 18 : 28; i < n && keep > .01; i++) {
       const yy = 1 - (i + .5) / n * 2, rr = Math.sqrt(1 - yy * yy), g = i * 2.39996 + clock * (.14 + H(i + 31) * .08) * (i % 2 ? 1 : -1);
       const len = (1.7 + H(i + 32) * 2.8) * (.35 + .65 * out(seg(t, BLOOM, BLOOM + 900))) * (1 - .25 * lift2), flick = .6 + .4 * Math.sin(clock * (1.4 + H(i + 33) * 2) + i * 2.1);
@@ -550,7 +553,7 @@ export function build(ctx) {
     }
 
     // 召喚の衝撃：光の柱・床の光・粒の爆発・土煙・揺れ
-    const hit = seg(t, HIT, HIT + 1300), pillar = t > HIT - 60 ? Math.sin(Math.min(1, seg(t, HIT - 60, HIT + 1100)) * Math.PI) ** .6 : 0, burn = 1 - seg(t, HIT + 40, HIT + 420);
+    const hit = seg(t, HIT, HIT + 1300), pillar = t > HIT - 60 ? Math.sin(Math.min(1, seg(t, HIT - 60, HIT + 1100)) * Math.PI) ** .6 * K.glow : 0, burn = 1 - seg(t, HIT + 40, HIT + 420);
     if (pillar > .01) {
       beam.put(B.set(zx, zy, .04), V(zx, zy, 6.2), w * (.7 - .2 * hit), w * 1.0, pillar * (.18 + .55 * burn), TEAL, 1.2);       // 芯は一瞬だけ強く
       for (let n = 0; n < 8; n++) { const g = n / 8 * 6.283 + clock * 1.4, rx = Math.cos(g) * fw * .68, ry = Math.sin(g) * fh * .56; beam.put(B.set(zx + rx, zy + ry, .04), V(zx + rx * 1.25, zy + ry * 1.25, 2.4 + H(n + 133) * 2.6), w * .09, w * .17, pillar * (.6 + .4 * H(n + 134)), n % 2 ? TEAL : MINT, n * 1.9); }
@@ -567,7 +570,7 @@ export function build(ctx) {
       lift.put(zx, zy, .11, fw * 1.05, fh * .8, 0, [.2, 1.2, .95], calm * .35 * (1 - seg(t, HIT + 100, HIT + 600)));
       for (let n = 0; n < 30 && calm > .01; n++) { const l = (H(n + 161) + clock * (.25 + H(n + 162) * .35)) % 1; sparks.put(zx + (H(n + 163) - .5) * fw * 1.2, zy + (H(n + 164) - .5) * fh, .1 + l * 1.7, .025 + H(n + 165) * .045, n % 4 ? TEAL : WARM, calm * Math.sin(l * Math.PI) * .85); }
     }
-    flash(B.set(zx, zy, .5), w * (1.2 + out(seg(t, HIT, HIT + 450)) * 3), t >= HIT && t < HIT + 450 ? (1 - seg(t, HIT, HIT + 450)) * .34 : 0);
+    flash(B.set(zx, zy, .5), w * (1.2 + out(seg(t, HIT, HIT + 450)) * 3), t >= HIT && t < HIT + 450 ? (1 - seg(t, HIT, HIT + 450)) * .34 * K.glow : 0);
     if (t > CRACK && t < SLAM) shake = Math.max(shake, .022 * (1 - seg(t, SPIN - 300, SPIN)));
 
     sparks.end(); beam.end(); low.end(); floor.end(); dark.end(); lift.end(); stones.end(); dust.end();
@@ -578,7 +581,7 @@ export function build(ctx) {
       if (t < CRACK) { src = ankhLight; ankhLight.position.copy(cross.g.position); ankhLight.quaternion.copy(cross.g.quaternion); ankhLight.scale.copy(cross.g.scale); k = aAnkh * (.4 + .6 * Math.sin(seg(t, BLOOM - 300, BLOOM + 1300) * Math.PI)) * (1 - .55 * io(seg(t, FAN, HOLD))); }
       else if (t < SPIN + 400) { src = slit; slit.position.set(zx, zy, .1); slit.scale.set(w * 1.15, w * .22, 1); k = .34 * crack * (1 - seg(t, SPIN, SPIN + 400)); }
       else if (t >= HIT && t < HIT + 850) { src = slit; slit.position.set(zx, zy, .12); slit.scale.set(fw * .55, fh * .3, 1); k = .22 * (1 - seg(t, HIT, HIT + 850)) * seg(t, HIT, HIT + 60); }
-      look.source = src; look.rays = k;
+      look.source = src; look.rays = k * K.rays; look.waveGain = K.wave;
       look.wave = t >= HIT && t < HIT + 750 ? (t - HIT) / 1000 : -1;
       if (look.wave >= 0) { const parent = cross.g.parent; parent.updateMatrixWorld(); look.waveAt.set(zx, zy, .2).applyMatrix4(parent.matrixWorld); }
     }
@@ -590,7 +593,7 @@ export function build(ctx) {
     if (words) {
       if (t > HOLD + 1) words.set(R.monsters[pickNow.card], pickNow.def);
       const k = t > HOLD + 1 ? seg(t, HIT + 260, HIT + 560) * (1 - seg(t, END - 280, END - 40)) : 0;
-      words.draw(k, zx, zy + sample.w * .55, .55, ctx.camera);
+      words.draw(k, zx, zy + sample.w * .55, .55, ctx.camera, K.words);
     }
     const note = pickNow.def && !words?.ready() ? seg(t, HIT + 250, HIT + 500) * (1 - seg(t, END - 260, END - 20)) : 0;
     ui.tag.style.visibility = note > .02 ? 'visible' : 'hidden';
@@ -601,7 +604,7 @@ export function build(ctx) {
     }
     if (t >= END - 20) R.put(ZONES[pickNow.zone], R.monsters[pickNow.card], pickNow.def); else R.clear();
     drawPanel(t, pickNow, clock);
-    st.render(shake);
+    st.render(shake * K.shake);
   };
 
   st.render(0); cross.g.traverse(o => { o.castShadow = false; });   // アンクは盤に影を落とさない（光る物の下の黒い染みになるので）
@@ -613,6 +616,7 @@ export function build(ctx) {
     chosen: () => sel.zone >= 0,
     times: { ANKH, BLOOM, GY, FAN, HOLD, CRACK, EMERGE, SPIN, SLAM, HIT, CAST, END },
     listen(f) { onUi = f; },
+    tune: K,
     reset() { sel.card = -1; sel.zone = -1; upright(); waitFrom = 0; idle = 0; ui.say.dataset.k = ''; },
     close() { ui.box.style.display = 'none'; ui.tag.style.visibility = 'hidden'; },
     result: () => { const d = defaults(); return R.monsters[d.card]; },
