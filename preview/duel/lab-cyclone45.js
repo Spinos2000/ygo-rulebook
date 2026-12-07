@@ -1,5 +1,5 @@
 // サイクロン（段階①アニメーション。効果音は次の段階）。傾く卓の見本 lab-45.html?card=cyclone で使う。
-// 流れ：暗転（黒に近い嵐の空）→ 盤の中央に青緑・白・黒の大きなサイクロンが突風を巻いて立ち上がる →（ここで止まって待つ）場の魔法・罠をタップ
+// 流れ：暗転（黒に近い嵐の空）→ 盤の中央に青緑・白・黒の透けない大きなサイクロンが突風を巻いて立ち上がり、左右・前後に暴れる →（ここで止まって待つ）場の魔法・罠をタップ
 //      → ごく短い帯電 → 雷が一発だけ超高速で落ちる → 札が砕けて破片が飛ぶ → 破片は持ち主の墓地へ → サイクロンはほどけて消え、サイクロン自身も墓地へ
 // 6素材：メイン背景＝黒に近い嵐の空／背景エフェクト＝盤の外まで巻く風と雲／メインオブジェクト＝立体のサイクロン／その横＝渦の中の光としぶき
 //      ／サブ＝壊される札と破片／メインエフェクト＝超高速の雷・まわりを照らす閃光・揺れ
@@ -17,7 +17,7 @@ const WHITE = [1.6, 2.2, 2.1], ICE = [.22, 1.4, 1.22], TEAL = [.008, .45, .43], 
 // 時刻（ms）。0＝発動モーションの後。HOLD で止まって選ぶのを待つ。STRIKE＝雷が落ち始める（タップの0.2秒後）
 const RISE = 200, HOLD = 2500;
 const STRIKE = HOLD + 200, IMPACT = STRIKE + 50, GYGO = IMPACT + 1250, CALM = IMPACT + 900, CAST = IMPACT + 2150, END = CAST + 1350;
-const HT = 3.3;   // サイクロンの高さ（札の横幅≒0.7 の盤の座標）
+const HT = 3.85;   // サイクロンの高さ（札の横幅≒0.7 の盤の座標）
 
 /* 外の部品（版を固定した jsdelivr）。読めない物は使わない（?ext=0 でも使わない） */
 const PP = 'https://cdn.jsdelivr.net/npm/postprocessing@6.39.6/build/index.js';
@@ -57,34 +57,37 @@ const HOLE = `uniform vec4 hc[6]; uniform float hk;
   float clearing(){ if (hk <= 0.) return 1.; float k = 1.; for (int i = 0; i < 6; i++) { vec2 d = (gl_FragCoord.xy - hc[i].xy) / hc[i].zw; k = min(k, smoothstep(.45, 1.25, length(d))); } return mix(1., k, hk); }`;
 
 /* ---------- サイクロンの形（下は細く、上ほど広がる。軸はゆらぐ） ---------- */
-const prof = h => .24 + 1.7 * Math.pow(Math.max(0, h), 1.7);
-const swayX = (h, t) => (Math.sin(t * 3.3 + h * 3.4) * .29 + Math.sin(t * 8.1 + h * 8.) * .07) * h, swayY = (h, t) => (Math.cos(t * 2.7 + h * 2.7) * .2 + Math.cos(t * 6.9 + h * 7.) * .055) * h;
+const prof = h => .36 + 1.02 * Math.pow(Math.max(0, h), 1.9);
+const swayX = (h, t) => Math.sin(t * 2.35) * .3 + Math.sin(t * 5.1 + 1) * .13 + (Math.sin(t * 3.6 + h * 2.8) * .5 + Math.sin(t * 7.7 + h * 7.5) * .18) * h,
+  swayY = (h, t) => Math.cos(t * 1.9) * .24 + Math.sin(t * 4.3) * .11 + (Math.cos(t * 3.05 + h * 2.4) * .44 + Math.cos(t * 6.6 + h * 6.8) * .15) * h;
 const FUNNEL = `uniform float time, rad, ht;
-  float prof(float h){ return .24 + 1.7 * pow(max(h, 0.), 1.7); }
-  vec2 sway(float h){ return vec2(sin(time * 3.3 + h * 3.4) * .29 + sin(time * 8.1 + h * 8.) * .07, cos(time * 2.7 + h * 2.7) * .2 + cos(time * 6.9 + h * 7.) * .055) * h; }`;
+  float prof(float h){ return .36 + 1.02 * pow(max(h, 0.), 1.9); }
+  vec2 sway(float h){ return vec2(sin(time * 2.35) * .3 + sin(time * 5.1 + 1.) * .13 + (sin(time * 3.6 + h * 2.8) * .5 + sin(time * 7.7 + h * 7.5) * .18) * h,
+    cos(time * 1.9) * .24 + sin(time * 4.3) * .11 + (cos(time * 3.05 + h * 2.4) * .44 + cos(time * 6.6 + h * 6.8) * .15) * h); }`;
 
 // 渦の目：カメラから口の中心（高さ8割）を通って見える内側ほど黒い（頂点で lp と camL を渡す）
 const EYE = `varying vec3 lp, camL; varying vec4 eyeC;
   float eyeDark(){ vec3 d = lp - camL; vec2 q = camL.xy + d.xy * ((eyeC.w - camL.z) / min(d.z, -1e-4));
-    return (1. - smoothstep(.14, .54, length(q - eyeC.xy) / eyeC.z)) * smoothstep(0., .2 * eyeC.w, eyeC.w - lp.z); }`;
+    return (1. - smoothstep(.2, .68, length(q - eyeC.xy) / eyeC.z)) * smoothstep(0., .2 * eyeC.w, eyeC.w - lp.z); }`;
 const EYEV = `lp = p; camL = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; eyeC = vec4(sway(.8), prof(.8) * rad, .8 * ht);`;
 
 /** 渦の胴：厚みの違う3重の殻。ねじれた筋が高さごとに流れ、内側（目）は暗い */
 function shells(parent, u) {
   const geo = new THREE.PlaneGeometry(1, 1, LIGHT ? 56 : 72, LIGHT ? 26 : 34);
   return [
-    { k: .55, spd: 3.3, dense: 1.0, bright: .42, order: 3.0, off: .13 },
-    { k: .98, spd: 2.7, dense: .86, bright: 1.0, order: 3.1, off: .51 },
-    { k: 1.36, spd: 2.1, dense: .36, bright: .85, order: 3.2, off: .87 },
+    { k: .6, spd: 3.3, dense: 1.0, bright: .42, order: 3.0, off: .13 },
+    { k: .98, spd: 2.7, dense: 1.0, bright: 1.0, order: 3.1, off: .51, solid: true },
+    { k: 1.34, spd: 2.1, dense: .6, bright: .85, order: 3.2, off: .87 },
   ].map(L => {
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...u, ...holes, k: { value: L.k } }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
-      vertexShader: `${FUNNEL} uniform float k; varying vec2 vu; varying vec3 n, e, lp, camL; varying vec4 eyeC;
+      vertexShader: `${FUNNEL} uniform sampler2D map; uniform float k; varying vec2 vu; varying vec3 n, e, lp, camL; varying vec4 eyeC;
         void main(){ vu = uv; float h = uv.y, a = uv.x * 6.28318;
-          float lump = 1. + .10 * sin(a * 3. - time * 19. + h * 11. + ${(L.off * 9).toFixed(3)}) + .07 * sin(a * 5. - time * 31. - h * 17.);
+          float boil = texture2D(map, vec2(uv.x * 2. - time * ${(L.spd * .42).toFixed(3)}, h * 1.6 - time * .75 + ${L.off.toFixed(3)})).r - .5;
+          float lump = 1. + .1 * sin(a * 3. - time * 19. + h * 11. + ${(L.off * 9).toFixed(3)}) + .06 * sin(a * 5. - time * 31. - h * 17.) + .09 * sin(a * 2. + time * 13. - h * 12.) + boil * (.12 + .5 * h);
           float r = prof(h) * k * rad * lump;
           vec3 p = vec3(sway(h) + vec2(cos(a), sin(a)) * r, h * ht);
           ${EYEV}
-          float slope = 1.7 * 1.7 * pow(max(h, .001), .7) * k * rad / ht;
+          float slope = 1.02 * 1.9 * pow(max(h, .001), .9) * k * rad / ht;
           vec4 mv = modelViewMatrix * vec4(p, 1.); n = normalize(normalMatrix * vec3(cos(a), sin(a), -slope)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `${EYE} uniform sampler2D map; uniform float time, alpha, reveal, flash; varying vec2 vu; varying vec3 n, e; ${HOLE}
         void main(){ float h = vu.y;
@@ -93,16 +96,19 @@ function shells(parent, u) {
           float n2 = texture2D(map, vec2(vu.x * 6. + h * 5.3 - time * ${(L.spd * 2.1).toFixed(3)}, h * 6.5 - n1 * .35 + ${(L.off * 3).toFixed(3)})).g;
           float m = n1 * .62 + n2 * .38;
           float streak = smoothstep(.50, .68, m), crest = smoothstep(.665, .76, m);
-          vec3 col = mix(vec3(0., .0008, .0012), vec3(${DEEP.join(',')}), smoothstep(.38, .66, n1));
+          vec3 col = ${L.solid ? 'mix(vec3(.0002, .01, .014), vec3(.004, .15, .15), smoothstep(.32, .7, n1))' : `mix(vec3(0., .0008, .0012), vec3(${DEEP.join(',')}), smoothstep(.38, .66, n1))`};
           col = mix(col, vec3(${TEAL.join(',')}) * ${L.bright.toFixed(2)}, streak * .92);
-          col = mix(col, vec3(.9, 2.3, 2.15) * ${L.bright.toFixed(2)}, crest);
           float face = abs(dot(normalize(n), normalize(e)));
-          if (!gl_FrontFacing) col *= .12 + .88 * smoothstep(.22, .9, h);                      // 渦の目の奥は暗い
+          col *= .3 + 1.15 * max(0., dot(normalize(n) * (gl_FrontFacing ? 1. : -1.), vec3(-.64, .34, .69)));   // 左上からの光（塊の丸み）
+          float band = sin((vu.x * 3. + h * 4.2) * 6.28318 - time * ${(L.spd * 5.2).toFixed(3)} + n1 * 5.);
+          col *= .52 + .7 * smoothstep(-.55, .75, band);                                          // 斜めに巻き上がる明暗の筋
+          col = mix(col, vec3(.9, 2.3, 2.15) * ${L.bright.toFixed(2)}, crest);
+          if (!gl_FrontFacing) col *= .06 + .8 * smoothstep(.35, .98, h);                      // 渦の目の奥は暗い
           col += vec3(.03, .55, .45) * flash * (.3 + streak);
-          float a = ${L.dense.toFixed(2)} * (${L.k > 1.2 ? '.04 + .96 * streak' : '.7 + .3 * streak'});
-          a *= smoothstep(0., .5, face) * smoothstep(0., .05, h) * (1. - smoothstep(.62 + n2 * .3, 1., h));
+          float a = ${L.dense.toFixed(2)} * (${L.k > 1.2 ? 'smoothstep(.4, .62, m) * smoothstep(0., .42, face)' : L.solid ? 'smoothstep(.0, .24, face + (n2 - .5) * .42)' : '(.8 + .2 * streak) * smoothstep(0., .34, face)'});
+          a *= smoothstep(0., .05, h) * (1. - smoothstep(.76 + n2 * .3, 1.06, h));
           a *= smoothstep(h - .02, h + .22, reveal * 1.25);
-          float eye = eyeDark(); col *= 1. - .94 * eye; a = mix(a, max(a, .88 * smoothstep(h - .02, h + .22, reveal * 1.25)), eye);
+          float eye = eyeDark(); col *= 1. - .97 * eye; a = mix(a, max(a, .88 * smoothstep(h - .02, h + .22, reveal * 1.25)), eye);
           gl_FragColor = vec4(col, a * alpha * clearing()); }` }));
     m.renderOrder = L.order; m.frustumCulled = false; parent.add(m); return m;
   });
@@ -124,7 +130,7 @@ function ribbons(parent, u, list, { order = 3.15, dark = false, clear = true, wi
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...u, ...holes }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: dark ? THREE.NormalBlending : THREE.AdditiveBlending,
     vertexShader: `${FUNNEL} attribute vec2 sd; attribute vec4 p0, p1; varying vec2 v; varying float hh, seed; varying vec3 lp, camL; varying vec4 eyeC;
       void main(){ float s = sd.x, side = sd.y, h = clamp(p0.x + s * p0.w, 0., 1.15), a = p0.y + time * p1.y + s * p0.z;
-        float r = prof(h) * p1.x * rad + .05 * sin(s * 9. + p1.w * 40. + time * 5.);
+        float r = prof(h) * p1.x * rad + (.15 * sin(s * 7. + p1.w * 40. + time * 12.) + .1 * sin(s * 13. - p1.w * 23. - time * 19.)) * (.35 + h);
         float w = p1.z * sin(clamp(s, .02, .98) * 3.14159) * (.45 + h * .8);
         vec3 radial = vec3(cos(a), sin(a), 0.);
         vec3 p = vec3(sway(h), h * ht) + radial * (r + side * w * .5) + vec3(0., 0., side * w * .55);
@@ -138,8 +144,8 @@ function ribbons(parent, u, list, { order = 3.15, dark = false, clear = true, wi
         ${dark ? `vec3 col = vec3(${INK.join(',')}); a *= .92;`
           : wisp ? `a *= smoothstep(.42, .8, n2 * .6 + n1 * .4) * (1. - side * side); vec3 col = mix(vec3(.002, .13, .12), vec3(.18, 1.05, .9), n1 * n2);`
           : `float line = exp(-pow((side - .28) * 6.5, 2.)) * s;
-             vec3 col = mix(vec3(.004, .3, .27), vec3(1.1, 2.3, 2.1), smoothstep(.3, .9, line * (.55 + n2))); col += vec3(.04, .75, .6) * flash;`}
-        ${clear && !dark ? 'a *= 1. - .85 * eyeDark();' : ''}
+             vec3 col = mix(vec3(.004, .3, .27), vec3(.75, 1.9, 1.75), smoothstep(.35, .95, line * (.55 + n2))); col += vec3(.04, .75, .6) * flash;`}
+        ${clear && !dark ? 'a *= 1. - .92 * eyeDark();' : ''}
         gl_FragColor = vec4(col, a * alpha * ${clear ? 'clearing()' : '1.'}); }` }));
   m.renderOrder = order; m.frustumCulled = false; parent.add(m); return m;
 }
@@ -371,7 +377,7 @@ export function build(ctx) {
   const farGroup = new THREE.Group(); farGroup.position.set(bx, by, .06); scene.add(farGroup);
   const far = ribbons(farGroup, farU, Array.from({ length: LIGHT ? 26 : 36 }, (_, i) => ({ h: H(i + 3) * .7, a: H(i + 4) * TAU, span: .55 + H(i + 5) * .85, rise: .12 + H(i + 6) * .3, k: 1.9 + H(i + 7) * 2.6, speed: 1.9 + H(i + 8) * 1.6, width: .45 + H(i + 9) * .8, seed: H(i + 10) })), { order: -1.6, clear: false, wisp: true });
   const cloudLow = blobs(scene, LIGHT ? 36 : 52, -1.7, { additive: false, soft: 1.5, ragged: true });
-  const floor = pools(scene, 24, -1.5), shade = pools(scene, 12, -1.55, false), lift = pools(scene, 16, 3.05);
+  const floor = pools(scene, 24, -1.5), shade = pools(scene, 12, -1.55, false), lift = pools(scene, 16, 3.25);
 
   /* サイクロン */
   const main = common();
@@ -379,12 +385,12 @@ export function build(ctx) {
   shells(tornado, main);
   const rib = (n, seed, o) => Array.from({ length: n }, (_, i) => { const k = seed + i * 13; return { h: Math.pow(H(k + 1), 1.15) * .92 - .02, a: H(k + 2) * TAU, span: 1.05 + H(k + 3) * 1.65, rise: .07 + H(k + 4) * .23, k: o.k0 + H(k + 5) * o.k1, speed: (o.s0 + H(k + 6) * o.s1) * (1.35 - Math.pow(H(k + 1), 1.15) * .6), width: o.w0 + H(k + 7) * o.w1, seed: H(k + 8) }; });
   ribbons(tornado, main, rib(LIGHT ? 30 : 42, 40, { k0: .8, k1: .45, s0: 7.2, s1: 4.0, w0: .18, w1: .34 }), { order: 3.14, dark: true });
-  ribbons(tornado, main, rib(LIGHT ? 46 : 64, 700, { k0: .85, k1: .55, s0: 8.4, s1: 4.6, w0: .05, w1: .17 }), { order: 3.18 });
-  ribbons(tornado, main, rib(LIGHT ? 12 : 18, 1900, { k0: 1.05, k1: .4, s0: 6.0, s1: 3.0, w0: .1, w1: .22 }), { order: 3.19, dark: true });   // 手前をよぎる黒い帯
-  const crown = blobs(scene, LIGHT ? 40 : 56, 3.05, { additive: false, soft: 1.5, ragged: true });
+  ribbons(tornado, main, rib(LIGHT ? 32 : 44, 700, { k0: .95, k1: .55, s0: 8.4, s1: 4.6, w0: .07, w1: .2 }), { order: 3.18 });
+  ribbons(tornado, main, rib(LIGHT ? 18 : 26, 1900, { k0: 1.05, k1: .5, s0: 6.0, s1: 3.0, w0: .1, w1: .22 }), { order: 3.19, dark: true });   // 手前をよぎる黒い帯
+  const crown = blobs(scene, LIGHT ? 40 : 56, 3.13, { additive: false, soft: 1.5, ragged: true });
   const spray = blobs(scene, LIGHT ? 140 : 220, 3.3, { soft: 1.2 });
-  const gust = blobs(scene, LIGHT ? 180 : 270, 3.34, { soft: 2.4 });                       // 風の筋（細長い光）
-  const puff = blobs(scene, LIGHT ? 56 : 76, 3.32, { additive: false, soft: 1.5, ragged: true });   // ちぎれて飛ぶ雲
+  const gust = blobs(scene, LIGHT ? 204 : 300, 3.34, { soft: 2.4 });                       // 風の筋（細長い光）
+  const puff = blobs(scene, LIGHT ? 80 : 108, 3.32, { additive: false, soft: 1.5, ragged: true });   // ちぎれて飛ぶ雲
   const inner = [glow(scene, [.015, .8, .64], 3.07), glow(scene, [.4, 1.8, 1.5], 3.12)];
 
   /* 雷と閃光 */
@@ -446,12 +452,13 @@ export function build(ctx) {
     ui.say.style.opacity = a; ui.say.style.visibility = a > .02 ? 'visible' : 'hidden';
   };
   // 選ぶ間：選べない札は沈めて、選べる札の所は風をよける
-  const setPick = (pickK, dimK) => {
+  const setPick = (pickK, aim) => {
     for (const e of C.others) e.style.filter = pickK > .004 ? `brightness(${1 - .55 * pickK})` : '';
-    holes.hk.value = pickK * .9;
-    if (pickK > .004) {
+    holes.hk.value = Math.max(pickK, aim) * .94;
+    if (holes.hk.value > .004) {
       const L = layout2d(), px = ctx.renderer.getPixelRatio();
-      holes.hc.value.forEach((v, i) => { const r = L.rects[i]; if (r) v.set((r.left + r.width / 2) * px, (innerHeight - r.top - r.height / 2) * px, r.width * px * .95, r.height * px * .9); else v.set(-9e3, -9e3, 1, 1); });
+      holes.hc.value.forEach((v, i) => { const r = L.rects[i]; const k = aim > 0 && i !== chosen() ? Math.max(.001, pickK) : 1;   // 選んだ後は、ほかの札の穴を閉じる
+        if (r) v.set((r.left + r.width / 2) * px, (innerHeight - r.top - r.height / 2) * px, r.width * px * .95 * k, r.height * px * .9 * k); else v.set(-9e3, -9e3, 1, 1); });
     }
   };
 
@@ -504,7 +511,7 @@ export function build(ctx) {
     if (wind > .004) {
       for (let n = 0, nn = LIGHT ? 80 : 120; n < nn; n++) {
         const p = (H(n + 201) + clock * (.85 + H(n + 202) * .85)) % 1;
-        stream(inflow, n, p, .35 + H(n + 207) * 1.0, .03 + H(n + 208) ** 3 * .11, n % 11 === 0 ? WHITE : n % 3 ? ICE : TEAL, wind * surge * Math.sin(p * Math.PI) * (1 - .8 * seg(p, .55, .9)) * (.32 + .5 * H(n + 209)));
+        stream(inflow, n, p, .35 + H(n + 207) * 1.0, .03 + H(n + 208) ** 3 * .11, n % 11 === 0 ? WHITE : n % 3 ? ICE : TEAL, wind * surge * Math.sin(p * Math.PI) * (1 - .9 * seg(p, .42, .78)) * (.32 + .5 * H(n + 209)));
       }
       for (let n = 0, nn = LIGHT ? 30 : 44; n < nn; n++) {
         const p = (H(n + 231) + clock * (1.1 + H(n + 232) * 1.1)) % 1, gale = .45 + .55 * Math.max(0, Math.sin(clock * 4.4 + H(n + 235) * 2.2));
@@ -514,6 +521,17 @@ export function build(ctx) {
         const path = n % 2 ? inflow : across, p = (H(n + 261) + clock * (.7 + H(n + 262) * .7)) % 1, s = .22 + H(n + 263) * .45;
         path(n * 3 + 1, p, G0); path(n * 3 + 1, p + .012, G1); GD.copy(G1).sub(G0);
         puff.put(G0.x, G0.y, G0.z, GD, s * 3.4, s, n % 3 ? [.0004, .012, .015] : [.008, .2, .19], wind * surge * Math.sin(p * Math.PI) * .55);
+      }
+    }
+    if (wind > .004) {
+      const rad = main.rad.value, ht = main.ht.value;
+      for (let n = 0, nn = LIGHT ? 22 : 30; n < nn; n++) {
+        const run = H(n + 321) + clock * (1.15 + H(n + 322) * .9), p = run % 1, h = .12 + H(n + 323) * .78, a = H(n + 324) * TAU + Math.floor(run) * 2.4, r = prof(h) * rad * .9;
+        const x = bx + swayX(h, clock) + Math.cos(a) * (r + p * p * 1.7) - Math.sin(a) * p * 2.5, y = by + swayY(h, clock) + Math.sin(a) * (r + p * p * 1.7) + Math.cos(a) * p * 2.5, z = h * ht + p * (H(n + 325) - .3) * 1.1;
+        GD.set(-Math.sin(a) * 2.5 + Math.cos(a) * p * 3.4, Math.cos(a) * 2.5 + Math.sin(a) * p * 3.4, H(n + 325) - .3);
+        const s = .16 + H(n + 326) * .34 + p * .25, fade = wind * Math.min(1, p * 9) * (1 - p);
+        puff.put(x, y, z, GD, s * 3, s, n % 3 ? [.0006, .018, .022] : [.015, .34, .31], fade * 1.1);
+        gust.put(x, y, z + .12, GD, .3 + H(n + 327) * .5, .045 + H(n + 328) * .07, n % 7 === 0 ? WHITE : ICE, fade * .55);
       }
     }
     // 立ち上がりの衝撃：根元から雲とちりが渦を巻きながら吹き飛ぶ
@@ -547,8 +565,8 @@ export function build(ctx) {
     const flash = t >= STRIKE ? Math.exp(-Math.max(0, t - IMPACT) / 170) * (t < IMPACT ? seg(t, STRIKE, IMPACT) : 1) : 0;
     const charge = seg(t, HOLD + 20, STRIKE) * (1 - seg(t, STRIKE, IMPACT));
     const slam = t >= RISE + 60 ? .3 * Math.pow(1 - seg(t, RISE + 60, RISE + 720), 2) : 0;
-    let shake = Math.max(slam, .03 * seg(t, RISE + 400, RISE + 800) * (1 - seg(t, HOLD - 950, HOLD - 650)));
-    setPick(pickK, dim);
+    let shake = Math.max(slam, .058 * seg(t, RISE + 400, RISE + 800) * (1 - seg(t, HOLD - 950, HOLD - 650)));
+    setPick(pickK, t > HOLD + 1 ? 1 - seg(t, IMPACT + 150, IMPACT + 600) : 0);
 
     /* メイン背景・背景エフェクト */
     bg.u.alpha.value = .95 * dim; bg.m.visible = dim > .002; bg.m.position.set(bx, by, 0); bg.u.time.value = clock;
@@ -564,8 +582,8 @@ export function build(ctx) {
     /* メインオブジェクト：サイクロン */
     const grow = rise * (1 - calm), alive = dim * io(seg(t, RISE, RISE + 500)) * (1 - io(seg(t, CALM + 500, CALM + 1450)));
     main.time.value = clock; main.reveal.value = rise; main.flash.value = flash + charge * .5;
-    main.rad.value = lerp(.4, 1, rise) * (1 - .78 * calm) * (1 + .05 * Math.sin(clock * 3.1));
-    main.ht.value = HT * (1 + .35 * calm); main.alpha.value = alive * (1 - .3 * pickK) * (1 - .35 * io(seg(t, IMPACT, IMPACT + 300))) * (1 - .45 * seg(t, HOLD + 80, STRIKE) * (1 - seg(t, IMPACT + 120, IMPACT + 420)));
+    main.rad.value = lerp(.4, 1, rise) * (1 - .78 * calm) * (1 + .1 * Math.sin(clock * 6.7) + .055 * Math.sin(clock * 11.9 + 2));
+    main.ht.value = HT * (1 + .35 * calm); main.alpha.value = alive * (1 - .08 * pickK) * (1 - .12 * io(seg(t, IMPACT, IMPACT + 300))) * (1 - .16 * seg(t, HOLD + 80, STRIKE) * (1 - seg(t, IMPACT + 120, IMPACT + 420)));
     tornado.visible = main.alpha.value > .004;
     const rad = main.rad.value, ht = main.ht.value, va = main.alpha.value;
     // 根元の影と、地面を照らす青緑の光
@@ -592,12 +610,12 @@ export function build(ctx) {
     spray.begin();
     for (let n = 0, nn = LIGHT ? 140 : 220; n < nn && va > .004; n++) {
       const low = n % 5 === 0, h = low ? H(n + 31) * .1 : (H(n + 31) + clock * (.4 + H(n + 32) * .7)) % 1, flow = low ? (H(n + 33) + clock * (1.2 + H(n + 34) * .9)) % 1 : 0;
-      const a = H(n + 35) * TAU + clock * (low ? 8 : 12.5 - h * 4.5) + (low ? flow * flow * 2.6 : 0), r = low ? (2.9 - flow * 2.5) * (.7 + H(n + 36) * .5) : prof(h) * rad * (.55 + H(n + 36) * .95);
+      const a = H(n + 35) * TAU + clock * (low ? 8 : 12.5 - h * 4.5) + (low ? flow * flow * 2.6 : 0), r = low ? (2.9 - flow * 2.5) * (.7 + H(n + 36) * .5) : prof(h) * rad * (1.05 + H(n + 36) * .75);
       const z = low ? .08 + flow * flow * .7 : h * ht + (H(n + 37) - .5) * .2;
       D.set(-Math.sin(a) - (low ? Math.cos(a) * .35 : 0), Math.cos(a) - (low ? Math.sin(a) * .35 : 0), low ? .12 : .22);
-      const white = n % 7 === 0;
-      spray.put(bx + swayX(h, clock) + Math.cos(a) * r, by + swayY(h, clock) + Math.sin(a) * r, z, D, (.13 + H(n + 38) * .36) * (white ? 1.4 : 1), .018 + H(n + 39) ** 3 * .045, white ? WHITE : n % 3 ? ICE : TEAL,
-        va * Math.sin((low ? flow : h) * Math.PI) * (.35 + .6 * H(n + 40)) * smoother(seg(rise, h * .5, h * .5 + .3)));
+      const white = n % 12 === 0;
+      spray.put(bx + swayX(h, clock) + Math.cos(a) * r, by + swayY(h, clock) + Math.sin(a) * r, z, D, (.12 + H(n + 38) * .3) * (white ? 1.3 : 1), .024 + H(n + 39) ** 3 * .055, white ? WHITE : n % 3 ? ICE : TEAL,
+        va * Math.sin((low ? flow : h) * Math.PI) * (.28 + .5 * H(n + 40)) * smoother(seg(rise, h * .5, h * .5 + .3)));
     }
     spray.end();
 
