@@ -25,7 +25,7 @@ function sky(scene) {
         float far = smoothstep(-6., 7., q.y + (n - .5) * 3.);
         vec3 deep = vec3(.002, .004, .035), high = vec3(.012, .04, .18);
         c = mix(deep, high, far * (.55 + n * .5)) * fill * (.3 + .7 * far);
-        c += vec3(.1, .008, .01) * (1. - far) * fill; // 下は赤黒い底の気配
+        c += vec3(.04, .004, .008) * (1. - far) * fill; // 下は赤黒い底の気配
         gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.4 - .3, 1.); }`,
     fragmentShader: 'varying vec3 c; uniform float alpha; void main(){ gl_FragColor = vec4(c, alpha); }' }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
@@ -79,9 +79,9 @@ export function build(ctx) {
   const foeAt = tg ? tg.at : { x: board.x, y: board.y + 1.6, w: .8, h: 1.1 };
   const to = ctx.cast ? ctx.cast.to : { x: board.x, y: board.y - 1.3, w: .8 }, gyMine = ctx.cast ? ctx.cast.gy : to;
   // 穴の大きさ：相手モンスターのマス（カード）より大きめ。盤の幅の中に収める。座標は神の宣告の光と同じ foeAt（盤面座標）
-  const R = Math.min(Math.max(foeAt.w, foeAt.h || foeAt.w * 1.4) * 1.3, board.w * .21), S = R * 1.9, DEPTH = R * .9;
+  const U = Math.max(foeAt.w, foeAt.h || foeAt.w * 1.4), R = Math.min(U * .62, board.w * .12), S = Math.min(U * 1.12, board.w * .22); // 穴はマス1つ分ほど（カード約1.2倍）。割れ目も穴のすぐまわりだけ
   const hole = pit(scene, S, foeAt.x, foeAt.y, board); lows.push(hole.mesh);
-  const NM = LIGHT ? 60 : 110;
+  const NM = LIGHT ? 80 : 130;
   const mist = softMotes(scene, NM, { order: -1.5 }), orbs = softMotes(scene, 30, { order: -1.3 });
   lows.push(mist.mesh, orbs.mesh);
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
@@ -103,15 +103,16 @@ export function build(ctx) {
     // メインオブジェクト：盤の面に寝た穴（縁の割れ目・光、底からの光まで1枚のシェーダー）
     hole.mesh.visible = open > .012; hole.u.open.value = open; hole.u.time.value = time;
 
-    // 背景エフェクト：盤の面に漂う青紺のもやが、盤に沿って滑って穴へ吸い込まれる
+    // 背景エフェクト：盤の面に最初から漂う青紺のもや（低く平たい塊）。穴が開くと盤に沿って滑って穴へ集まり、縁で暗い赤黒に変わって消える
     mist.begin();
-    const flowK = io(seg(t, WISP, WISP + 900)) * (1 - io(seg(t, CLOSE + 200, CLOSE + 1000)));
-    if (flowK > .01) for (let i = 0; i < NM; i++) {
-      const sp = .09 + H(i + 3) * .08, p = (H(i + 1) + time * sp) % 1, r0 = R * (1.4 + H(i + 8) * 5.5), a = H(i + 2) * 6.283 + p * (.5 + H(i + 4) * .5) + (H(i + 9) - .5) * .3;
-      const r = r0 * Math.pow(1 - p, 1.8), x = foeAt.x + Math.cos(a) * r, y = foeAt.y + Math.sin(a) * r;
+    const suck = io(seg(t, WISP, WISP + 1200)) * (1 - io(seg(t, CLOSE, CLOSE + 900))), amb = (.55 + .45 * dark) * (1 - io(seg(t, END - 1200, END - 200)));
+    for (let i = 0; i < NM; i++) {
+      const sp = .08 + H(i + 3) * .07, p = (H(i + 1) + Math.max(0, time - WISP / 1000) * sp) % 1, pe = p * suck;
+      const hx = board.x + (H(i + 11) - .5) * board.w * .9 + Math.sin(time * .35 + i) * U * .25, hy = board.y + (H(i + 12) - .5) * board.h * .74 + Math.cos(time * .3 + i * 1.3) * U * .2;
+      const k = Math.pow(1 - pe, 1.8), x = foeAt.x + (hx - foeAt.x) * k, y = foeAt.y + (hy - foeAt.y) * k, r = Math.hypot(hx - foeAt.x, hy - foeAt.y) * k;
       if (!inBoard(x, y)) continue;
-      const near = io(seg(r, R * .45, R * 1.05)); // 穴に入るところで薄れて消える
-      mist.put(x, y, .06 + H(i + 5) * .08 * (1 - p), R * (.4 + H(i + 6) * .45) * (1 - p * .35), i % 3 ? BLUE : NAVY, flowK * near * Math.sin(Math.PI * Math.min(1, p * 1.05)) ** .6 * .2 * (.7 + .3 * Math.sin(time * 3 + i * 1.7)));
+      const near = io(seg(r, U * .35, U * .95)), env = lerp(1, Math.sin(Math.PI * p) ** .6, suck); // 穴に入るところで薄れて消える
+      mist.put(x, y, .05 + H(i + 5) * .06, U * (.55 + H(i + 6) * .75) * (1 - pe * .4), r < U * 1.2 && suck > .2 ? DARKRED : i % 3 ? BLUE : NAVY, amb * env * near * .16 * (.75 + .25 * Math.sin(time * 1.7 + i * 1.7)));
     }
     mist.end();
 
@@ -120,10 +121,11 @@ export function build(ctx) {
     if (foe) {
       const trem = io(seg(t, SHAKE, PULL)) * (1 - seg(t, PULL, PULL + 200)) * .03, pull = io(seg(t, PULL, VANISH));
       foe.holder.quaternion.identity();
-      foe.holder.position.set(foeAt.x + Math.sin(t / 23) * trem, foeAt.y + Math.cos(t / 29) * trem * .6, .09 + .12 * io(seg(t, OPEN + 600, SHAKE)) * (1 - pull) - Math.pow(pull, 1.3) * DEPTH * 1.4);
-      foe.card.rotation.set(1.05 * Math.pow(pull, .8), .4 * Math.sin(pull * 3.1), .5 * pull);
-      foe.card.scale.setScalar(kf * (1 + .06 * io(seg(t, OPEN + 600, SHAKE))) * (1 - .35 * pull));
-      foe.card.opacity(t >= 0 && pull < .995 ? 1 : 0);
+      // 穴の中心（マスの中心）へ寄り、縁から傾いて、小さく暗く沈んで見えなくなる。立ったまま・穴の外に残らない
+      foe.holder.position.set(foeAt.x + Math.sin(t / 23) * trem, foeAt.y + Math.cos(t / 29) * trem * .6, .06 + .1 * io(seg(t, OPEN + 600, SHAKE)) * (1 - pull) - .04 * pull);
+      foe.card.rotation.set(.7 * Math.pow(pull, .7), .3 * Math.sin(pull * 3.1), .35 * pull);
+      foe.card.scale.setScalar(kf * (1 + .06 * io(seg(t, OPEN + 600, SHAKE))) * (1 - .93 * Math.pow(pull, 1.1)));
+      foe.card.opacity(t >= 0 && pull < .995 ? 1 - io(seg(pull, .5, .97)) : 0);
       shake = Math.max(shake, .04 * open * (.7 + .3 * Math.sin(t / 90)), .08 * io(seg(t, SHAKE, PULL)) * (1 - seg(t, VANISH, VANISH + 600)) + .05 * io(seg(t, PULL, VANISH)) * (1 - seg(t, VANISH, VANISH + 600)));
       // 除外：消えた所から青と赤黒い光の粒が盤の面を滑って、除外ゾーンへ向かう
       for (let n = 0; n < 30; n++) {
