@@ -13,7 +13,8 @@ const OUT = .62;
 // ?card=mirror で聖なるバリア －ミラーフォース－（部品は lab-mirror45.js。伏せ札から発動する）
 // ?card=reborn で死者蘇生（部品は lab-reborn45.js。墓地のモンスターをタップし、画面のどこでも横に滑らせると攻撃表示⇔守備表示、光るマスをタップで召喚。選ぶまで止まって待つ）
 // ?card=cyclone でサイクロン（部品は lab-cyclone45.js。場の魔法・罠をタップすると雷が落ちて壊す。選ぶまで止まって待つ）
-const CARD = new URLSearchParams(location.search).get('card'), HOLE = CARD === 'hole', MIRROR = CARD === 'mirror', PIT = CARD === 'pit', DECREE = CARD === 'decree' || PIT, KIND = new URLSearchParams(location.search).get('kind'), REBORN = CARD === 'reborn', CYCLONE = CARD === 'cyclone', PICKS = REBORN || CYCLONE, AIMED = HOLE || MIRROR || DECREE || PICKS, CODE = CYCLONE ? '4909' : REBORN ? '4842' : HOLE ? '4342' : MIRROR ? '4887' : PIT ? '5400' : DECREE ? '4861' : '4678';
+// ?card=living でリビングデッドの呼び声（部品は lab-living45.js。伏せ札から発動し、自分の墓地のモンスター→光るマスの順にタップ。攻撃表示で出て、札は場に残る）
+const CARD = new URLSearchParams(location.search).get('card'), HOLE = CARD === 'hole', MIRROR = CARD === 'mirror', PIT = CARD === 'pit', DECREE = CARD === 'decree' || PIT, KIND = new URLSearchParams(location.search).get('kind'), REBORN = CARD === 'reborn', CYCLONE = CARD === 'cyclone', LIVING = CARD === 'living', PICKS = REBORN || CYCLONE || LIVING, AIMED = HOLE || MIRROR || DECREE || PICKS, CODE = LIVING ? '4989' : CYCLONE ? '4909' : REBORN ? '4842' : HOLE ? '4342' : MIRROR ? '4887' : PIT ? '5400' : DECREE ? '4861' : '4678';
 // 失敗した時は、どこで何が起きたかと「もう一度読み込む」を出す（先輩の端末での失敗を調べられるように）
 let step = '読み込みの開始';
 const fail = e => {
@@ -64,7 +65,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(CYCLONE ? './lab-cyclone45.js?v=20261209480000' : REBORN ? './lab-reborn45.js?v=20261209421000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(LIVING ? './lab-living45.js?v=20261209530000' : CYCLONE ? './lab-cyclone45.js?v=20261209480000' : REBORN ? './lab-reborn45.js?v=20261209421000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -75,7 +76,7 @@ async function main() {
     if (one && empty) { const copy = one.cloneNode(true); copy.dataset.uid = '99001'; cards[99001] = { ...S.cards[one.dataset.uid], uid: 99001 }; empty.appendChild(copy); }
   }
   // 発動する伏せ札（ミラーフォース）
-  const trap = MIRROR ? [...root.querySelectorAll('#board [data-zone^="0:st"] [data-uid]')].find(e => S.cards[e.dataset.uid]?.code === CODE) : DECREE ? root.querySelector('#board [data-zone^="0:st"] [data-uid]') : null; // 神の宣告：自分の伏せ札の1枚（伏せたままの絵は同じ）が発動する
+  const trap = MIRROR ? [...root.querySelectorAll('#board [data-zone^="0:st"] [data-uid]')].find(e => S.cards[e.dataset.uid]?.code === CODE) : DECREE || LIVING ? root.querySelector('#board [data-zone^="0:st"] [data-uid]') : null; // 神の宣告：自分の伏せ札の1枚（伏せたままの絵は同じ）が発動する
   // 演出が持ち出す札：羽根帚は相手の魔法・罠（壊れる）、ブラック・ホールは盤の札すべて（壊れるのは両者のモンスターだけ）
   const theirs = PICKS ? [] : [...root.querySelectorAll(DECREE ? (KIND === 'st' ? '#board [data-zone^="1:st"] [data-uid]' : '#board [data-zone^="1:mz"] [data-uid], #board [data-zone^="1:emz"] [data-uid]') : MIRROR ? '#board [data-zone^="1:mz"] [data-uid], #board [data-zone^="1:emz"] [data-uid]' : HOLE ? '#board [data-zone]:not([data-zone*=":fz:"]) [data-uid]' : '#board [data-zone^="1:st"] [data-uid]')];
   const doomed = e => /:(mz|emz)/.test(e.closest('[data-zone]').dataset.zone);
@@ -128,7 +129,7 @@ async function main() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 400);
   // 死者蘇生だけ：外の部品（光の筋・ゆがみ・SMAA・火花と煙）を足す。読めない時や ?ext=0 では今までのまま
   let ext = null;
-  if (REBORN && new URLSearchParams(location.search).get('ext') !== '0') try {
+  if ((REBORN || LIVING) && new URLSearchParams(location.search).get('ext') !== '0') try {
     $('wait').textContent = '読み込み中…（追加の部品）';
     const mod = await import('./lab-reborn-fx.js?v=20261209400000');
     ext = { mod, ...await mod.load() };
@@ -144,6 +145,8 @@ async function main() {
   // 破片が散る動きの部品（cannon-es）。読めない時や ?ext=0 では、はね返りの無い放物線
   let physics = null;
   if (CYCLONE) { const mod = await import('./lab-physics.js?v=20261209413000'); physics = { bake: mod.bake, lib: new URLSearchParams(location.search).get('ext') === '0' ? null : await mod.load() }; }
+  // お墓と札と煙の前後が正しく隠れるように、上の描画面に奥行きの記録を持たせる（スマホ用の描き方は持っていないので）
+  if (LIVING) high.post.target.depthBuffer = true;
   const env = environment(high.r);
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
@@ -181,13 +184,13 @@ async function main() {
   const boardRect = board.getBoundingClientRect();
   // 死者蘇生の見本：墓地の中身（卓の状態は空なので、この画面だけの写し）と、出現できる自分の空きマス。召喚した札はこの画面の盤に残す
   let reborn = null, shown = 0;
-  if (REBORN) {
+  if (REBORN || LIVING) {
     const { CARD_POOL: pool } = await import('./data/cardpool.js');
     const code = n => Object.keys(pool).find(c => pool[c].name === n);
     const graves = [['熟練の黒魔術師', '青眼の白龍', 'クリッター', '黒き森のウィッチ', '手札抹殺', 'サイクロン', '魔宮の賄賂'], ['ボマー・ドラゴン', 'ブラック・マジシャン', '激流葬', '神の宣告']].map(g => g.map(code).filter(Boolean));
     const piles = [0, 1].map(p => root.querySelector(`[data-pile="${p}:gy"]`));
     const standing = [...root.querySelectorAll('#board [data-uid]')].find(e => (q => q.height > q.width)(e.getBoundingClientRect()));
-    let placed = null, label = null;
+    let placed = null, label = null, live = null;
     // 守備表示（横向き）の札の大きさ：卓の決まりのまま置いてみて測る
     const zones = [...root.querySelectorAll('#board [data-zone^="0:mz"]')].map((el, col) => ({ el, col })).filter(z => !z.el.querySelector('[data-uid]'));
     const probe = doc.createElement('button'); probe.className = 'card f-effect def'; zones[0].el.appendChild(probe);
@@ -195,7 +198,7 @@ async function main() {
     reborn = {
       defRatio, zones,
       ui: $('ui'), piles, counts: piles.map(e => e.querySelector('.cnt')), base: graves.map(g => g.length), graves, sample: standing,
-      monsters: graves.flatMap((g, owner) => g.filter(c => pool[c].kind === 'monster').map(c => ({ code: c, owner, def: pool[c], face: win.fx3dCard(c) }))),
+      monsters: graves.flatMap((g, owner) => (LIVING && owner ? [] : g.filter(c => pool[c].kind === 'monster')).map(c => ({ code: c, owner, def: pool[c], face: win.fx3dCard(c) }))),
       put(z, m, def) { // 卓の場の札と同じ形で、そのマスに残す（守備表示は横向き）。墓地の一覧からは抜き、死者蘇生が入る
         const key = z.col + ':' + m.owner + ':' + m.code + ':' + !!def; if (placed?.dataset.key === key && placed.isConnected) return; reborn.clear();
         const d = m.def, color = { 闇: '#534ab7', 光: '#b8902a', 地: '#8a6a3a', 水: '#2f6fb0', 炎: '#c4473a', 風: '#2e8b57', 神: '#a9841f' }[d.attribute] || '#6a6e7e';
@@ -204,10 +207,19 @@ async function main() {
         placed.innerHTML = `<span class="top"><span class="n">${d.name}</span><b class="at" style="background:${color}">${d.attribute}</b></span><span class="lv">${'<i></i>'.repeat(d.level)}</span><span class="art" style="--atc:${color}">${ch}</span><span class="tb"><b>【${d.race}／${kind}】</b><span class="ad"><span><i>ATK/</i>${d.atk}</span><span><i>DEF/</i>${d.def}</span></span></span>`;
         label = z.el.querySelector('.zl'); if (label) label.style.display = 'none';
         z.el.appendChild(placed);
-        const now = graves.map((g, p) => { const l = [...g]; if (p === m.owner) l.splice(l.indexOf(m.code), 1); if (p === 0) l.push(CODE); return l; });
+        const now = graves.map((g, p) => { const l = [...g]; if (p === m.owner) l.splice(l.indexOf(m.code), 1); if (p === 0 && !LIVING) l.push(CODE); return l; });
         hand?.set(now);
       },
       clear() { if (!placed) return; placed.remove(); placed = null; if (label) label.style.display = ''; hand?.set(graves); },
+      // リビングデッドの呼び声は永続罠：伏せ札の代わりに、表になった札を同じマスに残す（卓の魔法・罠の表の形）
+      live() {
+        if (live?.isConnected) return live;
+        const d = pool[CODE];
+        live = doc.createElement('button'); live.type = 'button'; live.className = 'card f-trap r-n'; live.dataset.uid = '99004'; live.setAttribute('aria-label', d.name);
+        live.innerHTML = `<span class="top"><span class="n">${d.name}</span><b class="at" style="background:#993556">罠</b></span><span class="sp">【罠カード】∞</span><span class="art" style="--atc:#ff4fae">∞</span><span class="tb"><b>${d.text.replace(/^[①-⑳]：/, '').replace(/s+/g, '').slice(0, 24)}</b><span class="kd">${d.subtype}罠</span></span>`;
+        trap.style.display = 'none'; trap.parentNode.appendChild(live); return live;
+      },
+      unlive() { if (!live) return; live.remove(); live = null; trap.style.display = ''; },
     };
   }
   // サイクロン：選べるのは場の魔法・罠（自分・相手の両方。発動するサイクロンはこれから置くので含まれない）。盤の他の札は選ぶ間だけ沈める
@@ -349,7 +361,7 @@ async function main() {
   };
   window.__draw = draw; // 確かめ用（1コマの計算時間を測る）
   const total = LEAD + fx.end + TILT + HOLD;
-  if (slot && myGy) act = activation(world, { from: cast.at.from, to: cast.at.to, face: tex(cast.face), back: tex(momo.cardBack()), set: MIRROR || DECREE, flat: MIRROR || DECREE });
+  if (slot && myGy) act = activation(world, { from: cast.at.from, to: cast.at.to, face: tex(cast.face), back: tex(momo.cardBack()), set: MIRROR || DECREE || LIVING, flat: MIRROR || DECREE || LIVING });
   kPlay = fitK(PLAY);
   const rest = () => { kRest = fitK(base); };
   const { CARD_POOL } = await import('./data/cardpool.js'), { setupHand } = await import('./lab-hand.js?v=20261209350000');
@@ -382,7 +394,8 @@ async function main() {
     g.n.textContent = got + mine ? String(Number(g.was) + got + mine) : g.was; g.n.style.scale = String(1 + Math.max(0, glow) * .6);
   });
   rest();
-  const { cardSound } = await import('./lab-sfx45.js?v=20261209520000'); const sound = CYCLONE ? (await import('./lab-sfxcyclone.js?v=20261209520000')).cycloneSound(fx.times, LEAD) : REBORN ? (await import('./lab-sfxreborn.js?v=20261209370000')).rebornSound(fx.times, LEAD) : PIT ? (await import('./lab-sfxpit.js?v=20261209250400')).pitSound(fx.cues, LEAD / 1000) : DECREE ? (await import('./lab-sfxdecree.js?v=20261208120000')).decreeSound(fx.cues, LEAD / 1000) : MIRROR ? (await import('./lab-sfxmirror.js?v=20261209520000')).mirrorSound(fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-sfxhole.js?v=20261206033928')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
+  const { cardSound } = await import('./lab-sfx45.js?v=20261209520000'); const silent = { play() {}, stop() {}, unlock() {}, frame() {}, ui() {}, ready: Promise.resolve() }; // リビングデッドの呼び声は、効果音をまだ作っていない
+  const sound = LIVING ? silent : CYCLONE ? (await import('./lab-sfxcyclone.js?v=20261209520000')).cycloneSound(fx.times, LEAD) : REBORN ? (await import('./lab-sfxreborn.js?v=20261209370000')).rebornSound(fx.times, LEAD) : PIT ? (await import('./lab-sfxpit.js?v=20261209250400')).pitSound(fx.cues, LEAD / 1000) : DECREE ? (await import('./lab-sfxdecree.js?v=20261208120000')).decreeSound(fx.cues, LEAD / 1000) : MIRROR ? (await import('./lab-sfxmirror.js?v=20261209520000')).mirrorSound(fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-sfxhole.js?v=20261206033928')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
   let sounded = false, from = 0;
   if (PICKS) { fx.listen(k => sound.ui(k)); await Promise.race([sound.ready, new Promise(ok => setTimeout(ok, 6000))]); } // 音を作り終えてから始める（始まりの引っかかりを避ける）
   // ?perf の時だけ：隅に1コマの時間のメーター（付けない時は読み込みもしない）
@@ -419,6 +432,7 @@ async function main() {
   step = '描く準備';
   if (REBORN) document.title = '卓を45度にした死者蘇生';
   if (CYCLONE) document.title = '卓を45度にしたサイクロン';
+  if (LIVING) document.title = '卓を45度にしたリビングデッドの呼び声';
   if (HOLE) document.title = '卓を45度にしたブラック・ホール';
   if (MIRROR) document.title = '卓を45度にしたミラーフォース';
   if (DECREE) document.title = PIT ? '卓を45度にした奈落の落とし穴' : '卓を45度にした神の宣告';
