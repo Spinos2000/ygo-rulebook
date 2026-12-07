@@ -118,7 +118,7 @@ export function build(ctx) {
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
   const cast = ctx.cast ? make(ctx.cast.face) : null;
   const foe = tg ? make(tg.face) : null;
-  const A = V(0, 0, 0), UP = V(0, 0, 1), Q0 = new THREE.Quaternion(), Qs = new THREE.Quaternion(), M4 = new THREE.Matrix4(), R3 = V(0, 0, 0), N3 = V(0, 0, 0);
+  const Qz = new THREE.Quaternion(), Qx = new THREE.Quaternion(), AZ = V(0, 0, 1), AX = V(1, 0, 0), A = V(0, 0, 0), UP = V(0, 0, 1), Q0 = new THREE.Quaternion(), Qs = new THREE.Quaternion(), M4 = new THREE.Matrix4(), R3 = V(0, 0, 0), N3 = V(0, 0, 0);
   /** 立つ向き：札の絵の面が角度 a（卓の面の上）を向き、札の上は高さ方向 */
   const stand = (a, q) => { N3.set(Math.cos(a), Math.sin(a), 0); R3.copy(UP).cross(N3); M4.makeBasis(R3, UP, N3); return q.setFromRotationMatrix(M4); };
   const to = ctx.cast ? ctx.cast.to : { x: board.x, y: board.y - 1.3, w: .8 }, gyMine = ctx.cast ? ctx.cast.gy : to;
@@ -155,10 +155,11 @@ export function build(ctx) {
     // メインオブジェクト：神の宣告。表で現れ、ふわふわ浮き上がり、自分へ裏を向けたまま相手の札の方へ向く。終わりに墓地へ
     if (cast) {
       const up = io(seg(t, RISE, RISE + 1000)), turn = smoother(seg(t, LOCK - 200, LOCK + 1500)), outK = io(seg(t, BACK, END - 350)), p = up * (1 - outK), hop = Math.sin(outK * Math.PI) * 1.2;
-      const a = Math.PI / 2 + (toFoe - Math.PI / 2) * turn + .22 * Math.sin(t / 360) * (1 - .7 * turn) * up; // 向く間も浮遊のゆれは続く（ゆっくり始まりゆっくり止まる） // 初めは自分と同じ向き（背を向けたまま）、相手の札へ向く
-      cast.holder.quaternion.copy(Q0.identity()).slerp(stand(a, Qs), p);
+      const dA = ((toFoe - Math.PI / 2 + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, a = Math.PI / 2 + dA * turn + .22 * Math.sin(t / 360) * (1 - .7 * turn) * up; // 向く間も浮遊のゆれは続く（ゆっくり始まりゆっくり止まる） // 初めは自分と同じ向き（背を向けたまま）、相手の札へ向く
+      cast.holder.quaternion.copy(Qz.setFromAxisAngle(AZ, a - Math.PI / 2 + Math.PI * p)).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * p)); // 起き上がり→向きを、軸を固定した合成で回す（寝た札→立つ札が真後ろ180°で、球面補間の回り方が反転して飛ぶのを避ける）
       const bob = Math.sin(t / 520) * .12 * p, h = p * (CH * kc * .6 * 1.25 + .5);
-      cast.holder.position.set(lerp(to.x, gyMine.x, outK), lerp(to.y, gyMine.y, outK), .09 + h + bob + hop);
+      const adv = turn * .3, px = lerp(to.x, foeAt.x, adv), py = lerp(to.y, foeAt.y, adv), sideway = Math.sin(turn * Math.PI) * .25; // 回りながら相手へ少し進む弧
+      cast.holder.position.set(lerp(px - Math.sin(toFoe) * sideway, gyMine.x, outK), lerp(py + Math.cos(toFoe) * sideway, gyMine.y, outK), .09 + h + bob + hop);
       cast.card.rotation.set(0, 0, 0); cast.card.scale.setScalar(lerp(kc * (1 + .25 * up), gyMine.w / CW, outK));
       cast.card.opacity(t >= 0 && outK < 1 ? 1 : 0);
       // メインオブジェクトエフェクト：青白い柱が降りて宣告の札を貫き、淡い光が札を包む
