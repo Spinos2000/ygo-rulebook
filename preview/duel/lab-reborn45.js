@@ -15,6 +15,7 @@ const TEAL = [.05, 1.7, 1.35], MINT = [.7, 2.3, 1.95], DEEP = [.1, .75, .8], WAR
 // 時刻（ms）。0＝発動モーションの後。HOLD で止まって選ぶのを待つ。そこから後が召喚
 const ANKH = 250, BLOOM = 1150, GY = 2300, FAN = 2750, HOLD = 4300;
 const CRACK = HOLD + 450, EMERGE = HOLD + 950, SPIN = HOLD + 2350, SLAM = HOLD + 3250, HIT = HOLD + 3600, CAST = HOLD + 4700, END = HOLD + 6300;
+const SWAP = END - 320, FIT = END - 620;   // FIT から蘇った札を盤の札の位置と大きさへ合わせ、SWAP から入れ替える
 // 強さの倍率（?edit の調整画面で決めた値は、ここの1行を入れ替える）
 const TUNE = { rays: 1, glow: 1, wave: 1, shake: 1, ankh: 1, words: 1 };
 
@@ -288,6 +289,8 @@ export function build(ctx) {
   const halo = glow(scene, [.15, 1.3, 1.05], 3.12), heart = glow(scene, [1.3, 2.2, 2.0], 3.4), flash = glow(scene, [.8, 2.0, 1.7], 3.6);
   const stones = rocks(scene, LIGHT ? 52 : 84);
   const gemMat = new THREE.MeshStandardMaterial({ color: 0x7fffe0, metalness: .6, roughness: .15, emissive: 0x14c39c, emissiveIntensity: .9, flatShading: true });
+  // 消える時に薄れるように（描く順は不透明の物のまま。濃さ1なら前と同じ見え方）
+  Object.assign(gemMat, { blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: 1 });
   const gems = ZONES.map(() => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), gemMat); m.renderOrder = 3.45; m.visible = false; scene.add(m); return m; }); // 出現先を指し示す光の結晶
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
   // 外の部品（lab-reborn-fx.js）。読めない時や ?ext=0 では null のままで、今までの描き方
@@ -311,15 +314,25 @@ export function build(ctx) {
   for (const r of revived) for (const m of r.card.children) m.material.clippingPlanes = [clip];
 
   /* ---- 選ぶ ---- */
-  const sel = { card: -1, zone: -1, def: false, at: 0, turnFrom: 0, turnAt: 0 };
+  const sel = { card: -1, zone: -1, def: false, at: 0, turnFrom: 0, turnAt: 0, left: null, moved: 0 };
   let waitFrom = 0, idle = 0, cur = 0;
   const now = () => performance.now();
+  // 出せるマスの光（k＝形の育ち、a＝濃さ）。出る時は約0.35秒で育ち、消える時は押した時の形のまま約0.3秒で薄れる
+  const DARK = { k: 0, a: 1 };
+  let lamp = { from: 0, on: 0, at: 0 };
+  const lampNow = () => { const p = Math.min(1, (now() - lamp.at) / (lamp.on ? 350 : 300)); return lamp.on ? { k: lerp(lamp.from, 1, p), a: 1 } : { k: lamp.from, a: 1 - smoother(p) }; };
+  const light = on => { const c = lampNow(); lamp = { from: c.k * c.a, on, at: now() }; };
+  const zoneLight = t => {
+    if (t < HOLD - 1) return DARK;
+    if (sel.zone >= 0) return { k: sel.left.k, a: sel.left.a * (1 - smoother(seg(t, HOLD, HOLD + 300))) };   // 召喚のマスを押した後
+    return t <= HOLD + 1 ? lampNow() : DARK;
+  };
   const upright = () => { sel.def = false; sel.turnFrom = 0; sel.turnAt = 0; };   // 札を選び直したら攻撃表示から
   const turned = () => lerp(sel.turnFrom, sel.def ? 1 : 0, smoother(Math.min(1, (now() - sel.turnAt) / 240)));   // 浮いている札の向き（0＝縦／1＝横）
   let onUi = () => {};   // 操作の反応音（lab-sfxreborn.js）
-  const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; upright(); sel.at = now(); onUi(sel.card < 0 ? 'back' : 'pick'); render(); },
-    i => { if (!choosing() || sel.card < 0) return; sel.zone = i; sel.at = now(); onUi('place'); render(); },
-    () => { if (!choosing() || sel.card < 0) return; sel.card = -1; upright(); sel.at = now(); onUi('back'); render(); },
+  const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; upright(); light(sel.card < 0 ? 0 : 1); sel.at = now(); onUi(sel.card < 0 ? 'back' : 'pick'); render(); },
+    i => { if (!choosing() || sel.card < 0) return; sel.left = lampNow(); sel.moved = smoother(Math.min(1, (now() - sel.at) / 420)); sel.zone = i; sel.at = now(); onUi('place'); render(); },
+    () => { if (!choosing() || sel.card < 0) return; sel.card = -1; upright(); light(0); sel.at = now(); onUi('back'); render(); },
     () => { if (!choosing() || sel.card < 0) return; sel.turnFrom = turned(); sel.def = !sel.def; sel.turnAt = now(); onUi(sel.def ? 'def' : 'atk'); render(); });
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.zone < 0;
   const defaults = () => ({ card: sel.card >= 0 ? sel.card : 0, zone: sel.zone >= 0 ? sel.zone : Math.floor((ZONES.length - 1) / 2), def: sel.def });
@@ -356,20 +369,20 @@ export function build(ctx) {
       let x = lerp(g.x, s.x, p), y = lerp(g.y, s.y, p) - Math.sin(p * Math.PI) * 70, z = s.z * p, rz = s.rz * p, ry = s.ry * p - 115 * (1 - p), rx = 8 * p, sc = lerp(.22, 1, p), a = Math.min(1, p * 3);
       y += Math.sin(clock * 1.7 + i * 1.3) * 3 * p;
       if (chosen >= 0) {
-        const k = t > HOLD + 1 ? 1 : smoother(Math.min(1, since / .42));
+        const k = sel.zone >= 0 ? lerp(sel.moved, 1, smoother(seg(t, HOLD, HOLD + 300))) : t > HOLD + 1 ? 1 : smoother(Math.min(1, since / .42));
         if (i === chosen) {
           x = lerp(x, L.wait.x, k); y = lerp(y, L.wait.y + Math.sin(clock * 2.2) * 4, k); z = lerp(z, 40, k); rz = lerp(rz, 90 * turned(), k); ry = lerp(ry, Math.sin(clock * 1.4) * 9, k); sc = lerp(sc, L.ws, k);
           const d = smoother(seg(t, HOLD, HOLD + 800)); // 札は光になって、選んだマスの地面へ沈む
-          if (d > 0) { const zr = L.zr[pickNow.zone]; x = lerp(L.wait.x, zr.left + zr.width / 2, d); y = lerp(L.wait.y, zr.top + zr.height / 2, d) - Math.sin(d * Math.PI) * 40; rx = 62 * d; sc = lerp(L.ws, zr.width / L.cw * .7, d); a = 1 - seg(d, .6, 1); }
+          if (d > 0) { const zr = L.zr[pickNow.zone]; x = lerp(x, zr.left + zr.width / 2, d); y = lerp(y, zr.top + zr.height / 2, d) - Math.sin(d * Math.PI) * 40; rx = lerp(rx, 62, d); sc = lerp(sc, zr.width / L.cw * .7, d); a = 1 - seg(d, .6, 1); }
         } else { x = lerp(x, g.x, k); y = lerp(y, g.y, k); sc = lerp(sc, .2, k); ry = lerp(ry, -100, k); a = 1 - seg(k, .55, 1); }
       }
-      b.style.filter = waiting && i === chosen ? 'brightness(1.12)' : '';
+      b.style.filter = i === chosen && (waiting || (sel.zone >= 0 && t < HOLD + 300)) ? `brightness(${1 + .12 * (1 - seg(t, HOLD, HOLD + 300))})` : '';
       cap.style.opacity = chosen < 0 ? seg(p, .75, 1) : 0;   // 選んだ札の持ち主は、下の向きの札に書く（札と一緒に回らないように）
       b.style.pointerEvents = waiting && (chosen < 0 || i === chosen) ? 'auto' : 'none';
       put(b, L.cw, L.chh, x, y, z, rx, ry, rz, sc, a);
     });
     // 選んだ札の下に、今の向き（攻撃表示／守備表示）と持ち主
-    const ma = chosen < 0 ? 0 : (t > HOLD + 1 ? 1 - seg(t, HOLD, HOLD + 200) : smoother(Math.min(1, since / .42)));
+    const ma = chosen < 0 ? 0 : sel.zone >= 0 ? sel.moved * (1 - seg(t, HOLD, HOLD + 200)) : (t > HOLD + 1 ? 1 - seg(t, HOLD, HOLD + 200) : smoother(Math.min(1, since / .42)));
     ui.mode.style.visibility = ma > .02 ? 'visible' : 'hidden';
     if (ma > .02) {
       const m = R.monsters[chosen], key = chosen + ':' + sel.def;
@@ -397,7 +410,21 @@ export function build(ctx) {
     ray.setFromCamera(ndc.set(sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2), ctx.camera); ray.ray.applyMatrix4(inv.copy(parent.matrixWorld).invert());
     plane.constant = -z; return ray.ray.intersectPlane(plane, out_) || out_.set(bx, by + bh * .3, z);
   };
-  const park = V(0, 0, 0);
+  const park = V(0, 0, 0), fit = V(0, 0, 0), corner = V(0, 0, 0);
+  // 蘇った札を、盤に置いた札の画面の位置と大きさへ k の割合で合わせる（横長の画面では、もとの大きさが盤の札より小さい）
+  const settle = (mon, el, k) => {
+    const r = el.getBoundingClientRect(); if (!r.width) return;
+    const parent = mon.holder.parent; parent.updateMatrixWorld(); ctx.camera.updateMatrixWorld(); mon.holder.updateMatrixWorld(true);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      corner.set(sx * CW / 2, sy * CH / 2, .012).applyMatrix4(mon.card.matrixWorld).project(ctx.camera);
+      const px = (corner.x + 1) / 2 * innerWidth, py = (1 - corner.y) / 2 * innerHeight;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    onScreen(r.left + r.width / 2, r.top + r.height / 2, mon.holder.position.z, fit);
+    mon.holder.position.lerp(fit, k);
+    mon.holder.scale.set(lerp(1, r.width / (x1 - x0), k), lerp(1, r.height / (y1 - y0), k), 1);
+  };
 
   /* ---- 3D ---- */
   const A = V(0, 0, 0), B = V(0, 0, 0), Q = new THREE.Quaternion(), Qx = new THREE.Quaternion(), AX = V(1, 0, 0), AZ = V(0, 0, 1);
@@ -408,9 +435,9 @@ export function build(ctx) {
     else if (t < HOLD - 1) { waitFrom = 0; idle = 0; }
     const clock = Math.max(0, t) / 1000 + idle, pickNow = defaults(), zone = ZONES[pickNow.zone], mon = revived[pickNow.card];
     const dim = io(seg(t, 0, 650)) * (1 - io(seg(t, END - 1200, END - 250)));
-    const waiting = t >= HOLD - 1 && t <= HOLD + 1, zoneStep = waiting && sel.card >= 0;
+    const waiting = t >= HOLD - 1 && t <= HOLD + 1;
     const after = io(seg(t, HIT, HIT + 300));                    // 召喚の瞬間より後
-    const pickK = zoneStep ? Math.min(1, (now() - sel.at) / 350) : 0;
+    const zl = zoneLight(t), pickK = zl.k * zl.a;   // 出せるマスの光の強さ（アンクがよける量も同じ）
     let shake = 0;
 
     // メイン背景と霧
@@ -479,7 +506,7 @@ export function build(ctx) {
     floor.put(P.x, P.y - .35, .06, 2.6 * aScale, 1.9 * aScale, 0, [.02, .62, .5], aAnkh * (.3 + .3 * shine));
 
     // 墓地が神々しく光る（光の柱・足元の光・立ちのぼる粒）。選ぶと静まる
-    const gyOn = io(seg(t, GY, GY + 600)) * (1 - io(seg(t, HOLD + 100, HOLD + 700))) * (1 - .8 * (t > HOLD + 1 ? 1 : pickK));
+    const gyOn = io(seg(t, GY, GY + 600)) * (1 - io(seg(t, HOLD + 100, HOLD + 700))) * (1 - .8 * (t > HOLD + 1 || sel.zone >= 0 ? 1 : pickK));
     if (gyOn > .01 && cc) for (const o of [0, 1]) {
       const g = gyAt[o], pulse = .85 + .15 * Math.sin(clock * 3.2 + o * 2);
       low.put(B.set(g.x, g.y, .05), V(g.x, g.y, 3.8), g.w * .62, g.w * 1.25, gyOn * .9 * pulse, TEAL, o * 3.1);
@@ -491,13 +518,13 @@ export function build(ctx) {
 
     // 出現先（自分の空いているモンスターゾーン）を光らせる：床の光・立ちのぼる光・浮かぶ結晶
     ZONES.forEach((z, i) => {
-      gems[i].visible = zoneStep; if (!zoneStep) return;
+      gems[i].visible = pickK > .004; if (!gems[i].visible) return;
       const k = pickK, p = .75 + .25 * Math.sin(clock * 4.2 + i * 1.4), w = z.at.w, bob = Math.sin(clock * 3.1 + i * 1.7) * .09;
       floor.put(z.at.x, z.at.y, .06, w * .9, z.at.h * .92, 0, [.1, 1.8, 1.4], k * p);
       floor.put(z.at.x, z.at.y, .065, w * .6, z.at.h * .62, 0, [.5, 2.0, 1.6], k * p);
       lift.put(z.at.x, z.at.y, .1, w * .8, z.at.h * .82, 0, [.05, 1.1, .85], k * p * .62);
       beam.put(B.set(z.at.x, z.at.y, .04), V(z.at.x, z.at.y, .8), w * .46, w * .56, k * p * .5, TEAL, i * 2.3);
-      gems[i].position.set(z.at.x, z.at.y, 1.15 + bob); gems[i].scale.set(w * .13, w * .13, w * .27 * k); gems[i].rotation.set(0, 0, clock * 2 + i);
+      gems[i].position.set(z.at.x, z.at.y, 1.15 + bob); gems[i].scale.set(w * .13, w * .13, w * .27 * zl.k); gemMat.blendAlpha = zl.a; gems[i].rotation.set(0, 0, clock * 2 + i);
       halo2.put(z.at.x, z.at.y, 1.15 + bob, w * .5, TEAL, k * .22 * p);
       for (let n = 0; n < 18; n++) { const l = (H(n + i * 31) + clock * (.4 + H(n + 71) * .4)) % 1; sparks.put(z.at.x + (H(n + 72 + i) - .5) * w * .85, z.at.y + (H(n + 73 + i) - .5) * z.at.h * .8, .06 + l * 1.5, .03 + H(n + 74) * .045, MINT, k * Math.sin(l * Math.PI)); }
     });
@@ -529,13 +556,19 @@ export function build(ctx) {
       stones.put(x, y, z, s, n + blow * 7 + heave, n * 1.7 + blow * 5);
     }
 
+    // 盤の札：入れ替えの少し前に見えない状態で置いて位置を測り、SWAP から見せる（上の3Dの札が薄れて入れ替わる）
+    let onBoard = null;
+    if (t >= FIT) { R.put(ZONES[pickNow.zone], R.monsters[pickNow.card], pickNow.def); onBoard = R.sample.getRootNode().querySelector('[data-uid="99003"]'); if (onBoard) onBoard.style.visibility = t >= SWAP ? '' : 'hidden'; }
+    else R.clear();
+
     // 蘇る札：裏を自分へ向けたまま地面から生えてきて、回って表になり、叩きつけられる
-    for (const r of revived) r.holder.visible = false;
+    for (const r of revived) { r.holder.visible = false; r.holder.scale.set(1, 1, 1); }
     if (t >= EMERGE && t < END - 20) {
       const up = seg(t, EMERGE, SPIN - 100), upE = up < 1 ? 1 - Math.pow(1 - up, 2.2) : 1, spin = smoother(seg(t, SPIN, SLAM)), fall = seg(t, SLAM, HIT), fallE = fall * fall * fall;
       const standZ = hc * .5 + .06, hover = Math.sin(spin * Math.PI * .5) * 1.15;
       let z = lerp(-hc * .52, standZ, upE) + hover;
       z = lerp(z, .09, fallE);
+      z = lerp(z, .016, smoother(seg(t, FIT, SWAP)));   // 盤の札と重なる高さへ下ろしてから入れ替える
       const jolt = up > 0 && up < 1 ? Math.sin(t / 26) * .018 * (1 - up * .6) : 0;
       const roll = pickNow.def ? smoother(seg(t, SPIN + 520, SLAM + 90)) : 0;   // 守備表示：表を見せてから横向きになる（盤の札と同じ右回り）
       mon.card.rotation.z = -Math.PI / 2 * roll;
@@ -543,8 +576,10 @@ export function build(ctx) {
       mon.holder.position.set(zx + jolt, zy, z);
       mon.holder.quaternion.setFromAxisAngle(AZ, Math.PI * (1 + 3 * spin)).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * (1 - fallE)));
       mon.card.scale.setScalar(kz * lerp(1, R.defRatio, roll) * (1 + .85 * io(seg(t, SPIN, SPIN + 500)) * (1 - fallE) + .16 * Math.sin(seg(t, HIT, HIT + 220) * Math.PI)));
-      mon.card.opacity(1);
-      const parent = mon.holder.parent; parent.updateMatrixWorld(); clip.copy(CLIP0).applyMatrix4(parent.matrixWorld);
+      const gone = smoother(seg(t, SWAP, END - 20));   // 下に置いた盤の札へ、約0.3秒で重ねて替える
+      mon.card.opacity(1 - gone); mon.card.children[0].material.opacity = (1 - gone) ** 3;   // 厚みの板は先に薄くする（札の色が濁らないように）
+      if (onBoard) settle(mon, onBoard, smoother(seg(t, FIT, SWAP)));
+      const parent = mon.holder.parent; parent.updateMatrixWorld(); clip.copy(CLIP0).applyMatrix4(parent.matrixWorld); if (t > HIT) clip.constant += 1;   // 出た後は地面で切らない
       const [, face, rear] = mon.card.children, hot = Math.max(1 - seg(t, HIT, HIT + 900), 0) * seg(t, SPIN, HIT);
       face.material.color.setRGB(1 + hot * .1, 1 + hot * .35, 1 + hot * .3); rear.material.color.setRGB(1 + spin * .3, 1 + spin * 1.0, 1 + spin * .85);
       // 札のまわりの光（生える間は足元、回る間は渦を巻いて昇る）
@@ -602,7 +637,6 @@ export function build(ctx) {
       if (ui.tag.textContent !== text) ui.tag.textContent = text;
       ui.tag.style.opacity = note; ui.tag.style.left = Math.min(innerWidth - 78, Math.max(78, r.left + r.width / 2)) + 'px'; ui.tag.style.top = (r.top - 4) + 'px';
     }
-    if (t >= END - 20) R.put(ZONES[pickNow.zone], R.monsters[pickNow.card], pickNow.def); else R.clear();
     drawPanel(t, pickNow, clock);
     st.render(shake * K.shake);
   };
@@ -617,7 +651,7 @@ export function build(ctx) {
     times: { ANKH, BLOOM, GY, FAN, HOLD, CRACK, EMERGE, SPIN, SLAM, HIT, CAST, END },
     listen(f) { onUi = f; },
     tune: K,
-    reset() { sel.card = -1; sel.zone = -1; upright(); waitFrom = 0; idle = 0; ui.say.dataset.k = ''; },
+    reset() { sel.card = -1; sel.zone = -1; lamp = { from: 0, on: 0, at: 0 }; upright(); waitFrom = 0; idle = 0; ui.say.dataset.k = ''; },
     close() { ui.box.style.display = 'none'; ui.tag.style.visibility = 'hidden'; },
     result: () => { const d = defaults(); return R.monsters[d.card]; },
     warm: [300, 900, 1500, 2600, 3500, HOLD, CRACK + 500, EMERGE + 700, SPIN + 400, HIT + 200, HIT + 900],
