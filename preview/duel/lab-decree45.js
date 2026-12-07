@@ -38,12 +38,16 @@ function sky(scene) {
 function pillars(scene, n, order) {
   const geo = new THREE.CylinderGeometry(1, 1, 1, LIGHT ? 16 : 28, 1, true); geo.rotateX(Math.PI / 2);
   const mk = (wide, soft, op, ph) => new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { time: { value: 0 }, alpha: { value: 0 }, wide: { value: wide }, soft: { value: soft }, op: { value: op }, ph: { value: ph }, mixY: { value: .3 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `varying vec3 nn, e; varying float vz, ang; uniform float wide, time, ph; void main(){ vz = position.z + .5; ang = atan(position.y, position.x);
-      vec3 p = position; p.xy += vec2(sin(vz * 4. - time * .9 + ph), cos(vz * 3. - time * .7 + ph * 1.6)) * .3 * smoothstep(0., .4, vz); // オーロラのように揺らぐ
+    vertexShader: `varying vec3 nn, e; varying float vz, ang; varying vec2 lp; uniform float wide, time, ph; void main(){ vz = position.z + .5; ang = atan(position.y, position.x); lp = position.xy;
+      vec3 p = position; p.xy *= 1.7 - .85 * vz; // 薄明光線：上（雲間）は細く、下へ向かって少し広がる
+      p.xy += vec2(sin(vz * 4. - time * .9 + ph), cos(vz * 3. - time * .7 + ph * 1.6)) * .22 * smoothstep(0., .4, vz); // ゆるい揺らぎ
       vec4 mv = modelViewMatrix * vec4(p, 1.); nn = normalize(normalMatrix * vec3(position.x, position.y, 0.)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 nn, e; varying float vz, ang; uniform float time, alpha, soft, op, ph, mixY;
+    fragmentShader: `varying vec3 nn, e; varying float vz, ang; varying vec2 lp; uniform float time, alpha, soft, op, ph, mixY;
       void main(){ float f = pow(abs(dot(normalize(nn), normalize(e))), soft);
-        float streak = .6 + .4 * sin(ang * 3. + vz * 5. - time * 1.1 + ph) * sin(ang * 2. - time * .6 + ph * 1.7);
+        vec2 cell = floor(vec2(lp.x * 3. + ph, vz * 40. - time * 1.1)); float dh = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        float dust = smoothstep(.92, 1., dh) * 1.4; // 光の中に舞うちり
+        float mott = .55 + .45 * sin(vz * 8. - time * .5 + ph * 2.) * sin(vz * 3.3 + ph); // 明暗のむら
+        float streak = (.6 + .4 * sin(ang * 3. + vz * 5. - time * 1.1 + ph) * sin(ang * 2. - time * .6 + ph * 1.7)) * mott + dust;
         float flow = .5 + .5 * sin(vz * 6. - time * 1.6 + ph * 2.);
         vec3 col = mix(vec3(.55, 1.15, 2.4), vec3(2.4, 1.75, .45), flow * mixY + smoothstep(.75, 1., vz) * .15) * (.55 + streak * .35);
         float fade = smoothstep(0., .3, vz) * (.5 + .5 * vz); // 上が明るく、下は地面の近くで溶けて消える
@@ -67,16 +71,20 @@ function rays(scene, N, order) {
   geo.setAttribute('al', al); geo.setAttribute('ph', ph);
   const u = { time: { value: 0 } };
   const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `attribute float al, ph; varying vec3 n, e; varying float vz, a, p; uniform float time;
-      void main(){ vz = position.z + .5; a = al; p = ph; vec3 q = position;
-        q.xy += vec2(sin(vz * 7. - time * 1.3 + ph), cos(vz * 5. - time + ph * 1.7)) * 4. * smoothstep(0., .35, vz);
+    vertexShader: `attribute float al, ph; varying vec3 n, e; varying float vz, a, p; varying vec2 lp; uniform float time;
+      void main(){ vz = position.z + .5; a = al; p = ph; lp = position.xy; vec3 q = position;
+        q.xy *= 2.1 - 1.4 * vz; // 薄明光線：雲間の根元は細く、下へ向かって広がる
+        q.xy += vec2(sin(vz * 4. - time * .9 + ph), cos(vz * 3. - time * .7 + ph * 1.7)) * 2.6 * smoothstep(0., .35, vz);
         vec4 mv = modelViewMatrix * instanceMatrix * vec4(q, 1.); n = normalize(normalMatrix * mat3(instanceMatrix) * vec3(position.xy, 0.)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec3 n, e; varying float vz, a, p; uniform float time;
-      void main(){ float f = pow(abs(dot(normalize(n), normalize(e))), 1.3);
+    fragmentShader: `varying vec3 n, e; varying float vz, a, p; varying vec2 lp; uniform float time;
+      void main(){ float f = pow(abs(dot(normalize(n), normalize(e))), 1.9);
+        vec2 cell = floor(vec2(lp.x * 2.5 + p, vz * 38. - time * 1.2)); float dh = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        float dust = smoothstep(.9, 1., dh) * 1.3; // 光の中に舞うちり
+        float mott = .5 + .5 * sin(vz * 9. - time * .6 + p * 2.) * sin(vz * 3.7 + p);
         float k = .5 + .5 * sin(vz * 6. - time * 1.1 + p), g = smoothstep(.55, .95, .5 + .5 * sin(p * 2.3 + time * .35 + vz * 2.));
         vec3 col = mix(mix(vec3(.45, 1., 2.3), vec3(.5, 1.9, 1.7), k), vec3(2.3, 1.7, .5), g);
         float fade = smoothstep(0., .32, vz) * (.45 + .55 * vz);
-        gl_FragColor = vec4(col, a * f * fade * (.65 + .35 * sin(time * 1.7 + p * 3. + vz * 4.))); }` }), N);
+        gl_FragColor = vec4(col, a * f * fade * ((.45 + .55 * mott) * (.75 + .25 * sin(time * 1.7 + p * 3. + vz * 4.)) + dust * f)); }` }), N);
   mesh.frustumCulled = false; mesh.renderOrder = order; mesh.count = 0; scene.add(mesh);
   const o = new THREE.Object3D(), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1); let n = 0;
   return { mesh,
@@ -206,8 +214,9 @@ export function build(ctx) {
       const dx = decX + (H(i + 22) - .5) * .6, dy = decY + (H(i + 23) - .5) * .35, dz = Math.max(.15, decZ + (H(i + 24) - .5) * 1.1);
       const fx2 = foeAt.x + (H(i + 25) - .5) * .5, fy2 = foeAt.y + (H(i + 26) - .5) * .3, fz2 = .3 + H(i + 27) * 1.0;
       const bx = lerp(lerp(b0x, dx, c), fx2, k), by = lerp(lerp(b0y, dy, c), fy2, k), bz = lerp(lerp(.1, dz, c), fz2, k);
-      A.set(bx + (b0x - board.x) * .06 + (H(i + 28) - .5) * 1.2, by + 1.2 + H(i + 29) * 1.2, 9); P.set(bx, by, bz);
-      ray.put(A, P.set(lerp(A.x, bx, g), lerp(A.y, by, g), lerp(9, bz, g)), .03 + H(i + 30) * .045, dark * (.28 + .22 * c) * (1 - gone * .8) * (1 - bye), i * 1.7);
+      const ci = i % (LIGHT ? 14 : 22), ccx = board.x + (H(ci + 900) - .5) * board.w * 1.7 + Math.sin(time * .08 + ci) * .5; // 根元は金色の雲の切れ目の位置に合わせ、ななめに少しずつ角度を変えてほぼ平行に並べる
+      A.set(ccx + (b0x - board.x) * .1 + 1.3 + (H(i + 28) - .5) * .5, by + 1.5 + H(i + 29) * .8, 9); P.set(bx, by, bz);
+      ray.put(A, P.set(lerp(A.x, bx, g), lerp(A.y, by, g), lerp(9, bz, g)), .045 + H(i + 30) * .06, dark * (.19 + .15 * c) * (1 - gone * .8) * (1 - bye), i * 1.7);
     }
     ray.end();
     flash(A.set(foeAt.x, foeAt.y, .6), .6 + out(seg(t, STRIKE, STRIKE + 700)) * 3.2, (t > STRIKE && t < STRIKE + 700) ? (1 - seg(t, STRIKE, STRIKE + 700)) * .4 : 0);
