@@ -23,43 +23,100 @@ const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.
 // 流れ：細い光が順に差す → 宣告が浮かぶ → 向く → ワンテンポ → 太い光が相手の札に落ち、揺れと白が徐々に強まる → 一気に明転して消滅 → 宣告は墓地へ
 const DARK = 150, RAYS = 300, GATHER = 1700, RISE = 3000, LOCK = 3800, STAND = 3700, STRIKE = 6200, MELT = 8700, GONE = 9350, ARRIVE = 10550, BACK = 9500, END = 11200;
 
-/** メイン背景：深い夜の青の天に、陰影のある金色の雲。雲は上の縁が金に光り、下の面は青紫の影。奥（上）ほど明るく、雲間の口から光がにじむ */
+/** メイン背景：深い夜の青の天。雲は別の層（cloudLayer）で重ねる */
 function sky(scene) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 46, LIGHT ? 14 : 20, LIGHT ? 20 : 30), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 46), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vq; void main(){ vq = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, -1.1, 1.); }',
     fragmentShader: `varying vec2 vq; uniform float time, alpha, fill;
-      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }
-      float lump(vec2 p){ return n2(p) * .64 + n2(p * 2.03 + 5.3) * .36; }                              // 大きな塊（陰影はこちらで決める＝なめらか）
-      float dens(vec2 p){ return lump(p) * .8 + n2(p * 4.1 + 1.7) * .14 + n2(p * 8.3 + 3.3) * .06; }      // ふちの細かいちぎれ
       void main(){
-        float far = smoothstep(-5., 9., vq.y);
-        vec2 p = vq * vec2(.5, .6) + vec2(time * .056, 0.);
-        float d = dens(p), body = lump(p), up = lump(p + vec2(-.08, .3)); // 光は上（少し左）から
-        float cover = smoothstep(.53, .8, d), thick = smoothstep(.5, .8, body), lit = smoothstep(-.1, .24, body - up);
-        vec3 col = mix(vec3(.003, .006, .03), vec3(.012, .042, .2), far);   // 晴れ間は深い青（金の雲との差を出す）
-        float gap = exp(-pow(vq.x * .19, 2.) - pow((vq.y - 8.5) * .21, 2.));   // 雲間の口（天の奥）
-        col += vec3(.8, .56, .18) * gap * .34 * (1. - cover * .85);
-        vec3 shadow = mix(vec3(.02, .018, .052), vec3(.075, .05, .092), far), gold = mix(vec3(.2, .12, .05), vec3(.66, .47, .18), far);
-        vec3 cl = mix(shadow, gold, lit * (1. - thick * .25) * (.45 + .55 * far));
-        cl += vec3(.9, .74, .4) * gap * lit * .45;
-        col = mix(col, cl, cover * (.62 + .3 * far));
-        gl_FragColor = vec4(min(col * fill, vec3(1.)), alpha); }` }));
+        float far = smoothstep(-6., 9., vq.y);
+        vec3 col = mix(vec3(.001, .002, .014), vec3(.002, .009, .064), far);
+        col += vec3(.002, .01, .05) * exp(-pow((vq.y + 5.6) * .42, 2.));                      // 下の雲海の向こうの、青い地平の明るみ
+        col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .004; // 段々の縞を散らす
+        gl_FragColor = vec4(max(col * fill, 0.), alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
 }
 
-/** 光溜まり・光の当たり：盤の面に寝かせた、いびつな柔らかい塊（つぶした球をいくつか寄せる。輪や円の板は使わない） */
+/** 雲の絵（4種）：球をいくつも重ねた高さから、もくもくの輪郭と陰影を計算で作る（上と左は金の照り、下の面は青紫の影）。1回だけ作る */
+let ATLAS = null;
+function cloudAtlas() {
+  if (ATLAS) return ATLAS;
+  const W = 384, Hh = 240, cv = document.createElement('canvas'); cv.width = W * 2; cv.height = Hh * 2; const g = cv.getContext('2d');
+  const R = new Float32Array(65536); for (let i = 0; i < 65536; i++) R[i] = H(i * .731 + 3);
+  const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, a = xf * xf * (3 - 2 * xf), b = yf * yf * (3 - 2 * yf), i = xi & 255, j = (yi & 255) * 256, i1 = (xi + 1) & 255, j1 = ((yi + 1) & 255) * 256;
+    return (R[j + i] * (1 - a) + R[j + i1] * a) * (1 - b) + (R[j1 + i] * (1 - a) + R[j1 + i1] * a) * b; };
+  const RAMP = [[0, 38, 42, 96], [.28, 70, 66, 124], [.5, 140, 108, 128], [.68, 220, 162, 108], [.86, 255, 212, 130], [1, 255, 242, 206]];
+  const field = new Float32Array(W * Hh), lx = -.42, ly = -.76, lz = .5, ll = Math.hypot(lx, ly, lz);
+  for (let k = 0; k < 4; k++) {
+    const base = Hh * .73, balls = [], rnd = n => H(k * 101 + n);
+    for (let i = 0; i < 9; i++) { const t = (i + .5) / 9, bump = Math.sin(Math.PI * t), r = Hh * (.1 + .17 * bump * (.55 + rnd(i) * .75)); balls.push([W * (.15 + .7 * t) + (rnd(i + 20) - .5) * 22, base - r * .6 - rnd(i + 40) * Hh * .05 * bump, r]); }
+    for (let i = 0; i < 9; i++) { const t = .22 + .56 * rnd(i + 60), r = Hh * (.07 + .1 * rnd(i + 80)); balls.push([W * t, Math.max(r + 18, base - Hh * (.16 + .3 * rnd(i + 100) * Math.sin(Math.PI * t))), r]); }
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      const wx = x + (vn(x / 24 + k * 7, y / 24) - .5) * 24 + (vn(x / 9, y / 9 + k * 5) - .5) * 5, wy = y + (vn(x / 24 + 31, y / 24 + k * 3) - .5) * 24 + (vn(x / 9 + 17, y / 9) - .5) * 5;
+      let s4 = 0; for (const [cx, cy, r] of balls) { const d2 = (wx - cx) * (wx - cx) + (wy - cy) * (wy - cy); if (d2 < r * r) { const q = r * r - d2; s4 += q * q; } }
+      let h = Math.sqrt(Math.sqrt(s4));
+      if (h > 0) h += (vn(x / 15 + 9, y / 15 + k) - .5) * 8 * Math.min(1, h / 14);
+      if (wy > base) h *= Math.max(0, 1 - (wy - base) / 26);
+      field[y * W + x] = Math.max(0, h);
+    }
+    // 高さを2回ならして、陰影をふんわりさせる（岩のように固く見せない）
+    const tmp = new Float32Array(W * Hh), RB = 4;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < Hh; y++) { let sum = 0; for (let x = -RB; x < W; x++) { if (x + RB < W) sum += field[y * W + x + RB]; if (x - RB - 1 >= 0) sum -= field[y * W + x - RB - 1]; if (x >= 0) tmp[y * W + x] = sum / (RB * 2 + 1); } }
+      for (let x = 0; x < W; x++) { let sum = 0; for (let y = -RB; y < Hh; y++) { if (y + RB < Hh) sum += tmp[(y + RB) * W + x]; if (y - RB - 1 >= 0) sum -= tmp[(y - RB - 1) * W + x]; if (y >= 0) field[y * W + x] = sum / (RB * 2 + 1); } }
+    }
+    const img = g.createImageData(W, Hh), d = img.data;
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      const h = field[y * W + x]; if (h <= 0) continue;
+      const gx = (field[y * W + Math.min(W - 1, x + 7)] - field[y * W + Math.max(0, x - 7)]) / 14, gy = (field[Math.min(Hh - 1, y + 7) * W + x] - field[Math.max(0, y - 7) * W + x]) / 14;
+      const nl = Math.hypot(gx, gy, .9), diff = Math.max(0, (-gx * lx - gy * ly + .9 * lz) / nl / ll), v = Math.min(1, Math.max(0, (y - base * .4) / (base * .65)));
+      let sh = Math.min(1, diff * 1.08) * (1 - .66 * v * v) + (vn(x / 17 + 40, y / 17) - .5) * .14;
+      if (h < 18 && gy > .15) sh = Math.max(sh, (.92 - v * .5) * (1 - Math.max(0, h - 10) / 8)); // 上の縁の金の照り
+      sh = Math.min(1, Math.max(0, sh)); let j = 1; while (j < RAMP.length - 1 && sh > RAMP[j][0]) j++;
+      const a = RAMP[j - 1], b = RAMP[j], f = (sh - a[0]) / (b[0] - a[0]), o = (y * W + x) * 4, edge = Math.min(1, Math.min(x, W - 1 - x, y, Hh - 1 - y) / 20);
+      d[o] = a[1] + (b[1] - a[1]) * f; d[o + 1] = a[2] + (b[2] - a[2]) * f; d[o + 2] = a[3] + (b[3] - a[3]) * f; const t_ = Math.min(1, h / 26), soft = t_ * t_ * (3 - 2 * t_); d[o + 3] = 255 * soft * (.86 + .14 * vn(x / 11, y / 11 + 60)) * Math.max(0, edge);
+    }
+    g.putImageData(img, (k % 2) * W, ((k / 2) | 0) * Hh);
+  }
+  ATLAS = new THREE.CanvasTexture(cv); ATLAS.colorSpace = THREE.SRGBColorSpace; ATLAS.anisotropy = 4;
+  return ATLAS;
+}
+
+/** 雲の層：いつも画面の方を向く雲を、高さと奥行きを変えて並べる（流れる速さの差で視差が出る） */
+function cloudLayer(scene, order, list) {
+  const N = list.length, geo = new THREE.PlaneGeometry(1, .625), al = new THREE.InstancedBufferAttribute(new Float32Array(N), 1), cell = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+  geo.setAttribute('al', al); geo.setAttribute('cell', cell);
+  const u = { map: { value: cloudAtlas() }, tint: { value: new THREE.Vector3(1, 1, 1) } };
+  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
+    vertexShader: 'attribute float al, cell; varying vec2 vu; varying float a; void main(){ vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.); c.xy += position.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)); vu = (uv + vec2(mod(cell, 2.), 1. - floor(cell * .5))) * .5; a = al; gl_Position = projectionMatrix * c; }',
+    fragmentShader: 'uniform sampler2D map; uniform vec3 tint; varying vec2 vu; varying float a; void main(){ vec4 t = texture2D(map, vu); if (t.a * a < .004) discard; gl_FragColor = vec4(t.rgb * tint, t.a * a); }' }), N);
+  mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh);
+  list.sort((p, q) => q.y - p.y); // 奥（上）の雲から先に描き、手前の雲が重なる
+  const o = new THREE.Object3D(); list.forEach((c, i) => { cell.array[i] = c.v; });
+  return { mesh, set(time, a, tint) {
+    mesh.visible = a > .004; if (!mesh.visible) return; u.tint.value.set(tint[0], tint[1], tint[2]);
+    list.forEach((c, i) => { o.position.set(c.x + time * c.spd, c.y + Math.sin(time * .35 + i * 1.7) * .04, c.z); o.scale.set(c.w, c.w * (c.tall || 1), 1); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); al.array[i] = a * c.a; });
+    mesh.instanceMatrix.needsUpdate = true; al.needsUpdate = true;
+  } };
+}
+
+/** 光の当たり：盤の面に沿って落ちる光。中心がいちばん明るく、外へなめらかに消える（板の端は必ず透明＝四角や線の縁は出ない） */
 function pools(scene, N, order, additive = true) {
   const geo = new THREE.PlaneGeometry(2, 2), al = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); geo.setAttribute('al', al);
-  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    vertexShader: 'attribute float al; varying vec3 c; varying float a; varying vec2 w, lp; void main(){ vec4 wp = instanceMatrix * vec4(position.xy, 0., 1.); w = wp.xy; lp = position.xy; c = instanceColor; a = al; gl_Position = projectionMatrix * modelViewMatrix * wp; }',
-    side: THREE.DoubleSide, fragmentShader: 'varying vec3 c; varying float a; varying vec2 w, lp; void main(){ float wob = .16 * sin(w.x * 5.3 + w.y * 2.1) * sin(w.y * 6.7 - w.x * 1.7), r = length(lp) + wob; float f = max(0., 1. - r); gl_FragColor = vec4(c, a * f * f * (1.3 + .4 * wob)); }' }), N);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    vertexShader: 'attribute float al; varying vec3 c; varying float a; varying vec2 lp, wp; void main(){ lp = position.xy; c = instanceColor; a = al; vec4 w = instanceMatrix * vec4(position.xy, 0., 1.); wp = w.xy; gl_Position = projectionMatrix * modelViewMatrix * w; }',
+    fragmentShader: `varying vec3 c; varying float a; varying vec2 lp, wp;
+      void main(){ float r2 = dot(lp, lp); if (r2 >= 1.) discard;
+        float m = sin(wp.x * 5.3 + sin(wp.y * 3.7) * 2.1) * sin(wp.y * 6.1 + sin(wp.x * 4.3) * 1.9), m2 = sin(wp.x * 12.7 + wp.y * 4.1 + m * 2.) * sin(wp.y * 14.3 - wp.x * 3.3);
+        float r = r2 * (1. + .55 * m + .2 * m2);                                   // 輪郭は雲の切れ間の形にくずす
+        float f = exp(-r * 2.6) * (1. - r2) * (1. - r2) * (.78 + .22 * m2 + .14 * m); // 盤の面にまだらに当たる（板の端は必ず透明）
+        gl_FragColor = vec4(c, a * f); }` }), N);
   mesh.frustumCulled = false; mesh.renderOrder = order; mesh.count = 0;
   const o = new THREE.Object3D(), col = new THREE.Color(); let n = 0; mesh.setColorAt(0, col); scene.add(mesh);
   return { mesh, begin() { n = 0; },
-    put(x, y, z, sx, sy, rot, rgb, a) { if (n >= N || a <= .004) return; o.position.set(x, y, z); o.rotation.set(0, 0, rot); o.scale.set(sx, sy, Math.min(sx, sy) * .1); o.updateMatrix(); mesh.setMatrixAt(n, o.matrix); al.array[n] = Math.min(1, a); mesh.setColorAt(n++, col.setRGB(rgb[0], rgb[1], rgb[2])); },
+    put(x, y, z, sx, sy, rot, rgb, a) { if (n >= N || a <= .004) return; o.position.set(x, y, z); o.rotation.set(0, 0, rot); o.scale.set(sx, sy, 1); o.updateMatrix(); mesh.setMatrixAt(n, o.matrix); al.array[n] = Math.min(1, a); mesh.setColorAt(n++, col.setRGB(rgb[0], rgb[1], rgb[2])); },
     end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; al.needsUpdate = true; mesh.visible = n > 0; } };
 }
 
@@ -71,18 +128,15 @@ function pillars(scene, n, order) {
       vec3 p = position; p.xy *= 1.7 - .85 * vz; // 薄明光線：上（雲間）は細く、下へ向かって少し広がる
       vec4 mv = modelViewMatrix * vec4(p, 1.); nn = normalize(normalMatrix * vec3(position.x, position.y, 0.)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 nn, e; varying float vz, ang; varying vec2 lp; uniform float time, alpha, soft, op, ph, mixY;
-      void main(){ float f = pow(abs(dot(normalize(nn), normalize(e))), soft * .4); f = smoothstep(.0, .5, f); // 縁ははっきり
+      void main(){ float k = abs(dot(normalize(nn), normalize(e)));
+        float body = smoothstep(.02, .75, k), core = pow(k, 6.);                                   // 縁（金）→ 胴（白黄）→ 芯（白）
         vec2 cell = floor(vec2(lp.x * 3. + ph, vz * 40. - time * 1.1)); float dh = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-        float dust = smoothstep(.92, 1., dh) * .5; // 光の中に舞うちり
-        float mott = .45 + .55 * sin(vz * 8. - time * .5 + ph * 2.) * sin(vz * 3.3 + ph); // 明暗のむら
-        float band = .5 + .5 * sin(ang * 24. + ph * 3. + vz * 1.5 - time * .3), band2 = .5 + .5 * sin(ang * 9. - ph * 2. + vz * 2. + time * .2); // 縦に細かい明暗のすじ（オーロラの帯）
-        float fl = .5 + .5 * sin(vz * 15. + time * 3.6 + ang * 2. + ph), fl2 = .5 + .5 * sin(vz * 6. + time * 2.2 - ph * 2.); // 筋が上から下へ流れ落ち続ける
-        float streak = (.3 + .7 * band * (.45 + .55 * band2)) * mott * (.55 + .3 * fl + .15 * fl2) * 1.5 + dust;
-        float flow = .5 + .5 * sin(vz * 6. - time * 1.6 + ph * 2.);
-        vec3 col = mix(mix(vec3(.95, .9, .7), vec3(1., .72, .18), mixY + smoothstep(.75, 1., vz) * .15), vec3(.9, .55, .08), band2 * .55); // 白・黄・金の濃淡（1以下で白に飽和させない）
-        float fade = smoothstep(0., .3, vz) * (.5 + .5 * vz); // 上が明るく、下は地面の近くで溶けて消える
-        float core = pow(abs(dot(normalize(nn), normalize(e))), 7.); col = mix(col, vec3(1., .97, .86), core * .7);
-        gl_FragColor = vec4(col, alpha * op * (f * (.28 + streak * .72) + core * .3) * fade); }` }));
+        float dust = smoothstep(.93, 1., dh) * .55;                                                // 光の中に舞うちり
+        float flow = .84 + .16 * sin(vz * 7. + time * 3.2 + ph * 2. + sin(ang * 3. + ph)) * sin(vz * 2.6 + time * 1.4 - ph);
+        float lobe = .86 + .14 * sin(ang * 5. + ph * 3. + vz * 1.2 - time * .4);                    // ゆるい濃淡（細い縞にしない）
+        vec3 col = mix(vec3(1., .56, .05), vec3(1., .84, .34), body); col = mix(col, vec3(1., .98, .86), core);
+        float fade = smoothstep(0., .22, vz) * (.55 + .45 * vz) * (1. - smoothstep(.72, 1., vz));  // 上の端も溶かす（切り口を出さない）
+        gl_FragColor = vec4(col, alpha * op * (body * .55 * flow * lobe + core * .55 + dust * body) * fade); }` }));
   return Array.from({ length: n }, (_, i) => {
     const g = new THREE.Group(); scene.add(g);
     const meshes = [mk(.55, 1.2, .95, i * 2.1), mk(1, 1.7, .7, i * 1.3 + 1), mk(1.9, 2.8, .42, i * .7 + 2)].map((m, j) => { m.scale.set(1, 1, 1); m.renderOrder = order + j * .01; m.frustumCulled = false; g.add(m); return m; });
@@ -104,18 +158,17 @@ function rays(scene, N, order) {
   const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `attribute float al, ph; varying vec3 n, e; varying float vz, a, p; varying vec2 lp; uniform float time;
       void main(){ vz = position.z + .5; a = al; p = ph; lp = position.xy; vec3 q = position;
-        q.xy *= 2.1 - 1.4 * vz; // 薄明光線：雲間の根元は細く、下へ向かって広がる
+        q.xy *= (2.1 - 1.4 * vz) * 2.3; // 薄明光線（外側は淡いにじみの分だけ太く描く）：雲間の根元は細く、下へ向かって広がる
         vec4 mv = modelViewMatrix * instanceMatrix * vec4(q, 1.); n = normalize(normalMatrix * mat3(instanceMatrix) * vec3(position.xy, 0.)); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 n, e; varying float vz, a, p; varying vec2 lp; uniform float time;
-      void main(){ float f = smoothstep(.0, .45, pow(abs(dot(normalize(n), normalize(e))), .9));
+      void main(){ float k = abs(dot(normalize(n), normalize(e)));
+        float body = pow(k, 5.), core = pow(k, 22.), haze = k * k * k;      // 芯は細いまま、外へ淡くにじむ
         vec2 cell = floor(vec2(lp.x * 2.5 + p, vz * 38. - time * 1.2)); float dh = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-        float dust = smoothstep(.9, 1., dh) * 1.3; // 光の中に舞うちり
-        float mott = .5 + .5 * sin(vz * 9. - time * .6 + p * 2.) * sin(vz * 3.7 + p);
-        float g = .5 + .5 * sin(p * 2.3 + vz * 1.2); // 白と黄色の2系統（動かない）
-        vec3 col = mix(vec3(.95, .9, .72), vec3(1., .7, .16), g);
-        float fade = smoothstep(0., .32, vz) * (.45 + .55 * vz);
-        float core = pow(abs(dot(normalize(n), normalize(e))), 3.5); col = mix(col, vec3(1., .95, .8), core * .45);
-        gl_FragColor = vec4(col, a * fade * (f * ((.2 + .8 * (.5 + .5 * sin(atan(lp.y, lp.x) * 14. + p * 3. + vz * 1.2))) * (.4 + .6 * mott) * (.6 + .4 * sin(vz * 12. + time * 2.8 + p * 2.)) + dust * f * .4) + core * (.22 + .14 * mott))); }` }), N);
+        float dust = smoothstep(.91, 1., dh) * .9;
+        float flow = .82 + .18 * sin(vz * 9. + time * 2.8 + p * 2.) * sin(vz * 3.7 + p);
+        vec3 col = mix(vec3(1., .56, .01), vec3(1., .85, .2), body); col = mix(col, vec3(1., .99, .8), core); // 夜の青に重ねても灰茶にならないよう、青みを抜いた黄
+        float fade = smoothstep(0., .26, vz) * (.55 + .45 * vz) * (1. - smoothstep(.84, 1., vz));  // 上の端も溶かす（切り口を出さない）
+        gl_FragColor = vec4(col, a * (haze * .14 + body * 1.05 * flow + core * 1.25 + dust * body * .5) * fade); }` }), N);
   mesh.frustumCulled = false; mesh.renderOrder = order; mesh.count = 0; scene.add(mesh);
   const o = new THREE.Object3D(), d = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1); let n = 0;
   return { mesh,
@@ -152,12 +205,18 @@ export function build(ctx) {
   const tg = (ctx.targets || [])[0];
   const back = tex(cardBack());
   const bg = sky(scene);
-  const drift = softMotes(scene, (LIGHT ? 50 : 90) + 10, { order: -1 }), haze = softMotes(scene, 34, { order: -2 });
-  const NR = 11, ray = rays(scene, NR, -1.5), clouds = softMotes(scene, LIGHT ? 70 : 110, { order: -1.8 }), NF = LIGHT ? 16 : 28, fog = softMotes(scene, NF, { order: -2.5 }), NF2 = LIGHT ? 12 : 20, fog2 = softMotes(scene, NF2, { order: -1.6 }), NC2 = LIGHT ? 10 : 16, cloud2 = softMotes(scene, NC2 * 5, { order: -1.55 }); // 背景：雲間からさす細い光の帯（カードより下の層）と金色の雲
+  const drift = softMotes(scene, LIGHT ? 50 : 90, { order: -1 });
+  const NR = 11, ray = rays(scene, NR, -1.5), NF = LIGHT ? 16 : 28, fog = softMotes(scene, NF, { order: -2.5 }), NF2 = LIGHT ? 12 : 20, fog2 = softMotes(scene, NF2, { order: -1.6 }); // 背景：雲間からさす細い光の帯（カードより下の層）と霧
   const mainP = pillars(scene, 1, 3.2)[0], tgtP = pillars(scene, 1, 3.3)[0]; // 神の宣告に降りる柱／無効にされる札に降りる柱
   const sparks = softMotes(scene, LIGHT ? 200 : 300, { order: 3.4 }), orbs = softMotes(scene, LIGHT ? 90 : 150, { order: 3.5 });
-  const cloudDark = softMotes(scene, NC2 * 3, { order: -1.57, additive: false });
   const floorPool = pools(scene, 11 * 3 + 6, -1.52), cardLight = pools(scene, 11 + 6, 3.05), floorDark = pools(scene, 14, -1.56, false); // 光溜まり（床）／札と枠に当たる光（手前の層）／雲の落とす影
+  const bx = board.x, by = board.y, bw = board.w, bh = board.h, wide = Math.min(1, Math.max(0, innerWidth / Math.max(1, innerHeight) - .5)); // 横長ほど雲を大きく・多く（まばらな小島にしない）
+  const bank = (n, seed, f) => Array.from({ length: Math.round(n * (1 + .5 * wide)) }, (_, i) => { const c = { v: (i + seed) % 4, a: 1, spd: 0, ...f(i % n, k => H(seed * 37 + i * 11 + k), n) }; c.w *= 1 + .6 * wide; if (i >= n) { c.x += (i % 2 ? -1 : 1) * bw * .37; c.y -= bh * .09; } return c; });
+  const cFar = cloudLayer(scene, -2.8, bank(LIGHT ? 12 : 18, 1, (i, r, n) => ({ x: bx + (((i * .618) % 1) - .5) * bw * 2.1 + (r(1) - .5) * .5, y: by + bh * (-.02 + .66 * ((i + r(2)) / n)), z: -.9, w: 1.5 + r(3) * 1.5, spd: .025 + r(4) * .03 })));
+  const cSea = cloudLayer(scene, -2.6, bank(LIGHT ? 14 : 20, 2, (i, r, n) => ({ x: bx + (((i * .618) % 1) - .5) * bw * 1.9 + (r(1) - .5) * .6, y: by - bh * (.34 + .52 * ((i + r(2)) / n)), z: -.8 + r(3) * .5, w: 2 + r(4) * 1.9, spd: .03 + r(5) * .05 })));
+  const cMid = cloudLayer(scene, -2.2, bank(7, 3, (i, r) => ({ x: bx + (i % 2 ? 1 : -1) * bw * (.24 + r(1) * .46), y: by + bh * (.08 + .5 * ((i + r(2)) / 7)), z: .1 + r(3) * .8, w: 1.9 + r(4) * 1.5, spd: (i % 2 ? -1 : 1) * (.06 + r(5) * .06) })));
+  const cOver = cloudLayer(scene, -1.4, bank(4, 4, (i, r) => ({ x: bx + [-.62, -.16, .3, .66][i] * bw + (r(1) - .5) * .4, y: by + bh * [.56, .72, .5, .66][i], z: .5 + r(3) * .7, w: 1.8 + r(4) * 1.2, spd: .05 + r(5) * .07, a: .96 })));
+  const cSide = cloudLayer(scene, -1.55, bank(10, 5, (i, r) => ({ x: bx + (i % 2 ? 1 : -1) * bw * (.5 + r(1) * .14), y: by + bh * (((i + r(2)) / 10 - .5) * .98), z: .12 + r(3) * .35, w: 1.2 + r(4) * 1, spd: (i % 2 ? -1 : 1) * .035, a: .82 })));
   const footShade = shade(scene, 3.0), halo = glow(scene, [2., 1.55, .5], 3.1), halo2 = glow(scene, [2.2, 2.05, 1.6], 3.15), tHalo = glow(scene, [1., .72, .22], 3.25), flash = glow(scene, [1., .85, .45], 4);
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
   const cast = ctx.cast ? make(ctx.cast.face) : null;
@@ -180,37 +239,28 @@ export function build(ctx) {
     bg.u.time.value = time; bg.u.alpha.value = .98 * dark; bg.u.fill.value = io(seg(t, 300, 1500)); bg.m.visible = dark > .002; bg.m.position.set(board.x, board.y, 0);
     let shake = 0, decX = to.x, decY = to.y, decZ = .5;
 
-    drift.begin(); haze.begin();
-    if (dark > .002) {
-      for (let i = 0, n = LIGHT ? 50 : 90; i < n; i++) { // 上から降りてくる光の粒（ゆっくり）
-        const h = (H(i + 1) * 4 + time * (.2 + H(i + 2) * .3)) % 4, a = H(i + 3) * 6.283 + time * (.1 + H(i + 4) * .2);
-        drift.put(board.x + Math.cos(a) * (.4 + H(i + 5) * 3.4), Math.max(yMin, board.y + (H(i + 6) - .4) * board.h * .5 + Math.sin(a) * .8), .1 + (4 - h) * 1.5, .04 + H(i + 7) ** 3 * .1, i % 3 ? BLUE : GOLD, dark * Math.sin(h / 4 * Math.PI) * .55);
-      }
-      for (let i = 0; i < 10; i++) { const h = (H(i + 780) * 4 + time * (.34 + H(i + 781) * .3)) % 4; drift.put(board.x + (H(i + 782) - .5) * board.w * 1.05, board.y + (H(i + 783) - .55) * board.h * .6, 1.4 + (4 - h) * .7, .24 + H(i + 784) * .22, i % 3 ? GOLD : PALE, dark * Math.sin(h / 4 * Math.PI) * .09); }
-      for (let i = 0; i < 34; i++) { const h = (H(i + 810) * 3 + time * .15) % 3; haze.put(board.x + (H(i + 811) - .5) * board.w * .95, Math.max(yMin, board.y + (H(i + 812) - .35) * board.h * .55), .2 + h * .7, 1.3 + H(i + 813) * 1.6, i % 3 ? [.08, .2, .6] : [.45, .34, .08], dark * Math.sin(h / 3 * Math.PI) * .018); }
+    drift.begin();
+    if (dark > .002) for (let i = 0, n = LIGHT ? 50 : 90; i < n; i++) { // 上から降りてくる光の粒（ゆっくり）
+      const h = (H(i + 1) * 4 + time * (.2 + H(i + 2) * .3)) % 4, a = H(i + 3) * 6.283 + time * (.1 + H(i + 4) * .2);
+      drift.put(board.x + Math.cos(a) * (.4 + H(i + 5) * 3.4), Math.max(yMin, board.y + (H(i + 6) - .4) * board.h * .5 + Math.sin(a) * .8), .1 + (4 - h) * 1.5, .03 + H(i + 7) ** 3 * .08, i % 3 ? BLUE : GOLD, dark * Math.sin(h / 4 * Math.PI) * .55);
     }
-    clouds.begin(); // 金色の雲（ふくらみのある塊をいくつか寄せたもの）。上ほど明るい
-    if (dark > .002) for (let i = 0; i < (LIGHT ? 14 : 22); i++) {
-      const cx = board.x + (H(i + 900) - .5) * board.w * 1.7 + Math.sin(time * .08 + i) * .5, cy = board.y + board.h * (.02 + H(i + 901) * .55), top = Math.min(1, Math.max(0, (cy - board.y) / (board.h * .45))), z = .3 + H(i + 902) * 1.8, sz = 1.4 + H(i + 903) * 1.5;
-      for (let j = 0; j < 5; j++) clouds.put(cx + (j - 2) * sz * .32 + (H(i * 7 + j) - .5) * .4, cy + (H(i * 7 + j + 3) - .5) * sz * .3, z + (H(i * 7 + j + 6) - .5) * .4, sz * (.55 + H(i * 7 + j + 9) * .5), j % 3 ? [1.1, .75, .2] : [1., .8, .45], dark * (.004 + top * .008) * (.8 + .2 * Math.sin(time * .5 + i + j)));
-    }
-    clouds.end();
-    fog.begin(); // 立体の霧：ふくらみのある大きな塊がゆっくり漂う。天（上）ほど明るく、下は青く沈む。カードの文字が読める薄さ
+    drift.end();
+    // 金色の雲：打つ光が強まるほど、雲も明るく照らされる
+    const lit = Math.pow(seg(t, STRIKE - 450, MELT), 1.2) * (1 - io(seg(t, MELT + 200, MELT + 900))), grow = io(seg(t, 300, 1500)), ca = dark * grow;
+    cFar.set(time, ca * .96, [.3 + .25 * lit, .3 + .2 * lit, .46 + .1 * lit]);
+    cSea.set(time, ca * .97, [.34 + .3 * lit, .32 + .24 * lit, .5 + .12 * lit]);
+    cMid.set(time, ca * .97, [.74 + .3 * lit, .68 + .28 * lit, .66 + .16 * lit]);
+    cOver.set(time, ca * .97, [.86 + .24 * lit, .8 + .22 * lit, .74 + .16 * lit]);
+    cSide.set(time, ca * .9, [.6 + .3 * lit, .54 + .28 * lit, .56 + .16 * lit]);
+    fog.begin(); // 立体の霧：ふくらみのある大きな塊がゆっくり漂う。青く薄く（灰色に濁らせない）
     if (dark > .002) for (let i = 0; i < NF; i++) {
-      const y = board.y + (H(i + 951) - .45) * board.h * .95 + Math.cos(time * .09 + i) * .5, top = Math.min(1, Math.max(0, (y - board.y) / board.h + .5));
-      fog.put(board.x + (H(i + 950) - .5) * board.w * 1.5 + Math.sin(time * .12 + i * 1.7) * .8, y, .25 + H(i + 952) * .9, 2 + H(i + 953) * 1.8, top > .55 ? [.9, .8, .52] : [.35, .48, .85], dark * (.002 + top * .005) * (.8 + .2 * Math.sin(time * .4 + i)));
+      const y = board.y + (H(i + 951) - .45) * board.h * .95 + Math.cos(time * .09 + i) * .5;
+      fog.put(board.x + (H(i + 950) - .5) * board.w * 1.5 + Math.sin(time * .12 + i * 1.7) * .8, y, .25 + H(i + 952) * .9, 2 + H(i + 953) * 1.8, [.1, .2, .75], dark * .008 * (.8 + .2 * Math.sin(time * .4 + i)));
     }
     fog.end();
     fog2.begin(); // レイヤー2の霧：枠の上・カードの下に低く浮かぶ立体の霧。枠線が読める薄さ
-    if (dark > .002) for (let i = 0; i < NF2; i++) fog2.put(board.x + (H(i + 960) - .5) * board.w * 1.2 + Math.sin(time * .15 + i * 2.1) * .6, board.y + (H(i + 961) - .5) * board.h * .8 + Math.cos(time * .11 + i) * .4, .12 + H(i + 962) * .35, 1.5 + H(i + 963) * 1.3, i % 3 ? [.8, .8, .7] : [.9, .8, .55], dark * .01 * (.75 + .25 * Math.sin(time * .5 + i)));
+    if (dark > .002) for (let i = 0; i < NF2; i++) fog2.put(board.x + (H(i + 960) - .5) * board.w * 1.2 + Math.sin(time * .15 + i * 2.1) * .6, board.y + (H(i + 961) - .5) * board.h * .8 + Math.cos(time * .11 + i) * .4, .12 + H(i + 962) * .35, 1.5 + H(i + 963) * 1.3, i % 3 ? [.18, .3, .8] : [.8, .6, .2], dark * .009 * (.75 + .25 * Math.sin(time * .5 + i)));
     fog2.end();
-    cloudDark.begin(); cloud2.begin(); // 枠の上（レイヤー2）の金色の雲：大きなふくらみの塊を、枠の上のフィールド全体に点在させる。上が明るく下が暗い金色。カードの下
-    if (dark > .002) for (let i = 0; i < NC2; i++) {
-      const rows = Math.ceil(NC2 / 4), cx = board.x + (((i % 4) + .5) / 4 - .5) * board.w * 1.15 + (H(i + 970) - .5) * 1.2 + Math.sin(time * .1 + i * 1.9) * .5, cy = board.y + ((((i / 4) | 0) + .5) / rows - .5) * board.h * .85 + (H(i + 971) - .5) * 1.2 + Math.cos(time * .08 + i) * .3, z = .12 + H(i + 972) * .45, sz = 1.5 + H(i + 973) * 1.2;
-      for (let j = 0; j < 5; j++) { const dy = (j % 2 ? .22 : -.1) * sz + (H(i * 5 + j + 3) - .5) * .25 * sz, up = (j % 2 ? 1 : 0); cloud2.put(cx + (j - 2) * sz * .38 + (H(i * 5 + j) - .5) * .3, cy + dy, z + up * .1, sz * (.55 + H(i * 5 + j + 7) * .45), up ? [1.5, 1.1, .45] : [.55, .32, .1], dark * (up ? .055 : .034) * (.8 + .2 * Math.sin(time * .5 + i + j))); if (j % 2 === 0) cloudDark.put(cx + (j - 2) * sz * .36, cy - sz * .2, z - .06, sz * .62, [.012, .014, .06], dark * .34); }
-    }
-    cloud2.end(); cloudDark.end();
-    drift.end(); haze.end();
 
     // メインオブジェクト：神の宣告。表で現れ、ふわふわ浮き上がり、自分へ裏を向けたまま相手の札の方へ向く。終わりに墓地へ
     if (cast) {
@@ -282,22 +332,26 @@ export function build(ctx) {
       const r = RP[i], thick = i < 2, g = io(seg(t, thick ? STRIKE - 450 + i * 300 : RAYS + (i - 2) * 250, thick ? STRIKE + 350 + i * 300 : RAYS + (i - 2) * 250 + 1000)), gone = io(seg(t, MELT, MELT + 900)), bye = io(seg(t, END - 1700, END - 500));
       A.set(r.x + 8.9 * TAN, r.y, 9); P.set(r.x, r.y, .1);
       const f = thick ? 1 : seg(g, 0, .08);
-      ray.put(A, thick ? P : P.set(lerp(A.x, r.x, g), r.y, lerp(9, .1, g)), r.r, dark * f * (thick ? g : 1) * flick(i * 5 + 30, time) * (thick ? .5 : .42) * (1 - gone * .8) * (1 - bye), i * 1.7);
+      ray.put(A, thick ? P : P.set(lerp(A.x, r.x, g), r.y, lerp(9, .1, g)), r.r, dark * f * (thick ? g : 1) * flick(i * 5 + 30, time) * (thick ? .5 : .52) * (1 - gone * .8) * (1 - bye), i * 1.7);
     }
     ray.end();
     floorPool.begin(); cardLight.begin(); floorDark.begin();
     if (dark > .002) {
       const bye = io(seg(t, END - 1700, END - 500)), gone = io(seg(t, MELT, MELT + 900));
       for (let i = 0; i < RP.length; i++) { // 光が地面に着いた所だけが明るくなる（強弱は光と同じ）
-        const r = RP[i], thick = i < 2, g = io(seg(t, thick ? STRIKE - 450 + i * 300 : RAYS + (i - 2) * 250, thick ? STRIKE + 350 + i * 300 : RAYS + (i - 2) * 250 + 1000)), on = seg(g, .82, 1) * dark * flick(i * 5 + 30, time) * (1 - gone * .8) * (1 - bye), k = thick ? 2.1 : 1;
+        const r = RP[i], thick = i < 2, g = io(seg(t, thick ? STRIKE - 450 + i * 300 : RAYS + (i - 2) * 250, thick ? STRIKE + 350 + i * 300 : RAYS + (i - 2) * 250 + 1000)), on = seg(g, .82, 1) * dark * flick(i * 5 + 30, time) * (1 - gone * .8) * (1 - bye), k = thick ? 2 : 1;
         if (on <= .004) continue;
-        for (let j = 0; j < 3; j++) floorPool.put(r.x + (H(i * 3 + j + 640) - .5) * .5 * k, r.y + (H(i * 3 + j + 660) - .5) * .5 * k, .05 + j * .004, (.62 - j * .16) * k, (.4 - j * .09) * k, H(i * 3 + j + 680) * 3.14, j === 2 ? [1., .95, .8] : [1., .7, .22], on * (.34 + j * .13));
-        cardLight.put(r.x, r.y, .1, .5 * k, .42 * k, H(i + 690) * 3.14, [1., .78, .36], on * (thick ? .26 : .17));
+        floorPool.put(r.x - .22 * k, r.y, .05, 1.5 * k, .74 * k, 0, [1., .64, .12], on * .46); // 斜めに差す光の当たりは、差す向きに長く伸びる
+        floorPool.put(r.x - .02 * k, r.y, .056, .46 * k, .3 * k, 0, [1., .9, .6], on * .3);
+        cardLight.put(r.x, r.y, .1, .85 * k, .55 * k, 0, [1., .76, .3], on * (thick ? .13 : .085));
       }
       const pl = io(seg(t, STRIKE - 450, STRIKE)) * (1 - io(seg(t, MELT + 100, MELT + 500))), gw = Math.pow(seg(t, STRIKE, MELT), 1.2);
-      for (let j = 0; j < 6 && pl > .01; j++) floorPool.put(foeAt.x + (H(j + 700) - .5) * (.8 + gw), foeAt.y + (H(j + 710) - .5) * (.6 + gw * .8), .08 + j * .003, (1.5 + gw * 1.1) * (1 - j * .12), (1.05 + gw * .8) * (1 - j * .12), H(j + 720) * 3.14, j > 3 ? [1., .96, .82] : [1., .68, .2], pl * (.2 + j * .05) * (.75 + .25 * gw));
-      if (pl > .01) cardLight.put(foeAt.x, foeAt.y, .14, 1.3 + gw * .8, 1.05 + gw * .6, .3, [1., .84, .45], pl * (.12 + .12 * gw));
-      for (let i = 0; i < 14; i++) floorDark.put(board.x + (((H(i + 730) + time * (.012 + H(i + 731) * .012)) % 1) - .5) * board.w * 1.3, board.y + (H(i + 732) - .5) * board.h * .9, .04, .9 + H(i + 733) * 1.1, .5 + H(i + 734) * .5, H(i + 735) * 3.14, [.004, .006, .03], dark * .34 * (1 - bye));
+      if (pl > .01) {
+        floorPool.put(foeAt.x, foeAt.y, .08, 1.7 + gw * 1.2, 1.8 + gw * 1.2, 0, [1., .6, .08], pl * (.55 + .25 * gw));
+        floorPool.put(foeAt.x, foeAt.y, .086, .8 + gw * .6, .9 + gw * .6, 0, [1., .94, .72], pl * (.6 + .3 * gw));
+        cardLight.put(foeAt.x, foeAt.y, .14, 1.2 + gw * .8, 1.3 + gw * .8, 0, [1., .84, .45], pl * (.1 + .12 * gw));
+      }
+      for (let i = 0; i < 8; i++) floorDark.put(board.x + (((H(i + 730) + time * (.012 + H(i + 731) * .012)) % 1) - .5) * board.w * 1.3, board.y + (H(i + 732) - .5) * board.h * .9, .04, 1.3 + H(i + 733) * 1.1, .9 + H(i + 734) * .6, H(i + 735) * 3.14, [.002, .004, .022], dark * .55 * (1 - bye));
     }
     floorPool.end(); cardLight.end(); floorDark.end();
     flash(A.set(foeAt.x, foeAt.y, .6), .6 + out(seg(t, STRIKE, STRIKE + 700)) * 3.2, (t > STRIKE && t < STRIKE + 700) ? (1 - seg(t, STRIKE, STRIKE + 700)) * .2 : 0);
@@ -306,7 +360,7 @@ export function build(ctx) {
 
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
   return {
-    end: END, layout, draw, low: [bg.m, drift.mesh, haze.mesh, ray.mesh, clouds.mesh, fog.mesh, fog2.mesh, cloud2.mesh, cloudDark.mesh, floorPool.mesh, floorDark.mesh],
+    end: END, layout, draw, low: [bg.m, drift.mesh, ray.mesh, cFar.mesh, cSea.mesh, cMid.mesh, cOver.mesh, cSide.mesh, fog.mesh, fog2.mesh, floorPool.mesh, floorDark.mesh],
     arrive: (ctx.targets || []).map(() => ARRIVE),
     white: t => Math.max(.3 * Math.pow(seg(t, STRIKE, MELT - 150), 1.5), io(seg(t, MELT - 120, MELT + 90))) * (1 - io(seg(t, MELT + 380, MELT + 1700))), // 明転：徐々に白くなり、最後に一気に全画面白、白から戻る
     // 明転：相手の札を打つ光で画面が白くなり、白の中で札が消え、白から戻る
