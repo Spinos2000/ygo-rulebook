@@ -15,8 +15,8 @@ const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 
 
 // 穴へ向かって巻き込む暗い渦の腕（ブラック・ホールの背景と同じ作り：内側ほど速く回る、層の違う腕）。NOISE の後に入れる
 const SWIRL = `float fb2(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.7) * .3 + n2(p * 4.3 + 9.1) * .15; }
-  vec3 swirl(vec2 d, float sc, float time){
-    float r = length(d) / sc + .001, a = atan(d.y, d.x) + 2.4 * log(r + .35) - time * (.28 + 1.5 / (r + .9)); vec2 w = vec2(cos(a), sin(a));
+  vec3 swirl(vec2 d, float sc, float time, float spin, float sink){
+    float r = length(d) / sc + .001, a = atan(d.y, d.x) + (2.4 + sink * .25) * log(r + .35) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .9); vec2 w = vec2(cos(a), sin(a));
     float n = fb2(w * 2.1 + vec2(r * .75, r * .31)), fine = fb2(w * 5.5 + vec2(-r * 1.9, r * 1.1) + 7.);
     float ridge = pow(.5 + .5 * sin(a * 3. + n * 3.2), 2.) * smoothstep(.3, .75, n);
     float glow = exp(-r * .6);
@@ -32,11 +32,11 @@ const SWIRL = `float fb2(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.7) * .3 + 
     return s; }`;
 
 // 時刻（ms）。0＝発動モーションの後
-const DARK = 150, CRACK = 500, OPEN = 2000, SHAKE = 3100, PULL = 3500, VANISH = 5000, CLOSE = 5400, BACK = 6300, END = 7900;
+const DARK = 150, CRACK = 500, OPEN0 = 700, OPEN = 2000, SHAKE = 2900, PULL = 3300, VANISH = 4700, CLOSE = 5000, BACK = 5900, END = 7500; // OPEN0＝穴が開き始める（亀裂と同時）、OPEN＝亀裂が走り終わり穴が最大
 
 /** メイン背景：青と紺に暗くなる天。下へ向かうほど暗く沈む */
 function sky(scene) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, hc: { value: new THREE.Vector2() }, sc: { value: 3 } };
+  const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, hc: { value: new THREE.Vector2() }, sc: { value: 3 }, spin: { value: 0 }, sink: { value: 0 }, flow: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 46, LIGHT ? 30 : 56, LIGHT ? 44 : 84), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: `varying vec3 c; varying vec2 vq; uniform float time, fill; ${NOISE}
       void main(){ vec2 q = position.xy; vq = q; float n = n2(q * .35 + vec2(0., time * .2)) * .65 + n2(q * 1. + vec2(time * .3, 3.)) * .35;
@@ -45,9 +45,9 @@ function sky(scene) {
         c = mix(deep, high, far * (.55 + n * .5)) * fill * (.3 + .7 * far);
         c += vec3(.012, .002, .006) * (1. - far) * fill; // 下は赤黒い底の気配
         gl_Position = projectionMatrix * modelViewMatrix * vec4(q, -(1. - n) * 1.4 - .3, 1.); }`,
-    fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc; uniform vec2 hc; ${NOISE} ${SWIRL}
-      void main(){ vec2 d = vq - hc; float r = length(d) / sc; vec3 add = swirl(d, sc * .5, time) * .85;
-        add += vec3(.45, .6, 1.) * starDots(vq, time) * .75 * smoothstep(.5, 1.6, r);
+    fragmentShader: `varying vec3 c; varying vec2 vq; uniform float alpha, time, fill, sc, spin, sink, flow; uniform vec2 hc; ${NOISE} ${SWIRL}
+      void main(){ vec2 d = vq - hc; float r = length(d) / sc; vec3 add = swirl(d, sc * .5, time, spin, sink) * (.85 + .35 * sink);
+        add += vec3(.45, .6, 1.) * starDots(hc + d * (1. + flow), time) * (.75 + .3 * sink) * smoothstep(.5, 1.6, r);
         gl_FragColor = vec4(c + add * fill, alpha); }` }));
   m.renderOrder = -3; m.frustumCulled = false; scene.add(m);
   return { m, u };
@@ -78,8 +78,8 @@ function pit(scene, S, cx, cy, board) {
           float w = wid * pow(1. - clamp(t, 0., 1.), .7) * (.5 + 1.1 * n2(vec2(t * 11., float(k) * 3.7))) + .004 * (1. - t), sd = abs(pp) - w;
           if (sd < best) { best = sd; bw = w; bside = pp; } }
         if (best < .05) {
-          if (best < 0.) { float dpt = clamp(-best / bw, 0., 1.); float glow = 1. - smoothstep(0., .2, dpt); col = vec3(.006, 0., .003) + vec3(.95, .05, .07) * glow * .85 + vec3(.2, .01, .025) * pow(dpt, 3.) * .25; al = 1.; }
-          else if (best < .006) { col = vec3(.9, .05, .07); al = .9; }
+          if (best < 0.) { float dpt = clamp(-best / bw, 0., 1.); float glow = 1. - smoothstep(0., .2, dpt); col = vec3(.005, 0., .002) + vec3(.8, .12, .035) * glow * glow * .6; al = 1.; }
+          else if (best < .0035) { col = vec3(.75, .12, .04); al = .75; }
           else if (best < .022) { col = vec3(.015, 0., .006); al = .9; }
           else { float lip = 1. - smoothstep(.022, .05, best); al = max(al, lip * (bside > 0. ? .45 : .7)); col = vec3(.015, 0., .006); }
         }
@@ -130,12 +130,12 @@ function shaft(scene, S, D, cx, cy, board) {
 
 /** 盤の面の暗転：穴から離れるほど暗く、穴のまわりだけ赤く照らす（盤の枠の内側だけ） */
 function veil(scene, S, cx, cy, board) {
-  const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 } };
+  const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, sink: { value: 0 }, flow: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time; ${NOISE} ${SWIRL}
+    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, sink, flow; ${NOISE} ${SWIRL}
       void main(){ float r = length(wp - c) / S; float dk = smoothstep(.1, .95, r) * 1.0, rg = exp(-r * 4.2) * (.8 + .2 * sin(time * 3.));
-        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); vec3 sw = swirl(wp - c, S * .5, time) + vec3(.45, .6, 1.) * starDots(wp, time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .6)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
+        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); vec3 sw = swirl(wp - c, S * .5, time, spin, sink) + vec3(.45, .6, 1.) * starDots(c + (wp - c) * (1. + flow), time) * .5; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .6)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
   m.position.set(board.x, board.y, .012); m.renderOrder = -1.9; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -197,21 +197,25 @@ export function build(ctx) {
   const SHARD = [[.1, .07, .09], [.7, .05, .07], [.07, .15, .6], [.14, .1, .12]];
   const quake = (t, t0, amp, dur) => t < t0 || t > t0 + dur ? 0 : amp * Math.exp(-(t - t0) / dur * 3.2) * (.6 + .4 * Math.abs(Math.sin((t - t0) / 38)));
 
+  // 渦の回転の位相：最初はゆっくり、穴が開くにつれて急加速（速さ 1 + 8q²、q は 0→1）。吸い込みに入ると一気に速い
+  const PD = PULL + 900 - OPEN0;
+  const phase = t => { if (t < OPEN0) return Math.max(0, t) / 1000; const x = Math.min(t - OPEN0, PD); let ph = OPEN0 + x + 8 * PD * Math.pow(x / PD, 3) / 3; if (t - OPEN0 > PD) { const d = t - OPEN0 - PD; ph += d + 8 * 450 * (1 - Math.exp(-d / 450)); } return ph / 1000; };
   const draw0 = t => {
     const time = Math.max(0, t) / 1000;
+    const spinT = phase(t), suck = seg(t, PULL - 300, VANISH), pullIn = .82 * Math.pow(suck, 1.8) * (1 - io(seg(t, VANISH, VANISH + 300)) * 0); // 粒・カケラが穴へ吸い込まれる割合
     const dark = io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300)));
-    bg.u.time.value = time; bg.u.alpha.value = .98 * dark; bg.u.fill.value = io(seg(t, 300, 1400)); bg.m.visible = dark > .002; bg.m.position.set(board.x, board.y, 0);
-    const open = io(seg(t, OPEN, OPEN + 1100)) * (1 - io(seg(t, CLOSE, CLOSE + 1100))); // 穴の開き具合
-    const cr = io(seg(t, CRACK, OPEN + 300)) * (1 - io(seg(t, CLOSE + 100, CLOSE + 800)));
+    bg.u.spin.value = spinT; bg.u.sink.value = Math.pow(suck, 1.4) * (1 - io(seg(t, VANISH, VANISH + 700))); bg.u.flow.value = Math.min(.9, (spinT - time) * .035) * (1 - io(seg(t, CLOSE, CLOSE + 1000))); bg.u.time.value = time; bg.u.alpha.value = .98 * dark; bg.u.fill.value = io(seg(t, 300, 1400)); bg.m.visible = dark > .002; bg.m.position.set(board.x, board.y, 0);
+    const open = io(seg(t, OPEN0, OPEN + 100)) * (1 - io(seg(t, CLOSE, CLOSE + 1100))); // 穴の開き具合
+    const cr = io(seg(t, CRACK, OPEN)) * (1 - io(seg(t, CLOSE + 100, CLOSE + 800)));
     const closeK = 1 - io(seg(t, CLOSE, CLOSE + 700));
-    vl.m.visible = dark > .01; vl.u.k.value = dark * (1 - seg(t, CLOSE, CLOSE + 900) * .6) * (1 + .25 * io(seg(t, PULL, VANISH)) * (1 - io(seg(t, VANISH, VANISH + 600)))); vl.u.time.value = time;
+    vl.u.spin.value = bg.u.spin.value; vl.u.sink.value = bg.u.sink.value; vl.u.flow.value = bg.u.flow.value; vl.m.visible = dark > .01; vl.u.k.value = dark * (1 - seg(t, CLOSE, CLOSE + 900) * .6) * (1 + .25 * io(seg(t, PULL, VANISH)) * (1 - io(seg(t, VANISH, VANISH + 600)))); vl.u.time.value = time;
     let shake = 0;
 
     // メインオブジェクト：亀裂（黒・縁だけ赤い光）→ 穴（段のある岩の壁）
     hole.mesh.visible = t > CRACK; hole.u.open.value = open; hole.u.cr.value = cr; hole.u.time.value = time;
     deep.mesh.visible = open > .012; deep.u.open.value = open; deep.u.time.value = time;
     for (let k = 0; k < NA + NBR; k++) {
-      const main = k < NA, kk = main ? k : k - NA, t0 = CRACK + (main ? kk * 110 : 500 + kk * 110), g = io(seg(t, t0, t0 + 480)) * closeK;
+      const main = k < NA, kk = main ? k : k - NA, t0 = CRACK + (main ? kk * 130 : 450 + kk * 110), g = io(seg(t, t0, t0 + (main ? 760 : 620))) * closeK;
       hole.u.grow.value[k] = g; if (main) shake = Math.max(shake, quake(t, t0 + 120, .07, 380));
     }
 
@@ -230,9 +234,9 @@ export function build(ctx) {
       const tb = OPEN - 100 + H(i + 50) * 2300, life = 3200 + H(i + 51) * 1800, age = (t - tb) / life;
       if (age < 0 || age > 1) { shards.put(i, 0, 0, -9, 0, 0, 0, null, SHARD[0]); continue; }
       const a = H(i + 52) * 6.283, va = H(i + 60) * 6.283, e = 1 - Math.pow(1 - age, 2), far = U * (1.2 + H(i + 53) * 2.6) * e;
-      const x = foeAt.x + Math.cos(a) * edgeAt(a) * S * .8 + Math.cos(va) * far, y = foeAt.y + Math.sin(a) * edgeAt(a) * S * .8 + Math.sin(va) * far;
+      const x = foeAt.x + (Math.cos(a) * edgeAt(a) * S * .8 + Math.cos(va) * far) * (1 - pullIn), y = foeAt.y + (Math.sin(a) * edgeAt(a) * S * .8 + Math.sin(va) * far) * (1 - pullIn);
       const z = .05 + (.1 + H(i + 54) * .3) * Math.sin(Math.min(1, age * 1.4) * Math.PI * .5) + Math.sin(time * 1.1 + i * 2.1) * .02;
-      const sz = inBoard(x, y) ? U * (.05 + H(i + 55) * .06) * io(seg(age, 0, .12)) * (1 - io(seg(age, .6, 1))) * closeK : 0;
+      const sz = inBoard(x, y) ? U * (.05 + H(i + 55) * .06) * io(seg(age, 0, .12)) * (age < .6 ? 1 : 1 - io(seg(age, .6, 1))) * closeK * (1 - .8 * pullIn) : 0;
       ax.set(H(i + 56) - .5, H(i + 57) - .5, H(i + 58) - .5).normalize(); qa.setFromAxisAngle(ax, time * (.3 + H(i + 59) * .7) + i);
       shards.put(i, x, y, z, sz * 1.3, sz, sz * 1.5, qa, SHARD[i % 4]);
     }
@@ -250,13 +254,13 @@ export function build(ctx) {
     // 高さ違いの粒子の層：穴のまわりを漂う灰（中）と、高く舞い上がって穴へ吸い込まれる火の粉（上）
     if (open > .05) {
       for (let n = 0; n < (LIGHT ? 26 : 50); n++) {
-        const life = 4200 + H(n + 400) * 3000, age = ((t - OPEN - H(n + 401) * life) % life + life) % life / life, a = H(n + 402) * 6.283 + time * (.08 + H(n + 407) * .1) * (n % 2 ? 1 : -1), rr = S * (.5 + H(n + 403) * 1.1) * (1 - age * .45);
-        const x = foeAt.x + Math.cos(a) * rr, y = foeAt.y + Math.sin(a) * rr; if (!inBoard(x, y)) continue;
+        const life = 4200 + H(n + 400) * 3000, age = ((t - OPEN - H(n + 401) * life) % life + life) % life / life, a = H(n + 402) * 6.283 + time * (.08 + H(n + 407) * .1) * (n % 2 ? 1 : -1), rr = S * (.5 + H(n + 403) * 1.1) * (1 - age * .45) * (1 - pullIn * .95);
+        const x = foeAt.x + Math.cos(a + pullIn * 2.4) * rr, y = foeAt.y + Math.sin(a + pullIn * 2.4) * rr; if (!inBoard(x, y)) continue;
         orbs.put(x, y, .25 + H(n + 404) * .5 + Math.sin(time * .9 + n) * .08, .035 + H(n + 405) * .035, n % 4 === 0 ? NAVY : DARKRED, Math.sin(age * Math.PI) * .55 * open * dark * closeK);
       }
       for (let n = 0; n < (LIGHT ? 14 : 30); n++) {
-        const life = 3000 + H(n + 410) * 2200, age = ((t - OPEN - H(n + 411) * life) % life + life) % life / life, a = H(n + 412) * 6.283, rr = S * (.35 + H(n + 413) * .95) * (1 - age * age * .75);
-        const x = foeAt.x + Math.cos(a + age * 1.6) * rr, y = foeAt.y + Math.sin(a + age * 1.6) * rr; if (!inBoard(x, y)) continue;
+        const life = 3000 + H(n + 410) * 2200, age = ((t - OPEN - H(n + 411) * life) % life + life) % life / life, a = H(n + 412) * 6.283, rr = S * (.35 + H(n + 413) * .95) * (1 - age * age * .75) * (1 - pullIn * .95);
+        const x = foeAt.x + Math.cos(a + age * 1.6 + pullIn * 2.8) * rr, y = foeAt.y + Math.sin(a + age * 1.6 + pullIn * 2.8) * rr; if (!inBoard(x, y)) continue;
         orbs.put(x, y, 1.1 + H(n + 414) * 1.1 - age * 1.7, .045 + H(n + 415) * .04, n % 3 === 0 ? [1, .35, .08] : RED, Math.sin(age * Math.PI) ** .7 * .85 * open * dark * closeK);
       }
     }
@@ -272,15 +276,15 @@ export function build(ctx) {
 
     // サブオブジェクト：相手のモンスター。穴の上で震え、縁から傾いて穴の奥へ落ち、深さで暗くなって消える（除外）
     if (foe) {
-      const trem = io(seg(t, SHAKE, PULL)) * (1 - seg(t, PULL, PULL + 200)) * .03, pull = io(seg(t, PULL, VANISH));
+      const trem = io(seg(t, SHAKE, PULL)) * (1 - seg(t, PULL, PULL + 200)) * .03, pull = Math.pow(seg(t, PULL, VANISH), 2.1); // 最初は縁でためらい、一気に急加速で穴へ
       foe.holder.quaternion.identity();
-      foe.holder.position.set(foeAt.x + Math.sin(t / 23) * trem, foeAt.y + Math.cos(t / 29) * trem * .6, .06 + .1 * io(seg(t, OPEN + 600, SHAKE)) * (1 - pull) - Math.pow(pull, 1.4) * D * .9);
-      foe.card.rotation.set(.8 * Math.pow(pull, .7), .35 * Math.sin(pull * 3.1), .4 * pull);
-      foe.card.scale.setScalar(kf * (1 + .06 * io(seg(t, OPEN + 600, SHAKE))) * (1 - .9 * Math.pow(pull, 1.1)));
-      foe.card.opacity(t >= 0 && pull < .995 ? 1 - io(seg(pull, .45, .97)) : 0);
+      foe.holder.position.set(foeAt.x + Math.sin(t / 23) * trem, foeAt.y + Math.cos(t / 29) * trem * .6, .06 + .1 * io(seg(t, OPEN0 + 900, SHAKE)) * (1 - pull) - Math.pow(pull, 1.4) * D * .9);
+      foe.card.rotation.set(.8 * Math.pow(pull, .7), .35 * Math.sin(pull * 3.1), .4 * pull + 2.2 * pull * pull);
+      foe.card.scale.setScalar(kf * (1 + .06 * io(seg(t, OPEN0 + 900, SHAKE))) * (1 - .9 * Math.pow(pull, 1.1)));
+      foe.card.opacity(t >= 0 && pull < .995 ? 1 - io(seg(pull, .5, .97)) : 0);
       // 画面の揺れ：亀裂のたびに小さく → 穴が開く瞬間に大きく → 落ちる間は重く揺れ続ける → 消える瞬間と閉じ切る時にずしん
-      shake = Math.max(shake, quake(t, OPEN, .16, 900), .035 * io(seg(t, OPEN + 500, SHAKE)) * (1 - io(seg(t, PULL, PULL + 400))) * (.7 + .3 * Math.sin(t / 53)),
-        (.075 + .05 * Math.sin(t / 47) * Math.sin(t / 131)) * io(seg(t, PULL, PULL + 700)) * (.8 + .5 * io(seg(t, PULL, VANISH))) * (1 - io(seg(t, VANISH, VANISH + 500))), quake(t, VANISH, .12, 600), quake(t, CLOSE + 1000, .07, 500));
+      shake = Math.max(shake, quake(t, OPEN, .13, 800), .05 * io(seg(t, OPEN0, OPEN)) * (1 - io(seg(t, OPEN + 300, OPEN + 900))) * (.7 + .3 * Math.sin(t / 41)), .03 * io(seg(t, OPEN + 600, SHAKE)) * (1 - io(seg(t, PULL, PULL + 300))) * (.7 + .3 * Math.sin(t / 53)),
+        (.05 + .14 * Math.pow(seg(t, PULL, VANISH - 100), 2)) * (.8 + .2 * Math.sin(t / 37) * Math.sin(t / 97)) * io(seg(t, PULL, PULL + 400)) * (1 - seg(t, VANISH - 100, VANISH + 100)), quake(t, VANISH, .15, 700), quake(t, CLOSE + 1000, .07, 500));
       // 除外：消えた所から青と赤黒い光の粒が盤の面を滑って、除外ゾーンへ向かう
       for (let n = 0; n < 24; n++) {
         const tb = VANISH - 300 + H(n + 70) * 600, age = (t - tb) / 1300; if (age < 0 || age > 1) continue;
