@@ -14,7 +14,17 @@
 /* ホーム画面に追加（アプリ化）：本番と試作で同じファイルを使うので、場所に合わせてリンクを作る */
 (function(){var base=location.pathname.indexOf('/preview/')>=0?'../':'';window.YGO_BASE=base;
   [['manifest','manifest.webmanifest'],['apple-touch-icon','icons/apple-touch-icon.png']].forEach(function(a){var l=document.createElement('link');l.rel=a[0];l.href=base+a[1];document.head.appendChild(l);});
-  if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register(base+'sw.js',{scope:base||'./'}).catch(function(){});});
+  if('serviceWorker' in navigator){
+    /* 試作版は preview/sw.js（Workbox）。中に入っていれば、CPU対戦の部品まで先に取っておく（本番は今までどおり1つ上の sw.js） */
+    var reg=null,warmed=false,warm=function(){if(!base||!reg||warmed||document.documentElement.classList.contains('gated'))return;
+      /* この ready ではなく、登録した preview/sw.js が動き出すのを待つ（初回は1つ上の sw.js が先にいる） */
+      var w=reg.active;if(!w){setTimeout(warm,500);return;}warmed=true;
+      var urls=[].map.call(document.querySelectorAll('script[src],link[rel=stylesheet]'),function(e){return e.src||e.href;});
+      try{performance.getEntriesByType('resource').forEach(function(x){if(x.name.indexOf('https://fonts.gstatic.com/')===0)urls.push(x.name);});}catch(e){}
+      w.postMessage({type:'warm',urls:urls});};
+    navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='warmed')window.YGO_WARMED=e.data;});
+    window.addEventListener('ygo:in',warm);
+    window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(r){reg=r;warm();}).catch(function(){});});}
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.YGO_INSTALL=e;document.dispatchEvent(new Event('ygo:installable'));});})();
 </script>
 <script>
@@ -2116,7 +2126,7 @@ document.addEventListener('DOMContentLoaded',function(){var d=document.getElemen
   var Y=window.YGO,KEY='ygo-gate-ok';
   function $(id){return document.getElementById(id);}
   function show(msg,btn){$('gate-msg').textContent=msg;['in','retry','out'].forEach(function(k){$('gate-'+k).hidden=(btn||[]).indexOf(k)<0;});}
-  function open(){document.documentElement.classList.remove('gated');window.dispatchEvent(new Event('resize'));}
+  function open(){document.documentElement.classList.remove('gated');window.dispatchEvent(new Event('ygo:in'));window.dispatchEvent(new Event('resize'));}
   function saved(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
   function save(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY);}catch(e){}}
   $('gate-retry').onclick=function(){location.reload();};
