@@ -347,7 +347,16 @@ export function build(ctx) {
     end: END, layout, draw, low: lows,
     arrive: (ctx.targets || []).map(() => null),
     light: t => 1 - (.78 + .1 * io(seg(t, PULL, PULL + 600)) * (1 - io(seg(t, VANISH, VANISH + 600)))) * io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))),
-    cues: { crack: CRACK / 1000, open: OPEN / 1000, pull: PULL / 1000, vanish: VANISH / 1000, close: CLOSE / 1000, back: BACK / 1000, end: END / 1000 },
+    // 効果音（lab-sfxpit.js）に渡す時刻（秒。演出の始まりから）。x は盤の中心からの左右（-1〜1）
+    cues: (() => {
+      const bx = x => Math.max(-1, Math.min(1, (x - board.x) / (board.w * .5)));
+      const arms = Array.from({ length: NA + NBR }, (_, k) => ({ t: t0s[k] / 1000, dur: durs[k] / 1000, main: k < NA, x: bx(armOx[k] + Math.cos(armAng[k]) * armLen[k] * .5) }));
+      const slabsT = Array.from({ length: NSL }, (_, i) => { const k = i % NA, j = (i / NA) | 0, tpos = .16 + ((j + H(i + 100)) / SLPER) * .62; return { t: (t0s[k] + durs[k] * (tpos + .08)) / 1000, x: bx(armOx[k] + Math.cos(armAng[k]) * armLen[k] * tpos) }; });
+      const debrisT = Array.from({ length: NDB }, (_, i) => { const k = i % NA, tpos = .1 + H(i + 600) * .7; return { t: (t0s[k] + durs[k] * (tpos + .28)) / 1000 + .5, x: bx(armOx[k] + Math.cos(armAng[k]) * armLen[k] * tpos), v: H(i + 602) }; });
+      const glints = Array.from({ length: 24 }, (_, n) => ({ t: (VANISH - 300 + H(n + 70) * 600) / 1000 + .3, ban: n % 3 === 0, x: bx(foeAt.x + Math.cos(H(n + 71) * 6.283) * S * .1) }));
+      return { crack: CRACK / 1000, open0: OPEN0 / 1000, open: OPEN / 1000, shake: SHAKE / 1000, ts: TS / 1000, tr: TR / 1000, pull: PULL / 1000, eat0: (VANISH - 700) / 1000, eat1: (VANISH + 200) / 1000, vanish: VANISH / 1000, close: CLOSE / 1000, back: BACK / 1000, end: END / 1000,
+        arms, slabs: slabsT, debris: debrisT, glints, hole: bx(foeAt.x), ban: bx(ban.x), gy: bx(gyMine.x), rot: ms => rotPh(ms * 1000) };
+    })(),
     warm: [300, 1000, 2000, 2800, 3500, 4300, 5000, 6000, 7000],
   };
 }

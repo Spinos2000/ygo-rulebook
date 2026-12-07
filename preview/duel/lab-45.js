@@ -60,7 +60,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209241000' : DECREE ? './lab-decree45.js?v=20261208120000' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209250000' : DECREE ? './lab-decree45.js?v=20261208120000' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -314,7 +314,7 @@ async function main() {
     g.n.textContent = got + mine ? String(Number(g.was) + got + mine) : g.was; g.n.style.scale = String(1 + Math.max(0, glow) * .6);
   });
   rest();
-  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = PIT ? { play() {}, stop() {}, unlock() {} } : DECREE ? (await import('./lab-sfxdecree.js?v=20261208120000')).decreeSound(fx.cues, LEAD / 1000) : MIRROR ? (await import('./lab-sfxmirror.js?v=20261207051000')).mirrorSound(fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-sfxhole.js?v=20261206033928')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
+  const { cardSound } = await import('./lab-sfx45.js?v=20261205225046'); const sound = PIT ? (await import('./lab-sfxpit.js?v=20261209250300')).pitSound(fx.cues, LEAD / 1000) : DECREE ? (await import('./lab-sfxdecree.js?v=20261208120000')).decreeSound(fx.cues, LEAD / 1000) : MIRROR ? (await import('./lab-sfxmirror.js?v=20261207051000')).mirrorSound(fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-sfxhole.js?v=20261206033928')).holeSound(fx.cues, LEAD / 1000) : cardSound(fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
   let sounded = false;
   const keysShow = on => { const k = $('keys'); k.style.opacity = on ? 1 : MIRROR || DECREE ? 0 : .3; k.style.pointerEvents = on || !(MIRROR || DECREE) ? '' : 'none'; }; // ミラーフォースは演出中、ボタンを隠す（終わったら戻す）
   const loop = now => { if (!t0) t0 = now; const el = now - t0; elapsed = el - LEAD; if (!AIMED && !sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } draw(Math.min(el, total)); raf = el < total ? requestAnimationFrame(loop) : 0; if (!raf) { hand.busy(false); keysShow(true); } };
