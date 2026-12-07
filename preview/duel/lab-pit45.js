@@ -16,15 +16,15 @@ const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 
 // 穴へ向かって巻き込む暗い渦の腕（ブラック・ホールの背景と同じ作り：内側ほど速く回る、層の違う腕）。NOISE の後に入れる
 const SWIRL = `float fb2(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.7) * .3 + n2(p * 4.3 + 9.1) * .15; }
   vec3 swirl(vec2 d, float sc, float time, float spin, float sink){
-    float r = length(d) / sc + .001, a = atan(d.y, d.x) + (2.4 + sink * .25) * log(r + .35) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .9); vec2 w = vec2(cos(a), sin(a));
-    float n = fb2(w * 2.1 + vec2(r * .75, r * .31)), fine = fb2(w * 5.5 + vec2(-r * 1.9, r * 1.1) + 7.);
+    float r = length(d) / sc + .001, rp = r + spin * .14 + spin * spin * .006, a = atan(d.y, d.x) + (2.4 + sink * .25) * log(r + .35) - spin * .28 - (time + (spin - time) * .1) * 1.5 / (r + .9); vec2 w = vec2(cos(a), sin(a));
+    float n = fb2(w * 2.1 + vec2(rp * .75, rp * .31)), fine = fb2(w * 5.5 + vec2(-rp * 1.9, rp * 1.1) + 7.);
     float ridge = pow(.5 + .5 * sin(a * 3. + n * 3.2), 2.) * smoothstep(.3, .75, n);
     float glow = exp(-r * .6);
     vec3 c = vec3(.002, .003, .014);
     c = mix(c, vec3(.006, .03, .15), smoothstep(.12, .45, ridge));
     c = mix(c, vec3(.03, .1, .42), smoothstep(.35, .7, ridge) * smoothstep(.35, .65, fine));
     c += vec3(.2, .4, 1.) * pow(smoothstep(.65, .99, ridge), 2.2) * smoothstep(.5, .8, fine) * .7;
-    c = mix(c, c * vec3(2.6, .3, .3) + vec3(.1, .008, .012), glow);   // 穴の近くは血の赤
+    c = mix(c, c * vec3(2.6, .3, .3) + vec3(.1, .008, .012), glow * clamp(.35 + 1.1 * n, 0., 1.));   // 穴の近くは血の赤
     return c * smoothstep(.15, .8, r) * mix(1., .4, smoothstep(5., 12., r)); }
   float starDots(vec2 p, float time){ float s = 0.;
     for (int k = 0; k < 2; k++) { vec2 g = p * (k == 0 ? 6. : 13.), id = floor(g), f = fract(g) - .5; float h = h2(id + float(k) * 17.); vec2 o = (vec2(h2(id + 3.1), h2(id + 7.7)) - .5) * .6;
@@ -183,15 +183,8 @@ export function build(ctx) {
   const deep = shaft(scene, S, D, foeAt.x, foeAt.y, board, { open: hole.u.open, wid: hole.u.wid, hwM: hole.u.hwM, rcM: hole.u.rcM, arm: hole.u.arm, grow: hole.u.grow }); lows.push(deep.mesh);
   const NA = 7, NBR = 6, SLPER = LIGHT ? 2 : 3, NSL = NA * SLPER, NS = LIGHT ? 24 : 40, NDB = LIGHT ? 14 : 26;
   const slabs = solids(scene, new THREE.BoxGeometry(1, 1, 1), NSL, { alpha: 1, rim: [1, .08, .1], rimK: 1.6, order: -1.6 });
-  const shards = solids(scene, new THREE.OctahedronGeometry(1, 0), NS, { alpha: 1, rim: [.9, .1, .12], rimK: .9, order: -1.4 });
   const orbs = softMotes(scene, LIGHT ? 300 : 520, { order: -1.3 });
   // 地面を這う風の帯（細い帯を CPU で毎コマ更新）
-  const NWR = LIGHT ? 20 : 32, MR = LIGHT ? 9 : 12, RDP = .034, ribPos = new Float32Array(NWR * MR * 6), ribCol = new Float32Array(NWR * MR * 8), ribP = new Float32Array(MR * 4), ribIdx = [];
-  for (let n = 0; n < NWR; n++) for (let j = 0; j < MR - 1; j++) { const v = (n * MR + j) * 2; ribIdx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
-  const ribGeo = new THREE.BufferGeometry(); ribGeo.setAttribute('position', new THREE.BufferAttribute(ribPos, 3)); ribGeo.setAttribute('col', new THREE.BufferAttribute(ribCol, 4)); ribGeo.setIndex(ribIdx);
-  const ribbons = new THREE.Mesh(ribGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'attribute vec4 col; varying vec4 c; void main(){ c = col; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec4 c; void main(){ gl_FragColor = vec4(c.rgb, c.a); }' }));
-  ribbons.renderOrder = -1.25; ribbons.frustumCulled = false; ribbons.visible = false; scene.add(ribbons); lows.push(ribbons);
   const debris = solids(scene, new THREE.OctahedronGeometry(1, 0), NDB, { alpha: 1, rim: [1, .25, .06], rimK: 1.1, order: -1.5 });
   lows.push(slabs.mesh, debris.mesh, orbs.mesh);
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
@@ -263,19 +256,6 @@ export function build(ctx) {
     }
     debris.end();
 
-    // 砕け散った地面のカケラ：穴の割れ目から、四方八方へ不規則に、ゆっくり回りながら低い空中を漂って遠ざかり、薄れて消える
-    for (let i = 0; i < NS; i++) {
-      const tb = OPEN - 100 + H(i + 50) * 2300, life = 3200 + H(i + 51) * 1800, age = (t - tb) / life;
-      if (age < 0 || age > 1) { shards.put(i, 0, 0, -9, 0, 0, 0, null, SHARD[0]); continue; }
-      const a = H(i + 52) * 6.283, va = H(i + 60) * 6.283, e = 1 - Math.pow(1 - age, 2), far = U * (1.2 + H(i + 53) * 2.6) * e;
-      const x = foeAt.x + (Math.cos(a) * edgeAt(a) * S * .8 + Math.cos(va) * far) * (1 - pullIn), y = foeAt.y + (Math.sin(a) * edgeAt(a) * S * .8 + Math.sin(va) * far) * (1 - pullIn);
-      const z = .05 + (.1 + H(i + 54) * .3) * Math.sin(Math.min(1, age * 1.4) * Math.PI * .5) + Math.sin(time * 1.1 + i * 2.1) * .02;
-      const sz = inBoard(x, y) ? U * (.05 + H(i + 55) * .06) * io(seg(age, 0, .12)) * (age < .6 ? 1 : 1 - io(seg(age, .6, 1))) * closeK * (1 - .8 * pullIn) : 0;
-      ax.set(H(i + 56) - .5, H(i + 57) - .5, H(i + 58) - .5).normalize(); qa.setFromAxisAngle(ax, time * (.3 + H(i + 59) * .7) + i);
-      shards.put(i, x, y, z, sz * 1.3, sz, sz * 1.5, qa, SHARD[i % 4]);
-    }
-    shards.end();
-
     // 穴から立ちのぼる赤い火の粉（ゆっくり、重く）
     orbs.begin();
     if (open > .05) for (let n = 0; n < (LIGHT ? 36 : 60); n++) {
@@ -288,39 +268,15 @@ export function build(ctx) {
     // 高さ違いの粒子の層：穴のまわりを漂う灰（中）と、高く舞い上がって穴へ吸い込まれる火の粉（上）
     if (open > .05) {
       for (let n = 0; n < (LIGHT ? 26 : 50); n++) {
-        const life = 4200 + H(n + 400) * 3000, age = ((t - OPEN - H(n + 401) * life) % life + life) % life / life, a = H(n + 402) * 6.283 + time * (.08 + H(n + 407) * .1) * (n % 2 ? 1 : -1), rr = S * (.5 + H(n + 403) * 1.1) * (1 - age * .45) * (1 - pullIn * .95);
-        const x = foeAt.x + Math.cos(a + pullIn * 2.4) * rr, y = foeAt.y + Math.sin(a + pullIn * 2.4) * rr; if (!inBoard(x, y)) continue;
+        const life = 4200 + H(n + 400) * 3000, age = ((t - OPEN - H(n + 401) * life) % life + life) % life / life, a = H(n + 402) * 6.283 + time * (.08 + H(n + 407) * .1) * (n % 2 ? 1 : -1), rr = S * (.5 + H(n + 403) * 1.1) * (1 - age * .45);
+        const x = foeAt.x + Math.cos(a) * rr, y = foeAt.y + Math.sin(a) * rr; if (!inBoard(x, y)) continue;
         orbs.put(x, y, .25 + H(n + 404) * .5 + Math.sin(time * .9 + n) * .08, .035 + H(n + 405) * .035, n % 4 === 0 ? NAVY : DARKRED, Math.sin(age * Math.PI) * .55 * open * dark * closeK);
       }
       for (let n = 0; n < (LIGHT ? 14 : 30); n++) {
-        const life = 3000 + H(n + 410) * 2200, age = ((t - OPEN - H(n + 411) * life) % life + life) % life / life, a = H(n + 412) * 6.283, rr = S * (.35 + H(n + 413) * .95) * (1 - age * age * .75) * (1 - pullIn * .95);
-        const x = foeAt.x + Math.cos(a + age * 1.6 + pullIn * 2.8) * rr, y = foeAt.y + Math.sin(a + age * 1.6 + pullIn * 2.8) * rr; if (!inBoard(x, y)) continue;
+        const life = 3000 + H(n + 410) * 2200, age = ((t - OPEN - H(n + 411) * life) % life + life) % life / life, a = H(n + 412) * 6.283, rr = S * (.35 + H(n + 413) * .95) * (1 - age * age * .75);
+        const x = foeAt.x + Math.cos(a + age * 1.6) * rr, y = foeAt.y + Math.sin(a + age * 1.6) * rr; if (!inBoard(x, y)) continue;
         orbs.put(x, y, 1.1 + H(n + 414) * 1.1 - age * 1.7, .045 + H(n + 415) * .04, n % 3 === 0 ? [1, .35, .08] : RED, Math.sin(age * Math.PI) ** .7 * .85 * open * dark * closeK);
       }
-    }
-
-    // 地面を這う風：四方から盤の面すれすれの低い層で穴へ巻き込まれる、尾を引く細長い帯。外は遅く、穴に近づくほど速く細く、縁で赤橙に染まって吸われる。最初はゆっくり、穴が開くと急加速
-    {
-      const windK = io(seg(t, 600, 1800)) * (1 - io(seg(t, VANISH + 300, VANISH + 1200))) * dark, P = ribP;
-      for (let n = 0; n < NWR; n++) {
-        const rS = S * (.45 + H(n + 500) * .6), a0 = H(n + 501) * 6.283, base = (H(n + 502) + spinT * (.1 + H(n + 503) * .04)) % 1, zl = .04 + H(n + 504) * .1;
-        for (let j = 0; j < MR; j++) {
-          const pr = base - j * RDP, prc = Math.max(0, pr), e = Math.pow(prc, 1.7), r = rS * (1 - e) + .1 * S, a = a0 + (1.0 + H(n + 506) * .7) * e;
-          P[j * 4] = foeAt.x + Math.cos(a) * r; P[j * 4 + 1] = foeAt.y + Math.sin(a) * r; P[j * 4 + 2] = .035 + zl * (1 - e) + Math.sin(time * 1.3 + n) * .012; P[j * 4 + 3] = r;
-        }
-        for (let j = 0; j < MR; j++) {
-          const pr = base - j * RDP, j0 = Math.max(0, j - 1), j1 = Math.min(MR - 1, j + 1);
-          let tx = P[j1 * 4] - P[j0 * 4], ty = P[j1 * 4 + 1] - P[j0 * 4 + 1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-          const r = P[j * 4 + 3], fade = 1 - j / (MR - 1), hw = U * .07 * (.25 + .75 * fade) * (.3 + .7 * Math.min(1, r / rS)), near = 1 - smoothstep01(r / (S * .45));
-          const ok = pr > 0 && inBoard(P[j * 4], P[j * 4 + 1]), al = ok ? Math.min(1, windK * Math.pow(Math.sin(Math.min(1, pr) * Math.PI), .6) * Math.pow(fade, 1.1) * .75) : 0;
-          for (let sd = 0; sd < 2; sd++) {
-            const v = (n * MR + j) * 2 + sd, q = sd ? 1 : -1;
-            ribPos[v * 3] = P[j * 4] - ty * hw * q; ribPos[v * 3 + 1] = P[j * 4 + 1] + tx * hw * q; ribPos[v * 3 + 2] = P[j * 4 + 2];
-            ribCol[v * 4] = lerp(lerp(WIND[0], WINDHEAD[0], fade), WINDHOT[0], near); ribCol[v * 4 + 1] = lerp(lerp(WIND[1], WINDHEAD[1], fade), WINDHOT[1], near); ribCol[v * 4 + 2] = lerp(lerp(WIND[2], WINDHEAD[2], fade), WINDHOT[2], near); ribCol[v * 4 + 3] = al;
-          }
-        }
-      }
-      ribbons.geometry.attributes.position.needsUpdate = true; ribbons.geometry.attributes.col.needsUpdate = true; ribbons.visible = windK > .01;
     }
 
     // 穴の底から重くたちのぼる暗い赤の煙と、開く瞬間の砂ぼこり
