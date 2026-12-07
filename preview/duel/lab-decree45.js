@@ -35,7 +35,7 @@ function sky(scene) {
       float dens(vec2 p){ return lump(p) * .8 + n2(p * 4.1 + 1.7) * .14 + n2(p * 8.3 + 3.3) * .06; }      // ふちの細かいちぎれ
       void main(){
         float far = smoothstep(-5., 9., vq.y);
-        vec2 p = vq * vec2(.66, .8) + vec2(time * .07, 0.);
+        vec2 p = vq * vec2(.5, .6) + vec2(time * .056, 0.);
         float d = dens(p), body = lump(p), up = lump(p + vec2(-.08, .3)); // 光は上（少し左）から
         float cover = smoothstep(.53, .8, d), thick = smoothstep(.5, .8, body), lit = smoothstep(-.1, .24, body - up);
         vec3 col = mix(vec3(.003, .006, .03), vec3(.012, .042, .2), far);   // 晴れ間は深い青（金の雲との差を出す）
