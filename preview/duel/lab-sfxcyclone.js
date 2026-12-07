@@ -5,6 +5,7 @@
 //   B（タップの後）：短い帯電 → 雷「パリィｨッ」（全体で一番大きい）→ 腹に響く雷鳴 → 札が砕ける → 風が吸い込まれて静かになる → 札が墓地へ
 //   ほかにタップの反応音
 // 映像との合わせ方は frame() が1か所で行う（毎コマ呼ばれ、足りない音を今の時刻の位置から鳴らす。端末の音の出遅れぶんは前倒し）
+import { breakSound } from './lab-sfx-break.js?v=20261205225046';
 const RATE = 44100, TAU = Math.PI * 2;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', suck: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', glass: '221528__unfa__glass-break.mp3' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
@@ -216,9 +217,7 @@ async function partB(src, T, roar, seed) {
   for (let n = 0, t = .09; n < 11; n++, t += .07 + R(n + 81) * .11) k.noise(hit + t, .16 + R(n + 82) * .2, (.7 - n * .05) * (.55 + R(n + 83) * .8), 260 + R(n + 84) * 520, 34, { pan: (R(n + 85) - .5) * 1.4, decay: .55, n: 840 + n, rv: .55 });   // ゴロゴロと転がる
   k.cue('boom', roll, { speed: .82, hp: 28, env: [[.012, .75], [.7, .38], [2.1, 0]], rv: .5 });
   k.cue('boom', roll, { speed: 2.0, hp: 110, lp: 1900, env: [[.008, .4], [.35, .15], [.85, 0]], rv: .35 });
-  // ── 札が砕ける
-  k.cue('glass', hit + .012, { speed: .82, hp: 320, env: [[.003, .52], [.18, .26], [.65, 0]], rv: .25 });
-  for (let n = 0; n < 6; n++) k.card(n + 1, hit + .015 + n * .017 + R(n + 91) * .02, .42 - n * .035, (R(n + 92) - .5) * 1.2, .72 + R(n + 93) * .7);
+  // ── 砕けた破片が散って当たる（砕ける瞬間の「バリーン」は、大きさをそろえた後に下で足す）
   for (let t = .07, n = 0; t < 1.05; n++, t += .018 + R(n + 94) * .05 + t * .035) k.clack(hit + t, (.95 - t * .7) * (.45 + R(n + 95) * .9), (R(n + 96) - .5) * 1.7, 1300 + R(n + 97) * 1400, .3);
   [.33, .5, .64].forEach((t, i) => k.card(i + 7, hit + t + R(i + 98) * .05, .2 - i * .045, (R(i + 99) - .5), 1.1 + R(i + 100) * .3));   // 破片が盤に落ちる
   // ── 破片が墓地へ
@@ -248,7 +247,21 @@ async function partB(src, T, roar, seed) {
       d[n] += (v - low * u) * at(t);
     }
   }
+  await addBreak(done, hit + .012);
   return done;
+}
+
+/* ---------- 札が砕ける「バリーン」 ----------
+   全カード共通の部品の音を足す。音量は BREAK 倍（1 が他のカードと同じ。雷を一番大きいままにするため下げている）。共通の addTo は割れる前後の下の音を下げるので、
+   雷と風を変えないために使わない。重なって大きくなりすぎる所だけ、山をやわらかく抑える（0.96 を超えない） */
+const BREAK = .5;
+async function addBreak(dest, at) {
+  const brk = (await breakSound(RATE)).buffer, start = Math.round(at * RATE);
+  const soft = u => { const a = Math.abs(u); return a < .7 ? u : Math.sign(u) * (.7 + .255 * Math.tanh((a - .7) / .255)); };
+  for (let c = 0; c < 2; c++) {
+    const d = dest.getChannelData(c), b = brk.getChannelData(c);
+    for (let i = 0; i < b.length && start + i < d.length; i++) if (b[i]) d[start + i] = soft(d[start + i] + b[i] * BREAK);
+  }
 }
 
 /* ---------- タップの反応音 ---------- */
