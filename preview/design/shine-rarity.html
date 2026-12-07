@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>レアリティ別の光り方</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
+<style>
+/* レアリティ別の光り方（GX時代の8種）
+   本物のカードは「傾けた時だけ」光るので、傾きで光が動く作り（audit-suite の動きの決まり）を土台にし、
+   レアリティごとに 名前の箔・絵の加工・全面の加工 を組み合わせて近づけた */
+:root{
+  --bg:#F4F5F7;--surface:#FFFFFF;--surface2:#EEF0F3;--ink:#0F1B33;--muted:#5D667A;--line:#DDE0E6;
+  --sig:#FF5A1F;--sig-fill:#D2440E;--sig-text:#C2410C;--band:#0F1B33;
+  --head:"Zen Kaku Gothic New","Hiragino Sans",sans-serif;--num:"Oswald","Zen Kaku Gothic New",sans-serif;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0C1426;--surface:#132038;--surface2:#1A2A48;--ink:#F2F4F8;--muted:#93A0BC;--line:#25375A;
+  --sig:#FF6A2A;--sig-text:#FF7A40;--band:#1A2A48;
+}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--head);font-weight:500;font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px 48px}
+header{padding:20px 0 4px}
+.kicker{font-family:var(--num);font-weight:700;font-size:13px;letter-spacing:.12em;color:var(--sig-text)}
+h1{font-size:24px;font-weight:900;margin:4px 0 6px;line-height:1.35;text-wrap:balance}
+.lead{margin:0;color:var(--muted);font-size:15px;text-wrap:pretty}
+h2{font-size:17px;font-weight:900;margin:24px 0 10px;display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:5px;height:18px;background:var(--sig);transform:skewX(-14deg)}
+
+/* 操作の帯：揺らす・角度を固定 */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.btn{appearance:none;font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 14px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;
+  transition-property:transform,background-color;transition-duration:120ms,150ms;transition-timing-function:var(--ease-out),ease}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--sig-fill);border-color:var(--sig-fill);color:#fff}
+.btn[aria-pressed="true"]{background:var(--band);border-color:var(--band);color:#fff}
+.meter{margin-left:auto;font-family:var(--num);font-weight:700;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 18px;margin-top:16px}
+@media (max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}}
+.item{display:flex;flex-direction:column;gap:6px}
+.item h3{margin:4px 0 0;font-size:17px;font-weight:900;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.item .real{margin:0;font-size:14px;color:var(--ink);text-wrap:pretty}
+.item .how{margin:0;font-size:13px;font-weight:700;color:var(--muted);text-wrap:pretty}
+.rar{font-family:var(--num);font-weight:700;font-size:12px;letter-spacing:.06em;color:#fff;background:var(--band);padding:1px 8px;border-radius:4px}
+
+/* ---- カード ---- */
+.stage{perspective:900px;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:10px;-webkit-tap-highlight-color:transparent}
+.stage:focus-visible{outline:3px solid var(--sig);outline-offset:4px}
+.card{position:relative;aspect-ratio:59/86;border-radius:9px;overflow:hidden;isolation:isolate;container-type:inline-size;will-change:transform;
+  box-shadow:0 1px 2px rgba(0,0,0,.25),0 12px 28px rgba(15,27,51,.22)}
+.base{position:absolute;inset:0;padding:4.5cqw;display:flex;flex-direction:column;gap:2.4cqw;background:linear-gradient(160deg,#c98a3c,#a5652a 60%,#8b5222);text-align:left}
+.name{position:relative;display:flex;align-items:center;justify-content:space-between;gap:2cqw;height:11cqw;padding:0 3cqw;
+  background:rgba(255,255,255,.2);border:1px solid rgba(0,0,0,.35);border-radius:1.5cqw}
+.name .t{font-weight:900;font-size:6.2cqw;letter-spacing:.02em;color:#111;white-space:nowrap;overflow:hidden}
+.attr{flex:none;width:8cqw;height:8cqw;border-radius:50%;background:#7a1f1f;border:1px solid rgba(0,0,0,.4);display:grid;place-items:center;color:#fff;font-size:4.4cqw;font-weight:900}
+.stars{display:flex;justify-content:flex-end;gap:1.2cqw;height:5cqw;padding-right:2cqw}
+.stars i{width:4.4cqw;height:4.4cqw;background:#e2412f;border:1px solid #6b1209;transform:rotate(45deg);border-radius:.6cqw}
+.art{position:relative;margin:0 3cqw;aspect-ratio:1;border:1.4cqw solid #3a2c1d;overflow:hidden;isolation:isolate;background:#222}
+.art svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.txt{flex:1;margin:0 1cqw;background:#efe3c8;border:1px solid rgba(0,0,0,.4);border-radius:1cqw;padding:2.4cqw 3cqw;display:flex;flex-direction:column;gap:1.6cqw}
+.txt b{font-size:4cqw;font-weight:900;color:#222}
+.txt i{display:block;height:2.4cqw;background:#c9bda3;border-radius:1cqw}
+.txt i:nth-child(3){width:86%}.txt i:nth-child(4){width:64%}
+.atk{margin-top:auto;border-top:1px solid #8a7d63;padding-top:1.2cqw;text-align:right;font-family:var(--num);font-weight:700;font-size:4.2cqw;color:#222;letter-spacing:.04em}
+
+/* 光の層：動かすのは transform（と名前の箔の位置）だけ */
+.glare{position:absolute;left:-50%;top:-50%;width:200%;height:200%;pointer-events:none;z-index:6;will-change:transform;
+  background:radial-gradient(closest-side,rgba(255,255,255,.75),rgba(255,255,255,.18) 45%,rgba(255,255,255,0) 70%);mix-blend-mode:soft-light}
+.artfoil,.cardfoil{position:absolute;pointer-events:none;display:none;will-change:transform}
+.artfoil{left:-100%;top:-100%;width:300%;height:300%;z-index:2}
+.cardfoil{left:-50%;top:-50%;width:200%;height:200%;z-index:5}
+
+/* 名前の箔（背景を文字の形に切り抜き、傾きで箔の光る位置を動かす） */
+.foilname .name{background:rgba(20,14,8,.62)}
+.foilname .name .t{color:transparent;-webkit-background-clip:text;background-clip:text;background-size:300% 100%;background-position:var(--gx,50%) 0;filter:drop-shadow(0 .3cqw 0 rgba(0,0,0,.5))}
+.f-silver .name .t{background-image:linear-gradient(100deg,#5f6873 0%,#c9d1da 30%,#ffffff 45%,#8d97a3 55%,#e9eef3 70%,#5f6873 100%)}
+.f-gold .name .t{background-image:linear-gradient(100deg,#6b4f12 0%,#d9b04a 30%,#fff3b8 45%,#a77d22 55%,#f3d377 70%,#6b4f12 100%)}
+/* シークレット：銀の地に虹がにじむ */
+.f-secret .name .t{background-image:linear-gradient(100deg,#7d8794 0%,#ffd6ec 18%,#ffffff 30%,#c8f3ff 42%,#fff6c4 54%,#e2d6ff 66%,#ffffff 78%,#7d8794 100%)}
+/* ホログラフィック：細かい虹の縞がはっきり動く */
+.f-holo .name .t{background-size:200% 100%;background-image:repeating-linear-gradient(100deg,#ff5fa2 0 4%,#ffd84a 4% 8%,#5cf2c8 8% 12%,#4c8dff 12% 16%,#b06cff 16% 20%)}
+
+/* スーパー・ウルトラ：絵に虹色の光沢（太い虹の帯＋縦の細い線） */
+.a-super .artfoil{display:block;mix-blend-mode:color-dodge;opacity:.45;background:
+  repeating-linear-gradient(90deg,rgba(255,255,255,0) 0 3px,rgba(255,255,255,.28) 3px 4px),
+  repeating-linear-gradient(115deg,#ff5fa2 0%,#ffd84a 6%,#5cf2c8 12%,#4c8dff 18%,#b06cff 24%,#ff5fa2 30%)}
+/* シークレット：絵に斜めの細い線の虹。線の向きと逆に光が流れる */
+.a-secret .artfoil{display:block;mix-blend-mode:color-dodge;opacity:.62;background:
+  repeating-linear-gradient(45deg,rgba(0,0,0,.55) 0 2px,rgba(0,0,0,0) 2px 4px),
+  repeating-linear-gradient(-45deg,#ff9ad5 0%,#fff3a8 5%,#9fe8ff 10%,#b9a6ff 15%,#ff9ad5 20%)}
+/* ホログラフィック：絵に、見る角度で色が変わる立体的なホログラム（同心円の虹） */
+.a-holo .artfoil{display:block;mix-blend-mode:overlay;opacity:.45;background:
+  repeating-radial-gradient(circle at 50% 50%,#ff5fa2 0 2%,#ffd84a 2% 4%,#5cf2c8 4% 6%,#4c8dff 6% 8%,#b06cff 8% 10%,#ff5fa2 10% 12%),
+  #000}
+/* パラレル：カード全体に細かい粒の光。2枚の粒を逆に動かして、きらめかせる */
+.c-para .cardfoil{display:block;mix-blend-mode:color-dodge;opacity:.6;background:
+  radial-gradient(circle,rgba(255,255,255,.95) 0 .5px,transparent 1.3px) 0 0/5px 5px,
+  radial-gradient(circle,rgba(255,240,180,.8) 0 .5px,transparent 1.4px) 2px 3px/7px 7px,
+  linear-gradient(120deg,rgba(255,95,162,.14),rgba(92,242,200,.14) 35%,rgba(76,141,255,.14) 65%,rgba(255,216,74,.14))}
+.c-para .cardfoil.b{opacity:.45;transform:none;background:
+  radial-gradient(circle,rgba(255,255,255,.9) 0 .5px,transparent 1.2px) 1px 1px/6px 6px}
+/* アルティメット：絵がくすんだ金色の浮き彫り。光の当たる向きで凹凸が見える */
+.a-ult .art svg.pic{filter:sepia(.55) saturate(.7) contrast(1.05)}
+.a-ult .relief{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:overlay;pointer-events:none;z-index:3}
+.a-ult .stars i{background:linear-gradient(135deg,#7a5a14,#f3d377 50%,#7a5a14);border-color:#4a370c}
+.a-ult .attr{background:radial-gradient(circle at 35% 30%,#f3d377,#8a6418 70%)!important;color:#3a2a06}
+.a-ult .base{background:linear-gradient(160deg,#b98a46,#94662e 60%,#7a5226)}
+
+/* ---- 大きく見る ---- */
+dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;overflow:hidden}
+dialog::backdrop{background:rgba(8,16,31,.85)}
+.viewer{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:#fff}
+.viewer .vs{display:flex;gap:12px;justify-content:center;align-items:center;width:100%}
+.viewer .stage{width:min(calc(100vw - 136px),calc((100dvh - 230px) * 59 / 86),360px);touch-action:none;cursor:grab}
+.viewer h3{margin:0;font-size:18px;font-weight:900;text-align:center}
+.viewer .vreal{margin:0;font-size:14px;color:#D5DCEA;text-align:center;max-width:420px}
+.viewer .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.viewer .btn{background:#1A2A48;border-color:#25375A;color:#fff}
+.viewer .btn.main{background:var(--sig-fill);border-color:var(--sig-fill)}
+.nav{min-width:44px;font-family:var(--num)}
+dialog[open] .viewer{animation:enter 200ms var(--ease-out)}
+dialog.closing .viewer{animation:leave 150ms var(--ease-out) forwards}
+dialog[open]::backdrop{animation:fade 200ms var(--ease-out)}
+@keyframes enter{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+@keyframes leave{to{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+.note{margin-top:24px;font-size:14px;color:var(--muted);border-left:4px solid var(--band);padding:4px 0 4px 12px}
+.note b{color:var(--ink);font-weight:700}
+.note ul{margin:6px 0 0;padding-left:1.2em}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}dialog[open] .viewer,dialog.closing .viewer,dialog[open]::backdrop{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">SHINE SAMPLE · RARITY</div>
+    <h1>レアリティ別の光り方（GX時代の8種）</h1>
+    <p class="lead">本物のカードと同じく、傾けた時だけ光ります。「8枚をいっしょに揺らす」で同じ角度にそろえて比べられます。カードを押すと大きくなり、左右のボタンで同じ角度のままレアリティを切りかえられます。カードの絵は仮の絵です。</p>
+  </header>
+
+  <div class="bar">
+    <button class="btn main" id="sway" type="button" aria-pressed="false">8枚をいっしょに揺らす</button>
+    <button class="btn" id="reset" type="button">正面にもどす</button>
+    <span class="meter" id="meter">1コマ —</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="note">
+    <b>選び方</b>
+    <ul>
+      <li>本物の加工は、光が勝手に流れるのではなく、カードを傾けた角度で光る場所が変わります。そのため、前の2つの見本のうち「傾けると光が動く」作り（audit-suite の決まり）を土台にしました。WebGLで流れ続ける光（AnimatedWebs）は、本物の見え方からは遠いので使っていません。</li>
+      <li>見分けの目印：名前の文字（黒・銀・金・虹）と、光る場所（なし・絵だけ・カード全体）。アルティメットだけは、光ではなく凹凸（浮き彫り）で見分けます。</li>
+      <li>動かすのは傾き・光の層の位置だけ。止まっている時は計算しません。動きを減らす設定の端末では揺らしません。</li>
+    </ul>
+  </div>
+</div>
+
+<dialog id="dlg" aria-label="カードを大きく見る">
+  <div class="viewer">
+    <h3 id="vt"></h3>
+    <div class="vs">
+      <button class="btn nav" id="prev" type="button" aria-label="前のレアリティ">&lt;</button>
+      <div id="vslot"></div>
+      <button class="btn nav" id="next" type="button" aria-label="次のレアリティ">&gt;</button>
+    </div>
+    <p class="vreal" id="vr"></p>
+    <div class="row">
+      <button class="btn" id="vsway" type="button" aria-pressed="false">揺らす</button>
+      <button class="btn" id="gyro" type="button">スマホの傾きで動かす</button>
+      <button class="btn main" id="close" type="button">閉じる</button>
+    </div>
+  </div>
+</dialog>
+
+<template id="tpl">
+  <button class="stage" type="button">
+    <div class="card">
+      <div class="base">
+        <div class="name"><span class="t"></span><span class="attr"></span></div>
+        <div class="stars"></div>
+        <div class="art"><svg class="pic" viewBox="0 0 100 100" aria-hidden="true"></svg><div class="artfoil"></div></div>
+        <div class="txt"><b></b><i></i><i></i><i></i><div class="atk"></div></div>
+      </div>
+      <div class="cardfoil"></div><div class="cardfoil b"></div>
+      <div class="glare"></div>
+    </div>
+  </button>
+</template>
+
+<script>
+(function(){
+var REDUCE=matchMedia("(prefers-reduced-motion: reduce)").matches;
+var FINE=matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/* cls：見た目の組み合わせ。real：本物の特徴。how：この見本での作り方 */
+var ART={
+  knight:'<rect width="100" height="100" fill="#4a5a3a"/><rect x="34" y="22" width="32" height="56" fill="#c9b37a"/><rect x="46" y="10" width="8" height="40" fill="#e8e8e8"/><rect x="10" y="82" width="80" height="8" fill="#2c3622"/>',
+  bird:'<rect width="100" height="100" fill="#5a8fc9"/><path d="M14 58 L50 34 L86 58 L50 48Z" fill="#fff"/><circle cx="50" cy="52" r="8" fill="#203a6b"/>',
+  golem:'<rect width="100" height="100" fill="#3d3a52"/><rect x="24" y="26" width="52" height="52" fill="#8b86a8"/><rect x="36" y="38" width="10" height="10" fill="#ffd84a"/><rect x="54" y="38" width="10" height="10" fill="#ffd84a"/>',
+  dragon:'<rect width="100" height="100" fill="#22406f"/><circle cx="50" cy="46" r="26" fill="#f0c94a"/><polygon points="50,12 86,84 14,84" fill="none" stroke="#fff" stroke-width="4"/><rect x="10" y="80" width="80" height="10" fill="#14284a"/>',
+  wizard:'<rect width="100" height="100" fill="#3a1f5c"/><rect x="28" y="20" width="44" height="60" fill="#8f6be0"/><circle cx="50" cy="40" r="12" fill="#fff"/><path d="M20 90 L50 62 L80 90Z" fill="#1d0f33"/>',
+  angel:'<rect width="100" height="100" fill="#35557e"/><circle cx="50" cy="38" r="14" fill="#fff6d0"/><path d="M50 52 L22 40 L30 70 L50 60 L70 70 L78 40Z" fill="#ffffff"/><rect x="44" y="58" width="12" height="28" fill="#f0e3b0"/>',
+  beast:'<rect width="100" height="100" fill="#6b2f2f"/><circle cx="50" cy="54" r="28" fill="#c96a3a"/><polygon points="28,34 36,12 44,32" fill="#c96a3a"/><polygon points="56,32 64,12 72,34" fill="#c96a3a"/><circle cx="40" cy="50" r="5" fill="#111"/><circle cx="60" cy="50" r="5" fill="#111"/>',
+  machine:'<rect width="100" height="100" fill="#2f3a44"/><circle cx="50" cy="50" r="30" fill="none" stroke="#9fb0c0" stroke-width="8" stroke-dasharray="10 6"/><circle cx="50" cy="50" r="12" fill="#9fb0c0"/><rect x="46" y="10" width="8" height="18" fill="#c0cbd6"/>'
+};
+var CARDS=[
+  {id:"n",cls:"",en:"N",label:"ノーマル",name:"サンプル・ナイト",attr:["地","#7a5a1f"],lv:4,type:"【戦士族】",atk:"ATK/1800　DEF/1200",art:"knight",
+   real:"加工なし。名前は黒。",how:"表面のつやだけ"},
+  {id:"r",cls:"foilname f-silver",en:"R",label:"レア",name:"サンプル・バード",attr:["風","#2f7a4a"],lv:4,type:"【鳥獣族／効果】",atk:"ATK/1600　DEF/1000",art:"bird",
+   real:"名前が銀の箔押し。絵は加工なし。",how:"名前に銀の箔"},
+  {id:"sr",cls:"a-super",en:"SR",label:"スーパー",name:"サンプル・ゴーレム",attr:["地","#7a5a1f"],lv:6,type:"【岩石族／効果】",atk:"ATK/2300　DEF/2000",art:"golem",
+   real:"絵だけに虹色の光沢（スーパー加工）。名前は黒。",how:"絵に虹の帯＋縦の細い線"},
+  {id:"ur",cls:"foilname f-gold a-super",en:"UR",label:"ウルトラ",name:"サンプル・ドラゴン",attr:["光","#7a1f1f"],lv:8,type:"【ドラゴン族／効果】",atk:"ATK/3000　DEF/2500",art:"dragon",
+   real:"名前が金の箔押し＋絵にスーパー加工。",how:"金の名前＋スーパーと同じ絵の光"},
+  {id:"ul",cls:"foilname f-gold a-ult",en:"UL",label:"アルティメット",name:"サンプル・ビースト",attr:["炎","#a0401a"],lv:7,type:"【獣族／効果】",atk:"ATK/2600　DEF/1800",art:"beast",
+   real:"絵・枠・星などが浮き彫り（レリーフ）。くすんだ金色で、光より凹凸で見分ける。",how:"光の向きで影が変わる浮き彫り"},
+  {id:"se",cls:"foilname f-secret a-secret",en:"SE",label:"シークレット",name:"サンプル・ウィザード",attr:["闇","#4a2f8a"],lv:7,type:"【魔法使い族／効果】",atk:"ATK/2500　DEF/2100",art:"wizard",
+   real:"名前が虹がかった銀＋絵に斜めの細い線の虹（シークレット加工）。",how:"斜線の虹が、傾きで流れる"},
+  {id:"hr",cls:"foilname f-holo a-holo",en:"HR",label:"ホログラフィック",name:"サンプル・エンジェル",attr:["光","#7a1f1f"],lv:8,type:"【天使族／効果】",atk:"ATK/2800　DEF/2400",art:"angel",
+   real:"名前がホログラム（はっきりした虹）＋絵が角度で色の変わるホログラム。",how:"虹の縞の名前＋同心円のホログラム"},
+  {id:"p",cls:"c-para",en:"P",label:"パラレル",name:"サンプル・マシン",attr:["闇","#4a2f8a"],lv:4,type:"【機械族／効果】",atk:"ATK/1900　DEF/1500",art:"machine",
+   real:"カード全体に細かい粒の光（パラレル加工）。名前は黒（ノーマルパラレルの場合）。",how:"全面の粒が、2枚逆に動いてきらめく"}
+];
+
+var tpl=document.getElementById("tpl"),grid=document.getElementById("grid");
+var uid=0;
+function build(d){
+  var n=tpl.content.firstElementChild.cloneNode(true);
+  if(d.cls)d.cls.split(" ").forEach(function(c){n.classList.add(c);});
+  n.setAttribute("aria-label",d.label+"を大きく見る");
+  n.querySelector(".t").textContent=d.name;
+  var a=n.querySelector(".attr");a.textContent=d.attr[0];a.style.background=d.attr[1];
+  n.querySelector(".stars").innerHTML=new Array(d.lv+1).join("<i></i>");
+  n.querySelector("svg.pic").innerHTML=ART[d.art];
+  n.querySelector(".txt b").textContent=d.type;n.querySelector(".atk").textContent=d.atk;
+  if(d.id==="ul"){
+    /* 浮き彫り：絵の形から凹凸を作り、光の位置（fePointLight）を傾きで動かす */
+    var f="rel"+(uid++);
+    var s=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    s.setAttribute("class","relief");s.setAttribute("viewBox","0 0 100 100");s.setAttribute("aria-hidden","true");
+    s.innerHTML='<defs><filter id="'+f+'" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">'+
+      '<feColorMatrix type="luminanceToAlpha" in="SourceGraphic" result="l"/><feGaussianBlur in="l" stdDeviation="1.1" result="b"/>'+
+      '<feSpecularLighting in="b" surfaceScale="5" specularConstant="1.1" specularExponent="18" lighting-color="#fff1c4" result="s"><fePointLight x="20" y="10" z="40"/></feSpecularLighting>'+
+      '<feComposite in="s" in2="SourceGraphic" operator="in"/></filter></defs>'+
+      '<g filter="url(#'+f+')">'+ART[d.art]+'</g>';
+    n.querySelector(".art").appendChild(s);
+  }
+  return n;
+}
+
+/* ---- 傾き：目標へ毎コマ少しずつ近づける（途中で向きを変えても自然） ---- */
+var all=[],raf=0,frames=[];
+function Tilt(stage,d,big){
+  this.d=d;this.big=big;this.card=stage.querySelector(".card");this.stage=stage;
+  this.glare=stage.querySelector(".glare");this.af=stage.querySelector(".artfoil");
+  this.cf=stage.querySelectorAll(".cardfoil");this.name=stage.querySelector(".name .t");
+  this.light=stage.querySelector("fePointLight");
+  this.x=this.tx=.5;this.y=this.ty=.5;this.max=big?16:12;this.apply();
+}
+Tilt.prototype.set=function(x,y){this.tx=Math.min(1,Math.max(0,x));this.ty=Math.min(1,Math.max(0,y));if(REDUCE){this.x=this.tx;this.y=this.ty;this.apply();}else wake();};
+Tilt.prototype.step=function(){this.x+=(this.tx-this.x)*.16;this.y+=(this.ty-this.y)*.16;this.apply();return Math.abs(this.tx-this.x)+Math.abs(this.ty-this.y)>.0008;};
+Tilt.prototype.apply=function(){
+  var dx=this.x-.5,dy=this.y-.5,m=this.max,id=this.d.id;
+  this.card.style.transform="rotateY("+(dx*2*m).toFixed(2)+"deg) rotateX("+(-dy*2*m).toFixed(2)+"deg)";
+  this.glare.style.transform="translate("+(dx*50).toFixed(2)+"%,"+(dy*50).toFixed(2)+"%)";
+  if(id==="sr"||id==="ur")this.af.style.transform="translate("+(-dx*30-dy*10).toFixed(2)+"%,"+(-dy*30).toFixed(2)+"%)";
+  if(id==="se")this.af.style.transform="translate("+(-dx*28+dy*28).toFixed(2)+"%,"+(-dy*12).toFixed(2)+"%)";
+  if(id==="hr")this.af.style.transform="translate("+(-dx*14).toFixed(2)+"%,"+(-dy*14).toFixed(2)+"%) scale("+(1+Math.abs(dx)*.3).toFixed(3)+")";
+  if(id==="p"){this.cf[0].style.transform="translate("+(-dx*12).toFixed(2)+"%,"+(-dy*12).toFixed(2)+"%)";this.cf[1].style.transform="translate("+(dx*8).toFixed(2)+"%,"+(dy*8).toFixed(2)+"%)";
+    this.cf[0].style.opacity=(.25+Math.min(.4,(Math.abs(dx)+Math.abs(dy))*1.1)).toFixed(3);}
+  if(this.name&&this.stage.classList.contains("foilname"))this.name.style.setProperty("--gx",(50+(dx+dy*.5)*(id==="hr"?160:110)).toFixed(1)+"%");
+  if(this.light){this.light.setAttribute("x",(50+dx*160).toFixed(1));this.light.setAttribute("y",(50+dy*160).toFixed(1));}
+};
+var swaying=false,swayStart=0;
+function loop(now){
+  frames.push(now);var moving=false;
+  if(swaying){var t=(now-swayStart)/1000,sx=.5+.42*Math.sin(t*1.6),sy=.5+.3*Math.sin(t*1.1+.8);
+    all.forEach(function(o){o.tx=sx;o.ty=sy;});moving=true;}
+  all.forEach(function(o){if(o.step())moving=true;});
+  raf=moving?requestAnimationFrame(loop):0;
+}
+function wake(){if(!raf&&!REDUCE)raf=requestAnimationFrame(loop);}
+function setAll(x,y){all.forEach(function(o){o.set(x,y);});}
+
+function bindPointer(o,drag){
+  var el=o.stage;
+  function pos(e){if(swaying)return;var r=el.getBoundingClientRect();o.set((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);}
+  if(drag){
+    el.addEventListener("pointerdown",function(e){stopSway();el.setPointerCapture(e.pointerId);pos(e);});
+    el.addEventListener("pointermove",function(e){if(e.pointerType==="mouse"||e.buttons)pos(e);});
+  }else if(FINE){
+    el.addEventListener("pointermove",pos);
+    el.addEventListener("pointerleave",function(){if(!swaying)o.set(.5,.5);});
+  }
+}
+
+CARDS.forEach(function(d,i){
+  var item=document.createElement("div");item.className="item";
+  var st=build(d);item.appendChild(st);
+  var h=document.createElement("h3");h.innerHTML='<span class="rar">'+d.en+'</span>'+d.label;item.appendChild(h);
+  var p=document.createElement("p");p.className="real";p.textContent=d.real;item.appendChild(p);
+  var q=document.createElement("p");q.className="how";q.textContent="見本："+d.how;item.appendChild(q);
+  grid.appendChild(item);
+  var o=new Tilt(st,d,false);all.push(o);bindPointer(o,false);
+  st.addEventListener("click",function(){openViewer(i);});
+});
+
+/* ---- いっしょに揺らす ---- */
+var swayBtn=document.getElementById("sway"),vsway=document.getElementById("vsway");
+function paint(){swayBtn.setAttribute("aria-pressed",swaying);vsway.setAttribute("aria-pressed",swaying);
+  swayBtn.textContent=swaying?"揺らすのを止める":"8枚をいっしょに揺らす";vsway.textContent=swaying?"止める":"揺らす";}
+function startSway(){swaying=true;swayStart=performance.now();paint();wake();}
+function stopSway(){if(!swaying)return;swaying=false;paint();}
+function toggle(){swaying?stopSway():startSway();}
+swayBtn.addEventListener("click",toggle);vsway.addEventListener("click",toggle);
+document.getElementById("reset").addEventListener("click",function(){stopSway();setAll(.5,.5);});
+if(REDUCE){swayBtn.disabled=vsway.disabled=true;swayBtn.textContent="動きを減らす設定のため揺らしません";}
+/* 最初は全部を同じ角度に傾けて止めておく（光る場所の違いが一目でわかる） */
+all.forEach(function(o){o.x=o.tx=.78;o.y=o.ty=.3;o.apply();});
+
+/* ---- 大きく見る（同じ角度のまま切りかえ） ---- */
+var dlg=document.getElementById("dlg"),slot=document.getElementById("vslot"),big=null,cur=0;
+function show(i){
+  cur=(i+CARDS.length)%CARDS.length;var d=CARDS[cur];
+  var keep=big?{x:big.x,y:big.y,tx:big.tx,ty:big.ty}:{x:.3,y:.35,tx:.5,ty:.5};
+  slot.innerHTML="";var st=build(d);st.tabIndex=-1;slot.appendChild(st);
+  document.getElementById("vt").textContent=d.en+"　"+d.label;
+  document.getElementById("vr").textContent=d.real;
+  if(big)all.splice(all.indexOf(big),1);
+  big=new Tilt(st,d,true);all.push(big);bindPointer(big,true);
+  big.x=keep.x;big.y=keep.y;big.apply();big.set(keep.tx,keep.ty);
+}
+function openViewer(i){big=null;show(i);dlg.classList.remove("closing");dlg.showModal();}
+function closeViewer(){
+  var done=function(){dlg.close();dlg.classList.remove("closing");if(big){all.splice(all.indexOf(big),1);big=null;}};
+  if(REDUCE){done();return;}dlg.classList.add("closing");setTimeout(done,150);
+}
+document.getElementById("prev").addEventListener("click",function(){show(cur-1);});
+document.getElementById("next").addEventListener("click",function(){show(cur+1);});
+document.getElementById("close").addEventListener("click",closeViewer);
+dlg.addEventListener("cancel",function(e){e.preventDefault();closeViewer();});
+dlg.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")show(cur-1);if(e.key==="ArrowRight")show(cur+1);});
+dlg.addEventListener("click",function(e){if(e.target===dlg||e.target.classList.contains("viewer"))closeViewer();});
+
+/* スマホの傾き（押した時だけ許可を求める） */
+var gyroOn=false,gyroBtn=document.getElementById("gyro");
+function onOrient(e){if(!big||e.gamma==null||swaying)return;big.set(.5+Math.max(-30,Math.min(30,e.gamma))/60,.5+Math.max(-30,Math.min(30,(e.beta||45)-45))/60);}
+if(!("DeviceOrientationEvent" in window)||FINE)gyroBtn.hidden=true;
+gyroBtn.addEventListener("click",function(){
+  if(gyroOn){removeEventListener("deviceorientation",onOrient);gyroOn=false;gyroBtn.textContent="スマホの傾きで動かす";return;}
+  var go=function(){stopSway();addEventListener("deviceorientation",onOrient);gyroOn=true;gyroBtn.textContent="傾きで動かすのを止める";};
+  if(typeof DeviceOrientationEvent.requestPermission==="function"){DeviceOrientationEvent.requestPermission().then(function(s){if(s==="granted")go();}).catch(function(){});}
+  else go();
+});
+
+/* ---- 1コマの時間（動いている間だけ。直近1秒の平均） ---- */
+var meter=document.getElementById("meter");
+setInterval(function(){var now=performance.now();while(frames.length&&now-frames[0]>1000)frames.shift();
+  meter.textContent=frames.length>2?"1コマ "+((frames[frames.length-1]-frames[0])/(frames.length-1)).toFixed(1)+"ms":"1コマ —";},500);
+})();
+</script>
+</body>
+</html>
