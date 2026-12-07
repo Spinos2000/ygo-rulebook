@@ -35,7 +35,7 @@ function sky(scene) {
 /** フィールドに開く穴：卓の面に寝た、縁がゆがんだ割れ目の穴（立体）。穴の中は暗く、下へ向かって血のような赤黒く深い。縁はぼろぼろに欠ける */
 function funnel(scene, R, DEPTH) {
   const pts = []; const N = 30;
-  for (let i = 0; i <= N; i++) { const u = i / N; pts.push(new THREE.Vector2(R * Math.pow(1 - u, 1.5) + .08, -DEPTH * u)); } // 壁は急に落ち込む
+  for (let i = 0; i <= N; i++) { const u = i / N; pts.push(new THREE.Vector2(R * Math.pow(1 - u, 1.25) + .1, -DEPTH * u)); } // 壁は急に落ち込む
   const geo = new THREE.LatheGeometry(pts, LIGHT ? 40 : 72); geo.rotateX(Math.PI / 2);
   const u = { time: { value: 0 }, alpha: { value: 1 }, depth: { value: DEPTH } };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, transparent: true, depthWrite: true,
@@ -46,20 +46,21 @@ function funnel(scene, R, DEPTH) {
       void main(){ float crumble = n2(vec2(ang * 11., v * 40. + 3.)); if (v < .09 && crumble < (.09 - v) * 11.) discard; // 縁がぼろぼろに欠ける
         float aa = ang + v * 3. - time * 1.1; float f1 = n2(vec2(cos(aa) * 2.4, sin(aa) * 2.4 + v * 5. - time * 2.2)), f2 = n2(vec2(cos(aa * 2.) * 3. + time * .5, sin(aa * 2.) * 3. + v * 8. - time * 2.9));
         float flame = smoothstep(.4, .95, f1 * .6 + f2 * .45);
-        vec3 navy = vec3(.008, .02, .13), blood = vec3(.38, .015, .025), black = vec3(.025, 0., .006);
-        vec3 base = mix(mix(navy, vec3(.06, .13, .5), smoothstep(0., .22, v) * .5), mix(blood, black, smoothstep(.8, 1., v)), smoothstep(.2, .7, v));
-        vec3 col = base * (.35 + .9 * flame) + vec3(.55, .02, .03) * (1. - smoothstep(0., .12, v)) * (.6 + .6 * n2(vec2(ang * 7., time * 2.))); // 縁のひび割れから漏れる赤い光
+        vec3 navy = vec3(.006, .014, .09), blood = vec3(.2, .008, .016), black = vec3(.012, 0., .004);
+        vec3 base = mix(mix(navy, vec3(.06, .13, .5), smoothstep(0., .22, v) * .5), mix(blood, black, smoothstep(.85, 1., v)), smoothstep(.12, .5, v));
+        vec3 col = base * (.3 + .7 * flame) + vec3(.8, .03, .04) * (1. - smoothstep(0., .07, v)) * (.6 + .6 * n2(vec2(ang * 7., time * 2.))); // 縁のひび割れから漏れる赤い光
         gl_FragColor = vec4(min(col, vec3(1.)), 1.); }` }));
   mesh.renderOrder = -1.8; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
   return { mesh, u };
 }
 
 /** 穴のまわりを走る割れ目：卓の面に寝た、不規則に枝分かれしてゆがむ細い立体の筋。赤黒い光が漏れる */
-function cracks(scene, R) {
-  const segs = []; const arm = (a, r, len, depth) => { let x = Math.cos(a) * r, y = Math.sin(a) * r, d = a; for (let i = 0; i < len; i++) { d += (H(a * 10 + i * 3.7 + depth) - .5) * 1.1; const l = R * (.14 + H(a * 7 + i) * .16); const nx = x + Math.cos(d) * l, ny = y + Math.sin(d) * l; segs.push({ x: (x + nx) / 2, y: (y + ny) / 2, a: Math.atan2(ny - y, nx - x), l, w: R * .045 * (1 - i / (len + 2)) + .008 }); if (depth < 1 && i === 2 && len > 3) arm(d + (H(a * 3 + 9) > .5 ? .8 : -.8), Math.hypot(nx, ny), len - 2, depth + 1); x = nx; y = ny; } };
-  for (let k = 0; k < 9; k++) arm(k / 9 * 6.283 + (H(k + 5) - .5) * .5, R * .95, 4 + (k % 3), 0);
+function cracks(scene, R, cx, cy, board) {
+  const segs = []; const arm = (a, r, len, depth) => { let x = Math.cos(a) * r, y = Math.sin(a) * r, d = a; for (let i = 0; i < len; i++) { d += (H(a * 10 + i * 3.7 + depth) - .5) * 1.1; const l = R * (.07 + H(a * 7 + i) * .09); const nx = x + Math.cos(d) * l, ny = y + Math.sin(d) * l; segs.push({ x: (x + nx) / 2, y: (y + ny) / 2, a: Math.atan2(ny - y, nx - x), l, w: R * .045 * (1 - i / (len + 2)) + .008 }); if (depth < 1 && i === 2 && len > 3) arm(d + (H(a * 3 + 9) > .5 ? .8 : -.8), Math.hypot(nx, ny), len - 2, depth + 1); x = nx; y = ny; } };
+  for (let k = 0; k < 9; k++) arm(k / 9 * 6.283 + (H(k + 5) - .5) * .5, R * .88, 4 + (k % 2), 0);
   const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, .06, .05), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  segs.forEach(s => { const m = new THREE.Mesh(new THREE.BoxGeometry(s.l, s.w, .03), mat); m.position.set(s.x, s.y, .03); m.rotation.z = s.a; m.renderOrder = -1.75; g.add(m); });
+  const inBoard = s => Math.abs(cx + s.x * 1.1 - board.x) < board.w * .47 && Math.abs(cy + s.y * 1.1 - board.y) < board.h * .43; // 盤の外（空側）に出る割れ目は作らない
+  segs.filter(inBoard).forEach(s => { const m = new THREE.Mesh(new THREE.BoxGeometry(s.l, s.w, .03), mat); m.position.set(s.x, s.y, .03); m.rotation.z = s.a; m.renderOrder = -1.75; g.add(m); });
   g.visible = false; scene.add(g);
   return { g, mat };
 }
@@ -85,13 +86,13 @@ export function build(ctx) {
   const bg = sky(scene); lows.push(bg.m);
   const foeAt = tg ? tg.at : { x: board.x, y: board.y + 1.6, w: .8, h: 1.1 };
   const to = ctx.cast ? ctx.cast.to : { x: board.x, y: board.y - 1.3, w: .8 }, gyMine = ctx.cast ? ctx.cast.gy : to;
-  const R = Math.max(foeAt.w, foeAt.h || foeAt.w * 1.4) * 1.2, DEPTH = R * 3.2;
+  let R = Math.max(foeAt.w, foeAt.h || foeAt.w * 1.4) * 1.9, DEPTH = 0; R = Math.min(R, board.w * .17); DEPTH = R * 1.1;
   const hole = funnel(scene, R, DEPTH); lows.push(hole.mesh);
-  const crk = cracks(scene, R); crk.g.traverse(o => lows.push(o));
+  const crk = cracks(scene, R, foeAt.x, foeAt.y, board); crk.g.traverse(o => lows.push(o));
   const NW = LIGHT ? 90 : 150, NB = LIGHT ? 24 : 40;
   const wisps = softMotes(scene, NW, { order: -1.5 }), blobs = softMotes(scene, NB, { order: -1.6 }), drift = softMotes(scene, LIGHT ? 40 : 70, { order: -1.4 }), orbs = softMotes(scene, 40, { order: -1.3 }), smoke = softMotes(scene, 40, { order: -1.45 });
   lows.push(wisps.mesh, blobs.mesh, drift.mesh, orbs.mesh, smoke.mesh);
-  const rimGlow = glow(scene, [.12, .3, .9], -1.7, lows), deepGlow = glow(scene, [1.3, .06, .08], -1.65, lows);
+  const rimGlow = glow(scene, [.55, .02, .03], -1.7, lows), deepGlow = glow(scene, [1.3, .06, .08], -1.65, lows);
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
   const cast = ctx.cast ? make(ctx.cast.face) : null;
   const foe = tg ? make(tg.face) : null;
@@ -112,7 +113,7 @@ export function build(ctx) {
     hole.mesh.visible = open > .01;
     if (hole.mesh.visible) { hole.mesh.position.set(foeAt.x, foeAt.y, 0); hole.mesh.scale.set(open, open, .5 + .5 * open); hole.u.time.value = time; }
     crk.g.visible = open > .02; if (crk.g.visible) { crk.g.position.set(foeAt.x, foeAt.y, 0); crk.g.scale.set(.5 + .6 * open, .5 + .6 * open, 1); crk.mat.opacity = Math.min(1, open * 1.3) * dark * (.6 + .3 * Math.sin(time * 4) + .1 * Math.sin(time * 11)); }
-    rimGlow(A.set(foeAt.x, foeAt.y, .05), R * 1.7 * open, R * 1.7 * open, .3, open * dark * (.14 + .05 * Math.sin(time * 3)));
+    rimGlow(A.set(foeAt.x, foeAt.y, .03), R * 1.15 * open, R * 1.15 * open, .25, open * dark * (.1 + .03 * Math.sin(time * 3)));
     deepGlow(A.set(foeAt.x, foeAt.y, -DEPTH * .75 * open), R * .8 * open, R * .8 * open, R * .8 * open, open * dark * (.3 + .1 * Math.sin(time * 4.3)) * (1 + .5 * io(seg(t, PULL, VANISH))));
 
     // 背景エフェクト：青と紺の炎のような気。穴の上でゆらぎ、渦を巻いて赤黒い底へ吸い込まれる
@@ -123,11 +124,11 @@ export function build(ctx) {
         const sp = .1 + H(i + 3) * .1, p = (H(i + 1) + time * sp * (1 + .8 * io(seg(t, PULL, VANISH)))) % 1, a = H(i + 2) * 6.283 + p * (2.4 + H(i + 4) * 1.2) + time * .3;
         const wob = 1 + .28 * Math.sin(time * (1.3 + H(i + 7)) + i * 2.3), r = R * (1.8 * Math.pow(1 - p, 1.3)) * wob + .12, z = (.08 + H(i + 5) * .7) * (1 - p) - DEPTH * Math.pow(p, 1.4) * open; // 面の上を回りながら穴へ落ちる（不規則に揺れる）
         const col = p > .72 ? (i % 2 ? RED : DARKRED) : (i % 3 ? BLUE : NAVY);
-        wisps.put(foeAt.x + Math.cos(a) * r, Math.max(yMin - 1, foeAt.y + Math.sin(a) * r * .95), z, (.2 + H(i + 6) * .24) * (1 - p * .5), col, flowK * Math.sin(Math.PI * Math.min(1, p * 1.05)) ** .7 * (.5 + .35 * Math.sin(time * 6 + i * 1.7)) * .6);
+        wisps.put(foeAt.x + Math.cos(a) * r, Math.max(yMin - 1, foeAt.y + Math.sin(a) * r * .95), z, (.2 + H(i + 6) * .24) * (1 - p * .5), col, flowK * Math.sin(Math.PI * Math.min(1, p * 1.05)) ** .7 * (.5 + .35 * Math.sin(time * 6 + i * 1.7)) * .45);
       }
       for (let i = 0; i < NB; i++) { // 大きな炎の塊（ふくらみ）：ゆっくり立ち上がり、渦に引かれる
         const p = (H(i + 60) + time * (.05 + H(i + 61) * .05)) % 1, a = H(i + 62) * 6.283 + p * 1.8, r = R * 1.4 * (1 - p) ** 1.2 + .3;
-        blobs.put(foeAt.x + Math.cos(a) * r, Math.max(yMin - 1, foeAt.y + Math.sin(a) * r * .95), (.08 + H(i + 63) * .5) * (1 - p) - DEPTH * .5 * p * p * open, .7 + H(i + 64) * .8, i % 3 ? NAVY : BLUE, flowK * Math.sin(Math.PI * p) * .05 * (.7 + .3 * Math.sin(time * 3 + i)));
+        blobs.put(foeAt.x + Math.cos(a) * r, Math.max(yMin - 1, foeAt.y + Math.sin(a) * r * .95), (.08 + H(i + 63) * .5) * (1 - p) - DEPTH * .5 * p * p * open, .7 + H(i + 64) * .8, i % 3 ? NAVY : BLUE, flowK * Math.sin(Math.PI * p) * .03 * (.7 + .3 * Math.sin(time * 3 + i)));
       }
       for (let i = 0, n = LIGHT ? 40 : 70; i < n; i++) { const h = (H(i + 90) * 3 + time * (.15 + H(i + 91) * .2)) % 3; drift.put(board.x + (H(i + 92) - .5) * board.w * .95, Math.max(yMin, board.y + (H(i + 93) - .35) * board.h * .55), .1 + h * .6, .04 + H(i + 94) ** 3 * .09, i % 3 ? BLUE : NAVY, dark * Math.sin(h / 3 * Math.PI) * .5); }
     }
@@ -173,7 +174,7 @@ export function build(ctx) {
   return {
     end: END, layout, draw, low: lows,
     arrive: (ctx.targets || []).map(() => null),
-    light: t => 1 - .88 * io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))),
+    light: t => 1 - .8 * io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))),
     cues: { open: OPEN / 1000, pull: PULL / 1000, vanish: VANISH / 1000, close: CLOSE / 1000, back: BACK / 1000, end: END / 1000 },
     warm: [300, 1000, 2000, 2800, 3500, 4300, 5000, 6000],
   };
