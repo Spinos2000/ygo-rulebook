@@ -311,10 +311,11 @@ export function build(ctx) {
   const now = () => performance.now();
   const upright = () => { sel.def = false; sel.turnFrom = 0; sel.turnAt = 0; };   // 札を選び直したら攻撃表示から
   const turned = () => lerp(sel.turnFrom, sel.def ? 1 : 0, smoother(Math.min(1, (now() - sel.turnAt) / 240)));   // 浮いている札の向き（0＝縦／1＝横）
-  const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; upright(); sel.at = now(); render(); },
-    i => { if (!choosing() || sel.card < 0) return; sel.zone = i; sel.at = now(); render(); },
-    () => { if (!choosing() || sel.card < 0) return; sel.card = -1; upright(); sel.at = now(); render(); },
-    () => { if (!choosing() || sel.card < 0) return; sel.turnFrom = turned(); sel.def = !sel.def; sel.turnAt = now(); render(); });
+  let onUi = () => {};   // 操作の反応音（lab-sfxreborn.js）
+  const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; upright(); sel.at = now(); onUi(sel.card < 0 ? 'back' : 'pick'); render(); },
+    i => { if (!choosing() || sel.card < 0) return; sel.zone = i; sel.at = now(); onUi('place'); render(); },
+    () => { if (!choosing() || sel.card < 0) return; sel.card = -1; upright(); sel.at = now(); onUi('back'); render(); },
+    () => { if (!choosing() || sel.card < 0) return; sel.turnFrom = turned(); sel.def = !sel.def; sel.turnAt = now(); onUi(sel.def ? 'def' : 'atk'); render(); });
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.zone < 0;
   const defaults = () => ({ card: sel.card >= 0 ? sel.card : 0, zone: sel.zone >= 0 ? sel.zone : Math.floor((ZONES.length - 1) / 2), def: sel.def });
   const render = () => ctx.redraw?.();   // 動いている間は次のコマで描かれる
@@ -603,6 +604,8 @@ export function build(ctx) {
     low: [bg.m, mFar.mesh, mMid.mesh, ...aura.meshes, motes.mesh, floor.mesh, dark.mesh, low.mesh],
     light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, HIT, HIT + 300)), done = io(seg(t, END - 1200, END - 250)), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, CRACK, EMERGE)); return 1 - dim * (.84 - .22 * pick - .4 * back) * (1 - done); },
     chosen: () => sel.zone >= 0,
+    times: { ANKH, BLOOM, GY, FAN, HOLD, CRACK, EMERGE, SPIN, SLAM, HIT, CAST, END },
+    listen(f) { onUi = f; },
     reset() { sel.card = -1; sel.zone = -1; upright(); waitFrom = 0; idle = 0; ui.say.dataset.k = ''; },
     close() { ui.box.style.display = 'none'; ui.tag.style.visibility = 'hidden'; },
     result: () => { const d = defaults(); return R.monsters[d.card]; },
