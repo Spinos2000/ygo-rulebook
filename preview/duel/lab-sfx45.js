@@ -1,7 +1,7 @@
 // 羽根帚の効果音（lab-45 用の見本）。録音素材（freesound の CC0、出どころは sfx/SOURCES.md）を切って並べ、開いた時に左右のある1本へ混ぜる。
 // 流儀は sfx-mix.cjs と同じ：必要な所だけ切る／耳に痛い高音を削る／大きさは「いちばん大きい0.4秒の平均 0.17」にそろえ、山はやわらかく抑える。
 // 時刻（ミリ秒）は lab-harpie.js の傾けた見せ方の値：着水3100・回転4250・割れる6600・風が去る8400・終わり9600
-import { breakSound } from './lab-sfx-break.js?v=20261209500000';
+import { breakSound } from './lab-sfx-break.js?v=20261209510000';
 const RATE = 44100, SEC = 9.9;
 const FILES = {
   rumble: '431390__epicdude959__short-increasing-rumble.mp3', flap: '389633__stubb__wing-flap-2.mp3', wind: '735350__vrymaa__wind-storm.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav',
