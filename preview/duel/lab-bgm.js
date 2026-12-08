@@ -56,6 +56,15 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
     strings: (at, note, len, vol, o = {}) => held(bowed, at, hz(note), len, vol, { attack: .5, release: .6, det: .006, vib: [4.8, .004, .25], lp: 2100, ...o }),
     short: (at, note, vol, o = {}) => held(bowed, at, hz(note), .09, vol, { attack: .018, release: .13, det: .005, lp: 1700, rv: .3, ...o }),
     choir: (at, note, len, vol, o = {}) => held(aah(hz(note)), at, hz(note), len, vol, { attack: .9, release: 1.1, det: .0045, vib: [4.6, .006, .3], rv: .85, ...o }),
+    /** 沈んでいく持続音：from の高さから to の高さへ、len 秒かけてずり下がる。voice＝'men' で低い男声のうめきにする */
+    sink: (at, from, to, len, vol, { voice, attack = .5, release = .5, det = .008, lp = 900, pan = 0, rv = .65, swell = 1 } = {}) => {
+      const f0 = hz(from), f1 = hz(to), g = ctx.createGain(), end = at + len + release;
+      g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + Math.min(attack, len)); g.gain.linearRampToValueAtTime(vol * swell, at + len); g.gain.linearRampToValueAtTime(0, end);
+      let tail = g;
+      if (voice !== 'men') { const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = lp; low.Q.value = .6; g.connect(low); tail = low; }
+      out(tail, rv, pan);
+      for (const d of [-1, 1]) { const o = ctx.createOscillator(), half = ctx.createGain(); o.setPeriodicWave(voice === 'men' ? ooh(f1) : bowed); o.frequency.setValueAtTime(f0 * (1 + d * det), at); o.frequency.exponentialRampToValueAtTime(f1 * (1 + d * det), at + len); half.gain.value = .5; o.connect(half).connect(g); o.start(at); o.stop(end + .02); }
+    },
     /** 低い男声の合唱「おー」：口をすぼめた共鳴で、暗く厚い声 */
     men: (at, note, len, vol, o = {}) => held(ooh(hz(note)), at, hz(note), len, vol, { attack: .3, release: .7, det: .006, vib: [4.4, .005, .35], rv: .8, ...o }),
     /** 大太鼓の一打：低い胴鳴りと、皮を打つ中くらいの高さの音（小さいスピーカーでも重く聞こえるように） */
