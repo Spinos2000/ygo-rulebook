@@ -60,6 +60,6 @@ export function withBgm(sfx, cues, lead) {
   const at0 = lead, melt = lead + cues.melt, q = (melt - at0) / 12, rise = lead + cues.rise, calm = lead + cues.turn[1], beam = lead + cues.beam, close = melt + 1.15;
   return scoreBgm(sfx, {
     tune: tune({ at0, q, close }),
-    dips: [[0, 1], [rise - .2, 1], [rise + .2, .62], [calm - .1, .55], [calm + .15, .3], [beam - .1, .3], [beam + .25, .75], [melt - .4, 1], [melt - .08, 0], [close - .05, 0], [close + .5, 1]],
+    dips: [[0, 1], [at0 + .1, 1], [at0 + .5, .7], [rise - .2, .7], [rise + .2, .62], [calm - .1, .55], [calm + .15, .3], [beam - .1, .3], [beam + .25, .75], [melt - .4, 1], [melt - .08, 0], [close - .05, 0], [close + .5, 1]],
   });
 }

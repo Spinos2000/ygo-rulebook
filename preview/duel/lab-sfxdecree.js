@@ -44,12 +44,26 @@ async function mix(cues, lead) {
   const chime = (at, f, vol, pan, dec = .9) => { for (const [mul, v, d] of [[1, 1, dec], [2.01, .38, dec * .65], [3.02, .16, dec * .4]]) { if (f * mul > 14000) continue; tone('sine', at, [[0, f * mul], [d, f * mul * .985]], [[.004, vol * v * .1], [d, 0]], pan); } };
 
   const L = cues; // 秒
-  // ①細い光が1本ずつ落ちる：高く澄んだ音を9回。左右・高さ・音量をばらつかせ、少し遅れて風の細い筋
-  L.thin.forEach((t, i) => {
-    const pan = (H(i + 201) - .5) * 1.7, f = 1700 + H(i + 211) * 2300, v = .35 + H(i + 221) * .65;
-    chime(E(t + .1), f, v, pan, .9 + H(i + 231) * .5);
-    cue('whoosh', E(t), { speed: 1.4 + H(i + 241) * .5, lp: 7000, hp: 1400, env: [[.2, .05 * v], [.7, 0]], pan: [[0, pan], [.7, -pan * .5]] });
-  });
+  // ①細い光が1本ずつ落ちる：低く厚い鐘の一打を9回（イ長調の低い音、柔らかい立ち上がりと長めの余韻）。上の光のきらめきはごく薄く残す
+  //   （12-08 先輩「前半の強い音を重厚感高くして弱めて」で、高い鈴の音から作り替えた）
+  { const imp = ctx.createBuffer(2, Math.ceil(2.2 * RATE), RATE);   // 厚い残響（高い成分は丸める）
+    for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); let sd = 4321 + c * 311, lp = 0; for (let i = 0; i < d.length; i++) { sd = (sd * 48271) % 2147483647; lp += (sd / 1073741824 - 1 - lp) * .18; d[i] = lp * Math.exp(-i / (RATE * .55)) * (1 - Math.exp(-i / (RATE * .025))); } }
+    const hall = ctx.createConvolver(); hall.buffer = imp; const wet = ctx.createGain(); wet.gain.value = .5; hall.connect(wet).connect(bus);
+    const deep = (at, f, vol, pan) => {
+      const p = ctx.createStereoPanner(), send = ctx.createGain(); p.pan.value = pan; send.gain.value = .8; p.connect(bus); p.connect(send).connect(hall);
+      for (const [mul, v, d, det] of [[.5, .55, 1.3, 0], [1, 1, 1.7, -.7], [1, .6, 1.5, .9], [2, .48, 1.1, .6], [3.01, .22, .75, 0], [4.2, .07, .4, 0]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * mul + det;
+        g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * v, at + .035); g.gain.exponentialRampToValueAtTime(.0001, at + d);
+        o.connect(g).connect(p); o.start(at); o.stop(at + d + .02);
+      }
+    };
+    [220, 164.8, 277.2, 220, 329.6, 164.8, 277.2, 220, 164.8].forEach((f, i) => {
+      const t = L.thin[i], pan = (H(i + 201) - .5) * 1.1, v = .65 + H(i + 221) * .35;
+      deep(E(t + .1), f, .062 * v, pan);
+      chime(E(t + .1), 1700 + H(i + 211) * 2300, (.35 + H(i + 221) * .65) * .16, pan * 1.5, .7);   // 光のきらめき（元の鈴の約6分の1）
+      cue('whoosh', E(t), { speed: .9 + H(i + 241) * .3, lp: 2600, hp: 260, env: [[.25, .022 * v], [.8, 0]], pan: [[0, pan], [.8, -pan * .5]] });
+    });
+  }
   // ②宣告が浮かぶ：低い和音（わずかにずらした2本で「うねり」）が育ち、爆発の直前まで鳴る。上にキラキラ
   { const a = E(L.rise - .3), z = E(L.melt) + .1, len = z - a, peakAt = L.strike - L.rise + .3;
     for (const [hz, vol] of [[55, .12], [110, .11], [164.8, .08], [220, .06], [277.2, .045], [329.6, .035]])
