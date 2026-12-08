@@ -386,5 +386,5 @@ export function rebornSound(T, lead) {
     const scenes = { 置く: rms(.8), アンク: rms(L0 + T.ANKH / 1000), 光が広がる: rms(L0 + T.BLOOM / 1000), 墓地: rms(L0 + T.GY / 1000), 扇: rms(L0 + T.FAN / 1000), 待ち: rms(H0 + wait * .85 - .4), 裂ける: rms(B0(T.CRACK)), 生える: rms(B0(T.EMERGE + 400)), 回る: rms(B0(T.SPIN + 200)), 一撃: rms(B0(T.HIT)), 余韻: rms(B0(T.HIT + 1000)), 墓地へ: rms(B0(T.CAST + 800)) };
     return { scenes, peak: +peak.toFixed(3), peakAt: +peakAt.toFixed(2), hitAt: +(chosenAt + (T.HIT - T.HOLD) / 1000).toFixed(2), chosenAt: +chosenAt.toFixed(2), over, level, parts: { a: top(mixed.a), b: top(mixed.b), pad: top(mixed.pad) }, seam: +Math.abs(pd[0] - pd[pd.length - 1]).toFixed(4), step: +step.toFixed(4) };
   };
-  return { play, stop, unlock: unlockAudio, frame, ui, ready, measure, state: () => ({ enabled: enabled(), armed, a: !!a, pad: !!pad, b: !!b, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
+  return { play, stop, unlock: unlockAudio, frame, ui, ready, measure, buffers: () => mixed, state: () => ({ enabled: enabled(), armed, a: !!a, pad: !!pad, b: !!b, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
 }

@@ -29,6 +29,7 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
   const pipe = waveOf([1, .62, .3, .34, .04, .16, 0, .12, 0, .03, 0, .04]);   // オルガンの管の重なり
   const bowed = waveOf(Array.from({ length: 24 }, (_, i) => 1 / (i + 1) ** 1.05));
   const ooh = f => waveOf(Array.from({ length: 20 }, (_, i) => { const x = f * (i + 1); if (x > 3600) return 0; return [[420, 110, 1], [760, 120, .6], [2400, 220, .07]].reduce((s, [F, B, a]) => s + a / (1 + ((x - F) / B) ** 2), .05) / (i + 1) ** .55; }));
+  const round = waveOf([1, .2, .09, .03, .015]);   // 笛の丸い響き
   const aah = f => waveOf(Array.from({ length: 16 }, (_, i) => { const x = f * (i + 1); if (x > 4800) return 0; return [[700, 130, 1], [1100, 150, .55], [2700, 260, .16]].reduce((s, [F, B, a]) => s + a / (1 + ((x - F) / B) ** 2), .04) / (i + 1) ** .5; }));
 
   /** 持続する楽器の1音：立ち上がり → 伸ばす → 離す。vib＝[速さHz, 深さ(高さの割合), かかり始め秒] */
@@ -63,6 +64,15 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
       const n = ctx.createBuffer(1, Math.ceil(.12 * RATE), RATE), d = n.getChannelData(0); let sd = 977;
       for (let i = 0; i < d.length; i++) { sd = (sd * 48271) % 2147483647; d[i] = (sd / 1073741824 - 1) * Math.exp(-i / (RATE * .022)); }
       const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = n; lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.value = vol * .8; s.connect(lp).connect(g); out(g, .45, pan); s.start(at);
+    },
+    /** 祈りの笛：丸い音に、吹き込む息の音を少し */
+    flute: (at, note, len, vol, o = {}) => {
+      const f = hz(note); held(round, at, f, len, vol, { attack: .14, release: .4, det: .0014, vib: [5.1, .007, .22], rv: .75, ...o });
+      const n = ctx.createBuffer(1, Math.ceil((len + .3) * RATE), RATE), d = n.getChannelData(0); let sd = 613 + (f | 0);
+      for (let i = 0; i < d.length; i++) { sd = (sd * 48271) % 2147483647; d[i] = sd / 1073741824 - 1; }
+      const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = n; bp.type = 'bandpass'; bp.frequency.value = Math.min(6000, f * 3); bp.Q.value = 2.5;
+      g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * .5, at + .05); g.gain.linearRampToValueAtTime(vol * .16, at + .22); g.gain.linearRampToValueAtTime(0, at + len + .28);
+      s.connect(bp).connect(g); out(g, .6, o.pan ?? 0); s.start(at);
     },
     /** 遠くの鐘 */
     toll: (at, note, vol, { dur = 3.2, pan = 0 } = {}) => { const f = hz(note); [[1, 1, 1], [2.0, .5, .7], [2.76, .34, .5], [4.1, .16, .3], [5.4, .08, .2]].forEach(([r, a, k]) => { ping(at, f * r - .6, vol * a * .5, dur * k, { pan, rv: .8 }); ping(at, f * r + .9, vol * a * .5, dur * k, { pan, rv: .8 }); }); },
@@ -110,9 +120,9 @@ export async function compose(tune) {
   for (let c = 0; c < 2; c++) { const src = full.getChannelData(c); for (let i = 0; i < src.length; i++) ch[c][i % N] += src[i]; }   // はみ出した余韻は頭に重ねる（つなぎ目が消える）
   level(ch, PEAK, tune.drive);
   if (!tune.outro) return { loop, outro: null };
-  const end = offline(3.4); tune.outro(band(end, { room: tune.room, wetLevel: tune.wet }));
+  const end = offline(tune.outroLen ?? 3.4); tune.outro(band(end, { room: tune.room, wetLevel: tune.wet }));
   const outro = await end.startRendering(), oc = [0, 1].map(c => outro.getChannelData(c));
-  level(oc, PEAK * .9, tune.drive);
+  level(oc, tune.outroPeak ?? PEAK * .9, tune.outroDrive ?? tune.drive);   // outroLen・outroPeak＝盛り上がる長い結びを書く曲だけ指定する
   const fade = Math.round(.5 * RATE); for (const d of oc) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
   return { loop, outro };
 }
