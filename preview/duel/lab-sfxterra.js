@@ -1,14 +1,13 @@
 // テラ・フォーミングの効果音（lab-45.html?card=terra 用・試作版）。素材は、すでに取り込んである CC0 の録音（出どころは sfx/SOURCES.md）と、計算で作る音だけ。
+// ねらいは「全体を神秘的に」：打つ音ではなく、長い残響・ゆらめく和音・水晶のような光・水のきらめき・息のような空気で、ふくらんで満ちる。
 // 途中で「札を選ぶ」ので分けて作る：
-//   A（始まり〜選べるまで）：札を置く → 静かな宇宙の低い空気 → 荒れた岩の星（乾いた岩の鳴り）→ 中心から蘇る（鼓動・水が満ちる・うねり上がる）
-//     → 緑と青が一気に広がる（解放の一撃）→ オーロラの揺らめき → 山札が青く唸る → 札が扇に開く
-//   pad（選んでいる間）：宇宙の空気とオーロラ。つなぎ目の無い8秒の繰り返し
-//   B（選んだ後）：短い手応え → 札が消える → 地球が完全に蘇る → オーブに縮む → 粒が散る → 吸い寄せられる → 札の形が結ぶ → 手札へ
-//   高い金属の響きや鐘は使わない。低い所の厚みで鳴らす。
+//   A（始まり〜選べるまで）：札を置く → 静かな宇宙 → 荒れた星の陰る和音 → しずくから蘇る → 光が満ちる → オーロラ → 山札がともる → 札が扇に開く
+//   pad（選んでいる間）：つなぎ目の無い8秒の繰り返し
+//   B（選んだ後）：手応え → 札がほどける → 地球が満ちる → 珠にすぼまる → 光の粒が流れ出る → 吸い寄せられる → 札が結ぶ → 手札へ
 // 映像との合わせ方は frame() が1か所で行う（足りない音を今の時刻の位置から鳴らす。端末の音の出遅れぶんは前倒し）
-const RATE = 44100, TAU = Math.PI * 2;
-const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', suck: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', stone: '465807__paceheart__big-stone-door-suddenly-slamming-shut.wav', rock: '390771__d00121058__fx_013_sword_contact_stone_1.wav', drop: '533146__mattfinarelli__drop-water.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav' };
-const PEAK = { a: .84, b: .88, pad: .15, ui: .15 };   // 重なっても 0.96 を超えない配分
+const RATE = 32000, TAU = Math.PI * 2;   // 響き中心で高い成分が少ないので、作る時間を短くするため 32kHz
+const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', suck: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', drop: '533146__mattfinarelli__drop-water.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav' };
+const PEAK = { a: .9, b: .9, pad: .16, ui: .14 };   // 重なっても 0.96 を超えない配分
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -26,9 +25,9 @@ function kit(ctx, src, seed) {
   const R = n => H(n + seed);
   const bus = ctx.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = 14000; bus.Q.value = .5; bus.connect(ctx.destination);
   // 残響（計算で作ったインパルス：低い音が長く残り、高い音は早く消える。広い空間の遠鳴り）
-  const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(2.2 * RATE), RATE);
-  for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let s = 733 + ch * 41, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .55 * Math.exp(-i / (RATE * .5)) + .05; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * .65)) * (i < 900 ? i / 900 : 1); } }
-  verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = .5; verb.connect(wet).connect(bus);
+  const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(3.8 * RATE), RATE);
+  for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let s = 733 + ch * 41, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .6 * Math.exp(-i / (RATE * 1.1)) + .12; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * 1.35)) * (i < 1500 ? i / 1500 : 1) * .62; } }
+  verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = .55; verb.connect(wet).connect(bus);
   const toBus = (node, rv = 0) => { node.connect(bus); if (rv > 0) { const r = ctx.createGain(); r.gain.value = rv; node.connect(r).connect(verb); } };
   const panner = v => { const p = ctx.createStereoPanner(); p.pan.value = clamp(v, -1, 1); return p; };
 
@@ -105,133 +104,163 @@ function finish(buf, target, drive = 1.18) {
 const offline = sec => new OfflineAudioContext(2, Math.ceil(sec * RATE), RATE);
 
 
-/** 厚い和音：少しずらしたのこぎり波を重ね、こもった所から開いて閉じる（弦と管のような広がり） */
-function warm(k, at, notes, vol, { rise = .06, hold = .5, fall = 1.2, from = 300, open = 2200, close = 500, rv = .5 } = {}) {
-  const { ctx } = k, f = ctx.createBiquadFilter(), g = ctx.createGain(), end = at + rise + hold + fall;
-  f.type = 'lowpass'; f.Q.value = .6; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(open, at + rise + .05); f.frequency.exponentialRampToValueAtTime(close, end);
-  g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + rise); g.gain.linearRampToValueAtTime(vol * .75, at + rise + hold); g.gain.linearRampToValueAtTime(0, end);
-  notes.forEach((hz, i) => [-1, 1].forEach(side => { const o = ctx.createOscillator(), p = k.panner(side * (.25 + .12 * i)); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = side * 7; o.connect(p).connect(f); o.start(at); o.stop(end + .02); }));
+/* ---------- 神秘的な音の部品 ---------- */
+/** ゆらめく和音：少しずらした2本ずつを重ね、音ごとに違う速さで膨らんだり沈んだりする（打撃は無く、ふくらんで満ちる） */
+function choir(k, at, notes, vol, { attack = .4, hold = .6, release = 1.8, from = 500, open = 2800, close = 900, rv = .85, wave = .45, spread = .8 } = {}) {
+  const { ctx, R } = k, end = at + attack + hold + release, f = ctx.createBiquadFilter(), g = ctx.createGain();
+  at = Math.max(0, at);
+  f.type = 'lowpass'; f.Q.value = .4; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(open, at + attack + hold * .5); f.frequency.exponentialRampToValueAtTime(close, end);
+  g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * .45, at + attack * .6); g.gain.linearRampToValueAtTime(vol, at + attack); g.gain.linearRampToValueAtTime(vol * .8, at + attack + hold); g.gain.linearRampToValueAtTime(vol * .28, at + attack + hold + release * .5); g.gain.linearRampToValueAtTime(0, end);
+  notes.forEach((hz, i) => {
+    const amp = ctx.createGain(), p = k.panner((i % 2 ? 1 : -1) * spread * (.25 + .75 * i / Math.max(1, notes.length - 1))), lfo = ctx.createOscillator(), depth = ctx.createGain();
+    const v = hz < 120 ? 1 : Math.min(1, 330 / hz) ** .45;   // 高い音ほど控えめ（耳に刺さらないように）
+    amp.gain.value = v * (1 - wave / 2); lfo.frequency.value = .55 + R(i * 7 + at * 3) * 1.3; depth.gain.value = v * wave / 2; lfo.connect(depth).connect(amp.gain); lfo.start(at); lfo.stop(end);
+    [-1, 1].forEach(side => { const o = ctx.createOscillator(); o.type = hz < 250 && side > 0 ? 'triangle' : 'sine'; o.frequency.value = hz; o.detune.value = side * (4 + R(i + 5) * 5); o.connect(amp); o.start(at); o.stop(end + .02); });
+    amp.connect(p).connect(f);
+  });
   f.connect(g); k.toBus(g, rv);
 }
-/** 水の中の泡「ぽこっ」：高さが上がる短い音 */
-const bubble = (k, at, f, v, pan) => k.tone('sine', at, [[0, f], [.055, f * 1.9]], [[.004, v], [.06, 0]], { pan, rv: .4 });
+/** 水晶の光：角の無い立ち上がりと、ゆっくりした余韻（鐘のような「キーン」にしない） */
+function crystal(k, at, f, v, { pan = 0, len = 1.5, attack = .05, rv = 1 } = {}) {
+  k.tone('sine', at, [[0, f]], [[attack, v], [attack + len * .3, v * .42], [len, 0]], { pan, rv });
+  k.tone('sine', at, [[0, f * 1.004]], [[attack * 1.6, v * .55], [len * .8, 0]], { pan: pan * .5, rv });
+  k.tone('sine', at, [[0, f * 2.005]], [[attack, v * .13], [len * .4, 0]], { pan: -pan * .6, rv });
+}
+const SCALE = [587.3, 740, 880, 987.8, 1108.7, 1318.5, 1480, 1661];
+/** 光の粒が流れる：やわらかい小さな音をたくさん、左右に散らす。width/lift/gap は 0〜1 の進み具合を受ける */
+function stardust(k, at, len, vol, { n = 1, gap = () => .035, width = () => .8, lift = () => .5, side = 0 } = {}) {
+  const { R, ctx } = k, buf = ctx.createBuffer(2, Math.ceil((len + .6) * RATE), RATE), L = buf.getChannelData(0), Rr = buf.getChannelData(1);
+  // 粒が多いので、部品を1つずつ作らず、波を直接書き込む（作る時間を短く）
+  for (let t = 0, i = 0; t < len; i++, t += gap(t / len) * (.5 + R(i + n * 17) * 1.1)) {
+    const u = t / len, idx = Math.min(SCALE.length - 1, Math.floor(lift(u) * 5 + R(i + n * 31) * 3)), f = SCALE[idx], v = vol * (.4 + R(i + n * 43) * .8) * Math.sin(Math.PI * Math.min(.97, u * .85 + .08)) * Math.min(1, 900 / f);
+    const dur = .2 + R(i + n * 61) * .15, pan = clamp(side + (R(i + n * 71) - .5) * 2 * width(u), -1, 1), l = Math.cos((pan + 1) * Math.PI / 4) * v, r = Math.sin((pan + 1) * Math.PI / 4) * v, from = Math.round(t * RATE);
+    for (let m = 0; m < dur * RATE; m++) { const x = m / RATE, env = x < .014 ? x / .014 : x < .07 ? 1 - .65 * (x - .014) / .056 : .35 * (dur - x) / (dur - .07), w = Math.sin(TAU * f * x) * env; L[from + m] += w * l; Rr[from + m] += w * r; }
+  }
+  const s = ctx.createBufferSource(); s.buffer = buf; k.toBus(s, .9); s.start(Math.max(0, at));
+}
+/** 息のような空気 */
+const breath = (k, at, len, vol, f0, f1, { pan0 = 0, pan1 = pan0, peakAt = .55, n = 1, q = .8 } = {}) => k.swish(at, len, vol, f0, f1, { pan0, pan1, q, rv: .7, peakAt, n });
+/** 低い持続のうねり（重さはここで少しだけ） */
+const deep = (k, at, f, vol, attack, hold, release) => [[f, 1, -.2], [f * 1.012, .7, .2], [f * 2, .22, 0]].forEach(([hz, v, pan]) => k.tone('sine', at, [[0, hz]], [[attack, vol * v], [attack + hold, vol * v * .8], [attack + hold + release, 0]], { pan, rv: .5 }));
+/** 水のきらめき：しずく型の短い音 */
+const bubble = (k, at, f, v, pan) => k.tone('sine', at, [[0, f], [.07, f * 1.55]], [[.008, v], [.11, 0]], { pan, rv: .85 });
+/** 取り込み済みの「きらめき」の録音を、こもらせて遠くに流す */
+const glint = (k, at, vol, { speed = 1, pan = [[0, 0]], len = 2.2 } = {}) => k.cue('sparkle', at, { speed, hp: 350, lp: 6500, env: [[.25, vol], [len * .55, vol * .6], [len, 0]], pan, rv: .7 });
+/** 逆回しの吸い込みを at で終わるように */
+const swellTo = (k, src, at, vol, speed = 1) => { const wl = src.whoosh.duration / speed; k.cue('whoosh', at - wl * .9, { speed, hp: 220, lp: 5000, env: [[wl * .6, vol * .7], [wl * .85, vol], [wl * .93, 0]], rv: .8 }); };
 
 /* ---------- A：始まり〜選べるようになるまで ---------- */
 async function partA(src, T, lead, seed) {
-  const E = ms => lead + ms / 1000, ctx = offline(E(T.HOLD) + 1.4), k = kit(ctx, src, seed), { R } = k;
-  k.card(0, .82, .6, -.35, .92);                                                             // 札を置く
-  // ── 静かな宇宙：低い持続音と、遠い空気
-  k.tone('sine', E(-120), [[0, 55], [2.6, 55]], [[.5, .13], [1.5, .1], [2.6, 0]], { pan: -.15, rv: .5 });
-  k.tone('sine', E(-80), [[0, 82.6], [2.4, 82.2]], [[.7, .07], [1.5, .05], [2.4, 0]], { pan: .2, rv: .5 });
-  k.swish(E(-100), 2.2, .5, 190, 300, { pan0: -.5, pan1: .4, q: .8, rv: .5, peakAt: .4, n: 11 });
-  // ── 荒れた岩の星：重い岩が鳴り、乾いた欠けらが転がる
-  k.cue('stone', E(T.BORN), { speed: .62, hp: 32, lp: 900, env: [[.05, .3], [.7, .18], [1.4, 0]], rv: .45 });
-  k.cue('rumble', E(T.BORN), { speed: .72, hp: 30, lp: 420, env: [[.45, .22], [1.0, .2], [1.6, 0]], rv: .3 });
-  [[.2, .5, -.5, .6], [.55, .36, .55, .72], [.98, .42, -.15, .55]].forEach(([t, v, x, sp], i) => k.cue('rock', E(T.BORN) + t, { speed: sp, hp: 90, lp: 2600, env: [[.004, v * .55], [.14, v * .2], [.34, 0]], pan: [[0, x]], rv: .35 }));
-  for (let t = .1, n = 0; t < 1.45; n++, t += .03 + R(n + 21) * .09) {                        // ゴリッ、パキッ
-    k.noise(E(T.BORN) + t, .025 + R(n + 22) * .07, .35 + R(n + 23) * .45, 500 + R(n + 24) * 1500, 140, { pan: (R(n + 25) - .5) * 1.5, rv: .3, decay: .45, n: 300 + n });
-    if (n % 3 === 0) k.clack(E(T.BORN) + t, .55 + R(n + 26) * .5, (R(n + 27) - .5) * 1.4, 260 + R(n + 28) * 240, .35);
-  }
-  // ── 中心から蘇る：鼓動 → 水が満ちる → うねり上がる
-  const seedAt = E(T.SEED), burst = E(T.BURST) + .12;
-  [[0, .75], [.46, .95], [.82, 1.1]].forEach(([t, v], i) => { k.tone('sine', seedAt + t, [[0, 96 + i * 8], [.22, 44]], [[.012, .33 * v], [.4, 0]], { rv: .4 }); k.noise(seedAt + t, .09, .2 * v, 420, 50, { rv: .3, n: 400 + i }); });
-  k.cue('drop', seedAt + .06, { speed: .8, hp: 120, lp: 5200, env: [[.004, .3], [.35, .12], [.7, 0]], rv: .55 });
-  k.cue('drop', seedAt + .58, { speed: 1.12, hp: 160, lp: 5200, env: [[.004, .2], [.3, .08], [.6, 0]], pan: [[0, .45]], rv: .55 });
-  for (let t = .15, n = 0; t < burst - seedAt - .04; n++, t += Math.max(.022, .13 - t * .085) * (.5 + R(n + 31))) bubble(k, seedAt + t, 230 + t * 240 + R(n + 32) * 320, .032 + t * .03, (R(n + 33) - .5) * (.4 + t));
-  [-1, 1].forEach((side, i) => k.swish(seedAt + .12 + i * .07, burst - seedAt - .12 - i * .07, .85, 260, 1500 + i * 300, { pan0: side * .85, pan1: side * .15, q: 1.1, rv: .35, peakAt: .95, n: 41 + i }));   // 水が両側から満ちる
-  k.tone('sine', seedAt, [[0, 41], [burst - seedAt, 98]], [[.3, .08], [burst - seedAt - .08, .24], [burst - seedAt - .01, 0]], { rv: .3 });
-  warm(k, seedAt + .2, [73.4, 110], .05, { rise: burst - seedAt - .3, hold: .04, fall: .08, from: 140, open: 1400, close: 700, rv: .3 });
-  k.cue('rumble', burst - 1.15, { speed: 1.02, hp: 32, lp: 1100, env: [[.7, .26], [1.1, .4], [1.2, 0]], rv: .2 });
-  const wl = src.whoosh.duration / 1.2;
-  k.cue('whoosh', burst - wl * .9, { speed: 1.2, hp: 120, env: [[wl * .65, .3], [wl * .87, .42], [wl * .9, 0]], rv: .1 });
-  // ── 緑と青が一気に広がる：解放の一撃
-  k.impact(burst, 1.5, { pitch: .86, rv: .6 });
-  k.cue('boom', burst, { speed: .85, hp: 28, env: [[.012, .6], [.6, .3], [1.7, 0]], rv: .5 });
-  k.noise(burst, .5, .75, 3400, 90, { rv: .5, decay: .3, n: 501 });
-  [-1, 1].forEach((side, i) => { k.swish(burst, .8 + i * .1, .75, 500, 2600, { pan0: side * .1, pan1: side * .95, q: .9, rv: .4, peakAt: .12, n: 51 + i }); k.swish(burst + .05, 1.2, .4, 1500, 320, { pan0: side * .3, pan1: side * .9, q: 1.3, rv: .4, peakAt: .2, n: 53 + i }); });
-  k.cue('wind', burst, { from: 31, to: 34, speed: 1.08, hp: 110, lp: 5000, env: [[.04, .36], [.5, .24], [1.8, 0]], pan: [[0, -.3], [1.6, .35]], rv: .3 });
-  warm(k, burst, [73.4, 146.8, 220, 293.7, 370], .075, { rise: .05, hold: .6, fall: 1.6, from: 400, open: 3200, close: 420 });
-  // ── オーロラ：透き通った揺らめき（中くらいの高さで、ゆっくり左右に）
-  [[T.SEED + 500, .5], [T.BURST + 350, 1]].forEach(([ms, v], j) => [[440, -.6], [587.3, .55], [740, -.2]].forEach(([hz, x], i) => {
-    const at = E(ms) + i * .17, env = Array.from({ length: 12 }, (_, n) => [.12 + n * .16, (n % 2 ? .006 : .019) * v * Math.min(1, (12 - n) / 6) * Math.min(1, (n + 1) / 3)]);
-    k.tone('sine', at, [[0, hz], [2, hz * (j ? 1.006 : .995)]], [...env, [2.1, 0]], { pan: x, rv: .8 });
-  }));
-  k.swish(E(T.SPREAD), 1.9, .2, 1500, 2500, { pan0: -.9, pan1: .8, q: 5, rv: .8, peakAt: .5, n: 57 });
-  k.swish(E(T.SPREAD) + .3, 1.8, .15, 2300, 1300, { pan0: .85, pan1: -.6, q: 6, rv: .8, peakAt: .55, n: 58 });
-  // ── 山札の側面が青く光る：低い唸りがせり上がる
-  k.tone('triangle', E(T.DECK), [[0, 110], [.7, 147]], [[.25, .13], [.55, .11], [1.1, 0]], { pan: .55, rv: .4 });
-  k.tone('sine', E(T.DECK), [[0, 220], [.7, 294]], [[.3, .06], [1.0, 0]], { pan: .55, rv: .5 });
-  k.swish(E(T.DECK), .75, .3, 350, 1300, { pan0: .7, pan1: .45, q: 3.2, rv: .4, peakAt: .8, n: 61 });
-  // ── 札が扇に開く
-  for (let i = 0; i < 4; i++) { const at = E(T.FAN) + i * .11; k.swish(at - .08, .22, .65, 700, 2100, { pan0: .6, pan1: -.5 + i * .33, q: 1.4, rv: .2, n: 63 + i }); k.card(i + 1, at + .09, .55, -.5 + i * .33, 1.05); }
-  k.tone('sine', E(T.HOLD - 380), [[0, 293.7], [.2, 293.2]], [[.02, .11], [.6, 0]], { pan: -.2, rv: .6 });   // 選べる合図（低めの「ふぉん」）
-  k.tone('sine', E(T.HOLD - 270), [[0, 440], [.2, 439]], [[.02, .075], [.6, 0]], { pan: .2, rv: .6 });
-  return finish(await ctx.startRendering(), PEAK.a, 1.6);
+  const E = ms => lead + ms / 1000, ctx = offline(E(T.HOLD) + 2.2), k = kit(ctx, src, seed), { R } = k;
+  k.card(0, .82, .3, -.35, .92); crystal(k, .86, 440, .05, { pan: -.4, len: 1.2 });                      // 札を置く
+  // ── 静かな宇宙：低いうねりと、遠い息づかい、遠くの光がひとつ
+  deep(k, E(-200), 73.4, .12, .8, .9, 1.4);
+  breath(k, E(-150), 2.4, .3, 380, 620, { pan0: -.7, pan1: .6, n: 11 });
+  crystal(k, E(120), 880, .035, { pan: .55, len: 2.2, attack: .3 });
+  // ── 荒れた星が浮かぶ：陰のある和音が、ゆっくり膨らむ（岩を打つ音は使わない）
+  choir(k, E(T.BORN), [73.4, 110, 164.8, 174.6], .085, { attack: .8, hold: .35, release: .9, from: 220, open: 900, close: 400, wave: .6 });
+  k.cue('boom', E(T.BORN), { speed: .6, hp: 28, lp: 190, env: [[.6, .12], [1.2, .09], [2.0, 0]], rv: .5 });
+  breath(k, E(T.BORN + 250), 1.3, .28, 520, 260, { pan0: .5, pan1: -.5, n: 12 });
+  // ── 中心から蘇る：しずく → 水がきらめきながら満ちる → やわらかくふくらむ
+  const seedAt = E(T.SEED), burst = E(T.BURST) + .12, grow = burst - seedAt;
+  k.cue('drop', seedAt, { speed: .85, hp: 200, lp: 5200, env: [[.004, .22], [.35, .1], [.7, 0]], rv: 1 });
+  crystal(k, seedAt + .02, 587.3, .09, { len: 1.8 });
+  [[.42, 740, -.35], [.78, 880, .35], [1.05, 1108.7, -.15]].forEach(([t, f, pan]) => crystal(k, seedAt + t, f, .055, { pan, len: 1.4 }));
+  choir(k, seedAt, [73.4, 146.8, 220, 329.6], .12, { attack: grow, hold: .05, release: .7, from: 250, open: 2200, close: 1200 });
+  for (let t = .1, n = 0; t < grow; n++, t += Math.max(.035, .15 - t * .09) * (.5 + R(n + 31))) bubble(k, seedAt + t, 520 + t * 260 + R(n + 32) * 340, .012 + t * .012, (R(n + 33) - .5) * (.5 + t));
+  stardust(k, seedAt + .25, grow - .2, .022, { n: 2, gap: u => .11 - u * .08, lift: u => u, width: u => .25 + u * .7 });
+  [-1, 1].forEach((side, i) => breath(k, seedAt + .2 + i * .08, grow - .1, .42, 450, 2100 + i * 300, { pan0: side * .9, pan1: side * .2, peakAt: .88, n: 41 + i }));
+  swellTo(k, src, burst + .1, .2, 1);
+  // ── 緑と青が一気に広がる：打たずに、光が満ちる
+  deep(k, burst - .12, 73.4, .2, .3, .7, 1.8);
+  choir(k, burst - .1, [146.8, 220, 293.7, 370, 440, 554.4, 659.3], .2, { attack: .32, hold: .7, release: 2.4, from: 600, open: 4200, close: 1100, spread: .95 });
+  choir(k, burst + .25, [830.6, 987.8], .045, { attack: .6, hold: .5, release: 1.8, open: 3200, wave: .8 });
+  glint(k, burst - .15, .26, { speed: .85, pan: [[0, -.6], [2, -.2]], len: 2.4 });
+  glint(k, burst + .18, .18, { speed: 1.1, pan: [[0, .65], [1.8, .2]], len: 2.0 });
+  stardust(k, burst, 1.9, .036, { n: 3, gap: u => .022 + u * .07, lift: u => .8 - u * .5 });
+  [-1, 1].forEach((side, i) => breath(k, burst - .15, 1.7 + i * .2, .48, 900, 2600, { pan0: side * .15, pan1: side * .95, peakAt: .22, n: 51 + i }));
+  // ── オーロラ：透き通った和音が、左右にゆれながら漂う
+  [[T.SEED + 500, .45], [T.BURST + 600, 1]].forEach(([ms, v], j) => choir(k, E(ms), j ? [440, 554.4, 659.3, 830.6] : [329.6, 440, 493.9], .07 * v, { attack: .7, hold: .5, release: 1.4, from: 900, open: 3400, wave: .9, spread: 1 }));
+  breath(k, E(T.SPREAD), 2.2, .2, 1700, 2700, { pan0: -.9, pan1: .8, q: 4, n: 57 });
+  breath(k, E(T.SPREAD) + .4, 2.0, .15, 2400, 1400, { pan0: .85, pan1: -.6, q: 5, n: 58 });
+  // ── 山札の側面が青く光る：右で水晶がともる
+  [370, 554.4].forEach((f, i) => crystal(k, E(T.DECK) + i * .13, f, .12 - i * .03, { pan: .6, len: 1.8, attack: .18 }));
+  breath(k, E(T.DECK), 1.0, .22, 700, 1900, { pan0: .75, pan1: .5, peakAt: .7, n: 61 });
+  // ── 札が扇に開く：光がひとつずつともる
+  [440, 554.4, 659.3, 740].forEach((f, i) => { const at = E(T.FAN) + i * .13; breath(k, at - .1, .34, .2, 900, 2000, { pan0: .55, pan1: -.5 + i * .33, n: 63 + i }); k.card(i + 1, at + .09, .2, -.5 + i * .33, 1.05); crystal(k, at + .06, f, .075, { pan: -.5 + i * .33, len: 1.3 }); });
+  choir(k, E(T.HOLD - 500), [293.7, 440, 659.3], .06, { attack: .45, hold: .15, release: 1.4 });          // 選べる合図
+  return finish(await ctx.startRendering(), PEAK.a, 1.55);
 }
 
-/* ---------- pad：選んでいる間（つなぎ目の無い8秒の繰り返し。どの音も8秒で整数回） ---------- */
+/* ---------- pad：選んでいる間（つなぎ目の無い8秒の繰り返し。どの揺れも8秒で整数回） ---------- */
 function makePad(ac, seed) {
   const L = 8, N = L * RATE, buf = ac.createBuffer(2, N, RATE);
-  const tones = [[55, 1, 2, 0], [82.5, .55, 3, .3], [110, .25, 5, .6], [440, .075, 7, .1], [587.375, .06, 9, .45], [740, .035, 11, .75]];
+  // [高さHz（8倍が整数）, 大きさ, ゆらぎの回数, 位相]
+  const tones = [[73.375, .7, 2, 0], [110, .38, 3, .3], [220, .16, 4, .6], [370, .12, 5, .1], [440, .1, 7, .45], [554.375, .075, 9, .75], [659.25, .055, 11, .2], [830.625, .025, 13, .55]];
   for (let c = 0; c < 2; c++) {
     const d = buf.getChannelData(c), air = new Float32Array(N); let s = 911 + c * 389 + seed, a = 0, b = 0;
     for (let n = 0; n < N; n++) { s = (s * 48271) % 2147483647; air[n] = s / 1073741824 - 1; }
-    for (let pass = 0; pass < 2; pass++) for (let n = 0; n < N; n++) { a += (air[n] - a) * .035; b += (a - b) * .035; if (pass) d[n] = b * 3.2 * (1 + .35 * Math.sin(TAU * (2 * n / N + c * .5))); }
-    for (const [hz, v, cyc, ph] of tones) for (let n = 0; n < N; n++) d[n] += Math.sin(TAU * hz * n / RATE) * v * (.62 + .38 * Math.sin(TAU * (cyc * n / N + ph + c * .37)));
+    for (let pass = 0; pass < 2; pass++) for (let n = 0; n < N; n++) { a += (air[n] - a) * .14; b += (a - b) * .02; if (pass) d[n] = (a - b) * .55 * (.55 + .45 * Math.sin(TAU * (2 * n / N + c * .5))); }   // 息のような空気
+    for (const [hz, v, cyc, ph] of tones) for (let n = 0; n < N; n++) d[n] += (Math.sin(TAU * hz * n / RATE) + .6 * Math.sin(TAU * (hz + .25 + c * .125) * n / RATE)) * v * (.55 + .45 * Math.sin(TAU * (cyc * n / N + ph + c * .37)));
+    // ときどき遠くで光る粒（端をまたいでもつながる）
+    [[.7, 880, -1], [2.1, 1108.7, 1], [3.6, 740, 1], [5.0, 1318.5, -1], [6.4, 987.8, -1], [7.5, 880, 1]].forEach(([t, f, side]) => { const at = Math.round(t * RATE), g = .09 * (c ? 1 + side * .6 : 1 - side * .6); for (let i = 0; i < 1.6 * RATE; i++) { const x = i / RATE; d[(at + i) % N] += Math.sin(TAU * f * x) * g * Math.min(1, x / .12) * Math.exp(-x * 3.2) * Math.min(1, (1.6 - x) * 5); } });
   }
-  return finish(buf, PEAK.pad, 1.1);
+  return finish(buf, PEAK.pad, 1.0);
 }
 
 /* ---------- B：選んだ後（時刻は止まっていた HOLD を 0 とする） ---------- */
 async function partB(src, T, seed) {
-  const S = ms => (ms - T.HOLD) / 1000, ctx = offline(S(T.END) + 1.4), k = kit(ctx, src, seed), { R } = k;
+  const S = ms => (ms - T.HOLD) / 1000, ctx = offline(S(T.END) + 2.2), k = kit(ctx, src, seed), { R } = k;
   const full = S(T.FULL), orb = S(T.ORB), brk = S(T.BREAK), gather = S(T.GATHER), shape = S(T.SHAPE), leave = S(T.LEAVE), arrive = S(T.ARRIVE);
-  // ── 手応え → 札がその場で消える
-  k.tone('sine', 0, [[0, 130], [.16, 62]], [[.006, .24], [.24, 0]], { rv: .3 });
-  k.swish(.06, .32, .32, 2400, 500, { q: 1.4, rv: .5, peakAt: .3, n: 71 });
-  // ── 地球が完全に蘇る：せり上がって、あたたかく満ちる
-  k.tone('sine', .3, [[0, 49], [full - .3, 98]], [[.2, .08], [full - .38, .22], [full - .3 + .02, 0]], { rv: .35 });
-  k.swish(.32, full - .3, .42, 240, 1700, { q: 1.1, rv: .35, peakAt: .94, n: 72 });
-  for (let t = .4, n = 0; t < full - .05; n++, t += .03 + R(n + 73) * .05) bubble(k, t, 300 + t * 380 + R(n + 74) * 250, .03, (R(n + 75) - .5) * 1.2);
-  k.impact(full, 1.05, { pitch: .95, rv: .6 });
-  warm(k, full, [98, 146.8, 196, 246.9, 293.7], .07, { rise: .08, hold: .25, fall: .75, from: 500, open: 2800, close: 450 });
-  k.cue('sparkle', full - .04, { from: .2, to: 1.5, speed: .8, hp: 200, lp: 5000, env: [[.06, .22], [.5, .12], [1.2, 0]], rv: .45 });
-  // ── 光の珠に縮む：外から内へ吸い込む
-  k.cue('suck', orb - .06, { to: .75, speed: 1.1, hp: 130, env: [[.4, .36], [.55, .4], [.62, 0]], rv: .2 });
-  [-1, 1].forEach((side, i) => k.swish(orb, brk - orb - .03, .4, 1900 - i * 400, 420, { pan0: side * .9, pan1: 0, q: 2, rv: .25, peakAt: .85, n: 76 + i }));
-  k.tone('triangle', orb, [[0, 147], [brk - orb - .05, 392]], [[.2, .05], [brk - orb - .07, .14], [brk - orb - .03, 0]], { rv: .35 });
-  // ── 粒が散る：やわらかい爆ぜと、細かい光の風切り
-  k.tone('sine', brk, [[0, 150], [.3, 42]], [[.008, .22], [.5, 0]], { rv: .5 });
-  k.noise(brk, .18, .42, 2600, 120, { rv: .5, decay: .35, n: 81 });
-  k.cue('boom', brk, { to: .8, speed: 1.5, hp: 50, lp: 1100, env: [[.008, .18], [.5, 0]], rv: .4 });
-  [-1, 1].forEach((side, i) => k.swish(brk, .55 + i * .07, .5, 900, 3800, { pan0: side * .1, pan1: side, q: 1.1, rv: .45, peakAt: .15, n: 82 + i }));
-  for (let t = .02, n = 0; t < .48; n++, t += .008 + R(n + 84) * .016) k.noise(brk + t, .012 + R(n + 85) * .02, .5 * (1 - t / .6), 5200 + R(n + 86) * 2500, 2000, { pan: (R(n + 87) - .5) * (.6 + t * 2.4), rv: .55, decay: .45, n: 900 + n });
+  // ── 手応え → 札がその場で光にほどける
+  crystal(k, 0, 440, .1, { len: 1.2, attack: .02 }); crystal(k, .04, 659.3, .07, { len: 1.1 });
+  breath(k, .05, .55, .26, 2300, 900, { peakAt: .3, n: 71 });
+  stardust(k, .08, .35, .03, { n: 4, gap: () => .025, lift: u => .3 + u * .6, width: u => u * .6 });
+  // ── 地球が完全に蘇る：ふくらんで、満ちる
+  choir(k, .25, [98, 196, 293.7], .13, { attack: full - .25, hold: .05, release: .6, from: 300, open: 2400, close: 1200 });
+  swellTo(k, src, full + .08, .2, 1.05);
+  breath(k, .3, full - .15, .34, 400, 2000, { peakAt: .9, n: 72 });
+  for (let t = .4, n = 0; t < full; n++, t += .04 + R(n + 73) * .05) bubble(k, t, 600 + t * 420 + R(n + 74) * 250, .02, (R(n + 75) - .5) * 1.2);
+  deep(k, full - .15, 73.4, .2, .28, .35, 1.1);
+  choir(k, full - .1, [146.8, 293.7, 370, 440, 587.3, 740], .2, { attack: .28, hold: .3, release: 1.5, from: 700, open: 4000, close: 1100, spread: .95 });
+  glint(k, full - .1, .24, { speed: .95, len: 1.7 });
+  stardust(k, full, .8, .032, { n: 5, gap: u => .025 + u * .05, lift: () => .6 });
+  // ── 光の珠に縮む：外から内へ、高さがすぼまって上がる
+  k.cue('suck', orb - .06, { to: .75, speed: 1.1, hp: 300, lp: 4500, env: [[.4, .17], [.55, .19], [.64, 0]], rv: .6 });
+  [[220, 293.7, -.8], [329.6, 440, .8], [493.9, 659.3, -.4]].forEach(([a, b, pan]) => k.tone('sine', orb, [[0, a], [brk - orb, b]], [[.25, .055], [brk - orb - .1, .085], [brk - orb + .15, 0]], { pan: pan * .6, rv: .8 }));
+  stardust(k, orb, brk - orb - .05, .028, { n: 6, gap: u => .06 - u * .04, lift: u => u, width: u => 1 - u * .9 });
+  // ── 粒が散る：光の粒がいっせいに流れ出る
+  crystal(k, brk, 880, .09, { len: 1.5, attack: .04 });
+  stardust(k, brk, 1.0, .05, { n: 7, gap: u => .011 + u * .05, lift: u => .75 - u * .45, width: u => .3 + u * .7 });
+  glint(k, brk - .08, .2, { speed: 1.2, pan: [[0, -.2], [1.2, -.8]], len: 1.2 });
+  [-1, 1].forEach((side, i) => breath(k, brk - .03, .85 + i * .1, .4, 1200, 3000, { pan0: side * .1, pan1: side, peakAt: .2, n: 82 + i }));
+  deep(k, brk, 98, .09, .1, .15, .7);
   // ── 吸い寄せられる：だんだん密に、中央へ
-  const g = shape - gather, wl = src.whoosh.duration / 1.35;
-  k.cue('whoosh', shape - wl * .9, { speed: 1.35, hp: 130, env: [[wl * .62, .26], [wl * .86, .4], [wl * .9, 0]], rv: .15 });
-  for (let t = 0, n = 0; t < g - .03; n++, t += Math.max(.011, .05 - t * .05) * (.6 + R(n + 88) * .8)) k.noise(gather + t, .014, .18 + t * .35, 4200 + t * 2600, 1400, { pan: (n % 2 ? 1 : -1) * (1 - t / g) * (.5 + R(n + 89) * .5), rv: .3, decay: .5, n: 1100 + n });
-  [-1, 1].forEach((side, i) => k.swish(gather, g - .02, .42, 350, 2400 + i * 500, { pan0: side * .95, pan1: 0, q: 2.2, rv: .2, peakAt: .94, n: 91 + i }));
-  k.tone('sine', gather, [[0, 55], [g, 146.8]], [[.2, .07], [g - .06, .22], [g, 0]], { rv: .3 });
+  const g = shape - gather;
+  stardust(k, gather, g, .042, { n: 8, gap: u => .045 - u * .033, lift: u => u * .9, width: u => 1 - u * .95 });
+  swellTo(k, src, shape + .04, .24, 1.3);
+  [-1, 1].forEach((side, i) => breath(k, gather, g + .05, .3, 500, 2400 + i * 400, { pan0: side * .95, pan1: 0, peakAt: .9, n: 91 + i }));
+  choir(k, gather, [110, 220, 329.6], .1, { attack: g, hold: 0, release: .4, from: 300, open: 2200, close: 1400 });
   // ── 札の形が結ぶ → 絵が出る
-  k.impact(shape, .8, { pitch: 1.12, rv: .5 });
-  k.card(2, shape, .34, 0, .85);
-  warm(k, S(T.FACE), [146.8, 220, 293.7], .05, { rise: .07, hold: .12, fall: .6, from: 500, open: 2000, close: 500 });
-  // ── 手札へ
-  k.swish(leave, arrive - leave + .04, .42, 520, 1800, { pan0: 0, pan1: -.12, q: 1.2, rv: .2, peakAt: .6, n: 95 });
-  k.card(4, arrive, .4, -.08, 1.0);
-  k.tone('sine', arrive, [[0, 140], [.14, 64]], [[.005, .2], [.22, 0]], { rv: .35 });
+  deep(k, shape - .05, 73.4, .15, .12, .2, 1.0);
+  choir(k, shape - .04, [293.7, 440, 554.4, 740], .15, { attack: .14, hold: .2, release: 1.3, from: 900, open: 3800, close: 1100 });
+  crystal(k, shape, 587.3, .11, { len: 1.8 }); k.card(2, shape, .16, 0, .85);
+  crystal(k, S(T.FACE), 880, .065, { pan: .3, len: 1.5 }); crystal(k, S(T.FACE) + .09, 1108.7, .035, { pan: -.3, len: 1.4 });
+  // ── 手札へ：光の尾を引く
+  breath(k, leave - .03, arrive - leave + .15, .28, 700, 1900, { pan0: 0, pan1: -.15, n: 95 });
+  stardust(k, leave, arrive - leave, .026, { n: 9, gap: () => .045, lift: u => .7 - u * .5, width: () => .25 });
+  k.card(4, arrive, .3, -.08, 1.0); crystal(k, arrive, 440, .09, { len: 1.4, attack: .025 });
   // ── テラ・フォーミングの札が墓地へ（控えめに）
-  k.swish(S(T.CAST) + .06, .7, .12, 700, 2200, { pan0: -.2, pan1: .6, q: 1.1, rv: .3, peakAt: .5, n: 97 });
-  k.card(3, S(T.CAST + 900), .34, .55, .95);
-  return finish(await ctx.startRendering(), PEAK.b, 1.5);
+  breath(k, S(T.CAST) + .06, .8, .1, 800, 2000, { pan0: -.2, pan1: .6, n: 97 });
+  k.card(3, S(T.CAST + 900), .22, .55, .95); crystal(k, S(T.CAST + 920), 370, .03, { pan: .55, len: 1.2 });
+  return finish(await ctx.startRendering(), PEAK.b, 1.3);
 }
 
 /* ---------- 選んだ瞬間の反応音 ---------- */
 async function makeUi(src, seed) {
-  const ctx = offline(.7), k = kit(ctx, src, seed);
-  k.card(2, 0, .3, 0, 1.15);
-  k.tone('sine', .002, [[0, 220], [.08, 440]], [[.005, .24], [.2, 0]], { rv: .35 });
-  k.tone('triangle', .03, [[0, 587], [.1, 587]], [[.006, .08], [.3, 0]], { rv: .45 });
+  const ctx = offline(1.2), k = kit(ctx, src, seed);
+  k.card(2, 0, .16, 0, 1.15);
+  crystal(k, .002, 587.3, .2, { len: 1.0, attack: .012 }); crystal(k, .05, 880, .11, { len: .9, attack: .02 });
   return { pick: finish(await ctx.startRendering(), PEAK.ui) };
 }
 

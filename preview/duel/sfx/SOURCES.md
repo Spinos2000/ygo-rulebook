@@ -21,10 +21,3 @@
 | 767310__hano-van-dalen__cards-dropping.mp3 | GAMEMisc_Cards Dropping_HvD_OwSFX（Hano_van_Dalen） | https://freesound.org/people/Hano_van_Dalen/sounds/767310/ | CC0 |
 
 うなり（431390）と嵐の風（735350）は前から手元にある素材。
-
-テラ・フォーミングで使う石の音（本番の卓の効果音と同じ録音。出どころの一覧は ../sfx-candidates.md）
-
-| ファイル | 名前（作者） | 場所 | 利用条件 |
-| --- | --- | --- | --- |
-| 465807__paceheart__big-stone-door-suddenly-slamming-shut.wav | big stone door suddenly slamming shut（PaceHeart） | https://freesound.org/people/PaceHeart/sounds/465807/ | CC0 |
-| 390771__d00121058__fx_013_sword_contact_stone_1.wav | fx_013_sword_contact_stone_1（d00121058） | https://freesound.org/people/d00121058/sounds/390771/ | CC0 |
