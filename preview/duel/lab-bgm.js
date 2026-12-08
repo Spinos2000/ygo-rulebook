@@ -74,6 +74,13 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
       g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * .5, at + .05); g.gain.linearRampToValueAtTime(vol * .16, at + .22); g.gain.linearRampToValueAtTime(0, at + len + .28);
       s.connect(bp).connect(g); out(g, .6, o.pan ?? 0); s.start(at);
     },
+    /** 儀式の小太鼓の一打：響き線のざらつきと、皮の短い鳴り */
+    snare: (at, vol, { pan = 0, dur = .16 } = {}) => {
+      const n = ctx.createBuffer(1, Math.ceil(dur * RATE), RATE), d = n.getChannelData(0); let sd = 421 + (Math.round(at * 997) % 9973);
+      for (let i = 0; i < d.length; i++) { sd = (sd * 48271) % 2147483647; d[i] = (sd / 1073741824 - 1) * Math.exp(-i / (RATE * dur * .26)); }
+      const s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = n; hp.type = 'highpass'; hp.frequency.value = 900; lp.type = 'lowpass'; lp.frequency.value = 6500; g.gain.value = vol; s.connect(hp).connect(lp).connect(g); out(g, .3, pan); s.start(at);
+      ping(at, 196, vol * .5, .09, { pan, rv: .2, attack: .002 }); ping(at, 331, vol * .28, .06, { pan, rv: .2, attack: .002 });
+    },
     /** 遠くの鐘 */
     toll: (at, note, vol, { dur = 3.2, pan = 0 } = {}) => { const f = hz(note); [[1, 1, 1], [2.0, .5, .7], [2.76, .34, .5], [4.1, .16, .3], [5.4, .08, .2]].forEach(([r, a, k]) => { ping(at, f * r - .6, vol * a * .5, dur * k, { pan, rv: .8 }); ping(at, f * r + .9, vol * a * .5, dur * k, { pan, rv: .8 }); }); },
     /** オルゴールの爪弾き：少しだけ音程がずれていて、古びて聞こえる */

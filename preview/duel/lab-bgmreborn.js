@@ -1,78 +1,92 @@
 // 死者蘇生の BGM（lab-45.html?card=reborn 用・試作版）。曲の作り方と鳴らし方の土台は lab-bgm.js。
-// 静かな祈りと神秘（祈りの笛・ハープ・低い弦。古代の祈りらしく、笛にだけ半音上の2度＝ミ♭を混ぜる）→ 蘇りへ向けて高まる → 復活で澄んだニ長調が大きく開く
-//   → 「アーメン」の終わり方（ト→ニ）で静まる。効果音の持続音と合唱がニ長調なので、主の音はニ。
-// 鳴らし方：演出の始まりから祈りの繰り返し（選んでいる間も続く）→ 選んだら繰り返しを引きながら、選んだ瞬間から時刻どおりの「蘇り」の1本を重ねる。
-import { cardBgm, offline } from './lab-bgm.js?v=20261209610000';
+// 12-08 先輩「神秘的な感じではなく厳格な感じにして」で、笛とハープの祈りから、儀式を執り行う厳しい行進に書き直した（力で立ち上がる厳格さ）。
+// 神の宣告（ニ短調・約83拍・男声と大太鼓で沈む）と別の曲に聞こえるように：約100拍、5度の響きから長調へ、主役は低い金管の旋律・弦の刻み・小太鼓とティンパニ。
+//   選んでいる間：弦の八分の刻みと太鼓の上に、金管のまっすぐな旋律（4小節の繰り返し）
+//   選んだ後    ：刻みを一段ずつ上げ、一撃の少し後で長調がいちばん大きく開き、属和音→主和音の一打できっぱり締める
+// 効果音の持続音と合唱がニ長調なので、主の音はニ。
+import { cardBgm, offline } from './lab-bgm.js?v=20261209620000';
+
+const Q = .6;   // 1拍の秒（約100拍/分）
 
 /** C＝選んだ瞬間からの秒 { crack, emerge, spin, slam, hit, cast } */
-export const tune = C => ({
-  len: 13.6, room: 3.4, wet: .52, drive: 1.65,       // 祈り：約70拍/分・4拍子×4小節（1拍 .85秒）
-  outroLen: C.hit + 5.2, outroPeak: .33, outroDrive: 1.45,   // 大きさは、効果音と足して上限を超えない所まで自動で下がる
-  play(b) {
-    const q = .85, bar = 4 * q;
-    // 低い弦の持続（ニとイ）と、小節ごとに色が変わる和音
-    for (let i = 0; i < 4; i++) { b.strings(i * bar, 'D3', bar - .1, .05, { attack: .8, release: .9, pan: -.25 }); b.strings(i * bar, 'A3', bar - .1, .032, { attack: 1.0, release: .9, pan: .25 }); }
-    [['F#4', 'A4'], ['G4', 'B4'], ['F#4', 'C#5'], ['G4', 'Bb4']].forEach((c, i) => c.forEach((n, k) => b.choir(i * bar, n, bar - .5, .02, { attack: 1.1, pan: k ? .6 : -.6, swell: 1.2 })));
-    // ハープ：1拍に1音、祈りの歩み
-    [['D4', 'A4', 'D5', 'E5'], ['D4', 'B4', 'D5', 'G5'], ['D4', 'A4', 'C#5', 'F#5'], ['D4', 'Bb4', 'D5', 'A4']]
-      .forEach((c, i) => c.forEach((n, k) => b.harp(i * bar + k * q, n, k ? .07 : .095, { dur: 2.4, pan: -.45 + k * .3 })));
-    // 祈りの笛（小節, 拍, 音, 長さ(拍)）
-    [[0, 0, 'A4', 2], [0, 2, 'D5', 2], [1, 0, 'Eb5', 1], [1, 1, 'F#5', 1], [1, 2, 'Eb5', .7], [1, 2.7, 'D5', 1.3],
-      [2, 0, 'F#5', 2], [2, 2, 'A5', 1.8], [3, 0, 'G5', 1], [3, 1, 'F#5', 1], [3, 2, 'Eb5', .8], [3, 2.8, 'D5', 1.1]]
-      .forEach(([i, k, n, len]) => b.flute(i * bar + k * q, n, len * q - .1, .085, { pan: .12 }));
-    b.toll(0, 'D4', .035, { pan: -.5, dur: 3.0 });
-  },
-  outro(b) {
-    const { crack, emerge, spin, slam, hit, cast } = C, gap = hit - .16;   // gap＝一撃の直前の一瞬の静けさ
-    // 選んだ：弦がそっと支え、ハープが上りはじめる
-    b.strings(0, 'D3', gap - .2, .045, { attack: .5, release: .15, swell: 1.9 }); b.strings(0, 'A3', gap - .2, .032, { attack: .6, release: .15, swell: 2 });
-    ['D4', 'F#4', 'A4', 'D5'].forEach((n, i) => b.harp(.02 + i * .13, n, .06, { dur: 1.6, pan: -.4 + i * .27 }));
-    b.flute(.06, 'A4', emerge - .16, .06);
-    // 地面が裂ける
-    b.timp(crack, 'D2', .09, { dur: 1.1 });
-    // 蘇りへ向けて高まる：和音が一段ずつ上る（ホ短調→ト→イの掛留→イ）
-    const steps = [[emerge, ['G4', 'B4', 'E5'], 'E3', 'G5'], [emerge + (spin - emerge) * .5, ['G4', 'B4', 'D5'], 'G3', 'B5'], [spin, ['A4', 'D5', 'E5'], 'A2', 'D6'], [slam, ['A4', 'C#5', 'E5'], 'A2', 'E6']];
-    steps.forEach(([at, chord, low, top], s) => {
-      const len = (steps[s + 1]?.[0] ?? gap) - at, v = .026 + s * .01;
-      chord.forEach((n, k) => { b.strings(at, n, len - .04, v, { attack: Math.min(.3, len * .5), release: .12, pan: (k - 1) * .6, swell: 1.35 }); b.choir(at, n, len - .04, v * .7, { attack: Math.min(.35, len * .55), release: .12, pan: (1 - k) * .5, swell: 1.4 }); });
-      b.brass(at, low, len - .06, .022 + s * .012, { attack: .15, release: .1, bright: 1100 + s * 350 });
-      b.flute(at, top.replace('E6', 'C#6'), len - .08, .045 + s * .012, { attack: .07, release: .1, pan: .15 });
-    });
-    // ハープの駆け上がりと、ティンパニの連打（だんだん速く強く）
-    const scale = ['E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5', 'E5', 'F#5', 'G5', 'A5', 'B5', 'C#6', 'D6', 'E6'];
-    for (let i = 0; i < scale.length; i++) { const u = i / (scale.length - 1); b.harp(emerge + (gap - emerge - .08) * (1 - (1 - u) ** 1.5), scale[i], .045 + u * .035, { dur: .9, pan: -.6 + u * 1.2 }); }
-    for (let t = spin, i = 0; t < gap - .03; i++, t += .12 - .05 * (t - spin) / (gap - spin)) { const k = (t - spin) / (gap - spin); b.timp(t, 'A2', .015 + .09 * k * k, { dur: .24, pan: i % 2 ? .2 : -.2 }); }
-    // 復活：一撃の瞬間は効果音にゆずり、少し後（open）で曲がいちばん大きく開く
-    const open = hit + .74, main = cast - hit + 1.15;   // main＝ニ長調を伸ばす秒
-    b.timp(hit, 'D2', .1, { dur: 1.4 }); b.drum(hit, .1); b.toll(hit, 'D4', .06, { dur: 3.6 });
-    ['D2', 'D3', 'A3', 'D4', 'F#4', 'A4'].forEach((n, i) => b.organ(hit + i * .008, n, main, i < 2 ? .05 : .03, { attack: .3, release: .5, vib: i < 2 ? null : [5.6, .0035, 0], pan: (i - 2.5) * .2, swell: 1.2 }));
-    ['F#4', 'A4', 'D5'].forEach((n, i) => b.choir(hit, n, open - hit, .028, { attack: .35, release: .2, pan: (i - 1) * .6, swell: 1.8 }));
-    b.timp(open, 'D3', .17, { dur: 1.6 }); b.drum(open, .13, { dur: 1.1 }); b.toll(open, 'D5', .06, { dur: 2.8, pan: .2 });
-    ['D4', 'F#4', 'A4', 'D5'].forEach((n, i) => b.brass(open, n, hit + main - open - .1, .055, { attack: .08, release: .45, pan: (i - 1.5) * .35, swell: 1.15, bright: 3400 }));
-    ['F#4', 'A4', 'D5', 'F#5', 'A5'].forEach((n, i) => b.choir(open, n, hit + main - open, .048, { attack: .14, release: .6, pan: (i - 2) * .45, swell: 1.15 }));
-    ['F#5', 'A5', 'D6', 'F#6'].forEach((n, i) => b.strings(open, n, hit + main - open, .042, { attack: .14, release: .6, pan: (i - 1.5) * .55, swell: 1.15, lp: 3600 }));
-    ['D4', 'F#4', 'A4', 'D5', 'F#5', 'A5', 'D6', 'F#6', 'A6'].forEach((n, i) => b.harp(open - .2 + i * .05, n, .085, { dur: 2.6, pan: -.8 + i * .2 }));
-    // 祈りの旋律が長調になって、いちばん高い所へ上る
-    [[0, 'F#5', .3], [.3, 'A5', .3], [.6, 'D6', .9]].forEach(([t, n, len]) => { b.brass(open + t, n, len - .04, .085, { attack: .05, release: .2, bright: 4200 }); b.flute(open + t, n, len - .04, .065, { attack: .05, release: .2 }); });
-    // アーメン：ト → ニ で静まる
-    const amen = hit + main, rest = amen + .95, left = C.hit + 5.2 - rest - 1.0;
-    ['G3', 'D4', 'G4', 'B4'].forEach((n, i) => b.organ(amen, n, .85, .036, { attack: .25, release: .35, pan: (i - 1.5) * .3 }));
-    ['G4', 'B4', 'D5'].forEach((n, i) => b.choir(amen, n, .85, .032, { attack: .3, release: .35, pan: (i - 1) * .6 }));
-    b.flute(amen, 'B5', .85, .05);
-    ['D3', 'D4', 'F#4', 'A4'].forEach((n, i) => b.organ(rest, n, left, .04, { attack: .3, release: .9, pan: (i - 1.5) * .3, swell: .6 }));
-    ['F#4', 'A4', 'D5'].forEach((n, i) => b.choir(rest, n, left, .03, { attack: .35, release: .9, pan: (i - 1) * .6, swell: .55 }));
-    b.flute(rest, 'A5', left, .045, { release: .8 });
-    ['D5', 'A5', 'D6'].forEach((n, i) => b.harp(rest + .06 + i * .16, n, .06, { dur: 1.8, pan: (i - 1) * .4 }));
-  },
-});
+export const tune = C => {
+  const open = C.hit + .74, last = open + 1.95;   // open＝いちばん大きく開く所、last＝締めの一打
+  return {
+    len: 16 * Q, room: 2.2, wet: .34, drive: 2.9,
+    outroLen: last + 1.9, outroPeak: .34, outroDrive: 2.4,   // 大きさは、効果音と足して上限を超えない所まで自動で下がる
+    play(b) {
+      const bar = 4 * Q;
+      // 小節ごと：[低音, 弦の刻みの下, 上]（ニ→ニ→ハ→イ）
+      [['D2', 'D3', 'A3'], ['D2', 'D3', 'A3'], ['C3', 'C3', 'G3'], ['A2', 'A2', 'E3']].forEach(([low, a, e], i) => {
+        const at = i * bar;
+        b.organ(at, low, bar - .08, .045, { attack: .04, release: .08, vib: null, rv: .25 });
+        // 弦の八分の刻み：1拍目と「4拍目の裏」を強く
+        [a, a, e, a, a, a, e, a].forEach((n, k) => { const v = k === 0 ? .1 : k === 4 || k === 7 ? .08 : .058; b.short(at + k * Q / 2, n, v, { pan: -.25 }); b.short(at + k * Q / 2, n.replace(/\d/, d => +d + 1), v * .4, { pan: .25 }); });
+        // 太鼓：ティンパニは1・3拍目、小太鼓は2・4拍目
+        b.timp(at, low.replace('D2', 'D3'), .13, { dur: .7 }); b.timp(at + 2 * Q, low.replace('D2', 'D3'), .085, { dur: .55 });
+        b.snare(at + Q, .075); b.snare(at + 3 * Q, .075); b.snare(at + 3.5 * Q, .045);
+        if (i % 2) [3.75].forEach(k => b.snare(at + k * Q, .04));
+      });
+      [0, 1, 2, 3].forEach(k => b.snare(3 * bar + 3 * Q + k * Q / 4, .02 + k * .014));   // 次の周へ入る短い連打
+      // 金管の旋律（小節, 拍, 音, 長さ(拍)）：低い金管が2オクターブでまっすぐ吹く
+      [[0, 0, 'D4', 1.5], [0, 1.5, 'D4', .5], [0, 2, 'A4', 2], [1, 0, 'G4', 1.5], [1, 1.5, 'F#4', .5], [1, 2, 'E4', 1], [1, 3, 'D4', 1],
+        [2, 0, 'E4', 1.5], [2, 1.5, 'E4', .5], [2, 2, 'G4', 2], [3, 0, 'A4', 1.5], [3, 1.5, 'E4', .5], [3, 2, 'A4', 1.8]]
+        .forEach(([i, k, n, len]) => { const at = i * bar + k * Q; b.brass(at, n, len * Q - .07, .06, { attack: .035, release: .08, bright: 2100, pan: .08 }); b.brass(at, n.replace(/\d/, d => +d - 1), len * Q - .07, .042, { attack: .035, release: .08, bright: 1300, pan: -.15 }); });
+    },
+    outro(b) {
+      const { crack, emerge, spin, hit } = C, gap = hit - .14;
+      const strike = (at, low, v) => { b.timp(at, low, .13 * v, { dur: .6 }); b.snare(at, .085 * v); };
+      // 選んだ：号令の一打と、低い金管の伸ばし。小太鼓が小さく刻みはじめる
+      strike(0, 'D3', 1.2); b.drum(0, .09, { dur: .8 });
+      ['D3', 'A3'].forEach((n, i) => b.brass(0, n, emerge - .1, .05, { attack: .04, release: .08, bright: 1500, pan: i ? .3 : -.3, swell: 1.3 }));
+      b.organ(0, 'D2', emerge - .1, .05, { attack: .04, release: .1, vib: null, rv: .25 });
+      for (let t = .15; t < emerge - .05; t += .15) b.snare(t, .02 + .025 * t / emerge);
+      strike(crack, 'D3', 1.1); b.drum(crack, .1);
+      // 蘇りへ向けて一段ずつ上る：等間隔の打ち込み。回り始めからは倍の速さ
+      const beats = [...Array.from({ length: 4 }, (_, i) => emerge + i * (spin - emerge) / 4), ...Array.from({ length: 6 }, (_, i) => spin + i * (gap - spin) / 6)];
+      const rise = ['D4', 'D4', 'E4', 'E4', 'F#4', 'F#4', 'G4', 'G4', 'A4', 'A4'];
+      beats.forEach((at, i) => {
+        const v = .8 + i * .06, len = (beats[i + 1] ?? gap) - at;
+        strike(at, i < 4 ? 'D3' : 'A2', v); if (i < 4) b.snare(at + len / 2, .05 * v);
+        b.short(at, rise[i], .09 * v, { pan: -.3 }); b.short(at, rise[i].replace('4', '5'), .06 * v, { pan: .3 });
+        b.brass(at, rise[i], len - .05, .035 + i * .005, { attack: .025, release: .05, bright: 2000 + i * 180 });
+      });
+      ['D2', 'E2'].forEach((n, i) => b.organ(i ? spin : emerge, i ? 'A2' : 'D2', (i ? gap - spin : spin - emerge) - .05, .045, { attack: .06, release: .08, vib: null, rv: .25, swell: 1.4 }));
+      ['A4', 'C#5', 'E5'].forEach((n, i) => b.strings(spin, n, gap - spin - .04, .038, { attack: .2, release: .06, pan: (i - 1) * .6, swell: 1.7, lp: 3200 }));
+      for (let t = spin, i = 0; t < gap - .02; i++, t += .075) b.timp(t, 'A2', .01 + .05 * ((t - spin) / (gap - spin)) ** 2, { dur: .18, pan: i % 2 ? .2 : -.2 });
+      // 一撃の瞬間は効果音にゆずる
+      b.drum(hit, .1, { dur: 1.1 }); b.timp(hit, 'D2', .1, { dur: 1.2 });
+      ['D2', 'D3', 'A3', 'D4'].forEach((n, i) => b.organ(hit, n, last - Q * .75 - hit - .08, i < 2 ? .05 : .03, { attack: .2, release: .08, vib: i < 2 ? null : [5.6, .0035, 0], pan: (i - 1.5) * .25, swell: 1.25 }));
+      ['D3', 'A3'].forEach((n, i) => b.brass(hit + .1, n, open - hit - .16, .04, { attack: .2, release: .05, bright: 1500, pan: i ? .3 : -.3, swell: 1.8 }));
+      // 立ち上がる：長調の金管の号令（レ・レレ・ラ・高いレ）と、太鼓の刻み
+      b.drum(open, .15, { dur: 1.0 });
+      [[0, 'D5', .36], [.4, 'D5', .13], [.55, 'D5', .13], [.7, 'A5', .42], [1.15, 'D6', .3]].forEach(([t, n, len]) => {
+        b.brass(open + t, n, len, .085, { attack: .025, release: .08, bright: 4200 });
+        b.brass(open + t, n.replace(/\d/, d => +d - 1), len, .065, { attack: .025, release: .08, bright: 2800, pan: -.25 });
+        strike(open + t, 'D3', 1.25);
+      });
+      ['F#4', 'A4', 'D5'].forEach((n, i) => { b.brass(open, n, 1.4, .042, { attack: .04, release: .1, bright: 2800, pan: (i - 1) * .55 }); b.choir(open, n, 1.4, .036, { attack: .08, release: .15, pan: (i - 1) * .7 }); });
+      ['A5', 'D6', 'F#6'].forEach((n, i) => b.strings(open, n, 1.4, .036, { attack: .08, release: .12, pan: (i - 1) * .8, lp: 4200 }));
+      for (let k = 1; k < 9; k++) { b.short(open + k * Q / 4, k % 2 ? 'A3' : 'D3', .07, { pan: -.2 }); b.snare(open + k * Q / 4 + .01, .03); }
+      // きっぱり締める：属和音の一打 → 主和音の一打
+      const dom = last - Q * .75;
+      strike(dom, 'A2', 1.4); b.drum(dom, .11, { dur: .6 });
+      ['A3', 'E4', 'A4', 'C#5', 'E5'].forEach((n, i) => b.brass(dom, n, Q * .75 - .16, .06, { attack: .02, release: .05, bright: 3200, pan: (i - 2) * .3 }));
+      [.24, .16, .08].forEach((back, i) => b.snare(last - back, .035 + i * .015));
+      strike(last, 'D3', 1.7); b.drum(last, .18, { dur: 1.1 }); b.timp(last, 'D2', .13, { dur: 1.2 });
+      ['D3', 'A3', 'D4', 'F#4', 'A4', 'D5'].forEach((n, i) => b.brass(last, n, .62, .062, { attack: .02, release: .22, bright: 3400, pan: (i - 2.5) * .26, swell: .9 }));
+      ['D2', 'D3', 'A3', 'D4'].forEach((n, i) => b.organ(last, n, .62, i < 2 ? .065 : .04, { attack: .02, release: .25, vib: null, pan: (i - 1.5) * .25 }));
+    },
+  };
+};
 
 /** sfx＝効果音の道具、T＝演出の時刻表(ms)、lead＝前に付く発動モーションの長さ(ms) */
 export function withBgm(sfx, T, lead) {
-  const S = ms => (ms - T.HOLD) / 1000, hold = lead + T.HOLD, stop = 1.3;
+  const S = ms => (ms - T.HOLD) / 1000, hold = lead + T.HOLD, stop = .4;
   const sound = cardBgm(sfx, {
     tune: tune({ crack: S(T.CRACK), emerge: S(T.EMERGE), spin: S(T.SPIN), slam: S(T.SLAM), hit: S(T.HIT), cast: S(T.CAST) }),
     hold, stop, outroAt: 0,
-    dips: [[0, 1], [.35, .7], [.9, .3], [stop, 0]],
+    dips: [[0, 1], [.18, .4], [stop, 0]],   // 刻みが二重にならないように、繰り返しはすぐ引く
     others: () => [sfx.buffers()?.b, sfx.buffers()?.ui?.place],
   });
 
@@ -99,7 +113,9 @@ export function withBgm(sfx, T, lead) {
     const rms = (buf, from, to) => { let s = 0, n = 0; for (let k = 0; k < 2; k++) { const d = buf.getChannelData(k); for (let i = from * buf.sampleRate | 0; i < Math.min(d.length, to * buf.sampleRate); i++) { s += d[i] * d[i]; n++; } } return +(Math.sqrt(s / (n || 1)) * 100).toFixed(1); };
     const L0 = lead / 1000, B = ms => c + S(ms);
     const spans = { 置く: [0, L0], アンクと光: [L0 + T.ANKH / 1000, L0 + T.GY / 1000], 墓地と扇: [L0 + T.GY / 1000, H0], 選んでいる: [H0, c], 選んだ直後: [c, B(T.EMERGE)], 生える: [B(T.EMERGE), B(T.SPIN)], 回る: [B(T.SPIN), B(T.HIT) - .16], 一撃: [B(T.HIT), B(T.HIT) + .5], 復活の開き: [B(T.HIT) + .74, B(T.HIT) + 2.1], 墓地へ: [B(T.HIT) + 2.1, B(T.END)], 終わり: [B(T.END), B(T.END) + 1.4] };
-    return { peak: +peak.toFixed(3), over, scenes: Object.fromEntries(Object.entries(spans).map(([k, [a, z]]) => [k, 'BGM ' + rms(bgm, a, z) + ' / SFX ' + rms(fx, a, z)])) };
+    const mid = async buf => { const o = new OfflineAudioContext(2, buf.length, buf.sampleRate), n = o.createBufferSource(), f = o.createBiquadFilter(); n.buffer = buf; f.type = 'highpass'; f.frequency.value = 700; n.connect(f).connect(o.destination); n.start(); return o.startRendering(); };
+    const [bm, fm] = await Promise.all([mid(bgm), mid(fx)]), span = spans.生える;
+    return { peak: +peak.toFixed(3), over, growMid: 'BGM ' + rms(bm, ...span) + ' / SFX ' + rms(fm, ...span), scenes: Object.fromEntries(Object.entries(spans).map(([k, [a, z]]) => [k, 'BGM ' + rms(bgm, a, z) + ' / SFX ' + rms(fx, a, z)])) };
   };
   return Object.assign(sound, { check });
 }
