@@ -1,27 +1,27 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1326-15f1a036a7';
-import { fullThink } from './ai/levels.js?v=20261204-1326-15f1a036a7';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1326-15f1a036a7';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1326-15f1a036a7';
-import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1326-15f1a036a7';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1326-15f1a036a7';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1326-15f1a036a7';
-import { firstEntrance } from './aces.js?v=20261204-1326-15f1a036a7';
-import { RULINGS } from './data/rulings.js?v=20261204-1326-15f1a036a7';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1326-15f1a036a7';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1326-15f1a036a7';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1326-15f1a036a7';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1326-a52440c87c';
+import { fullThink } from './ai/levels.js?v=20261204-1326-a52440c87c';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1326-a52440c87c';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1326-a52440c87c';
+import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1326-a52440c87c';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1326-a52440c87c';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1326-a52440c87c';
+import { firstEntrance } from './aces.js?v=20261204-1326-a52440c87c';
+import { RULINGS } from './data/rulings.js?v=20261204-1326-a52440c87c';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1326-a52440c87c';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1326-a52440c87c';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1326-a52440c87c';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261204-1326-15f1a036a7';
+import { joinSiteRoom } from './net/site-room.js?v=20261204-1326-a52440c87c';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261204-1326-15f1a036a7';
-import { CARD_POOL } from './data/cardpool.js?v=20261204-1326-15f1a036a7';
-import { DECKS } from './data/decks.js?v=20261204-1326-15f1a036a7';
-import { SCRIPTS } from './cards/index.js?v=20261204-1326-15f1a036a7';
+} from './engine/game.js?v=20261204-1326-a52440c87c';
+import { CARD_POOL } from './data/cardpool.js?v=20261204-1326-a52440c87c';
+import { DECKS } from './data/decks.js?v=20261204-1326-a52440c87c';
+import { SCRIPTS } from './cards/index.js?v=20261204-1326-a52440c87c';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -696,7 +696,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261204-1326-15f1a036a7', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261204-1326-a52440c87c', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1040,7 +1040,7 @@ function renderSetup() {
   $('#suDots').innerHTML = SU_PAGES.map(x => `<i class="${x === p ? 'on' : SU_PAGES.indexOf(x) < SU_PAGES.indexOf(p) ? 'done' : ''}"></i>`).join('');
   const opt = (act, icon, title, sub, on) => `<button type="button" class="su-opt${on ? ' on' : ''}" data-su="${esc(act)}"><span>${icon}</span><b>${esc(title)}</b><small>${esc(sub)}</small></button>`;
   const deckBtn = (act, d, on) => `<button type="button" class="su-deck${on ? ' on' : ''}" data-su="${esc(act)}"><b>${esc(themeOf(d))}</b><small>${esc(fmtTag(d))}${d.theme && d.theme !== d.name ? `・${esc(d.name)}` : ''}</small></button>`;
-  $('#suTitle').textContent = p === 'home' ? '🏠 デュエル卓' : '⚔️ デュエルの準備';
+  $('#suTitle').textContent = p === 'home' ? 'デュエル卓' : 'デュエルの準備';
   $('#suDots').hidden = p === 'home';
   if (p === 'home') {
     el.innerHTML = '<p class="su-q">どちらで遊びますか？</p><div class="su-home">'
@@ -1571,7 +1571,7 @@ function renderDock() {
   btns.innerHTML = '';
   $('#stopBtn').hidden = chainMode() === 'always' || S.winner !== null;
   $('#stopBtn').setAttribute('aria-pressed', String(stopNext));
-  $('#stopBtn').textContent = stopNext ? '✋ 聞く予定' : '✋ 次は聞いて';
+  $('#stopBtn').textContent = stopNext ? '聞く予定' : '次は聞いて';
 
   const rb = $('#reviewBtn'); if (rb) rb.hidden = !(S.winner !== null && cpuMode() && trace.length > 1);
   const hb = $('#homeBtn'); if (hb) hb.hidden = !(HOME_ON && S.winner !== null && OPTS.menuFirst && !netMode()); // t26：オンラインは窓の中の「🏠 ホームへ」（対戦を抜けてから開く）を使う。決着のあと：ホームへ戻れる（決着のあとに固まった時の逃げ道にも）
@@ -1667,7 +1667,7 @@ function scheduleAutoPass() {
   if (!S || S.winner !== null) return;
   if (!shouldAutoPass()) {
     // 「次で止める」で止まったら、ボタンは元に戻す
-    if (stopNext && humanActing() && !S.pending && S.window.kind === 'priority') { stopNext = false; $('#stopBtn').setAttribute('aria-pressed', 'false'); $('#stopBtn').textContent = '✋ 次は聞いて'; }
+    if (stopNext && humanActing() && !S.pending && S.window.kind === 'priority') { stopNext = false; $('#stopBtn').setAttribute('aria-pressed', 'false'); $('#stopBtn').textContent = '次は聞いて'; }
     return;
   }
   autoT = setTimeout(() => {
@@ -1695,7 +1695,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261204-1326-15f1a036a7';
+const DUEL_BUILD = '20261204-1326-a52440c87c';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -3360,7 +3360,7 @@ function menuNames() {
 function openMenu() { menuNames(); { const el = $('#menuLevel'); if (el) el.hidden = true; } /* 強さの行は出さない（CPUはいつも全力） */ $('#menu').hidden = false; $('#menuBtn').setAttribute('aria-expanded', 'true'); disarm(); clearTimeout(cpuTimer); }
 function closeMenu() { $('#menu').hidden = true; $('#menu').classList.remove('from-setup'); $('#menuBtn').setAttribute('aria-expanded', 'false'); disarm(); setTimeout(() => { if (S && !pausedUi()) scheduleCpu(); }, 0); }
 let armT;
-function disarm() { const b = $('#surrender'); b.classList.remove('armed'); b.textContent = '🏳 降参する'; clearTimeout(armT); }
+function disarm() { const b = $('#surrender'); b.classList.remove('armed'); b.textContent = '降参する'; clearTimeout(armT); }
 function surrender() {
   const b = $('#surrender');
   if (S.winner !== null) { closeMenu(); return; }

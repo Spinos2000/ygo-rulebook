@@ -357,7 +357,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* スマホを横にした時（指で触る画面で、横向き・高さ500以下）：盤面と下の欄が収まらず重なるので、卓の上に「縦にしてください」を全面に出す（先輩の決定C 11-26）。
    見た目だけ。対戦・タイマー・オンラインの接続はそのまま動き続け、縦に戻せば続きから遊べる。PC・タブレット・縦は変えない */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .droot::after { content: "📱\\A スマホを縦にしてください\\A\\A 縦に戻すと、そのまま続きから遊べます"; white-space: pre-wrap; position: fixed; inset: 0; z-index: 2147483000;
+  .droot::after { content: "\\A スマホを縦にしてください\\A\\A 縦に戻すと、そのまま続きから遊べます"; white-space: pre-wrap; position: fixed; inset: 0; z-index: 2147483000;
     display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px));
     background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; font-weight: 700; line-height: 1.6; pointer-events: auto; touch-action: none }
 }
@@ -1008,14 +1008,14 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
   .droot .dock-extra { gap: 5px }
   .droot .dock-extra .btn { min-height: 36px; padding: 1px 10px; font-size: 12.5px; box-shadow: 1px 1px 0 var(--edge) } /* 押しやすい高さ（点検④。前は30px） */
   .droot #stopBtn { font-size: 0; padding: 1px 8px }
-  .droot #stopBtn::before { content: "✋"; font-size: 15px }
+  .droot #stopBtn::before { content: ""; width: 17px; height: 17px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V5.5a1.5%201.5%200%200%201%203%200V11%22%2F%3E%3Cpath%20d%3D%22M11%2010.5v-6a1.5%201.5%200%200%201%203%200V11%22%2F%3E%3Cpath%20d%3D%22M14%2010.5V6a1.5%201.5%200%200%201%203%200v7.5%22%2F%3E%3Cpath%20d%3D%22M8%2012.5a1.5%201.5%200%200%200-3%200V15a6%206%200%200%200%206%206h1a6%206%200%200%200%206-6v-2%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V5.5a1.5%201.5%200%200%201%203%200V11%22%2F%3E%3Cpath%20d%3D%22M11%2010.5v-6a1.5%201.5%200%200%201%203%200V11%22%2F%3E%3Cpath%20d%3D%22M14%2010.5V6a1.5%201.5%200%200%201%203%200v7.5%22%2F%3E%3Cpath%20d%3D%22M8%2012.5a1.5%201.5%200%200%200-3%200V15a6%206%200%200%200%206%206h1a6%206%200%200%200%206-6v-2%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat }
   /* No.30（決着のあと［記録］［🏠 ホームへ］［↶ ひとつ戻す］が右にはみ出して3つ目が切れた）：下の欄は2段にしない（No.13）ので、ボタンを詰める。↶ は ✋ と同じく記号だけ（上の帯にも ↶ がある）、ホームは「🏠ホーム」 */
   .droot .dock-extra { gap: 4px }
   .droot .dock-extra .btn { padding: 1px 7px }
   .droot #undoMini { font-size: 0; padding: 1px 9px }
   .droot #undoMini::before { content: "↶"; font-size: 16px }
   .droot #homeBtn { font-size: 0 }
-  .droot #homeBtn::before { content: "🏠ホーム"; font-size: 12.5px }
+  .droot #homeBtn::before { content: "ホーム"; font-size: 12.5px }
   .droot #goBtn { min-height: 40px; font-size: 14px; padding: 2px 8px }
   .droot #goBtn small { display: none }
   .end-btn { background: color-mix(in srgb, var(--opp) 20%, var(--panel)); width: 5.6em; justify-content: center; flex: none } /* 2回押しの間に幅が変わってボタンの並びがずれないように固定 */
@@ -1046,6 +1046,46 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .dfx-card > .dfx-back { transform: rotateY(180deg) }
 .dfx-card.new > .dfx-face { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px 6px rgba(255,224,138,.6) }
 .draw-fx .fan-head { position: fixed; left: 50%; top: 23%; transform: translateX(-50%); z-index: 3; margin: 0; width: max-content; max-width: calc(100vw - 24px); text-shadow: 0 2px 6px rgba(0,0,0,.6) }
+/* ===== デザイン v6（MASTER RULE CLASSIC。決まりは docs/DESIGN.md）：どのページで開いても同じ見た目にする（先輩 12-08）。
+   色は置き場所のページの --d-* より優先。カードの絵と3Dの演出は3D室が自由に作るので、ここでは触らない ===== */
+.droot {
+  --bg: #F4F5F7; --panel: #FFFFFF; --panel-2: #EEF0F3; --ink: #0F1B33; --sub: #5D667A; --line: #DDE0E6; --edge: #DDE0E6;
+  --me: #D2440E; --opp: #2F6BD8; --accent: #D2440E; --accent-ink: #FFFFFF; --bad: #D8423B;
+  --mat: #13223F; --mat-2: #0F1B33; --mat-line: #4A5A7C; --mat-ink: #D5DCEA;
+  --sig: #FF5A1F; --band: #0F1B33;
+  --shadow: 0 20px 50px -20px rgba(15, 27, 51, .5);
+  --display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --num: "Oswald", "Zen Kaku Gothic New", sans-serif;
+  font-weight: 500;
+}
+@media (prefers-color-scheme: dark) { :host(:not([data-theme="light"])) .droot {
+  --bg: #0C1426; --panel: #132038; --panel-2: #1A2A48; --ink: #F2F4F8; --sub: #93A0BC; --line: #25375A; --edge: #25375A;
+  --me: #FF7A40; --opp: #4C8DFF; --accent: #D2440E; --bad: #FF5A52; --mat: #0F1B33; --mat-2: #0A1426; --mat-line: #3A4C70; --band: #1A2A48;
+  --shadow: 0 20px 50px -20px rgba(0, 0, 0, .7); color-scheme: dark } }
+:host([data-theme="dark"]) .droot {
+  --bg: #0C1426; --panel: #132038; --panel-2: #1A2A48; --ink: #F2F4F8; --sub: #93A0BC; --line: #25375A; --edge: #25375A;
+  --me: #FF7A40; --opp: #4C8DFF; --accent: #D2440E; --bad: #FF5A52; --mat: #0F1B33; --mat-2: #0A1426; --mat-line: #3A4C70; --band: #1A2A48;
+  --shadow: 0 20px 50px -20px rgba(0, 0, 0, .7); color-scheme: dark }
+/* 細い文字は使わない：本文500以上、小さい文字と数字は700 */
+.droot small, .droot .cnt { font-weight: 700 }
+.droot .lp { font-family: var(--num) !important; font-weight: 700 !important; letter-spacing: .01em }
+/* ボタン：角丸12px・濃いめの影、押すと沈む。主はオレンジ地に白文字 */
+.droot .btn, .droot .su-deck, .droot .box, .droot .pstrip { border-width: 1px !important; font-family: var(--body) }
+.droot .btn { border-radius: 12px !important; border-color: var(--line); box-shadow: 0 2px 0 rgba(15,27,51,.18), 0 6px 14px -3px rgba(15,27,51,.45) !important }
+.droot .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 3px rgba(15,27,51,.35) !important }
+.droot .btn:hover:not(:disabled) { border-color: var(--sig) }
+.droot .btn.primary { background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important }
+.droot .btn.ghost { box-shadow: none !important }
+.droot .su-deck { border: 1px solid var(--line) !important; border-radius: 6px !important; background: var(--panel) !important; box-shadow: none !important }
+.droot .su-deck.on { border: 2px solid var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, var(--panel)) !important }
+.droot .box { border: 1px solid var(--line) !important; border-radius: 8px !important; box-shadow: var(--shadow) !important }
+.droot .pstrip { border: 1px solid var(--line) !important; border-radius: 6px !important; box-shadow: none !important }
+.droot .pstrip.me { border-left: 4px solid var(--accent) !important } .droot .pstrip.opp { border-left: 4px solid var(--opp) !important }
+.droot :focus-visible { outline-color: var(--sig) }
+/* 線の記号（絵文字の代わり） */
+.droot svg.ci { width: 1.1em; height: 1.1em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: inline-block; vertical-align: -.16em; flex: none }
+
 `;
 
 export const MARKUP = `
@@ -1072,7 +1112,7 @@ export const MARKUP = `
     <div class="pstrip me" id="side0"><span class="who"></span><span class="lp" title="LP（ライフポイント）：0になると負け"></span><span class="tag" hidden></span><span class="meta"></span></div>
     <div class="dock" id="dock">
       <div class="dock-status"><span id="actor"></span><span id="actorHint"></span><span id="oppInfo"></span></div>
-      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">✋ 次は聞いて</button><button class="btn small" id="reviewBtn" hidden>📈 勝率の振り返り</button><button class="btn small" id="logBtn">記録</button><button class="btn small" id="homeBtn" type="button" hidden>🏠 ホームへ</button><button class="btn small mini-only" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small mini-only end-btn" id="endBtn" type="button" hidden>エンド</button></div>
+      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">次は聞いて</button><button class="btn small" id="reviewBtn" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg> 勝率の振り返り</button><button class="btn small" id="logBtn">記録</button><button class="btn small" id="homeBtn" type="button" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg> ホームへ</button><button class="btn small mini-only" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small mini-only end-btn" id="endBtn" type="button" hidden>エンド</button></div>
       <div class="dock-acts"><div id="phaseBtns"></div><button class="btn primary go" id="goBtn"></button></div>
     </div>
   </main>
@@ -1106,11 +1146,11 @@ export const MARKUP = `
     <p class="menu-note" id="menuLevel" hidden></p>
     <div class="menu-row">
       <button class="btn primary" id="newDuel">新しいデュエル</button>
-      <button class="btn ghost" id="guideOpen">📖 操作ガイド</button>
-      <button class="btn ghost mini-only" id="menuLog" type="button">📜 記録</button>
+      <button class="btn ghost" id="guideOpen"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg> 操作ガイド</button>
+      <button class="btn ghost mini-only" id="menuLog" type="button"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg> 記録</button>
     </div>
     <div class="menu-row">
-      <button class="btn danger" id="surrender">🏳 降参する</button>
+      <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
     <p class="menu-note ver">版：20261204-1326</p>
@@ -1118,7 +1158,7 @@ export const MARKUP = `
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
   <div class="box su-box">
-    <div class="su-head"><button type="button" class="su-x" id="suBack" aria-label="戻る" hidden>‹</button><b id="suTitle">⚔️ デュエルの準備</b><span class="su-dots" id="suDots" aria-hidden="true"></span><button type="button" class="su-x" id="suClose" aria-label="閉じる">✕</button></div>
+    <div class="su-head"><button type="button" class="su-x" id="suBack" aria-label="戻る" hidden>‹</button><b id="suTitle">デュエルの準備</b><span class="su-dots" id="suDots" aria-hidden="true"></span><button type="button" class="su-x" id="suClose" aria-label="閉じる">✕</button></div>
     <div class="su-body"></div>
   </div>
 </div>

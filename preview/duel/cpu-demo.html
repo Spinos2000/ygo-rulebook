@@ -5,29 +5,29 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Fredoka:wght@500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Fredoka:wght@500;600&display=swap"></noscript>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap"></noscript>
 <style>
 /* 全力のCPUとすぐ対戦するページ（MASTERに見てもらう用。遊ぶ人の画面からは入れない）。デッキを2つ選んで［開始］だけ。戦績には記録しない */
 :root {
-  --d-bg: #f5f2eb; --d-panel: #fffdf8; --d-panel-2: #f3eee4; --d-ink: #262b3a; --d-sub: #6a6e7e; --d-line: #e2dbcd; --d-edge: #2c3244;
-  --d-mat: #1d4737; --d-mat-2: #163a2c; --d-mat-line: #5c8c78; --d-mat-ink: #d6ece1;
-  --d-accent: #f1c95b; --d-accent-ink: #262b3a; --d-opp: #d75a5f; --d-me: #3e6fd0; --d-bad: #b23a3a;
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
   --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --d-bg: #141d33; --d-panel: #1c2742; --d-panel-2: #24314f; --d-ink: #e9ecf4; --d-sub: #a9b2c8; --d-line: #34426a; --d-edge: #0f1628;
-  --d-mat: #173d2f; --d-mat-2: #102c21; --d-mat-line: #3f6e5c; --d-mat-ink: #cfe6da; --d-accent: #f0d27a; --d-opp: #e07479; --d-me: #6b97dd; --d-bad: #e07070;
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
   --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
 } }
 :root[data-theme="dark"] {
-  --d-bg: #141d33; --d-panel: #1c2742; --d-panel-2: #24314f; --d-ink: #e9ecf4; --d-sub: #a9b2c8; --d-line: #34426a; --d-edge: #0f1628;
-  --d-mat: #173d2f; --d-mat-2: #102c21; --d-mat-line: #3f6e5c; --d-mat-ink: #cfe6da; --d-accent: #f0d27a; --d-opp: #e07479; --d-me: #6b97dd; --d-bad: #e07070;
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
   --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
 }
-body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "M PLUS Rounded 1c", "Hiragino Sans", "Yu Gothic", sans-serif }
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif }
 #pick { max-width: 420px; margin: 0 auto; padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 14px }
-#pick h1 { font-family: "Zen Maru Gothic", inherit; font-weight: 700; font-size: 22px; margin: 0 }
+#pick h1 { font-family: "Zen Kaku Gothic New", inherit; font-weight: 700; font-size: 22px; margin: 0 }
 #pick p { margin: 0; font-size: 13px; color: var(--d-sub); line-height: 1.6 }
 #pick label { display: grid; gap: 6px; font-weight: 700; font-size: 14px }
 #pick select { font-family: inherit; font-size: 15px; padding: 10px; border-radius: 10px; border: 1px solid var(--d-line); background: var(--d-panel); color: var(--d-ink); min-height: 44px }
@@ -43,8 +43,8 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "M 
 </section>
 <div id="duel-host"></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261204-1326-15f1a036a7';
-import { DECKS } from './data/decks.js?v=20261204-1326-15f1a036a7';
+import { mountDuel } from './embed.js?v=20261204-1326-a52440c87c';
+import { DECKS } from './data/decks.js?v=20261204-1326-a52440c87c';
 
 const list = Object.values(DECKS);
 const label = d => `${d.theme || d.name}（${d.owner || ''}）`;
