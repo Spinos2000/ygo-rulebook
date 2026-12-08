@@ -3,7 +3,8 @@
 //   曲の書き方   ：{ len(1周の秒), room(残響の秒), wet(残響の量), drive(聞こえる大きさの調整), play(楽器), outro(楽器)＝結び（無くてもよい） }
 //   compose(曲)  ：つなぎ目の無い繰り返し loop と、結び outro を作る
 //   bgmChannel() ：鳴らし口。start（別の曲が鳴っていれば入れ替える）／duck（大きさの予約）／ending（結び）／stop
-//   cardBgm()    ：カードの演出に曲を付ける（効果音の道具を包む。効果音と足して LIMIT を超えないように下げる）
+//   cardBgm()    ：途中で札を選ぶ演出に、繰り返しの曲を付ける（効果音の道具を包む。効果音と足して LIMIT を超えないように下げる）
+//   scoreBgm()   ：始まりから時刻どおりに進む演出に、場面に合わせて書いた1本の曲を付ける
 //   bgmToggle()  ：画面の「BGM オン／オフ」
 const RATE = 44100;
 export const PEAK = .17;        // BGM の一番大きい所（効果音の持続音や反応音と重なっても 0.96 を超えない大きさ）
@@ -57,6 +58,21 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
     toll: (at, note, vol, { dur = 3.2, pan = 0 } = {}) => { const f = hz(note); [[1, 1, 1], [2.0, .5, .7], [2.76, .34, .5], [4.1, .16, .3], [5.4, .08, .2]].forEach(([r, a, k]) => { ping(at, f * r - .6, vol * a * .5, dur * k, { pan, rv: .8 }); ping(at, f * r + .9, vol * a * .5, dur * k, { pan, rv: .8 }); }); },
     /** オルゴールの爪弾き：少しだけ音程がずれていて、古びて聞こえる */
     box: (at, note, vol, { pan = 0, off = 0 } = {}) => { const f = hz(note) * 2 ** (off / 1200); ping(at, f, vol, 1.5, { pan, rv: .55 }); ping(at, f * 2.003, vol * .22, .6, { pan, rv: .5 }); ping(at, f * 5.4, vol * .12, .13, { pan, rv: .35, attack: .001 }); ping(at, f * 1.0045, vol * .4, 1.1, { pan: -pan, rv: .6 }); },
+    /** ハープの爪弾き */
+    harp: (at, note, vol, { dur = 1.6, pan = 0, rv = .55 } = {}) => { const f = hz(note); for (const [m, v, d] of [[1, 1, 1], [2, .34, .6], [3, .16, .38], [4.02, .07, .22]]) ping(at, f * m, vol * v, dur * d, { pan, rv }); },
+    /** 金管の1音：吹き出しで明るさが開く */
+    brass: (at, note, len, vol, { attack = .14, release = .35, pan = 0, rv = .55, bright = 2600, swell = 1.1 } = {}) => {
+      const g = ctx.createGain(), lp = ctx.createBiquadFilter(), end = at + len + release, f = hz(note);
+      lp.type = 'lowpass'; lp.Q.value = .8; lp.frequency.setValueAtTime(520, at); lp.frequency.linearRampToValueAtTime(bright, at + attack * 1.8); lp.frequency.linearRampToValueAtTime(bright * .7, end);
+      g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + attack); g.gain.linearRampToValueAtTime(vol * swell, at + len); g.gain.linearRampToValueAtTime(0, end);
+      lp.connect(g); out(g, rv, pan);
+      for (const d of [-1, 1]) { const o = ctx.createOscillator(), half = ctx.createGain(), v = ctx.createOscillator(), vg = ctx.createGain(); o.setPeriodicWave(bowed); o.frequency.value = f * (1 + d * .0028); half.gain.value = .5; v.frequency.value = 5.1 + d * .2; vg.gain.value = f * .003; v.connect(vg).connect(o.frequency); o.connect(half).connect(lp); o.start(at); v.start(at); o.stop(end + .02); v.stop(end + .02); }
+    },
+    /** ティンパニの一打（小さいスピーカー向けに上の成分も入れる） */
+    timp: (at, note, vol, { dur = .7, pan = 0 } = {}) => {
+      const f = hz(note);
+      for (const [m, v, d] of [[1, 1, 1], [1.5, .55, .6], [2, .35, .45], [3.1, .12, .2]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f * m * 1.06, at); o.frequency.exponentialRampToValueAtTime(f * m, at + .09); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * v, at + .006); g.gain.exponentialRampToValueAtTime(.0001, at + dur * d); o.connect(g); out(g, .4, pan); o.start(at); o.stop(at + dur * d + .02); }
+    },
     /** 心臓の鼓動の片方：小さいスピーカーでも聞こえるように、中くらいの高さの成分も入れる */
     beat: (at, vol, pitch = 1) => {
       for (const [type, f0, f1, v, d] of [['sine', 115, 55, 1, .22], ['triangle', 230, 105, .55, .13], ['sine', 400, 190, .2, .07]]) {
@@ -89,6 +105,15 @@ export async function compose(tune) {
   level(oc, PEAK * .9, tune.drive);
   const fade = Math.round(.5 * RATE); for (const d of oc) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
   return { loop, outro };
+}
+
+/** 始まりから終わりまで1本の曲を作る。tune＝{ len(秒), room, wet, drive, play(楽器) } */
+export async function composeScore(tune) {
+  const ctx = offline(tune.len); tune.play(band(ctx, { room: tune.room, wetLevel: tune.wet }));
+  const out = await ctx.startRendering(), ch = [0, 1].map(c => out.getChannelData(c));
+  level(ch, PEAK, tune.drive);
+  const fade = Math.round(.8 * RATE); for (const d of ch) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
+  return out;
 }
 
 /** 10msごとの一番大きい所（作った音ごとに1回だけ調べる） */
@@ -175,6 +200,8 @@ export function bgmChannel() {
       tail = source(buffer, { when: now + wait, offset: skip, gain: cut ? cut[0] : 1 });
       if (cut) try { tail.g.gain.setValueCurveAtTime(cut, now + wait + .002, (cut.length - 1) * step); } catch { /* 下げられない端末はそのまま */ }
     },
+    /** 1本の曲を、offset 秒目から1回だけ */
+    once: (buffer, offset = 0) => { if (offset < buffer.duration - .2) ch.ending(buffer, { skip: offset }); },
     stop(fade = .25) { if (audio) { drop(loop, fade); drop(tail, fade); } loop = tail = null; },
     state: () => ({ on, loop: !!loop, ending: !!tail, audio: audio?.state ?? null }),
   };
@@ -248,4 +275,37 @@ export function cardBgm(sfx, spec) {
     measure: sfx.measure,
     state: () => { const s = ch.state(); return { ...sfx.state(), bgm: s.on, bgmReady: !!piece, bgmArmed: armed, bgmLoop: s.loop, bgmOutro: s.ending, bgmAudio: s.audio }; },
   };
+}
+
+/** 点の並び [[秒, 大きさ], …] を結んだ折れ線の、t 秒の値 */
+const along = (pts, t) => { if (t <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [a, u] = pts[i - 1], [b, v] = pts[i]; return u + (v - u) * (t - a) / Math.max(1e-3, b - a); } return pts[pts.length - 1][1]; };
+
+/** 曲の波そのものを、場面ごとの下げ方と「効果音と足して LIMIT を超えない」に合わせて小さくする。曲と効果音は同じ時刻から鳴る */
+function bake(score, dips, fx) {
+  const step = .01, SLIP = .06;
+  const curve = limitCurve(score.duration, step, t => along(dips, t), t => around(score, t - .02, t + .03), t => around(fx, t - SLIP, t + SLIP + step));
+  for (let c = 0; c < score.numberOfChannels; c++) { const d = score.getChannelData(c); for (let i = 0; i < d.length; i++) { const x = i / score.sampleRate / step, k = Math.min(curve.length - 2, x | 0); d[i] *= curve[k] + (curve[k + 1] - curve[k]) * Math.min(1, x - k); } }
+  seen.delete(score);
+  return score;
+}
+
+/** 始まりから時刻どおりに進む演出に BGM を付ける。sfx＝効果音の道具（play(経過msを返す関数)／stop／unlock／ready／state／buffer()＝作った効果音の1本）。
+    spec＝{ tune, dips: [[演出の最初からの秒, 0〜1], …] }。返すのは sfx と同じ使い方の道具。 */
+export function scoreBgm(sfx, spec) {
+  const ch = bgmChannel();
+  let score = null, startedAt = null, token = 0;
+  const ready = Promise.all([sfx.ready, composeScore(spec.tune)]).then(([, buf]) => { score = bake(buf, spec.dips, sfx.buffer?.()); }).catch(e => console.warn('BGM：', e.message));
+  const go = () => { if (score && startedAt != null) ch.once(score, Math.max(0, (performance.now() - startedAt) / 1000)); };
+  const play = elapsed => {
+    sfx.play(elapsed); ch.stop(.06); unlock();
+    const mine = ++token, asked = performance.now();
+    startedAt = asked - (elapsed?.() ?? 0);
+    ready.then(() => { if (mine !== token) return; startedAt = performance.now() - (elapsed?.() ?? performance.now() - asked); go(); });
+  };
+  const stop = () => { sfx.stop(); token++; startedAt = null; ch.stop(.25); };
+  ch.onSwitch(on => { if (on) go(); });   // 途中で入れ直したら、今の位置から
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { token++; startedAt = null; } });
+  bgmToggle(ch, { onPress: () => sfx.unlock() });
+  return { play, stop, ready, channel: ch, piece: () => score, effects: () => sfx.buffer?.(),   // piece・effects は確かめ用
+    unlock: () => { unlock(); sfx.unlock(); }, frame() {}, ui() {}, state: () => { const s = ch.state(); return { ...sfx.state(), bgm: s.on, bgmReady: !!score, bgmPlaying: s.ending, bgmAudio: s.audio }; } };
 }

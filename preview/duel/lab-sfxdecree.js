@@ -144,5 +144,5 @@ export function decreeSound(cues, lead) {
     });
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-  return { play, stop, unlock, ready, state: () => ({ enabled: enabled(), playing: !!playing, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
+  return { play, stop, unlock, ready, buffer: () => mixed?.buffer, state: () => ({ enabled: enabled(), playing: !!playing, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
 }
