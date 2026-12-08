@@ -125,7 +125,8 @@ function globe(scene, rockMap, lifeMap, capDir) {
         living += vec3(.015, .11, .30) * pow(1. - max(dot(n, view), 0.), 2.2) * 1.6;
         vec3 col = mix(dead, living, alive);
         // 蘇りの前線：縁は白緑に燃え、外の岩へ光がにじむ
-        float front = exp(-pow((ang - reach) / .028, 2.)), spill = exp(-max(ang - reach, 0.) / .09) * step(reach, ang);
+        float lick = smoothstep(.36, .68, n3(n * 4.1 + vec3(-time * .45, time * .38, time * .27)));   // 縁の明るい所はまだらで、流れて移る
+        float front = exp(-pow((ang - reach) / (.022 + .06 * n3(n * 7. + time * .5)), 2.)) * (.05 + 1.6 * lick * lick), spill = exp(-max(ang - reach, 0.) / .09) * step(reach, ang) * (.35 + 1.2 * lick);
         float on = smoothstep(0., .12, reach);
         col += (vec3(.18, 1.0, .78) * front * (.2 + 1.5 * n3(n * 9. + time * .8) * n3(n * 27. - time * 1.4) * 1.6) + vec3(.01, .17, .20) * spill) * on;
         col += vec3(.03, .20, .13) * flare * alive;
@@ -156,9 +157,11 @@ function shell(scene, kind, capDir, scale, order) {
         float ang = acos(clamp(dot(n, dir), -1., 1.)) + (n3(n * 6. + time * .3) - .5) * .1;
         float flow = .55 + .9 * n3(n * 11. - vec3(0., time * .55, time * .3));
         ${kind === 'band' ? `
-        float in_ = smoothstep(reach - .07, reach + .01, ang), out_ = 1. - smoothstep(reach + .07, reach + .21, ang);
-        float a = in_ * out_ * (.16 + .95 * pow(rim, 1.4)) * smoothstep(1., .62, rim) * flow * flow * smoothstep(.05, .3, reach);
-        vec3 col = mix(vec3(.30, 1.5, 1.35), vec3(.05, .45, .95), smoothstep(reach, reach + .18, ang));` : kind === 'dome' ? `
+        float wav = ang + (n3(n * 3.2 + vec3(time * .22, -time * .31, time * .17)) - .5) * .38 + (n3(n * 8.5 - time * .6) - .5) * .14;
+        float lick = smoothstep(.36, .68, n3(n * 4.1 + vec3(-time * .45, time * .38, time * .27)));   // 球の表面の縁と同じまだら
+        float in_ = smoothstep(reach - .12, reach + .02, wav), out_ = 1. - smoothstep(reach + .04, reach + .12 + .2 * lick, wav);
+        float a = in_ * out_ * (.16 + .95 * pow(rim, 1.4)) * smoothstep(1., .62, rim) * flow * flow * smoothstep(.05, .3, reach) * (.04 + 1.9 * lick * lick);
+        vec3 col = mix(vec3(.30, 1.5, 1.35), vec3(.05, .45, .95), smoothstep(reach, reach + .18, wav));` : kind === 'dome' ? `
         float a = (1. - smoothstep(reach - .08, reach + .02, ang)) * (.02 + .8 * pow(rim, 2.2)) * smoothstep(1., .66, rim) * flow * smoothstep(.1, .5, reach);
         vec3 col = mix(vec3(.05, .30, 1.0), vec3(.25, 1.1, 1.3), pow(rim, 3.));` : `
         float near_ = 1. - smoothstep(reach - .15, reach + .32, ang);
@@ -200,10 +203,11 @@ function aurora(scene, capDir, layer) {
         float patch_ = smoothstep(.40, .64, n3(vec3(c * 2.6 + layer * 5., time * .28)));
         float ray = n3(vec3(c * 17. + v * .5, time * .9 + layer)) * .68 + n3(vec3(c * 52., time * 1.6)) * .32;
         ray = .08 + 2.9 * pow(smoothstep(.3, .82, ray), 1.6);
-        float body = smoothstep(0., .05, v) * pow(1. - v, 1.05) + exp(-pow((v - .07) / .05, 2.)) * .45;
+        float foot = n3(vec3(c * 5.5 + layer * 3., time * .6));   // 根元の高さと明るさは場所で違い、流れて移る（一続きの線にしない）
+        float body = smoothstep(0., .06 + .22 * (1. - foot), v) * pow(1. - v, 1.05) + exp(-pow((v - .06 - .1 * foot) / .07, 2.)) * .5 * smoothstep(.45, .75, foot);
         vec3 col = mix(vec3(.10, 2.0, .62), vec3(.04, 1.15, 1.35), smoothstep(.14, .52, v));
         col = mix(col, vec3(.85, .18, 1.35), smoothstep(.42, .9, v));
-        gl_FragColor = vec4(col, alpha * body * ray * (.1 + .9 * patch_) * vf * smoothstep(.12, .72, reach));
+        gl_FragColor = vec4(col, alpha * body * ray * (.02 + .98 * patch_) * vf * smoothstep(.12, .72, reach));
       }`,
   }));
   m.frustumCulled = false; m.renderOrder = 3.3; scene.add(m);
@@ -393,7 +397,7 @@ function panel(T, pick) {
   return { box, cards, fly, say, set, img };
 }
 
-/** ctx.terra：{ ui, fields:[{code, name, face}], deck（山札の置き場の要素）, gy（墓地の置き場の要素）, add(i)（手札に札を足す。要素を返す）, remove(), counts(deckLeft, gyAdded) } */
+/** ctx.terra：{ ui, fields:[{code, name, face}], deck（山札の置き場の要素）, hand（自分の手札の要素）, add(i)（手札に札を足す。要素を返す）, remove(), counts(drawn, buried) } */
 export function build(ctx) {
   begin(ctx);
   const st = stage(ctx), { scene } = st, T = ctx.terra;
@@ -430,10 +434,17 @@ export function build(ctx) {
   let measured = null;
   const layoutFan = () => {
     if (measured && measured.W === innerWidth && measured.Hh === innerHeight) return measured;
-    const W = innerWidth, Hh = innerHeight, n = T.fields.length;
-    const cw = Math.min(104, (W - 24) / (n * 1.07)), ch = cw * 344 / 236, d = T.deck.getBoundingClientRect();
-    const y = Math.min(Hh * .765, Math.max(Hh * .70, d.bottom + ch / 2 + 6));
-    return measured = { W, Hh, cw, ch, y, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: T.fields.map((_, i) => { const k = i - (n - 1) / 2; return { x: W / 2 + k * cw * 1.07, y: y + k * k * 5, rz: k * 4.5, ry: -k * 7 }; }) };
+    const W = innerWidth, Hh = innerHeight, n = T.fields.length, d = T.deck.getBoundingClientRect();
+    let cw = Math.min(104, (W - 24) / (n * 1.07)), ch = cw * 344 / 236, mid = W / 2;
+    let y = Math.min(Hh * .765, Math.max(Hh * .70, d.bottom + ch / 2 + 6));
+    if (W > 860) { // 横長（卓の横に欄がある並び）：手札が下に大きく出るので、案内（約42px）ごと手札より上に置き、卓の中央に寄せる
+      const top = Math.min(Hh, ...[...T.hand.querySelectorAll(':scope > [data-uid]')].map(e => e.getBoundingClientRect().top));
+      cw = Math.min(cw, Math.max(48, (top - 100) * 236 / 344)); ch = cw * 344 / 236;
+      y = top - 74 - ch / 2;
+      const half = n * cw * 1.07 / 2 + 8, b = ctx.board;
+      mid = Math.min(W - half, Math.max(half, b.left + b.width / 2));
+    }
+    return measured = { W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: T.fields.map((_, i) => { const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.07, y: y + k * k * 5, rz: k * 4.5, ry: -k * 7 }; }) };
   };
   const screenOf = v => { const p = v.clone().project(ctx.camera); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; };
 
@@ -563,7 +574,7 @@ export function build(ctx) {
         if (chosen !== i) b.style.filter = '';
         ui.set(b, L.cw, L.ch, x, y, rz, ry, sc, a);
       });
-      ui.say.style.top = (L.y + L.ch / 2 + 18) + 'px'; ui.say.style.opacity = waiting ? ease(seg(t, HOLD - 500, HOLD)) : 0;
+      ui.say.style.top = (L.y + L.ch / 2 + 18) + 'px'; ui.say.style.transform = `translateX(${L.mid - L.W / 2}px)`; ui.say.style.opacity = waiting ? ease(seg(t, HOLD - 500, HOLD)) : 0;
     }
 
     // 光のオーブ → 粒に散る → 集まって札の形 → 手札へ
@@ -616,7 +627,7 @@ export function build(ctx) {
       castCard.holder.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + Math.sin(go * Math.PI) * 1.2);
       castCard.card.scale.setScalar(lerp(to.w, g.w, go) / CW); castCard.card.opacity(1);
     }
-    T.counts(t >= FULL0, t >= CAST + 900);
+    T.counts(t >= ARRIVE, t >= CAST + 900);   // 山札と手札の数は、札が手札に加わった時に変える
 
     const shake = Math.exp(-(((t - BURST - 120) / 170) ** 2)) * .8 + Math.exp(-(((t - FULL - 60) / 180) ** 2)) * .4 + Math.exp(-(((t - BREAK - 90) / 150) ** 2)) * .45;
     st.render(shake);

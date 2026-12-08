@@ -612,7 +612,7 @@ export function build(ctx) {
     floor.end(); dark.end(); lift.end(); beam.end(); fume.end(); motes.end(); halo.end(); soil.end();
 
     // 墓地の枚数：選んだ札が出ると自分の墓地が1減る（この札は場に残る）
-    const n0 = R.counts[0]; if (n0) n0.textContent = String(R.base[0] - (t > HOLD + 1 ? 1 : 0));
+    const n0 = R.counts[0], left = String(R.base[0] - (t > HOLD + 1 ? 1 : 0)); if (n0 && n0.textContent !== left) n0.textContent = left;   // 同じ数は書き直さない（書くたびに卓の並べ直しが走る）
     drawPanel(t, pickNow, clock);
     st.render(shake);
   };
