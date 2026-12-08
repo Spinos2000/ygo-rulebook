@@ -83,7 +83,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 
 /* ---------- 上の帯：ターンとフェイズ ---------- */
 .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 8; background: var(--bg); display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding-block: 10px 8px; border-bottom: 1px solid var(--line); margin-bottom: 12px }
-.top h1 { font-family: var(--display); font-weight: 400; font-size: 18px; margin: 0; letter-spacing: .02em; white-space: nowrap }
+.top h1 { font-family: var(--display); font-weight: 700; font-size: 18px; margin: 0; letter-spacing: .02em; white-space: nowrap }
 .turn { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0 }
 #turnInfo { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap }
 #phases { display: flex; gap: 3px; list-style: none; margin: 0; padding: 0 }
@@ -309,7 +309,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fan-layer.hand-add { background: rgba(6,20,14,.55) }
 .fan-area .card.new { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px 6px rgba(255,224,138,.65) }
 .fan-head { color: #fff; text-align: center; display: flex; flex-direction: column; gap: 2px; margin: 6px 0 4px; max-width: 640px }
-.fan-head b { font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.4 }
+.fan-head b { font-family: var(--display); font-weight: 700; font-size: 16px; line-height: 1.4 }
 .fan-head span { font-size: 12px; opacity: .8 }
 .fan-area { position: relative; width: min(980px, 100%); flex: none }
 .fan-area .card { position: absolute; font-size: 10px; cursor: pointer; transform: rotate(var(--rot, 0deg)); transition: transform .18s ease-out, filter .2s, box-shadow .18s }
@@ -329,7 +329,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fx-ring { position: fixed; width: 90px; height: 90px; border-radius: 50%; border: 4px solid; box-shadow: 0 0 18px currentColor; pointer-events: none }
 .fx-banner { position: fixed; left: 50%; top: 42%; transform: translate(-50%,-50%); padding: 14px 60px; color: #fff; text-align: center; white-space: nowrap;
   background: linear-gradient(90deg, transparent, rgba(10,14,20,.85) 18%, rgba(10,14,20,.85) 82%, transparent); border-block: 2px solid var(--accent) }
-.fx-banner b { font-family: var(--display); font-weight: 400; font-size: clamp(22px, 5vw, 34px); letter-spacing: .08em }
+.fx-banner b { font-family: var(--display); font-weight: 700; font-size: clamp(22px, 5vw, 34px); letter-spacing: .08em }
 .fx-banner.opp { border-color: var(--opp) }
 .fx-banner.win b { color: #ffe08a; font-size: clamp(30px, 8vw, 52px) }
 .fx-banner.lose b { color: #b9c3d6; font-size: clamp(30px, 8vw, 52px) }
@@ -1085,6 +1085,9 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .droot :focus-visible { outline-color: var(--sig) }
 /* 線の記号（絵文字の代わり） */
 .droot svg.ci { width: 1.1em; height: 1.1em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: inline-block; vertical-align: -.16em; flex: none }
+/* 名札と帯：紺の帯に白文字・左にオレンジの棒。細い文字はやめる */
+.droot .top h1 { background: var(--band) !important; color: #fff !important; border: 0 !important; border-left: 4px solid var(--sig) !important; border-radius: 4px; box-shadow: none !important; transform: none !important; font-weight: 900 !important; padding: 2px 12px }
+.droot .fx-banner b, .fx-banner b { font-weight: 900 !important }
 
 `;
 

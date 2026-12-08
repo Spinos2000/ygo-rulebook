@@ -35,16 +35,16 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 [hidden] { display: none !important }
 </style>
 <section id="pick">
-  <h1>🤖 全力のCPUと対戦</h1>
+  <h1>全力のCPUと対戦</h1>
   <p>デッキを2つ選んで［開始］を押すと、すぐに全力のCPUとの対戦が始まります。先攻・後攻はランダムです。この対戦は戦績・実績には記録しません。デッキを選び直す時は、ページを読み直してください。</p>
   <label>あなたのデッキ<select id="d0"></select></label>
   <label>CPUのデッキ<select id="d1"></select></label>
-  <button type="button" id="go">▶ 開始</button>
+  <button type="button" id="go">開始</button>
 </section>
 <div id="duel-host"></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261204-1326-a52440c87c';
-import { DECKS } from './data/decks.js?v=20261204-1326-a52440c87c';
+import { mountDuel } from './embed.js?v=20261204-1326-4d51bab367';
+import { DECKS } from './data/decks.js?v=20261204-1326-4d51bab367';
 
 const list = Object.values(DECKS);
 const label = d => `${d.theme || d.name}（${d.owner || ''}）`;
