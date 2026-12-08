@@ -65,6 +65,8 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
       out(tail, rv, pan);
       for (const d of [-1, 1]) { const o = ctx.createOscillator(), half = ctx.createGain(); o.setPeriodicWave(voice === 'men' ? ooh(f1) : bowed); o.frequency.setValueAtTime(f0 * (1 + d * det), at); o.frequency.exponentialRampToValueAtTime(f1 * (1 + d * det), at + len); half.gain.value = .5; o.connect(half).connect(g); o.start(at); o.stop(end + .02); }
     },
+    /** 葦笛（オーボエのような木管）：倍音の強い、芯のある音 */
+    reed: (at, note, len, vol, o = {}) => held(waveOf([.55, 1, .78, .5, .26, .17, .1, .06, .03]), at, hz(note), len, vol, { attack: .035, release: .12, det: .0016, vib: [5.4, .006, .12], lp: 4200, rv: .45, ...o }),
     /** 低い男声の合唱「おー」：口をすぼめた共鳴で、暗く厚い声 */
     men: (at, note, len, vol, o = {}) => held(ooh(hz(note)), at, hz(note), len, vol, { attack: .3, release: .7, det: .006, vib: [4.4, .005, .35], rv: .8, ...o }),
     /** 大太鼓の一打：低い胴鳴りと、皮を打つ中くらいの高さの音（小さいスピーカーでも重く聞こえるように） */
