@@ -1,7 +1,8 @@
 // サイクロンの BGM（lab-45.html?card=cyclone 用・試作版）。曲の作り方と鳴らし方の土台は lab-bgm.js。
 // 速くて激しい嵐の曲（ホ短調、約137拍）。渦を巻くように上り下りする弦の十六分、低い金管の突き上げ、太鼓。
 //   選んでいる間：風が溜まる緊張の4小節の繰り返し（2小節目の頭＝竜巻が立ち上がる時に一段上がる）
-//   タップした後：一気に駆け上がる → 雷と札が割れる音の間は引く → 嵐が戻り、渦がほどけて、短い一打で締める
+//   タップした後：一気に駆け上がる → 雷と札が割れる音の間は引く → 低い持続音だけが静かに消える
+//   （12-08 先輩「いいね。最後のキャッチーな感じはなし」で、戻ってくる嵐の旋律と締めの一打を外した）
 import { cardBgm, offline } from './lab-bgm.js?v=20261209640000';
 
 const Q = .4375, S16 = Q / 4;   // 1拍と十六分の秒（2小節目の頭が、竜巻の立ち上がり 1.75秒に合う）
@@ -19,10 +20,10 @@ const stab = (b, at, notes, len, v, o = {}) => notes.forEach((n, i) => b.brass(a
 
 /** C＝タップした瞬間からの秒 { strike, hit, calm, cast } */
 export const tune = C => {
-  const back = C.hit + .62, close = C.cast - .1;   // back＝嵐が戻る所、close＝締めの一打
+  const back = C.hit + .62, end = C.cast + .5;   // back＝割れる音の後、end＝低い持続音が消えきる所
   return {
     len: 16 * Q, room: 1.9, wet: .3, drive: 2.6,
-    outroLen: close + 1.4, outroPeak: .34, outroDrive: 2.5,   // 大きさは、効果音と足して上限を超えない所まで自動で下がる
+    outroLen: end + .9, outroPeak: .34, outroDrive: 1.5,   // 大きさは、効果音と足して上限を超えない所まで自動で下がる
     play(b) {
       const bar = 4 * Q;
       // 小節ごと：[渦の音, 低音, 金管の突き上げ]（ホ短調→ホ短調→ヘ→ロ）
@@ -46,17 +47,11 @@ export const tune = C => {
       ['E4', 'F#4', 'G4', 'A4', 'B4', 'C5', 'D#5', 'E5'].forEach((n, i, a) => { const t = i * strike / a.length; b.short(t, n, .07 + i * .008, { pan: -.6 + i * .17, attack: .006 }); b.short(t, up(n), .04 + i * .005, { lp: 3800, attack: .006 }); b.timp(t, 'B2', .02 + i * .01, { dur: .12 }); });
       stab(b, 0, ['B2', 'F#3', 'B3'], strike - .02, .05, { attack: .02, release: .03, swell: 2.4 });
       // 雷と、札が割れる間：何も足さない（大きさも下げる）
-      // 嵐が戻る
-      boom(b, back, 1.3); stab(b, back, ['E3', 'G3', 'B3', 'E4'], Q * .9, .06, { bright: 3000 });
-      swirl(b, back, ['E4', 'G4', 'B4', 'E5', 'G5'], Math.round((close - back - Q) / S16), .06);
-      [1, 2].forEach(k => boom(b, back + k * Q, k % 2 ? .7 : .95));
-      stab(b, back + 1.5 * Q, ['C3', 'G3', 'C4'], Q * 1.2, .055, { swell: 2 });
-      b.strings(back, 'B4', close - back - .1, .03, { attack: .15, release: .1, vib: [7.5, .008, 0], lp: 4200 });
-      // 渦がほどけて下り、短い一打で締める
-      ['B4', 'G4', 'E4', 'D#4'].forEach((n, i) => { const t = close - Q + i * S16; b.short(t, n, .085, { attack: .006 }); b.short(t, up(n), .05, { lp: 3800, attack: .006 }); b.timp(t, 'B2', .04 + i * .02, { dur: .15 }); });
-      boom(b, close, 1.8); b.timp(close, 'E2', .12, { dur: .9 });
-      stab(b, close, ['E2', 'E3', 'B3', 'E4', 'G4'], .34, .065, { attack: .015, release: .35, bright: 3200, swell: .85 });
-      b.short(close, 'E5', .12, { attack: .004 }); b.short(close, 'B5', .07, { lp: 4200, attack: .004 });
+      // 割れた後：旋律も一打も入れない。低い持続音だけが静かに消えていく
+      const len = end - back - .9;
+      b.organ(back, 'E2', len, .016, { attack: .5, release: .9, vib: null, rv: .35, swell: .4 });
+      b.strings(back, 'E3', len, .012, { attack: .6, release: .9, vib: null, lp: 700, swell: .4, pan: -.3 });
+      b.strings(back, 'B3', len, .007, { attack: .7, release: .9, vib: null, lp: 900, swell: .3, pan: .3 });
     },
   };
 };
@@ -95,7 +90,7 @@ export function withBgm(sfx, T, lead) {
     const rms = (buf, from, to) => { let s = 0, n = 0; for (let k = 0; k < 2; k++) { const d = buf.getChannelData(k); for (let i = from * buf.sampleRate | 0; i < Math.min(d.length, to * buf.sampleRate); i++) { s += d[i] * d[i]; n++; } } return +(Math.sqrt(s / (n || 1)) * 100).toFixed(1); };
     const high = async buf => { const o = new OfflineAudioContext(2, buf.length, buf.sampleRate), n = o.createBufferSource(), f = o.createBiquadFilter(); n.buffer = buf; f.type = 'highpass'; f.frequency.value = 300; n.connect(f).connect(o.destination); n.start(); return o.startRendering(); };
     const [bh, fh] = await Promise.all([high(bgm), high(fx)]);
-    const spans = { 置く: [0, spin], 竜巻が立つ: [spin, H0], 選んでいる: [H0, c], 駆け上がり: [c, c + strike], 雷と割れる: [c + strike + .05, c + hit + .6], 嵐が戻る: [c + hit + .65, c + S(T.CAST) - .15], 締め: [c + S(T.CAST) - .1, c + S(T.CAST) + .5] };
+    const spans = { 置く: [0, spin], 竜巻が立つ: [spin, H0], 選んでいる: [H0, c], 駆け上がり: [c, c + strike], 雷と割れる: [c + strike + .05, c + hit + .6], 割れた後: [c + hit + .65, c + S(T.CAST)], 札が墓地へ: [c + S(T.CAST), c + S(T.END)] };
     return { peak: +peak.toFixed(3), over, scenes: Object.fromEntries(Object.entries(spans).map(([k, [a, z]]) => [k, 'BGM ' + rms(bgm, a, z) + '(中高 ' + rms(bh, a, z) + ') / SFX ' + rms(fx, a, z) + '(中高 ' + rms(fh, a, z) + ')'])) };
   };
   return Object.assign(sound, { check });
