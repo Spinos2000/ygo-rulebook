@@ -1,13 +1,11 @@
 // テラ・フォーミングの効果音（lab-45.html?card=terra 用・試作版）。素材は、すでに取り込んである CC0 の録音（出どころは sfx/SOURCES.md）と、計算で作る音だけ。
-// ねらいは「全体を神秘的に」：打つ音ではなく、長い残響・ゆらめく和音・水晶のような光・水のきらめき・息のような空気で、ふくらんで満ちる。
-// 途中で「札を選ぶ」ので分けて作る：
-//   A（始まり〜選べるまで）：札を置く → 静かな宇宙 → 荒れた星の陰る和音 → しずくから蘇る → 光が満ちる → オーロラ → 山札がともる → 札が扇に開く
-//   pad（選んでいる間）：つなぎ目の無い8秒の繰り返し
-//   B（選んだ後）：手応え → 札がほどける → 地球が満ちる → 珠にすぼまる → 光の粒が流れ出る → 吸い寄せられる → 札が結ぶ → 手札へ
+// 主役は曲（lab-bgmterra.js）。効果音は要る所だけ：札を置く／蘇りの広がり／オーロラ／山札が光る／扇／選ぶ手応え／札がほどける／粒が散る・集まる／札が結んで手札へ。
+// 和音は鳴らさない（曲とぶつからないように）。水晶の高さは曲と同じニ調（D・F#・A・C#・E・G#）、残響も曲と同じもの（kit）。
 // 映像との合わせ方は frame() が1か所で行う（足りない音を今の時刻の位置から鳴らす。端末の音の出遅れぶんは前倒し）
 const RATE = 32000, TAU = Math.PI * 2;   // 響き中心で高い成分が少ないので、作る時間を短くするため 32kHz
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', suck: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', drop: '533146__mattfinarelli__drop-water.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav' };
-const PEAK = { a: .9, b: .9, pad: .16, ui: .14 };   // 重なっても 0.96 を超えない配分
+const PEAK = { a: .28, b: .28, pad: .03, ui: .12 };   // 重なっても 0.96 を超えない配分
+export { RATE, TAU, kit, finish, offline, choir, deep, clamp };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
@@ -149,111 +147,62 @@ const glint = (k, at, vol, { speed = 1, pan = [[0, 0]], len = 2.2 } = {}) => k.c
 /** 逆回しの吸い込みを at で終わるように */
 const swellTo = (k, src, at, vol, speed = 1) => { const wl = src.whoosh.duration / speed; k.cue('whoosh', at - wl * .9, { speed, hp: 220, lp: 5000, env: [[wl * .6, vol * .7], [wl * .85, vol], [wl * .93, 0]], rv: .8 }); };
 
-/* ---------- A：始まり〜選べるようになるまで ---------- */
+/* ---------- A：始まり〜選べるようになるまで（和音と低いうねりは曲 lab-bgmterra.js に任せ、ここは要る所だけ） ---------- */
 async function partA(src, T, lead, seed) {
-  const E = ms => lead + ms / 1000, ctx = offline(E(T.HOLD) + 2.2), k = kit(ctx, src, seed), { R } = k;
-  k.card(0, .82, .3, -.35, .92); crystal(k, .86, 440, .05, { pan: -.4, len: 1.2 });                      // 札を置く
-  // ── 静かな宇宙：低いうねりと、遠い息づかい、遠くの光がひとつ
-  deep(k, E(-200), 73.4, .12, .8, .9, 1.4);
-  breath(k, E(-150), 2.4, .3, 380, 620, { pan0: -.7, pan1: .6, n: 11 });
-  crystal(k, E(120), 880, .035, { pan: .55, len: 2.2, attack: .3 });
-  // ── 荒れた星が浮かぶ：陰のある和音が、ゆっくり膨らむ（岩を打つ音は使わない）
-  choir(k, E(T.BORN), [73.4, 110, 164.8, 174.6], .085, { attack: .8, hold: .35, release: .9, from: 220, open: 900, close: 400, wave: .6 });
-  k.cue('boom', E(T.BORN), { speed: .6, hp: 28, lp: 190, env: [[.6, .12], [1.2, .09], [2.0, 0]], rv: .5 });
-  breath(k, E(T.BORN + 250), 1.3, .28, 520, 260, { pan0: .5, pan1: -.5, n: 12 });
-  // ── 中心から蘇る：しずく → 水がきらめきながら満ちる → やわらかくふくらむ
-  const seedAt = E(T.SEED), burst = E(T.BURST) + .12, grow = burst - seedAt;
-  k.cue('drop', seedAt, { speed: .85, hp: 200, lp: 5200, env: [[.004, .22], [.35, .1], [.7, 0]], rv: 1 });
-  crystal(k, seedAt + .02, 587.3, .09, { len: 1.8 });
-  [[.42, 740, -.35], [.78, 880, .35], [1.05, 1108.7, -.15]].forEach(([t, f, pan]) => crystal(k, seedAt + t, f, .055, { pan, len: 1.4 }));
-  choir(k, seedAt, [73.4, 146.8, 220, 329.6], .12, { attack: grow, hold: .05, release: .7, from: 250, open: 2200, close: 1200 });
-  for (let t = .1, n = 0; t < grow; n++, t += Math.max(.035, .15 - t * .09) * (.5 + R(n + 31))) bubble(k, seedAt + t, 520 + t * 260 + R(n + 32) * 340, .012 + t * .012, (R(n + 33) - .5) * (.5 + t));
-  stardust(k, seedAt + .25, grow - .2, .022, { n: 2, gap: u => .11 - u * .08, lift: u => u, width: u => .25 + u * .7 });
-  [-1, 1].forEach((side, i) => breath(k, seedAt + .2 + i * .08, grow - .1, .42, 450, 2100 + i * 300, { pan0: side * .9, pan1: side * .2, peakAt: .88, n: 41 + i }));
-  swellTo(k, src, burst + .1, .2, 1);
-  // ── 緑と青が一気に広がる：打たずに、光が満ちる
-  deep(k, burst - .12, 73.4, .2, .3, .7, 1.8);
-  choir(k, burst - .1, [146.8, 220, 293.7, 370, 440, 554.4, 659.3], .2, { attack: .32, hold: .7, release: 2.4, from: 600, open: 4200, close: 1100, spread: .95 });
-  choir(k, burst + .25, [830.6, 987.8], .045, { attack: .6, hold: .5, release: 1.8, open: 3200, wave: .8 });
-  glint(k, burst - .15, .26, { speed: .85, pan: [[0, -.6], [2, -.2]], len: 2.4 });
-  glint(k, burst + .18, .18, { speed: 1.1, pan: [[0, .65], [1.8, .2]], len: 2.0 });
-  stardust(k, burst, 1.9, .036, { n: 3, gap: u => .022 + u * .07, lift: u => .8 - u * .5 });
-  [-1, 1].forEach((side, i) => breath(k, burst - .15, 1.7 + i * .2, .48, 900, 2600, { pan0: side * .15, pan1: side * .95, peakAt: .22, n: 51 + i }));
-  // ── オーロラ：透き通った和音が、左右にゆれながら漂う
-  [[T.SEED + 500, .45], [T.BURST + 600, 1]].forEach(([ms, v], j) => choir(k, E(ms), j ? [440, 554.4, 659.3, 830.6] : [329.6, 440, 493.9], .07 * v, { attack: .7, hold: .5, release: 1.4, from: 900, open: 3400, wave: .9, spread: 1 }));
-  breath(k, E(T.SPREAD), 2.2, .2, 1700, 2700, { pan0: -.9, pan1: .8, q: 4, n: 57 });
-  breath(k, E(T.SPREAD) + .4, 2.0, .15, 2400, 1400, { pan0: .85, pan1: -.6, q: 5, n: 58 });
+  const E = ms => lead + ms / 1000, ctx = offline(E(T.HOLD) + 1.6), k = kit(ctx, src, seed);
+  k.card(0, .82, .4, -.35, .92);                                                                    // 札を置く
+  // ── 蘇りの広がり：しずくが落ちて、光の粒と息が外へ広がる
+  const seedAt = E(T.SEED), burst = E(T.BURST) + .12;
+  k.cue('drop', seedAt, { speed: .85, hp: 200, lp: 5200, env: [[.004, .3], [.35, .12], [.7, 0]], rv: 1 });
+  swellTo(k, src, burst + .1, .18, 1);
+  stardust(k, burst, 1.6, .05, { n: 3, gap: u => .022 + u * .07, lift: u => .8 - u * .5 });
+  glint(k, burst - .1, .3, { speed: .85, pan: [[0, -.6], [2, -.2]], len: 2.2 });
+  [-1, 1].forEach((side, i) => breath(k, burst - .12, 1.5 + i * .2, .45, 900, 2600, { pan0: side * .15, pan1: side * .95, peakAt: .22, n: 51 + i }));
+  // ── オーロラ：細い空気が左右にゆれる
+  breath(k, E(T.SPREAD), 2.2, .3, 1700, 2700, { pan0: -.9, pan1: .8, q: 5, n: 57 });
+  breath(k, E(T.SPREAD) + .4, 2.0, .22, 2400, 1400, { pan0: .85, pan1: -.6, q: 6, n: 58 });
   // ── 山札の側面が青く光る：右で水晶がともる
-  [370, 554.4].forEach((f, i) => crystal(k, E(T.DECK) + i * .13, f, .12 - i * .03, { pan: .6, len: 1.8, attack: .18 }));
-  breath(k, E(T.DECK), 1.0, .22, 700, 1900, { pan0: .75, pan1: .5, peakAt: .7, n: 61 });
-  // ── 札が扇に開く：光がひとつずつともる
-  [440, 554.4, 659.3, 740].forEach((f, i) => { const at = E(T.FAN) + i * .13; breath(k, at - .1, .34, .2, 900, 2000, { pan0: .55, pan1: -.5 + i * .33, n: 63 + i }); k.card(i + 1, at + .09, .2, -.5 + i * .33, 1.05); crystal(k, at + .06, f, .075, { pan: -.5 + i * .33, len: 1.3 }); });
-  choir(k, E(T.HOLD - 500), [293.7, 440, 659.3], .06, { attack: .45, hold: .15, release: 1.4 });          // 選べる合図
-  return finish(await ctx.startRendering(), PEAK.a, 1.55);
+  [740, 1108.7].forEach((f, i) => crystal(k, E(T.DECK) + i * .13, f, .1 - i * .035, { pan: .65, len: 1.6, attack: .14 }));
+  // ── 札が扇に開く
+  for (let i = 0; i < 4; i++) { const at = E(T.FAN) + i * .13; breath(k, at - .1, .3, .18, 900, 2000, { pan0: .55, pan1: -.5 + i * .33, n: 63 + i }); k.card(i + 1, at + .09, .3, -.5 + i * .33, 1.05); }
+  return finish(await ctx.startRendering(), PEAK.a, 1.8);
 }
 
-/* ---------- pad：選んでいる間（つなぎ目の無い8秒の繰り返し。どの揺れも8秒で整数回） ---------- */
+/* ---------- pad：選んでいる間（曲がオフでも無音にならない、ごく小さな空気だけ。つなぎ目の無い8秒） ---------- */
 function makePad(ac, seed) {
   const L = 8, N = L * RATE, buf = ac.createBuffer(2, N, RATE);
-  // [高さHz（8倍が整数）, 大きさ, ゆらぎの回数, 位相]
-  const tones = [[73.375, .7, 2, 0], [110, .38, 3, .3], [220, .16, 4, .6], [370, .12, 5, .1], [440, .1, 7, .45], [554.375, .075, 9, .75], [659.25, .055, 11, .2], [830.625, .025, 13, .55]];
   for (let c = 0; c < 2; c++) {
     const d = buf.getChannelData(c), air = new Float32Array(N); let s = 911 + c * 389 + seed, a = 0, b = 0;
     for (let n = 0; n < N; n++) { s = (s * 48271) % 2147483647; air[n] = s / 1073741824 - 1; }
-    for (let pass = 0; pass < 2; pass++) for (let n = 0; n < N; n++) { a += (air[n] - a) * .14; b += (a - b) * .02; if (pass) d[n] = (a - b) * .55 * (.55 + .45 * Math.sin(TAU * (2 * n / N + c * .5))); }   // 息のような空気
-    for (const [hz, v, cyc, ph] of tones) for (let n = 0; n < N; n++) d[n] += (Math.sin(TAU * hz * n / RATE) + .6 * Math.sin(TAU * (hz + .25 + c * .125) * n / RATE)) * v * (.55 + .45 * Math.sin(TAU * (cyc * n / N + ph + c * .37)));
-    // ときどき遠くで光る粒（端をまたいでもつながる）
-    [[.7, 880, -1], [2.1, 1108.7, 1], [3.6, 740, 1], [5.0, 1318.5, -1], [6.4, 987.8, -1], [7.5, 880, 1]].forEach(([t, f, side]) => { const at = Math.round(t * RATE), g = .09 * (c ? 1 + side * .6 : 1 - side * .6); for (let i = 0; i < 1.6 * RATE; i++) { const x = i / RATE; d[(at + i) % N] += Math.sin(TAU * f * x) * g * Math.min(1, x / .12) * Math.exp(-x * 3.2) * Math.min(1, (1.6 - x) * 5); } });
+    for (let pass = 0; pass < 2; pass++) for (let n = 0; n < N; n++) { a += (air[n] - a) * .22; b += (a - b) * .06; if (pass) d[n] = (a - b) * (.55 + .45 * Math.sin(TAU * (2 * n / N + c * .5))); }
   }
   return finish(buf, PEAK.pad, 1.0);
 }
 
 /* ---------- B：選んだ後（時刻は止まっていた HOLD を 0 とする） ---------- */
 async function partB(src, T, seed) {
-  const S = ms => (ms - T.HOLD) / 1000, ctx = offline(S(T.END) + 2.2), k = kit(ctx, src, seed), { R } = k;
-  const full = S(T.FULL), orb = S(T.ORB), brk = S(T.BREAK), gather = S(T.GATHER), shape = S(T.SHAPE), leave = S(T.LEAVE), arrive = S(T.ARRIVE);
-  // ── 手応え → 札がその場で光にほどける
-  crystal(k, 0, 440, .1, { len: 1.2, attack: .02 }); crystal(k, .04, 659.3, .07, { len: 1.1 });
-  breath(k, .05, .55, .26, 2300, 900, { peakAt: .3, n: 71 });
-  stardust(k, .08, .35, .03, { n: 4, gap: () => .025, lift: u => .3 + u * .6, width: u => u * .6 });
-  // ── 地球が完全に蘇る：ふくらんで、満ちる
-  choir(k, .25, [98, 196, 293.7], .13, { attack: full - .25, hold: .05, release: .6, from: 300, open: 2400, close: 1200 });
-  swellTo(k, src, full + .08, .2, 1.05);
-  breath(k, .3, full - .15, .34, 400, 2000, { peakAt: .9, n: 72 });
-  for (let t = .4, n = 0; t < full; n++, t += .04 + R(n + 73) * .05) bubble(k, t, 600 + t * 420 + R(n + 74) * 250, .02, (R(n + 75) - .5) * 1.2);
-  deep(k, full - .15, 73.4, .2, .28, .35, 1.1);
-  choir(k, full - .1, [146.8, 293.7, 370, 440, 587.3, 740], .2, { attack: .28, hold: .3, release: 1.5, from: 700, open: 4000, close: 1100, spread: .95 });
-  glint(k, full - .1, .24, { speed: .95, len: 1.7 });
-  stardust(k, full, .8, .032, { n: 5, gap: u => .025 + u * .05, lift: () => .6 });
-  // ── 光の珠に縮む：外から内へ、高さがすぼまって上がる
-  k.cue('suck', orb - .06, { to: .75, speed: 1.1, hp: 300, lp: 4500, env: [[.4, .17], [.55, .19], [.64, 0]], rv: .6 });
-  [[220, 293.7, -.8], [329.6, 440, .8], [493.9, 659.3, -.4]].forEach(([a, b, pan]) => k.tone('sine', orb, [[0, a], [brk - orb, b]], [[.25, .055], [brk - orb - .1, .085], [brk - orb + .15, 0]], { pan: pan * .6, rv: .8 }));
-  stardust(k, orb, brk - orb - .05, .028, { n: 6, gap: u => .06 - u * .04, lift: u => u, width: u => 1 - u * .9 });
-  // ── 粒が散る：光の粒がいっせいに流れ出る
-  crystal(k, brk, 880, .09, { len: 1.5, attack: .04 });
-  stardust(k, brk, 1.0, .05, { n: 7, gap: u => .011 + u * .05, lift: u => .75 - u * .45, width: u => .3 + u * .7 });
-  glint(k, brk - .08, .2, { speed: 1.2, pan: [[0, -.2], [1.2, -.8]], len: 1.2 });
-  [-1, 1].forEach((side, i) => breath(k, brk - .03, .85 + i * .1, .4, 1200, 3000, { pan0: side * .1, pan1: side, peakAt: .2, n: 82 + i }));
-  deep(k, brk, 98, .09, .1, .15, .7);
-  // ── 吸い寄せられる：だんだん密に、中央へ
+  const S = ms => (ms - T.HOLD) / 1000, ctx = offline(S(T.END) + 1.8), k = kit(ctx, src, seed);
+  const full = S(T.FULL), brk = S(T.BREAK), gather = S(T.GATHER), shape = S(T.SHAPE), leave = S(T.LEAVE), arrive = S(T.ARRIVE);
+  // ── 札がその場で光にほどける
+  breath(k, .05, .55, .3, 2300, 900, { peakAt: .3, n: 71 });
+  stardust(k, .08, .35, .04, { n: 4, gap: () => .025, lift: u => .3 + u * .6, width: u => u * .6 });
+  glint(k, full - .08, .18, { speed: .95, len: 1.4 });                                              // 地球が満ちる（ふくらみは曲）
+  // ── 粒が散る
+  stardust(k, brk, .95, .07, { n: 7, gap: u => .011 + u * .05, lift: u => .75 - u * .45, width: u => .3 + u * .7 });
+  glint(k, brk - .08, .24, { speed: 1.2, pan: [[0, -.2], [1.2, -.8]], len: 1.2 });
+  [-1, 1].forEach((side, i) => breath(k, brk - .03, .85 + i * .1, .45, 1200, 3000, { pan0: side * .1, pan1: side, peakAt: .2, n: 82 + i }));
+  // ── 集まる
   const g = shape - gather;
-  stardust(k, gather, g, .042, { n: 8, gap: u => .045 - u * .033, lift: u => u * .9, width: u => 1 - u * .95 });
-  swellTo(k, src, shape + .04, .24, 1.3);
-  [-1, 1].forEach((side, i) => breath(k, gather, g + .05, .3, 500, 2400 + i * 400, { pan0: side * .95, pan1: 0, peakAt: .9, n: 91 + i }));
-  choir(k, gather, [110, 220, 329.6], .1, { attack: g, hold: 0, release: .4, from: 300, open: 2200, close: 1400 });
-  // ── 札の形が結ぶ → 絵が出る
-  deep(k, shape - .05, 73.4, .15, .12, .2, 1.0);
-  choir(k, shape - .04, [293.7, 440, 554.4, 740], .15, { attack: .14, hold: .2, release: 1.3, from: 900, open: 3800, close: 1100 });
-  crystal(k, shape, 587.3, .11, { len: 1.8 }); k.card(2, shape, .16, 0, .85);
-  crystal(k, S(T.FACE), 880, .065, { pan: .3, len: 1.5 }); crystal(k, S(T.FACE) + .09, 1108.7, .035, { pan: -.3, len: 1.4 });
-  // ── 手札へ：光の尾を引く
-  breath(k, leave - .03, arrive - leave + .15, .28, 700, 1900, { pan0: 0, pan1: -.15, n: 95 });
-  stardust(k, leave, arrive - leave, .026, { n: 9, gap: () => .045, lift: u => .7 - u * .5, width: () => .25 });
-  k.card(4, arrive, .3, -.08, 1.0); crystal(k, arrive, 440, .09, { len: 1.4, attack: .025 });
+  stardust(k, gather, g, .06, { n: 8, gap: u => .045 - u * .033, lift: u => u * .9, width: u => 1 - u * .95 });
+  swellTo(k, src, shape + .04, .22, 1.3);
+  // ── 札が結ぶ → 手札へ
+  crystal(k, shape, 587.3, .16, { len: 1.5, attack: .02 }); crystal(k, shape + .05, 880, .08, { pan: .25, len: 1.3 }); k.card(2, shape, .28, 0, .85);
+  breath(k, leave - .03, arrive - leave + .15, .3, 700, 1900, { pan0: 0, pan1: -.15, n: 95 });
+  stardust(k, leave, arrive - leave, .035, { n: 9, gap: () => .045, lift: u => .7 - u * .5, width: () => .25 });
+  k.card(4, arrive, .45, -.08, 1.0);
   // ── テラ・フォーミングの札が墓地へ（控えめに）
-  breath(k, S(T.CAST) + .06, .8, .1, 800, 2000, { pan0: -.2, pan1: .6, n: 97 });
-  k.card(3, S(T.CAST + 900), .22, .55, .95); crystal(k, S(T.CAST + 920), 370, .03, { pan: .55, len: 1.2 });
-  return finish(await ctx.startRendering(), PEAK.b, 1.3);
+  k.card(3, S(T.CAST + 900), .26, .55, .95);
+  return finish(await ctx.startRendering(), PEAK.b, 1.8);
 }
 
 /* ---------- 選んだ瞬間の反応音 ---------- */
@@ -289,7 +238,8 @@ export function terraSound(T, lead) {
   const ready = build(T, lead / 1000, seed).then(m => (mixed = m)).catch(e => { failed = e; console.warn('効果音：', e.message); return null; });
   const hold = lead + T.HOLD, wait = lead + T.FAN;
   let a = null, pad = null, b = null, armed = false, last = null;
-  const source = (buffer, { when = 0, offset = 0, level = 1, rise = 0, loop = false, rate = 1 } = {}) => {
+  let boost = () => 1;
+  const source = (buffer, { when = 0, offset = 0, level = boost(), rise = 0, loop = false, rate = 1 } = {}) => {
     const s = audio.createBufferSource(), g = audio.createGain(), now = audio.currentTime;
     s.buffer = buffer; s.loop = loop; s.playbackRate.value = rate;
     if (rise > 0) { g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(level, now + when + rise); } else g.gain.value = level;
@@ -348,5 +298,5 @@ export function terraSound(T, lead) {
     let lp = 0, hi = 0, all = 0; const k = 1 - Math.exp(-TAU * 4000 / RATE); for (const v of ch[0]) { lp += (v - lp) * k; hi += (v - lp) ** 2; all += v * v; }
     return { peak: +peak.toFixed(3), peakAt: +peakAt.toFixed(2), over, loud, loudAt: +loudAt.toFixed(2), highShare: +(hi / all).toFixed(3), scenes, parts: { a: top(mixed.a), pad: top(mixed.pad), b: top(mixed.b), ui: top(mixed.ui.pick) }, total: +total.toFixed(2) };
   };
-  return { play, stop, unlock: unlockAudio, frame, ui, ready, measure, buffers: () => mixed, state: () => ({ enabled: enabled(), armed, a: !!a, pad: !!pad, b: !!b, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
+  return { play, stop, unlock: unlockAudio, frame, ui, ready, measure, setBoost: f => { boost = f; }, lead, buffers: () => mixed, state: () => ({ enabled: enabled(), armed, a: !!a, pad: !!pad, b: !!b, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
 }
