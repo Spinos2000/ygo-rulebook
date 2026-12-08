@@ -114,7 +114,7 @@ export function setupHand({ win, root, board, CARD_POOL, ui, graves }) {
   return {
     stow,
     /** 墓地の中身を差し替える（蘇った札が抜ける） */
-    set(now) { for (const p of [0, 1]) DATA[p].gy = now[p]; fill(); },
+    set(now, deck) { for (const p of [0, 1]) DATA[p].gy = now[p]; if (deck != null) DATA[0].deck = deck; fill(); },
     get stowed() { return stowed; },
     /** 演出の間はボタンもスワイプも出さない */
     busy(v) { if (v) stow(false); swipe.hidden = v; },
