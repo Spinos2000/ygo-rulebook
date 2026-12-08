@@ -259,6 +259,7 @@ export function bgmToggle(ch, { onPress } = {}) {
       outroAt 選んだ所から、結びを鳴らし始める秒
       dips   選んだ後の大きさの下げ方 [[秒, 0〜1], …]（最後は stop で 0）
       others 選んだ所から鳴る効果音の波 () => [AudioBuffer, …]
+      resume 結びの途中からでも鳴らし直せる秒数（結びが長い曲だけ。無ければ1秒）
     返すのは sfx と同じ使い方の道具（play／stop／unlock／frame／ui／ready）。 */
 export function cardBgm(sfx, spec) {
   const ch = bgmChannel(), SLIP = .08, step = .02;   // SLIP＝効果音と BGM の鳴り出しがずれる余裕
@@ -287,7 +288,7 @@ export function cardBgm(sfx, spec) {
     if (t < spec.stop) ch.start(piece.loop, { offset: el / 1000, fade: .3 });
     const p = plan(ch.position() - t);
     if (t < spec.stop) ch.duck(p.curve.slice(Math.min(p.curve.length - 2, Math.round(t / step))), step, { thenStop: true }); else ch.stopLoop(.1);
-    if (t < spec.outroAt + 1) ch.ending(piece.outro, { wait: Math.max(0, spec.outroAt - t), skip: Math.max(0, t - spec.outroAt), curve: p.tail, step });
+    if (t < spec.outroAt + (spec.resume ?? 1)) ch.ending(piece.outro, { wait: Math.max(0, spec.outroAt - t), skip: Math.max(0, t - spec.outroAt), curve: p.tail, step });
   };
   ch.onSwitch(() => { planned = false; });   // 入れ直したら、次のコマで今の位置から
   document.addEventListener('visibilitychange', () => { if (document.hidden) planned = false; });
