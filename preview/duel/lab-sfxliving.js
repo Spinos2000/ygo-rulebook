@@ -375,5 +375,5 @@ export function livingSound(T, lead) {
     const steps = Array.from({ length: 36 }, (_, n) => rms(B0(T.SPROUT) + n * .05, .05));
     return { scenes, steps, peak: +peak.toFixed(3), peakAt: +peakAt.toFixed(2), hitAt: +(chosenAt + (T.FIT - T.HOLD) / 1000).toFixed(2), chosenAt: +chosenAt.toFixed(2), over, level, parts: { a: top(mixed.a), b: top(mixed.b), pad: top(mixed.pad) }, seam: +Math.abs(pd[0] - pd[pd.length - 1]).toFixed(4), step: +step.toFixed(4) };
   };
-  return { play, stop, unlock: unlockAudio, frame, ui, ready, measure, state: () => ({ enabled: enabled(), armed, a: !!a, pad: !!pad, b: !!b, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
+  return { play, stop, unlock: unlockAudio, frame, ui, ready, measure, buffers: () => mixed, state: () => ({ enabled: enabled(), armed, a: !!a, pad: !!pad, b: !!b, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
 }
