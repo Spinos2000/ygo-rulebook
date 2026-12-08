@@ -3,13 +3,15 @@
 //   A 墓場のオルガン    ：4拍子ゆっくり。オルガンの旋律と和音、遠くの鐘
 //   B 鼓動と低い弦      ：心臓の鼓動と、刻む低い弦、その上のチェロの旋律
 //   C オルゴールと合唱  ：3拍子。高いオルゴールの旋律、うしろに合唱
+//   A+C（初めはこれ）   ：AとCを1曲にしたもの。3拍子・A の和音の流れで、オルガンと合唱の土台の上にオルゴールの旋律
 // 鳴らし方：演出の始まりから繰り返し（選んでいる間も続く）→ 選んだ後は効果音の下に下がる → 決め音の瞬間は引く → ニ短調の短い結びで消える。
 // 効果音と重ねても 0.96 を超えないように、効果音（B）の波の大きさを見て、その場の BGM の大きさを先に決めておく。
 const RATE = 44100;
-const NAMES = { a: '墓場のオルガン', b: '鼓動と低い弦', c: 'オルゴールと合唱' };
+const NAMES = { ac: 'オルガンとオルゴール', a: '墓場のオルガン', b: '鼓動と低い弦', c: 'オルゴールと合唱' };
+const LABEL = { ac: 'A+C', a: 'A', b: 'B', c: 'C', none: 'なし' };
 const PEAK = .17;        // BGM の一番大きい所（効果音の A .46 + 待ち .17 + 反応音 .15 と重なっても 0.95）
 const LIMIT = .945;      // 効果音と足した時の上限
-const KEEP = 'gx-lab-bgm';
+const KEEP = 'gx-lab-bgm2';   // A+C を足したので、前の選び方は引き継がない（初めは A+C）
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const offline = sec => new OfflineAudioContext(2, Math.ceil(sec * RATE), RATE);
@@ -71,6 +73,32 @@ function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
 
 /* ---------- 3曲。len＝1周の秒、play(楽器) で1周ぶんを並べる。outro は結び（ニ短調） ---------- */
 const TUNES = {
+  ac: {
+    len: 17.28, room: 3.0, wet: .48,     // 約83拍/分・3拍子×8小節（1拍 .72秒）。和音は2小節ずつ ニ短調→変ロ→ト短調→イ
+    play(b) {
+      const q = .72, bar = 3 * q, off = n => Math.sin(n * 7.31) * 8;
+      // 土台：オルガンの和音と低い持続音（A の流れ）、うしろに合唱
+      [['D3', 'A3', 'D4', 'F4'], ['Bb2', 'F3', 'D4', 'F4'], ['G3', 'Bb3', 'D4', 'G4'], ['A2', 'E3', 'C#4', 'E4']].forEach((c, i) => c.forEach((n, k) => b.organ(i * 2 * bar + k * .015, n, 2 * bar - .3, k ? .034 : .048, { attack: .4, pan: (k - 1.5) * .25, swell: 1.15 })));
+      ['D3', 'Bb2', 'G2', 'A2'].forEach((n, i) => b.organ(i * 2 * bar, n, 2 * bar - .25, .05, { attack: .3, vib: null, rv: .35 }));
+      [['D4', 'F4', 'A4'], ['D4', 'F4', 'Bb4'], ['D4', 'G4', 'Bb4'], ['C#4', 'E4', 'A4']].forEach((c, i) => c.forEach((n, k) => b.choir(i * 2 * bar, n, 2 * bar - .5, .026, { pan: (k - 1) * .7, swell: 1.25 })));
+      // オルガンの長い旋律（1小節に1音）
+      ['A4', 'D5', 'F5', 'D5', 'Bb4', 'D5', 'C#5', 'E5'].forEach((n, i) => b.organ(i * bar + .02, n, bar - .2, .042, { attack: .16, release: .3, vib: [5.8, .0055, .25], pan: -.18 }));
+      // オルゴールの旋律（小節, 拍, 音）
+      [[0, 0, 'D5'], [0, 1, 'A5'], [0, 2, 'F5'], [1, 0, 'E5'], [1, 1, 'F5'], [1, 2, 'D5'], [2, 0, 'D6'], [2, 1, 'Bb5'], [2, 2, 'F5'], [3, 0, 'E5'], [3, 1, 'D5'], [3, 2, 'Bb4'],
+        [4, 0, 'G5'], [4, 1, 'Bb5'], [4, 2, 'D6'], [5, 0, 'C6'], [5, 1, 'Bb5'], [5, 2, 'G5'], [6, 0, 'Bb5'], [6, 1, 'A5'], [6, 2, 'E5'], [7, 0, 'C#6'], [7, 2, 'A5']]
+        .forEach(([i, beat, n], k) => b.box(i * bar + beat * q + (beat === 2 ? .018 : 0), n, .15, { pan: .18, off: off(k) }));
+      // オルゴールの左手：2拍目と3拍目を小さく（3拍子の揺れ）
+      [['F4', 'A4'], ['F4', 'A4'], ['F4', 'Bb4'], ['F4', 'Bb4'], ['G4', 'Bb4'], ['G4', 'Bb4'], ['E4', 'A4'], ['E4', 'G4']]
+        .forEach((c, i) => [1, 2].forEach(beat => c.forEach((n, k) => b.box(i * bar + beat * q + k * .012, n, .03, { pan: -.35, off: off(i + beat + k) }))));
+      b.toll(0, 'D4', .065, { pan: -.5 }); b.toll(4 * bar, 'A3', .05, { pan: .5 });   // 遠い鐘
+    },
+    outro(b) {
+      ['D3', 'A3', 'D4', 'F4'].forEach((n, i) => b.organ(i * .02, n, 1.4, i ? .04 : .055, { attack: .5, release: 1.2, pan: (i - 1.5) * .25, swell: .6 }));
+      ['D4', 'F4', 'A4'].forEach((n, k) => b.choir(0, n, 1.5, .028, { attack: .5, release: 1.2, pan: (k - 1) * .7, swell: .5 }));
+      ['D5', 'F5', 'A5', 'D6'].forEach((n, i) => b.box(.05 + i * .22 + (i === 3 ? .12 : 0), n, .14, { pan: (i - 1.5) * .3, off: Math.sin(i * 3) * 7 }));
+      b.toll(.1, 'D4', .05, { dur: 2.4 });
+    },
+  },
   a: {
     len: 16, room: 3.2, wet: .5,          // 60拍/分・4拍子×4小節
     play(b) {
@@ -126,7 +154,7 @@ function level(channels, target, drive) {
   for (const d of channels) for (let i = 0; i < d.length; i++) { let u = d[i] * pre; const a = Math.abs(u); if (a > knee) u = Math.sign(u) * (knee + (target - knee) * Math.tanh((a - knee) / (target - knee))); d[i] = u; after = Math.max(after, Math.abs(u)); }
   const g = target / after; for (const d of channels) for (let i = 0; i < d.length; i++) d[i] *= g;
 }
-const DRIVE = { a: 1.45, b: 2.4, c: 2.1 };   // 山の尖り方が曲ごとに違うので、聞こえる大きさがそろうように
+const DRIVE = { ac: 1.75, a: 1.45, b: 2.4, c: 2.1 };   // 山の尖り方が曲ごとに違うので、聞こえる大きさがそろうように
 
 /** 1曲ぶん作る：loop（つなぎ目の無い繰り返し）と outro（結び） */
 async function compose(key) {
@@ -191,7 +219,7 @@ export function withBgm(sfx, T, lead) {
   const enabled = () => { try { return localStorage.getItem('gx-duel-sound') !== 'off'; } catch { return true; } };
   const asked = new URLSearchParams(location.search).get('bgm');
   const stored = () => { try { return localStorage.getItem(KEEP); } catch { return null; } };
-  let pick = [asked, stored(), 'a'].find(k => k && (k === 'none' || TUNES[k]));
+  let pick = [asked, stored(), 'ac'].find(k => k && (k === 'none' || TUNES[k]));
   const made = {}, making = {};
   const make = key => (making[key] ||= compose(key).then(m => (made[key] = m)).catch(e => { console.warn('BGM：', e.message); }));
   const first = pick === 'none' ? Promise.resolve() : make(pick);
@@ -240,23 +268,24 @@ export function withBgm(sfx, T, lead) {
 
   // ── 画面の切り替えボタン（盤面と手札にかからない、「もう一度」と同じ高さの空き） ──
   const style = document.createElement('style');
-  style.textContent = '#bgm{position:fixed;left:6px;top:134px;z-index:9;padding:3px 3px 2px;border-radius:10px;background:#000d;color:#ffe9a8;text-align:center;font-weight:700}'
-    + '#bgm .row{display:flex;align-items:center;gap:3px}#bgm b{font-size:12px;font-weight:800;padding:0 3px}'
-    + '#bgm button{min-width:42px;min-height:34px;padding:4px 6px;font-size:14px;font-weight:800;touch-action:manipulation}'
+  style.textContent = '#bgm{position:fixed;left:6px;top:148px;z-index:9;padding:3px 3px 2px;border-radius:10px;background:#000d;color:#ffe9a8;text-align:center;font-weight:700}'
+    + '#bgm .row{display:flex;align-items:center;gap:3px}#bgm b{font-size:11px;font-weight:800;padding:0 1px}'
+    + '#bgm button{min-width:36px;min-height:36px;padding:4px 3px;font-size:14px;font-weight:800;white-space:nowrap;touch-action:manipulation}#bgm button[data-bgm=ac]{min-width:46px}'
     + '#bgm button[aria-pressed=true]{background:#f1c95b;color:#1c2742}#bgm small{display:block;font-size:11px;font-weight:700;line-height:1.5}'
+    + '@media (max-height:700px){#bgm{top:134px}}'
     + '@media (min-width:700px){#bgm{left:auto;right:6px;top:184px}}';
   document.head.append(style);
   const nav = document.createElement('nav'); nav.id = 'bgm'; nav.setAttribute('aria-label', 'BGMの見本');
   const row = document.createElement('div'); row.className = 'row';
   const title = document.createElement('b'); title.textContent = 'BGM'; row.append(title);
   const name = document.createElement('small');
-  const buttons = ['a', 'b', 'c', 'none'].map(key => {
-    const el = document.createElement('button'); el.type = 'button'; el.textContent = key === 'none' ? 'なし' : key.toUpperCase(); el.dataset.bgm = key;
-    el.setAttribute('aria-label', key === 'none' ? 'BGMなし' : 'BGM ' + key.toUpperCase() + ' ' + NAMES[key]);
+  const buttons = ['ac', 'a', 'b', 'c', 'none'].map(key => {
+    const el = document.createElement('button'); el.type = 'button'; el.textContent = LABEL[key]; el.dataset.bgm = key;
+    el.setAttribute('aria-label', key === 'none' ? 'BGMなし' : 'BGM ' + LABEL[key] + ' ' + NAMES[key]);
     el.onclick = () => { if (pick === key) return; pick = key; try { localStorage.setItem(KEEP, key); } catch { /* 覚えられない端末 */ } if (audio) hush(.25); if (key !== 'none') make(key); show(); };   // 演出の途中なら、次のコマで新しい曲に替わる
     row.append(el); return el;
   });
-  const show = () => { for (const el of buttons) el.setAttribute('aria-pressed', String(el.dataset.bgm === pick)); name.textContent = pick === 'none' ? 'BGMなし（効果音だけ）' : pick.toUpperCase() + '：' + NAMES[pick]; };
+  const show = () => { for (const el of buttons) el.setAttribute('aria-pressed', String(el.dataset.bgm === pick)); name.textContent = pick === 'none' ? 'BGMなし（効果音だけ）' : LABEL[pick] + '：' + NAMES[pick]; };
   show(); nav.append(row, name); document.body.append(nav);
   // このボタンを押した分は「ダブルタップで飛ばす」の数に入れない
   window.addEventListener('pointerdown', e => { if (nav.contains(e.target)) { e.stopPropagation(); unlock(); sfx.unlock(); } }, true);
@@ -295,7 +324,7 @@ export function withBgm(sfx, T, lead) {
   };
 
   return {
-    play, stop, ready, check,
+    play, stop, ready, check, loopOf: key => made[key]?.loop,   // loopOf は確かめ用
     unlock: () => { unlock(); sfx.unlock(); },
     frame: (el, chosen) => { sfx.frame(el, chosen); frame(el, chosen); },
     ui: kind => { unlock(); sfx.ui(kind); },
