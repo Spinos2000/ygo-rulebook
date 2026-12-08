@@ -1,8 +1,9 @@
 // テラ・フォーミング（段階①アニメーション。効果音とBGMは映像の合格後）。傾く卓の見本 lab-45.html?card=terra で使う。
 // 流れ：星空の宇宙へ → 荒廃した岩の星が中心に現れる → 光る縁の内側から緑の大地と青い海が蘇り、一気に広がる → 縁からオーロラが立ちのぼる
-//      → 山札の側面が青く光り、フィールド魔法が並ぶ（ここで止まって待つ）→ タップした札が、蘇った大地の中心から生えて手札へ → 星はオーロラの光の粒にほどけて昇り、消える
-// 6素材：メイン背景＝星空の宇宙／背景エフェクト＝またたく星と遠くの惑星（赤い小星・縞の星）／メインオブジェクト＝球の地球（荒廃→蘇り）
-//      ／その横＝蘇る縁の厚い光の帯・立ちのぼるオーロラ・大気の光／サブ＝青く光る山札と、中心から生える札／メインエフェクト＝緑と青が一気に広がる光
+//      → 山札の側面が青く光り、フィールド魔法が並ぶ（ここで止まって待つ）→ タップすると、蘇りの縁が球の全部へ広がりきって、岩が一つも残らない地球になる
+//      → 地球が光のオーブになり、オーブが札の厚みのある形に変わって、選んだ札として手札へ
+// 6素材：メイン背景＝星空の宇宙／背景エフェクト＝またたく星と遠くの惑星（赤い小星・縞の星）／メインオブジェクト＝球の地球（荒廃→蘇り→光のオーブ）
+//      ／その横＝蘇る縁の厚い光の帯・立ちのぼるオーロラ・大気の光／サブ＝青く光る山札と、オーブから変わる札／メインエフェクト＝緑と青が一気に広がる光と、オーブへ集まる光
 // 座標（3d-rules の高さ＝Y は、この部品では盤の面から手前へ出る z）。星・帯・オーロラは全部、球の面に沿った立体で、平らな輪は使わない
 import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
@@ -14,7 +15,8 @@ const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x 
 
 // 時刻（ms）。0＝発動モーションの後。HOLD で止まって選ぶのを待つ
 const BORN = 150, SEED = 1500, BURST = 2750, SPREAD = 3350, DECK = 3900, FAN = 4750, HOLD = 5800;
-const SPROUT = HOLD + 650, FACE = HOLD + 1900, LEAVE = HOLD + 2800, ARRIVE = HOLD + 3550, MELT = HOLD + 3700, CAST = HOLD + 3900, END = HOLD + 5600;
+// 選んだ後：FULL0〜FULL 縁が球の全部へ → ORB まで綺麗な地球を見せる → ORBED で光のオーブ → SHAPE で札の形 → FACE で絵柄 → LEAVE から手札へ
+const FULL0 = HOLD + 560, FULL = HOLD + 1950, ORB = HOLD + 2900, ORBED = HOLD + 3750, SHAPE = HOLD + 5000, FACE = HOLD + 5450, LEAVE = HOLD + 6000, ARRIVE = HOLD + 6750, CAST = HOLD + 6850, END = HOLD + 8350;
 
 const NOISE = `
 float h3(vec3 p){ p = fract(p * .3183099 + vec3(.11, .27, .43)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -77,7 +79,7 @@ vec2 map(vec3 n){ vec3 d = turn(n); return vec2(atan(d.x, d.z) / 6.2831853 + .5,
 
 /** メインオブジェクト：球の星。capDir を中心に reach の角度まで蘇る */
 function globe(scene, rockMap, lifeMap, capDir) {
-  const u = { rock: { value: rockMap }, life: { value: lifeMap }, spin: { value: 0 }, reach: { value: 0 }, melt: { value: 0 }, time: { value: 0 },
+  const u = { rock: { value: rockMap }, life: { value: lifeMap }, spin: { value: 0 }, reach: { value: 0 }, lum: { value: 0 }, time: { value: 0 },
     flare: { value: 0 }, dir: { value: capDir }, sun: { value: V(-.55, .25, .8).normalize() } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, LIGHT ? 96 : 144, LIGHT ? 72 : 108), new THREE.ShaderMaterial({
     uniforms: u, transparent: true,
@@ -89,7 +91,7 @@ function globe(scene, rockMap, lifeMap, capDir) {
         vec3 p = vn * (1. + mix((h - .5) * .13, (h - .5) * .018, alive));   // 蘇った所は、でこぼこがならされる
         vec4 mv = modelViewMatrix * vec4(p, 1.); ve = -mv.xyz; gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: `uniform sampler2D rock, life; uniform vec3 dir, sun; uniform float reach, melt, time, flare; varying vec3 vn, ve; ${SPINUV} ${NOISE}
+    fragmentShader: `uniform sampler2D rock, life; uniform vec3 dir, sun; uniform float reach, lum, time, flare; varying vec3 vn, ve; ${SPINUV} ${NOISE}
       void main(){
         vec3 n = normalize(vn); vec2 q = map(n);
         vec3 east = normalize(cross(vec3(0., 0., 1.), n) + vec3(1e-4)), north = cross(n, east);
@@ -127,14 +129,14 @@ function globe(scene, rockMap, lifeMap, capDir) {
         float on = smoothstep(0., .12, reach);
         col += (vec3(.18, 1.0, .78) * front * (.2 + 1.5 * n3(n * 9. + time * .8) * n3(n * 27. - time * 1.4) * 1.6) + vec3(.01, .17, .20) * spill) * on;
         col += vec3(.03, .20, .13) * flare * alive;
-        // ほどける：下から順に、光る欠け目を残して消える
-        float a = 1.;
-        if (melt > .001) {
-          float k = n3(n * 9.) * .3 + n3(n * 23.) * .28 + n3(n * 55.) * .22 + (.5 - n.y * .5) * .2, cut = melt * .72 + .12;
-          if (k < cut) discard;
-          col += vec3(.25, 1.6, 1.25) * (1. - smoothstep(0., .06, k - cut)) * 1.3 * smoothstep(0., .15, melt);
+        // 光に変わる：陸の形が、内からの光に溶けていく
+        if (lum > .001) {
+          float face_ = max(dot(n, view), 0.), swirl = n3(n * 5. + vec3(time * .9, -time * .6, time * .4));
+          vec3 light_ = col * 1.15 + vec3(.02, .24, .24) * (.2 + 1.1 * swirl * swirl) + vec3(.04, .40, .8) * pow(1. - face_, 2.6);
+          float k = clamp(lum * 1.7 - n3(n * 8.) * .7, 0., 1.);
+          col = mix(col, light_, k) + vec3(.1, .9, .7) * exp(-pow((k - .5) / .16, 2.)) * .55;
         }
-        gl_FragColor = vec4(col, a);
+        gl_FragColor = vec4(col, 1.);
       }`,
   }));
   m.frustumCulled = false; scene.add(m);
@@ -279,6 +281,56 @@ function deckGlow(scene, at, w, h, thick) {
   return { group, u };
 }
 
+/** 光のオーブ。m を 0→1 にすると、球が札の厚みのある形へ立体のまま変わり、show で絵柄が出る */
+function orb(scene, backMap, lifeMap) {
+  const u = { m: { value: 0 }, show: { value: 0 }, alpha: { value: 0 }, time: { value: 0 }, r: { value: 1 }, ext: { value: V(1, 1.46, .04) }, face: { value: null }, back: { value: backMap }, life: { value: lifeMap } };
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2, 40, 48, LIGHT ? 14 : 22), new THREE.ShaderMaterial({
+    uniforms: u, transparent: true,
+    vertexShader: `uniform float m, r, time; uniform vec3 ext; varying vec3 vq, vn, ve, vo; varying float vz; ${NOISE}
+      void main(){
+        vq = position; vz = normal.z;
+        vec3 dir = normalize(position);
+        vec3 ball = dir * r * (1. + (n3(dir * 3.2 + time * 1.6) - .5) * .13 * (1. - m));
+        // 変わる途中は、ふくらみのある塊（中央が厚く、角が少しずつ立つ）
+        float mx = smoothstep(0., .8, m), my = smoothstep(.1, .9, m), mz = smoothstep(0., .62, m);
+        vec3 slab = position * ext;
+        vec3 p = vec3(mix(ball.x, slab.x, mx), mix(ball.y, slab.y, my), mix(ball.z, slab.z, mz));
+        vn = normalize(normalMatrix * normalize(mix(dir, normal, m * m))); vo = dir;
+        vec4 mv = modelViewMatrix * vec4(p, 1.); ve = -mv.xyz; gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform float m, show, alpha, time; uniform vec3 ext; uniform sampler2D face, back, life; varying vec3 vq, vn, ve, vo; varying float vz; ${NOISE}
+      void main(){
+        // 札の角の丸み（形が札に近づくほど効く）
+        vec2 p = vq.xy * ext.xy; float cr = ext.x * .11 * smoothstep(.6, 1., m);
+        if (cr > .0001 && length(max(abs(p) - (ext.xy - cr), 0.)) > cr) discard;
+        vec3 nn = normalize(vn), ev = normalize(ve);
+        float facing = abs(dot(nn, ev)), lit = max(dot(nn, normalize(vec3(-.45, .55, .70))), 0.);
+        // 中で回る大陸の光と、流れる渦：丸い玉の奥行き
+        vec3 d = normalize(vo + (vec3(n3(vo * 2.6 + time * .7), n3(vo * 2.6 + 7. - time * .5), n3(vo * 2.6 + 13.)) - .5) * .55);
+        float a_ = time * 1.5, c_ = cos(a_), s_ = sin(a_); vec3 sp = vec3(d.x * c_ - d.z * s_, d.y, d.x * s_ + d.z * c_);
+        float land = smoothstep(.47, .52, texture2D(life, vec2(atan(sp.x, sp.z) / 6.2831853 + .5, asin(clamp(sp.y, -1., 1.)) / 3.14159265 + .5)).r);
+        float vein = pow(1. - abs(n3(sp * 4.2 + vec3(0., time * .9, 0.)) * 2. - 1.), 7.);
+        float fine = n3(vo * 9. - time * 1.7);
+        vec3 col = mix(vec3(.006, .075, .30), vec3(.035, .50, .17), land) * (.35 + 1.0 * lit);
+        col += vec3(.12, .95, .80) * vein * (.35 + .65 * facing) + vec3(.55, 1.15, .95) * pow(max(dot(nn, normalize(vec3(-.30, .38, .87))), 0.), 14.) * .7 * (1. - m);
+        col += vec3(.35, .95, .85) * exp(-pow((vq.x * .5 + vq.y * .8 - (fract(time * .55) * 4. - 2.)) / .16, 2.)) * m * .55;
+        col += vec3(.04, .55, 1.0) * pow(1. - facing, 2.6) * 1.15 + vec3(.10, .40, .34) * pow(facing, 5.) * (.5 + fine) * (1. - m * .8);
+        float edge = smoothstep(.82, .995, max(abs(vq.x), abs(vq.y)));
+        col += vec3(.15, 1.15, 1.0) * edge * smoothstep(.55, 1., m) * .8;
+        if (abs(vz) > .5) {
+          vec2 uvq = vq.xy * .5 + .5; if (vz < 0.) uvq.x = 1. - uvq.x;
+          vec3 art = vz > 0. ? texture2D(face, uvq).rgb : texture2D(back, uvq).rgb;
+          // 絵柄は、光が下から上へ引きながら現れる
+          float k = smoothstep(0., .22, show * 1.3 - uvq.y - (fine - .5) * .16);
+          col = mix(col, art, k) + vec3(.22, 1.1, .9) * exp(-pow((show * 1.3 - uvq.y - .11) / .06, 2.)) * step(.001, show) * (1. - smoothstep(.85, 1., show));
+        }
+        gl_FragColor = vec4(col, alpha);
+      }`,
+  }));
+  mesh.frustumCulled = false; mesh.renderOrder = 3.65; mesh.visible = false; scene.add(mesh);
+  return { mesh, u };
+}
+
 /** 画面の部品：デッキから並ぶフィールド魔法と、手札へ飛ぶ1枚 */
 function panel(T, pick) {
   const box = document.createElement('div'); box.id = 'terra-ui'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;display:none;perspective:900px';
@@ -313,17 +365,18 @@ export function build(ctx) {
   const sky = space(scene);
   const stars = softMotes(scene, LIGHT ? 150 : 240, { order: -2.5 });
   const red = farPlanet(scene, 0), striped = farPlanet(scene, 1);
-  const planet = globe(scene, bake(ctx.renderer, 0), bake(ctx.renderer, 1), capDir);
+  const lifeTex = bake(ctx.renderer, 1), planet = globe(scene, bake(ctx.renderer, 0), lifeTex, capDir);
   const air = shell(scene, 'air', capDir, 1.13, 3.1), dome = shell(scene, 'dome', capDir, 1.075, 3.15), band = shell(scene, 'band', capDir, 1.105, 3.2), band2 = shell(scene, 'band', capDir, 1.19, 3.21);
   const veils = [aurora(scene, capDir, 0), aurora(scene, capDir, 1)];
   const motes = softMotes(scene, LIGHT ? 380 : 620, { order: 3.45 }), dust = softMotes(scene, LIGHT ? 90 : 150, { order: 3.05 });
   const flash = glow(scene, [.15, 1.4, 1.0], 3.6), heart = glow(scene, [1.2, 2.3, 2.1], 3.55), shine = glow(scene, [.15, .75, 1.3], 2.85);
   const deckAt = at3d(T.deck.getBoundingClientRect()), sample = { w: to.w, h: to.w * 1.46 };
   const thick = Math.max(.04, (Math.min(24, Math.max(2, Math.round((Number(T.deck.querySelector('.cnt')?.textContent) || 20) * .7)))) / (T.deck.getBoundingClientRect().width / deckAt.w));
-  const wide = Math.max(R * .6, sample.w * 1.3);   // 生える札の幅
+  const wide = Math.max(R * .92, sample.w * 1.7);   // オーブから変わる札の幅
   const pile = deckGlow(scene, deckAt, sample.w * 1.02, sample.h * 1.01, thick);
   const backTex = tex(cardBack());
-  const sprouts = T.fields.map(f => { const holder = new THREE.Group(), card = makeCard(tex(f.face), backTex); holder.add(card); holder.visible = false; holder.traverse(o => { if (o.isMesh) o.renderOrder = 3.7; }); scene.add(holder); return { holder, card }; });
+  const faces = T.fields.map(f => tex(f.face)), ball = orb(scene, backTex, lifeTex);
+  const sprouts = faces.map(map => { const holder = new THREE.Group(), card = makeCard(map, backTex); holder.add(card); holder.visible = false; holder.traverse(o => { if (o.isMesh) o.renderOrder = 3.7; }); scene.add(holder); return { holder, card }; });
   const castCard = cc ? (() => { const holder = new THREE.Group(), card = makeCard(tex(cc.face), backTex); holder.add(card); holder.visible = false; scene.add(holder); return { holder, card }; })() : null;
 
   /* ---- 選ぶ ---- */
@@ -349,14 +402,15 @@ export function build(ctx) {
     return capDir.clone().multiplyScalar(Math.cos(th)).addScaledVector(e1, Math.sin(th) * Math.cos(ph)).addScaledVector(e2, Math.sin(th) * Math.sin(ph)).multiplyScalar(R * r).add(C);
   };
   const seeds = Array.from({ length: LIGHT ? 380 : 620 }, (_, i) => { const y = 1 - 2 * H(i + 1), r = Math.sqrt(1 - y * y), a = H(i + 2) * 6.2832; return { n: V(r * Math.cos(a), y, r * Math.sin(a)), a: H(i + 3), b: H(i + 4), c: H(i + 5) }; });
-  const reachAt = t => .24 * ease(seg(t, SEED, SEED + 700)) + .12 * ease(seg(t, SEED + 700, BURST)) + .36 * out(seg(t, BURST, BURST + 460)) + .08 * ease(seg(t, BURST + 400, DECK + 600));   // 最後は 0.8：まわりに岩肌が残る
+  const reachAt = t => .24 * ease(seg(t, SEED, SEED + 700)) + .12 * ease(seg(t, SEED + 700, BURST)) + .36 * out(seg(t, BURST, BURST + 460)) + .08 * ease(seg(t, BURST + 400, DECK + 600)) + 2.65 * io(seg(t, FULL0, FULL));   // 選ぶ間は 0.8（まわりに岩肌）。選んだ後は 3.45 まで＝球の全部
 
   const smooth01 = r => Math.min(1, r * 3);
+  const smoothstep_ = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   const draw = t => {
     cur = t;
     const clock = now() / 1000, chosen = sel.card >= 0 ? sel.card : t > HOLD + 1 ? Math.floor(T.fields.length / 2) : -1;
     const dim = ease(seg(t, 0, 650)), done = ease(seg(t, END - 1000, END - 150)), veil = dim * (1 - done);
-    const melt = seg(t, MELT, MELT + 1250);
+    const lum = ease(seg(t, ORB, ORB + 620)), shrink = io(seg(t, ORB + 100, ORBED)), swap = ease(seg(t, ORB + 480, ORB + 800));   // 地球→光→縮んでオーブ
     sky.u.alpha.value = .985 * veil; sky.u.time.value = clock;
 
     // 背景：またたく星と、遠くの惑星
@@ -373,25 +427,27 @@ export function build(ctx) {
     const born = out(seg(t, BORN, BORN + 1000)), pulse = Math.exp(-(((t - BURST - 190) / 190) ** 2));
     const side = ease(seg(t, DECK, FAN + 500)) * (1 - ease(seg(t, HOLD, HOLD + 650)));   // 札を選ぶ間は、星を少し上へ
     const cx = C.x, cy = C.y + side * bh * .055 + Math.sin(clock * .8) * .025, cz = lerp(-.2, C.z, born);
-    const size = R * lerp(.12, 1, born) * (1 + pulse * .035) * (1 - side * .07);
-    const showGlobe = t >= BORN && melt < 1;
+    const done_ = Math.exp(-(((t - FULL) / 230) ** 2));   // 全部が蘇りきった瞬間
+    const size = R * lerp(.12, 1, born) * (1 + pulse * .035 + done_ * .03) * (1 - side * .07) * lerp(1, .64, shrink);
+    const showGlobe = t >= BORN && swap < 1;
     const reach = reachAt(t);
     planet.m.visible = showGlobe; planet.m.position.set(cx, cy, cz); planet.m.scale.setScalar(size); planet.m.renderOrder = 2.9;
-    planet.u.spin.value = clock * .085 + t * .00012; planet.u.reach.value = reach; planet.u.melt.value = melt; planet.u.time.value = clock; planet.u.flare.value = pulse;
-    const a0 = born * (1 - ease(seg(t, MELT, MELT + 800)));
-    for (const [s, k, grow] of [[air, .8, 1], [dome, .6, 1], [band, .52, 1], [band2, .26, 1]]) {
+    planet.u.spin.value = clock * .085 + t * .00012; planet.u.reach.value = reach; planet.u.lum.value = lum; planet.u.time.value = clock; planet.u.flare.value = pulse + done_ * .8;
+    const a0 = born * (1 - ease(seg(t, ORB, ORB + 500)));
+    const whole = smoothstep_(.9, 3, reach);
+    for (const [s, k, grow] of [[air, .8 - whole * .34, 1], [dome, .6 - whole * .45, 1], [band, .52, 1], [band2, .26, 1]]) {
       s.m.visible = showGlobe && a0 > .01; s.m.position.set(cx, cy, cz); s.m.scale.setScalar(size * grow);
       s.u.alpha.value = a0 * k * (1 + pulse * .12); s.u.reach.value = reach; s.u.time.value = clock;
     }
     // オーロラ：蘇る縁から立ちのぼる。選ぶ間は少し低く、ほどける時は高く昇って消える
-    const rise = ease(seg(t, SEED + 500, BURST)) * .4 + ease(seg(t, BURST, BURST + 900)) * .6;
+    const rise = (ease(seg(t, SEED + 500, BURST)) * .4 + ease(seg(t, BURST, BURST + 900)) * .6) * (1 - smoothstep_(1.5, 2.35, reach));   // 縁が裏側へ回ったら消える
     veils.forEach((v, i) => {
-      v.m.visible = t > SEED && t < MELT + 1500;
+      v.m.visible = t > SEED && t < FULL;
       v.u.center.value.set(cx, cy, cz); v.u.radius.value = size; v.u.reach.value = reach; v.u.time.value = clock + i * 3.7;
-      v.u.tall.value = (i ? .8 : 1.25) * rise * (1 - side * .3) * (1 + pulse * .25) + ease(seg(t, MELT, MELT + 1300)) * 1.3;
-      v.u.alpha.value = (i ? .85 : 1.15) * rise * (1 - pulse * .4) * (1 - side * .25) * (1 - ease(seg(t, MELT + 300, MELT + 1450)));
+      v.u.tall.value = (i ? .8 : 1.25) * rise * (1 - side * .3) * (1 + pulse * .25);
+      v.u.alpha.value = (i ? .85 : 1.15) * rise * (1 - pulse * .4) * (1 - side * .25);
     });
-    shine.set(cx, cy, cz - R * .5, size * 2.1, .17 * born * (reach > .1 ? 1 : .35) * (1 - melt));
+    shine.set(cx, cy, cz - R * .5, size * 2.1, (.17 + done_ * .2) * born * (reach > .1 ? 1 : .35) * (1 - lum));
 
     // 緑と青が一気に広がる光
     const top = surface(0, 0, 1.05); top.x += cx - C.x; top.y += cy - C.y; top.z += cz - C.z;
@@ -408,36 +464,36 @@ export function build(ctx) {
       motes.put(p.x, p.y + side * bh * .055, p.z + k * .35, .03 + s.c * .055, i % 3 === 0 ? [1.9, 2.4, 2.1] : i % 3 === 1 ? [.3, 2.2, .9] : [.2, 1.3, 2.4], (1 - burstAge) * .8);
     }
     // 蘇りの前線に、芽吹きの粒
-    if (t > SEED && t < MELT) for (let i = 0; i < 110; i++) {
+    if (t > SEED && t < FULL) for (let i = 0; i < 110; i++) {
       const s = seeds[(i * 5) % seeds.length], age = (clock * (.45 + s.c * .5) + s.a) % 1;
       const p = surface(reach + (s.b - .5) * .12, s.a * 6.2832 + clock * .12, 1.03 + age * .22);
-      motes.put(p.x + (cx - C.x), p.y + (cy - C.y), p.z + age * .4 * s.c, .018 + s.b * .035, i % 2 ? [.5, 2.3, 1.2] : [.4, 1.8, 2.3], Math.sin(age * Math.PI) * .75 * smooth01(reach));
+      motes.put(p.x + (cx - C.x), p.y + (cy - C.y), p.z + age * .4 * s.c, .018 + s.b * .035, i % 2 ? [.5, 2.3, 1.2] : [.4, 1.8, 2.3], Math.sin(age * Math.PI) * .75 * smooth01(reach) * (1 - smoothstep_(2.2, 3, reach)));
     }
-    // ほどける：星の面そのものが光の粒になって、渦を巻いて昇る
-    if (t > MELT && t < END) for (let i = 0; i < seeds.length; i++) {
-      const s = seeds[i], k = (.5 - s.n.y * .5) * .25 + s.a * .45, age = seg(t, MELT + k * 900, MELT + k * 900 + 1100);
+    // 蘇りきった瞬間：地球のまわりに緑と青のきらめき
+    const sparkle = (t - FULL + 150) / 900;
+    if (sparkle > 0 && sparkle < 1) for (let i = 0; i < (LIGHT ? 130 : 200); i++) {
+      const s = seeds[i + 130], k = 1.04 + out(sparkle) * (.12 + s.c * .45);
+      motes.put(cx + s.n.x * R * k, cy + s.n.y * R * k, cz + s.n.z * R * k, .02 + s.a * .05, i % 3 === 0 ? [1.8, 2.4, 2.0] : i % 3 === 1 ? [.3, 2.2, .9] : [.25, 1.4, 2.5], Math.sin(sparkle * Math.PI) * .9);
+    }
+    // 地球が光になる間：まわりの光が渦を巻いてオーブへ集まる
+    if (t > ORB - 100 && t < SHAPE) for (let i = 0; i < (LIGHT ? 240 : 380); i++) {
+      const s = seeds[i], age = seg(t, ORB - 100 + s.a * 900, ORB - 100 + s.a * 900 + 820);
       if (age <= 0 || age >= 1) continue;
-      const swirl = age * (1.4 + s.b), c = Math.cos(swirl), sn = Math.sin(swirl), x = s.n.x * c - s.n.y * sn, y = s.n.x * sn + s.n.y * c, spread = 1 + age * .35 * s.c;
-      motes.put(cx + x * R * spread, cy + y * R * spread + out(age) * bh * .16 * (.4 + s.b), C.z + s.n.z * R * spread + out(age) * R * (1.1 + s.c * 1.6),
-        (.045 + s.c * .085) * (1 - age * .5), i % 3 === 0 ? [.2, 2.2, 1.0] : i % 3 === 1 ? [.2, 1.4, 2.4] : [1.3, .6, 2.2], Math.min(1, Math.sin(Math.min(1, age * 1.15) * Math.PI) * 1.4));
+      const turn = (1 - age) * (2.2 + s.b), c = Math.cos(turn), sn = Math.sin(turn), x = s.n.x * c - s.n.y * sn, y = s.n.x * sn + s.n.y * c, rr = R * lerp(1.45 + s.c * .6, .45, io(age));
+      motes.put(cx + x * rr, cy + y * rr, cz + s.n.z * rr, (.025 + s.c * .05) * (1 - age * .45), i % 3 === 0 ? [1.6, 2.4, 2.2] : i % 3 === 1 ? [.2, 2.1, 1.1] : [.2, 1.4, 2.5], Math.sin(age * Math.PI) * .9);
     }
     // 山札の青い光の粒
-    const deckOn = ease(seg(t, DECK, DECK + 450)) * (1 - ease(seg(t, SPROUT + 300, SPROUT + 900)));
+    const deckOn = ease(seg(t, DECK, DECK + 450)) * (1 - ease(seg(t, FULL0 + 300, FULL0 + 900)));
     if (deckOn > .01) for (let i = 0; i < 46; i++) {
       const s = seeds[i + 40], age = (clock * (.5 + s.c * .6) + s.a) % 1, edge = i % 4;
       const ex = edge < 2 ? (s.b - .5) * sample.w : (edge === 2 ? -.55 : .55) * sample.w, ey = edge < 2 ? (edge ? .54 : -.54) * sample.h : (s.b - .5) * sample.h;
       motes.put(deckAt.x + ex, deckAt.y + ey, thick * s.a + age * .75, .02 + s.c * .03, [.25, 1.3, 2.6], deckOn * Math.sin(age * Math.PI));
     }
-    // 札が生える根元から舞い上がる光
-    if (chosen >= 0 && t > HOLD + 420 && t < FACE + 500) for (let i = 0; i < 70; i++) {
-      const s = seeds[i + 100], age = (clock * (.9 + s.c * .8) + s.a) % 1, a = s.b * 6.2832 + clock * 2.4 + age * 3;
-      motes.put(top.x + Math.cos(a) * R * (.08 + age * .22) * s.c, top.y + Math.sin(a) * R * .08, top.z + age * R * .9, .018 + s.c * .035, i % 2 ? [1.6, 2.4, 2.0] : [.3, 2.0, 1.1], Math.sin(age * Math.PI) * ease(seg(t, HOLD + 420, SPROUT)) * (1 - ease(seg(t, FACE, FACE + 500))));
-    }
     motes.end();
     dust.begin();
-    if (born > .05 && melt < .9) for (let i = 0; i < (LIGHT ? 90 : 150); i++) { // 星のまわりを回る岩くず（蘇るにつれて光の粒に変わる）
+    if (born > .05 && lum < .95) for (let i = 0; i < (LIGHT ? 90 : 150); i++) { // 星のまわりを回る岩くず（蘇るにつれて光の粒に変わる）
       const s = seeds[(i * 3 + 7) % seeds.length], a = s.a * 6.2832 + clock * (.12 + s.c * .14), rr = R * (1.28 + s.b * .5), alive = reach > .5 + s.c * .5;
-      dust.put(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * .55 + (s.c - .5) * R * .9, cz + Math.sin(a) * rr * .45, .016 + s.b * s.b * .06, alive ? [.4, 1.8, 1.6] : [.35, .24, .17], born * (1 - melt) * (alive ? .75 : .95));
+      dust.put(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * .55 + (s.c - .5) * R * .9, cz + Math.sin(a) * rr * .45, .016 + s.b * s.b * .06, alive ? [.4, 1.8, 1.6] : [.35, .24, .17], born * (1 - lum) * (alive ? .75 : .95));
     }
     dust.end();
 
@@ -466,22 +522,27 @@ export function build(ctx) {
       ui.say.style.top = (L.y + L.ch / 2 + 18) + 'px'; ui.say.style.opacity = waiting ? ease(seg(t, HOLD - 500, HOLD)) : 0;
     }
 
-    // 蘇った大地の中心から、選んだ札が生えて、手札へ
+    // 光のオーブ → 札の形 → 手札へ
     sprouts.forEach(s => { s.holder.visible = false; });
     ui.fly.style.visibility = 'hidden';
     heart.set(top.x, top.y, top.z, R * .35, seedGlow * .85);
+    ball.mesh.visible = false;
     if (chosen >= 0 && t >= HOLD) {
-      const s = sprouts[chosen], g = ease(seg(t, SPROUT, FACE)), face = ease(seg(t, SPROUT + 350, FACE + 150));
-      const root = planet.m.localToWorld(capDir.clone().multiplyScalar(.99));
-      const parent = planet.m.parent; parent.updateMatrixWorld(); parent.worldToLocal(root);
-      const sky_ = V(cx, cy - R * .5, C.z + R * 1.36), pos = root.clone().lerp(sky_, g);
-      const spin = (1 - face) * Math.PI * 2, tall = CW * 344 / 236;
-      const k = lerp(.12, 1, out(seg(t, SPROUT, FACE))) * wide / CW;
-      s.holder.visible = t >= SPROUT && t < LEAVE;
-      s.holder.position.set(pos.x, pos.y, pos.z + Math.sin(clock * 2.1) * .03 * face);
-      s.holder.rotation.set(lerp(Math.PI / 2, Math.PI / 4, face), 0, 0);   // 生える間は地面から立ち、正面を向く
-      s.card.rotation.y = spin; s.card.scale.setScalar(k); s.card.opacity(1);
-      heart.set(root.x, root.y, root.z, R * (.28 + .18 * Math.sin(clock * 9)), Math.max(seedGlow, ease(seg(t, HOLD + 400, SPROUT + 150)) * (1 - ease(seg(t, SPROUT + 700, FACE)))) * .95);
+      const s = sprouts[chosen], morph = io(seg(t, ORBED + 300, SHAPE)), show = ease(seg(t, SHAPE, FACE)), lift = io(seg(t, ORBED + 100, SHAPE)), tall = CW * 344 / 236;
+      const pos = V(cx, cy - R * .3 * lift, cz + R * .62 * lift + Math.sin(clock * 2.1) * .03);
+      const turn = -.75 * (1 - io(seg(t, ORBED + 500, SHAPE + 200)));   // 少し斜めから厚みを見せながら、正面を向く
+      if (swap > 0 && t < FACE + 200) {
+        ball.mesh.visible = true; ball.mesh.position.copy(pos); ball.mesh.rotation.set(Math.PI / 4, turn, 0, 'XYZ');
+        ball.u.face.value = faces[chosen]; ball.u.m.value = morph; ball.u.show.value = show; ball.u.alpha.value = swap; ball.u.time.value = clock;
+        ball.u.r.value = R * lerp(.65, .56, ease(seg(t, ORB + 700, ORBED + 300))) * (1 + Math.sin(clock * 7) * .025);
+        ball.u.ext.value.set(wide / 2, wide / 2 * tall / CW, wide * .028);
+      }
+      const solid = seg(t, FACE, FACE + 200);   // 絵柄が出きったら、本物の札に持ち替える
+      s.holder.visible = solid > 0 && t < LEAVE;
+      s.holder.position.set(pos.x, pos.y, pos.z + wide * .04);
+      s.holder.rotation.set(Math.PI / 4, 0, 0); s.card.rotation.y = 0; s.card.scale.setScalar(wide / CW); s.card.opacity(solid);
+      // オーブを包むやわらかい光（札になるにつれて引く）
+      heart.set(pos.x, pos.y, pos.z, R * (1.05 + .05 * Math.sin(clock * 9)), swap * (1 - morph * .75) * (1 - show) * .26);
       // 手札へ：画面の札に持ち替えて、手札の場所へ降りる
       if (t >= LEAVE) {
         if (!added) added = T.add(chosen);
@@ -490,7 +551,7 @@ export function build(ctx) {
         const from = screenOf(parentM.localToWorld(s.holder.position.clone())), edge = screenOf(parentM.localToWorld(s.holder.position.clone().add(V(wide / 2, 0, 0))));
         const w0 = Math.max(30, Math.abs(edge.x - from.x) * 2), r = added.getBoundingClientRect(), x1 = r.left + r.width / 2, y1 = r.top + r.height / 2;
         const x = lerp(from.x, x1, go), y = lerp(from.y, y1, go) - Math.sin(go * Math.PI) * 50, w = lerp(w0, added.offsetWidth || r.width, go);
-        if (ui.fly.dataset.i !== String(chosen)) { ui.fly.dataset.i = String(chosen); ui.fly.textContent = ''; ui.fly.append(ui.img(T.fields[chosen].face)); }
+        if (ui.fly.dataset.i !== String(chosen)) { ui.fly.dataset.i = String(chosen); ui.fly.textContent = ''; ui.fly.append(ui.cards[chosen].firstChild.cloneNode()); }
         const land = seg(t, ARRIVE, ARRIVE + 220);
         added.style.visibility = land > 0 ? '' : 'hidden';
         ui.set(ui.fly, w, w * tall / CW, x, y, 0, 0, 1, t < ARRIVE + 220 ? 1 - land : 0);
@@ -505,22 +566,22 @@ export function build(ctx) {
       castCard.holder.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + Math.sin(go * Math.PI) * 1.2);
       castCard.card.scale.setScalar(lerp(to.w, g.w, go) / CW); castCard.card.opacity(1);
     }
-    T.counts(t >= SPROUT, t >= CAST + 900);
+    T.counts(t >= FULL0, t >= CAST + 900);
 
-    const shake = Math.exp(-(((t - BURST - 120) / 170) ** 2)) * .8 + Math.exp(-(((t - MELT - 150) / 220) ** 2)) * .25;
+    const shake = Math.exp(-(((t - BURST - 120) / 170) ** 2)) * .8 + Math.exp(-(((t - FULL - 60) / 180) ** 2)) * .4;
     st.render(shake);
   };
   st.render(0);
   return {
     end: END, hold: HOLD, layout: (W, H_, buf) => st.layout(W, H_, buf), draw,
     low: [sky.m, stars.mesh, red.m, striped.m],
-    light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, END - 1100, END - 200)), pop = Math.exp(-(((t - BURST - 200) / 300) ** 2)); return 1 - dim * (.66 - .24 * pop) * (1 - back); },
+    light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, END - 1100, END - 200)), pop = Math.max(Math.exp(-(((t - BURST - 200) / 300) ** 2)), Math.exp(-(((t - FULL) / 320) ** 2)), .7 * Math.exp(-(((t - ORBED) / 420) ** 2))); return 1 - dim * (.66 - .24 * pop) * (1 - back); },
     chosen: () => sel.card >= 0,
-    times: { BORN, SEED, BURST, SPREAD, DECK, FAN, HOLD, SPROUT, FACE, LEAVE, ARRIVE, MELT, CAST, END },
+    times: { BORN, SEED, BURST, SPREAD, DECK, FAN, HOLD, FULL, ORB, ORBED, SHAPE, FACE, LEAVE, ARRIVE, CAST, END },
     listen(f) { onUi = f; },
     reset() { sel.card = -1; if (added) { T.remove(); added = null; } T.counts(false, false); ui.fly.dataset.i = ''; },
     close() { ui.box.style.display = 'none'; },
-    warm: [300, 1400, 2400, 2900, 3600, HOLD, SPROUT + 600, MELT + 500],
+    warm: [300, 1400, 2400, 2900, 3600, HOLD, FULL, ORB + 650, SHAPE - 300, FACE + 100],
     cues: [], breaks: [], arrive: [],
   };
 }
