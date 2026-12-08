@@ -1,25 +1,27 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1326-a056e87fec';
-import { fullThink } from './ai/levels.js?v=20261204-1326-a056e87fec';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1326-a056e87fec';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1326-a056e87fec';
-import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1326-a056e87fec';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1326-a056e87fec';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1326-a056e87fec';
-import { firstEntrance } from './aces.js?v=20261204-1326-a056e87fec';
-import { RULINGS } from './data/rulings.js?v=20261204-1326-a056e87fec';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1326-a056e87fec';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1326-a056e87fec';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1326-a056e87fec';
-import { joinSiteRoom } from './net/site-room.js?v=20261204-1326-a056e87fec';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261204-1326-15f1a036a7';
+import { fullThink } from './ai/levels.js?v=20261204-1326-15f1a036a7';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261204-1326-15f1a036a7';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261204-1326-15f1a036a7';
+import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261204-1326-15f1a036a7';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261204-1326-15f1a036a7';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261204-1326-15f1a036a7';
+import { firstEntrance } from './aces.js?v=20261204-1326-15f1a036a7';
+import { RULINGS } from './data/rulings.js?v=20261204-1326-15f1a036a7';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261204-1326-15f1a036a7';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261204-1326-15f1a036a7';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261204-1326-15f1a036a7';
+/* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
+if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
+import { joinSiteRoom } from './net/site-room.js?v=20261204-1326-15f1a036a7';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261204-1326-a056e87fec';
-import { CARD_POOL } from './data/cardpool.js?v=20261204-1326-a056e87fec';
-import { DECKS } from './data/decks.js?v=20261204-1326-a056e87fec';
-import { SCRIPTS } from './cards/index.js?v=20261204-1326-a056e87fec';
+} from './engine/game.js?v=20261204-1326-15f1a036a7';
+import { CARD_POOL } from './data/cardpool.js?v=20261204-1326-15f1a036a7';
+import { DECKS } from './data/decks.js?v=20261204-1326-15f1a036a7';
+import { SCRIPTS } from './cards/index.js?v=20261204-1326-15f1a036a7';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -694,7 +696,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261204-1326-a056e87fec', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261204-1326-15f1a036a7', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1689,11 +1691,11 @@ function renderChain() {
 /* ---------- オンライン対戦（人どうし）：MOMOの下書き（docs/momo-notebook.md）どおり。電卓のリンク対戦と同じ並び・言葉 ----------
  * スイッチ ONLINE：仕上がるまでは切ったまま（URL に ?online-test を付けた時だけ「👥 人と対戦」が出る）
  * 部屋：サイトから OPTS.room（電卓と同じ room()）・OPTS.uid・OPTS.userName をもらえばサイトの部屋、無ければ同じPCのタブどうし（試す用） */
-const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番でも開く
+const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番でも開く（?online-test なしでも出す）
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261204-1326-a056e87fec';
+const DUEL_BUILD = '20261204-1326-15f1a036a7';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? DUEL_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -2829,13 +2831,27 @@ async function flyOne(m, P, i) {
   const tx = toR.left + (toR.width - w) / 2 - start.left, ty = toR.top + (toR.height - w * 86 / 59) / 2 - start.top;
   const banish = m.to === 'banished', toPile = !destEl;
   const end = `translate(${tx}px,${ty}px) rotate(${toPile ? (m.to === 'gy' ? -8 : 0) : 0}deg) scale(${toPile ? .9 : 1})`;
-  await g.animate([{ transform: 'none', opacity: 1, filter: m.destroy ? 'brightness(.7)' : 'none' },
+  if (window.gsap) await arcFly(g, { tx, ty, rot: toPile ? (m.to === 'gy' ? -8 : 0) : 0, scale: toPile ? .9 : 1, ms: dur(toPile ? 460 : 400), fade: banish, dim: !!m.destroy });
+  else await g.animate([{ transform: 'none', opacity: 1, filter: m.destroy ? 'brightness(.7)' : 'none' },
     { transform: `translate(${tx * .5}px,${ty * .5 - 26}px) scale(1.08)`, opacity: 1, offset: .5 },
     { transform: end, opacity: banish ? 0 : 1, filter: banish ? 'hue-rotate(220deg) brightness(1.4) blur(1px)' : 'none' }],
   { duration: dur(toPile ? 460 : 400), easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished;
   g.remove();
   if (destEl) destEl.style.visibility = '';
   if (m.cntKey) bumpCnt(m.cntKey, 1);
+}
+/** GSAP のタイムラインで1枚を飛ばす：出だしと着地はゆっくり・間はすばやく、弧をえがいて、着地で小さくはずむ（除外は消えながら） */
+function arcFly(g, o) {
+  const G = window.gsap, sec = ms => ms / 1000, lift = Math.min(64, 22 + Math.hypot(o.tx, o.ty) * .09), st = { p: 0 };
+  return new Promise(done => {
+    if (o.dim) G.set(g, { filter: 'brightness(.7)' });
+    const put = () => { const p = st.p, a = Math.sin(Math.PI * p); G.set(g, { x: o.tx * p, y: o.ty * p - lift * a, rotation: o.rot * p, scale: 1 + (o.scale - 1) * p + .08 * a }); };
+    const tl = G.timeline({ onComplete: done });
+    tl.to(st, { p: 1, duration: sec(o.ms), ease: 'power3.inOut', onUpdate: put });
+    if (o.fade) tl.to(g, { opacity: 0, filter: 'hue-rotate(220deg) brightness(1.4) blur(1px)', duration: sec(o.ms * .45), ease: 'power1.in' }, sec(o.ms * .55));
+    else tl.to(g, { scaleX: o.scale * 1.05, scaleY: o.scale * .92, y: o.ty + 2, duration: sec(dur(70)), ease: 'power1.out', filter: 'none' })
+      .to(g, { scaleX: o.scale, scaleY: o.scale, y: o.ty, duration: sec(dur(220)), ease: 'back.out(3)' });
+  });
 }
 /** 専用演出の前に、コストのカード（捨てる手札・リリースなど）を元の場所から置き場へ飛ばす（画面はまだ前の盤面） */
 async function flyCosts(list) {
@@ -2846,7 +2862,8 @@ async function flyCosts(list) {
     c.el.style.visibility = 'hidden';
     await wait(i * 60);
     const tx = to.left + (to.width - w * .9) / 2 - c.rect.left, ty = to.top + (to.height - w * .9 * 86 / 59) / 2 - c.rect.top;
-    await g.animate([{ transform: 'none' }, { transform: `translate(${tx * .5}px,${ty * .5 - 26}px) scale(1.05)`, offset: .5 }, { transform: `translate(${tx}px,${ty}px) rotate(-8deg) scale(.9)` }], { duration: dur(460), easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished;
+    if (window.gsap) await arcFly(g, { tx, ty, rot: -8, scale: .9, ms: dur(460) });
+    else await g.animate([{ transform: 'none' }, { transform: `translate(${tx * .5}px,${ty * .5 - 26}px) scale(1.05)`, offset: .5 }, { transform: `translate(${tx}px,${ty}px) rotate(-8deg) scale(.9)` }], { duration: dur(460), easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished;
     g.remove(); bumpCnt(c.to, 1);
   }));
 }

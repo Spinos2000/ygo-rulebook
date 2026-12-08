@@ -14,7 +14,17 @@
 /* ホーム画面に追加（アプリ化）：本番と試作で同じファイルを使うので、場所に合わせてリンクを作る */
 (function(){var base=location.pathname.indexOf('/preview/')>=0?'../':'';window.YGO_BASE=base;
   [['manifest','manifest.webmanifest'],['apple-touch-icon','icons/apple-touch-icon.png']].forEach(function(a){var l=document.createElement('link');l.rel=a[0];l.href=base+a[1];document.head.appendChild(l);});
-  if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register(base+'sw.js',{scope:base||'./'}).catch(function(){});});
+  if('serviceWorker' in navigator){
+    /* 電波なしでも開く（Workbox）：本番は1つ上の sw.js、試作版は preview/sw.js。開いた後に、CPU対戦の部品まで先に取っておく */
+    var reg=null,warmed=false,tries=0,warm=function(){if(!reg||warmed||document.documentElement.classList.contains('gated'))return;
+      /* 登録した sw.js が動き出すのを待つ */
+      var w=reg.active;if(!w){if(++tries<40)setTimeout(warm,500);return;}warmed=true;/* 20秒待っても動かない時（部品が読めない等）はあきらめる */
+      var urls=[].map.call(document.querySelectorAll('script[src],link[rel=stylesheet]'),function(e){return e.src||e.href;});
+      try{performance.getEntriesByType('resource').forEach(function(x){if(x.name.indexOf('https://fonts.gstatic.com/')===0)urls.push(x.name);});}catch(e){}
+      w.postMessage({type:'warm',urls:urls});};
+    navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='warmed')window.YGO_WARMED=e.data;});
+    window.addEventListener('ygo:in',warm);
+    window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(r){reg=r;warm();}).catch(function(){});});}
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.YGO_INSTALL=e;document.dispatchEvent(new Event('ygo:installable'));});})();
 </script>
 <script>
@@ -38,7 +48,9 @@ html.gated #gate{display:flex;position:fixed;inset:0;z-index:2147483647;overflow
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%83%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap"></noscript>
 <style>
 /* Layout: スマホ前提の1カラム・ルールブック。カード種別色（魔法=緑・罠=紫・モンスター=橙）と規制ランク色を色言語にする */
 :root{
@@ -2099,7 +2111,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
   var Y=window.YGO,KEY='ygo-gate-ok';
   function $(id){return document.getElementById(id);}
   function show(msg,btn){$('gate-msg').textContent=msg;['in','retry','out'].forEach(function(k){$('gate-'+k).hidden=(btn||[]).indexOf(k)<0;});}
-  function open(){document.documentElement.classList.remove('gated');window.dispatchEvent(new Event('resize'));}
+  function open(){document.documentElement.classList.remove('gated');window.dispatchEvent(new Event('ygo:in'));window.dispatchEvent(new Event('resize'));}
   function saved(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
   function save(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY);}catch(e){}}
   $('gate-retry').onclick=function(){location.reload();};
@@ -4638,6 +4650,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     },function(){empty(faqEl,'読み込めませんでした。ページを開き直してください。');});
     /* 更新履歴：サイトの更新はここに書けば自動で載る（管理者が追加した分と合わせて表示） */
     var AUTO_LOG=[
+      {id:'auto-2026-12-08-gsap-offline-font',createdAt:1796712246506,text:'✨ サイト全体の改善：デュエルのカードの動き（引く・召喚・墓地へ・除外・攻撃）が、弧をえがいて着地で小さくはずむ、なめらかな動きになりました。一度開いたページとCPU対戦はスマホに取っておくので、2回目からは電波が弱い所・ない所でも開けます。初めて開く時は、文字の読みこみを待たずに表示するので速くなりました。'},
       {id:'auto-2026-11-21-zenryoku',createdAt:1795237537044,text:'🔥 CPU対戦の大型アップデート：CPUは強さを選ばず、いつも「全力」で戦います（とどめを逃す・意味のない手などのうっかりミスも多数直しました）。切り札は、デッキごとに決めた5つの分類（神・ロマンエース・トップエース・エース・相棒）で演出が変わり、はじめて出た時は大きく、2回目からは短く出ます。記録や盤面のカード名を押すと、そのカードの公式Q&Aがその場で読める「裁定の辞書」と、はじめて開いた時の「操作ガイド」（☰メニューから見直せます）を追加。公式Q&Aとちがっていた処理（邪帝ガイウス・邪神アバター・サイコ・ショッカーとリビングデッドの呼び声・闇の護封剣・光と闇の竜）を直し、フィールド魔法はルールブックどおり「お互い合わせて1枚」に。フェイズの日本語表示・降参・2人対戦の「プレイヤー1・2」・スマホ横向きの手札・考え中の進み具合なども見直しました'},
       {id:'auto-2026-11-20-cpu-level-setup',createdAt:1795159437043,text:'🤖 CPU対戦：CPUの強さ（🐣やさしい／🤖ふつう）を準備画面で選べるように。準備画面は外側を押しても閉じず、⚙️から設定を変えても選んだ内容が残ります。デュエル開始は「先攻の帯 → あいさつ → 先攻の行動」の順に1つずつ。説明欄のボタンで置く時も光るマスで置き場所を選べ、伏せカードからカウンターの数で中身が分からないように。エンドの2回押しの押し間違い、ログやメニューの「P1・P2」表示、選ぶ画面の言葉なども直しました'},
       {id:'auto-2026-11-20-cpu-level',createdAt:1795159307601,text:'🤖 CPU対戦：CPUの強さを「やさしい／ふつう」から選べるように（準備画面の先攻・後攻の次）。準備画面・メニューの使い勝手、開始の帯とセリフの順番、エンドの2回押しの押し間違い、置く場所を選ぶ案内、選ぶ画面の言葉、伏せカードのカウンター表示（中身が推測できた）などを修正。ログやメニューも「あなた／CPU」の表示に'},

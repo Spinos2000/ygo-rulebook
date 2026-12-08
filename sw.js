@@ -1,23 +1,52 @@
-/* あのころ遊戯王：電波が弱くても開けるようにするサービスワーカー
-   ・ページ本体：まずネット（最新）→ つながらなければ保存しておいたもの
-   ・音・アイコン・フォント・Firebaseの部品：保存しておいたものをすぐ使い、裏で更新
-   ・Firestoreなどのデータ通信は触らない（Firebase側がオフライン保存を担当） */
-var VER='ygo-v1';
-var CORE=['./','./index.html','./preview/','./preview/index.html','./manifest.webmanifest','./sounds/duel-start.mp3','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
-self.addEventListener('install',function(e){e.waitUntil(caches.open(VER).then(function(c){return Promise.all(CORE.map(function(u){return c.add(new Request(u,{cache:'reload'})).catch(function(){});}));}).then(function(){return self.skipWaiting();}));});
-self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==VER;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();}));});
-function pageKey(url){var u=new URL(url);u.search='';u.hash='';if(u.pathname.endsWith('/index.html'))u.pathname=u.pathname.slice(0,-10);return u.toString();}
-self.addEventListener('fetch',function(e){var req=e.request;if(req.method!=='GET')return;var url=new URL(req.url);
-  /* ページ本体 */
-  if(req.mode==='navigate'){var key=pageKey(req.url);
-    e.respondWith(new Promise(function(resolve){var done=false;
-      var t=setTimeout(function(){caches.match(key).then(function(r){if(r&&!done){done=true;resolve(r);}});},3500);
-      fetch(req).then(function(res){if(res&&res.ok){var cp=res.clone();caches.open(VER).then(function(c){c.put(key,cp);});}if(!done){done=true;clearTimeout(t);resolve(res);}})
-        .catch(function(){caches.match(key).then(function(r){if(!done){done=true;clearTimeout(t);resolve(r||caches.match(pageKey(new URL('./',self.registration.scope).toString())));}});});}));
-    return;}
-  var host=url.hostname,same=url.origin===self.location.origin;
-  var asset=(same&&/\/(sounds|icons)\/|manifest\.webmanifest$/.test(url.pathname))||host==='fonts.googleapis.com'||host==='fonts.gstatic.com'||(host==='www.gstatic.com'&&/firebasejs/.test(url.pathname));
-  if(!asset)return;
-  e.respondWith(caches.open(VER).then(function(c){return c.match(req).then(function(hit){
-    var net=fetch(req).then(function(res){if(res&&(res.ok||res.type==='opaque'))c.put(req,res.clone());return res;}).catch(function(){return hit;});
-    return hit||net;});}));});
+/* あのころ遊戯王：開いたページをスマホに取っておき、電波がなくても開けるようにする。Workbox（Google・MIT）を使う（MEME）
+   ・版の印（?v=日付-時刻-指紋）が付いた卓の部品：中身が変わると印も変わるので、取っておいた物をすぐ使う（速く開く）
+   ・ページや、印の無い部品：電波があれば最新を取り、無い時・3秒で来ない時は取っておいた物（古いページが残らない）
+   ・Firebaseのデータ通信は触らない。試作版は preview/sw.js を使う（入れ物の名前も別） */
+importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.4.0/workbox-sw.js');
+workbox.setConfig({debug:false});
+['workbox-core','workbox-routing','workbox-strategies','workbox-cacheable-response'].forEach(function(m){workbox.loadModule(m);});/* 電波なしでも起動できるように、最初に全部読む */
+var S=workbox.strategies,route=workbox.routing.registerRoute;
+workbox.core.skipWaiting();workbox.core.clientsClaim();
+var PAGES='ygo-pages',STAMPED='ygo-stamped',LIB='ygo-lib',FONT='ygo-font';
+/* 前の作り（ygo-v1）の入れ物は消す。試作版の入れ物（ygo-pv-…）は触らない */
+self.addEventListener('activate',function(e){e.waitUntil(caches.delete('ygo-v1'));});
+var STAMP=/[?&]v=(\d{8}-\d{4}-[0-9a-f]{10})\b/;
+var ok=new workbox.cacheableResponse.CacheableResponsePlugin({statuses:[0,200]});
+/* 印の無いファイルは、?以降を外した名前で1つだけ持つ */
+function plainKey(href){var u=new URL(href);u.search='';u.hash='';u.pathname=u.pathname.replace(/\/index\.html$/,'/');return u.href;}
+var fresh=new S.NetworkFirst({cacheName:PAGES,networkTimeoutSeconds:3,plugins:[ok,{cacheKeyWillBeUsed:function(o){return Promise.resolve(plainKey(o.request.url));}}]});
+var stamped=new S.CacheFirst({cacheName:STAMPED,plugins:[ok]});
+var lib=new S.CacheFirst({cacheName:LIB,plugins:[ok]});
+var font=new S.StaleWhileRevalidate({cacheName:FONT,plugins:[ok]});
+function isLib(u){return u.hostname==='cdnjs.cloudflare.com'||(u.hostname==='www.gstatic.com'&&u.pathname.indexOf('/firebasejs/')===0);}
+function isFont(u){return u.hostname==='fonts.googleapis.com'||u.hostname==='fonts.gstatic.com';}
+function strategyFor(u){
+  if(u.origin===self.location.origin)return STAMP.test(u.search)?stamped:fresh;
+  return isLib(u)?lib:isFont(u)?font:null;}
+route(function(o){return o.request.method==='GET'&&!!strategyFor(o.url);},{handle:function(o){return strategyFor(new URL(o.request.url)).handle(o);}});
+
+/* 開いた後に、CPU対戦で使う部品を先に取っておく（読み込みの行をたどるので、ファイルが増えても直さなくていい） */
+var REF=/(?:\bfrom\s*|\bimport\s*\(?\s*|new URL\(\s*|\bsrc=)['"]((?:\.{1,2}\/|https:\/\/cdnjs\.cloudflare\.com\/)?[\w@.\/-]+\.(?:js|css)(?:\?[^'"\s]*)?)['"]/g;
+async function warm(event,extra){
+  var seen={},stamps={},missed=0;
+  async function get(href){
+    if(seen[href])return;seen[href]=1;
+    var u=new URL(href),st=strategyFor(u);if(!st)return;
+    var m=STAMP.exec(u.search);if(m&&u.origin===self.location.origin)stamps[m[1]]=1;
+    var req=new Request(href,u.origin===self.location.origin?{cache:'no-cache'}:{mode:isFont(u)||u.hostname==='www.gstatic.com'?'no-cors':'cors'});
+    var done=st.handleAll({event:event,request:req}),res;
+    try{res=await done[0];await done[1];}catch(e){missed++;return;}
+    if(!res||res.type==='opaque'||!/\.(js|html)(\?|$)/.test(u.pathname+u.search))return;
+    var text=await res.clone().text(),next=[],r;REF.lastIndex=0;
+    while((r=REF.exec(text)))next.push(new URL(r[1],href).href);
+    await Promise.all(next.map(get));}
+  var base=self.registration.scope;
+  await Promise.all(['./','duel/version.json','duel/embed.js','manifest.webmanifest','sounds/duel-start.mp3','icons/icon-192.png','icons/apple-touch-icon.png']
+    .map(function(p){return new URL(p,base).href;}).concat(extra||[]).map(get));
+  /* 新しい版がそろったら、前の版の部品を消す */
+  var now=Object.keys(stamps);
+  if(!missed&&now.length===1){var c=await caches.open(STAMPED);(await c.keys()).forEach(function(k){var m=STAMP.exec(new URL(k.url).search);if(m&&m[1]!==now[0])c.delete(k);});}
+  return {files:Object.keys(seen).length,missed:missed};
+}
+self.addEventListener('message',function(e){var d=e.data||{};if(d.type!=='warm')return;
+  e.waitUntil(warm(e,d.urls).then(function(r){if(e.source)e.source.postMessage({type:'warmed',files:r.files,missed:r.missed});}));});
