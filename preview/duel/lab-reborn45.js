@@ -624,7 +624,7 @@ export function build(ctx) {
 
     // 墓地の枚数：選んだ札が出ると持ち主の墓地が1減り、最後に死者蘇生が自分の墓地へ入る
     const outOf = t > HOLD + 1 ? R.monsters[pickNow.card].owner : -1;
-    for (const o of [0, 1]) { const n = R.counts[o]; if (n) n.textContent = String(R.base[o] - (outOf === o ? 1 : 0) + (o === 0 && t >= CAST + 930 ? 1 : 0)); }
+    for (const o of [0, 1]) { const n = R.counts[o]; if (n) { const s = String(R.base[o] - (outOf === o ? 1 : 0) + (o === 0 && t >= CAST + 930 ? 1 : 0)); if (n.textContent !== s) n.textContent = s; } }   // 同じ数は書き直さない（並べ直しで重くなる）
     if (words) {
       if (t > HOLD + 1) words.set(R.monsters[pickNow.card], pickNow.def);
       const k = t > HOLD + 1 ? seg(t, HIT + 260, HIT + 560) * (1 - seg(t, END - 280, END - 40)) : 0;

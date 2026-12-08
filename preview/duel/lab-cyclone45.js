@@ -749,7 +749,7 @@ export function build(ctx) {
 
     /* 墓地の枚数：破片が着くと持ち主の墓地が増え、最後にサイクロンが自分の墓地へ */
     const got = broke && sinceGo > 700;
-    for (const o of [0, 1]) { const n = C.counts[o]; if (n) { n.textContent = String(C.base[o] + (got && T.owner === o ? 1 : 0) + (o === 0 && t >= CAST + 930 ? 1 : 0)); n.style.scale = String(1 + (T.owner === o ? arrive * .6 : 0)); } }
+    for (const o of [0, 1]) { const n = C.counts[o]; if (n) { const s = String(C.base[o] + (got && T.owner === o ? 1 : 0) + (o === 0 && t >= CAST + 930 ? 1 : 0)); if (n.textContent !== s) n.textContent = s; n.style.scale = String(1 + (T.owner === o ? arrive * .6 : 0)); } }
 
     drawPanel(t, pickK);
     st.render(shake);
