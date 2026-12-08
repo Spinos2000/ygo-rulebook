@@ -1,5 +1,5 @@
 // 神の宣告の効果音（lab-45.html?card=decree 用・試作版）。素材は、すでに許可を得て取り込んである CC0 の録音（出どころは sfx/SOURCES.md）と、計算で作る音だけ。新しい素材は使っていない。
-// ①細い光が1本ずつ落ちる高く澄んだ音 ②宣告が浮かぶ神々しい持続音（低い和音のうねり＋キラキラ）③向く時の風・衣擦れ ④光の発光が強まる上昇する倍音
+// ①細い光が1本ずつ落ちる低い裁きの鐘 ②宣告が浮かぶ神々しい持続音（低い和音のうねり＋キラキラ）③向く時の風・衣擦れ ④光の発光が強まる上昇する倍音
 // ⑤ワンテンポの静けさ ⑥太い光の低い唸り・光の音・揺れに合わせた低音の脈動 ⑦明転の大爆発（全体で一番大きい・低音の余韻）⑧相手の札が光に溶ける高い上昇音 ⑨墓地への静かな着地音
 // 時刻は部品が出す cues（秒。演出の始まりから）と、前に付く発動モーションの長さ lead（秒）。1本の左右つき音へ混ぜて、一度に鳴らす
 const RATE = 44100;
@@ -44,24 +44,25 @@ async function mix(cues, lead) {
   const chime = (at, f, vol, pan, dec = .9) => { for (const [mul, v, d] of [[1, 1, dec], [2.01, .38, dec * .65], [3.02, .16, dec * .4]]) { if (f * mul > 14000) continue; tone('sine', at, [[0, f * mul], [d, f * mul * .985]], [[.004, vol * v * .1], [d, 0]], pan); } };
 
   const L = cues; // 秒
-  // ①細い光が1本ずつ落ちる：低く厚い鐘の一打を9回（イ長調の低い音、柔らかい立ち上がりと長めの余韻）。上の光のきらめきはごく薄く残す
-  //   （12-08 先輩「前半の強い音を重厚感高くして弱めて」で、高い鈴の音から作り替えた）
+  // ①細い光が1本ずつ落ちる：低い裁きの鐘を9回（短調の鐘の響き、硬い打ち始めと胴の一打。だんだん重くなる）
+  //   （12-08 先輩「前半の強い音を重厚感高くして弱めて」で高い鈴から低い鐘へ。同日「平和な感じではなくもっと厳かな厳格な感じに」で、きらめきを無くして打ち込む形にした）
   { const imp = ctx.createBuffer(2, Math.ceil(2.2 * RATE), RATE);   // 厚い残響（高い成分は丸める）
     for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); let sd = 4321 + c * 311, lp = 0; for (let i = 0; i < d.length; i++) { sd = (sd * 48271) % 2147483647; lp += (sd / 1073741824 - 1 - lp) * .18; d[i] = lp * Math.exp(-i / (RATE * .55)) * (1 - Math.exp(-i / (RATE * .025))); } }
     const hall = ctx.createConvolver(); hall.buffer = imp; const wet = ctx.createGain(); wet.gain.value = .5; hall.connect(wet).connect(bus);
     const deep = (at, f, vol, pan) => {
       const p = ctx.createStereoPanner(), send = ctx.createGain(); p.pan.value = pan; send.gain.value = .8; p.connect(bus); p.connect(send).connect(hall);
-      for (const [mul, v, d, det] of [[.5, .55, 1.3, 0], [1, 1, 1.7, -.7], [1, .6, 1.5, .9], [2, .48, 1.1, .6], [3.01, .22, .75, 0], [4.2, .07, .4, 0]]) {
+      for (const [mul, v, d, det] of [[.5, .55, 1.3, 0], [1, 1, 1.6, -.7], [1, .55, 1.4, .9], [1.19, .42, 1.2, 0], [2, .45, 1.0, .6], [2.74, .26, .6, 0], [4.07, .1, .35, 0]]) {   // 1.19＝教会の鐘の短3度
         const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * mul + det;
-        g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * v, at + .035); g.gain.exponentialRampToValueAtTime(.0001, at + d);
+        g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * v, at + .007); g.gain.exponentialRampToValueAtTime(.0001, at + d);
         o.connect(g).connect(p); o.start(at); o.stop(at + d + .02);
       }
     };
-    [220, 164.8, 277.2, 220, 329.6, 164.8, 277.2, 220, 164.8].forEach((f, i) => {
-      const t = L.thin[i], pan = (H(i + 201) - .5) * 1.1, v = .65 + H(i + 221) * .35;
-      deep(E(t + .1), f, .062 * v, pan);
-      chime(E(t + .1), 1700 + H(i + 211) * 2300, (.35 + H(i + 221) * .65) * .16, pan * 1.5, .7);   // 光のきらめき（元の鈴の約6分の1）
-      cue('whoosh', E(t), { speed: .9 + H(i + 241) * .3, lp: 2600, hp: 260, env: [[.25, .022 * v], [.8, 0]], pan: [[0, pan], [.8, -pan * .5]] });
+    [146.8, 146.8, 146.8, 146.8, 146.8, 146.8, 146.8, 220, 146.8].forEach((f, i) => {
+      const t = L.thin[i], at = E(t + .1), pan = (H(i + 201) - .5) * .8, v = .62 + i * .045;
+      deep(at, f, .061 * v, pan);
+      tone('sine', at, [[0, 190], [.14, 82]], [[.004, .05 * v], [.17, 0]], pan * .5);   // 胴の一打
+      noise(at, .09, .05 * v, 900, 160, pan);   // 打ち当たる硬さ
+      cue('whoosh', E(t), { speed: .9 + H(i + 241) * .3, lp: 1800, hp: 200, env: [[.25, .015 * v], [.8, 0]], pan: [[0, pan], [.8, -pan * .5]] });
     });
   }
   // ②宣告が浮かぶ：低い和音（わずかにずらした2本で「うねり」）が育ち、爆発の直前まで鳴る。上にキラキラ

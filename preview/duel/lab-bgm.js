@@ -28,6 +28,7 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
   const waveOf = amps => { const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1); amps.forEach((a, i) => { imag[i + 1] = a; }); return ctx.createPeriodicWave(real, imag); };
   const pipe = waveOf([1, .62, .3, .34, .04, .16, 0, .12, 0, .03, 0, .04]);   // オルガンの管の重なり
   const bowed = waveOf(Array.from({ length: 24 }, (_, i) => 1 / (i + 1) ** 1.05));
+  const ooh = f => waveOf(Array.from({ length: 20 }, (_, i) => { const x = f * (i + 1); if (x > 3600) return 0; return [[420, 110, 1], [760, 120, .6], [2400, 220, .07]].reduce((s, [F, B, a]) => s + a / (1 + ((x - F) / B) ** 2), .05) / (i + 1) ** .55; }));
   const aah = f => waveOf(Array.from({ length: 16 }, (_, i) => { const x = f * (i + 1); if (x > 4800) return 0; return [[700, 130, 1], [1100, 150, .55], [2700, 260, .16]].reduce((s, [F, B, a]) => s + a / (1 + ((x - F) / B) ** 2), .04) / (i + 1) ** .5; }));
 
   /** 持続する楽器の1音：立ち上がり → 伸ばす → 離す。vib＝[速さHz, 深さ(高さの割合), かかり始め秒] */
@@ -54,6 +55,15 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
     strings: (at, note, len, vol, o = {}) => held(bowed, at, hz(note), len, vol, { attack: .5, release: .6, det: .006, vib: [4.8, .004, .25], lp: 2100, ...o }),
     short: (at, note, vol, o = {}) => held(bowed, at, hz(note), .09, vol, { attack: .018, release: .13, det: .005, lp: 1700, rv: .3, ...o }),
     choir: (at, note, len, vol, o = {}) => held(aah(hz(note)), at, hz(note), len, vol, { attack: .9, release: 1.1, det: .0045, vib: [4.6, .006, .3], rv: .85, ...o }),
+    /** 低い男声の合唱「おー」：口をすぼめた共鳴で、暗く厚い声 */
+    men: (at, note, len, vol, o = {}) => held(ooh(hz(note)), at, hz(note), len, vol, { attack: .3, release: .7, det: .006, vib: [4.4, .005, .35], rv: .8, ...o }),
+    /** 大太鼓の一打：低い胴鳴りと、皮を打つ中くらいの高さの音（小さいスピーカーでも重く聞こえるように） */
+    drum: (at, vol, { dur = .9, pan = 0 } = {}) => {
+      for (const [f0, f1, v, d] of [[120, 62, 1, 1], [190, 96, .7, .55], [330, 170, .32, .22]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + .16); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * v, at + .005); g.gain.exponentialRampToValueAtTime(.0001, at + dur * d); o.connect(g); out(g, .35, pan); o.start(at); o.stop(at + dur * d + .02); }
+      const n = ctx.createBuffer(1, Math.ceil(.12 * RATE), RATE), d = n.getChannelData(0); let sd = 977;
+      for (let i = 0; i < d.length; i++) { sd = (sd * 48271) % 2147483647; d[i] = (sd / 1073741824 - 1) * Math.exp(-i / (RATE * .022)); }
+      const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = n; lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.value = vol * .8; s.connect(lp).connect(g); out(g, .45, pan); s.start(at);
+    },
     /** 遠くの鐘 */
     toll: (at, note, vol, { dur = 3.2, pan = 0 } = {}) => { const f = hz(note); [[1, 1, 1], [2.0, .5, .7], [2.76, .34, .5], [4.1, .16, .3], [5.4, .08, .2]].forEach(([r, a, k]) => { ping(at, f * r - .6, vol * a * .5, dur * k, { pan, rv: .8 }); ping(at, f * r + .9, vol * a * .5, dur * k, { pan, rv: .8 }); }); },
     /** オルゴールの爪弾き：少しだけ音程がずれていて、古びて聞こえる */
