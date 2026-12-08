@@ -363,5 +363,5 @@ export function cycloneSound(T, lead) {
     const pd = mixed.roar.getChannelData(0); let step = 0; for (let i = 1; i < pd.length; i++) step = Math.max(step, Math.abs(pd[i] - pd[i - 1]));
     return { peak: +peak.toFixed(3), peakAt: +peakAt.toFixed(2), strikeAt: +B0(T.STRIKE).toFixed(2), loud, loudAt: +loudAt.toFixed(2), attackMs: attack, over, scenes, parts: { a: top(mixed.a), roar: top(mixed.roar), b: top(mixed.b), ui: top(mixed.ui.pick) }, seam: +Math.abs(pd[0] - pd[pd.length - 1]).toFixed(4), step: +step.toFixed(4) };
   };
-  return { play, stop, unlock: unlockAudio, frame, ui, ready, measure, state: () => ({ enabled: enabled(), armed, a: !!a, roar: !!roar, b: !!b, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
+  return { play, stop, unlock: unlockAudio, frame, ui, ready, measure, buffers: () => mixed, state: () => ({ enabled: enabled(), armed, a: !!a, roar: !!roar, b: !!b, audio: audio?.state ?? null, failed: failed?.message ?? null }) };
 }

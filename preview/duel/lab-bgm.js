@@ -259,6 +259,7 @@ export function bgmToggle(ch, { onPress } = {}) {
       outroAt 選んだ所から、結びを鳴らし始める秒
       dips   選んだ後の大きさの下げ方 [[秒, 0〜1], …]（最後は stop で 0）
       others 選んだ所から鳴る効果音の波 () => [AudioBuffer, …]
+      tail   結びの大きさの下げ方 [[結びの始まりからの秒, 0〜1], …]（割れる音などをよける曲だけ）
       resume 結びの途中からでも鳴らし直せる秒数（結びが長い曲だけ。無ければ1秒）
     返すのは sfx と同じ使い方の道具（play／stop／unlock／frame／ui／ready）。 */
 export function cardBgm(sfx, spec) {
@@ -271,7 +272,7 @@ export function cardBgm(sfx, spec) {
     const pts = spec.dips, shape = t => { if (t >= spec.stop) return 0; for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [a, u] = pts[i - 1], [b, v] = pts[i]; return u + (v - u) * (t - a) / Math.max(1e-3, b - a); } return 0; };
     const curve = limitCurve(spec.stop + .1, step, shape, t => around(m.loop, pos + t - SLIP, pos + t + SLIP + step, true), others);
     curve[curve.length - 1] = 0;
-    const tail = m.outro ? limitCurve(m.outro.duration, step, () => 1, t => around(m.outro, t - SLIP, t + SLIP + step), t => others(spec.outroAt + t)) : null;
+    const tail = m.outro ? limitCurve(m.outro.duration, step, t => spec.tail ? along(spec.tail, t) : 1, t => around(m.outro, t - SLIP, t + SLIP + step), t => others(spec.outroAt + t)) : null;
     return { curve, tail, step };
   };
   const hush = fade => { ch.stop(fade); planned = false; };
