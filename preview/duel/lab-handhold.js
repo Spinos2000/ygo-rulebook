@@ -74,7 +74,7 @@ async function main() {
     room.s = s; room.lift = Math.max(0, r.bottom - bottom);
     // #trayHandle（下へスワイプでしまう）は札の裏に隠れるので、左下の角へ移す
     style.textContent = `.droot:not(.tray-closed) #hand0{transform:translateY(${-room.lift}px) scale(${s}) perspective(520px) rotateX(-15deg);transform-origin:50% 100%}
-      .droot:not(.tray-closed) #trayHandle{position:fixed!important;left:4px!important;top:auto!important;right:auto!important;transform:none!important;bottom:6px!important;width:104px!important;white-space:normal!important;line-height:1.25!important;padding:3px 8px!important;height:40px!important;box-sizing:border-box!important;gap:5px!important;z-index:58!important;font-size:11px!important;background:rgba(255,255,255,.92)!important;border-radius:15px!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important}`;
+      .droot:not(.tray-closed) #trayHandle{position:fixed!important;left:auto!important;top:auto!important;right:4px!important;transform:none!important;bottom:6px!important;width:104px!important;white-space:normal!important;line-height:1.25!important;padding:3px 8px!important;height:40px!important;box-sizing:border-box!important;gap:5px!important;z-index:58!important;font-size:11px!important;background:rgba(255,255,255,.92)!important;border-radius:15px!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important}`;
       };
   arrange();
 
@@ -88,10 +88,12 @@ async function main() {
   };
 
   /* ---------- 描画面：自分の手（下）と相手の手（上） ---------- */
+  const INFLATE = .0007, THUMB_EXTRA = .0017;   // 指の太さ（全体／親指に足す分）
   const skin = unit => {
     const m = new THREE.MeshStandardMaterial({ color: 0xd19c80, roughness: .6, metalness: 0, emissive: 0x2e140c, emissiveIntensity: .55 });
     m.onBeforeCompile = s => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSk;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvSk = position * ${unit.toFixed(1)};`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSk;\n#ifdef USE_SKINNING\nattribute float thick;\n#endif').replace('#include <begin_vertex>', `#include <begin_vertex>\nvSk = position * ${unit.toFixed(1)};`)
+        .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed += normalize(objectNormal) * (${INFLATE.toFixed(5)} + ${THUMB_EXTRA.toFixed(5)} * thick);\n#endif`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vSk;
         float skH(vec3 p){ p = fract(p * .3183099 + vec3(.11, .27, .43)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -103,9 +105,11 @@ async function main() {
             diffuseColor.rgb *= .86 + .2 * a + .08 * b + .04 * c;
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, .86, .82), smoothstep(.55, .82, skN(vSk * .032 + 13.)) * .6); }`)
         .replace('#include <opaque_fragment>', `outgoingLight += vec3(1., .78, .66) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.4) * .16;
+          outgoingLight += vec3(.34, .08, .045) * smoothstep(.15, -.35, dot(normal, normalize(vec3(-.45, .75, .5)))) * .55;
           #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => `holdskin${unit}`;
+    m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp;
+    m.customProgramCacheKey = () => `holdskin2${unit}`;
     return m;
   };
   const nailed = g => {
@@ -124,14 +128,22 @@ async function main() {
   };
   const hold = side => {
     const g = kit.makeHand('dig', side);   // 埋葬の腕と同じ形。肌だけ泥の無いものに替える
-    g.traverse(o => { if (o.isMesh) { o.material = skin(o.isSkinnedMesh ? 1050 : 1); o.castShadow = false; } });
+    g.traverse(o => {
+      if (!o.isMesh) return;
+      o.material = skin(o.isSkinnedMesh ? 1050 : 1); o.castShadow = false;
+      if (o.isSkinnedMesh) {
+        const names = o.skeleton.bones.map(b => b.name), ji = o.geometry.attributes.skinIndex, jw = o.geometry.attributes.skinWeight, th = new Float32Array(ji.count);
+        for (let v = 0; v < ji.count; v++) for (let k = 0; k < 4; k++) if (names[ji.array[v * 4 + k]]?.startsWith('thumb')) th[v] += jw.array[v * 4 + k];
+        o.geometry.setAttribute('thick', new THREE.BufferAttribute(th, 1));
+      }
+    });
     nailed(g);
     return g;
   };
   const surface = z => {
     const c = doc.createElement('canvas'); c.setAttribute('aria-hidden', 'true');
     c.style.cssText = `position:fixed;left:0;width:100%;pointer-events:none;z-index:${z}`; root.appendChild(c);
-    const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, powerPreference: 'low-power' });
+    const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, stencil: true, powerPreference: 'low-power' });
     r.setClearColor(0x000000, 0); r.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
     const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 1, 0, -1, -3000, 3000);
     cam.position.z = 1000;
@@ -147,7 +159,7 @@ async function main() {
     // 札の下のふちの影（後ろに回った指や手のひらに落ちる）。札 i の影は、札 i より手前の札の後ろに隠れる
     const sgeo = new THREE.BufferGeometry(), spos = new Float32Array(N * 4 * 3), sal = new Float32Array(N * 4);
     sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3)); sgeo.setAttribute('al', new THREE.BufferAttribute(sal, 1)); sgeo.setIndex(idx);
-    const shade = new THREE.Mesh(sgeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    const shade = new THREE.Mesh(sgeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.KeepStencilOp, stencilFail: THREE.KeepStencilOp,
       vertexShader: 'attribute float al; varying float a; void main(){ a = al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: 'varying float a; void main(){ gl_FragColor = vec4(.07, .035, .03, a); }' }));
     shade.renderOrder = 5; shade.frustumCulled = false; scene.add(shade);
@@ -173,6 +185,10 @@ async function main() {
   const me = surface(40), you = surface(50);
   const mine = { left: hold('left'), right: hold('right') }, theirs = hold('left'), theirs2 = hold('right');
   me.scene.add(mine.left, mine.right); you.scene.add(theirs, theirs2);
+  // 親指が札に落とす影：やわらかい濃淡だけの板
+  const dropTex = (() => { const c = doc.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(20,8,6,.55)'); g.addColorStop(.55, 'rgba(20,8,6,.25)'); g.addColorStop(1, 'rgba(20,8,6,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const drop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dropTex, transparent: true, depthWrite: false }));
+  drop.renderOrder = 4; drop.frustumCulled = false; me.scene.add(drop);
   const fit = () => { const strip = Math.max(0, ...['side0', 'side1'].map(id => { const r = root.getElementById(id)?.getBoundingClientRect(); return r && r.top < innerHeight * .3 && r.right > innerWidth * .4 && r.left < innerWidth * .6 + 40 ? r.bottom : 0; })); me.place(Math.round(innerHeight * .58), innerHeight - Math.round(innerHeight * .58)); you.place(Math.round(strip), Math.min(200, Math.round(innerHeight * .3))); };
   fit();
 
@@ -219,10 +235,10 @@ async function main() {
   };
   // 待っている間の小さな動き（調査メモ③）：持ち直し・確認のぞき・もう片方の手を上の角に添える
   Object.assign(MOVES, {
-    regrip: { ms: 1000, card: (u, i, n) => { const k = bump(u, 0, 1); return [-k * 5, k * 9, -k * 1.4]; },
-      thumb: u => { const k = bump(u, 0, 1); return { x: -5 * k, y: -9 * k, bend: Math.sin(u * Math.PI * 3) * .1 * k }; } },
-    peek: { ms: 1600, card: (u, i, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))), c = i - (n - 1) / 2; return [c * k * 4.5, -k * 2, c * k * 1.8]; },
-      thumb: (u, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))); return { x: -(n - 1) / 2 * 4.5 * k, y: 2 * k, bend: .14 * k }; } },
+    regrip: { ms: 1000, card: (u, i, n) => { const k = bump(u, 0, 1); return [-k * 8, k * 15, -k * 2.4]; },
+      thumb: u => { const k = bump(u, 0, 1); return { x: -8 * k, y: -15 * k, bend: Math.sin(u * Math.PI * 3) * .1 * k }; } },
+    peek: { ms: 1600, card: (u, i, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))), c = i - (n - 1) / 2; return [c * k * 5.5, -k * 7, c * k * 2.4]; },
+      thumb: (u, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))); return { x: -(n - 1) / 2 * 5.5 * k, y: 7 * k, bend: .2 * k }; } },
     corner: { ms: 3400, card: (u, i, n) => i === n - 1 ? [0, 0, bump(u, .2, .8) * .8] : [0, 0, 0],
       right: u => ({ in: ease(seg(u, .02, .22)) * (1 - ease(seg(u, .78, .98))), grip: ease(seg(u, .2, .3)) * (1 - ease(seg(u, .7, .8))) }),
       thumb: () => ({ x: 0, y: 0, bend: 0 }) },
@@ -268,6 +284,7 @@ async function main() {
     g.scale.setScalar(scale); g.rotation.set(rx, ry, rz, 'ZXY');
     g.position.set(x, -y, z).sub(tip.clone().multiplyScalar(scale).applyQuaternion(g.quaternion));
   };
+  const GRIP = .3;   // 札の高さの何割の所を持つか（下から）
   let shown = true, rest = null;
   // x の所で一番上にある札の、下のふちの高さ
   const edgeY = (q, x) => {
@@ -298,9 +315,11 @@ async function main() {
       const breathe = Math.sin(t * 1.5), sway = Math.sin(t * .9);
       // 持つ手（左手）：4本の指は札の後ろ。親指の先だけが札の下のふちに掛かる（名前や文は隠さない）
       const lq = rest[0], bw = Math.max(1, lq[2].x - lq[3].x);
-      const tx = n > 1 ? lq[3].x + clamp((rest[1][3].x - lq[3].x) * .38, 5, 34) : mid - 20 * S;   // 一番外側の札の、見えている所
-      const ty = lerp(lq[3].y, lq[2].y, clamp((tx - lq[3].x) / bw)) - cardH * .045;
-      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, -.28, .1, -.5 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
+      const ux = (lq[2].x - lq[3].x) / bw, uy = (lq[2].y - lq[3].y) / bw, edge = n > 1 ? GRIP : 0;
+      // 一番外側の札の左のふち（下から約1/3）に親指の腹をそっと当てる。説明文の枠より外なので文字は隠れない
+      const tx = n > 1 ? lerp(lq[3].x, lq[0].x, edge) + ux * 3 * S : mid - 20 * S;
+      const ty = n > 1 ? lerp(lq[3].y, lq[0].y, edge) + uy * 3 * S : lerp(lq[3].y, lq[2].y, clamp((mid - 20 * S - lq[3].x) / bw)) - cardH * .045;
+      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, -.28, .1, -.62 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
       const f = th.finger || 0, B = HOLD[0];   // 人差し指が一番高く、小指が一番低い
       POSE(mine.left, [clamp(B[0] + th.bend + breathe * .015), B[1] + f + Math.sin(t * .9) * .02, B[2] + f * .8 + Math.sin(t * 1.1 + 1) * .02, B[3] + f * .4 + Math.sin(t * .8 + 2) * .02, B[4] + f * .2 + Math.sin(t * 1.3 + 3) * .025], clamp(HOLD[1] + th.bend * .5), .12);
       // もう片方の手（右手）：動きのある時だけ、右下から出てくる
@@ -321,7 +340,8 @@ async function main() {
           POSE(mine.right, [lerp(.05, PINCH[0][0], R.grip), lerp(.05, PINCH[0][1], R.grip), ...PINCH[0].slice(2)], PINCH[1], .05);
         }
       }
-      me.shades(q); me.draw();
+      drop.position.set(tx + th.x + 5 * S, -(ty - th.y + 8 * S), 10); drop.scale.set(46 * S, 58 * S, 1); drop.rotation.z = -.35;
+      me.shades(q, 26, .5); me.draw();
     }
     // 相手：同じ持ち方を向こう側から（腕は上の表示の下から。4本の指が札の裏の手前に来て、親指は向こう側）
     const bend = theirCards(now);
@@ -331,10 +351,10 @@ async function main() {
       you.walls(oq);
       const mids = oq.map(k => ({ x: (k[0].x + k[1].x + k[2].x + k[3].x) / 4, y: (k[0].y + k[1].y + k[2].y + k[3].y) / 4, h: Math.hypot(k[3].x - k[0].x, k[3].y - k[0].y) }));
       const cx = mids.reduce((s, p) => s + p.x, 0) / mids.length, cy = mids.reduce((s, p) => s + p.y, 0) / mids.length, h = mids[0].h || 52;
-      const S = clamp(h / 52, .9, 1.6) * .44, sway = Math.sin(t * .8 + 2);
-      aim(theirs, S, TIP.opp, cx - h * .62 + sway * .6, cy + h * .06 + Math.sin(t * 1.3 + 1) * .6, 7, .1, Math.PI, 2.78);
+      const S = clamp(h / 52, .9, 1.6) * .58, sway = Math.sin(t * .8 + 2);
+      aim(theirs, S, TIP.opp, cx - h * .86 + sway * .6, cy + h * .06 + Math.sin(t * 1.3 + 1) * .6, 7, .1, Math.PI, 2.55);
       POSE(theirs, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
-      aim(theirs2, S, TIP.opp2, cx + h * .62 - sway * .6, cy + h * .06 + Math.sin(t * 1.3 + 2.4) * .6, 7, .1, Math.PI, -2.78);
+      aim(theirs2, S, TIP.opp2, cx + h * .86 - sway * .6, cy + h * .06 + Math.sin(t * 1.3 + 2.4) * .6, 7, .1, Math.PI, -2.55);
       POSE(theirs2, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
       you.draw();
     }
