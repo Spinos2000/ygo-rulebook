@@ -189,6 +189,7 @@ async function main() {
   const dropTex = (() => { const c = doc.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(20,8,6,.55)'); g.addColorStop(.55, 'rgba(20,8,6,.25)'); g.addColorStop(1, 'rgba(20,8,6,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const drop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dropTex, transparent: true, depthWrite: false }));
   drop.renderOrder = 4; drop.frustumCulled = false; me.scene.add(drop);
+  const drop2 = new THREE.Mesh(drop.geometry, drop.material); drop2.renderOrder = 4; drop2.frustumCulled = false; me.scene.add(drop2);   // 右手の指先の影
   const fit = () => { const strip = Math.max(0, ...['side0', 'side1'].map(id => { const r = root.getElementById(id)?.getBoundingClientRect(); return r && r.top < innerHeight * .3 && r.right > innerWidth * .4 && r.left < innerWidth * .6 + 40 ? r.bottom : 0; })); me.place(Math.round(innerHeight * .58), innerHeight - Math.round(innerHeight * .58)); you.place(Math.round(strip), Math.min(200, Math.round(innerHeight * .3))); };
   fit();
 
@@ -209,7 +210,7 @@ async function main() {
      S1 親指スライド / S2 1枚ずつ回収 / S3 前後に割って入れ替え / S4 パチ（溜め0.1→抜く0.04→余韻0.08秒）/ S5 束をそろえてトントン
      1セット＝準備0.3秒 → S1かS2かS3を3〜10回続ける（量±20%・周期±15%）→ S4 → 止まり → S5。鳴る瞬間は run.marks に時刻で持つ（音はまだ無い）
      親指が一番外側（左端）の札にあるので、押し出す向きは左（メモの鏡） */
-  const geom = { W: 70, H: 100, sp: 30, ang: [], dy: [], s: 1, left: 60 };
+  const geom = { W: 70, H: 100, sp: 30, ang: [], dy: [], s: 1, left: 60, right: 300, room: 393 };
   const eo3 = k => 1 - Math.pow(1 - clamp(k), 3);   // 速く始まってゆっくり止まる
   const jr = a => 1 + (Math.random() * 2 - 1) * a;
   const build = name => {
@@ -222,12 +223,12 @@ async function main() {
       else if (k === 'S5') { m(50, 'ton'); m(150, 'ton'); m(250, 'ton'); m(700, 'kata'); }
       return g;
     };
-    const cyc = (k, n, per) => { for (let j = 0; j < n; j++) add(k, per * jr(.15), { j }); };
-    let stair = false, p4 = null, rf = 100, rt = 0;
-    if (name === 'slide') { stair = true; cyc('S1', 3 + (Math.random() * 6 | 0), 550); t += 80; p4 = add('S4', 220); rf = Math.max(100, p4.t0 - 800); t += 500; rt = t; if (Math.random() < .6) { add('S5', 800); rt = t; } }
+    const cyc = (k, n, per, o = {}) => { for (let j = 0; j < n; j++) add(k, per * jr(.15), { j, ...o }); };
+    let stair = false, p4 = null, rf = 1e9, rt = 0;
+    if (name === 'slide') { stair = true; cyc('S1', 3 + (Math.random() * 6 | 0), 550, { side: 'L' }); t += 80; p4 = add('S4', 220); rf = Math.max(100, p4.t0 - 800); t += 500; rt = t; if (Math.random() < .6) { add('S5', 800); rt = t; } }
     else if (name === 'collect') { cyc('S2', 5 + (Math.random() * 4 | 0), 450); t += 200; rt = t; if (Math.random() < .4) { add('S5', 800); rt = t; } }
     else if (name === 'swap') { cyc('S3', 4 + (Math.random() * 4 | 0), 680); t += 200; rt = t; }
-    else if (name === 'pachi') { stair = true; cyc('S1', 2, 550); t += 80; p4 = add('S4', 220); rf = Math.max(100, p4.t0 - 800); t += 500; rt = t; }
+    else if (name === 'pachi') { stair = true; cyc('S1', 2, 550, { side: 'L' }); t += 80; p4 = add('S4', 220); rf = Math.max(100, p4.t0 - 800); t += 500; rt = t; }
     else { add('S5', 800); rt = t; }
     t += 300;
     return { segs, marks, ms: t, stair, p4, rf, rt };
@@ -235,7 +236,7 @@ async function main() {
   const frameOf = (run, tms, n) => {
     if (run._t === tms && run._n === n) return run._f;
     const { W, H, sp, ang, dy, s } = geom, mc = (n - 1) / 2;
-    const cards = Array.from({ length: n }, () => [0, 0, 0]), th = { x: 0, y: 0, bend: 0, finger: 0 }, R = { in: 0, grip: 0, dx: 0, dy: 0 };
+    const cards = Array.from({ length: n }, () => [0, 0, 0]), th = { x: 0, y: 0, bend: 0, finger: 0 }, R = { in: 0, grip: 0, dx: 0, dy: 0, fx: 0, fy: 0, tap: 0 };
     // 階段状：シャカパチ中は扇を少し広げ（約+7度）、パチで一気にそろう
     let env = 0;
     if (run.stair) {
@@ -245,15 +246,22 @@ async function main() {
     }
     cards.forEach((c, i) => { c[0] += (i - mc) * .05 * W * env; c[2] += (i - mc) * 1.4 * env; });
     const sg = run.segs.find(g => tms >= g.t0 && tms < g.t0 + g.d);
-    let thx = 0;
+    let thx = 0, rside = false;
     if (sg) {
       const p = (tms - sg.t0) / sg.d, a = sg.a;
       if (sg.k === 'S1') {   // 親指が一番外側の札を押し出す：速く始まりゆっくり止まる → 0.02Wはね返り → ゆっくり戻す
         const v = (eo3(seg(p, .15, .55)) - .06 * bump(p, .55, .7)) * (1 - ease(seg(p, .7, 1)));
-        cards[0][0] -= .36 * W * a * v; cards[0][2] -= 3.2 * a * v;
-        if (n > 1) { cards[1][0] -= .12 * W * a * v; cards[1][2] -= a * v; }
-        for (let i = 2; i < n; i++) cards[i][0] -= .03 * W * a * v;
-        thx = .1 * W * s * bump(p, 0, .18); th.bend += .1 * v;
+        if (sg.side === 'R') {   // 右手の親指で、右端の札から右へ押し出す（右手は指先をそのまま札の角に付けて動く）
+          const e = n - 1; cards[e][0] += .17 * W * a * v; cards[e][2] += 1.8 * a * v;   // 右側は画面の端が近いので、押し出しは小さめ
+          if (n > 1) { cards[e - 1][0] += .06 * W * a * v; cards[e - 1][2] += .6 * a * v; }
+          for (let i = 0; i < e - 1; i++) cards[i][0] += .015 * W * a * v;
+          rside = true; R.tap = bump(p, 0, .18) * .6;
+        } else {
+          cards[0][0] -= .36 * W * a * v; cards[0][2] -= 3.2 * a * v;
+          if (n > 1) { cards[1][0] -= .12 * W * a * v; cards[1][2] -= a * v; }
+          for (let i = 2; i < n; i++) cards[i][0] -= .03 * W * a * v;
+          thx = .1 * W * s * bump(p, 0, .18); th.bend += .1 * v;
+        }
       } else if (sg.k === 'S2') {   // 1枚ずつ押し出して挟み、戻す
         const ci = sg.j % n, v = eo3(seg(p, 0, .33)) * (1 - .08 * bump(p, .33, .67)) * (1 - ease(seg(p, .67, 1)));
         cards[ci][0] -= .3 * W * a * v; cards[ci][1] -= .05 * H * v; cards[ci][2] -= 2.5 * v;
@@ -273,7 +281,9 @@ async function main() {
         cards.forEach((c, i) => { c[0] -= (i - mc) * sp * .92 * g; c[1] += -(dy[i] - my) * g - (.07 * W * tap + .1 * W * lift) * g; c[2] += -(ang[i] || 0) * g + 1.5 * bump(p, .6, .95) * g; });
       }
     }
-    cards[0][0] = Math.max(cards[0][0], -Math.max(0, geom.left - 10) / s);   // 一番外側の札は画面の左の外へ出さない
+    cards[0][0] = Math.max(cards[0][0], -Math.max(0, geom.left - 10) / s);
+    if (n > 1) cards[n - 1][0] = Math.min(cards[n - 1][0], Math.max(0, Math.min(14, geom.room - geom.right - 10)) / s);
+    if (rside) { R.fx = cards[n - 1][0] * s; R.fy = cards[n - 1][1] * s; }   // 右手の指先は、押し出した札の角に付いて動く   // 一番外側の札は画面の左の外へ出さない
     // 持つ手の親指は一番外側の札にくっついて動く
     th.x = cards[0][0] * s + thx; th.y = -cards[0][1] * s;
     // もう片方の右手：最初から束の近くに添える（出入りは前後0.35秒だけ、添えている間は±0.03W）
@@ -294,7 +304,7 @@ async function main() {
     peek: { ms: 1600, card: (u, i, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))), c = i - (n - 1) / 2; return [c * k * 5.5, -k * 7, c * k * 2.4]; },
       thumb: (u, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))); return { x: -(n - 1) / 2 * 5.5 * k, y: 7 * k, bend: .2 * k }; } },
     corner: { ms: 3400, card: (u, i, n) => i === n - 1 ? [0, 0, bump(u, .2, .8) * .8] : [0, 0, 0],
-      right: u => ({ in: ease(seg(u, .02, .22)) * (1 - ease(seg(u, .78, .98))), grip: ease(seg(u, .2, .3)) * (1 - ease(seg(u, .7, .8))) }),
+      right: u => ({ in: 0, grip: .5, tap: bump(u, .2, .8) * Math.abs(Math.sin(u * Math.PI * 5)) }),
       thumb: () => ({ x: 0, y: 0, bend: 0 }) },
   };
   for (const nm of ['slide', 'collect', 'swap', 'pachi', 'knock']) MOVES[nm] = { set: true,
@@ -312,6 +322,7 @@ async function main() {
   /* ---------- 相手の手の動き（小さく、間を長めに） ---------- */
   let their = null, theirAt = performance.now() + 7000;
   const theirTouched = new Set();
+  const K = window.__oppk = Object.assign({ s: .56, ox: .06, dy: -.12, rz: 2.8, rx: .1, fx: -1.3, fy: 1.6, fa: 2.2, span: 130 }, window.__oppk);   // 相手の手と扇の調整値（確かめ用に外から変えられる）
   let baseOf = new WeakMap();   // 元の扇の並び（1回だけ測る）
   const avg = xs => xs.reduce((p, q) => p + q, 0) / (xs.length || 1);
   const theirCards = (now) => {
@@ -319,11 +330,11 @@ async function main() {
     if (!their && now >= theirAt && cards.length) their = { at: now };
     let u = 0, M = null;
     if (their) { M = OPP_MOVE; u = (now - their.at) / M.ms; if (u >= 1) { their = null; theirAt = now + 9000 + Math.random() * 7000; M = null; } }
-    // 胸の前で束にして持つ：元の扇の開きと並びを小さくする（開き0〜10度）
+    // 相手の扇：向こう側が要（上）で、手前（下）へ開く＝自分側とは逆向き。間隔は広げて、広がりすぎないよう上限を付ける
     const b = cards.map(c => { let p = baseOf.get(c); if (!p) { const m = new DOMMatrix(win.getComputedStyle(c).transform); baseOf.set(c, p = { a: Math.atan2(m.b, m.a) * 180 / Math.PI, x: m.e, y: m.f }); } return p; });
-    const mx = avg(b.map(p => p.x)), my = avg(b.map(p => p.y));
+    const mx = avg(b.map(p => p.x)), my = avg(b.map(p => p.y)), sp0 = Math.max(1, Math.max(...b.map(p => p.x)) - Math.min(...b.map(p => p.x))), fxx = Math.max(K.fx, 1 - K.span / sp0);
     cards.forEach((c, i) => {
-      let x = -(b[i].x - mx) * .55, y = -(b[i].y - my) * .6, a = -b[i].a * .8;
+      let x = -(b[i].x - mx) * fxx, y = -(b[i].y - my) * K.fy, a = -b[i].a * K.fa;
       if (M) { const [cx, cy, ca] = M.card(u, i, cards.length); x += cx * .3; y += cy * .3; a -= ca * .8; }
       const ts = `${x.toFixed(1)}px ${y.toFixed(1)}px`, rs = `${a.toFixed(2)}deg`;
       if (c.style.translate !== ts) c.style.translate = ts; if (c.style.rotate !== rs) c.style.rotate = rs; theirTouched.add(c);
@@ -355,10 +366,10 @@ async function main() {
   const sheetOpen = () => cached('sheet', () => !!root.querySelector('#detailSheet.open, #logSheet.open, #menu:not([hidden]), .overlay:not([hidden])'));
   const exposed = (box, cards) => !cards.length || !box ? false : cached('exp' + box.id, () => exposedNow(box, cards));
   const exposedNow = (box, cards) => {
-    const c = cards[cards.length >> 1], r = c.getBoundingClientRect(), y = Math.min(r.top + r.height * .4, innerHeight - 3);
-    if (y < 0) return true;
-    const e = root.elementFromPoint(r.left + r.width / 2, y);
-    return !e || box.contains(e);
+    // 端と真ん中の札の中ほどで調べ、半分以上が手札の枠の中なら「見えている」（札を動かしても外れにくい）
+    const pick = [...new Set([0, cards.length >> 1, cards.length - 1])]; let inside = 0;
+    for (const i of pick) { const r = cards[i].getBoundingClientRect(), y = Math.min(r.top + r.height * .5, innerHeight - 3); if (y < 0) { inside++; continue; } const e = root.elementFromPoint(r.left + r.width / 2, y); if (!e || box.contains(e) || e.id === 'table') inside += e && e.id === 'table' ? .5 : 1; }
+    return inside * 2 > pick.length;
   };
   const layout = (now) => {
     cover();
@@ -373,7 +384,7 @@ async function main() {
     if (rest && rest.length === cards.length && cards.length) {   // 札の大きさ・間隔・元の角度（動きの量の元）
       const k0 = rest[0], g = geom, nn = cards.length; g.s = room.s || 1;
       g.W = Math.hypot(k0[1].x - k0[0].x, k0[1].y - k0[0].y) / g.s; g.H = Math.hypot(k0[3].x - k0[0].x, k0[3].y - k0[0].y) / g.s;
-      g.sp = nn > 1 ? (rest[nn - 1][0].x - rest[0][0].x) / (nn - 1) / g.s : 0; g.ang = rest.map(k => Math.atan2(k[1].y - k[0].y, k[1].x - k[0].x) * 180 / Math.PI); g.dy = rest.map(k => k[0].y / g.s); g.left = Math.min(...rest[0].map(p => p.x));
+      g.sp = nn > 1 ? (rest[nn - 1][0].x - rest[0][0].x) / (nn - 1) / g.s : 0; g.ang = rest.map(k => Math.atan2(k[1].y - k[0].y, k[1].x - k[0].x) * 180 / Math.PI); g.dy = rest.map(k => k[0].y / g.s); g.left = Math.min(...rest[0].map(p => p.x)); g.right = Math.max(...rest[nn - 1].map(p => p.x)); g.room = innerWidth;
     }
     const calm = !picked(), nC = cards.length;
     cards.forEach((c, i) => { const j = calm ? jit(i, nC) : [0, 0, 0], m = M ? M.card(u, i, nC) : [0, 0, 0]; nudge(c, j[0] + m[0], j[1] + m[1], j[2] + m[2]); });
@@ -397,23 +408,18 @@ async function main() {
       aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, -.28, .1, -.25 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
       const f = th.finger || 0, B = HOLD[0];   // 人差し指が一番高く、小指が一番低い
       POSE(mine.left, [clamp(B[0] + th.bend + breathe * .015), B[1] + f + Math.sin(t * .9) * .02, B[2] + f * .8 + Math.sin(t * 1.1 + 1) * .02, B[3] + f * .4 + Math.sin(t * .8 + 2) * .02, B[4] + f * .2 + Math.sin(t * 1.3 + 3) * .025], clamp(HOLD[1] + th.bend * .5), .12);
-      // もう片方の手（右手）：動きのある時だけ、右下から出てくる
-      const R = M?.right ? M.right(u, n) : null;
-      mine.right.visible = !!R && R.in > .01;
-      if (mine.right.visible) {
-        const k = q[n - 1], away = 1 - R.in; // 右手は手の甲をこちらに向けて右下から（持つ手と交差しない）
-        if (move.name === 'corner') { // 右端の札の上の角に軽く添える（ときどき触れる）
-          const x = lerp(k[0].x, k[1].x, .9), y = lerp(k[0].y, k[1].y, .9) + 3 + Math.sin(u * 26) * 1.4 * R.grip;
-          aim(mine.right, S * .9, TIP.pinch, x + away * 120, y + away * 90 + (1 - R.grip) * 8, 9, .12, Math.PI, .8);
-          POSE(mine.right, [lerp(.05, PINCH[0][0], R.grip), lerp(.05, PINCH[0][1], R.grip), ...PINCH[0].slice(2)], PINCH[1], .05);
-        } else if (move.name === 'flick') { // 曲げた人差し指をはじいて、右端の札の角をピンと打つ
-          aim(mine.right, S * .9, TIP.flick, k[2].x - 6 + away * 120, k[2].y - 5 + away * 90 + R.grip * 6, 8, .12, Math.PI, .86);
-          POSE(mine.right, [FLICK[0][0], lerp(FLICK[0][1], .8, R.grip), ...FLICK[0].slice(2)], FLICK[1], .05);
-        } else { // 右端の札の下の角を、指でつまむ（札の文字には掛からない）
-          const x = lerp(k[3].x, k[2].x, .84), y = lerp(k[3].y, k[2].y, .84);
-          aim(mine.right, S * .9, TIP.pinch, x + away * 120 + (R.dx || 0), y + 3 + away * 90 + (1 - R.grip) * 10 + (R.dy || 0), 9, .12, Math.PI, .8);
-          POSE(mine.right, [lerp(.05, PINCH[0][0], R.grip), lerp(.05, PINCH[0][1], R.grip), ...PINCH[0].slice(2)], PINCH[1], .05);
-        }
+      // もう片方の手（右手）：待っている間も、右端の札の上の角にそっと触れている。パチの時だけ下の角へ移ってつまむ
+      const R = M?.right ? M.right(u, n) : { in: 0, grip: .5, tap: 0, fx: 0, fy: 0, dx: 0, dy: 0 };
+      mine.right.visible = true;
+      {
+        const k = q[n - 1], wb = R.in || 0, gr = lerp(.5 + Math.sin(t * 1.1) * .03, R.grip ?? .5, wb);
+        const RK = window.__rk ||= { along: .84, ox: -8, oy: -6, rz: 2.3, rx: .12, ry: Math.PI, s: .9 };
+        const ax = lerp(k[0].x, k[1].x, RK.along) + RK.ox, ay = lerp(k[0].y, k[1].y, RK.along) + RK.oy, bx = lerp(k[3].x, k[2].x, .84) + (R.dx || 0), by = lerp(k[3].y, k[2].y, .84) + 3 + (R.dy || 0);
+        const px = lerp(ax, bx, wb) + (R.fx || 0) + Math.sin(t * .8) * .5, py = lerp(ay, by, wb) + (R.fy || 0) + (R.tap || 0) * 3 + Math.sin(t * 1.3 + 1) * .5 + (1 - gr) * 8 * wb;
+        aim(mine.right, S * RK.s, TIP.pinch, px, py, 9, RK.rx, RK.ry, RK.rz);
+        const Pc = PINCH[0], br = Math.sin(t * 1.5);   // 指の高さの差：親指と人差し指は伸ばし気味、薬指・小指ほど深く曲げる
+        POSE(mine.right, [lerp(.05, Pc[0], gr) + br * .01, lerp(.05, Pc[1], gr) + Math.sin(t * .9 + 1) * .015, Pc[2] + Math.sin(t * 1.1 + 2) * .02, Pc[3] + Math.sin(t * .8 + 3) * .02, Pc[4] + Math.sin(t * 1.3 + 4) * .025], PINCH[1], .05);
+        drop2.position.set(px + 4 * S, -(py + 9 * S), 10); drop2.scale.set(40 * S, 48 * S, 1); drop2.rotation.z = .35;
       }
       drop.position.set(tx + th.x + 5 * S, -(ty - th.y + 8 * S), 10); drop.scale.set(46 * S, 58 * S, 1); drop.rotation.z = -.35;
       me.shades(q, 26, .5); me.draw();
@@ -425,12 +431,11 @@ async function main() {
     if (you.on) {
       you.walls(oq);
       const mids = oq.map(k => ({ x: (k[0].x + k[1].x + k[2].x + k[3].x) / 4, y: (k[0].y + k[1].y + k[2].y + k[3].y) / 4, h: Math.hypot(k[3].x - k[0].x, k[3].y - k[0].y) }));
-      const cx = mids.reduce((s, p) => s + p.x, 0) / mids.length, cy = mids.reduce((s, p) => s + p.y, 0) / mids.length, h = mids[0].h || 52;
-      const K = window.__oppk ||= { s: .46, dx: .5, dy: .05, rz: 2.7, rx: .1 };
+      const h = mids[0].h || 52, la = mids[0], ra = mids[mids.length - 1], one = mids.length < 2;
       const S = clamp(h / 52, .9, 1.6) * K.s, sway = Math.sin(t * .8 + 2);
-      aim(theirs, S, TIP.opp, cx + h * K.dx + sway * .6, cy + h * K.dy + Math.sin(t * 1.3 + 1) * .6, 7, K.rx, Math.PI, K.rz);
+      aim(theirs, S, TIP.opp, ra.x + h * (one ? .45 : K.ox) + sway * .6, ra.y + h * K.dy + Math.sin(t * 1.3 + 1) * .6, 7, K.rx, Math.PI, K.rz);
       POSE(theirs, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
-      aim(theirs2, S, TIP.opp2, cx - h * K.dx - sway * .6, cy + h * K.dy + Math.sin(t * 1.3 + 2.4) * .6, 7, K.rx, Math.PI, -K.rz);
+      aim(theirs2, S, TIP.opp2, la.x - h * (one ? .45 : K.ox) - sway * .6, la.y + h * K.dy + Math.sin(t * 1.3 + 2.4) * .6, 7, K.rx, Math.PI, -K.rz);
       POSE(theirs2, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
       you.draw();
     }
