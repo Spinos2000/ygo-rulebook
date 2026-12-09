@@ -380,7 +380,7 @@ export function build(ctx) {
   const wp = (R, x, y, z, out_) => out_.set(R.cx - x * K, R.cy - y * K, zRest + z * K);   // 棺の座標 → 盤の座標（浮き上がりきった位置で見る。棺が動いても破片・輪の飛び出しはずれない）
 
   // 棺は画面の端からはみ出さないよう、いちばん端の列では内側へずらす（札は自分のマスから棺へ寄る）
-  const xs = [...REL, ...FOE].map(g => g.at.x), xmid = (Math.min(...xs) + Math.max(...xs)) / 2, xhalf = (Math.max(...xs) - Math.min(...xs)) / 2 - .7 * Wc;
+  const xs = [...REL, ...FOE].map(g => g.at.x), xmid = (Math.min(...xs) + Math.max(...xs)) / 2, xhalf = (Math.max(...xs) - Math.min(...xs)) / 2;   // 12-10 先輩：棺は選んだモンスターの真下（端の列でも内側へずらさない）
   const lim = x => (xhalf > 0 ? Math.max(xmid - xhalf, Math.min(xmid + xhalf, x)) : x);
   const CX1 = () => REL[dflt(0)].at, CX2 = () => FOE[dflt(2)].at;
   // 割れる・弾ける：ばらまきの運動（閉じた式：1回だけはね返る）
