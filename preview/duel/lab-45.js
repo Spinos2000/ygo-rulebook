@@ -1,7 +1,9 @@
 // 卓ごと45度に傾けた実際のプレイ画面で、羽根帚を通しで見るデモ（試作版だけ）。今の卓（demo3d.html）を開き、この画面の中だけで重ね方を変える。
 // 低い順：レイヤー1（渦）→ 配置の枠 → レイヤー2（光の粒）＝下の描画面 → カード（本物の卓の札）→ レイヤー3・4＝上の描画面。名前・LP・手札・ボタンは傾けず一番手前
 // 傾き（真上からの角度）：演出中は45度の見下ろし。普段は 60度（30傾ける）／平ら／45度 を切り替えて比べる
-const PLAY = 45, TILT = 350, HOLD = 1300, BASE = { sixty: 30 };
+// 斜め盤面（先輩が選んだ見え方。斜め版 lab-handhold-tilt と同じカメラ：遠近900px・26度）。?view=old で、従来の60度⇄45度に傾ける版（比較用）
+const OBL = new URLSearchParams(location.search).get('view') !== 'old', OBL_P = 900;
+const PLAY = OBL ? 26 : 45, TILT = 350, HOLD = 1300, BASE = { sixty: OBL ? 26 : 30 };
 // 演出の間は（先輩の暫定採用の案3）：画面全体が舞台になり、LP欄は細く、手札は下がって、卓が中央に大きくなる。
 // 左右のデッキ・墓地などの列は切れないように、盤の上下の横並びへなめらかに移る
 const $ = id => document.getElementById(id);
@@ -340,6 +342,7 @@ async function main() {
     W = innerWidth; H = innerHeight;
     const ratio = Math.min(1.25, devicePixelRatio || 1);
     for (const s of [low, high]) { s.r.setPixelRatio(ratio); s.r.setSize(W, H, false); const b = s.r.getDrawingBufferSize(new THREE.Vector2()); s.post.size(b.x, b.y); }
+    if (OBL) camera.fov = 2 * Math.atan(H / 2 / OBL_P) * 180 / Math.PI;   // 画面の高さごとに、遠近を900pxに保つ（卓のCSSの遠近と同じ）
     camera.aspect = W / H; camera.updateProjectionMatrix();
     fx.layout(W, H, high.r.getDrawingBufferSize(new THREE.Vector2()));
     camHome = camera.position.clone();
@@ -489,6 +492,7 @@ async function main() {
   }, true);
   window.__sfx = sound;
   $('again').onclick = play;
+  { const sw = document.createElement('button'); sw.type = 'button'; sw.textContent = OBL ? '従来の盤面で見る' : '斜め盤面で見る'; sw.onclick = () => { const u = new URL(location.href); if (OBL) u.searchParams.set('view', 'old'); else u.searchParams.delete('view'); location.replace(u); }; $('keys').append(sw); }
   if (MIRROR) { // 見本の切り替え：モンスターを守る／直接攻撃
     const swap = document.createElement('button'); swap.type = 'button'; swap.textContent = DIRECT ? 'モンスターを守る' : '直接攻撃';
     swap.onclick = () => location.replace('lab-45.html?card=mirror' + (DIRECT ? '' : '&direct=1')); $('keys').append(swap);
