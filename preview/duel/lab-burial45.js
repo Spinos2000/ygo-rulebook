@@ -1,7 +1,7 @@
 // おろかな埋葬（段階①アニメーション。効果音とBGMは映像の合格後）。傾く卓の見本 lab-45.html?card=burial で使う。
 // 流れ：全体が紺と黒の怖い空気になり、地面を這う白い霧が画面の外から流れてくる → 盤の中央に相手を向いた石の十字架、こちら側にスコップが刺さり、すぐ相手側に深い落とし穴が開く
 //      → 山札のモンスターが並ぶ（ここで止まって待つ）→ 選んだ札がこちらに裏の柄を見せ、回らずに重力で穴へ落ちる
-//      → スコップが浮かび、掘った土を2回すくって埋めきる → お墓の手前の地面から腕が出て、カードの絵の通りに横のスコップを握る → 少し見せて、腕とスコップとお墓が一緒に沈み、霧が晴れる
+//      → スコップが浮かび、掘った土を2回すくって埋めきる → 埋めた穴の所から相手向きに腕が出て、横のスコップを握る（こちらには手の甲。相手から見てカードの絵の通り） → 少し見せて、腕とスコップとお墓が一緒に沈み、霧が晴れる
 // 6素材：メイン背景＝紺色の空気／背景エフェクト＝画面の外から漂う白い霧／メインオブジェクト＝石の十字架のお墓
 //      ／その横＝お墓の周りの霧と冷たい光／サブ＝スコップ・掘られた土・選んだ札・地面から出る腕／メインエフェクト＝落とし穴と這う煙、土で埋める動き
 // 手の模型は lab-arm-hand.js（models/generic-hand、MIT。LICENSE.md を一緒に置く）
@@ -414,11 +414,11 @@ export function build(ctx) {
   }; };
   const DIGS = [0, 1].map(dig);
   const HIGH = pose([SP[0] - .02, SP[1] + .06, .62], [.34, -.2, .92], [-.25, -.97, -.1]);
-  // 握った形はカードの絵の通り：お墓の手前の地面から腕が出て、指がこちらを向き、親指は刃の側から指の手前に回る。持ち手が左、刃が右下
-  const W = V(bx - .08, G.y - .82, .86), along = V(1, 0, -.2).normalize(), lean = V(0, .26, 1).normalize();
+  // 握った形は相手から見てカードの絵の通り：埋めた穴の所から腕が出て、指は相手を向く（こちらには手の甲）。相手から見て持ち手が左、刃が右下
+  const W = V(O.x + .08, O.y - .1, .98), along = V(-1, 0, -.2).normalize(), lean = V(0, -.26, 1).normalize();
   const upArm = lean.clone().addScaledVector(along, -lean.dot(along)).normalize(), palm = V(0, 0, 0).crossVectors(along, upArm).normalize();
-  const ROOT = V(W.x - .02, W.y + .04, 0);   // 腕が地面を破って出る所
-  const HELDPOSE = pose([0, 0, 0], [-along.x, -along.y, -along.z], [0, -.72, .7]);
+  const ROOT = V(W.x + .02, O.y + .08, 0);   // 腕が地面を破って出る所
+  const HELDPOSE = pose([0, 0, 0], [-along.x, -along.y, -along.z], [0, .22, .975]);   // 刃の面は上向き（どちらから見ても幅が分かる）
   HELDPOSE.p.copy(W).sub(V(0, 1.22, -.03).multiplyScalar(SPADE).applyQuaternion(HELDPOSE.q));
   const WAIT = { p: HELDPOSE.p.clone().add(V(0, 0, .26)), q: HELDPOSE.q };   // 腕が出るまで少し上で待つ
   // 手の置き方：手の中の握る軸（小指側→人差し指側）を、スコップの柄（持ち手→刃）に合わせる
@@ -437,8 +437,8 @@ export function build(ctx) {
       else mix(D.pour, DIGS[1].reach, ease((u - .72) / .28), .25);
       return;
     }
-    // 2回目をかけ終えたら、十字架の上を越えて手前へ回る
-    if (t < REACH - 80) mix(DIGS[1].pour, WAIT, ease(seg(t, FILLED - 200, BURST + 280)), 1.5);
+    // 2回目をかけ終えたら、持ち手を右へ回して、穴の上で待つ
+    if (t < REACH - 80) mix(DIGS[1].pour, WAIT, ease(seg(t, FILLED - 200, BURST + 280)), .7);
     else if (t < HELD) mix(WAIT, HELDPOSE, ease(seg(t, REACH - 80, REACH + 160))); else mix(HELDPOSE, HELDPOSE, 0);
   };
 
