@@ -38,9 +38,9 @@ const T = {
   WRAP2: HOLD + 3050, WRAP2_END: HOLD + 4100,
   GLASS: HOLD + 5000, SHATTER: HOLD + 5700,    // 相手の棺が小刻みに揺れ、ガラスのようになって鎖ごと割れる
   LEAK: HOLD + 6800, BURST: HOLD + 8500,       // 自分の棺が揺れ、黄色い光と紫の闇が漏れ → 思いきり開く
-  EMERGE: HOLD + 8600, EMERGE_END: HOLD + 10350, // 棺の中から手札の魔法使いが出て、マスに降りる
+  EMERGE: HOLD + 8600, EMERGE_END: HOLD + 11850, // 棺の中から手札の魔法使いが出て、マスに降りる
   SINK1: HOLD + 10250, SINK1_END: HOLD + 11050, // 棺は地面へ沈む
-  CASTGO: HOLD + 11150, CASTGO_END: HOLD + 12100, END: HOLD + 12650,
+  CASTGO: HOLD + 11950, CASTGO_END: HOLD + 12900, END: HOLD + 13450,
 };
 
 /** 金の面に映る周りの景色（赤と青の光・白い大きな明かり）。棺と鎖と破片のつや */
@@ -91,9 +91,9 @@ function veil(scene, board) {
     fragmentShader: `varying vec2 wp; uniform vec2 c1, c2; uniform float k, w1, w2, time, S; ${NOISE}
       void main(){ float r1 = length(wp - c1) / S, r2 = length(wp - c2) / S, r = min(r1 * (1.15 - w1 * .15), r2 * (1.15 - w2 * .15) + (1. - w2) * 9.);
         float dk = smoothstep(.15, 1.1, r); float n = fbm(wp * .9 + vec2(time * .1, 0.));
-        vec3 col = vec3(.0, .0, .012) + vec3(.05, .0, .03) * n;
-        vec3 glow = vec3(.5, .04, .1) * exp(-r1 * 3.) * w1 + vec3(.3, .03, .32) * exp(-r1 * 2.2) * w1 * .7 + vec3(.5, .04, .1) * exp(-r2 * 3.) * w2 + vec3(.3, .03, .32) * exp(-r2 * 2.2) * w2 * .7;
-        col += glow; float al = min(.94, (.35 + .6 * dk) * k) ; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
+        vec3 col = vec3(.0, .0, .004) + vec3(.014, .0, .006) * n;
+        vec3 glow = vec3(.2, .015, .03) * exp(-r1 * 4.5) * w1 + vec3(.07, .008, .05) * exp(-r1 * 3.) * w1 + vec3(.2, .015, .03) * exp(-r2 * 4.5) * w2 + vec3(.07, .008, .05) * exp(-r2 * 3.) * w2;
+        col += glow; float al = min(.9, (.5 + .4 * dk) * k) ; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
   m.position.set(board.x, board.y, .012); m.renderOrder = -1.9; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -174,10 +174,10 @@ function fogSheets(scene, board) {
         void main(){ vec2 q = vq * .5; vec2 wind = vec2(time * .05 * spd, time * .012 * spd);
           vec2 w = vec2(fbm(q * .8 + wind + seed), fbm(q * .8 - wind * .7 + seed + 5.));
           float n = fbm(q * 1.1 + (w - .5) * 1.8 + wind * 1.3 + seed);
-          float d = smoothstep(.36, .82, n); d = d * d * (1.2 - .5 * fbm(q * 3. + wind * 2. + seed));
+          float d = smoothstep(.44, .86, n); d = d * d * (1.2 - .5 * fbm(q * 3. + wind * 2. + seed));
           float edge = smoothstep(0., 2.2, min(hf.x - abs(vq.x), hf.y - abs(vq.y)));
-          vec3 col = mix(vec3(.1, .025, .06), vec3(.3, .12, .2), n);
-          gl_FragColor = vec4(col, d * edge * k * (.36 - .14 * lay)); }` }));
+          vec3 col = mix(vec3(.02, .004, .01), vec3(.14, .025, .03), n);
+          gl_FragColor = vec4(col, d * edge * k * (.5 - .2 * lay)); }` }));
     m.position.set(board.x, board.y, .03 + i * .11); m.renderOrder = -1.35 + i * .01; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
   });
   return { meshes, u };
@@ -335,7 +335,7 @@ export function build(ctx) {
   const env = goldEnv(ctx.renderer);
 
   /* メイン背景（下の面）：奥の層・手前の層、盤の暗転、赤と青のもや・星の粒 */
-  const bgF = space(scene, { sc: 1.55, bright: .3, spd: .5, depth: 2.2, order: -3.2 }), bgN = space(scene, { sc: 1, bright: .34, spd: 1, depth: .25, order: -3 });
+  const bgF = space(scene, { sc: 1.55, bright: .15, spd: .5, depth: 2.2, order: -3.2 }), bgN = space(scene, { sc: 1, bright: .17, spd: 1, depth: .25, order: -3 });
   const vl = veil(scene, board);
   const hazeFar = softMotes(scene, LIGHT ? 200 : 320, { order: -1.5 }), hazeNear = softMotes(scene, LIGHT ? 150 : 240, { order: -1.4 });
   const fog = fogSheets(scene, board);   // 机の面に沿う怪しげな霧（必須事項22）
@@ -511,7 +511,7 @@ export function build(ctx) {
     for (let n = 0, nn = LIGHT ? 150 : 240; n < nn && dim > .01; n++) {
       const f = (H(n + 21) + clock * (.05 + H(n + 22) * .06)) % 1;
       const x = bx + (H(n + 24) - .5) * (bw + 1) + Math.sin(clock * .6 + n * 1.3) * .35, y = by + (H(n + 25) - .5) * (bh + .6) + Math.cos(clock * .5 + n * 2.1) * .3, z = .06 + f * 1.3;
-      hazeNear.put(x, y, z, .028 + H(n + 26) * .06, n % 3 ? [1.1, .3, .6] : (n % 2 ? RED : BLUE), dim * Math.sin(f * Math.PI) * (.35 + .45 * H(n + 27)));
+      hazeNear.put(x, y, z, .028 + H(n + 26) * .06, n % 3 ? [.9, .2, .3] : (n % 2 ? RED : BLUE), dim * Math.sin(f * Math.PI) * (.2 + .3 * H(n + 27)));
     }
     hazeFar.end(); hazeNear.end();
     // 机の面に沿う怪しげな霧（濃淡のある立体の層）
@@ -555,7 +555,7 @@ export function build(ctx) {
         A.g.visible = k > .01 && dim > .01; if (!A.g.visible) continue;
         A.g.position.set(c.x, c.y, lerp(-.5 * K, 0, k)); A.g.scale.setScalar(K); A.update(clock, k);
         for (let n = 0; n < (LIGHT ? 12 : 22); n++) { const f = (H(n + 321) + clock * (.2 + H(n + 322) * .25)) % 1, a = H(n + 323) * TAU + clock * .5; fine.put(c.x + Math.cos(a) * 1.65 * K, c.y + Math.sin(a) * 1.65 * K, .2 * K + f * 1.4 * K, (.05 + H(n + 324) * .08) * K, n % 3 ? VIO : YEL, k * Math.sin(f * Math.PI) * .55); }
-        fine.put(c.x, c.y, .1 * K, 2.6 * K, [1.1, .14, .5], k * .14);
+        fine.put(c.x, c.y, .1 * K, 2.6 * K, [1.1, .1, .25], k * .09);
         // 松明の炎：揺れて立ちのぼる（立体の粒を重ねた炎）と、暗い煙
         A.tops.forEach(([tx, ty, tz], j) => {
           const fl = .75 + .25 * Math.sin(clock * 13 + j * 2.1) * Math.sin(clock * 8.3 + j);
@@ -598,7 +598,7 @@ export function build(ctx) {
 
     /* 手札の魔法使い：フィールドの魔法使いが棺に入ったら、手札で光になって消え、光が棺へ移る。弾ける時に棺の中から出て、マスに降りる */
     {
-      const em = seg(t, T.EMERGE, T.EMERGE_END), tgt = HAND[hi], tv = seg(t, T.HFLY, T.HFLY + 650), fl = io(seg(t, T.HFLY + 450, T.HFLY_END));
+      const LAND = T.SINK1_END + 30, em = seg(t, T.EMERGE, T.EMERGE_END), tgt = HAND[hi], tv = seg(t, T.HFLY, T.HFLY + 650), fl = io(seg(t, T.HFLY + 450, T.HFLY_END));
       hc.visible = (t >= T.HFLY && t < T.HFLY + 700) || (t >= T.EMERGE && t < T.EMERGE_END);
       if (t < T.EMERGE) {
         if (t >= T.HFLY && t < T.HFLY_END) {
@@ -617,17 +617,17 @@ export function build(ctx) {
         if (ta > 0 && ta < 1) { fine.put(R1c.x, R1c.y, zRest + .4 * K, 2.4 * K, VIO, Math.exp(-ta / .3) * .4); sparks(ta, .7, V(R1c.x, R1c.y, zRest + .5 * K), 30, 1.8, .08, [WHITE, VIO, BLUE], 1100); }
       } else if (hc.visible) {
         // 棺の中で仰向けに寝た札が、裏側をこちら（自分側）に向けて起き上がり、起ききると回って表が出る。そのあとマスへ降りる
-        const ch = CR * Wc, sc1 = kc * lerp(.62, 1.05, out(seg(em, 0, .4))), hh = ch * .5 * (sc1 / kc);
+        const ch = CR * Wc, sc1 = kc * lerp(.62, 1.05, out(seg(t, T.EMERGE, T.EMERGE + 700))), hh = ch * .5 * (sc1 / kc);
         const S = V(R1c.x, R1c.y, zRest + .05 * K), U = V(R1c.x, R1c.y + .15 * ch, zRest + hh + .45 * K), Ee = V(raw1.x, R1c.y, .03);
-        const A = io(seg(em, 0, .326)), Cc = io(seg(em, .669, 1)), Bs = io(seg(em, .669, .85));   // 起き上がる → 裏を見せたまま少し間 → 回りながらマスへ降りる
-        hc.rotation.order = 'ZXY'; hc.rotation.set(em < .669 ? A * Math.PI / 2 : lerp(Math.PI / 2, 0, Cc), 0, Math.PI + Math.PI * Bs);
-        if (em < .669) hc.position.set(lerp(S.x, U.x, A), lerp(S.y, U.y, A), lerp(S.z, U.z, A) + (em > .326 ? Math.sin((em - .326) * 12) * .04 * K : 0)); else hc.position.set(lerp(U.x, Ee.x, Cc), lerp(U.y, Ee.y, Cc), lerp(U.z, Ee.z, Cc));
-        hc.scale.setScalar(sc1 * (1 - .05 * Cc)); hc.opacity(seg(em, 0, .1));
+        const A = io(seg(t, T.EMERGE, T.EMERGE + 570)), Cc = io(seg(t, LAND, T.EMERGE_END)), Bs = io(seg(t, LAND, LAND + 560));   // 棺が沈みきるまで宙に浮いたまま、そのあとマスへ   // 起き上がる → 裏を見せたまま少し間 → 回りながらマスへ降りる
+        hc.rotation.order = 'ZXY'; hc.rotation.set(t < LAND ? A * Math.PI / 2 : lerp(Math.PI / 2, 0, Cc), 0, Math.PI + Math.PI * Bs);
+        if (t < LAND) hc.position.set(lerp(S.x, U.x, A), lerp(S.y, U.y, A), lerp(S.z, U.z, A) + (t > T.EMERGE + 570 ? Math.sin((t - T.EMERGE - 570) / 160) * .04 * K : 0)); else hc.position.set(lerp(U.x, Ee.x, Cc), lerp(U.y, Ee.y, Cc), lerp(U.z, Ee.z, Cc));
+        hc.scale.setScalar(sc1 * (1 - .05 * Cc)); hc.opacity(seg(t, T.EMERGE, T.EMERGE + 175));
         // 魔力の光：棺の中から立ちのぼり、札のまわりを紫と淡い金の粒がめぐる
         const mk = Math.sin(Math.min(1, em) * Math.PI);
         for (let n = 0; n < (LIGHT ? 22 : 40); n++) { const f = (H(n + 161) + clock * (.5 + H(n + 162) * .6)) % 1, a2 = H(n + 163) * TAU + f * 5; fine.put(hc.position.x + Math.cos(a2) * (.25 + .5 * H(n + 164)) * Wc * (1 - f * .4), hc.position.y + Math.sin(a2) * .3 * Wc, zRest + f * (hh * 2 + .6 * K), (.06 + H(n + 165) * .11) * K, n % 3 ? VIO : YEL, mk * Math.sin(f * Math.PI) * .75); }
         fine.put(R1c.x, R1c.y, zRest + .3 * K, 2.2 * K, VIO, mk * .22); fine.put(hc.position.x, hc.position.y, hc.position.z, 1.4 * K, [1.2, .7, 2.2], mk * .2);
-        if (em > .9 && em < 1) shake = Math.max(shake, .06);
+        if (t > T.EMERGE_END - 120 && t < T.EMERGE_END) shake = Math.max(shake, .06);
       }
     }
 
@@ -770,7 +770,7 @@ export function build(ctx) {
     /* 棺の周りを照らす赤と青の光（金の面が赤と青に染まる）。2つの棺の真ん中から */
     {
       const on = seg(t, T.RISE1 - 200, T.RISE1 + 300) * (1 - seg(t, T.SINK1, T.SINK1_END)) * (t < T.SHATTER ? 1 : .6), mx = (R1c.x + R2c.x) / 2, my = (R1c.y + R2c.y) / 2;
-      lampR.intensity = on * 2.4; lampB.intensity = on * 2.4; lampR.distance = lampB.distance = 14; lampR.position.set(mx - 2.4 * K, my - 1.6 * K, 2.4 * K); lampB.position.set(mx + 2.4 * K, my - 1.6 * K, 2.4 * K);
+      lampR.intensity = on * 1.2; lampB.intensity = on * 1.0; lampR.distance = lampB.distance = 14; lampR.position.set(mx - 2.4 * K, my - 1.6 * K, 2.4 * K); lampB.position.set(mx + 2.4 * K, my - 1.6 * K, 2.4 * K);
     }
 
     /* 墓地の枚数：リリースされた魔法使い（棺が沈む時）・破壊された相手（割れた後）・発動した札（終わり） */
@@ -788,7 +788,7 @@ export function build(ctx) {
   return {
     end: T.END, hold: HOLD, layout: (W_, H_, buf) => { st.layout(W_, H_, buf); measured = null; }, draw,
     low: lows,
-    light: t => { const dim = io(seg(t, 0, 700)) * (1 - io(seg(t, T.END - 1000, T.END - 150))), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, HOLD, HOLD + 300)), p2 = seg(t, T.RISE2 - 200, T.RISE2_END) * (1 - seg(t, T.SHATTER, T.SHATTER + 500)); let hit = 0; for (const f of flashAt) if (t >= f) hit += Math.exp(-(t - f) / 160) * .4; if (t >= T.SHUT_END) hit += Math.exp(-(t - T.SHUT_END) / 110) * .12; return 1 - dim * (.74 - .3 * pick + .06 * p2) + hit; },
+    light: t => { const dim = io(seg(t, 0, 700)) * (1 - io(seg(t, T.END - 1000, T.END - 150))), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, HOLD, HOLD + 300)), p2 = seg(t, T.RISE2 - 200, T.RISE2_END) * (1 - seg(t, T.SHATTER, T.SHATTER + 500)); let hit = 0; for (const f of flashAt) if (t >= f) hit += Math.exp(-(t - f) / 160) * .4; if (t >= T.SHUT_END) hit += Math.exp(-(t - T.SHUT_END) / 110) * .12; return 1 - dim * (.86 - .3 * pick + .06 * p2) + hit; },
     white: t => { let w = 0; for (const f of flashAt) if (t >= f) w += Math.exp(-(t - f) / 120) * .5; return Math.min(.65, w); },
     chosen: () => step() < 0,
     times: { HOLD, ...T },
