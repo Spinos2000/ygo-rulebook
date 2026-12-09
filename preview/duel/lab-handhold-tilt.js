@@ -121,7 +121,7 @@ async function main() {
     const m = new THREE.MeshStandardMaterial({ color: 0xd19c80, roughness: .6, metalness: 0, emissive: 0x2e140c, emissiveIntensity: .55 });
     m.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSk;\n#ifdef USE_SKINNING\nattribute float thick;\n#endif').replace('#include <begin_vertex>', `#include <begin_vertex>\nvSk = position * ${unit.toFixed(1)};`)
-        .replace('#include <project_vertex>', `#include <project_vertex>\n#ifdef USE_SKINNING\ngl_Position.z -= thick * .03;\n#endif`)
+        .replace('#include <project_vertex>', `#include <project_vertex>\n#ifdef USE_SKINNING\ngl_Position.z -= clamp(thick * 3., 0., 1.) * .03;\n#endif`)
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed += normalize(objectNormal) * (${INFLATE.toFixed(5)} + ${THUMB_EXTRA.toFixed(5)} * thick);\n#endif`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vSk;
@@ -145,12 +145,13 @@ async function main() {
     g.updateMatrixWorld(true);
     const bones = {}; g.traverse(o => { if (o.isBone) bones[o.name] = o; });
     const mat = new THREE.MeshStandardMaterial({ color: 0xe9c9bc, roughness: .3, metalness: 0, emissive: 0x2a1410, emissiveIntensity: .35 });
+    const thumbMat = mat.clone(); thumbMat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\ngl_Position.z -= .03;`); }; thumbMat.customProgramCacheKey = () => 'thumbnail1';   // 親指の爪も札より手前
     for (const [f, hw, hl] of [['thumb', .0078, .0085], ['index-finger', .0058, .0072], ['middle-finger', .0060, .0074], ['ring-finger', .0056, .0070], ['pinky-finger', .0048, .0060]]) {
       const tip = bones[f + '-tip'], dist = bones[f + '-phalanx-distal']; if (!tip || !dist) continue;
       const q = tip.getWorldQuaternion(new THREE.Quaternion()).invert();
       const fl = tip.getWorldPosition(V(0, 0, 0)).sub(dist.getWorldPosition(V(0, 0, 0))).normalize().applyQuaternion(q), dl = V(0, 0, -1).applyQuaternion(q);   // 指の向き・手の甲の向き（骨の座標）
       const X = V(0, 0, 0).crossVectors(fl, dl).normalize(), Z = V(0, 0, 0).crossVectors(X, fl).normalize();
-      const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), mat);
+      const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), f === 'thumb' ? thumbMat : mat);
       nail.scale.set(hw, hl, .0017); nail.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, fl, Z));
       nail.position.copy(fl).multiplyScalar(-.0055).addScaledVector(dl, .0072); nail.frustumCulled = false; tip.add(nail);
     }
@@ -386,6 +387,10 @@ async function main() {
     g.scale.setScalar(scale); g.rotation.set(rx, ry, rz, 'ZXY');
     g.position.set(x, -y, z).sub(tip.clone().multiplyScalar(scale).applyQuaternion(g.quaternion));
   };
+  const GRIPS = {   // 握り方の3案：違いは握る位置（e＝札の下から何割か／out＝外へ何mmずらすか）・手の向き・扇の開きだけ
+    A: { name: '下端を握る', deg: 40, e: .08, out: 34, rz: .1 },
+    B: { name: '中ほどを握る', deg: 40, e: .5, out: 26, rz: .6 },
+    C: { name: '左右端を外から握る', deg: 56, e: .3, out: 34, rz: .1 } };
   const GRIP = .3;   // 札の高さの何割の所を持つか（下から）
   let shown = true, rest = null;
   // x の所で一番上にある札の、下のふちの高さ
@@ -405,7 +410,7 @@ async function main() {
     return inside * 2 > pick.length;
   };
   /* 手の置き方の調整値（mm と角度。確かめ用に外から変えられる） */
-  const PZ = window.__pz ||= { h: { rx: -.28, ry: .1, rz: .2, z: 3, k: .8, out: 30 }, r: { pm: .5, ox: -60, oy: -112, bx: -30, by: -128, rx: .12, ry: Math.PI, rz: .1, z: -50 }, o: { pm: 1, ox: 12, oy: -4, rx: 0, ry: Math.PI, rz: .3, z: -30 } };
+  const PZ = window.__pz ||= { h: { rx: -.28, ry: .1, rz: .2, z: 3, k: .8, out: 12, e: .08 }, r: { pm: .5, ox: -60, oy: -112, bx: -30, by: -128, rx: .12, ry: Math.PI, rz: .1, z: -50 }, o: { pm: 1, ox: 12, oy: -4, rx: 0, ry: Math.PI, rz: .3, z: -30 } };
   const layout = (now) => {
     cover();
     { const bn = boardOf()?.getBoundingClientRect().bottom || 0; if (!closed() && Math.abs(bn - lastBB) > 2) { arrange(); fit(); } }   // 盤面の大きさが変わったら、扇を置き直す
@@ -438,7 +443,7 @@ async function main() {
       const breathe = Math.sin(t * 1.5), sway = Math.sin(t * .9);
       // 持つ手（左手）：4本の指は札の後ろ。親指の先だけが札の下のふちに掛かる（名前や文は隠さない）
       const lq = rest[0], bw = Math.max(1, lq[2].x - lq[3].x);
-      const ux = (lq[2].x - lq[3].x) / bw, uy = (lq[2].y - lq[3].y) / bw, edge = n > 1 ? GRIP : 0;
+      const ux = (lq[2].x - lq[3].x) / bw, uy = (lq[2].y - lq[3].y) / bw, edge = n > 1 ? PZ.h.e : 0;
       // 一番外側の札の左のふち（下から約1/3）に親指の腹をそっと当てる。説明文の枠より外なので文字は隠れない
       const tx = n > 1 ? lerp(lq[3].x, lq[0].x, edge) + ux * 3 * S - PZ.h.out * S : mid - 20 * S;
       const ty = n > 1 ? lerp(lq[3].y, lq[0].y, edge) + uy * 3 * S : lerp(lq[3].y, lq[2].y, clamp((mid - 20 * S - lq[3].x) / bw)) - cardH * .045;
@@ -518,6 +523,11 @@ async function main() {
   // 確かめ用：指定した動きの指定の所で止めて描く
   window.__hold = { get move() { return move; }, room, mine, theirs, theirs2, play: (name, u) => { cancelAnimationFrame(raf); raf = 0; const now = performance.now(); if (!name) { move = null; settle(); layout(now); return; } if (move?.name !== name) { settle(); start(name, now); } move.at = now - u * move.ms; layout(now); }, resume: () => { move = null; settle(); nextAt = performance.now() + 800; wake(); } };
 
+  let gripKey = 'A';
+  const setGrip = k => { const g = GRIPS[k]; if (!g) return; gripKey = k; FAN.deg = g.deg; Object.assign(PZ.h, { e: g.e, out: g.out, rz: g.rz }); if ($('grip')) $('grip').textContent = '握り' + k + '：' + g.name.replace('を握る', '').replace('を外から', ''); renew(); };
+  window.__setGrip = setGrip;
+  if ($('grip')) $('grip').onclick = () => setGrip({ A: 'B', B: 'C', C: 'A' }[gripKey]);
+  { const q = new URLSearchParams(location.search).get('grip'); setGrip(GRIPS[q] ? q : 'A'); }
   layout(performance.now());
   $('wait').hidden = true; $('keys').hidden = false;
   wake();
