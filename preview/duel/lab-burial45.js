@@ -1,9 +1,10 @@
 // おろかな埋葬（段階①アニメーション。効果音とBGMは映像の合格後）。傾く卓の見本 lab-45.html?card=burial で使う。
-// 流れ：全体が紺色になり、白い霧が画面の外から漂ってくる → 中央に相手を向いた大きな石の十字架、こちら側にスコップが刺さり、相手側に渦の穴が開く
-//      → すぐ山札のモンスターが並ぶ（ここで止まって待つ）→ 選んだ札が白い煙をまとって穴へ吸い込まれる
-//      → スコップが浮かび上がり、掘った土を3回すくって埋め、2回たたいて元の場所に刺さる → お墓とスコップは地面にもぐって消え、霧が晴れる
-// 6素材：メイン背景＝紺色の空気／背景エフェクト＝画面の外から漂う白い霧／メインオブジェクト＝大きな石の十字架のお墓
-//      ／その横＝お墓の周りの霧と冷たい光／サブ＝刺さったスコップ・掘られた土・選んだ札／メインエフェクト＝吸い込む渦の穴と白い煙、土で埋める動き
+// 流れ：全体が紺色になり、白い霧が画面の外から漂ってくる → 盤の中央に相手を向いた石の十字架、こちら側にスコップが刺さり、すぐ相手側に渦の穴が開く
+//      → 山札のモンスターが並ぶ（ここで止まって待つ）→ 選んだ札が白い煙をまとい、こちらに裏の柄を見せて穴へ吸い込まれる
+//      → スコップが浮かび、掘った土を2回すくって埋めきる → 埋めた所から腕が出て、横になったスコップを握る → 少し見せて、腕とスコップとお墓が一緒に沈み、霧が晴れる
+// 6素材：メイン背景＝紺色の空気／背景エフェクト＝画面の外から漂う白い霧／メインオブジェクト＝石の十字架のお墓
+//      ／その横＝お墓の周りの霧と冷たい光／サブ＝スコップ・掘られた土・選んだ札・地面から出る腕／メインエフェクト＝吸い込む渦の穴と白い煙、土で埋める動き
+// 手の模型は lab-arm-hand.js（models/generic-hand、MIT。LICENSE.md を一緒に置く）
 // 座標は卓と同じ（x＝右、y＝相手側、z＝卓から上）。地面（z=0）より下は「見えない地面の板」で隠し、穴の口からだけ中が見える
 import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
@@ -14,11 +15,12 @@ const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Ma
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
 
 // 時刻（ms）。0＝発動モーションの後。HOLD で止まって選ぶのを待つ
-const RISE = 150, UP = 1000, STAB = 1230, OPEN = 650, OPENED = 1600, FAN = 1750, HOLD = 2750;
-// 選んだ後：札が穴の上へ → DIVE から渦へ吸い込まれ GONE で消える → LIFT でスコップが浮き、SCOOP から3回すくって埋める → PAT でたたく → BACK で刺し直す → SINK でもぐる
-const DIVE = HOLD + 950, GONE = HOLD + 1850, LIFT = HOLD + 1700, SCOOP = HOLD + 2250, EACH = 760, PAT = SCOOP + EACH * 3, BACK = PAT + 560, STUCK = BACK + 520;
-const SINK = STUCK + 220, CAST = STUCK + 500, END = STUCK + 1850;
-
+const RISE = 150, UP = 850, STAB = 1050, OPEN = 500, OPENED = 1250, FAN = 1400, HOLD = 2300;
+// 選んだ後：札が穴の上へ → DIVE から渦へ吸い込まれ GONE で消える → LIFT でスコップが浮き、SCOOP から2回すくって埋めきる（FILLED）
+//          → BURST で腕が飛び出し、REACH で伸びきって HELD で握り終える → SINK で全部いっしょに沈む
+const DIVE = HOLD + 800, GONE = HOLD + 1500, LIFT = HOLD + 1380, SCOOP = HOLD + 1700, EACH = 720, FILLED = SCOOP + EACH * 2;
+const BURST = FILLED + 180, REACH = BURST + 480, HELD = BURST + 820, SINK = HELD + 1000, CAST = SINK + 150, END = SINK + 1550;
+const CROSS = .76, SPADE = .86, HAND = .0048;   // 十字架・スコップ・手の大きさ
 const N3 = `
 float h3(vec3 p){ p = fract(p * .3183099 + vec3(.11, .27, .43)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -187,6 +189,7 @@ function vortex(scene, R, DEPTH) {
         col += vec3(.20, .48, 1.05) * arm * smoothstep(.34, .72, n) * deep * 1.1;
         col += vec3(.85, 1.05, 1.5) * pow(arm, 4.) * smoothstep(.55, .8, n) * deep * .8;
         col += vec3(.08, .22, .62) * smoothstep(.62, .95, vd) * smoothstep(.45, .8, n3(vec3(cos(twist * 2.) * 3., sin(twist * 2.) * 3., time * 2.))) * .8;
+        col += vec3(.07, .24, .62) * smoothstep(.03, .12, vd) * (1. - smoothstep(.12, .42, vd)) * (.45 + 1.1 * n);
         col *= power;
         float lip = 1. - smoothstep(.015, .11 + .06 * n, vd);
         vec3 earth = mix(vec3(.035, .018, .009), vec3(.13, .075, .042), n3(vp * 9.)) * (.6 + .8 * n3(vp * 27.));
@@ -223,7 +226,7 @@ function ground(scene) {
 
 /* ---------- メインオブジェクト：大きな石の十字架（x＝横、y＝上、z＝正面。足元は地面の下まで） ---------- */
 function cross(scene) {
-  const a = .25, s = .86, c = 1.66, b = .25, top = 2.42, foot = -.35;
+  const a = .22, s = .75, c = 1.86, b = .22, top = 2.55, foot = -.35;
   const corners = [[-a, foot], [a, foot], [a, c - b], [s, c - b], [s, c + b], [a, c + b], [a, top], [-a, top], [-a, c + b], [-s, c + b], [-s, c - b], [-a, c - b]];
   const pts = [];
   corners.forEach(([x, y], i) => {   // 辺を細かく分けて、欠けたふちにする
@@ -277,11 +280,11 @@ function shovel(scene) {
   tube([V(-wide(1), L, dish(-1, 1)), V(0, L + .035, -.05), V(wide(1), L, dish(1, 1))], .026, dark, 16);
   tube([V(0, L * .38, dish(0, .38) + .012), V(0, L * .75, dish(0, .75) + .02), V(0, L + .08, -.03)], .028, steel, 14);
   const rod = (y0, y1, r0, r1, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, 14), mat); m.position.set(0, (y0 + y1) / 2, -.03); group.add(m); return m; };
-  rod(L - .02, L + .22, .085, .066, dark); rod(L + .2, L + .93, .058, .056, wood); rod(L + .9, L + 1.02, .068, .064, dark);
+  rod(L - .02, L + .22, .085, .066, dark); rod(L + .2, L + .93, .07, .069, wood); rod(L + .9, L + 1.02, .08, .076, dark);
   const y = L + 1.0;
   tube([V(0, y, -.03), V(-.14, y + .12, -.03), V(-.18, y + .26, -.03), V(-.13, y + .33, -.03), V(0, y + .335, -.03), V(.13, y + .33, -.03), V(.18, y + .26, -.03), V(.14, y + .12, -.03), V(0, y, -.03)], .045, dark, 48);
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(.062, .062, .22, 14), wood); grip.rotation.z = Math.PI / 2; grip.position.set(0, y + .335, -.03); group.add(grip);
-  group.scale.setScalar(1.24);
+  group.scale.setScalar(SPADE);
   return { group, L };
 }
 
@@ -304,17 +307,17 @@ function panel(B, pick) {
   return { box, cards, say, set };
 }
 
-/** ctx.burial：{ ui, monsters:[{code, name, face}], deck（山札の置き場）, grave（自分の墓地の置き場）, hand（自分の手札の要素）, counts(left, sent, cast, i) } */
+/** ctx.burial：{ ui, monsters:[{code, name, face}], deck（山札の置き場）, grave（自分の墓地の置き場）, hand（自分の手札の要素）, arm(side)（手と腕を作る）, counts(left, sent, cast, i) } */
 export function build(ctx) {
   begin(ctx);
   const st = stage(ctx), { scene } = st, B = ctx.burial;
   const board = at3d(ctx.board) || { x: 0, y: 0, w: 5.8, h: 7.6 };
   const bx = board.x, by = board.y, bw = board.w, bh = board.h;
   const cc = ctx.cast, to = cc ? cc.to : { x: bx, y: by - bh * .28, w: .7 };
-  const R = 1.12, DEPTH = 2.5;
-  const G = V(bx, by - .72, 0);                          // お墓の足元
-  const O = V(bx, by + 2.48, 0);                         // 穴の中心（お墓の正面＝相手側）
-  const HEAP = [V(bx - 1.74, O.y - .45, 0), V(bx + 1.74, O.y - .45, 0)];
+  const R = .72, DEPTH = 1.8;
+  const G = V(bx, by - 1.02, 0);                           // お墓の足元
+  const O = V(bx, by + .46, 0);                          // 穴の中心（お墓の正面＝相手側。すぐ後ろ）
+  const HEAP = [V(bx - 1.12, O.y - .08, 0), V(bx + 1.12, O.y - .08, 0)];
 
   const bg = sky(scene), plate = ground(scene);
   const floor = pools(scene, 24, -1.5), dark = pools(scene, 16, -1.56, false), lift = pools(scene, 16, 3.05);
@@ -324,6 +327,8 @@ export function build(ctx) {
   const heaps = [mound(scene, 1.7), mound(scene, 4.2)], foot = mound(scene, 2.9);
   const hole = vortex(scene, R, DEPTH), fill = filling(scene, R);
   const grave = cross(scene), spade = shovel(scene);
+  const arm = B.arm ? B.arm('left') : null, reach = new THREE.Group();   // 地面から出る腕（左手。親指がスコップの握り手の側）
+  if (arm) { arm.set(0, 1); arm.scale.setScalar(HAND); reach.add(arm); reach.visible = false; scene.add(reach); }
   const lamp = new THREE.PointLight(0x8fc4ff, 0, 9, 1.5), back_ = new THREE.PointLight(0xbfd6ff, 0, 8, 1.4), rig = new THREE.Group(); rig.add(lamp, back_); scene.add(rig);
   const backTex = tex(cardBack());
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), backTex); holder.add(card); holder.visible = false; scene.add(holder); return { holder, card }; };
@@ -340,17 +345,27 @@ export function build(ctx) {
 
   let measured = null;
   const layoutFan = () => {
-    if (measured && measured.W === innerWidth && measured.Hh === innerHeight) return measured;
+    // 手札は演出が始まると下へ動くので、飛ばした直後などは位置が変わる。0.12秒ごとに測り直し、ずれていたらなめらかに寄せる
+    const old = measured && measured.W === innerWidth && measured.Hh === innerHeight ? measured : null;
+    if (old && now() - old.at < 120) return old;
     const W = innerWidth, Hh = innerHeight, n = B.monsters.length, d = B.deck.getBoundingClientRect();
     const top = Math.min(Hh, ...[...B.hand.querySelectorAll(':scope > [data-uid]')].map(e => e.getBoundingClientRect().top));
     let cw = Math.min(88, (W - 28) / (n * 1.08)), ch = cw * 344 / 236, mid = W / 2, y = Math.min(Hh * .755, top - 80 - ch / 2);   // 低い画面でも案内が手札に重ならない高さ
     if (W > 860) { // 横長：手札が下に大きく出るので、案内ごと手札より上に置き、卓の中央に寄せる
       cw = Math.min(cw, 68, Math.max(48, (top - 100) * 236 / 344)); ch = cw * 344 / 236;
       y = top - 62 - ch / 2;
+      // 墓と穴は盤の中央の小さな範囲なので、入る高さがあれば札と案内を穴より上に置いて隠さない
+      const parent = bg.m.parent;
+      if (parent) {
+        parent.updateMatrixWorld(); ctx.camera.updateMatrixWorld();
+        const rimTop = (1 - parent.localToWorld(V(O.x, O.y + R * 1.2, 0)).project(ctx.camera).y) / 2 * Hh;
+        if (rimTop - 50 - ch >= 40) y = rimTop - 50 - ch / 2;
+      }
       const half = n * cw * 1.08 / 2 + 8, b = ctx.board;
       mid = Math.min(W - half, Math.max(half, b.left + b.width / 2));
     }
-    return measured = { W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: B.monsters.map((_, i) => { const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.08, y: y + k * k * 4, rz: k * 4, ry: -k * 6 }; }) };
+    if (old && Math.abs(y - old.y) > .5) y = old.y + (y - old.y) * .6;
+    return measured = { at: now(), W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: B.monsters.map((_, i) => { const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.08, y: y + k * k * 4, rz: k * 4, ry: -k * 6 }; }) };
   };
 
   // 画面で並んでいた札の位置と大きさから、同じ見え方になる3Dの置き方を作る（瞬間移動に見せない）
@@ -373,7 +388,7 @@ export function build(ctx) {
     const parent = bg.m.parent; if (!parent) return;
     parent.updateMatrixWorld(); parent.worldToLocal(eyeL.copy(ctx.camera.position));
     const dz = Math.max(.5, eyeL.z - O.z);
-    shear.set((O.x - eyeL.x) / dz, (O.y - eyeL.y) / dz).multiplyScalar(.82);
+    shear.set((O.x - eyeL.x) / dz, (O.y - eyeL.y) / dz).multiplyScalar(.82); shear.x += .3;
     hole.u.shear.value.copy(shear);
   };
   const depthAt = (v, out_ = new THREE.Vector3()) => out_.set(O.x + shear.x * v * DEPTH, O.y + shear.y * v * DEPTH, -v * DEPTH);
@@ -381,48 +396,55 @@ export function build(ctx) {
   /* ---- スコップの置き方 ---- */
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
   const pose = (tip, axis, normal) => { Y.set(...axis).normalize(); Z.set(...normal); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); return { p: V(...tip), q: new THREE.Quaternion().setFromRotationMatrix(M.makeBasis(X, Y, Z)) }; };
-  const SP = [bx + 1.06, by - 1.42];
-  const STANDING = pose([SP[0], SP[1], -.2], [.22, -.16, .96], [-.3, -.95, -.1]);
-  const side = k => k % 2 ? 1 : -1;   // すくう順：左 → 右 → 左
+  const SP = [bx + .86, G.y - .24];
+  const STANDING = pose([SP[0], SP[1], -.12], [.22, -.16, .96], [-.3, -.95, -.1]);
+  const side = k => k ? -1 : 1;   // すくう順：右（刺さっていた側）→ 左
   const dig = k => { const s = side(k), h = HEAP[s < 0 ? 0 : 1]; return {
-    reach: pose([h.x - s * .06, h.y + .02, .42], [s * .38, -.42, .82], [-s * .55, .35, .75]),
-    bite: pose([h.x - s * .22, h.y + .06, .06], [s * .5, -.52, .69], [-s * .45, .45, .77]),
-    carry: pose([O.x + s * .5, O.y - .3, 1.0], [s * .58, -.62, .53], [-s * .25, .35, .9]),
-    pour: pose([O.x + s * .16, O.y - .06, .86], [s * .76, -.62, .16], [-s * .5, -.15, -.85]),
+    reach: pose([h.x - s * .04, h.y + .01, .28], [s * .55, -.2, .81], [-s * .75, .2, .6]),
+    bite: pose([h.x - s * .14, h.y + .03, .03], [s * .66, -.22, .55], [-s * .6, .25, .76]),
+    carry: pose([O.x + s * .42, O.y - .1, .92], [s * .82, -.2, .52], [-s * .45, .2, .87]),
+    pour: pose([O.x + s * .2, O.y - .08, .84], [s * .9, -.2, .38], [-s * .5, -.1, -.86]),
   }; };
-  const DIGS = [0, 1, 2].map(dig);
-  const HIGH = pose([SP[0] - .1, SP[1] + .15, 1.2], [.35, -.2, .9], [-.25, -.97, -.1]);
-  const PATUP = pose([O.x - .2, O.y - .05, .86], [.74, -.6, .3], [-.2, .2, .96]), PATDOWN = pose([O.x - .2, O.y - .05, .24], [.8, -.6, .04], [0, 0, 1]);
+  const DIGS = [0, 1].map(dig);
+  const HIGH = pose([SP[0] - .02, SP[1] + .06, .62], [.34, -.2, .92], [-.25, -.97, -.1]);
+  // 握った形：握り手が左、刃が右の横向き（刃は少し下がる）。W＝握る点、手のひらはこちら向き
+  const W = V(O.x - .07, O.y - .34, 1.24), along = V(1, 0, -.13).normalize(), upArm = V(0, -.1, 1).addScaledVector(along, -V(0, -.1, 1).dot(along)).normalize();
+  const palm = V(0, 0, 0).crossVectors(along, upArm).normalize();
+  const HELDPOSE = pose([0, 0, 0], [-along.x, -along.y, -along.z], [0, -.72, .7]);
+  HELDPOSE.p.copy(W).sub(V(0, 1.22, -.03).multiplyScalar(SPADE).applyQuaternion(HELDPOSE.q));
+  const WAIT = { p: HELDPOSE.p.clone().add(V(0, 0, .22)), q: HELDPOSE.q };   // 腕が出るまで少し上で待つ
+  // 手の置き方：手の中の握る軸（人差し指側→小指側）を、スコップの柄に合わせる
+  const gx = V(.96, -.27, 0).normalize(), gz = V(0, 0, 1), gu = V(0, 0, 0).crossVectors(gz, gx);
+  const handQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, upArm, palm).multiply(new THREE.Matrix4().makeBasis(gx, gu, gz).transpose()));
+  const handP = W.clone().sub(V(11, 17.5, 25.5).multiplyScalar(HAND).applyQuaternion(handQ));
   const mix = (a, b, k, lift = 0) => { spade.group.position.lerpVectors(a.p, b.p, k); spade.group.position.z += Math.sin(k * Math.PI) * lift; spade.group.quaternion.slerpQuaternions(a.q, b.q, k); };
   const setSpade = t => {
     if (t < LIFT) { mix(STANDING, STANDING, 0); return; }
-    if (t < SCOOP) { const k = ease(seg(t, LIFT, LIFT + 330)); if (t < LIFT + 330) mix(STANDING, HIGH, k); else mix(HIGH, DIGS[0].reach, ease(seg(t, LIFT + 300, SCOOP)), .2); return; }
-    if (t < PAT) {
-      const k = Math.min(2, Math.floor((t - SCOOP) / EACH)), u = (t - SCOOP - k * EACH) / EACH, D = DIGS[k];
+    if (t < SCOOP) { if (t < LIFT + 220) mix(STANDING, HIGH, ease(seg(t, LIFT, LIFT + 220))); else mix(HIGH, DIGS[0].reach, ease(seg(t, LIFT + 200, SCOOP)), .1); return; }
+    if (t < FILLED) {
+      const k = Math.min(1, Math.floor((t - SCOOP) / EACH)), u = (t - SCOOP - k * EACH) / EACH, D = DIGS[k];
       if (u < .18) mix(D.reach, D.bite, inn(u / .18));
-      else if (u < .52) mix(D.bite, D.carry, ease((u - .18) / .34), .35);
+      else if (u < .52) mix(D.bite, D.carry, ease((u - .18) / .34), .18);
       else if (u < .72) mix(D.carry, D.pour, ease((u - .52) / .2));
-      else mix(D.pour, k < 2 ? DIGS[k + 1].reach : PATUP, ease((u - .72) / .28), .45);
+      else mix(D.pour, k < 1 ? DIGS[1].reach : WAIT, ease((u - .72) / .28), .25);
       return;
     }
-    if (t < BACK) { const u = (t - PAT) / (BACK - PAT), v = (u * 2) % 1, down = v < .45 ? inn(v / .45) : 1 - out((v - .45) / .55); mix(PATUP, PATDOWN, u >= 1 ? 0 : down); return; }
-    const k = seg(t, BACK, STUCK);
-    if (k < .62) mix(PATUP, HIGH, ease(k / .62), .5); else mix(HIGH, STANDING, inn((k - .62) / .38));
+    if (t < HELD) mix(WAIT, HELDPOSE, ease(seg(t, REACH - 80, REACH + 160))); else mix(HELDPOSE, HELDPOSE, 0);
   };
 
   /* ---- 描く ---- */
   const A = V(0, 0, 0), Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), AX = V(1, 0, 0), AZ = V(0, 0, 1);
   const WHITE = [.70, .78, .92], PALE = [.52, .62, .82], COLD = [.20, .45, 1.15];
   // 札の動き（t の関数なので、煙の尾も同じ式で後ろをたどれる）
-  const HOVER = V(O.x, O.y - .42, 1.62);
+  const HOVER = V(O.x + .06, O.y - .3, 1.18), AY = V(0, 1, 0), Qc = new THREE.Quaternion();
   const cardAt = (t, from, out_) => {
     const u1 = ease(seg(t, HOLD + 40, DIVE)), u2 = seg(t, DIVE, GONE), e = u2 * u2 * (3 - 2 * u2) * .4 + u2 * u2 * u2 * .6;
-    out_.p.lerpVectors(from.p, HOVER, u1); out_.p.z += Math.sin(u1 * Math.PI) * .45;
-    if (u2 > 0) { depthAt(.6, A); out_.p.lerp(A, e); const a = u2 * u2 * 8.5, r = R * .55 * Math.sin(Math.min(1, u2 * 1.15) * Math.PI); out_.p.x += Math.sin(a) * r; out_.p.y += (1 - Math.cos(a)) * r * .45; }
-    Qa.setFromAxisAngle(AX, .62 - e * .5); Qb.setFromAxisAngle(AZ, Math.sin(u1 * 3) * .12 + u2 * u2 * 9);
-    out_.q.slerpQuaternions(from.q, Qb.multiply(Qa), u1);
-    out_.s = lerp(from.s, .98, u1) * (1 - .72 * e);
-    out_.dark = 1 - .96 * ease(seg(u2, .38, .92)); out_.a = 1 - seg(u2, .84, 1);
+    out_.p.lerpVectors(from.p, HOVER, u1); out_.p.z += Math.sin(u1 * Math.PI) * .3;
+    if (u2 > 0) { depthAt(.55, A); out_.p.lerp(A, e); const a = u2 * u2 * 8.5, r = R * .42 * Math.sin(Math.min(1, u2 * 1.15) * Math.PI); out_.p.x += Math.sin(a) * r; out_.p.y += (1 - Math.cos(a)) * r * .45; }
+    Qa.setFromAxisAngle(AX, .66 - e * .42); Qb.setFromAxisAngle(AZ, Math.sin(u1 * 3) * .1 + u2 * u2 * 4.2);
+    out_.q.slerpQuaternions(from.q, Qa.multiply(Qb), u1).multiply(Qc.setFromAxisAngle(AY, Math.PI * ease(seg(u1, .18, .82))));   // 札の面の中で回すので、裏がこちらを向いたまま
+    out_.s = lerp(from.s, .74, u1) * (1 - .66 * e);
+    out_.dark = 1 - .96 * ease(seg(u2, .46, .94)); out_.a = 1 - seg(u2, .86, 1);
     return out_;
   };
   const cp = { p: V(0, 0, 0), q: new THREE.Quaternion(), s: 1, dark: 1, a: 1 }, tr = { p: V(0, 0, 0), q: new THREE.Quaternion(), s: 1, dark: 1, a: 1 };
@@ -438,41 +460,48 @@ export function build(ctx) {
     let shake = 0;
 
     // メイン背景：紺色の空気（盤の外も端まで）と、盤の札も染める薄い膜
-    bg.u.alpha.value = .955 * air; bg.u.time.value = clock; bg.m.visible = air > .002; bg.m.position.set(bx, by, 0);
+    bg.u.alpha.value = .92 * air; bg.u.time.value = clock; bg.m.visible = air > .002; bg.m.position.set(bx, by, 0);
 
     floor.begin(); dark.begin(); lift.begin(); far.begin(clock); near.begin(clock); motes.begin(); soil.begin();
 
     // 穴の開き具合・埋まり具合
     const open = ease(seg(t, OPEN, OPENED));
-    const pours = [0, 1, 2].map(k => SCOOP + k * EACH + EACH * .6);
-    const filled = .3 * ease(seg(t, pours[0] + 120, pours[0] + 520)) + .34 * ease(seg(t, pours[1] + 120, pours[1] + 520)) + .36 * ease(seg(t, pours[2] + 120, pours[2] + 520));
-    const closed = filled >= .999 && t > PAT;
+    const pours = [0, 1].map(k => SCOOP + k * EACH + EACH * .6);
+    const filled = .5 * ease(seg(t, pours[0] + 100, pours[0] + 460)) + .5 * ease(seg(t, pours[1] + 100, pours[1] + 460));
+    const closed = filled >= .999;
     const rad = R * Math.max(.0008, open);
     const showHole = open > .001 && !closed;
     plate.mask.visible = true; plate.mask.position.set(O.x, O.y, 0); plate.mask.scale.set(closed ? .0008 : rad, closed ? .0008 : rad, 1);
     const whole = ease(seg(t, SINK, SINK + 800));
-    plate.veil.visible = air * (1 - whole) > .004; plate.veil.position.set(O.x, O.y, .045); plate.veil.scale.set(rad, rad, 1); plate.veil.material.opacity = .3 * air * (1 - whole);
-    plate.full.visible = air * whole > .004; plate.full.position.set(bx, by, .045); plate.full.material.opacity = .3 * air * whole;
+    plate.veil.visible = air * (1 - whole) > .004; plate.veil.position.set(O.x, O.y, .045); plate.veil.scale.set(rad, rad, 1); plate.veil.material.opacity = .25 * air * (1 - whole);
+    plate.full.visible = air * whole > .004; plate.full.position.set(bx, by, .045); plate.full.material.opacity = .25 * air * whole;
     hole.wall.visible = hole.inner.visible = showHole;
-    hole.u.rad.value = rad; hole.u.time.value = clock; hole.u.at.value.set(O.x, O.y, 0); hole.u.power.value = (1 - .55 * filled) * (1 + .5 * Math.exp(-(((t - GONE) / 220) ** 2)));
+    hole.u.rad.value = rad; hole.u.time.value = clock; hole.u.at.value.set(O.x, O.y, 0); hole.u.power.value = (1 - .82 * filled) * (1 + .5 * Math.exp(-(((t - GONE) / 220) ** 2)));
     // 埋める土の面
-    const level = lerp(.62, 0, filled), flat = ease(seg(t, SINK + 120, SINK + 1000));
+    const level = lerp(.5, 0, filled), flat = ease(seg(t, SINK + 120, SINK + 1000));
     fill.m.visible = filled > .004 && t < SINK + 1050;
     if (fill.m.visible) {
       depthAt(level, A); fill.u.at.value.set(A.x, A.y, closed ? .012 - flat * .42 : A.z);
       fill.u.rad.value = rad * (Math.pow(1 - level, .85) * .95 + .05) * (closed ? 1.03 : 1.0);
-      const pat = t > PAT && t < BACK ? seg(t, PAT + 130, PAT + 200) * .5 + seg(t, PAT + 410, PAT + 480) * .5 : t >= BACK ? 1 : 0;
-      fill.u.heap.value = ease(seg(filled, .72, 1)) * (.34 - .14 * pat);
+      // 埋めきった土が、腕の出る直前にぐっと盛り上がる
+      const bulge = Math.exp(-(((t - BURST + 60) / 110) ** 2));
+      fill.u.heap.value = ease(seg(filled, .72, 1)) * .13 + bulge * .14;
     }
 
+    // 穴の中にたまった土の粒（1回目で半分、2回目で口まで）
+    if (filled > .02 && t < SINK + 600) {
+      depthAt(level, A);
+      const rr = rad * (Math.pow(1 - level, .85) * .95 + .05), down = ease(seg(t, SINK + 120, SINK + 600));
+      for (let n = 0; n < 70; n++) { const a = n * 2.39996, r = Math.sqrt((n + .5) / 70) * rr * .94; soil.put(A.x + Math.cos(a) * r, A.y + Math.sin(a) * r, (closed ? .02 + (1 - r / rr) * .08 : A.z + .03) - down * .3, (.022 + H(n + 221) ** 2 * .05) * Math.min(1, filled * 4), n * 1.7); }
+    }
     // 穴の縁の土くれと、奥からのぼる冷たい光
     if (open > .001) {
-      for (let n = 0; n < 76; n++) {
-        const a = H(n + 11) * 6.2832, r = rimOf(a) * rad * (1.0 + H(n + 12) ** 2 * .22);
-        soil.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r, .02 + H(n + 13) * .035 - flat * .2, (.034 + H(n + 14) ** 2 * .085) * open * (1 - flat), n * 1.37);
+      for (let n = 0; n < 96; n++) {
+        const a = n / 96 * 6.2832 + H(n + 11) * .12, r = rimOf(a) * rad * (1.02 + H(n + 12) ** 2 * .2);
+        soil.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r, .02 + H(n + 13) * .045 - flat * .16, (.032 + H(n + 14) ** 2 * .062) * open * (1 - flat), n * 1.37);
       }
       const glow = open * (1 - filled) * (1 + .25 * Math.sin(clock * 3.1));
-      floor.put(O.x, O.y, .05, R * 2.05, R * 2.05, COLD, glow * .3);
+      floor.put(O.x, O.y, .05, R * 2.05, R * 2.05, COLD, glow * .32);
       dark.put(O.x, O.y + .05, .03, R * 1.65, R * 1.65, [.001, .002, .008], open * .65 * (1 - flat));
     }
     // 穴へ吸い込まれる光の粒と煙（渦に沿って回りながら奥へ）
@@ -482,89 +511,111 @@ export function build(ctx) {
         const u = (H(n + 21) + clock * (.34 + H(n + 22) * .35)) % 1, a = H(n + 23) * 6.2832 + u * 7.5 + clock * 1.6;
         const v = Math.max(0, u - .42) * 1.15, r = rad * lerp(1.5, .16, ease(u)) * (v > 0 ? Math.pow(1 - v, .8) : 1);
         depthAt(v, A);
-        motes.put(A.x + Math.cos(a) * r, A.y + Math.sin(a) * r, A.z + Math.max(0, .42 - u) * .85, .022 + H(n + 24) ** 2 * .055, n % 3 ? [.75, 1.1, 2.0] : [1.7, 1.9, 2.3], pull * Math.sin(u * Math.PI));
+        motes.put(A.x + Math.cos(a) * r, A.y + Math.sin(a) * r, A.z + Math.max(0, .42 - u) * .5, .015 + H(n + 24) ** 2 * .035, n % 3 ? [.75, 1.1, 2.0] : [1.7, 1.9, 2.3], pull * Math.sin(u * Math.PI));
       }
       for (let n = 0; n < 18; n++) {
         const u = (H(n + 31) + clock * (.26 + H(n + 32) * .2)) % 1, a = H(n + 33) * 6.2832 + u * 4.5 + clock * .9, r = rad * lerp(1.65, .45, u);
-        near.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r, .06 + (1 - u) * .2, .75 * (1 - u * .55), .2, a + 1.57, WHITE, pull * Math.sin(u * Math.PI) * .5, H(n + 34) * 5);
+        near.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r, .04 + (1 - u) * .12, .42 * (1 - u * .55), .12, a + 1.57, WHITE, pull * Math.sin(u * Math.PI) * .24, H(n + 34) * 5);
       }
     }
 
     // 掘られた土：穴が開く時に左右へ放り出されて山になり、すくうたびに減る
-    const taken = [seg(t, SCOOP + EACH * .18, SCOOP + EACH * .4) * .46 + seg(t, SCOOP + EACH * 2.18, SCOOP + EACH * 2.4) * .46, seg(t, SCOOP + EACH * 1.18, SCOOP + EACH * 1.4) * .62];
-    const piled = ease(seg(t, OPEN + 250, OPENED + 150));
+    const taken = [seg(t, SCOOP + EACH * 1.18, SCOOP + EACH * 1.4) * .9, seg(t, SCOOP + EACH * .18, SCOOP + EACH * .4) * .9];   // [左の山, 右の山]
+    const piled = ease(seg(t, OPEN + 220, OPENED + 120));
     HEAP.forEach((h, i) => {
       const k = piled * (1 - taken[i]), m = heaps[i];
       m.visible = k > .02 && t < SINK + 1000; if (!m.visible) return;
       const s = .42 + .58 * k;
-      m.position.set(h.x, h.y, -flat * .5); m.scale.set(.56 * s, .46 * s, .40 * k);
-      dark.put(h.x, h.y - .04, .028, .9 * s, .72 * s, [.002, .003, .008], .7 * piled * (1 - flat));
-      for (let n = 0; n < 40; n++) {
+      m.position.set(h.x, h.y, -flat * .3); m.scale.set(.32 * s, .27 * s, .24 * k);
+      dark.put(h.x, h.y - .02, .028, .52 * s, .42 * s, [.002, .003, .008], .7 * piled * (1 - flat));
+      for (let n = 0; n < 26; n++) {
         const a = H(n + 41 + i * 90) * 6.2832, r = Math.sqrt(H(n + 42 + i * 90)) * 1.12, q = Math.max(0, 1 - r * r);
-        soil.put(h.x + Math.cos(a) * r * .56 * s, h.y + Math.sin(a) * r * .46 * s, q * .4 * k * 1.05 + .02 - flat * .5, (.03 + H(n + 43 + i) ** 2 * .07) * piled * (1 - flat), n * 2.1 + i);
+        soil.put(h.x + Math.cos(a) * r * .32 * s, h.y + Math.sin(a) * r * .27 * s, q * .24 * k * 1.05 + .012 - flat * .3, (.018 + H(n + 43 + i) ** 2 * .042) * piled * (1 - flat), n * 2.1 + i);
       }
     });
     // 穴が開く瞬間に飛ぶ土
-    for (let n = 0; n < 90; n++) {
-      const d = H(n + 51) * 420, u = seg(t, OPEN + d, OPEN + d + 520 + H(n + 52) * 200); if (u <= 0 || u >= 1) continue;
+    for (let n = 0; n < 60; n++) {
+      const d = H(n + 51) * 360, u = seg(t, OPEN + d, OPEN + d + 440 + H(n + 52) * 160); if (u <= 0 || u >= 1) continue;
       const h = HEAP[n % 2], a = H(n + 53) * 6.2832, r0 = R * .35 * H(n + 54);
-      soil.put(lerp(O.x + Math.cos(a) * r0, h.x + (H(n + 55) - .5) * .9, u), lerp(O.y + Math.sin(a) * r0, h.y + (H(n + 56) - .5) * .8, u), Math.sin(u * Math.PI) * (.7 + H(n + 57) * 1.1) + .04, .035 + H(n + 58) ** 2 * .09, n + u * 9);
+      soil.put(lerp(O.x + Math.cos(a) * r0, h.x + (H(n + 55) - .5) * .48, u), lerp(O.y + Math.sin(a) * r0, h.y + (H(n + 56) - .5) * .42, u), Math.sin(u * Math.PI) * (.35 + H(n + 57) * .6) + .02, .02 + H(n + 58) ** 2 * .05, n + u * 9);
     }
 
     // メインオブジェクト：お墓が地面から迫り上がり、最後はもぐる
     const rise = out(seg(t, RISE, UP)), sink = ease(seg(t, SINK, SINK + 1050));
     grave.root.visible = t > RISE && sink < 1;
     const tremble = (rise < 1 && rise > 0 ? 1 - rise : 0) + Math.sin(sink * Math.PI) * .8;
-    grave.root.position.set(G.x + Math.sin(t / 21) * .03 * tremble, G.y + Math.cos(t / 27) * .016 * tremble, -2.9 * (1 - rise) - 2.9 * sink);
-    grave.lean.rotation.set(0, 0, .035); grave.root.scale.setScalar(1.03);
-    foot.visible = rise > .05 && sink < .98; foot.position.set(G.x, G.y, -.02 - sink * .3); foot.scale.set(.62 * Math.min(1, rise * 1.4), .46 * Math.min(1, rise * 1.4), .17);
+    grave.root.position.set(G.x + Math.sin(t / 21) * .02 * tremble, G.y + Math.cos(t / 27) * .01 * tremble, -1.9 * (1 - rise) - 2.1 * sink);
+    grave.lean.rotation.set(-.24, 0, .035); grave.root.scale.setScalar(CROSS);
+    foot.visible = rise > .05 && sink < .98; foot.position.set(G.x, G.y, -.012 - sink * .2); foot.scale.set(.36 * Math.min(1, rise * 1.4), .27 * Math.min(1, rise * 1.4), .1);
     if (grave.root.visible) {
-      dark.put(G.x + .08, G.y + .1, .032, 1.25, .85, [.001, .002, .008], rise * (1 - sink) * .8);
-      for (let n = 0; n < 46; n++) {
-        const a = H(n + 71) * 6.2832, r = .28 + H(n + 72) * .46, hop = Math.max(0, Math.sin(t / (55 + H(n + 73) * 50) + n)) * tremble;
-        soil.put(G.x + Math.cos(a) * r * 1.15, G.y + Math.sin(a) * r * .72, .03 + hop * .2 + Math.max(0, .5 - r) * .16 - sink * .15, (.028 + H(n + 74) ** 2 * .075) * Math.min(1, rise * 3) * (1 - seg(sink, .7, 1)), n * 1.9 + hop);
+      dark.put(G.x + .05, G.y + .06, .032, .74, .5, [.001, .002, .008], rise * (1 - sink) * .8);
+      for (let n = 0; n < 34; n++) {
+        const a = H(n + 71) * 6.2832, r = .17 + H(n + 72) * .28, hop = Math.max(0, Math.sin(t / (55 + H(n + 73) * 50) + n)) * tremble;
+        soil.put(G.x + Math.cos(a) * r * 1.15, G.y + Math.sin(a) * r * .72, .018 + hop * .12 + Math.max(0, .3 - r) * .16 - sink * .09, (.017 + H(n + 74) ** 2 * .045) * Math.min(1, rise * 3) * (1 - seg(sink, .7, 1)), n * 1.9 + hop);
       }
     }
-    if (t > RISE && t < UP + 200) shake = Math.max(shake, .022 * (1 - seg(t, UP - 200, UP + 200)));
-    if (t > SINK && t < SINK + 1050) shake = Math.max(shake, .014 * Math.sin(sink * Math.PI));
+    if (t > RISE && t < UP + 200) shake = Math.max(shake, .016 * (1 - seg(t, UP - 200, UP + 200)));
+    if (t > SINK && t < SINK + 1050) shake = Math.max(shake, .011 * Math.sin(sink * Math.PI));
 
-    // スコップ：落ちてきて刺さる → 浮かび上がって埋める → 刺し直してもぐる
-    const drop = inn(seg(t, STAB - 330, STAB)), wob = t > STAB && t < STAB + 520 ? Math.sin((t - STAB) / 38) * (1 - seg(t, STAB, STAB + 520)) : 0;
-    spade.group.visible = t > STAB - 330 && sink < 1;
+    // スコップ：落ちてきて刺さる → 浮かんで2回すくう → 横になって腕に握られる → 一緒に沈む
+    const drop = inn(seg(t, STAB - 300, STAB)), wob = t > STAB && t < STAB + 480 ? Math.sin((t - STAB) / 38) * (1 - seg(t, STAB, STAB + 480)) : 0;
+    const grip = ease(seg(t, REACH - 40, HELD - 60)), emerge = seg(t, BURST, REACH), gone = -2.1 * sink;
+    const clench = Math.exp(-(((t - (HELD - 70)) / 80) ** 2));   // 握った瞬間の小さな反動
+    const hover = (t > HELD ? Math.sin((t - HELD) / 260) * .014 * Math.min(1, (t - HELD) / 300) : 0) - clench * .045;
+    spade.group.visible = t > STAB - 300 && sink < 1;
     if (spade.group.visible) {
       setSpade(t);
-      if (t < STAB) spade.group.position.z += (1 - drop) * 3.4;
+      if (t < STAB) spade.group.position.z += (1 - drop) * 2.2;
       if (wob) spade.group.quaternion.premultiply(Qa.setFromAxisAngle(AX, wob * .055));
-      spade.group.position.z -= 2.5 * sink;
-      if (t < LIFT || t > STUCK) { const near_ = Math.max(0, 1 - Math.abs(spade.group.position.z) * 1.2); dark.put(SP[0], SP[1], .035, .46, .34, [.001, .002, .008], near_ * .8 * (1 - sink));
-        for (let n = 0; n < 18; n++) { const a = H(n + 81) * 6.2832, r = .1 + H(n + 82) * .22; soil.put(SP[0] + Math.cos(a) * r, SP[1] + Math.sin(a) * r * .75, .025 - sink * .15, (.022 + H(n + 83) ** 2 * .055) * seg(t, STAB - 40, STAB + 90) * (1 - seg(sink, .6, 1)), n * 2.7); } }
-      else if (t >= LIFT) floor.put(spade.group.position.x, spade.group.position.y, .06, .6, .45, COLD, .22);
+      spade.group.position.z += gone + hover;
+      if (t < LIFT) { const near_ = Math.max(0, 1 - Math.abs(spade.group.position.z) * 1.8); dark.put(SP[0], SP[1], .035, .28, .2, [.001, .002, .008], near_ * .8);
+        for (let n = 0; n < 12; n++) { const a = H(n + 81) * 6.2832, r = .06 + H(n + 82) * .13; soil.put(SP[0] + Math.cos(a) * r, SP[1] + Math.sin(a) * r * .75, .015, (.013 + H(n + 83) ** 2 * .033) * seg(t, STAB - 40, STAB + 90), n * 2.7); } }
+      else if (t < BURST) floor.put(spade.group.position.x, spade.group.position.y, .06, .36, .27, COLD, .22);
     }
-    // 刺さる瞬間の土と煙
-    for (const [at, px, py, power] of [[STAB, SP[0], SP[1], 1], [STUCK, SP[0], SP[1], .8], [PAT + 190, O.x, O.y - .1, 1.15], [PAT + 470, O.x, O.y - .1, 1.15]]) {
-      const u = seg(t, at, at + 480); if (u <= 0 || u >= 1) continue;
-      for (let n = 0; n < 16; n++) { const a = H(n + 91) * 6.2832, r = .15 + out(u) * (.35 + H(n + 92) * .5) * power; soil.put(px + Math.cos(a) * r, py + Math.sin(a) * r * .75, Math.sin(u * Math.PI) * (.15 + H(n + 93) * .4) + .02, (.02 + H(n + 94) * .045) * (1 - u * .5), n + u * 6); }
-      for (let n = 0; n < 9; n++) { const a = n * .7 + H(n + 95), r = .2 + out(u) * .75 * power; near.put(px + Math.cos(a) * r, py + Math.sin(a) * r * .7, .1 + u * .18, .45 + u * .55, .24 + u * .12, a, PALE, (1 - u) * .55 * power, H(n + 96) * 5); }
-      shake = Math.max(shake, .03 * power * (1 - seg(t, at, at + 170)));
+    if (arm) {
+      reach.visible = t > BURST - 20 && sink < 1;
+      if (reach.visible) {
+        const k = emerge - 1, back = 1 + k * k * (2.4 * k + 1.4);   // 勢いよく出て、少し行き過ぎて戻る
+        reach.position.copy(handP); reach.position.z += -1.75 * (1 - back) + gone + hover;
+        reach.position.x += Math.sin(t / 34) * .018 * (1 - emerge);
+        reach.quaternion.copy(handQ).premultiply(Qa.setFromAxisAngle(AZ, (1 - emerge) * .5));
+        const open_ = [.35, .12, .16, .22, .3], shut = [1.9, 1.3, 1.31, 1.32, 1.33];
+        arm.pose({ curl: open_.map((v, i) => lerp(v, shut[i], grip) + clench * .05), spread: (1 - grip) * .9, thumbIn: lerp(.5, 0, grip) });
+      }
     }
+    // 刺さる瞬間・腕が飛び出す瞬間の土と煙
+    for (const [at, px, py, power, many] of [[STAB, SP[0], SP[1], .6, 14], [BURST, O.x, O.y, 1.15, 40]]) {
+      const u = seg(t, at, at + 520); if (u <= 0 || u >= 1) continue;
+      for (let n = 0; n < many; n++) { const a = H(n + 91) * 6.2832, r = .09 + out(u) * (.2 + H(n + 92) * .34) * power; soil.put(px + Math.cos(a) * r, py + Math.sin(a) * r * .75, Math.sin(u * Math.PI) * (.1 + H(n + 93) * .42) * power + .012, (.012 + H(n + 94) * .034) * (1 - u * .4), n + u * 6); }
+      for (let n = 0; n < 9; n++) { const a = n * .7 + H(n + 95), r = .12 + out(u) * .46 * power; near.put(px + Math.cos(a) * r, py + Math.sin(a) * r * .7, .06 + u * .12, .27 + u * .32, .14 + u * .07, a, PALE, (1 - u) * .5 * Math.min(1, power), H(n + 96) * 5); }
+      shake = Math.max(shake, .024 * power * (1 - seg(t, at, at + 180)));
+    }
+    // 埋めた所の割れ目：腕の根元に土が盛り上がって残る
+    if (arm && t > BURST - 20 && t < SINK + 900) {
+      const k = out(seg(t, BURST, BURST + 200)) * (1 - ease(seg(t, SINK + 500, SINK + 900)));
+      for (let n = 0; n < 24; n++) { const a = H(n + 201) * 6.2832, r = .13 + H(n + 202) * .13; soil.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r * .8, .13 + H(n + 203) * .05 - r * .28, (.022 + H(n + 204) ** 2 * .05) * k, n * 1.6); }
+    }
+    // 握った瞬間の冷たいきらめき
+    const shine = seg(t, HELD - 120, HELD + 380);
+    if (shine > 0 && shine < 1) for (let n = 0; n < 22; n++) { const a = H(n + 211) * 6.2832, r = .12 + out(shine) * (.2 + H(n + 212) * .3); motes.put(W.x + Math.cos(a) * r, W.y - .12, W.z + Math.sin(a) * r * .75, .016 + H(n + 213) ** 2 * .035, [1.5, 1.8, 2.4], (1 - shine) * Math.min(1, shine * 6)); }
     // すくった土：刃に載せて運び、穴へ落とす
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 2; k++) {
       const t0 = SCOOP + k * EACH + EACH * .18, tp = pours[k];
-      if (t < t0 || t > tp + 640) continue;
+      if (t < t0 || t > tp + 700) continue;
       const D = DIGS[k], s = side(k);
-      for (let n = 0; n < 46; n++) {
-        const lx = (H(n + k * 60 + 101) - .5) * .42, ly = .08 + H(n + k * 60 + 102) * .46, lz = .01 + H(n + k * 60 + 103) * .11 * (1 - Math.abs(lx) * 2), size = .04 + H(n + k * 60 + 104) ** 2 * .085;
-        const go = tp + H(n + k * 60 + 105) * 150;
-        if (t < go) { A.set(lx, ly, lz).multiplyScalar(1.24).applyQuaternion(spade.group.quaternion).add(spade.group.position); soil.put(A.x, A.y, A.z, size, n + k); }
+      for (let n = 0; n < 90; n++) {
+        const lx = (H(n + k * 60 + 101) - .5) * .42, ly = .08 + H(n + k * 60 + 102) * .46, lz = .01 + H(n + k * 60 + 103) * .13 * (1 - Math.abs(lx) * 2), size = .036 + H(n + k * 60 + 104) ** 2 * .078;
+        const go = tp - 40 + H(n + k * 60 + 105) * 240;
+        if (t < go) { A.set(lx, ly, lz).multiplyScalar(SPADE).applyQuaternion(spade.group.quaternion).add(spade.group.position); soil.put(A.x, A.y, A.z, size, n + k); }
         else {
-          const u = seg(t, go, go + 430); if (u >= 1) continue;
-          A.set(lx, ly, lz).multiplyScalar(1.24).applyQuaternion(D.pour.q).add(D.pour.p);
-          const tx = O.x + (H(n + 106) - .5) * R * 1.1, ty = O.y + (H(n + 107) - .5) * R * .9, tz = -DEPTH * lerp(.62, 0, Math.min(1, filled + .15));
-          soil.put(lerp(A.x, tx, out(u)), lerp(A.y, ty, out(u)), lerp(A.z, tz, u * u) + Math.sin(u * Math.PI) * .18, size * (1 - .25 * u), n + k + u * 7);
+          const u = seg(t, go, go + 420); if (u >= 1) continue;
+          A.set(lx, ly, lz).multiplyScalar(SPADE).applyQuaternion(D.pour.q).add(D.pour.p);
+          const tx = O.x + (H(n + 106) - .5) * R * 1.1, ty = O.y + (H(n + 107) - .5) * R * .9, tz = -DEPTH * lerp(.62, 0, Math.min(1, filled + .2));
+          soil.put(lerp(A.x, tx, out(u)), lerp(A.y, ty, out(u)), lerp(A.z, tz, u * u) + Math.sin(u * Math.PI) * .1, size * (1 - .15 * u), n + k + u * 7);
         }
       }
-      const puff = seg(t, tp + 220, tp + 640);
-      if (puff > 0 && puff < 1) for (let n = 0; n < 10; n++) { const a = n * .66 + s, r = R * (.2 + puff * .75); near.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r * .8, .08 + puff * .3, .5 + puff * .5, .26, a, PALE, (1 - puff) * Math.min(1, puff * 6) * .5, H(n + 111) * 5); }
+      const puff = seg(t, tp + 200, tp + 620);
+      if (puff > 0 && puff < 1) for (let n = 0; n < 8; n++) { const a = n * .8 + s, r = R * (.2 + puff * .75); near.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r * .8, .05 + puff * .18, .3 + puff * .3, .16, a, PALE, (1 - puff) * Math.min(1, puff * 6) * .5, H(n + 111) * 5); }
     }
 
     // 背景エフェクト：画面の外から漂ってくる白い霧（札より下の層と、地面すれすれの薄い層）
@@ -573,27 +624,30 @@ export function build(ctx) {
       for (let i = 0, n = LIGHT ? 44 : 60; i < n; i++) {
         const s = i % 2 ? 1 : -1, u = (H(i + 121) + clock * (.028 + H(i + 122) * .03)) % 1;
         const x = bx + s * (bw * .66 - u * bw * .62 + come * 3.4 + clear * 2.2), y = by + (H(i + 123) - .5) * bh * 1.2 + Math.sin(clock * .4 + i) * .14;
-        far.put(x, y, .06 + H(i + 124) * .2, 1.6 + H(i + 125) * 1.8, .3 + H(i + 126) * .3, H(i + 127) * 3 + clock * .04 * s, PALE, mist * Math.min(1, u * 5) * (1 - seg(u, .75, 1)) * .4, H(i + 128) * 7);
+        far.put(x, y, .06 + H(i + 124) * .2, 1.6 + H(i + 125) * 1.8, .3 + H(i + 126) * .3, H(i + 127) * 3 + clock * .04 * s, PALE, mist * Math.min(1, u * 5) * (1 - seg(u, .75, 1)) * .3 * (y < by - bh * .18 ? .65 : 1), H(i + 128) * 7);
       }
       for (let i = 0; i < (LIGHT ? 24 : 36); i++) {   // 画面の両端から手前を横切る、薄くて白い筋
         const s = i % 2 ? 1 : -1, u = (H(i + 131) + clock * (.05 + H(i + 132) * .045)) % 1;
         const x = bx + s * (bw * .55 - u * bw * .42 + come * 3 + clear * 2), y = by + (H(i + 133) - .52) * bh * 1.05 + Math.sin(u * 5 + i) * .22;
-        near.put(x, y, .12 + H(i + 134) * .42, 1.3 + H(i + 135) * 1.5, .14 + H(i + 136) * .2, Math.sin(i) * .4, WHITE, mist * Math.sin(u * Math.PI) * .25 * (.35 + .65 * Math.min(1, Math.abs(x - bx) / (bw * .34))), H(i + 137) * 7);
+        near.put(x, y, .12 + H(i + 134) * .42, 1.3 + H(i + 135) * 1.5, .14 + H(i + 136) * .2, Math.sin(i) * .4, WHITE, mist * Math.sin(u * Math.PI) * .16 * (y < by - bh * .18 ? .6 : 1) * (.04 + .96 * ease(seg(Math.abs(x - bx), bw * .1, bw * .4))), H(i + 137) * 7);
       }
     }
     // お墓の周りの霧と冷たい光
     const around = ease(seg(t, RISE + 200, UP + 500)) * (1 - ease(seg(t, SINK + 200, SINK + 1200)));
     if (around > .004) {
-      for (let i = 0; i < 20; i++) {
-        const a = i * 2.39996 + clock * (.2 + H(i + 141) * .22) * (i % 2 ? 1 : -1), r = .48 + H(i + 142) * .75;
-        near.put(G.x + Math.cos(a) * r * 1.25, G.y + Math.sin(a) * r * .7, .07 + H(i + 143) * .14, .75 + H(i + 144) * .7, .16 + H(i + 145) * .18, a + 1.57, i % 3 ? PALE : WHITE, around * (Math.sin(a) > .1 ? .46 : .27), H(i + 146) * 7);
+      for (let i = 0; i < 18; i++) {
+        const a = i * 2.39996 + clock * (.2 + H(i + 141) * .22) * (i % 2 ? 1 : -1), r = .3 + H(i + 142) * .46;
+        near.put(G.x + Math.cos(a) * r * 1.35, G.y + Math.sin(a) * r * .72, .025 + H(i + 143) * .05, .46 + H(i + 144) * .42, .07 + H(i + 145) * .07, a + 1.57, i % 3 ? PALE : WHITE, around * (Math.sin(a) > .1 ? .07 : .09), H(i + 146) * 7);
       }
-      floor.put(G.x, G.y + .1, .055, 1.75, 1.15, COLD, around * .34);
-      lift.put(G.x, G.y + .3, 1.1, .75, .75, COLD, around * (.09 + .025 * Math.sin(clock * 2.4)));
-      for (let n = 0; n < 26; n++) { const u = (H(n + 151) + clock * (.12 + H(n + 152) * .16)) % 1; motes.put(G.x + (H(n + 153) - .5) * 2.1 + Math.sin(clock + n) * .06, G.y + (H(n + 154) - .5) * .9, .08 + u * 2.4, .016 + H(n + 155) ** 2 * .04, [1.1, 1.5, 2.2], around * Math.sin(u * Math.PI) * .75); }
+      floor.put(G.x, G.y + .06, .055, 1.05, .72, COLD, around * .34);
+      lift.put(G.x, G.y + .2, .7, .5, .5, COLD, around * (.09 + .025 * Math.sin(clock * 2.4)) * (1 - .6 * grip));
+      for (let n = 0; n < 22; n++) { const u = (H(n + 151) + clock * (.12 + H(n + 152) * .16)) % 1; motes.put(G.x + (H(n + 153) - .5) * 1.3 + Math.sin(clock + n) * .04, G.y + (H(n + 154) - .5) * .56, .05 + u * 1.5, .011 + H(n + 155) ** 2 * .027, [1.1, 1.5, 2.2], around * Math.sin(u * Math.PI) * .75); }
     }
-    lamp.intensity = air * open * (1 - filled * .75) * 11; lamp.position.set(O.x, O.y - .5, .75);
-    back_.intensity = around * 7; back_.position.set(G.x - 1.9, G.y - 1.2, 2.5);
+    // 灯り：穴の青い光 → 腕が出てからは、手の形が分かる温かめの光をこちら側の左上から
+    const warm = ease(seg(t, BURST, BURST + 300));
+    lamp.color.setRGB(lerp(.27, 1, warm), lerp(.55, .86, warm), lerp(1, .74, warm));
+    lamp.intensity = air * lerp(open * (1 - filled * .75) * 5.5, 2.4, warm) * (1 - sink); lamp.position.set(lerp(O.x, W.x - .8, warm), lerp(O.y - .3, W.y - 1, warm), lerp(.45, W.z + .7, warm));
+    back_.intensity = around * 4.5; back_.position.set(G.x - 1.2, G.y - .8, 1.7);
 
     // 並ぶ札
     const showing = t >= FAN && t < HOLD + 420;
@@ -625,7 +679,7 @@ export function build(ctx) {
         c.holder.visible = true; c.holder.position.copy(cp.p); c.holder.quaternion.copy(cp.q); c.card.scale.setScalar(cp.s); c.card.opacity(cp.a);
         for (const m of c.card.children) m.material.color.setRGB(cp.dark, cp.dark, lerp(cp.dark, 1, .12));
         c.card.children[0].material.color.set(0xcdbb92).multiplyScalar(cp.dark);
-        if (cp.p.z > .1) floor.put(cp.p.x, cp.p.y, .07, .8, .7, [.55, .7, 1.1], .35 * cp.dark);
+        if (cp.p.z > .1) floor.put(cp.p.x, cp.p.y, .07, .55, .48, [.55, .7, 1.1], .35 * cp.dark);
       }
       for (let n = 0; n < 34; n++) {   // 煙の尾：札が少し前に居た場所にたまって、ふくらんで薄れる
         const age = 110 + n * 20 + H(n + 161) * 18, tb = t - age; if (tb < HOLD + 90 || tb >= GONE - 60) continue;
@@ -641,8 +695,8 @@ export function build(ctx) {
       for (let n = 0; n < 24; n++) { const age = n * 26, tb = t - age; if (tb < HOLD + 120 || tb >= GONE) continue; cardAt(tb, start, tr); const a = H(n + 171) * 6.2832; motes.put(tr.p.x + Math.cos(a) * tr.s * .5, tr.p.y + Math.sin(a) * tr.s * .4, tr.p.z + (H(n + 172) - .5) * tr.s, .02 + H(n + 173) * .045, [1.6, 1.85, 2.4], (1 - n / 24) * tr.dark); }
       // 飲み込んだ瞬間：穴の口から白い煙がふき返る
       const gulp = seg(t, GONE - 90, GONE + 620);
-      if (gulp > 0 && gulp < 1) for (let n = 0; n < 22; n++) { const a = n * 2.39996, r = R * (.25 + out(gulp) * (.55 + H(n + 181) * .55)); near.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r * .85, .08 + out(gulp) * H(n + 182) * .85, .55 + gulp * .65, .34 + gulp * .2, a + gulp * 2, WHITE, (1 - gulp) * Math.min(1, gulp * 7) * .5, H(n + 183) * 5); }
-      if (t > GONE - 60 && t < GONE + 220) shake = Math.max(shake, .035 * (1 - seg(t, GONE, GONE + 220)));
+      if (gulp > 0 && gulp < 1) for (let n = 0; n < 20; n++) { const a = n * 2.39996, r = R * (.25 + out(gulp) * (.55 + H(n + 181) * .55)); near.put(O.x + Math.cos(a) * r, O.y + Math.sin(a) * r * .85, .05 + out(gulp) * H(n + 182) * .5, .32 + gulp * .36, .2 + gulp * .12, a + gulp * 2, WHITE, (1 - gulp) * Math.min(1, gulp * 7) * .5, H(n + 183) * 5); }
+      if (t > GONE - 60 && t < GONE + 220) shake = Math.max(shake, .022 * (1 - seg(t, GONE, GONE + 220)));
     } else if (t <= HOLD + 1) start = null;
 
     // 墓地へ届いた合図：自分の墓地の上に白い煙がひと息たつ
@@ -673,11 +727,11 @@ export function build(ctx) {
     low: [bg.m, floor.mesh, dark.mesh, far.mesh],
     light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, SINK + 350, END - 120)); return 1 - dim * .46 * (1 - back); },
     chosen: () => sel.card >= 0,
-    times: { RISE, UP, OPEN, OPENED, STAB, FAN, HOLD, DIVE, GONE, LIFT, SCOOP, EACH, PAT, BACK, STUCK, SINK, CAST, END },
+    times: { RISE, UP, OPEN, OPENED, STAB, FAN, HOLD, DIVE, GONE, LIFT, SCOOP, EACH, FILLED, BURST, REACH, HELD, SINK, CAST, END },
     listen(f) { onUi = f; },
     reset() { sel.card = -1; start = null; waitFrom = 0; idle = 0; measured = null; B.counts(false, false, false, -1); },
     close() { ui.box.style.display = 'none'; },
-    warm: [300, 900, 1400, 2300, HOLD, HOLD + 600, DIVE + 500, GONE + 200, SCOOP + 400, PAT + 200, SINK + 600],
+    warm: [300, 800, 1250, 1900, HOLD, HOLD + 600, DIVE + 450, GONE + 200, SCOOP + 400, BURST + 200, HELD + 300, SINK + 600],
     cues: [], breaks: [], arrive: [],
   };
 }

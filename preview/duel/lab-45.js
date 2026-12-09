@@ -13,7 +13,7 @@ const OUT = .62;
 // ?card=mirror で聖なるバリア －ミラーフォース－（部品は lab-mirror45.js。伏せ札から発動する）
 // ?card=reborn で死者蘇生（部品は lab-reborn45.js。墓地のモンスターをタップし、画面のどこでも横に滑らせると攻撃表示⇔守備表示、光るマスをタップで召喚。選ぶまで止まって待つ）
 // ?card=cyclone でサイクロン（部品は lab-cyclone45.js。場の魔法・罠をタップすると雷が落ちて壊す。選ぶまで止まって待つ）
-// ?card=burial でおろかな埋葬（部品は lab-burial45.js。山札のモンスターをタップすると、お墓の前の渦の穴へ入る。選ぶまで止まって待つ）
+// ?card=burial でおろかな埋葬（部品は lab-burial45.js。山札のモンスターをタップすると、お墓の前の渦の穴へ入る。選ぶまで止まって待つ。腕の模型は lab-arm-hand.js と models/generic-hand）
 // ?card=living でリビングデッドの呼び声（部品は lab-living45.js。伏せ札から発動し、自分の墓地のモンスター→光るマスの順にタップ。攻撃表示で出て、札は場に残る）
 const CARD = new URLSearchParams(location.search).get('card'), HOLE = CARD === 'hole', MIRROR = CARD === 'mirror', PIT = CARD === 'pit', DECREE = CARD === 'decree' || PIT, KIND = new URLSearchParams(location.search).get('kind'), REBORN = CARD === 'reborn', CYCLONE = CARD === 'cyclone', LIVING = CARD === 'living', TERRA = CARD === 'terra', BURIAL = CARD === 'burial', PICKS = REBORN || CYCLONE || LIVING || TERRA || BURIAL, AIMED = HOLE || MIRROR || DECREE || PICKS, CODE = BURIAL ? '5236' : TERRA ? '5537' : LIVING ? '4989' : CYCLONE ? '4909' : REBORN ? '4842' : HOLE ? '4342' : MIRROR ? '4887' : PIT ? '5400' : DECREE ? '4861' : '4678';
 // 失敗した時は、どこで何が起きたかと「もう一度読み込む」を出す（先輩の端末での失敗を調べられるように）
@@ -66,7 +66,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(BURIAL ? './lab-burial45.js?v=20261209800000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(BURIAL ? './lab-burial45.js?v=20261209810000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261207051000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -271,7 +271,11 @@ async function main() {
     const meta = () => root.querySelector('#side0 .meta'), metaWas = meta()?.textContent;
     const write = (n, s) => { if (n && n.textContent !== s) n.textContent = s; };
     let listed = '';
+    // 地面から出る腕。模型が読めない時は、腕なしで続ける
+    let armOf = null;
+    try { const kit = await import('./lab-arm-hand.js?v=20261209810000'); await kit.loadHands(); armOf = side => kit.makeHand('dig', side); } catch (e) { console.warn('手の模型を使えません', e); }
     burial = {
+      arm: armOf,
       ui: $('ui'), monsters, deck, grave, hand: root.getElementById('hand0'), graves: [[], opp],
       counts(left, sent, cast, i) { // 山札から抜けた／墓地に届いた／おろかな埋葬も墓地へ
         const d = String(Number(deckWas) - (left ? 1 : 0)), got = sent && i >= 0 ? [monsters[i].code] : [];
