@@ -377,7 +377,7 @@ async function main() {
   const POSE = (g, curl, thumbIn, spread = .1) => g.pose({ curl, thumbIn, spread });
   // 指先の位置（手の中の座標）を決まった形で一度だけ測る
   const tipOf = (g, name, curl, thumbIn) => { POSE(g, curl, thumbIn, .12); return g.point(name).clone(); };
-  const HOLD = [[.4, 1, 1.1, 1.2, 1.2], .5], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.3, .1, .14, .2, .28], .5];
+  const HOLD = [[.4, .5, .6, .65, .7], .5], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.3, .1, .14, .2, .28], .5];
   const TIP = { hold: tipOf(mine.left, 'thumb', ...HOLD), pinch: tipOf(mine.right, 'index', ...PINCH), flick: tipOf(mine.right, 'index', ...FLICK), opp: tipOf(theirs, 'index', ...OPP) };
   TIP.opp2 = tipOf(theirs2, 'index', ...OPP);
   const REST = [[.12, .1, .16, .2, .26], .1];   // 机の上に置いた右手：指は軽く丸める
@@ -405,7 +405,7 @@ async function main() {
     return inside * 2 > pick.length;
   };
   /* 手の置き方の調整値（mm と角度。確かめ用に外から変えられる） */
-  const PZ = window.__pz ||= { h: { rx: -.3, ry: Math.PI, rz: -.7, z: -120, k: .62, out: -32, e: .62 }, r: { pm: .5, ox: -60, oy: -112, bx: -30, by: -128, rx: .12, ry: Math.PI, rz: .1, z: -50 }, o: { pm: 1, ox: 12, oy: -4, rx: 0, ry: Math.PI, rz: .3, z: -30 } };
+  const PZ = window.__pz ||= { h: { rx: -.28, ry: .1, rz: 1.6, z: -40, k: .75, out: 0, e: .5 }, r: { pm: .5, ox: -60, oy: -112, bx: -30, by: -128, rx: .12, ry: Math.PI, rz: .1, z: -50 }, o: { pm: 1, ox: 12, oy: -4, rx: 0, ry: Math.PI, rz: .3, z: -30 } };
   const layout = (now) => {
     cover();
     { const bn = boardOf()?.getBoundingClientRect().bottom || 0; if (!closed() && Math.abs(bn - lastBB) > 2) { arrange(); fit(); } }   // 盤面の大きさが変わったら、扇を置き直す
