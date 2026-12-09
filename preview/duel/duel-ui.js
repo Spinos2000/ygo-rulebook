@@ -1089,7 +1089,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .droot .top h1 { background: var(--band) !important; color: #fff !important; border: 0 !important; border-left: 4px solid var(--sig) !important; border-radius: 4px; box-shadow: none !important; transform: none !important; font-weight: 900 !important; padding: 2px 12px }
 .droot .fx-banner b, .fx-banner b { font-weight: 900 !important }
 
-/* 演出中はUIを薄く消す：手札・ボタン・記録・フェイズの帯・チェーンの欄。名前とライフ（.pstrip）は残す（先輩 12-11） */
+/* 演出中はUIを薄く消す：手札・ボタン・記録・フェイズの帯・チェーンの欄。名前とライフ（.pstrip）は残す（先輩 12-11・版をそろえて出し直し） */
 .droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: opacity .3s ease .12s, visibility 0s linear 0s }
 .droot.fx-stage .top, .droot.fx-stage .hand, .droot.fx-stage .tray, .droot.fx-stage .dock, .droot.fx-stage #chain, .droot.fx-stage .sidecol { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s linear .25s }
 @media (prefers-reduced-motion: reduce) { .droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: none !important } }
