@@ -34,7 +34,7 @@ async function main() {
   /* ---------- 斜めの盤面：手前が広く奥が狭い（一人称で机を見下ろす角度）。盤面の部品をそのまま傾けるので、押す位置は狂わない ---------- */
   const TILT = { p: 900, deg: 26, k: 1.3 };
   const tiltStyle = doc.createElement('style'); tiltStyle.textContent = `#board{transform:perspective(${TILT.p}px) rotateX(${TILT.deg}deg) scaleY(${TILT.k});transform-origin:50% 100%}`; root.appendChild(tiltStyle);
-  const FAN = { deg: 46, step: 8.5, phi: TILT.deg, p: 900, K: .55 };   // 扇は全体で最大46度（左右±23度）。札の面は斜め盤面と同じ傾き（机に沿う）   // 扇：全体で最大96度（左右±48度）、1枚あたり16度まで。札が多いほど1枚ごとの角度は狭くなる。手札は机の上に少し浮かせて持つ（同じ遠近）
+  const FAN = { deg: 40, step: 8.5, phi: TILT.deg, p: 900, K: .55 };   // 扇は全体で最大46度（左右±23度）。札の面は斜め盤面と同じ傾き（机に沿う）   // 扇：全体で最大96度（左右±48度）、1枚あたり16度まで。札が多いほど1枚ごとの角度は狭くなる。手札は机の上に少し浮かせて持つ（同じ遠近）
   const fanAngles = n => { const sp = Math.min(FAN.deg, (n - 1) * FAN.step); return Array.from({ length: n }, (_, i) => n > 1 ? (i / (n - 1) - .5) * sp : 0); };
   const setFan = cards => { const A = fanAngles(cards.length); cards.forEach((c, i) => { const r = A[i].toFixed(2) + 'deg'; if (c.style.getPropertyValue('--rot') !== r) { c.style.setProperty('--rot', r); c.style.setProperty('--tx', '0px'); c.style.setProperty('--ty', '0px'); } }); };
   tiltStyle.textContent += `#hand0 .card.sel,#hand0 .card.picked{transform:translate(var(--tx,0px),-22px) rotate(var(--rot,0deg)) scale(1.06)!important}`;
@@ -96,7 +96,7 @@ async function main() {
     let s = clamp(Math.min((innerWidth - 10) / fw, (H - 14 - bb - 6) / (RT * FAN.K)), .6, Math.min(1.3, 100 / cw)), pv = bb + 6 + RT * s * FAN.K;   // 扇の上の縁が盤面のゾーンに食い込まない大きさ・位置
     const ddx = innerWidth / 2 - px0, cs0 = cardsOf(h0);
     const put = () => { room.s = s; room.lift = 0; style.textContent = `.droot:not(.tray-closed) #hand0{transform:translate(${ddx}px,${pv - py0}px) scale(${s}) perspective(${FAN.p}px) rotateX(${FAN.phi}deg);transform-origin:${px0 - r.left}px ${py0 - r.top}px}
-      .droot:not(.tray-closed) #trayHandle{position:fixed!important;left:auto!important;top:auto!important;right:4px!important;transform:none!important;bottom:6px!important;width:104px!important;white-space:normal!important;line-height:1.25!important;padding:3px 8px!important;height:40px!important;box-sizing:border-box!important;gap:5px!important;z-index:58!important;font-size:11px!important;background:rgba(255,255,255,.92)!important;border-radius:15px!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important}`; };
+      .droot:not(.tray-closed) #trayHandle{position:fixed!important;left:auto!important;top:auto!important;right:0!important;transform:none!important;bottom:auto!important;top:${bb + 6}px!important;width:88px!important;white-space:normal!important;line-height:1.25!important;padding:3px 8px!important;height:40px!important;box-sizing:border-box!important;gap:5px!important;z-index:58!important;font-size:10px!important;background:rgba(255,255,255,.92)!important;border-radius:15px!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important}`; };
     // 実際に傾けて、一番高い札の上の縁を測り、盤面の下のふち＋6pxに合わせる（足りなければ小さくする）
     cs0.forEach(c => { c.style.transition = 'none'; }); setFan(cs0); room.s = s;
     for (let it = 0; it < 4; it++) {
@@ -387,11 +387,6 @@ async function main() {
     g.scale.setScalar(scale); g.rotation.set(rx, ry, rz, 'ZXY');
     g.position.set(x, -y, z).sub(tip.clone().multiplyScalar(scale).applyQuaternion(g.quaternion));
   };
-  const GRIPS = {   // 握り方の3案：違いは握る位置（e＝札の下から何割か／out＝外へ何mmずらすか）・手の向き・扇の開きだけ
-    A: { name: '下端を握る', deg: 40, e: .08, out: 34, rz: .1 },
-    B: { name: '中ほどを握る', deg: 40, e: .5, out: 26, rz: .6 },
-    C: { name: '左右端を外から握る', deg: 56, e: .3, out: 34, rz: .1 } };
-  const GRIP = .3;   // 札の高さの何割の所を持つか（下から）
   let shown = true, rest = null;
   // x の所で一番上にある札の、下のふちの高さ
   const edgeY = (q, x) => {
@@ -410,7 +405,7 @@ async function main() {
     return inside * 2 > pick.length;
   };
   /* 手の置き方の調整値（mm と角度。確かめ用に外から変えられる） */
-  const PZ = window.__pz ||= { h: { rx: -.28, ry: .1, rz: .2, z: 3, k: .8, out: 12, e: .08 }, r: { pm: .5, ox: -60, oy: -112, bx: -30, by: -128, rx: .12, ry: Math.PI, rz: .1, z: -50 }, o: { pm: 1, ox: 12, oy: -4, rx: 0, ry: Math.PI, rz: .3, z: -30 } };
+  const PZ = window.__pz ||= { h: { rx: -.28, ry: .1, rz: 1.6, z: -40, k: .8, out: 0, e: .5 }, r: { pm: .5, ox: -60, oy: -112, bx: -30, by: -128, rx: .12, ry: Math.PI, rz: .1, z: -50 }, o: { pm: 1, ox: 12, oy: -4, rx: 0, ry: Math.PI, rz: .3, z: -30 } };
   const layout = (now) => {
     cover();
     { const bn = boardOf()?.getBoundingClientRect().bottom || 0; if (!closed() && Math.abs(bn - lastBB) > 2) { arrange(); fit(); } }   // 盤面の大きさが変わったら、扇を置き直す
@@ -439,21 +434,22 @@ async function main() {
       if (!move && !picked() || !rest || rest.length !== n) rest = q;        // 持つ手は、並んでいる時の札の形に合わせる
       const cardH = Math.hypot(rest[0][3].x - rest[0][0].x, rest[0][3].y - rest[0][0].y);
       const S = Math.hypot(rest[0][1].x - rest[0][0].x, rest[0][1].y - rest[0][0].y) / 59 * PZ.h.k;   // 札の実寸(横59mm)に合わせた 1mm あたりのpx。手の甲の幅が札の幅の約1.4倍になるよう k で整える
+      const HW = 60;   // 札が1枚の時は、両手を左右に大きく離す
       const th = M?.thumb ? M.thumb(u, n) : { x: 0, y: 0, bend: 0 };
       const breathe = Math.sin(t * 1.5), sway = Math.sin(t * .9);
       // 持つ手（左手）：4本の指は札の後ろ。親指の先だけが札の下のふちに掛かる（名前や文は隠さない）
       const lq = rest[0], bw = Math.max(1, lq[2].x - lq[3].x);
       const ux = (lq[2].x - lq[3].x) / bw, uy = (lq[2].y - lq[3].y) / bw, edge = n > 1 ? PZ.h.e : 0;
       // 一番外側の札の左のふち（下から約1/3）に親指の腹をそっと当てる。説明文の枠より外なので文字は隠れない
-      const tx = n > 1 ? lerp(lq[3].x, lq[0].x, edge) + ux * 3 * S - PZ.h.out * S : mid - 20 * S;
-      const ty = n > 1 ? lerp(lq[3].y, lq[0].y, edge) + uy * 3 * S : lerp(lq[3].y, lq[2].y, clamp((mid - 20 * S - lq[3].x) / bw)) - cardH * .045;
-      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, PZ.h.rx, PZ.h.ry, -PZ.h.rz * .5 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
+      const tx = n > 1 ? lerp(lq[3].x, lq[0].x, edge) + ux * 3 * S - PZ.h.out * S : mid - HW * S;
+      const ty = n > 1 ? lerp(lq[3].y, lq[0].y, edge) + uy * 3 * S : lerp(lq[3].y, lq[2].y, clamp((mid - HW * S - lq[3].x) / bw)) - cardH * .045;
+      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, PZ.h.z * S, PZ.h.rx, PZ.h.ry, -PZ.h.rz * .5 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
       const f = th.finger || 0, B = window.__hc || HOLD[0];   // 人差し指が一番高く、小指が一番低い
       POSE(mine.left, [clamp(B[0] + th.bend + breathe * .015), B[1] + f + Math.sin(t * .9) * .02, B[2] + f * .8 + Math.sin(t * 1.1 + 1) * .02, B[3] + f * .4 + Math.sin(t * .8 + 2) * .02, B[4] + f * .2 + Math.sin(t * 1.3 + 3) * .025], clamp(HOLD[1] + th.bend * .5), .12);
       // 右手：右端の札を左手と同じように下から持つ（親指は札の表側、ほかの指は札の裏側）。両手で扇を支えて開く
       const rq = rest[n - 1], rbw = Math.max(1, rq[2].x - rq[3].x), rux = (rq[2].x - rq[3].x) / rbw, ruy = (rq[2].y - rq[3].y) / rbw;
       const fc = M?.card ? M.card(u, n - 1, n) : [0, 0, 0], fsc = M && move.run ? geom.s : 1, Rt = M?.right ? M.right(u, n) : { tap: 0 };   // 右端の札の動きについていく
-      const rtx = n > 1 ? lerp(rq[2].x, rq[1].x, edge) - rux * 3 * S + PZ.h.out * S : mid + 20 * S, rty = n > 1 ? lerp(rq[2].y, rq[1].y, edge) - ruy * 3 * S : lerp(rq[3].y, rq[2].y, clamp((mid + 20 * S - rq[3].x) / rbw)) - cardH * .045;
+      const rtx = n > 1 ? lerp(rq[2].x, rq[1].x, edge) - rux * 3 * S + PZ.h.out * S : mid + HW * S, rty = n > 1 ? lerp(rq[2].y, rq[1].y, edge) - ruy * 3 * S : lerp(rq[3].y, rq[2].y, clamp((mid + HW * S - rq[3].x) / rbw)) - cardH * .045;
       const HK = PZ.h, rbr = Math.sin(t * 1.4 + 1), rsw = Math.sin(t * .8 + 1.7);
       mine.right.visible = true;
       const rpx = rtx + fc[0] * fsc + rsw * .8, rpy = rty + rbr * .8 - fc[1] * fsc * 0 + fc[1] * fsc + (Rt.tap || 0) * 3;
@@ -523,11 +519,6 @@ async function main() {
   // 確かめ用：指定した動きの指定の所で止めて描く
   window.__hold = { get move() { return move; }, room, mine, theirs, theirs2, play: (name, u) => { cancelAnimationFrame(raf); raf = 0; const now = performance.now(); if (!name) { move = null; settle(); layout(now); return; } if (move?.name !== name) { settle(); start(name, now); } move.at = now - u * move.ms; layout(now); }, resume: () => { move = null; settle(); nextAt = performance.now() + 800; wake(); } };
 
-  let gripKey = 'A';
-  const setGrip = k => { const g = GRIPS[k]; if (!g) return; gripKey = k; FAN.deg = g.deg; Object.assign(PZ.h, { e: g.e, out: g.out, rz: g.rz }); if ($('grip')) $('grip').textContent = '握り' + k + '：' + g.name.replace('を握る', '').replace('を外から', ''); renew(); };
-  window.__setGrip = setGrip;
-  if ($('grip')) $('grip').onclick = () => setGrip({ A: 'B', B: 'C', C: 'A' }[gripKey]);
-  { const q = new URLSearchParams(location.search).get('grip'); setGrip(GRIPS[q] ? q : 'A'); }
   layout(performance.now());
   $('wait').hidden = true; $('keys').hidden = false;
   wake();
