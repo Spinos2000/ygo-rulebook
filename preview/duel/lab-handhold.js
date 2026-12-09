@@ -65,7 +65,7 @@ async function main() {
       const colL = dock.right + 12, colR = innerWidth - 12;
       room.s = Math.min(1.12, (colR - colL - 8) / (R - L)); room.gap = clamp(innerHeight * .12, 70, 100);
       const dx = (colL + colR) / 2 - (L + R) / 2, dy = innerHeight - room.gap - B;
-      style.textContent = `#hand0{position:relative;z-index:30;transform-origin:${(L + R) / 2 - r.left}px ${B - r.top}px;transform:translate(${dx}px,${dy}px) scale(${room.s})}`;
+      style.textContent = `#hand0{position:relative;z-index:30;transform-origin:${(L + R) / 2 - r.left}px ${B - r.top}px;transform:translate(${dx}px,${dy}px) scale(${room.s}) perspective(520px) rotateX(-15deg)}`;
       return;
     }
     const backRow = Math.max(0, ...[...root.querySelectorAll('#board [data-zone^="0:st"]')].map(e => e.getBoundingClientRect().bottom));
@@ -73,7 +73,7 @@ async function main() {
     const bottom = H - room.gap, s = clamp((bottom - backRow - 8) / r.height, .68, .96);   // 自分の魔法・罠の列には被せない
     room.s = s; room.lift = Math.max(0, r.bottom - bottom);
     // #trayHandle（下へスワイプでしまう）は札の裏に隠れるので、左下の角へ移す
-    style.textContent = `.droot:not(.tray-closed) #hand0{transform:translateY(${-room.lift}px) scale(${s});transform-origin:50% 100%}
+    style.textContent = `.droot:not(.tray-closed) #hand0{transform:translateY(${-room.lift}px) scale(${s}) perspective(520px) rotateX(-15deg);transform-origin:50% 100%}
       .droot:not(.tray-closed) #trayHandle{position:fixed!important;left:4px!important;top:auto!important;right:auto!important;transform:none!important;bottom:6px!important;width:104px!important;white-space:normal!important;line-height:1.25!important;padding:3px 8px!important;height:40px!important;box-sizing:border-box!important;gap:5px!important;z-index:58!important;font-size:11px!important;background:rgba(255,255,255,.92)!important;border-radius:15px!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important}`;
       };
   arrange();
@@ -171,8 +171,8 @@ async function main() {
     return S;
   };
   const me = surface(40), you = surface(50);
-  const mine = { left: hold('left'), right: hold('right') }, theirs = hold('left');
-  me.scene.add(mine.left, mine.right); you.scene.add(theirs);
+  const mine = { left: hold('left'), right: hold('right') }, theirs = hold('left'), theirs2 = hold('right');
+  me.scene.add(mine.left, mine.right); you.scene.add(theirs, theirs2);
   const fit = () => { const strip = Math.max(0, ...['side0', 'side1'].map(id => { const r = root.getElementById(id)?.getBoundingClientRect(); return r && r.top < innerHeight * .3 && r.right > innerWidth * .4 && r.left < innerWidth * .6 + 40 ? r.bottom : 0; })); me.place(Math.round(innerHeight * .58), innerHeight - Math.round(innerHeight * .58)); you.place(Math.round(strip), Math.min(200, Math.round(innerHeight * .3))); };
   fit();
 
@@ -180,15 +180,20 @@ async function main() {
   const touched = new Set();
   const nudge = (card, dx, dy, deg) => {
     if (!dx && !dy && !deg) { if (touched.has(card)) { card.style.translate = ''; card.style.rotate = ''; touched.delete(card); } return; }
-    card.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; card.style.rotate = `${deg.toFixed(2)}deg`; touched.add(card);
+    const a = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`, b = `${deg.toFixed(2)}deg`;
+    if (card.style.translate !== a) card.style.translate = a;
+    if (card.style.rotate !== b) card.style.rotate = b;
+    touched.add(card);
   };
+  // 札1枚ごとの小さなバラつき（毎回同じ）：[x, y, 角度]
+  const jit = (i, n) => { const a = Math.sin(i * 12.9 + n * 4.1), b = Math.sin(i * 7.7 + 1.3); return [a * 1.2, b * 1.6, a * 1.0 - b * .7]; };
   const settle = () => { for (const c of [...touched]) nudge(c, 0, 0, 0); };
 
   /* ---------- シャカパチ（5種類）。u＝0〜1。card(i)＝i枚目のずれ [x, y, 角度]、thumb＝持つ手の親指、right＝もう片方の手 ---------- */
   const MOVES = {
     // ① 親指で右から左へ札の下をはじいて、順にパラパラと跳ねさせる
     riffle: { ms: 1100, card: (u, i, n) => { const at = .06 + (n - 1 - i) / Math.max(1, n) * .62, k = bump(u, at, at + .2); return [k * 3, -k * 15, k * 3.2]; },
-      thumb: u => ({ x: lerp(30, -34, ease(seg(u, .04, .74))) * bump(u, 0, .9), y: Math.abs(Math.sin(u * 22)) * 7 * bump(u, .04, .8), bend: Math.sin(u * 40) * .16 * bump(u, .04, .8) }) },
+      thumb: u => ({ x: 64 * (1 - ease(seg(u, .04, .74))) * bump(u, 0, .9), y: Math.abs(Math.sin(u * 22)) * 7 * bump(u, .04, .8), bend: Math.sin(u * 40) * .16 * bump(u, .04, .8) }) },
     // ② もう片方の手で右端の札をつまんで抜き、少し持ち上げてから、パチッと差し戻す
     pull: { ms: 1900, pick: n => n - 1,
       card: (u, i, n, p) => { const up = ease(seg(u, .2, .46)) * (1 - ease(seg(u, .7, .76))), hit = bump(u, .75, .9);
@@ -205,40 +210,60 @@ async function main() {
     // ③ 扇をすっと閉じてそろえ、パチンと開く
     close: { ms: 1250, card: (u, i, n) => { const k = ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .66))), over = bump(u, .66, .86), c = i - (n - 1) / 2;
         return [-c * 29 * k + c * 5 * over, k * 14 - over * 3, -c * 5 * k + c * 1.4 * over]; },
-      thumb: u => ({ x: 0, y: bump(u, .5, .7) * 9, bend: ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .7))) * .3 }) },
+      thumb: (u, n) => { const k = ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .66))); return { x: (n - 1) / 2 * 29 * k * room.s, y: bump(u, .5, .7) * 9 - k * 14 * room.s, bend: ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .7))) * .3 }; } },
     // ④ もう片方の人差し指で、右端の札の角を下からピンと弾く
     flick: { ms: 1150, card: (u, i, n) => { const t = Math.max(0, u - .42), w = t > 0 ? Math.exp(-t * 8) * Math.sin(t * 34) : 0, d = n - 1 - i;
         return d > 2 ? [0, 0, 0] : [w * 7 / (d + 1), -Math.abs(w) * 12 / (d + 1), w * 9 / (d + 1)]; },
       right: u => ({ in: ease(seg(u, 0, .28)) * (1 - ease(seg(u, .62, .95))), grip: ease(seg(u, .26, .4)) * (1 - ease(seg(u, .42, .48))) }),
       thumb: () => ({ x: 0, y: 0, bend: 0 }) },
   };
-  const NAMES = Object.keys(MOVES);
-  let move = null, nextAt = performance.now() + 1500, last = '', quiet = 0, forced = 0;
+  // 待っている間の小さな動き（調査メモ③）：持ち直し・確認のぞき・もう片方の手を上の角に添える
+  Object.assign(MOVES, {
+    regrip: { ms: 1000, card: (u, i, n) => { const k = bump(u, 0, 1); return [-k * 5, k * 9, -k * 1.4]; },
+      thumb: u => { const k = bump(u, 0, 1); return { x: -5 * k, y: -9 * k, bend: Math.sin(u * Math.PI * 3) * .1 * k }; } },
+    peek: { ms: 1600, card: (u, i, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))), c = i - (n - 1) / 2; return [c * k * 4.5, -k * 2, c * k * 1.8]; },
+      thumb: (u, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))); return { x: -(n - 1) / 2 * 4.5 * k, y: 2 * k, bend: .14 * k }; } },
+    corner: { ms: 3400, card: (u, i, n) => i === n - 1 ? [0, 0, bump(u, .2, .8) * .8] : [0, 0, 0],
+      right: u => ({ in: ease(seg(u, .02, .22)) * (1 - ease(seg(u, .78, .98))), grip: ease(seg(u, .2, .3)) * (1 - ease(seg(u, .7, .8))) }),
+      thumb: () => ({ x: 0, y: 0, bend: 0 }) },
+  });
+  const IDLE = ['regrip', 'peek', 'corner'], SHAKA = ['riffle', 'pull', 'push', 'close', 'flick'], NAMES = [...IDLE, ...SHAKA];
+  let move = null, nextAt = performance.now() + 5000, last = '', quiet = 0, forced = 0, lastTouch = performance.now(), nextShaka = lastTouch + 30000, seq = 0;
   const start = (name, now) => { const n = cardsOf(hand0()).length; if (!n) return; move = { name, at: now, pick: MOVES[name].pick?.(n) ?? n - 1 }; last = name; };
-  const stop = now => { move = null; settle(); nextAt = now + 2200 + Math.random() * 3300; };
+  const stop = now => { move = null; settle(); nextAt = now + (forced ? 2200 + Math.random() * 3300 : seq > 0 ? 350 : 10000 + Math.random() * 10000); };   // 見せ用は短い間隔、ふだんは10〜20秒に1回
   // 札や卓に触れたら、すぐ元の並びに戻して、しばらく動かさない
-  doc.addEventListener('pointerdown', () => { const now = performance.now(); if (move) stop(now); quiet = now + 4500; wake(); }, true);
+  doc.addEventListener('pointerdown', () => { const now = performance.now(); lastTouch = now; seq = 0; if (move) stop(now); quiet = now + 4500; wake(); }, true);
   const picked = () => cardsOf(hand0()).some(c => /\b(sel|selected|picked|lift|open|on)\b/.test(c.className));
 
   /* ---------- 相手の手の動き（小さく、間を長めに） ---------- */
-  let their = null, theirAt = performance.now() + 4000;
+  let their = null, theirAt = performance.now() + 7000;
   const theirTouched = new Set();
+  let baseOf = new WeakMap();   // 元の扇の並び（1回だけ測る）
+  const avg = xs => xs.reduce((p, q) => p + q, 0) / (xs.length || 1);
   const theirCards = (now) => {
     const cards = cardsOf(hand1());
     if (!their && now >= theirAt && cards.length) their = { name: Math.random() < .5 ? 'riffle' : 'close', at: now };
-    if (!their) return 0;
-    const M = MOVES[their.name], u = (now - their.at) / M.ms;
-    if (u >= 1) { their = null; theirAt = now + 3500 + Math.random() * 5000; for (const c of theirTouched) { c.style.translate = ''; c.style.rotate = ''; } theirTouched.clear(); return 0; }
-    cards.forEach((c, i) => { const [x, y, a] = M.card(u, i, cards.length); c.style.translate = `${(x * .3).toFixed(1)}px ${(-y * .3).toFixed(1)}px`; c.style.rotate = `${(-a * .8).toFixed(2)}deg`; theirTouched.add(c); });
-    return M.thumb(u).bend;
+    let u = 0, M = null;
+    if (their) { M = MOVES[their.name]; u = (now - their.at) / M.ms; if (u >= 1) { their = null; theirAt = now + 9000 + Math.random() * 7000; M = null; } }
+    // 胸の前で束にして持つ：元の扇の開きと並びを小さくする（開き0〜10度）
+    const b = cards.map(c => { let p = baseOf.get(c); if (!p) { const m = new DOMMatrix(win.getComputedStyle(c).transform); baseOf.set(c, p = { a: Math.atan2(m.b, m.a) * 180 / Math.PI, x: m.e, y: m.f }); } return p; });
+    const mx = avg(b.map(p => p.x)), my = avg(b.map(p => p.y));
+    cards.forEach((c, i) => {
+      let x = -(b[i].x - mx) * .55, y = -(b[i].y - my) * .6, a = -b[i].a * .8;
+      if (M) { const [cx, cy, ca] = M.card(u, i, cards.length); x += cx * .3; y += cy * .3; a -= ca * .8; }
+      const ts = `${x.toFixed(1)}px ${y.toFixed(1)}px`, rs = `${a.toFixed(2)}deg`;
+      if (c.style.translate !== ts) c.style.translate = ts; if (c.style.rotate !== rs) c.style.rotate = rs; theirTouched.add(c);
+    });
+    return M ? M.thumb(u, cards.length).bend : 0;
   };
 
   /* ---------- 手の置き方 ---------- */
   const POSE = (g, curl, thumbIn, spread = .1) => g.pose({ curl, thumbIn, spread });
   // 指先の位置（手の中の座標）を決まった形で一度だけ測る
   const tipOf = (g, name, curl, thumbIn) => { POSE(g, curl, thumbIn, .12); return g.point(name).clone(); };
-  const HOLD = [[.55, .1, .16, .24, .32], .5], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.45, .22, .3, .38, .46], .6];
+  const HOLD = [[.55, .04, .14, .27, .42], .5], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.45, .22, .3, .38, .46], .6];
   const TIP = { hold: tipOf(mine.left, 'thumb', ...HOLD), pinch: tipOf(mine.right, 'index', ...PINCH), flick: tipOf(mine.right, 'index', ...FLICK), opp: tipOf(theirs, 'index', ...OPP) };
+  TIP.opp2 = tipOf(theirs2, 'index', ...OPP);
   const aim = (g, scale, tip, x, y, z, rx, ry, rz) => {
     g.scale.setScalar(scale); g.rotation.set(rx, ry, rz, 'ZXY');
     g.position.set(x, -y, z).sub(tip.clone().multiplyScalar(scale).applyQuaternion(g.quaternion));
@@ -258,7 +283,8 @@ async function main() {
     // 札を動かす
     let u = 0, M = null;
     if (move) { M = MOVES[move.name]; u = (now - move.at) / M.ms; if (u >= 1) { stop(now); M = null; } }
-    if (M) cards.forEach((c, i) => { const [x, y, a] = M.card(u, i, cards.length, move.pick); nudge(c, x, y, a); });
+    const calm = !picked(), nC = cards.length;
+    cards.forEach((c, i) => { const j = calm ? jit(i, nC) : [0, 0, 0], m = M ? M.card(u, i, nC, move.pick) : [0, 0, 0]; nudge(c, j[0] + m[0], j[1] + m[1], j[2] + m[2]); });
     if (visible) {
       const q = cards.map(marks);
       me.walls(q);
@@ -268,19 +294,25 @@ async function main() {
       if (!move && !picked() || !rest || rest.length !== n) rest = q;        // 持つ手は、並んでいる時の札の形に合わせる
       const cardH = Math.hypot(rest[0][3].x - rest[0][0].x, rest[0][3].y - rest[0][0].y);
       const S = clamp(cardH / 140, .8, 1.3);
-      const th = M?.thumb ? M.thumb(u) : { x: 0, y: 0, bend: 0 };
+      const th = M?.thumb ? M.thumb(u, n) : { x: 0, y: 0, bend: 0 };
       const breathe = Math.sin(t * 1.5), sway = Math.sin(t * .9);
       // 持つ手（左手）：4本の指は札の後ろ。親指の先だけが札の下のふちに掛かる（名前や文は隠さない）
-      const tx = mid - 20 * S, ty = edgeY(rest, tx) - cardH * .07;
-      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, -.28, 0, -.42 + sway * .008);
-      const f = th.finger || 0;
-      POSE(mine.left, [clamp(HOLD[0][0] + th.bend + breathe * .015), HOLD[0][1] + f, HOLD[0][2] + f * .8, HOLD[0][3] + f * .4, HOLD[0][4] + f * .2], clamp(HOLD[1] + th.bend * .5), .12);
+      const lq = rest[0], bw = Math.max(1, lq[2].x - lq[3].x);
+      const tx = n > 1 ? lq[3].x + clamp((rest[1][3].x - lq[3].x) * .38, 5, 34) : mid - 20 * S;   // 一番外側の札の、見えている所
+      const ty = lerp(lq[3].y, lq[2].y, clamp((tx - lq[3].x) / bw)) - cardH * .045;
+      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, -.28, .1, -.5 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
+      const f = th.finger || 0, B = HOLD[0];   // 人差し指が一番高く、小指が一番低い
+      POSE(mine.left, [clamp(B[0] + th.bend + breathe * .015), B[1] + f + Math.sin(t * .9) * .02, B[2] + f * .8 + Math.sin(t * 1.1 + 1) * .02, B[3] + f * .4 + Math.sin(t * .8 + 2) * .02, B[4] + f * .2 + Math.sin(t * 1.3 + 3) * .025], clamp(HOLD[1] + th.bend * .5), .12);
       // もう片方の手（右手）：動きのある時だけ、右下から出てくる
       const R = M?.right ? M.right(u) : null;
       mine.right.visible = !!R && R.in > .01;
       if (mine.right.visible) {
         const k = q[n - 1], away = 1 - R.in; // 右手は手の甲をこちらに向けて右下から（持つ手と交差しない）
-        if (move.name === 'flick') { // 曲げた人差し指をはじいて、右端の札の角をピンと打つ
+        if (move.name === 'corner') { // 右端の札の上の角に軽く添える（ときどき触れる）
+          const x = lerp(k[0].x, k[1].x, .9), y = lerp(k[0].y, k[1].y, .9) + 3 + Math.sin(u * 26) * 1.4 * R.grip;
+          aim(mine.right, S * .9, TIP.pinch, x + away * 120, y + away * 90 + (1 - R.grip) * 8, 9, .12, Math.PI, .8);
+          POSE(mine.right, [lerp(.05, PINCH[0][0], R.grip), lerp(.05, PINCH[0][1], R.grip), ...PINCH[0].slice(2)], PINCH[1], .05);
+        } else if (move.name === 'flick') { // 曲げた人差し指をはじいて、右端の札の角をピンと打つ
           aim(mine.right, S * .9, TIP.flick, k[2].x - 6 + away * 120, k[2].y - 5 + away * 90 + R.grip * 6, 8, .12, Math.PI, .86);
           POSE(mine.right, [FLICK[0][0], lerp(FLICK[0][1], .8, R.grip), ...FLICK[0].slice(2)], FLICK[1], .05);
         } else { // 右端の札の下の角を、指でつまむ（札の文字には掛からない）
@@ -300,8 +332,10 @@ async function main() {
       const mids = oq.map(k => ({ x: (k[0].x + k[1].x + k[2].x + k[3].x) / 4, y: (k[0].y + k[1].y + k[2].y + k[3].y) / 4, h: Math.hypot(k[3].x - k[0].x, k[3].y - k[0].y) }));
       const cx = mids.reduce((s, p) => s + p.x, 0) / mids.length, cy = mids.reduce((s, p) => s + p.y, 0) / mids.length, h = mids[0].h || 52;
       const S = clamp(h / 52, .9, 1.6) * .44, sway = Math.sin(t * .8 + 2);
-      aim(theirs, S, TIP.opp, cx - h * .34 + sway * .6, cy + h * .02 + Math.sin(t * 1.3 + 1) * .6, 7, .1, Math.PI, 2.62);
+      aim(theirs, S, TIP.opp, cx - h * .62 + sway * .6, cy + h * .06 + Math.sin(t * 1.3 + 1) * .6, 7, .1, Math.PI, 2.78);
       POSE(theirs, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
+      aim(theirs2, S, TIP.opp2, cx + h * .62 - sway * .6, cy + h * .06 + Math.sin(t * 1.3 + 2.4) * .6, 7, .1, Math.PI, -2.78);
+      POSE(theirs2, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
       you.draw();
     }
   };
@@ -313,8 +347,12 @@ async function main() {
     raf = 0;
     if (document.hidden || !shown) return;
     if (!move && now >= nextAt && now >= quiet && !picked() && !closed()) {
-      let name = forced ? NAMES[(forced++ - 1) % NAMES.length] : NAMES[Math.floor(Math.random() * NAMES.length)];
-      if (!forced && name === last) name = NAMES[(NAMES.indexOf(name) + 1) % NAMES.length];
+      const pick = list => { let n = list[Math.floor(Math.random() * list.length)]; if (n === last) n = list[(list.indexOf(n) + 1) % list.length]; return n; };
+      let name;
+      if (forced) name = NAMES[(forced++ - 1) % NAMES.length];
+      else if (seq > 0) { name = pick(SHAKA); seq--; }                                                  // シャカパチの続き（数秒）
+      else if (now - lastTouch >= 30000 && now >= nextShaka) { name = pick(SHAKA); seq = Math.floor(Math.random() * 2) + 1; nextShaka = now + 30000 + Math.random() * 30000; }   // 30秒以上放っておいた時だけ
+      else name = pick(IDLE);
       start(name, now);
     }
     if (move && picked()) stop(now);
@@ -327,12 +365,12 @@ async function main() {
     raf = requestAnimationFrame(tick);
   };
   const wake = () => { if (!raf && !document.hidden && shown) raf = requestAnimationFrame(tick); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; settle(); move = null; } else { nextAt = performance.now() + 1500; wake(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; settle(); move = null; } else { nextAt = performance.now() + 3000; wake(); } });
 
-  const renew = () => { settle(); move = null; arrange(); fit(); drawn = 0; wake(); };
+  const renew = () => { baseOf = new WeakMap(); settle(); move = null; arrange(); fit(); drawn = 0; wake(); };
   // しまう・出すの切り替えに合わせる
   let wasClosed = closed();
-  new win.MutationObserver(() => { const c = closed(); if (c === wasClosed) return; wasClosed = c; settle(); move = null; nextAt = performance.now() + 2000; if (!c) setTimeout(renew, 450); drawn = 0; wake(); }).observe(root.querySelector('.droot'), { attributes: true, attributeFilter: ['class'] });
+  new win.MutationObserver(() => { const c = closed(); if (c === wasClosed) return; wasClosed = c; settle(); move = null; nextAt = performance.now() + 4000; if (!c) setTimeout(renew, 450); drawn = 0; wake(); }).observe(root.querySelector('.droot'), { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', () => setTimeout(renew, 250));
   $('next').onclick = () => { const now = performance.now(); if (move) stop(now); forced = forced || 1; quiet = 0; nextAt = now; wake(); };
   $('hands').onclick = () => {
@@ -341,7 +379,7 @@ async function main() {
     else renew();
   };
   // 確かめ用：指定した動きの指定の所で止めて描く
-  window.__hold = { room, mine, theirs, play: (name, u) => { cancelAnimationFrame(raf); raf = 0; const now = performance.now(); if (!name) { move = null; settle(); layout(now); return; } if (move?.name !== name) { settle(); start(name, now); } move.at = now - u * MOVES[name].ms; layout(now); }, resume: () => { move = null; settle(); nextAt = performance.now() + 800; wake(); } };
+  window.__hold = { room, mine, theirs, theirs2, play: (name, u) => { cancelAnimationFrame(raf); raf = 0; const now = performance.now(); if (!name) { move = null; settle(); layout(now); return; } if (move?.name !== name) { settle(); start(name, now); } move.at = now - u * MOVES[name].ms; layout(now); }, resume: () => { move = null; settle(); nextAt = performance.now() + 800; wake(); } };
 
   layout(performance.now());
   $('wait').hidden = true; $('keys').hidden = false;
