@@ -156,52 +156,57 @@ function cardShapes() {
 
 /* ---------- 金の棺（前が +z、長い向きが +y。扉は左右の2枚） ---------- */
 const OUTLINE = [[-.28, 1.15], [.28, 1.15], [.7, .45], [.34, -1.2], [-.34, -1.2], [-.7, .45]];
-const CHAINS = [   // 4本の鎖：×の斜め2本と、胴をまわる2本（背後から回り込み、前で棺に沿う）
-  [[-1.1, -1.25, -.55], [-.92, -.88, .0], [-.54, -.45, .56], [0, .12, .62], [.54, .7, .56], [.92, 1.08, .0], [1.1, 1.45, -.55]],
-  [[1.1, -1.25, -.55], [.92, -.88, .0], [.54, -.45, .56], [0, .12, .62], [-.54, .7, .56], [-.92, 1.08, .0], [-1.1, 1.45, -.55]],
-  [[-1.02, .8, -.55], [-.7, .8, .05], [-.34, .8, .58], [.34, .8, .58], [.7, .8, .05], [1.02, .8, -.55]],
-  [[-.94, -.52, -.55], [-.64, -.52, .05], [-.34, -.52, .58], [.34, -.52, .58], [.64, -.52, .05], [.94, -.52, -.55]],
+const CHAINS = [   // 4本の黒い鎖：×の斜め2本と、胴をまわる2本。棺の表面にぴったり沿わせる（たるみなし）
+  [[-1.0, -1.15, -.5], [-.72, -.85, -.02], [-.48, -.5, .46], [0, .12, .5], [.48, .74, .46], [.72, 1.04, -.02], [1.0, 1.34, -.5]],
+  [[1.0, -1.15, -.5], [.72, -.85, -.02], [.48, -.5, .46], [0, .12, .5], [-.48, .74, .46], [-.72, 1.04, -.02], [-1.0, 1.34, -.5]],
+  [[-.66, .8, -.5], [-.6, .8, -.1], [-.52, .8, .26], [-.3, .8, .47], [.3, .8, .47], [.52, .8, .26], [.6, .8, -.1], [.66, .8, -.5]],
+  [[-.66, -.52, -.5], [-.6, -.52, -.1], [-.52, -.52, .26], [-.3, -.52, .47], [.3, -.52, .47], [.52, -.52, .26], [.6, -.52, -.1], [.66, -.52, -.5]],
 ];
-function makeRig(scene, clip, env) {
-  const holder = new THREE.Group(), rig = new THREE.Group(); rig.rotation.z = Math.PI; holder.add(rig);   // 横に寝かせる：前（+z）が上、頭（+y）が自分側（−y）、足が相手側
+
+function makeRig(scene, clip, env, flip = false) {
+  // flip=false：自分の棺（頭が自分側・足が相手側）／flip=true：相手の棺（足が自分側・頭が相手側）。向かい合って寝る
+  const holder = new THREE.Group(), rig = new THREE.Group(); rig.rotation.z = flip ? 0 : Math.PI; holder.add(rig);   // 横に寝かせる：前（+z）が上、頭（+y）が自分側（−y）、足が相手側
    scene.add(holder);
   const mats = [];
   const mat = o => { const m = new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 1.5, ...o, clippingPlanes: [clip] }); mats.push(m); return m; };
-  const body = mat({ color: 0xd8a834, metalness: .9, roughness: .26, emissive: 0x3a2200, emissiveIntensity: .55 }), plate = mat({ color: 0xf2c458, metalness: .9, roughness: .22, emissive: 0x4a2c00, emissiveIntensity: .6 }), velvet = mat({ color: 0x5a0a1c, roughness: .8, metalness: 0, emissive: 0x24040e, emissiveIntensity: .7, envMapIntensity: .3 });
-  const trim = mat({ color: 0xffe08a, metalness: 1, roughness: .16, emissive: 0x4a3200, emissiveIntensity: .4, envMapIntensity: 1.9 });
-  const gemR = mat({ color: 0x300308, emissive: 0xff2040, emissiveIntensity: 2.2, roughness: .15, metalness: 0, envMapIntensity: 2.4 }), gemB = mat({ color: 0x030830, emissive: 0x2a60ff, emissiveIntensity: 2.2, roughness: .15, metalness: 0, envMapIntensity: 2.4 });
+  // 魔法の柩：黒と深い紫の艶のある胴、象牙色の縁、淡い金の差し色、紫の宝玉（金一色にしない）
+  const body = mat({ color: 0x120720, metalness: .5, roughness: .32, emissive: 0x1c0832, emissiveIntensity: .55, envMapIntensity: .7 }), plate = mat({ color: 0x1a0c28, metalness: .45, roughness: .3, emissive: 0x28104a, emissiveIntensity: .5, envMapIntensity: .8 }), velvet = mat({ color: 0x0b0214, roughness: .9, metalness: 0, emissive: 0x2a0a48, emissiveIntensity: .8, envMapIntensity: .2 });
+  const trim = mat({ color: 0xdacca4, metalness: .3, roughness: .38, emissive: 0x2c2418, emissiveIntensity: .25, envMapIntensity: .8 }), gold = mat({ color: 0xe9cb82, metalness: 1, roughness: .22, emissive: 0x4a3a12, emissiveIntensity: .5, envMapIntensity: 1.8 });
+  const gemR = mat({ color: 0x1a0638, emissive: 0xb45cff, emissiveIntensity: 2.8, roughness: .12, metalness: 0, envMapIntensity: 2.6 }), gemB = mat({ color: 0x120430, emissive: 0x8a4cff, emissiveIntensity: 2.6, roughness: .12, metalness: 0, envMapIntensity: 2.6 });
   const shape = pts => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return s; };
   const ext = (s, d, m, z, bevel = .025) => { const o = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3 }), m); o.position.z = z; rig.add(o); return o; };
-  const rim = (pts, z, parent, r = .036) => { const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y]) => V(x, y, 0)), true, 'catmullrom', .02), 140, r, 10, true), trim); o.position.z = z; (parent || rig).add(o); return o; };
+  const rim = (pts, z, parent, r = .036, m = trim) => { const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y]) => V(x, y, 0)), true, 'catmullrom', .02), 140, r, 10, true), m); o.position.z = z; (parent || rig).add(o); return o; };
   const inset = (pts, k) => { const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length; return pts.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]); };
   // 胴：中が空いた厚い枠（奥行き .5）と、奥の板、中の赤い内張り。縁の筋・角の鋲・足もとの台座
   const wall = shape(OUTLINE); wall.holes.push(new THREE.Path(OUTLINE.map(([x, y]) => new THREE.Vector2(x * .86, y * .91 - .02))));
   ext(wall, .5, body, -.3); ext(shape(OUTLINE), .05, body, -.36);
   ext(shape(OUTLINE.map(([x, y]) => [x * .84, y * .89 - .02])), .02, velvet, -.3, .005);
-  rim(OUTLINE, .2, null, .042); rim(inset(OUTLINE, .93), .22, null, .026); rim(OUTLINE, -.3, null, .036);
-  for (const [x, y] of OUTLINE) { const s = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), trim); s.position.set(x * .985, y * .985, .22); rig.add(s); const s2 = s.clone(); s2.position.z = -.3; rig.add(s2); }
+  rim(OUTLINE, .2, null, .042); rim(inset(OUTLINE, .93), .22, null, .026, gold); rim(OUTLINE, -.3, null, .036, gold);
+  for (const [x, y] of OUTLINE) { const s = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), gold); s.position.set(x * .985, y * .985, .22); rig.add(s); const s2 = s.clone(); s2.position.z = -.3; rig.add(s2); }
   for (const z of [-.12, .06]) for (const [a, b] of [[OUTLINE[1], OUTLINE[2]], [OUTLINE[2], OUTLINE[3]], [OUTLINE[0], OUTLINE[5]], [OUTLINE[5], OUTLINE[4]]]) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]); const bar = new THREE.Mesh(new THREE.BoxGeometry(len * .9, .05, .05), trim); bar.position.set(mx * 1.03, my, z); bar.rotation.z = ang; rig.add(bar); }
   // 扉：左右の2枚（外のふちが蝶番）。閉じると前面になる。二重の縁・十字の飾り・宝石・留め金
   const doors = [-1, 1].map(s => {
     const pivot = new THREE.Group(); pivot.position.set(s * .7, 0, .2);
     const half = (s < 0 ? [[-.28, 1.15], [0, 1.15], [0, -1.2], [-.34, -1.2], [-.7, .45]] : [[0, 1.15], [.28, 1.15], [.7, .45], [.34, -1.2], [0, -1.2]]).map(([x, y]) => [x - s * .7, y]);
     const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape(half), { depth: .08, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3 }), plate); pivot.add(slab);
-    rim(half, .12, pivot, .04); rim(inset(half, .8), .12, pivot, .024);
+    rim(half, .12, pivot, .04); rim(inset(half, .8), .12, pivot, .024, gold);
     const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x - s * .7, y, z); pivot.add(o); return o; };
     add(new THREE.BoxGeometry(.06, 2.0, .06), trim, s * .03, -.05, .12);                         // 合わせ目の太い筋
     add(new THREE.BoxGeometry(.52, .06, .06), trim, s * .3, .2, .12);                             // 十字の横木
-    add(new THREE.OctahedronGeometry(.1, 1), s < 0 ? gemB : gemR, s * .27, .62, .16).scale.z = .7;
-    add(new THREE.TorusGeometry(.14, .025, 10, 30), trim, s * .27, .62, .13);
-    add(new THREE.SphereGeometry(.05, 12, 10), trim, s * .55, .2, .12);
-    for (const [x, y] of [[.18, 1.0], [.46, .46], [.26, -1.0], [.14, -.45]]) add(new THREE.SphereGeometry(.045, 14, 10), trim, s * x, y, .12);
-    for (const k of [0, 1, 2]) add(new THREE.TorusGeometry(.12 + k * .055, .016, 8, 22, Math.PI * .7), trim, s * .25, -.3 - k * .14, .11).rotation.z = s < 0 ? 2.4 : -.5;
+    add(new THREE.OctahedronGeometry(.13, 1), s < 0 ? gemB : gemR, s * .27, .62, .17).scale.z = .75;
+    add(new THREE.TorusGeometry(.18, .028, 10, 30), gold, s * .27, .62, .13);
+    add(new THREE.OctahedronGeometry(.07, 1), s < 0 ? gemR : gemB, s * .27, -.78, .15).scale.z = .7;
+    add(new THREE.TorusGeometry(.1, .02, 10, 24), gold, s * .27, -.78, .13);
+    add(new THREE.SphereGeometry(.05, 12, 10), gold, s * .55, .2, .12);
+    for (const [x, y] of [[.18, 1.0], [.46, .46], [.26, -1.0], [.14, -.45]]) add(new THREE.SphereGeometry(.045, 14, 10), gold, s * x, y, .12);
+    for (const k of [0, 1, 2]) add(new THREE.TorusGeometry(.12 + k * .055, .016, 8, 22, Math.PI * .7), gold, s * .25, -.3 - k * .14, .11).rotation.z = s < 0 ? 2.4 : -.5;
     // 留め金：上と下の2か所
-    for (const y of [-.62, .86]) { add(new THREE.BoxGeometry(.22, .17, .05), plate, s * .02, y, .13); add(new THREE.TorusGeometry(.07, .022, 8, 18), trim, s * .02, y, .16); }
+    for (const y of [-.62, .86]) { add(new THREE.BoxGeometry(.22, .17, .05), plate, s * .02, y, .13); add(new THREE.TorusGeometry(.07, .022, 8, 18), gold, s * .02, y, .16); }
     rig.add(pivot); return { pivot, s };
   });
   // 鎖（立体の輪を1本のInstancedMeshで）。輪の位置は棺の座標
-  const steel = new THREE.MeshStandardMaterial({ color: 0x8d95aa, metalness: 1, roughness: .3, envMap: env, envMapIntensity: 1.05, clippingPlanes: [clip] }); mats.push(steel);
-  const linkGeo = new THREE.TorusGeometry(.1, .036, 10, 20), curves = CHAINS.map(p => new THREE.CatmullRomCurve3(p.map(([x, y, z]) => V(x, y, z)))), counts = curves.map(c => Math.floor(c.getLength() / .125));
+  const steel = new THREE.MeshStandardMaterial({ color: 0x2c2838, metalness: .9, roughness: .34, envMap: env, envMapIntensity: 1.0, emissive: 0x120a22, emissiveIntensity: .5, clippingPlanes: [clip] }); mats.push(steel);
+  const linkGeo = new THREE.TorusGeometry(.1, .04, 10, 20), curves = CHAINS.map(p => new THREE.CatmullRomCurve3(p.map(([x, y, z]) => V(x, y, z)))), counts = curves.map(c => Math.floor(c.getLength() / .125));
   const total = counts.reduce((a, b) => a + b, 0), links = new THREE.InstancedMesh(linkGeo, steel, total); links.frustumCulled = false; links.count = 0; rig.add(links);
   const q = new THREE.Quaternion(), tw = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), X = V(1, 0, 0);
   /** 各鎖が巻かれた割合（0〜1）。jit＝巻いている間の細かな揺れ、slack＝弛み（1＝だらんと浮く、0＝きつく締まる） */
@@ -230,7 +235,7 @@ function makeRig(scene, clip, env) {
     }
     pull.count = n; pull.instanceMatrix.needsUpdate = true; pull.visible = n > 0;
   };
-  return { holder, rig, doors, mats, body, plate, trim, velvet, gemR, gemB, steel, setChains, restLinks, setPull, linkCount: total, linkGeo };
+  return { holder, rig, doors, mats, body, plate, trim, velvet, gemR, gemB, steel, setChains, restLinks, setPull, linkCount: total, linkGeo, sgn: flip ? 1 : -1, QR: new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), flip ? 0 : Math.PI) };
 }
 
 /* ---------- 画面の押す所（3つを順に選ぶ） ---------- */
@@ -290,7 +295,7 @@ export function build(ctx) {
   const domeA = dome(scene, true), domeB = dome(scene, true), glaze = dome(scene, false);
 
   /* 棺2つ（自分のリリースの棺／相手を引きずり込む棺）と、光源 */
-  const R1 = makeRig(scene, clip, env), R2 = makeRig(scene, clip, env);
+  const R1 = makeRig(scene, clip, env), R2 = makeRig(scene, clip, env, true);
   R1.holder.visible = R2.holder.visible = false;
   for (const R of [R1, R2]) { R.rig.scale.setScalar(K); }
   const lampR = new THREE.PointLight(0xff2a4a, 0, 9, 1.4), lampB = new THREE.PointLight(0x3a6cff, 0, 9, 1.4), leakL = new THREE.PointLight(0xffd23a, 0, 10, 1.3);
@@ -377,7 +382,7 @@ export function build(ctx) {
 
   const P0 = V(0, 0, 0), P1 = V(0, 0, 0), E = new THREE.Euler(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QR = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI);
   const zRest = .46 * K, zHide = -1.05 * K;
-  const wp = (R, x, y, z, out_) => out_.set(R.cx - x * K, R.cy - y * K, zRest + z * K);   // 棺の座標 → 盤の座標（浮き上がりきった位置で見る。棺が動いても破片・輪の飛び出しはずれない）
+  const wp = (R, x, y, z, out_) => out_.set(R.cx + R.sgn * x * K, R.cy + R.sgn * y * K, zRest + z * K);   // 棺の座標 → 盤の座標（浮き上がりきった位置で見る。棺が動いても破片・輪の飛び出しはずれない）
 
   // 棺は画面の端からはみ出さないよう、いちばん端の列では内側へずらす（札は自分のマスから棺へ寄る）
   const xs = [...REL, ...FOE].map(g => g.at.x), xmid = (Math.min(...xs) + Math.max(...xs)) / 2, xhalf = (Math.max(...xs) - Math.min(...xs)) / 2;   // 12-10 先輩：棺は選んだモンスターの真下（端の列でも内側へずらさない）
@@ -398,9 +403,9 @@ export function build(ctx) {
       const L = restL[i], a = H(i + 11) * TAU, sp = 2 + H(i + 12) * 5;
       wp(R, L.p.x, L.p.y, L.p.z, Vp);
       const dirx = L.p.x + (H(i + 13) - .5) * .4, diry = L.p.y + (H(i + 14) - .5) * .4;
-      Vv.set(-dirx * sp * K * .7, -diry * sp * K * .5 - Math.abs(Math.cos(a)) * .4 * K, (1.2 + H(i + 15) * 3 + Math.max(0, L.p.z)) * K);
+      Vv.set(R.sgn * dirx * sp * K * .7, R.sgn * diry * sp * K * .5 - Math.abs(Math.cos(a)) * .4 * K, (1.2 + H(i + 15) * 3 + Math.max(0, L.p.z)) * K);
       fall(Vp, Vv, 9 * K, tau, .25, Pm);
-      Q1.copy(QR).multiply(L.q); E.set(tau * (4 + H(i + 16) * 9), tau * (3 + H(i + 17) * 8), 0); Q2.setFromEuler(E); Q1.premultiply(Q2);
+      Q1.copy(R.QR).multiply(L.q); E.set(tau * (4 + H(i + 16) * 9), tau * (3 + H(i + 17) * 8), 0); Q2.setFromEuler(E); Q1.premultiply(Q2);
       o.position.copy(Pm); o.quaternion.copy(Q1); o.scale.set(K * 1.5, K, K).multiplyScalar(1 - inn(seg(tau, .5, .9))); o.updateMatrix(); bits.setMatrixAt(i, o.matrix);
     }
     bits.count = restL.length; bits.instanceMatrix.needsUpdate = true;
@@ -506,7 +511,7 @@ export function build(ctx) {
     // 鎖：背後から弛んだまま巻かれてクロスになり、一気に締まる（締まる瞬間に火花と揺れ）／弾ける
     {
       const w = [0, 1, 2, 3].map(k => io(seg(t, T.WRAP + k * 120 + (k > 1 ? 200 : 0), T.WRAP + 700 + k * 120 + (k > 1 ? 200 : 0)))), moving = w.some(v => v > 0 && v < 1);
-      const tight = out(seg(t, T.WRAP_END - 120, T.WRAP_END + 180)), slack = (1 - tight) * .95 + (t >= T.WRAP_END + 180 && t < T.WRAP_END + 520 ? Math.sin((t - T.WRAP_END - 180) / 340 * Math.PI * 3) * (1 - seg(t, T.WRAP_END + 180, T.WRAP_END + 520)) * .12 : 0);
+      const tight = out(seg(t, T.WRAP_END - 120, T.WRAP_END + 180)), slack = (1 - tight) * .22;
       R1.setChains(t >= T.BURST ? [0, 0, 0, 0] : w, moving ? .012 : 0, slack);
       if (t >= T.WRAP && t < T.WRAP_END) shake = Math.max(shake, .022 * Math.sin(t / 30));
       if (t >= T.WRAP_END && t < T.WRAP_END + 400) shake = Math.max(shake, .1 * Math.pow(1 - seg(t, T.WRAP_END, T.WRAP_END + 400), 2));
@@ -523,7 +528,7 @@ export function build(ctx) {
       if (t < T.EMERGE) {
         if (t >= T.HFLY && t < T.HFLY_END) {
           const r = tgt.el.getBoundingClientRect(); onScreen(r.left + r.width / 2, r.top + Math.min(r.height, innerHeight - r.top) / 2, .35, P0);
-          if (hc.visible) { hc.position.set(P0.x, P0.y, P0.z + .5 * K * io(tv)); hc.rotation.set(0, 0, 0); hc.scale.setScalar(kc * .8 * (1 + .12 * tv)); hc.opacity(seg(t, T.HFLY, T.HFLY + 250) * (1 - io(seg(tv, .4, 1)))); }
+          if (hc.visible) { hc.position.set(P0.x, P0.y, P0.z + .5 * K * io(tv)); hc.rotation.order = 'XYZ'; hc.rotation.set(0, 0, 0); hc.scale.setScalar(kc * .8 * (1 + .12 * tv)); hc.opacity(seg(t, T.HFLY, T.HFLY + 250) * (1 - io(seg(tv, .4, 1)))); }
           // 札が光の粒に変わる
           if (tv > 0 && tv < 1) for (let n = 0; n < 34; n++) { const k2 = Math.min(1, tv * 1.15 + H(n + 201) * .1); fine.put(P0.x + (H(n + 202) - .5) * .9 * Wc, P0.y + (H(n + 203) - .5) * 1.3 * Wc, P0.z + .5 * K * io(tv) + (.2 + H(n + 204) * 1.3) * K * k2, (.07 + H(n + 205) * .16) * K, n % 3 ? WHITE : VIO, Math.sin(tv * Math.PI) * .75); }
           // 光が棺へ飛ぶ
@@ -536,13 +541,17 @@ export function build(ctx) {
         const ta = (t - T.HFLY_END) / 1000;
         if (ta > 0 && ta < 1) { fine.put(R1c.x, R1c.y, zRest + .4 * K, 2.4 * K, VIO, Math.exp(-ta / .3) * .4); sparks(ta, .7, V(R1c.x, R1c.y, zRest + .5 * K), 30, 1.8, .08, [WHITE, VIO, BLUE], 1100); }
       } else if (hc.visible) {
-        // 棺の中から手前の空へ上がり、マスへ降りる（曲線）
-        const S = V(R1c.x, R1c.y, zRest + .1 * K), M = V(R1c.x, R1c.y - 1.3 * K, zRest + 2.5 * K), Ee = V(raw1.x, R1c.y, .03);
-        const a = io(em), ia = 1 - a;
-        hc.position.set(ia * ia * S.x + 2 * ia * a * M.x + a * a * Ee.x, ia * ia * S.y + 2 * ia * a * M.y + a * a * Ee.y, ia * ia * S.z + 2 * ia * a * M.z + a * a * Ee.z);
-        hc.rotation.set(-.45 * Math.sin(Math.min(1, em) * Math.PI), 0, 0);
-        hc.scale.setScalar(kc * (lerp(.5, 1.15, out(seg(em, 0, .4))) - .15 * io(seg(em, .6, 1)))); hc.opacity(seg(em, 0, .12));
-        for (let n = 0; n < 12; n++) { const lag = Math.max(0, a - n * .035), il = 1 - lag; fine.put(il * il * S.x + 2 * il * lag * M.x + lag * lag * Ee.x, il * il * S.y + 2 * il * lag * M.y + lag * lag * Ee.y, il * il * S.z + 2 * il * lag * M.z + lag * lag * Ee.z, (.26 - n * .017) * K, n % 2 ? WHITE : BLUE, (1 - a * .5) * (1 - n / 12) * .6 * (1 - seg(em, .8, 1))); }
+        // 棺の中で仰向けに寝た札が、裏側をこちら（自分側）に向けて起き上がり、起ききると回って表が出る。そのあとマスへ降りる
+        const ch = CR * Wc, sc1 = kc * lerp(.62, 1.05, out(seg(em, 0, .4))), hh = ch * .5 * (sc1 / kc);
+        const S = V(R1c.x, R1c.y, zRest + .05 * K), U = V(R1c.x, R1c.y + .15 * ch, zRest + hh + .45 * K), Ee = V(raw1.x, R1c.y, .03);
+        const A = io(seg(em, 0, .46)), Bs = io(seg(em, .46, .72)), Cc = io(seg(em, .72, 1));
+        hc.rotation.order = 'ZXY'; hc.rotation.set(lerp(Math.PI / 2, 0, Cc) * (em < .72 ? A : 1), 0, Math.PI + Math.PI * Bs);
+        if (em < .72) hc.position.set(lerp(S.x, U.x, A), lerp(S.y, U.y, A), lerp(S.z, U.z, A) + Math.sin(em * 9) * .02 * K); else hc.position.set(lerp(U.x, Ee.x, Cc), lerp(U.y, Ee.y, Cc), lerp(U.z, Ee.z, Cc));
+        hc.scale.setScalar(sc1 * (1 - .05 * Cc)); hc.opacity(seg(em, 0, .1));
+        // 魔力の光：棺の中から立ちのぼり、札のまわりを紫と淡い金の粒がめぐる
+        const mk = Math.sin(Math.min(1, em) * Math.PI);
+        for (let n = 0; n < (LIGHT ? 22 : 40); n++) { const f = (H(n + 161) + clock * (.5 + H(n + 162) * .6)) % 1, a2 = H(n + 163) * TAU + f * 5; fine.put(hc.position.x + Math.cos(a2) * (.25 + .5 * H(n + 164)) * Wc * (1 - f * .4), hc.position.y + Math.sin(a2) * .3 * Wc, zRest + f * (hh * 2 + .6 * K), (.06 + H(n + 165) * .11) * K, n % 3 ? VIO : YEL, mk * Math.sin(f * Math.PI) * .75); }
+        fine.put(R1c.x, R1c.y, zRest + .3 * K, 2.2 * K, VIO, mk * .22); fine.put(hc.position.x, hc.position.y, hc.position.z, 1.4 * K, [1.2, .7, 2.2], mk * .2);
         if (em > .9 && em < 1) shake = Math.max(shake, .06);
       }
     }
@@ -613,7 +622,7 @@ export function build(ctx) {
       const hov2 = (.9 + Math.sin(t / 380) * .03) * K, fz = lerp(lerp(.03, hov2, e), zRest - .14 * K, pl), fx = lerp(raw2.x, R2c.x, pl);
       if (fc.visible) { fc.position.set(fx, R2c.y, fz); fc.rotation.set(-.12 * e * (1 - pl), .08 * Math.sin(t / 500) * e * (1 - pl), 0); fc.scale.setScalar(kc * (1 - .45 * pl)); fc.opacity(1); }
       // 引きずる鎖：棺の中から札へ伸び、札を引き込む
-      { const head = out(seg(t, T.PULL, T.PULL + 260)), tail = seg(t, T.PULL_END - 50, T.PULL_END + 120); R2.setPull(V(0, 0, -.2), V(-(fx - R2c.x) / K, 0, (fz - R2.holder.position.z) / K), t >= T.PULL && t < T.PULL_END + 120 ? head * (1 - tail) : 0, .2 * (1 - pl)); }
+      { const head = out(seg(t, T.PULL, T.PULL + 260)), tail = seg(t, T.PULL_END - 50, T.PULL_END + 120); R2.setPull(V(0, 0, -.2), V(R2.sgn * (fx - R2c.x) / K, 0, (fz - R2.holder.position.z) / K), t >= T.PULL && t < T.PULL_END + 120 ? head * (1 - tail) : 0, .2 * (1 - pl)); }
       if (t >= T.SHUT2_END && t < T.SHUT2_END + 520) shake = Math.max(shake, .17 * Math.pow(1 - seg(t, T.SHUT2_END, T.SHUT2_END + 520), 2) * (.7 + .3 * Math.sin(t / 29)));
       // 引力：暗闇の中、赤と青の粒が渦になって棺へ吸い寄せられる（引きずり込む間は低く唸るように揺れる）
       if (phase2 > .02) {
@@ -626,7 +635,7 @@ export function build(ctx) {
       }
       const w = [0, 1, 2, 3].map(k => io(seg(t, T.WRAP2 + k * 100 + (k > 1 ? 150 : 0), T.WRAP2 + 550 + k * 100 + (k > 1 ? 150 : 0)))), moving = w.some(v => v > 0 && v < 1);
       const tight2 = out(seg(t, T.WRAP2_END - 100, T.WRAP2_END + 160));
-      R2.setChains(broke ? [0, 0, 0, 0] : w, moving ? .012 : 0, (1 - tight2) * .95);
+      R2.setChains(broke ? [0, 0, 0, 0] : w, moving ? .012 : 0, (1 - tight2) * .22);
       if (t >= T.WRAP2_END && t < T.WRAP2_END + 360) shake = Math.max(shake, .08 * Math.pow(1 - seg(t, T.WRAP2_END, T.WRAP2_END + 360), 2));
       sparks((t - T.SHUT2_END) / 1000, .9, V(R2c.x, R2c.y, .06), 46, 2.6, .1, [BLUE, WHITE, RED, VIO], 900);
       sparks((t - T.WRAP2_END) / 1000, .8, V(R2c.x, R2c.y, zRest + .5 * K), 36, 2.2, .09, [WHITE, [1.6, 1.8, 2.8]], 960);
@@ -645,9 +654,9 @@ export function build(ctx) {
       coffinShards.forEach((sh, i) => {
         const vis = broke && st_ < 2.3; sh.m.visible = vis; if (!vis) return;
         wp(R2, sh.cx, sh.cy, .1, Vp);
-        Vv.set(-sh.cx * (1.5 + H(i + 51) * 1.4) * K, -sh.cy * (.8 + H(i + 52)) * K - .3 * K, (.9 + H(i + 53) * 3.6) * K);
+        Vv.set(R2.sgn * sh.cx * (1.5 + H(i + 51) * 1.4) * K, R2.sgn * sh.cy * (.8 + H(i + 52)) * K - .3 * K, (.9 + H(i + 53) * 3.6) * K);
         fall(Vp, Vv, 9 * K, st_, .3, Pm);
-        sh.m.position.copy(Pm); E.set(st_ * (H(i + 54) - .5) * 14, st_ * (H(i + 55) - .5) * 12, Math.PI + st_ * (H(i + 56) - .5) * 14); sh.m.quaternion.setFromEuler(E);
+        sh.m.position.copy(Pm); E.set(st_ * (H(i + 54) - .5) * 14, st_ * (H(i + 55) - .5) * 12, st_ * (H(i + 56) - .5) * 14); sh.m.quaternion.setFromEuler(E);
         sh.m.scale.setScalar(K * (1 - seg(st_, 1.7, 2.3)));
         // 割れ口が光を反射してきらめく
         if (st_ > 0 && st_ < 1.8 && i % 2 === 0) fine.put(Pm.x, Pm.y, Pm.z, (.12 + .1 * H(i)) * K, WHITE, Math.max(0, Math.sin(st_ * 26 + i * 3)) * (1 - st_ / 1.8) * .55);
@@ -680,7 +689,7 @@ export function build(ctx) {
     /* 棺の周りを照らす赤と青の光（金の面が赤と青に染まる）。2つの棺の真ん中から */
     {
       const on = seg(t, T.RISE1 - 200, T.RISE1 + 300) * (1 - seg(t, T.SINK1, T.SINK1_END)) * (t < T.SHATTER ? 1 : .6), mx = (R1c.x + R2c.x) / 2, my = (R1c.y + R2c.y) / 2;
-      lampR.intensity = on * 4; lampB.intensity = on * 4; lampR.distance = lampB.distance = 14; lampR.position.set(mx - 2.4 * K, my - 1.6 * K, 2.4 * K); lampB.position.set(mx + 2.4 * K, my - 1.6 * K, 2.4 * K);
+      lampR.intensity = on * 2.4; lampB.intensity = on * 2.4; lampR.distance = lampB.distance = 14; lampR.position.set(mx - 2.4 * K, my - 1.6 * K, 2.4 * K); lampB.position.set(mx + 2.4 * K, my - 1.6 * K, 2.4 * K);
     }
 
     /* 墓地の枚数：リリースされた魔法使い（棺が沈む時）・破壊された相手（割れた後）・発動した札（終わり） */
