@@ -34,7 +34,7 @@ async function main() {
   /* ---------- 斜めの盤面：手前が広く奥が狭い（一人称で机を見下ろす角度）。盤面の部品をそのまま傾けるので、押す位置は狂わない ---------- */
   const TILT = { p: 900, deg: 26, k: 1.3 };
   const tiltStyle = doc.createElement('style'); tiltStyle.textContent = `#board{transform:perspective(${TILT.p}px) rotateX(${TILT.deg}deg) scaleY(${TILT.k});transform-origin:50% 100%}`; root.appendChild(tiltStyle);
-  const FAN = { deg: 96, step: 16, phi: 28, p: 900, bottom: 64 };   // 扇：全体で最大96度（左右±48度）、1枚あたり16度まで。札が多いほど1枚ごとの角度は狭くなる。手札は机の上に少し浮かせて持つ（同じ遠近）
+  const FAN = { deg: 46, step: 8.5, phi: TILT.deg, p: 900, K: .55 };   // 扇は全体で最大46度（左右±23度）。札の面は斜め盤面と同じ傾き（机に沿う）   // 扇：全体で最大96度（左右±48度）、1枚あたり16度まで。札が多いほど1枚ごとの角度は狭くなる。手札は机の上に少し浮かせて持つ（同じ遠近）
   const fanAngles = n => { const sp = Math.min(FAN.deg, (n - 1) * FAN.step); return Array.from({ length: n }, (_, i) => n > 1 ? (i / (n - 1) - .5) * sp : 0); };
   const setFan = cards => { const A = fanAngles(cards.length); cards.forEach((c, i) => { const r = A[i].toFixed(2) + 'deg'; if (c.style.getPropertyValue('--rot') !== r) { c.style.setProperty('--rot', r); c.style.setProperty('--tx', '0px'); c.style.setProperty('--ty', '0px'); } }); };
   tiltStyle.textContent += `#hand0 .card.sel,#hand0 .card.picked{transform:translate(var(--tx,0px),-22px) rotate(var(--rot,0deg)) scale(1.06)!important}`;
@@ -69,6 +69,7 @@ async function main() {
     Object.assign($('keys').style, wide ? { left: 'auto', right: '8px', top: 'auto', bottom: '8px' } : { left: ep ? Math.round(ep.right + 6) + 'px' : '', right: '', top: '', bottom: '' });
   };
   const closed = () => !!root.querySelector('.droot.tray-closed');
+  let lastBB = 0;
   const arrange = () => {
     theirPlace();
     if (closed()) return;   // しまったまま画面の向きが変わった時は、開いた時に作り直す
@@ -90,11 +91,19 @@ async function main() {
     // 扇の支点（札の下の中央）を画面の下の縁の近くに置き、手前を大きく・奥を小さく（斜め盤面と同じ遠近）で、机の上に少し浮かせて持つ
     const c0 = cardsOf(h0)[0], cc = c0 && win.getComputedStyle(c0), og = cc ? cc.transformOrigin.split(' ').map(parseFloat) : [42, 196];
     const cw = c0 ? c0.offsetWidth : 84, RT = og[1], px0 = r.left + (c0 ? c0.offsetLeft : 0) + og[0], py0 = r.top + (c0 ? c0.offsetTop : 0) + og[1];
-    const am = FAN.deg / 2 * Math.PI / 180, fw = 2 * (RT * Math.sin(am) + cw / 2 * Math.cos(am)), s = clamp((innerWidth - 10) / fw, .7, 1.3);
-    room.s = s; room.lift = 0;
-    const ddx = innerWidth / 2 - px0, ddy = H - FAN.bottom - py0;
-    style.textContent = `.droot:not(.tray-closed) #hand0{transform:translate(${ddx}px,${ddy}px) scale(${s}) perspective(${FAN.p}px) rotateX(${FAN.phi}deg);transform-origin:${px0 - r.left}px ${py0 - r.top}px}
-      .droot:not(.tray-closed) #trayHandle{position:fixed!important;left:auto!important;top:auto!important;right:4px!important;transform:none!important;bottom:6px!important;width:104px!important;white-space:normal!important;line-height:1.25!important;padding:3px 8px!important;height:40px!important;box-sizing:border-box!important;gap:5px!important;z-index:58!important;font-size:11px!important;background:rgba(255,255,255,.92)!important;border-radius:15px!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important}`;
+    const am = FAN.deg / 2 * Math.PI / 180, fw = 2 * (RT * Math.sin(am) + cw / 2 * Math.cos(am)), bb = boardOf()?.getBoundingClientRect().bottom || 0;
+    lastBB = bb;
+    let s = clamp(Math.min((innerWidth - 10) / fw, (H - 14 - bb - 6) / (RT * FAN.K)), .6, Math.min(1.3, 100 / cw)), pv = bb + 6 + RT * s * FAN.K;   // 扇の上の縁が盤面のゾーンに食い込まない大きさ・位置
+    const ddx = innerWidth / 2 - px0, cs0 = cardsOf(h0);
+    const put = () => { room.s = s; room.lift = 0; style.textContent = `.droot:not(.tray-closed) #hand0{transform:translate(${ddx}px,${pv - py0}px) scale(${s}) perspective(${FAN.p}px) rotateX(${FAN.phi}deg);transform-origin:${px0 - r.left}px ${py0 - r.top}px}
+      .droot:not(.tray-closed) #trayHandle{position:fixed!important;left:auto!important;top:auto!important;right:4px!important;transform:none!important;bottom:6px!important;width:104px!important;white-space:normal!important;line-height:1.25!important;padding:3px 8px!important;height:40px!important;box-sizing:border-box!important;gap:5px!important;z-index:58!important;font-size:11px!important;background:rgba(255,255,255,.92)!important;border-radius:15px!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important}`; };
+    // 実際に傾けて、一番高い札の上の縁を測り、盤面の下のふち＋6pxに合わせる（足りなければ小さくする）
+    cs0.forEach(c => { c.style.transition = 'none'; }); setFan(cs0); room.s = s;
+    for (let it = 0; it < 4; it++) {
+      put(); const top = Math.min(...cs0.map(c => c.getBoundingClientRect().top)), d = bb + 6 - top; if (!cs0.length || Math.abs(d) < 1.5) break;
+      pv += d; if (pv > H - 14) { const k = (H - 14 - bb - 6) / Math.max(1, pv - bb - 6); s = Math.max(.6, s * k); pv = Math.min(H - 14, bb + 6 + (pv - bb - 6) * k); }
+    }
+    cs0.forEach(c => { c.style.transition = ''; });
       };
   arrange();
   /* ---------- 札の四隅の目印（傾きや拡大も込みで、見えない板の形を知る） ---------- */
@@ -112,6 +121,7 @@ async function main() {
     const m = new THREE.MeshStandardMaterial({ color: 0xd19c80, roughness: .6, metalness: 0, emissive: 0x2e140c, emissiveIntensity: .55 });
     m.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSk;\n#ifdef USE_SKINNING\nattribute float thick;\n#endif').replace('#include <begin_vertex>', `#include <begin_vertex>\nvSk = position * ${unit.toFixed(1)};`)
+        .replace('#include <project_vertex>', `#include <project_vertex>\n#ifdef USE_SKINNING\ngl_Position.z -= thick * .03;\n#endif`)
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n#ifdef USE_SKINNING\ntransformed += normalize(objectNormal) * (${INFLATE.toFixed(5)} + ${THUMB_EXTRA.toFixed(5)} * thick);\n#endif`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vSk;
@@ -128,7 +138,7 @@ async function main() {
           #include <opaque_fragment>`);
     };
     m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp;
-    m.customProgramCacheKey = () => `holdskin2${unit}`;
+    m.customProgramCacheKey = () => `holdskin3${unit}`;
     return m;
   };
   const nailed = g => {
@@ -366,7 +376,7 @@ async function main() {
   const POSE = (g, curl, thumbIn, spread = .1) => g.pose({ curl, thumbIn, spread });
   // 指先の位置（手の中の座標）を決まった形で一度だけ測る
   const tipOf = (g, name, curl, thumbIn) => { POSE(g, curl, thumbIn, .12); return g.point(name).clone(); };
-  const HOLD = [[.55, .04, .14, .27, .42], .5], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.3, .1, .14, .2, .28], .5];
+  const HOLD = [[.4, .6, .9, 1, 1.1], .5], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.3, .1, .14, .2, .28], .5];
   const TIP = { hold: tipOf(mine.left, 'thumb', ...HOLD), pinch: tipOf(mine.right, 'index', ...PINCH), flick: tipOf(mine.right, 'index', ...FLICK), opp: tipOf(theirs, 'index', ...OPP) };
   TIP.opp2 = tipOf(theirs2, 'index', ...OPP);
   const REST = [[.12, .1, .16, .2, .26], .1];   // 机の上に置いた右手：指は軽く丸める
@@ -395,9 +405,10 @@ async function main() {
     return inside * 2 > pick.length;
   };
   /* 手の置き方の調整値（mm と角度。確かめ用に外から変えられる） */
-  const PZ = window.__pz ||= { h: { rx: -.28, ry: .1, rz: .5, z: 16 }, r: { pm: .5, ox: -60, oy: -112, bx: -30, by: -128, rx: .12, ry: Math.PI, rz: .1, z: -50 }, o: { pm: 1, ox: 12, oy: -4, rx: 0, ry: Math.PI, rz: .3, z: -30 } };
+  const PZ = window.__pz ||= { h: { rx: -.28, ry: .1, rz: .2, z: 3, k: .8, out: 30 }, r: { pm: .5, ox: -60, oy: -112, bx: -30, by: -128, rx: .12, ry: Math.PI, rz: .1, z: -50 }, o: { pm: 1, ox: 12, oy: -4, rx: 0, ry: Math.PI, rz: .3, z: -30 } };
   const layout = (now) => {
     cover();
+    { const bn = boardOf()?.getBoundingClientRect().bottom || 0; if (!closed() && Math.abs(bn - lastBB) > 2) { arrange(); fit(); } }   // 盤面の大きさが変わったら、扇を置き直す
     const cards = cardsOf(hand0()), t = now / 1000;
     const rect = hand0()?.getBoundingClientRect();
     const over = sheetOpen(), visible = shown && !closed() && !over && cards.length > 0 && rect && rect.height > 0 && rect.top < innerHeight - 30 && exposed(hand0(), cards);
@@ -422,22 +433,22 @@ async function main() {
       const n = base.length, mid = (base[0].x + base[n - 1].x) / 2;
       if (!move && !picked() || !rest || rest.length !== n) rest = q;        // 持つ手は、並んでいる時の札の形に合わせる
       const cardH = Math.hypot(rest[0][3].x - rest[0][0].x, rest[0][3].y - rest[0][0].y);
-      const S = cardH / 86;   // 札の実寸(縦86mm)に合わせた 1mm あたりのpx。手のモデルは1単位≒1mm
+      const S = Math.hypot(rest[0][1].x - rest[0][0].x, rest[0][1].y - rest[0][0].y) / 59 * PZ.h.k;   // 札の実寸(横59mm)に合わせた 1mm あたりのpx。手の甲の幅が札の幅の約1.4倍になるよう k で整える
       const th = M?.thumb ? M.thumb(u, n) : { x: 0, y: 0, bend: 0 };
       const breathe = Math.sin(t * 1.5), sway = Math.sin(t * .9);
       // 持つ手（左手）：4本の指は札の後ろ。親指の先だけが札の下のふちに掛かる（名前や文は隠さない）
       const lq = rest[0], bw = Math.max(1, lq[2].x - lq[3].x);
       const ux = (lq[2].x - lq[3].x) / bw, uy = (lq[2].y - lq[3].y) / bw, edge = n > 1 ? GRIP : 0;
       // 一番外側の札の左のふち（下から約1/3）に親指の腹をそっと当てる。説明文の枠より外なので文字は隠れない
-      const tx = n > 1 ? lerp(lq[3].x, lq[0].x, edge) + ux * 3 * S : mid - 20 * S;
+      const tx = n > 1 ? lerp(lq[3].x, lq[0].x, edge) + ux * 3 * S - PZ.h.out * S : mid - 20 * S;
       const ty = n > 1 ? lerp(lq[3].y, lq[0].y, edge) + uy * 3 * S : lerp(lq[3].y, lq[2].y, clamp((mid - 20 * S - lq[3].x) / bw)) - cardH * .045;
       aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, PZ.h.rx, PZ.h.ry, -PZ.h.rz * .5 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
-      const f = th.finger || 0, B = HOLD[0];   // 人差し指が一番高く、小指が一番低い
+      const f = th.finger || 0, B = window.__hc || HOLD[0];   // 人差し指が一番高く、小指が一番低い
       POSE(mine.left, [clamp(B[0] + th.bend + breathe * .015), B[1] + f + Math.sin(t * .9) * .02, B[2] + f * .8 + Math.sin(t * 1.1 + 1) * .02, B[3] + f * .4 + Math.sin(t * .8 + 2) * .02, B[4] + f * .2 + Math.sin(t * 1.3 + 3) * .025], clamp(HOLD[1] + th.bend * .5), .12);
       // 右手：右端の札を左手と同じように下から持つ（親指は札の表側、ほかの指は札の裏側）。両手で扇を支えて開く
       const rq = rest[n - 1], rbw = Math.max(1, rq[2].x - rq[3].x), rux = (rq[2].x - rq[3].x) / rbw, ruy = (rq[2].y - rq[3].y) / rbw;
       const fc = M?.card ? M.card(u, n - 1, n) : [0, 0, 0], fsc = M && move.run ? geom.s : 1, Rt = M?.right ? M.right(u, n) : { tap: 0 };   // 右端の札の動きについていく
-      const rtx = n > 1 ? lerp(rq[2].x, rq[1].x, edge) - rux * 3 * S : mid + 20 * S, rty = n > 1 ? lerp(rq[2].y, rq[1].y, edge) - ruy * 3 * S : lerp(rq[3].y, rq[2].y, clamp((mid + 20 * S - rq[3].x) / rbw)) - cardH * .045;
+      const rtx = n > 1 ? lerp(rq[2].x, rq[1].x, edge) - rux * 3 * S + PZ.h.out * S : mid + 20 * S, rty = n > 1 ? lerp(rq[2].y, rq[1].y, edge) - ruy * 3 * S : lerp(rq[3].y, rq[2].y, clamp((mid + 20 * S - rq[3].x) / rbw)) - cardH * .045;
       const HK = PZ.h, rbr = Math.sin(t * 1.4 + 1), rsw = Math.sin(t * .8 + 1.7);
       mine.right.visible = true;
       const rpx = rtx + fc[0] * fsc + rsw * .8, rpy = rty + rbr * .8 - fc[1] * fsc * 0 + fc[1] * fsc + (Rt.tap || 0) * 3;
