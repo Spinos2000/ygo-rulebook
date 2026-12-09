@@ -3,7 +3,7 @@
 // 傾き（真上からの角度）：演出中は45度の見下ろし。普段は 60度（30傾ける）／平ら／45度 を切り替えて比べる
 // 斜め盤面（先輩が選んだ見え方。斜め版 lab-handhold-tilt と同じカメラ：遠近900px・26度）。?view=old で、従来の60度⇄45度に傾ける版（比較用）
 // 斜め盤面にして見え方を1枚ずつ確かめ終えた札（ここに入った札は既定で斜め盤面。それ以外は ?view=tilt で試せる）
-const OBL_READY = ['', 'pit', 'decree'], V = new URLSearchParams(location.search), OBL_P = 900;
+const OBL_READY = ['', 'pit', 'decree', 'hole', 'mirror', 'burial'], V = new URLSearchParams(location.search), OBL_P = 900;
 const OBL = V.get('view') ? V.get('view') !== 'old' : OBL_READY.includes(V.get('card') || '');
 const PLAY = OBL ? 26 : 45, TILT = 350, HOLD = 1300, BASE = { sixty: OBL ? 26 : 30 };
 // 演出の間は（先輩の暫定採用の案3）：画面全体が舞台になり、LP欄は細く、手札は下がって、卓が中央に大きくなる。
@@ -494,7 +494,7 @@ async function main() {
   }, true);
   window.__sfx = sound;
   $('again').onclick = play;
-  { const sw = document.createElement('button'); sw.type = 'button'; sw.textContent = OBL ? '従来の盤面で見る' : '斜め盤面で見る'; sw.onclick = () => { const u = new URL(location.href); u.searchParams.set('view', OBL ? 'old' : 'tilt'); location.replace(u); }; $('keys').append(sw); }
+  { const sw = document.createElement('button'); sw.type = 'button'; sw.textContent = OBL ? '従来の盤面' : '斜め盤面'; sw.onclick = () => { const u = new URL(location.href); u.searchParams.set('view', OBL ? 'old' : 'tilt'); location.replace(u); }; $('keys').append(sw); }
   if (MIRROR) { // 見本の切り替え：モンスターを守る／直接攻撃
     const swap = document.createElement('button'); swap.type = 'button'; swap.textContent = DIRECT ? 'モンスターを守る' : '直接攻撃';
     swap.onclick = () => location.replace('lab-45.html?card=mirror' + (DIRECT ? '' : '&direct=1')); $('keys').append(swap);
