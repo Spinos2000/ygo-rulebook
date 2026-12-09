@@ -34,7 +34,7 @@ async function main() {
   /* ---------- 斜めの盤面：手前が広く奥が狭い（一人称で机を見下ろす角度）。盤面の部品をそのまま傾けるので、押す位置は狂わない ---------- */
   const TILT = { p: 900, deg: 26, k: 1.3 };
   const tiltStyle = doc.createElement('style'); tiltStyle.textContent = `#board{transform:perspective(${TILT.p}px) rotateX(${TILT.deg}deg) scaleY(${TILT.k});transform-origin:50% 100%}`; root.appendChild(tiltStyle);
-  const FAN = { deg: 40, step: 8.5, phi: TILT.deg, p: 900, K: .55 };   // 扇は全体で最大46度（左右±23度）。札の面は斜め盤面と同じ傾き（机に沿う）   // 扇：全体で最大96度（左右±48度）、1枚あたり16度まで。札が多いほど1枚ごとの角度は狭くなる。手札は机の上に少し浮かせて持つ（同じ遠近）
+  const FAN = { deg: 40, step: 8.5, phi: -22, p: 900, K: .95 };   // 扇は全体で最大46度（左右±23度）。札の面は斜め盤面と同じ傾き（机に沿う）   // 扇：全体で最大96度（左右±48度）、1枚あたり16度まで。札が多いほど1枚ごとの角度は狭くなる。手札は机の上に少し浮かせて持つ（同じ遠近）
   const fanAngles = n => { const sp = Math.min(FAN.deg, (n - 1) * FAN.step); return Array.from({ length: n }, (_, i) => n > 1 ? (i / (n - 1) - .5) * sp : 0); };
   const setFan = cards => { const A = fanAngles(cards.length); cards.forEach((c, i) => { const r = A[i].toFixed(2) + 'deg'; if (c.style.getPropertyValue('--rot') !== r) { c.style.setProperty('--rot', r); c.style.setProperty('--tx', '0px'); c.style.setProperty('--ty', '0px'); } }); };
   tiltStyle.textContent += `#hand0 .card.sel,#hand0 .card.picked{transform:translate(var(--tx,0px),-22px) rotate(var(--rot,0deg)) scale(1.06)!important}`;
