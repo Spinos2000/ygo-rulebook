@@ -291,11 +291,20 @@ async function main() {
     for (let i = q.length - 1; i >= 0; i--) { const a = q[i][3], b = q[i][2]; if (x >= a.x && x <= b.x) return lerp(a.y, b.y, (x - a.x) / Math.max(1, b.x - a.x)); }
     return Math.max(...q.map(k => Math.min(k[2].y, k[3].y)));
   };
+  // 札の上に別の画面がかぶっている時（説明シート・ログ・メニューなど）は、手を描かない
+  const sheetOpen = () => !!root.querySelector('#detailSheet.open, #logSheet.open, #menu:not([hidden]), .overlay:not([hidden])');
+  const exposed = (box, cards) => {
+    if (!cards.length || !box) return false;
+    const c = cards[cards.length >> 1], r = c.getBoundingClientRect(), y = Math.min(r.top + r.height * .4, innerHeight - 3);
+    if (y < 0) return true;
+    const e = root.elementFromPoint(r.left + r.width / 2, y);
+    return !e || box.contains(e);
+  };
   const layout = (now) => {
     cover();
     const cards = cardsOf(hand0()), t = now / 1000;
     const rect = hand0()?.getBoundingClientRect();
-    const visible = shown && !closed() && cards.length > 0 && rect && rect.height > 0 && rect.top < innerHeight - 30;
+    const over = sheetOpen(), visible = shown && !closed() && !over && cards.length > 0 && rect && rect.height > 0 && rect.top < innerHeight - 30 && exposed(hand0(), cards);
     me.show(!!visible);
     // 札を動かす
     let u = 0, M = null;
@@ -319,7 +328,7 @@ async function main() {
       // 一番外側の札の左のふち（下から約1/3）に親指の腹をそっと当てる。説明文の枠より外なので文字は隠れない
       const tx = n > 1 ? lerp(lq[3].x, lq[0].x, edge) + ux * 3 * S : mid - 20 * S;
       const ty = n > 1 ? lerp(lq[3].y, lq[0].y, edge) + uy * 3 * S : lerp(lq[3].y, lq[2].y, clamp((mid - 20 * S - lq[3].x) / bw)) - cardH * .045;
-      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, -.28, .1, -.62 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
+      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, -.28, .1, -.25 + Math.sin(t * .55) * .03 + sway * .008);   // 手首は外へ、前腕は斜め下へ
       const f = th.finger || 0, B = HOLD[0];   // 人差し指が一番高く、小指が一番低い
       POSE(mine.left, [clamp(B[0] + th.bend + breathe * .015), B[1] + f + Math.sin(t * .9) * .02, B[2] + f * .8 + Math.sin(t * 1.1 + 1) * .02, B[3] + f * .4 + Math.sin(t * .8 + 2) * .02, B[4] + f * .2 + Math.sin(t * 1.3 + 3) * .025], clamp(HOLD[1] + th.bend * .5), .12);
       // もう片方の手（右手）：動きのある時だけ、右下から出てくる
@@ -346,15 +355,16 @@ async function main() {
     // 相手：同じ持ち方を向こう側から（腕は上の表示の下から。4本の指が札の裏の手前に来て、親指は向こう側）
     const bend = theirCards(now);
     const oc = cardsOf(hand1()), oq = oc.map(marks);
-    you.show(shown && oc.length > 0);
+    you.show(shown && !root.querySelector('#menu:not([hidden]), .overlay:not([hidden])') && oc.length > 0 && exposed(hand1(), oc));
     if (you.on) {
       you.walls(oq);
       const mids = oq.map(k => ({ x: (k[0].x + k[1].x + k[2].x + k[3].x) / 4, y: (k[0].y + k[1].y + k[2].y + k[3].y) / 4, h: Math.hypot(k[3].x - k[0].x, k[3].y - k[0].y) }));
       const cx = mids.reduce((s, p) => s + p.x, 0) / mids.length, cy = mids.reduce((s, p) => s + p.y, 0) / mids.length, h = mids[0].h || 52;
-      const S = clamp(h / 52, .9, 1.6) * .58, sway = Math.sin(t * .8 + 2);
-      aim(theirs, S, TIP.opp, cx - h * .86 + sway * .6, cy + h * .06 + Math.sin(t * 1.3 + 1) * .6, 7, .1, Math.PI, 2.55);
+      const K = window.__oppk ||= { s: .46, dx: .5, dy: .05, rz: 2.7, rx: .1 };
+      const S = clamp(h / 52, .9, 1.6) * K.s, sway = Math.sin(t * .8 + 2);
+      aim(theirs, S, TIP.opp, cx + h * K.dx + sway * .6, cy + h * K.dy + Math.sin(t * 1.3 + 1) * .6, 7, K.rx, Math.PI, K.rz);
       POSE(theirs, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
-      aim(theirs2, S, TIP.opp2, cx + h * .86 - sway * .6, cy + h * .06 + Math.sin(t * 1.3 + 2.4) * .6, 7, .1, Math.PI, -2.55);
+      aim(theirs2, S, TIP.opp2, cx - h * K.dx - sway * .6, cy + h * K.dy + Math.sin(t * 1.3 + 2.4) * .6, 7, K.rx, Math.PI, -K.rz);
       POSE(theirs2, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
       you.draw();
     }
