@@ -45,7 +45,7 @@ export async function prepare({ win, doc, root, cards }) {
   const landed = [];
   const own = [0, 1].map(p => root.querySelector(`[data-pile="${p}:gy"]`)), counts = own.map(e => e?.querySelector('.cnt'));
   return {
-    rel, hand, foes, piles: own, counts, base: counts.map(n => Number(n?.textContent) || 0),
+    rel, hand, foes, handBox: hold, piles: own, counts, base: counts.map(n => Number(n?.textContent) || 0),
     /** i 番の手札の魔法使いを、release 番のリリースされた魔法使いのマスに出す／片づける */
     land(on, i, r) {
       const zone = rel[r].el.closest('[data-zone]');

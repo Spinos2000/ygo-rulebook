@@ -1,6 +1,7 @@
 // ディメンション・マジック（段階①アニメーション。効果音・BGMは次の段階）。傾く卓の見本 lab-45.html?card=dimension で使う。
 // 作り直し（12-09）：奈落・ブラックホール・テラ・ブリアルの質（層・暗転・揺れの役割別・深さ・緩急）に合わせた。
-// 流れ：①発動すると赤と青の奇妙な空間になる ②リリースする自分の魔法使い・特殊召喚する手札の魔法使い・破壊する相手モンスターをタップで選ぶ（選ぶまで止まる）
+// 流れ（12-10 組み替え）：発動 → 棺が相手と自分のモンスターをしまう → 鎖が巻きつく → 相手の棺が小刻みに揺れ、鎖ごと割れる → 自分の棺が揺れ、黄色い光と紫の闇が漏れ、思いきり開いて手札の魔法使いが召喚される
+// （以下は元の説明）①発動すると赤と青の奇妙な空間になる ②リリースする自分の魔法使い・特殊召喚する手札の魔法使い・破壊する相手モンスターをタップで選ぶ（選ぶまで止まる）
 //      ③魔法使いの下の地面の中から、開いた金の棺が横に寝た向きのまま（地面に平行。頭が自分側・足が相手側）浮き上がって出る ④棺が上がりきると、札が上から中へ入る
 //      ⑤棺が思いきり閉まり、手札の魔法使いは光になって棺へ移り、背後から鎖がクロスに巻かれて締まる
 //      ⑥少し間をあけて棺が震え、すき間から光が漏れ、鎖が弾ける（輪はまとめて一気に消える）。棺の中から手札の魔法使いが特殊召喚される
@@ -17,7 +18,7 @@ import { softMotes } from './lab-soft.js?v=20261205230933';
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const TAU = Math.PI * 2, CR = CH / CW, PI2 = Math.PI / 2;
-const RED = [2.1, .28, .4], BLUE = [.35, .8, 2.6], VIO = [1.2, .5, 2.2], WHITE = [2.6, 2.4, 2.9], GOLD = [2.6, 1.7, .5], DRED = [.2, .04, .08], DBLUE = [.06, .1, .32];
+const RED = [2.1, .28, .4], BLUE = [.35, .8, 2.6], VIO = [1.2, .5, 2.2], WHITE = [2.6, 2.4, 2.9], GOLD = [2.6, 1.7, .5], YEL = [2.6, 2.0, .45], DRED = [.2, .04, .08], DBLUE = [.06, .1, .32];
 const NOISE = `float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
   float fbm(vec2 p){ return noise(p) * .55 + noise(p * 2.1 + 7.) * .3 + noise(p * 4.3 - 3.) * .15; }`;
@@ -25,21 +26,21 @@ const NOISE = `float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot
 // 時刻（ms）。0＝発動モーションの後。HOLD で止まって3つ選ぶのを待つ
 const HOLD = 1500;
 const T = {
-  LIFT1: HOLD + 150, LIFT1_END: HOLD + 1050,   // 札が地面から立ち上がる
-  RISE1: HOLD + 500, RISE1_END: HOLD + 1700,   // 棺が地面から上がる（扉は開いている）
+  LIFT1: HOLD + 150, LIFT1_END: HOLD + 1050,   // 自分の魔法使いの札が地面の上で浮き上がる
+  RISE1: HOLD + 500, RISE1_END: HOLD + 1700,   // 自分の棺が地面の中から浮き上がる（扉は開いている）
   HFLY: HOLD + 1750, HFLY_END: HOLD + 3300,    // 手札の魔法使いが光になって消え、光が棺へ移る
   ENTER: HOLD + 1750, ENTER_END: HOLD + 2400,  // 札が棺の中へ
   SHUT: HOLD + 2550, SHUT_END: HOLD + 2800,    // 棺が思いきり閉まる
   WRAP: HOLD + 2950, WRAP_END: HOLD + 4000,    // 鎖がクロスに巻かれる（弛んだまま）→ 締まる
-  LEAK: HOLD + 5000, BURST: HOLD + 6600,       // 震えて光が漏れる → 鎖が弾ける
-  EMERGE: HOLD + 6700, EMERGE_END: HOLD + 7900, // 手札の魔法使いが棺から出て、マスに降りる
-  SINK1: HOLD + 7400, SINK1_END: HOLD + 8200,  // 棺は地面へ沈む
-  LIFT2: HOLD + 7800, LIFT2_END: HOLD + 8700, RISE2: HOLD + 8000, RISE2_END: HOLD + 9000, // 相手のモンスターの下から棺が現れる
-  PULL: HOLD + 9100, PULL_END: HOLD + 9900,    // 鎖で棺へ引きずり込む
-  SHUT2: HOLD + 10050, SHUT2_END: HOLD + 10300,
-  WRAP2: HOLD + 10450, WRAP2_END: HOLD + 11250,
-  GLASS: HOLD + 11700, SHATTER: HOLD + 12100,  // ガラスのようになって、割れる
-  CASTGO: HOLD + 12400, CASTGO_END: HOLD + 13350, END: HOLD + 13900,
+  LIFT2: HOLD + 250, LIFT2_END: HOLD + 1150, RISE2: HOLD + 650, RISE2_END: HOLD + 1850, // 相手のモンスターの下からも棺が浮き上がる
+  PULL: HOLD + 1850, PULL_END: HOLD + 2500,    // 鎖で相手のモンスターを棺へ引き込む
+  SHUT2: HOLD + 2650, SHUT2_END: HOLD + 2900,
+  WRAP2: HOLD + 3050, WRAP2_END: HOLD + 4100,
+  GLASS: HOLD + 5000, SHATTER: HOLD + 5700,    // 相手の棺が小刻みに揺れ、ガラスのようになって鎖ごと割れる
+  LEAK: HOLD + 6800, BURST: HOLD + 8500,       // 自分の棺が揺れ、黄色い光と紫の闇が漏れ → 思いきり開く
+  EMERGE: HOLD + 8600, EMERGE_END: HOLD + 9800, // 棺の中から手札の魔法使いが出て、マスに降りる
+  SINK1: HOLD + 9300, SINK1_END: HOLD + 10100, // 棺は地面へ沈む
+  CASTGO: HOLD + 10300, CASTGO_END: HOLD + 11250, END: HOLD + 11800,
 };
 
 /** 金の面に映る周りの景色（赤と青の光・白い大きな明かり）。棺と鎖と破片のつや */
@@ -75,7 +76,7 @@ function space(scene, o) {
         c *= .45 + .55 * smoothstep(.25, .65, fbm(qq * .4 + 9.));
         vec2 g = vq * 6.5 / sc, id = floor(g), f = fract(g) - .5; float hh = hash(id); c += vec3(1.4, 1.2, 1.8) * step(.93, hh) * smoothstep(.17, 0., length(f - (vec2(hash(id + 3.1), hash(id + 7.7)) - .5) * .5)) * (.5 + .5 * sin(time * 2. + hh * 60.)) * .5;
         vec2 d1 = vq - p1, d2 = vq - p2;
-        c += vec3(1.6, 1.1, 1.8) * (g1 * exp(-dot(d1, d1) / 2.4) + g2 * exp(-dot(d2, d2) / 2.4));
+        c += vec3(2.0, 1.4, .35) * g1 * exp(-dot(d1, d1) / 2.4) + vec3(1.6, 1.1, 1.8) * g2 * exp(-dot(d2, d2) / 2.4);
         c *= (1. - smoothstep(4., 15., length(vq)) * .72) * (.78 + pulse * .6) * (1. + flash * 1.5) * bright;
         gl_FragColor = vec4(c, alpha); }` }));
   m.renderOrder = o.order; m.frustumCulled = false; scene.add(m);
@@ -276,7 +277,7 @@ export function build(ctx) {
   const REL = at(C.rel), FOE = at(C.foes), HAND = C.hand.map(T => ({ ...T }));
   const gyAt = C.piles.map(e => at3d(e.getBoundingClientRect()));
   const Wc = REL[0].w;   // 札の横幅（盤の座標）。棺の大きさのもと
-  const K = Wc * 1.08, kc = Wc / CW;
+  const K = Wc * .8, kc = Wc / CW;   // 棺はゾーンの枠より少しはみ出るくらい
   const env = goldEnv(ctx.renderer);
 
   /* メイン背景（下の面）：奥の層・手前の層、盤の暗転、赤と青のもや・星の粒 */
@@ -292,7 +293,7 @@ export function build(ctx) {
   const R1 = makeRig(scene, clip, env), R2 = makeRig(scene, clip, env);
   R1.holder.visible = R2.holder.visible = false;
   for (const R of [R1, R2]) { R.rig.scale.setScalar(K); }
-  const lampR = new THREE.PointLight(0xff2a4a, 0, 9, 1.4), lampB = new THREE.PointLight(0x3a6cff, 0, 9, 1.4), leakL = new THREE.PointLight(0xdfe6ff, 0, 10, 1.3);
+  const lampR = new THREE.PointLight(0xff2a4a, 0, 9, 1.4), lampB = new THREE.PointLight(0x3a6cff, 0, 9, 1.4), leakL = new THREE.PointLight(0xffd23a, 0, 10, 1.3);
   scene.add(lampR, lampB, leakL);
   // 札（リリースされる魔法使い・手札の魔法使い・相手のモンスター）
   const cardOf = face => makeCard(tex(face), back);
@@ -333,25 +334,36 @@ export function build(ctx) {
   const dflt = k => (sel.s[k] >= 0 ? sel.s[k] : 0);
   const ui = panel(C, (s, i) => { if (!choosing() || s !== step()) return; sel.s[s] = i; onUi('pick'); ctx.redraw?.(); });
   let measured = null;
-  const layout2d = () => { if (measured && measured.W === innerWidth && measured.Hh === innerHeight) return measured; return measured = { W: innerWidth, Hh: innerHeight, rel: REL.map(T => T.el.getBoundingClientRect()), foe: FOE.map(T => T.el.getBoundingClientRect()) }; };
+  // 札の位置は毎コマ測り直す（斜め盤面は傾きが26度↔45度で変わるので、測りおきだとずれる）。マスから札が外れて隠れた後は、最後に見えた位置を使う
+  const lastR = new Map(), liveRect = el => { const b = el.getBoundingClientRect(); if (b.width > 2 && b.height > 2) { const o = { left: b.left, top: b.top, width: b.width, height: b.height, bottom: b.bottom }; lastR.set(el, o); return o; } return lastR.get(el) || b; };
+  const clearGlow = () => { for (const g of [...REL, ...C.hand, ...FOE]) if (g.el.style.boxShadow) g.el.style.boxShadow = ''; };
+  let handShift = 0;
+  // 手札を選ぶ間は、手札の列を引き上げて全部見えるようにする（選び終わったら元に戻す）
+  const raiseHand = want => {
+    const hb = C.handBox; if (!hb) return;
+    if (want && !handShift) { const low = Math.max(...[...hb.children].map(c => c.getBoundingClientRect().bottom)); handShift = Math.min(300, Math.max(0, low - (innerHeight - 14)) + 34); hb.style.transition = 'transform .35s ease'; hb.style.transform = `translateY(${-handShift}px)`; }
+    else if (!want && handShift) { hb.style.transition = 'transform .35s ease'; hb.style.transform = ''; handShift = 0; }
+  };
   const ASK = ['① リリースする自分の魔法使いを選ぶ', '② 特殊召喚する手札の魔法使いを選ぶ', '③ 破壊する相手のモンスターを選ぶ'];
   const drawPanel = t => {
     const showing = t >= HOLD - 600 && t < HOLD + 300 || sel.s.some(v => v >= 0) && t < T.END;
     if (ui.box.style.display !== (showing ? '' : 'none')) ui.box.style.display = showing ? '' : 'none';
-    if (!showing) return;
-    const L = layout2d(), cs = step(), waiting = choosing();
+    if (!showing) { clearGlow(); return; }
+    const cs = step(), waiting = choosing(); raiseHand(waiting && cs === 1);
     const a = seg(t, HOLD - 450, HOLD - 80) * (1 - seg(t, HOLD, HOLD + 200));
     ui.ask.style.opacity = waiting ? 1 : a * (cs >= 0 ? 1 : 0); ui.ask.textContent = ''; if (cs >= 0) { ui.ask.append(ASK[cs]); const i = document.createElement('i'); i.textContent = (cs + 1) + '/3'; ui.ask.append(i); }
     ui.ask.style.display = cs >= 0 ? '' : 'none';
-    const rects = [L.rel, C.hand.map(T => T.el.getBoundingClientRect()), L.foe];
+    const rects = [REL.map(G => liveRect(G.el)), C.hand.map(T => liveRect(T.el)), FOE.map(G => liveRect(G.el))];
     ui.spots.forEach((row, s) => row.forEach(({ b, cap }, i) => {
       const chosen = sel.s[s] === i, mine = cs === s || chosen, r = rects[s][i];
       const on = waiting && cs === s || false;
       b.style.pointerEvents = on ? 'auto' : 'none'; b.style.display = mine || cs === s ? '' : 'none';
-      const w = Math.max(44, r.width + 8), h = Math.max(44, Math.min(r.height, innerHeight - r.top) + 8);
+      const w = Math.max(44, r.width * (s === 1 ? .55 : 1) + 8), h = Math.max(44, Math.min(r.height, innerHeight - r.top) + 8);
       b.style.width = w + 'px'; b.style.height = h + 'px'; b.style.transform = `translate(${r.left + r.width / 2 - w / 2}px,${r.top + (Math.min(r.height, innerHeight - r.top)) / 2 - h / 2}px)`;
-      b.style.boxShadow = on ? `0 0 0 3px ${s === 2 ? '#ff8b98' : '#b9ccff'}, 0 0 18px 4px ${s === 2 ? 'rgba(255,60,90,.7)' : 'rgba(90,130,255,.7)'}` : chosen ? `0 0 0 3px ${s === 2 ? '#ff5468' : '#6a8cff'}` : 'none';
-      cap.style.left = (r.left + r.width / 2) + 'px'; cap.style.top = (Math.min(r.bottom, innerHeight - 14) + 1) + 'px'; cap.style.opacity = chosen ? (t < T.END - 400 ? 1 : 0) : (on ? 1 : 0);
+      // 光る枠は札そのものに付ける（傾いた盤・扇に並んだ手札でも、札の形にぴったり重なる）
+      const cardEl = (s === 0 ? REL[i] : s === 1 ? C.hand[i] : FOE[i]).el, glow = on ? `0 0 0 3px ${s === 2 ? '#ff8b98' : '#b9ccff'}, 0 0 18px 4px ${s === 2 ? 'rgba(255,60,90,.8)' : 'rgba(90,130,255,.8)'}` : chosen && t < T.LIFT2 + 600 ? `0 0 0 3px ${s === 2 ? '#ff5468' : '#6a8cff'}` : '';
+      if (cardEl.style.boxShadow !== glow) cardEl.style.boxShadow = glow;
+      cap.style.left = (r.left + r.width / 2) + 'px'; cap.style.top = (s === 1 ? Math.max(60, r.top - 20) : Math.min(r.bottom, innerHeight - 14) + 1) + 'px'; cap.style.opacity = chosen ? (t < (s === 2 ? T.LIFT2 : T.LIFT1) + 200 ? 1 : 0) : (on ? 1 : 0);
     }));
   };
 
@@ -471,23 +483,23 @@ export function build(ctx) {
     /* ========== 棺1：リリース ========== */
     const up1 = io(seg(t, T.RISE1, T.RISE1_END)), sink1 = io(seg(t, T.SINK1, T.SINK1_END));
     const zc1 = lerp(zHide, zRest, up1) + lerp(0, zHide - zRest, sink1) + (t > T.RISE1_END && t < T.SHUT ? Math.sin(t / 420) * .03 * K : 0) + (t >= T.SHUT_END && t < T.SHUT_END + 260 ? Math.sin(seg(t, T.SHUT_END, T.SHUT_END + 260) * Math.PI) * .06 * K : 0);
-    const tr1 = seg(t, T.WRAP_END + 400, T.LEAK) * .25 + seg(t, T.LEAK, T.BURST) * (.4 + .9 * seg(t, T.LEAK, T.BURST));
-    const shut1 = inn(seg(t, T.SHUT, T.SHUT_END)), burstOpen = out(seg(t, T.BURST, T.BURST + 380)) * (1 - io(seg(t, T.SINK1 - 200, T.SINK1_END)));
+    const tr1 = seg(t, T.SHATTER + 300, T.LEAK) * .25 + seg(t, T.LEAK, T.BURST) * (.4 + .9 * seg(t, T.LEAK, T.BURST));
+    const shut1 = inn(seg(t, T.SHUT, T.SHUT_END)), burstOpen = out(seg(t, T.BURST, T.BURST + 260)) * (1 - io(seg(t, T.SINK1 - 200, T.SINK1_END)));
     const ajar = t < T.BURST ? seg(t, T.LEAK, T.BURST - 60) * (.05 + .06 * (.5 + .5 * Math.sin(t / 61))) : 0;
-    const doorAng1 = lerp(2.05, 0, shut1) + ajar + burstOpen * 1.55;
+    const doorAng1 = lerp(2.05, 0, shut1) + ajar + burstOpen * 1.9;
     R1.holder.visible = t >= T.RISE1 - 20 && t < T.SINK1_END + 20;
     R1.holder.position.set(R1c.x + (tr1 && t < T.BURST ? Math.sin(t / 23) * tr1 * Wc * .03 : 0), R1c.y, zc1);
     R1.holder.rotation.set(tr1 && t < T.BURST ? Math.sin(t / 31) * tr1 * .03 : 0, 0, tr1 && t < T.BURST ? Math.sin(t / 27 + 1) * tr1 * .045 : 0);
     R1.doors.forEach(d => { d.pivot.rotation.y = d.s * doorAng1 + (t >= T.BURST ? Math.sin(t / 19 + d.s) * burstOpen * .05 : 0); });
     // 光が漏れる時、内側が白く光る
-    R1.velvet.emissive.setRGB(.14 + leakK * 1.2, .02 + leakK * .9, .06 + leakK * 1.5); R1.velvet.emissiveIntensity = .7 + leakK * 1.4;
+    R1.velvet.emissive.setRGB(.14 + leakK * 1.6, .02 + leakK * 1.1, .06 + leakK * .1); R1.velvet.emissiveIntensity = .7 + leakK * 1.4;
     // 閉まった瞬間：揺れ・衝撃の殻・火花・土ぼこり
     if (t >= T.SHUT_END && t < T.SHUT_END + 520) shake = Math.max(shake, .17 * Math.pow(1 - seg(t, T.SHUT_END, T.SHUT_END + 520), 2) * (.7 + .3 * Math.sin(t / 29)));
     // 札：地面の上で浮き上がり、棺が出きったら上から中へ降りる
     {
       const e = io(seg(t, T.LIFT1, T.LIFT1_END)), e2 = io(seg(t, T.ENTER, T.ENTER_END)), hov = (.9 + Math.sin(t / 380) * .03) * K;
       rc.position.set(lerp(raw1.x, R1c.x, e2), R1c.y, lerp(lerp(.03, hov, e), zRest - .14 * K, e2));
-      rc.rotation.set(-.12 * e * (1 - e2), .08 * Math.sin(t / 500) * e * (1 - e2), 0); rc.scale.setScalar(kc * (1 - .38 * e2));
+      rc.rotation.set(-.12 * e * (1 - e2), .08 * Math.sin(t / 500) * e * (1 - e2), 0); rc.scale.setScalar(kc * (1 - .45 * e2));
       rc.visible = t >= 0 && t < T.SHUT_END;
       rc.opacity(1);
     }
@@ -545,15 +557,17 @@ export function build(ctx) {
           const y = lerp(-1.05, 1.05, H(i + 1)), side = i % 2 ? 1 : -1, len = (.5 + H(i + 2) * 1.2) * (1 + (t >= T.BURST ? 2.4 : 0)), flick = .55 + .45 * Math.sin(t / 37 + i * 2.7);
           for (let n = 0; n < 7; n++) {
             const f = (.1 + n * .16) * len; wp(R1, side * f * .9 * (.4 + H(i + 3)), y + (H(i + n + 4) - .5) * .12, .34 + f * 1.1, Vp);
-            fine.put(Vp.x, Vp.y, Vp.z, (.2 - n * .02) * K, i % 3 ? WHITE : [1.6, 1.4, 3], leakK * (1 - n / 7) * .3 * flick);
+            fine.put(Vp.x, Vp.y, Vp.z, (.2 - n * .02) * K, i % 3 ? YEL : [1.9, 1.1, .3], leakK * (1 - n / 7) * .3 * flick);
           }
         }
         for (let n = 0, nn = Math.floor(80 * leakK) + 8; n < nn; n++) {
           const y = lerp(-1.05, 1.05, H(n + 11)), f = (H(n + 12) + clock * (1.2 + H(n + 13))) % 1, side = n % 2 ? 1 : -1;
           wp(R1, side * f * 1.5 * (.3 + H(n + 14)), y, .34 + f * 1.6, Vp);
-          fine.put(Vp.x, Vp.y, Vp.z, (.05 + H(n + 15) * .1) * K, H(n + 16) > .5 ? [1.7, 1.3, 2.4] : [2.5, 1.3, 1.3], leakK * (1 - f) * .5);
+          fine.put(Vp.x, Vp.y, Vp.z, (.05 + H(n + 15) * .1) * K, H(n + 16) > .5 ? YEL : [2.2, 1.4, .3], leakK * (1 - f) * .5);
         }
-        wp(R1, 0, 0, .34, Vp); fine.put(Vp.x, Vp.y, Vp.z, 2.6 * K, [1.4, 1., 2.1], leakK * .14); fine.put(Vp.x, Vp.y, Vp.z + .3 * K, 1.1 * K, WHITE, leakK * .14);
+        wp(R1, 0, 0, .34, Vp); fine.put(Vp.x, Vp.y, Vp.z, 2.6 * K, [2.2, 1.5, .35], leakK * .16); fine.put(Vp.x, Vp.y, Vp.z + .3 * K, 1.1 * K, YEL, leakK * .16);
+        // 紫の闇：すき間から重く立ちのぼる
+        for (let n = 0; n < (LIGHT ? 16 : 28); n++) { const f = (H(n + 141) + clock * (.25 + H(n + 142) * .3)) % 1, sd = n % 2 ? 1 : -1; wp(R1, sd * f * 1.1 * (.4 + H(n + 143)), lerp(-1, 1, H(n + 144)), .3 + f * 1.3, Vp); dust.put(Vp.x, Vp.y, Vp.z, (.8 + H(n + 145) * 1.1) * K, [.1, 0, .24], Math.min(1, leakK * 1.3) * Math.sin(f * Math.PI)); fine.put(Vp.x, Vp.y, Vp.z, (.9 + H(n + 146)) * K, [.9, .12, 1.8], leakK * .2 * Math.sin(f * Math.PI)); }
       }
       // 土ぼこり：棺が地面から出る時・閉まる時・沈む時（暗い赤・紺の重いもや）
       const dustK = Math.max(seg(t, T.RISE1, T.RISE1 + 300) * (1 - seg(t, T.RISE1 + 300, T.RISE1_END)), t >= T.SHUT_END ? Math.exp(-(t - T.SHUT_END) / 320) : 0, seg(t, T.SINK1, T.SINK1 + 300) * (1 - seg(t, T.SINK1 + 300, T.SINK1_END)));
@@ -562,9 +576,10 @@ export function build(ctx) {
       if (bt >= 0 && bt < 1.1) {
         for (let i = 0; i < (LIGHT ? 26 : 44); i++) {
           const a = H(i + 31) * TAU, el = .2 + H(i + 32) * 1.1, dx = Math.cos(a) * Math.cos(el), dy = Math.sin(a) * Math.cos(el) * .8, dz = Math.sin(el) + .3, d = K * (.8 + 8 * (1 - Math.exp(-bt * 3.8)) * (.45 + H(i + 33)));
-          for (let n = 0; n < 8; n++) { const dd = d - n * .22 * K; if (dd < 0) break; wp(R1, 0, 0, .3, Vp); fine.put(Vp.x + dx * dd, Vp.y + dy * dd, zRest + .3 * K + dz * dd * .6, (.24 - n * .02) * K, i % 3 ? WHITE : (i % 2 ? RED : BLUE), (1 - bt / 1.1) * (1 - n / 8) * .45); }
+          for (let n = 0; n < 8; n++) { const dd = d - n * .22 * K; if (dd < 0) break; wp(R1, 0, 0, .3, Vp); fine.put(Vp.x + dx * dd, Vp.y + dy * dd, zRest + .3 * K + dz * dd * .6, (.24 - n * .02) * K, i % 3 ? YEL : (i % 2 ? VIO : WHITE), (1 - bt / 1.1) * (1 - n / 8) * .45); }
         }
-        sparks(bt, 1.1, V(R1c.x, R1c.y, zRest + .3 * K), LIGHT ? 90 : 170, 4.6, .1, [WHITE, GOLD, RED, BLUE, WHITE], 800);
+        sparks(bt, 1.1, V(R1c.x, R1c.y, zRest + .3 * K), LIGHT ? 90 : 170, 4.6, .1, [YEL, GOLD, VIO, WHITE, YEL], 800);
+        for (let n = 0; n < (LIGHT ? 20 : 36); n++) { const a = H(n + 151) * TAU, d = K * (.5 + 3.6 * out(bt / 1.1)) * (.4 + H(n + 152)); dust.put(R1c.x + Math.cos(a) * d, R1c.y + Math.sin(a) * d * .8, zRest + (H(n + 153) - .3) * K, (.6 + H(n + 154)) * K, [.14, .02, .26], (1 - bt / 1.1) * .55); }
       }
       if (t >= T.BURST && t < T.BURST + 260) shake = Math.max(shake, .36 * Math.pow(1 - seg(t, T.BURST, T.BURST + 260), 1.4));
       if (t >= T.BURST + 260 && t < T.BURST + 800) shake = Math.max(shake, .06 * (1 - seg(t, T.BURST + 260, T.BURST + 800)));
@@ -575,7 +590,7 @@ export function build(ctx) {
       if (sh > 0 && sh < 1) domeA.show(R1c.x, R1c.y, 0, K * lerp(.7, 3.4, out(sh)), (1 - sh) * (1 - sh) * .6, GOLD, clock);
       else if (s2 > 0 && s2 < 1) domeA.show(R2c.x, R2c.y, 0, K * lerp(.7, 3.4, out(s2)), (1 - s2) * (1 - s2) * .6, [.8, 1.1, 2.6], clock);
       else domeA.show(0, 0, 0, 0, 0, WHITE, 0);
-      if (bs >= 0 && bs < 1) domeB.show(R1c.x, R1c.y, 0, K * lerp(.9, 7.2, out(bs)), (1 - bs) * (1 - bs) * .6, [1.5, 1.5, 2.4], clock); else if (t < T.SHATTER) domeB.show(0, 0, 0, 0, 0, WHITE, 0);
+      if (bs >= 0 && bs < 1) domeB.show(R1c.x, R1c.y, 0, K * lerp(.9, 7.2, out(bs)), (1 - bs) * (1 - bs) * .7, [2.4, 1.9, .7], clock); else if (t < T.SHATTER) domeB.show(0, 0, 0, 0, 0, WHITE, 0);
     }
 
     /* ========== 棺2：相手のモンスターを引きずり込む ========== */
@@ -596,7 +611,7 @@ export function build(ctx) {
       FOE.forEach((G, k) => { foeCards[k].visible = false; });
       fc.visible = t >= T.LIFT2 && t < T.SHUT2_END && !broke;
       const hov2 = (.9 + Math.sin(t / 380) * .03) * K, fz = lerp(lerp(.03, hov2, e), zRest - .14 * K, pl), fx = lerp(raw2.x, R2c.x, pl);
-      if (fc.visible) { fc.position.set(fx, R2c.y, fz); fc.rotation.set(-.12 * e * (1 - pl), .08 * Math.sin(t / 500) * e * (1 - pl), 0); fc.scale.setScalar(kc * (1 - .38 * pl)); fc.opacity(1); }
+      if (fc.visible) { fc.position.set(fx, R2c.y, fz); fc.rotation.set(-.12 * e * (1 - pl), .08 * Math.sin(t / 500) * e * (1 - pl), 0); fc.scale.setScalar(kc * (1 - .45 * pl)); fc.opacity(1); }
       // 引きずる鎖：棺の中から札へ伸び、札を引き込む
       { const head = out(seg(t, T.PULL, T.PULL + 260)), tail = seg(t, T.PULL_END - 50, T.PULL_END + 120); R2.setPull(V(0, 0, -.2), V(-(fx - R2c.x) / K, 0, (fz - R2.holder.position.z) / K), t >= T.PULL && t < T.PULL_END + 120 ? head * (1 - tail) : 0, .2 * (1 - pl)); }
       if (t >= T.SHUT2_END && t < T.SHUT2_END + 520) shake = Math.max(shake, .17 * Math.pow(1 - seg(t, T.SHUT2_END, T.SHUT2_END + 520), 2) * (.7 + .3 * Math.sin(t / 29)));
@@ -662,10 +677,10 @@ export function build(ctx) {
     }
     fine.end(); dust.end();
 
-    /* 棺の周りを照らす赤と青の光（金の面が赤と青に染まる） */
+    /* 棺の周りを照らす赤と青の光（金の面が赤と青に染まる）。2つの棺の真ん中から */
     {
-      const act = t < T.SINK1_END ? R1c : R2c, on = t < T.SINK1_END ? seg(t, T.RISE1 - 200, T.RISE1 + 300) * (1 - seg(t, T.SINK1, T.SINK1_END)) : seg(t, T.RISE2 - 200, T.RISE2 + 300) * (1 - seg(t, T.SHATTER - 100, T.SHATTER));
-      lampR.intensity = on * 3.2; lampB.intensity = on * 3.2; lampR.position.set(act.x - 2.2 * K, act.y - 1.4 * K, 2.4 * K); lampB.position.set(act.x + 2.2 * K, act.y - 1.4 * K, 2.4 * K);
+      const on = seg(t, T.RISE1 - 200, T.RISE1 + 300) * (1 - seg(t, T.SINK1, T.SINK1_END)) * (t < T.SHATTER ? 1 : .6), mx = (R1c.x + R2c.x) / 2, my = (R1c.y + R2c.y) / 2;
+      lampR.intensity = on * 4; lampB.intensity = on * 4; lampR.distance = lampB.distance = 14; lampR.position.set(mx - 2.4 * K, my - 1.6 * K, 2.4 * K); lampB.position.set(mx + 2.4 * K, my - 1.6 * K, 2.4 * K);
     }
 
     /* 墓地の枚数：リリースされた魔法使い（棺が沈む時）・破壊された相手（割れた後）・発動した札（終わり） */
@@ -688,8 +703,8 @@ export function build(ctx) {
     chosen: () => step() < 0,
     times: { HOLD, ...T },
     listen(f) { onUi = f; },
-    reset() { sel.s = [-1, -1, -1]; },
-    close() { ui.box.style.display = 'none'; },
+    reset() { sel.s = [-1, -1, -1]; raiseHand(false); clearGlow(); },
+    close() { ui.box.style.display = 'none'; raiseHand(false); clearGlow(); },
     warm: [300, 900, HOLD, T.LIFT1 + 400, T.RISE1 + 400, T.ENTER + 200, T.SHUT_END + 50, T.WRAP + 500, T.LEAK + 600, T.BURST + 80, T.EMERGE + 500, T.RISE2 + 400, T.PULL + 400, T.SHATTER + 80, T.SHATTER + 700, T.CASTGO + 400],
     cues: [], breaks: [], arrive: [],
   };
