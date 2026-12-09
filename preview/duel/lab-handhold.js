@@ -1,0 +1,319 @@
+// 見本：手札を持つ3Dの手と、待っている間のシャカパチ（試作版だけ。音はまだ無い）。
+// 卓と手札は本物のまま（札を押す・使う操作はそのまま）。手は札の上に重ねた描画面に描き、操作は素通しする。
+// 指が札の裏に回る所は、札と同じ形の「見えない板」で隠す。手の模型は lab-arm-hand.js（models/generic-hand、MIT）
+import { THREE } from './lab-3d.js';
+
+const $ = id => document.getElementById(id);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
+const seg = (u, a, b) => clamp((u - a) / (b - a));
+const bump = (u, a, b) => Math.sin(Math.PI * seg(u, a, b));
+const lerp = (a, b, k) => a + (b - a) * k;
+
+main().catch(e => { console.error(e); $('wait').hidden = false; $('wait').textContent = '開けませんでした：' + (e.message || e); });
+
+async function main() {
+  const frame = $('table');
+  frame.src = 'demo3d.html';
+  const win = await new Promise((ok, ng) => {
+    const t0 = performance.now(), iv = setInterval(() => {
+      const w = frame.contentWindow;
+      if (w?.__duel?.state && w.document.getElementById('duel-host')?.shadowRoot?.querySelector('#board [data-uid]')) { clearInterval(iv); ok(w); }
+      else if (performance.now() - t0 > 90000) { clearInterval(iv); ng(new Error('90秒待っても卓が開けません')); }
+      else $('wait').textContent = `読み込み中…（卓 ${Math.round((performance.now() - t0) / 1000)}秒）`;
+    }, 100);
+  });
+  const doc = win.document, root = doc.getElementById('duel-host').shadowRoot;
+  const hide = doc.createElement('style'); hide.textContent = '#list,#bar,#opts,#open,#shield{display:none!important}html,body{overflow-x:hidden!important}'; doc.head.appendChild(hide);
+  await new Promise(ok => setTimeout(ok, 2500));   // 手札が配り終わるまで
+  $('wait').textContent = '読み込み中…（手）';
+  const kit = await import('./lab-arm-hand.js?v=20261209810000');
+  await kit.loadHands();
+
+  const hand0 = () => root.getElementById('hand0'), hand1 = () => root.getElementById('hand1');
+  const cardsOf = box => box ? [...box.querySelectorAll(':scope > .card')] : [];
+
+  /* ---------- 場所づくり：自分の手札は少し上げて小さめに、相手の手札は少し下げる（手が入る分） ---------- */
+  const style = doc.createElement('style'); root.appendChild(style);
+  const backUrl = win.fx3dBack().toDataURL('image/png');
+  // 相手の手札は裏面（見本なので、上に裏の絵をかぶせる）
+  const cover = () => { for (const c of cardsOf(hand1())) if (!c.querySelector(':scope > b.hhBack')) { const b = doc.createElement('b'); b.className = 'hhBack'; b.setAttribute('aria-hidden', 'true'); c.appendChild(b); } };
+  const uncover = () => { for (const b of root.querySelectorAll('b.hhBack')) b.remove(); };
+  const room = { s: 1, lift: 0, down: 0, gap: 70 };
+  const away = doc.createElement('style'); root.appendChild(away);
+  const theirPlace = () => {
+    room.down = innerWidth <= 860 ? 36 : 18;
+    away.textContent = `#hand1{transform:translateY(${room.down}px);position:relative;z-index:20}
+      #hand1 .card>b.hhBack{position:absolute;inset:0;border-radius:inherit;background:url(${backUrl}) center/100% 100%;z-index:9;pointer-events:none}`;
+    // ボタンは上の段の EP の右（横長は右下）
+    const ep = [...root.querySelectorAll('header *')].find(e => !e.children.length && e.textContent.trim() === 'EP')?.getBoundingClientRect();
+    const dock = root.getElementById('dock')?.getBoundingClientRect(), wide = innerWidth > 860 && dock && innerWidth - dock.right > 260;
+    Object.assign($('keys').style, wide ? { left: 'auto', right: '8px', top: 'auto', bottom: '8px' } : { left: ep ? Math.round(ep.right + 6) + 'px' : '', right: '', top: '', bottom: '' });
+  };
+  const closed = () => !!root.querySelector('.droot.tray-closed');
+  const arrange = () => {
+    theirPlace();
+    if (closed()) return;   // しまったまま画面の向きが変わった時は、開いた時に作り直す
+    style.textContent = '';
+    const H = innerHeight, h0 = hand0(); if (!h0) return;
+    const r = h0.getBoundingClientRect(); if (!r.height) return;
+    const dock = root.getElementById('dock')?.getBoundingClientRect();
+    if (innerWidth > 860 && dock && innerWidth - dock.right > 260) {
+      const cs = cardsOf(h0).map(c => c.getBoundingClientRect()); if (!cs.length) return;
+      const L = Math.min(...cs.map(c => c.left)), R = Math.max(...cs.map(c => c.right)), B = Math.max(...cs.map(c => c.bottom));
+      const colL = dock.right + 12, colR = innerWidth - 12;
+      room.s = Math.min(1.12, (colR - colL - 8) / (R - L)); room.gap = clamp(innerHeight * .12, 70, 100);
+      const dx = (colL + colR) / 2 - (L + R) / 2, dy = innerHeight - room.gap - B;
+      style.textContent = `#hand0{position:relative;z-index:30;transform-origin:${(L + R) / 2 - r.left}px ${B - r.top}px;transform:translate(${dx}px,${dy}px) scale(${room.s})}`;
+      return;
+    }
+    const backRow = Math.max(0, ...[...root.querySelectorAll('#board [data-zone^="0:st"]')].map(e => e.getBoundingClientRect().bottom));
+    room.gap = clamp(H * .092, 58, 84);                       // 札の下にのぞく手の高さ
+    const bottom = H - room.gap, s = clamp((bottom - backRow - 8) / r.height, .68, .96);   // 自分の魔法・罠の列には被せない
+    room.s = s; room.lift = Math.max(0, r.bottom - bottom);
+    // #trayHandle（下へスワイプでしまう）は札の裏に隠れるので、左下の角へ移す
+    style.textContent = `.droot:not(.tray-closed) #hand0{transform:translateY(${-room.lift}px) scale(${s});transform-origin:50% 100%}
+      .droot:not(.tray-closed) #trayHandle{position:fixed!important;left:4px!important;top:auto!important;right:auto!important;transform:none!important;bottom:6px!important;width:104px!important;white-space:normal!important;line-height:1.25!important;padding:3px 8px!important;height:40px!important;box-sizing:border-box!important;gap:5px!important;z-index:58!important;font-size:11px!important;background:rgba(255,255,255,.92)!important;border-radius:15px!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important}`;
+      };
+  arrange();
+
+  /* ---------- 札の四隅の目印（傾きや拡大も込みで、見えない板の形を知る） ---------- */
+  const marks = card => {
+    if (!card.__m || card.__m[0].parentNode !== card) card.__m = [[0, 0], [100, 0], [100, 100], [0, 100]].map(([x, y]) => {
+      const i = doc.createElement('i'); i.setAttribute('aria-hidden', 'true');
+      i.style.cssText = `position:absolute;left:${x}%;top:${y}%;width:0;height:0;pointer-events:none`; card.appendChild(i); return i;
+    });
+    return card.__m.map(m => m.getBoundingClientRect());
+  };
+
+  /* ---------- 描画面：自分の手（下）と相手の手（上） ---------- */
+  const skin = unit => {
+    const m = new THREE.MeshStandardMaterial({ color: 0xd19c80, roughness: .6, metalness: 0, emissive: 0x2e140c, emissiveIntensity: .55 });
+    m.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSk;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvSk = position * ${unit.toFixed(1)};`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vSk;
+        float skH(vec3 p){ p = fract(p * .3183099 + vec3(.11, .27, .43)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float skN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+          return mix(mix(mix(skH(i), skH(i + vec3(1,0,0)), f.x), mix(skH(i + vec3(0,1,0)), skH(i + vec3(1,1,0)), f.x), f.y),
+                     mix(mix(skH(i + vec3(0,0,1)), skH(i + vec3(1,0,1)), f.x), mix(skH(i + vec3(0,1,1)), skH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          { float a = skN(vSk * .055), b = skN(vSk * .16 + 5.), c = skN(vSk * .6 + 9.);
+            diffuseColor.rgb *= .86 + .2 * a + .08 * b + .04 * c;
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, .86, .82), smoothstep(.55, .82, skN(vSk * .032 + 13.)) * .6); }`)
+        .replace('#include <opaque_fragment>', `outgoingLight += vec3(1., .78, .66) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.4) * .16;
+          #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => `holdskin${unit}`;
+    return m;
+  };
+  const hold = side => {
+    const g = kit.makeHand('dig', side);   // 埋葬の腕と同じ形。肌だけ泥の無いものに替える
+    g.traverse(o => { if (o.isMesh) { o.material = skin(o.isSkinnedMesh ? 1050 : 1); o.castShadow = false; } });
+    return g;
+  };
+  const surface = z => {
+    const c = doc.createElement('canvas'); c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = `position:fixed;left:0;width:100%;pointer-events:none;z-index:${z}`; root.appendChild(c);
+    const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true, powerPreference: 'low-power' });
+    r.setClearColor(0x000000, 0); r.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
+    const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 1, 0, -1, -3000, 3000);
+    cam.position.z = 1000;
+    scene.add(new THREE.HemisphereLight(0xfff4ec, 0x5a4038, 1.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(-.5, .8, 1); scene.add(sun);
+    const back = new THREE.DirectionalLight(0x9fb8ff, .9); back.position.set(.9, -.2, .3); scene.add(back);
+    // 見えない板（札と同じ形）。指がこの後ろへ回った所は描かない
+    const N = 16, geo = new THREE.BufferGeometry(), pos = new Float32Array(N * 4 * 3), idx = [];
+    for (let i = 0; i < N; i++) idx.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
+    const wall = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+    wall.renderOrder = -1; wall.frustumCulled = false; scene.add(wall);
+    const S = { c, r, scene, cam, top: 0, h: 1, on: true,
+      place(top, h) { S.top = top; S.h = h; c.style.top = top + 'px'; c.style.height = h + 'px'; r.setSize(innerWidth, h, false); cam.left = 0; cam.right = innerWidth; cam.top = -top; cam.bottom = -(top + h); cam.updateProjectionMatrix(); },
+      walls(quads) {
+        pos.fill(0);
+        quads.slice(0, N).forEach((q, i) => q.forEach((p, k) => { pos[(i * 4 + k) * 3] = p.x; pos[(i * 4 + k) * 3 + 1] = -p.y; pos[(i * 4 + k) * 3 + 2] = 0; }));
+        geo.attributes.position.needsUpdate = true;
+      },
+      show(v) { if (S.on !== v) { S.on = v; c.style.display = v ? '' : 'none'; } },
+      draw() { r.render(scene, cam); } };
+    return S;
+  };
+  const me = surface(40), you = surface(50);
+  const mine = { left: hold('left'), right: hold('right') }, theirs = hold('left');
+  me.scene.add(mine.left, mine.right); you.scene.add(theirs);
+  const fit = () => { const strip = Math.max(0, ...['side0', 'side1'].map(id => { const r = root.getElementById(id)?.getBoundingClientRect(); return r && r.top < innerHeight * .3 && r.right > innerWidth * .4 && r.left < innerWidth * .6 + 40 ? r.bottom : 0; })); me.place(Math.round(innerHeight * .58), innerHeight - Math.round(innerHeight * .58)); you.place(Math.round(strip), Math.min(200, Math.round(innerHeight * .3))); };
+  fit();
+
+  /* ---------- 札の動き（本物の札は translate と rotate だけを一時的に足して、終われば必ず元に戻す） ---------- */
+  const touched = new Set();
+  const nudge = (card, dx, dy, deg) => {
+    if (!dx && !dy && !deg) { if (touched.has(card)) { card.style.translate = ''; card.style.rotate = ''; touched.delete(card); } return; }
+    card.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; card.style.rotate = `${deg.toFixed(2)}deg`; touched.add(card);
+  };
+  const settle = () => { for (const c of [...touched]) nudge(c, 0, 0, 0); };
+
+  /* ---------- シャカパチ（5種類）。u＝0〜1。card(i)＝i枚目のずれ [x, y, 角度]、thumb＝持つ手の親指、right＝もう片方の手 ---------- */
+  const MOVES = {
+    // ① 親指で右から左へ札の下をはじいて、順にパラパラと跳ねさせる
+    riffle: { ms: 1100, card: (u, i, n) => { const at = .06 + (n - 1 - i) / Math.max(1, n) * .62, k = bump(u, at, at + .2); return [k * 3, -k * 15, k * 3.2]; },
+      thumb: u => ({ x: lerp(30, -34, ease(seg(u, .04, .74))) * bump(u, 0, .9), y: Math.abs(Math.sin(u * 22)) * 7 * bump(u, .04, .8), bend: Math.sin(u * 40) * .16 * bump(u, .04, .8) }) },
+    // ② もう片方の手で右端の札をつまんで抜き、少し持ち上げてから、パチッと差し戻す
+    pull: { ms: 1900, pick: n => n - 1,
+      card: (u, i, n, p) => { const up = ease(seg(u, .2, .46)) * (1 - ease(seg(u, .7, .76))), hit = bump(u, .75, .9);
+        if (i === p) return [Math.sin(seg(u, .46, .7) * Math.PI * 2) * 8 * up, -up * 42 + hit * 4, up * 4];
+        const side = i < p ? -1 : 1, near = Math.max(0, 1 - Math.abs(i - p) / 3); return [side * (up * 9 + hit * 3) * near, hit * 5 * near, side * hit * 1.6 * near]; },
+      right: u => ({ in: ease(seg(u, .02, .2)) * (1 - ease(seg(u, .8, .98))), grip: ease(seg(u, .14, .24)) * (1 - ease(seg(u, .76, .86))) }),
+      thumb: u => ({ x: 0, y: bump(u, .75, .9) * 5, bend: -bump(u, .16, .72) * .12 }) },
+    // ⑤ 持つ手の指が、まん中の札を裏から押し上げて、パチンと落とす
+    push: { ms: 1300, pick: n => n < 3 ? 0 : 1 + Math.floor(Math.random() * (n - 2)),
+      card: (u, i, n, p) => { const up = ease(seg(u, .08, .4)) * (1 - ease(seg(u, .6, .66))), hit = bump(u, .65, .82);
+        if (i === p) return [0, -up * 34 + hit * 5, Math.sin(u * 20) * 1.6 * up];
+        const near = Math.max(0, 1 - Math.abs(i - p) / 2.5); return [(i < p ? -1 : 1) * hit * 3 * near, hit * 4 * near, 0]; },
+      thumb: u => ({ x: 0, y: bump(u, .65, .82) * 5, bend: -bump(u, .08, .6) * .1, finger: -.22 * ease(seg(u, .06, .4)) * (1 - ease(seg(u, .6, .68))) + .07 * bump(u, .66, .9) }) },
+    // ③ 扇をすっと閉じてそろえ、パチンと開く
+    close: { ms: 1250, card: (u, i, n) => { const k = ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .66))), over = bump(u, .66, .86), c = i - (n - 1) / 2;
+        return [-c * 29 * k + c * 5 * over, k * 14 - over * 3, -c * 5 * k + c * 1.4 * over]; },
+      thumb: u => ({ x: 0, y: bump(u, .5, .7) * 9, bend: ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .7))) * .3 }) },
+    // ④ もう片方の人差し指で、右端の札の角を下からピンと弾く
+    flick: { ms: 1150, card: (u, i, n) => { const t = Math.max(0, u - .42), w = t > 0 ? Math.exp(-t * 8) * Math.sin(t * 34) : 0, d = n - 1 - i;
+        return d > 2 ? [0, 0, 0] : [w * 7 / (d + 1), -Math.abs(w) * 12 / (d + 1), w * 9 / (d + 1)]; },
+      right: u => ({ in: ease(seg(u, 0, .28)) * (1 - ease(seg(u, .62, .95))), grip: ease(seg(u, .26, .4)) * (1 - ease(seg(u, .42, .48))) }),
+      thumb: () => ({ x: 0, y: 0, bend: 0 }) },
+  };
+  const NAMES = Object.keys(MOVES);
+  let move = null, nextAt = performance.now() + 1500, last = '', quiet = 0, forced = 0;
+  const start = (name, now) => { const n = cardsOf(hand0()).length; if (!n) return; move = { name, at: now, pick: MOVES[name].pick?.(n) ?? n - 1 }; last = name; };
+  const stop = now => { move = null; settle(); nextAt = now + 2200 + Math.random() * 3300; };
+  // 札や卓に触れたら、すぐ元の並びに戻して、しばらく動かさない
+  doc.addEventListener('pointerdown', () => { const now = performance.now(); if (move) stop(now); quiet = now + 4500; wake(); }, true);
+  const picked = () => cardsOf(hand0()).some(c => /\b(sel|selected|picked|lift|open|on)\b/.test(c.className));
+
+  /* ---------- 相手の手の動き（小さく、間を長めに） ---------- */
+  let their = null, theirAt = performance.now() + 4000;
+  const theirTouched = new Set();
+  const theirCards = (now) => {
+    const cards = cardsOf(hand1());
+    if (!their && now >= theirAt && cards.length) their = { name: Math.random() < .5 ? 'riffle' : 'close', at: now };
+    if (!their) return 0;
+    const M = MOVES[their.name], u = (now - their.at) / M.ms;
+    if (u >= 1) { their = null; theirAt = now + 3500 + Math.random() * 5000; for (const c of theirTouched) { c.style.translate = ''; c.style.rotate = ''; } theirTouched.clear(); return 0; }
+    cards.forEach((c, i) => { const [x, y, a] = M.card(u, i, cards.length); c.style.translate = `${(x * .3).toFixed(1)}px ${(-y * .3).toFixed(1)}px`; c.style.rotate = `${(-a * .8).toFixed(2)}deg`; theirTouched.add(c); });
+    return M.thumb(u).bend;
+  };
+
+  /* ---------- 手の置き方 ---------- */
+  const POSE = (g, curl, thumbIn, spread = .1) => g.pose({ curl, thumbIn, spread });
+  // 指先の位置（手の中の座標）を決まった形で一度だけ測る
+  const tipOf = (g, name, curl, thumbIn) => { POSE(g, curl, thumbIn, .12); return g.point(name).clone(); };
+  const HOLD = [[.2, .08, .12, .18, .26], .2], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.45, .08, .1, .14, .2], .6];
+  const TIP = { hold: tipOf(mine.left, 'thumb', ...HOLD), pinch: tipOf(mine.right, 'index', ...PINCH), flick: tipOf(mine.right, 'index', ...FLICK), opp: tipOf(theirs, 'index', ...OPP) };
+  const aim = (g, scale, tip, x, y, z, rx, ry, rz) => {
+    g.scale.setScalar(scale); g.rotation.set(rx, ry, rz, 'ZXY');
+    g.position.set(x, -y, z).sub(tip.clone().multiplyScalar(scale).applyQuaternion(g.quaternion));
+  };
+  let shown = true, rest = null;
+  // x の所で一番上にある札の、下のふちの高さ
+  const edgeY = (q, x) => {
+    for (let i = q.length - 1; i >= 0; i--) { const a = q[i][3], b = q[i][2]; if (x >= a.x && x <= b.x) return lerp(a.y, b.y, (x - a.x) / Math.max(1, b.x - a.x)); }
+    return Math.max(...q.map(k => Math.min(k[2].y, k[3].y)));
+  };
+  const layout = (now) => {
+    cover();
+    const cards = cardsOf(hand0()), t = now / 1000;
+    const rect = hand0()?.getBoundingClientRect();
+    const visible = shown && !closed() && cards.length > 0 && rect && rect.height > 0 && rect.top < innerHeight - 30;
+    me.show(!!visible);
+    // 札を動かす
+    let u = 0, M = null;
+    if (move) { M = MOVES[move.name]; u = (now - move.at) / M.ms; if (u >= 1) { stop(now); M = null; } }
+    if (M) cards.forEach((c, i) => { const [x, y, a] = M.card(u, i, cards.length, move.pick); nudge(c, x, y, a); });
+    if (visible) {
+      const q = cards.map(marks);
+      me.walls(q);
+      // 札の下のふちのまん中
+      const base = q.map(k => ({ x: (k[2].x + k[3].x) / 2, y: (k[2].y + k[3].y) / 2 }));
+      const n = base.length, mid = (base[0].x + base[n - 1].x) / 2;
+      if (!move && !picked() || !rest || rest.length !== n) rest = q;        // 持つ手は、並んでいる時の札の形に合わせる
+      const cardH = Math.hypot(rest[0][3].x - rest[0][0].x, rest[0][3].y - rest[0][0].y);
+      const S = clamp(cardH / 140, .8, 1.3);
+      const th = M?.thumb ? M.thumb(u) : { x: 0, y: 0, bend: 0 };
+      const breathe = Math.sin(t * 1.5), sway = Math.sin(t * .9);
+      // 持つ手（左手）：4本の指は札の後ろ。親指の先だけが札の下のふちに掛かる（名前や文は隠さない）
+      const tx = mid - 20 * S, ty = edgeY(rest, tx) - cardH * .035;
+      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 15 * S, -.3, 0, -.76 + sway * .008);
+      const f = th.finger || 0;
+      POSE(mine.left, [clamp(HOLD[0][0] + th.bend + breathe * .015), HOLD[0][1] + f, HOLD[0][2] + f * .8, HOLD[0][3] + f * .4, HOLD[0][4] + f * .2], clamp(HOLD[1] + th.bend * .5), .12);
+      // もう片方の手（右手）：動きのある時だけ、右下から出てくる
+      const R = M?.right ? M.right(u) : null;
+      mine.right.visible = !!R && R.in > .01;
+      if (mine.right.visible) {
+        const k = q[n - 1], away = 1 - R.in; // 右手は手の甲をこちらに向けて右下から（持つ手と交差しない）
+        if (move.name === 'flick') { // 曲げた人差し指をはじいて、右端の札の角をピンと打つ
+          aim(mine.right, S * .9, TIP.flick, k[2].x - 6 + away * 120, k[2].y - 5 + away * 90 + R.grip * 6, 8, .12, Math.PI, .86);
+          POSE(mine.right, [FLICK[0][0], lerp(FLICK[0][1], .8, R.grip), ...FLICK[0].slice(2)], FLICK[1], .05);
+        } else { // 右端の札の下の角を、指でつまむ（札の文字には掛からない）
+          const x = lerp(k[3].x, k[2].x, .84), y = lerp(k[3].y, k[2].y, .84);
+          aim(mine.right, S * .9, TIP.pinch, x + away * 120, y - 6 + away * 90 + (1 - R.grip) * 10, 9, .12, Math.PI, .8);
+          POSE(mine.right, [lerp(.05, PINCH[0][0], R.grip), lerp(.05, PINCH[0][1], R.grip), ...PINCH[0].slice(2)], PINCH[1], .05);
+        }
+      }
+      me.draw();
+    }
+    // 相手：同じ持ち方を向こう側から（腕は上の表示の下から。4本の指が札の裏の手前に来て、親指は向こう側）
+    const bend = theirCards(now);
+    const oc = cardsOf(hand1()), oq = oc.map(marks);
+    you.show(shown && oc.length > 0);
+    if (you.on) {
+      you.walls(oq);
+      const mids = oq.map(k => ({ x: (k[0].x + k[1].x + k[2].x + k[3].x) / 4, y: (k[0].y + k[1].y + k[2].y + k[3].y) / 4, h: Math.hypot(k[3].x - k[0].x, k[3].y - k[0].y) }));
+      const cx = mids.reduce((s, p) => s + p.x, 0) / mids.length, cy = mids.reduce((s, p) => s + p.y, 0) / mids.length, h = mids[0].h || 52;
+      const S = clamp(h / 52, .9, 1.6) * .44, sway = Math.sin(t * .8 + 2);
+      aim(theirs, S, TIP.opp, cx - h * .22 + sway * .6, cy - h * .12 + Math.sin(t * 1.3 + 1) * .6, 7, .2, Math.PI, 2.05);
+      POSE(theirs, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
+      you.draw();
+    }
+  };
+
+  /* ---------- 描くのは必要な時だけ：動いている間は約40回/秒、待っている間は約12回/秒、画面が隠れたら止める ---------- */
+  const perf = window.__perf = { draws: 0, cost: [], since: performance.now() };
+  let raf = 0, drawn = 0, fps = 12;
+  const tick = now => {
+    raf = 0;
+    if (document.hidden || !shown) return;
+    if (!move && now >= nextAt && now >= quiet && !picked() && !closed()) {
+      let name = forced ? NAMES[(forced++ - 1) % NAMES.length] : NAMES[Math.floor(Math.random() * NAMES.length)];
+      if (!forced && name === last) name = NAMES[(NAMES.indexOf(name) + 1) % NAMES.length];
+      start(name, now);
+    }
+    if (move && picked()) stop(now);
+    fps = move || their ? 40 : 12;
+    if (now - drawn >= 1000 / fps - 4) {
+      drawn = now;
+      const t0 = performance.now(); layout(now); const c = performance.now() - t0;
+      perf.draws++; perf.cost.push(c); if (perf.cost.length > 600) perf.cost.shift();
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  const wake = () => { if (!raf && !document.hidden && shown) raf = requestAnimationFrame(tick); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; settle(); move = null; } else { nextAt = performance.now() + 1500; wake(); } });
+
+  const renew = () => { settle(); move = null; arrange(); fit(); drawn = 0; wake(); };
+  // しまう・出すの切り替えに合わせる
+  let wasClosed = closed();
+  new win.MutationObserver(() => { const c = closed(); if (c === wasClosed) return; wasClosed = c; settle(); move = null; nextAt = performance.now() + 2000; if (!c) setTimeout(renew, 450); drawn = 0; wake(); }).observe(root.querySelector('.droot'), { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', () => setTimeout(renew, 250));
+  $('next').onclick = () => { const now = performance.now(); if (move) stop(now); forced = forced || 1; quiet = 0; nextAt = now; wake(); };
+  $('hands').onclick = () => {
+    shown = !shown; $('hands').textContent = shown ? '手：あり' : '手：なし';
+    if (!shown) { cancelAnimationFrame(raf); raf = 0; settle(); move = null; me.show(false); you.show(false); style.textContent = ''; away.textContent = ''; uncover(); for (const c of theirTouched) { c.style.translate = ''; c.style.rotate = ''; } their = null; }
+    else renew();
+  };
+  // 確かめ用：指定した動きの指定の所で止めて描く
+  window.__hold = { room, mine, theirs, play: (name, u) => { cancelAnimationFrame(raf); raf = 0; const now = performance.now(); if (!name) { move = null; settle(); layout(now); return; } if (move?.name !== name) { settle(); start(name, now); } move.at = now - u * MOVES[name].ms; layout(now); }, resume: () => { move = null; settle(); nextAt = performance.now() + 800; wake(); } };
+
+  layout(performance.now());
+  $('wait').hidden = true; $('keys').hidden = false;
+  wake();
+}
