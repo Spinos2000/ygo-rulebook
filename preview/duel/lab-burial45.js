@@ -18,7 +18,7 @@ const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x 
 const RISE = 150, UP = 850, STAB = 1050, OPEN = 500, OPENED = 1250, FAN = 1400, HOLD = 2300;
 // 選んだ後：札が穴の上へ → DIVE から渦へ吸い込まれ GONE で消える → LIFT でスコップが浮き、SCOOP から2回すくって埋めきる（FILLED）
 //          → BURST で腕が飛び出し、REACH で伸びきって HELD で握り終える → SINK で全部いっしょに沈む
-const DIVE = HOLD + 800, GONE = HOLD + 1500, LIFT = HOLD + 1380, SCOOP = HOLD + 1700, EACH = 720, FILLED = SCOOP + EACH * 2;
+const DIVE = HOLD + 800, GONE = HOLD + 1500, LIFT = HOLD + 1240, SCOOP = HOLD + 1700, EACH = 720, FILLED = SCOOP + EACH * 2;
 const BURST = FILLED + 180, REACH = BURST + 480, HELD = BURST + 820, SINK = HELD + 1000, CAST = SINK + 150, END = SINK + 1550;
 const CROSS = .72, SPADE = .86, HAND = .0048;   // 十字架・スコップ・手の大きさ
 const N3 = `
@@ -116,6 +116,35 @@ function fogs(scene, N, order) {
     end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; prm.needsUpdate = true; mesh.visible = n > 0; } };
 }
 
+/* ---------- 地面を這う細い煙の筋：長い管がうねる立体。両端は細くなって消える。put(x, y, z, 長さ, 太さ, 向き, 色, 濃さ, 種) ---------- */
+function wisps(scene, N, order) {
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 8, 22, true); geo.rotateZ(-Math.PI / 2);
+  const prm = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); geo.setAttribute('prm', prm);
+  const u = { map: { value: noiseTex() }, time: { value: 0 } };
+  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec2 prm; uniform float time; varying vec3 c, n, e, wp; varying float a, sd, along, len;
+      void main(){ c = instanceColor; a = prm.x; sd = prm.y; along = position.x + .5;
+        vec3 s = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); len = s.x;
+        float thick = pow(sin(3.14159 * clamp(along, .001, .999)), .8);
+        vec3 p = vec3(position.x, position.y * thick, position.z * thick);
+        float bend = sin(along * 6.3 + sd * 9. + time * 1.1) * .6 + sin(along * 13.7 - time * 1.6 + sd * 4.) * .26;
+        p.y += bend * s.x * .085 / s.y;
+        p.z += (sin(along * 9.1 + sd * 5. - time * 1.3) * .5 + .5) * s.x * .035 / s.z;
+        vec4 w = instanceMatrix * vec4(p, 1.); wp = w.xyz;
+        vec4 mv = modelViewMatrix * w; n = normalize(normalMatrix * (mat3(instanceMatrix) * (normal / (s * s)))); e = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D map; uniform float time; varying vec3 c, n, e, wp; varying float a, sd, along, len;
+      void main(){ float f = pow(abs(dot(normalize(n), normalize(e))), 2.6);
+        float n1 = texture2D(map, vec2(along * len * .34 - time * .13 + sd, sd * 2.3 + wp.z * 1.7)).r, n2 = texture2D(map, vec2(along * len * 1.1 - time * .31, sd + wp.y * 2.1)).g;
+        float d = smoothstep(.34, .82, n1 * .55 + n2 * .45);
+        float ends = smoothstep(0., .22, along) * (1. - smoothstep(.62, 1., along));
+        gl_FragColor = vec4(c * (.72 + .45 * n2), min(1., a * f * d * ends * 1.25) * smoothstep(-.01, .035, wp.z)); }` }), N);
+  mesh.frustumCulled = false; mesh.renderOrder = order; mesh.count = 0;
+  const o = new THREE.Object3D(), col = new THREE.Color(); let n = 0; mesh.setColorAt(0, col); scene.add(mesh);
+  return { mesh, begin(time) { n = 0; u.time.value = time; },
+    put(x, y, z, long, thick, rot, rgb, a, seed) { if (n >= N || a <= .008) return; o.position.set(x, y, z); o.rotation.set(0, 0, rot); o.scale.set(long, thick, thick * .75); o.updateMatrix(); mesh.setMatrixAt(n, o.matrix); prm.array.set([Math.min(1, a), seed], n * 2); mesh.setColorAt(n++, col.setRGB(rgb[0], rgb[1], rgb[2])); },
+    end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; prm.needsUpdate = true; mesh.visible = n > 0; } };
+}
+
 /* ---------- 土くれ ---------- */
 function clods(scene, N) {
   const geo = new THREE.DodecahedronGeometry(1, 0), p = geo.attributes.position;
@@ -199,11 +228,11 @@ function pit(scene, R, DEPTH) {
 function mist(scene, w, h, layers) {
   const geo = new THREE.PlaneGeometry(w, h);
   return layers.map(([z, seed, speed, scale, strength]) => {
-    const u = { map: { value: noiseTex() }, time: { value: 0 }, alpha: { value: 0 }, come: { value: 0 }, gap: { value: 0 }, hole: { value: V(0, 0, 1) },
+    const u = { map: { value: noiseTex() }, time: { value: 0 }, alpha: { value: 0 }, come: { value: 0 }, gap: { value: 0 }, hole: { value: V(0, 0, 1) }, push: { value: V(0, 0, 1) }, shove: { value: 0 },
       seed: { value: seed }, speed: { value: speed }, scale: { value: scale }, size: { value: new THREE.Vector2(w / 2, h / 2) } };
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 vq; void main(){ vq = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform sampler2D map; uniform float time, alpha, come, gap, seed, speed, scale; uniform vec3 hole; uniform vec2 size; varying vec2 vq;
+      fragmentShader: `uniform sampler2D map; uniform float time, alpha, come, gap, seed, speed, scale, shove; uniform vec3 hole, push; uniform vec2 size; varying vec2 vq;
         float streak(vec2 p, float dir){
           float x = p.x * dir - time * speed;
           float w = texture2D(map, vec2(x * .075, p.y * .17) + seed).g;
@@ -214,7 +243,12 @@ function mist(scene, w, h, layers) {
         }
         void main(){
           float left = 1. - smoothstep(-1.2, 1.2, vq.x);
-          float d = streak(vq, 1.) * left + streak(vq + vec2(0., 3.7), -1.) * (1. - left);
+          vec2 off = vq - push.xy; float far = length(off * vec2(.85, 1.2));
+          vec2 p = vq - off / (far + .12) * shove * .75 * exp(-far * far / (push.z * push.z + .01));
+          float d = streak(p, 1.) * left + streak(p + vec2(0., 3.7), -1.) * (1. - left);
+          float edge = push.z * (.62 + .76 * texture2D(map, off * .21 + seed).r);
+          d *= 1. - shove * .8 * (1. - smoothstep(edge * .4, edge, far));
+          d *= 1. + shove * 1.1 * exp(-pow((far - edge) * 2.4, 2.));
           float ax = abs(vq.x) / size.x, ay = abs(vq.y) / size.y;
           d *= (1. - smoothstep(.7, 1., ax)) * (1. - smoothstep(.62, 1., ay));
           d *= smoothstep(0., .22, ax - (1. - come * 1.22));
@@ -301,7 +335,8 @@ function shovel(scene) {
   tube([V(0, y, -.03), V(-.14, y + .12, -.03), V(-.18, y + .26, -.03), V(-.13, y + .33, -.03), V(0, y + .335, -.03), V(.13, y + .33, -.03), V(.18, y + .26, -.03), V(.14, y + .12, -.03), V(0, y, -.03)], .045, dark, 48);
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(.062, .062, .22, 14), wood); grip.rotation.z = Math.PI / 2; grip.position.set(0, y + .335, -.03); group.add(grip);
   group.scale.setScalar(SPADE);
-  return { group, L };
+  const fade = a => { for (const m of [steel, dark, wood]) { m.transparent = a < .99; m.opacity = a; } };
+  return { group, L, fade };
 }
 
 /* ---------- 画面の部品：山札から並ぶモンスター ---------- */
@@ -337,7 +372,7 @@ export function build(ctx) {
 
   const bg = sky(scene), plate = ground(scene);
   const floor = pools(scene, 24, -1.5), dark = pools(scene, 16, -1.56, false), lift = pools(scene, 16, 3.05);
-  const sheets = mist(scene, bw * 1.6, bh * .96, [[.035, .13, .36, 1, .44], [.085, .57, .54, 1.3, .27], [.15, .81, .76, 1.7, .15]]), near = fogs(scene, LIGHT ? 90 : 130, 3.2);
+  const sheets = mist(scene, bw * 1.6, bh * .96, [[.035, .13, .36, 1, .44], [.085, .57, .54, 1.3, .27], [.15, .81, .76, 1.7, .15]]), near = fogs(scene, LIGHT ? 90 : 130, 3.2), thin = wisps(scene, LIGHT ? 64 : 84, 3.0);
   const motes = softMotes(scene, LIGHT ? 150 : 220, { order: 3.4 });
   const soil = clods(scene, LIGHT ? 520 : 700);
   const heaps = [mound(scene, 1.7), mound(scene, 4.2)], foot = mound(scene, 2.9);
@@ -428,7 +463,7 @@ export function build(ctx) {
   const mix = (a, b, k, lift = 0) => { spade.group.position.lerpVectors(a.p, b.p, k); spade.group.position.z += Math.sin(k * Math.PI) * lift; spade.group.quaternion.slerpQuaternions(a.q, b.q, k); };
   const setSpade = t => {
     if (t < LIFT) { mix(STANDING, STANDING, 0); return; }
-    if (t < SCOOP) { if (t < LIFT + 220) mix(STANDING, HIGH, ease(seg(t, LIFT, LIFT + 220))); else mix(HIGH, DIGS[0].reach, ease(seg(t, LIFT + 200, SCOOP)), .1); return; }
+    if (t < SCOOP) { if (t < SCOOP - 260) mix(STANDING, HIGH, ease(seg(t, LIFT, SCOOP - 260))); else mix(HIGH, DIGS[0].reach, ease(seg(t, SCOOP - 260, SCOOP)), .1); return; }
     if (t < FILLED - 200) {
       const k = Math.min(1, Math.floor((t - SCOOP) / EACH)), u = (t - SCOOP - k * EACH) / EACH, D = DIGS[k];
       if (u < .18) mix(D.reach, D.bite, inn(u / .18));
@@ -444,6 +479,7 @@ export function build(ctx) {
 
   /* ---- 描く ---- */
   const A = V(0, 0, 0), Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), AX = V(1, 0, 0), AZ = V(0, 0, 1);
+  const choosingLight = t => ease(seg(t, HOLD - 600, HOLD)) * (1 - ease(seg(t, HOLD + 60, HOLD + 560)));
   const WHITE = [.70, .78, .92], PALE = [.52, .62, .82], COLD = [.20, .45, 1.15];
   // 札の動き（t の関数なので、煙の尾も同じ式で後ろをたどれる）：穴の上で裏を見せて、回らずに重力で落ちる
   const HOVER = V(O.x, O.y + .14, 1.3), AY = V(0, 1, 0), Qc = new THREE.Quaternion();
@@ -466,11 +502,12 @@ export function build(ctx) {
     const chosen = sel.card >= 0 ? sel.card : t > HOLD + 1 ? Math.min(1, B.monsters.length - 1) : -1;
     const dim = ease(seg(t, 0, 620)), done = ease(seg(t, SINK + 350, END - 120)), air = dim * (1 - done);
     let shake = 0;
+    const read = choosingLight(t);
 
     // メイン背景：紺色の空気（盤の外も端まで）と、盤の札も染める薄い膜
     bg.u.alpha.value = .985 * air; bg.u.time.value = clock; bg.m.visible = air > .002; bg.m.position.set(bx, by, 0);
 
-    floor.begin(); dark.begin(); lift.begin(); near.begin(clock); motes.begin(); soil.begin();
+    floor.begin(); dark.begin(); lift.begin(); near.begin(clock); thin.begin(clock); motes.begin(); soil.begin();
 
     // 穴の開き具合・埋まり具合
     const open = ease(seg(t, OPEN, OPENED));
@@ -481,7 +518,7 @@ export function build(ctx) {
     const showHole = open > .001 && !closed;
     plate.mask.visible = true; plate.mask.position.set(O.x, O.y, 0); plate.mask.scale.set(closed ? .0008 : rad, closed ? .0008 : rad, 1);
     const whole = ease(seg(t, SINK, SINK + 800));
-    plate.veil.visible = air * (1 - whole) > .004; plate.veil.position.set(O.x, O.y, .045); plate.veil.scale.set(rad, rad, 1); plate.veil.material.opacity = .6 * air * (1 - whole);
+    plate.veil.visible = air * (1 - whole) > .004; plate.veil.position.set(O.x, O.y, .045); plate.veil.scale.set(rad, rad, 1); plate.veil.material.opacity = .6 * air * (1 - whole) * (1 - .66 * read);
     plate.full.visible = air * whole > .004; plate.full.position.set(bx, by, .045); plate.full.material.opacity = .6 * air * whole;
     hole.wall.visible = showHole; hole.u.rad.value = rad; hole.u.at.value.set(O.x, O.y, 0);
     // 埋める土の面
@@ -563,7 +600,8 @@ export function build(ctx) {
     spade.group.visible = t > STAB - 300 && sink < 1;
     if (spade.group.visible) {
       setSpade(t);
-      if (t < STAB) spade.group.position.z += (1 - drop) * 2.2;
+      spade.fade(ease(seg(t, STAB - 300, STAB - 90)));
+      if (t < STAB) spade.group.position.z += (1 - drop) * 1.5;
       if (wob) spade.group.quaternion.premultiply(Qa.setFromAxisAngle(AX, wob * .055));
       spade.group.position.z += gone + hover;
       if (t < LIFT) { const near_ = Math.max(0, 1 - Math.abs(spade.group.position.z) * 1.8); dark.put(SP[0], SP[1], .035, .28, .2, [.001, .002, .008], near_ * .8);
@@ -623,13 +661,34 @@ export function build(ctx) {
     const clear = ease(seg(t, SINK + 250, END - 150)), fogIn = ease(seg(t, 40, 500)) * (1 - clear);
     for (const l of sheets) {
       l.m.visible = fogIn > .004; l.m.position.x = bx; l.m.position.y = by + .15;
-      l.u.time.value = clock; l.u.alpha.value = fogIn * l.strength; l.u.come.value = out(seg(t, 0, 1500)) * (1 - clear * .5);
+      l.u.time.value = clock; l.u.alpha.value = fogIn * l.strength * (1 - .45 * read); l.u.come.value = out(seg(t, 0, 1500)) * (1 - clear * .5);
       l.u.hole.value.set(O.x - bx, O.y - by - .15, R); l.u.gap.value = open * (1 - ease(seg(filled, .6, 1)));
+      const thrust = seg(t, BURST - 30, BURST + 760);
+      l.u.push.value.set(ROOT.x - bx, ROOT.y - by - .15, .35 + out(thrust) * 1.5); l.u.shove.value = arm ? Math.min(1, thrust * 6) * (1 - ease(seg(thrust, .45, 1))) : 0;
+    }
+    // 地面の霧の中の、細い煙の筋：左右の外から中央へ這い寄る
+    const across = LIGHT ? 18 : 26;
+    if (fogIn > .004) for (let n = 0; n < across; n++) {
+      const q = n % 2 ? 1 : -1, u = (H(n + 301) + clock * (.045 + H(n + 302) * .05)) % 1;
+      const x = bx + q * bw * (.7 - u * .56), y = by + (H(n + 303) - .5) * bh * .78, near_ = Math.hypot(x - O.x, (y - O.y) * 1.3);
+      const off = 1 - open * (1 - ease(seg(filled, .6, 1))) * (1 - ease(seg(near_, R * 1.1, R * 2)));   // 穴の上は渡らない
+      thin.put(x, y, .05 + H(n + 304) * .09, .9 + H(n + 305) * 1.1, .022 + H(n + 306) * .026, (H(n + 307) - .5) * .42 - q * (y - by) * .06, PALE, fogIn * Math.sin(u * Math.PI) * .62 * off * (1 - .5 * read), H(n + 308) * 7);
+    }
+    // 腕が出る瞬間：根元の霧の筋が左右へ押し出される
+    const push_ = seg(t, BURST - 30, BURST + 900);
+    if (arm && push_ > 0 && push_ < 1) for (let n = 0; n < 18; n++) {
+      const q = n % 2 ? 1 : -1, go = out(push_), x = ROOT.x + q * (.2 + go * (.65 + H(n + 321) * 1.05)), y = ROOT.y + (H(n + 322) - .5) * (.5 + go * .9);
+      thin.put(x, y, .06 + H(n + 323) * .12 + Math.sin(push_ * Math.PI) * .08, .45 + go * .75, .035 + H(n + 324) * .035, (H(n + 325) - .5) * .5 + q * (y - ROOT.y) * .45, PALE, (1 - push_) * Math.min(1, push_ * 9) * .7, H(n + 326) * 7);
     }
     // お墓の周りの霧と冷たい光
     const around = ease(seg(t, RISE + 200, UP + 500)) * (1 - ease(seg(t, SINK + 200, SINK + 1200)));
     if (around > .004) {
       floor.put(G.x, G.y + .06, .055, 1.05, .72, COLD, around * .34);
+      for (let n = 0; n < 14; n++) {
+        const q = n % 2 ? 1 : -1, u = (H(n + 331) + clock * (.16 + H(n + 332) * .14)) % 1, out_ = ease(u);
+        const x = G.x + q * (.12 + out_ * (.55 + H(n + 333) * .55)), y = G.y + (H(n + 334) - .5) * .5 - out_ * .12;
+        thin.put(x, y, .045 + (1 - u) * (.1 + H(n + 335) * .12), .42 + u * .6, .03 + H(n + 336) * .03, (H(n + 337) - .5) * .35 - q * u * .22, [.5, .72, 1.15], around * Math.sin(u * Math.PI) * .78, H(n + 338) * 7);
+      }
       lift.put(G.x, G.y + .2, .7, .5, .5, COLD, around * (.09 + .025 * Math.sin(clock * 2.4)) * (1 - .6 * grip));
       for (let n = 0; n < 22; n++) { const u = (H(n + 151) + clock * (.12 + H(n + 152) * .16)) % 1; motes.put(G.x + (H(n + 153) - .5) * 1.3 + Math.sin(clock + n) * .04, G.y + (H(n + 154) - .5) * .56, .05 + u * 1.5, .011 + H(n + 155) ** 2 * .027, [1.1, 1.5, 2.2], around * Math.sin(u * Math.PI) * .75); }
     }
@@ -706,9 +765,9 @@ export function build(ctx) {
       const go = ease(seg(t, CAST, CAST + 900)), g = cc.gy;
       castCard.holder.visible = t >= 0 && t < CAST + 910;
       castCard.holder.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + Math.sin(go * Math.PI) * 1.2);
-      castCard.card.scale.setScalar(lerp(to.w, g.w, go) / CW); castCard.card.opacity(1);
+      castCard.card.scale.setScalar(lerp(to.w, g.w, go) / CW); castCard.card.opacity(1 - ease(seg(t, CAST + 660, CAST + 900)));
     }
-    floor.end(); dark.end(); lift.end(); near.end(); motes.end(); soil.end();
+    floor.end(); dark.end(); lift.end(); near.end(); thin.end(); motes.end(); soil.end();
 
     // 枚数：札を選ぶと山札が減り、穴に消えたら墓地が増える。最後におろかな埋葬も墓地へ
     B.counts(t > HOLD + 1, t >= GONE, t >= CAST + 900, chosen);
@@ -718,7 +777,7 @@ export function build(ctx) {
   return {
     end: END, hold: HOLD, layout: (W, H_, buf) => st.layout(W, H_, buf), draw,
     low: [bg.m, floor.mesh, dark.mesh],
-    light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, SINK + 350, END - 120)); return 1 - dim * .66 * (1 - back); },
+    light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, SINK + 350, END - 120)); return 1 - dim * .66 * (1 - back) + .3 * choosingLight(t); },
     chosen: () => sel.card >= 0,
     times: { RISE, UP, OPEN, OPENED, STAB, FAN, HOLD, DIVE, GONE, LIFT, SCOOP, EACH, FILLED, BURST, REACH, HELD, SINK, CAST, END },
     listen(f) { onUi = f; },
