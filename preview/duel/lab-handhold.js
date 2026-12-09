@@ -108,9 +108,24 @@ async function main() {
     m.customProgramCacheKey = () => `holdskin${unit}`;
     return m;
   };
+  const nailed = g => {
+    g.updateMatrixWorld(true);
+    const bones = {}; g.traverse(o => { if (o.isBone) bones[o.name] = o; });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xe9c9bc, roughness: .3, metalness: 0, emissive: 0x2a1410, emissiveIntensity: .35 });
+    for (const [f, hw, hl] of [['thumb', .0078, .0085], ['index-finger', .0058, .0072], ['middle-finger', .0060, .0074], ['ring-finger', .0056, .0070], ['pinky-finger', .0048, .0060]]) {
+      const tip = bones[f + '-tip'], dist = bones[f + '-phalanx-distal']; if (!tip || !dist) continue;
+      const q = tip.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const fl = tip.getWorldPosition(V(0, 0, 0)).sub(dist.getWorldPosition(V(0, 0, 0))).normalize().applyQuaternion(q), dl = V(0, 0, -1).applyQuaternion(q);   // 指の向き・手の甲の向き（骨の座標）
+      const X = V(0, 0, 0).crossVectors(fl, dl).normalize(), Z = V(0, 0, 0).crossVectors(X, fl).normalize();
+      const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), mat);
+      nail.scale.set(hw, hl, .0017); nail.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, fl, Z));
+      nail.position.copy(fl).multiplyScalar(-.0055).addScaledVector(dl, .0072); nail.frustumCulled = false; tip.add(nail);
+    }
+  };
   const hold = side => {
     const g = kit.makeHand('dig', side);   // 埋葬の腕と同じ形。肌だけ泥の無いものに替える
     g.traverse(o => { if (o.isMesh) { o.material = skin(o.isSkinnedMesh ? 1050 : 1); o.castShadow = false; } });
+    nailed(g);
     return g;
   };
   const surface = z => {
@@ -129,11 +144,26 @@ async function main() {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
     const wall = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
     wall.renderOrder = -1; wall.frustumCulled = false; scene.add(wall);
+    // 札の下のふちの影（後ろに回った指や手のひらに落ちる）。札 i の影は、札 i より手前の札の後ろに隠れる
+    const sgeo = new THREE.BufferGeometry(), spos = new Float32Array(N * 4 * 3), sal = new Float32Array(N * 4);
+    sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3)); sgeo.setAttribute('al', new THREE.BufferAttribute(sal, 1)); sgeo.setIndex(idx);
+    const shade = new THREE.Mesh(sgeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+      vertexShader: 'attribute float al; varying float a; void main(){ a = al; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying float a; void main(){ gl_FragColor = vec4(.07, .035, .03, a); }' }));
+    shade.renderOrder = 5; shade.frustumCulled = false; scene.add(shade);
     const S = { c, r, scene, cam, top: 0, h: 1, on: true,
+      shades(quads, len = 14, strength = .3) {
+        spos.fill(0); sal.fill(0);
+        quads.slice(0, N).forEach((q, i) => {
+          const a = q[3], b = q[2], ex = b.x - a.x, ey = b.y - a.y, l = Math.hypot(ex, ey) || 1, nx = -ey / l * len, ny = ex / l * len;
+          [[a.x, a.y, strength], [b.x, b.y, strength], [b.x + nx, b.y + ny, 0], [a.x + nx, a.y + ny, 0]].forEach(([x, y, al], k) => { spos.set([x, -y, i + .5], (i * 4 + k) * 3); sal[i * 4 + k] = al; });
+        });
+        sgeo.attributes.position.needsUpdate = true; sgeo.attributes.al.needsUpdate = true;
+      },
       place(top, h) { S.top = top; S.h = h; c.style.top = top + 'px'; c.style.height = h + 'px'; r.setSize(innerWidth, h, false); cam.left = 0; cam.right = innerWidth; cam.top = -top; cam.bottom = -(top + h); cam.updateProjectionMatrix(); },
       walls(quads) {
         pos.fill(0);
-        quads.slice(0, N).forEach((q, i) => q.forEach((p, k) => { pos[(i * 4 + k) * 3] = p.x; pos[(i * 4 + k) * 3 + 1] = -p.y; pos[(i * 4 + k) * 3 + 2] = 0; }));
+        quads.slice(0, N).forEach((q, i) => q.forEach((p, k) => { pos[(i * 4 + k) * 3] = p.x; pos[(i * 4 + k) * 3 + 1] = -p.y; pos[(i * 4 + k) * 3 + 2] = i; }));
         geo.attributes.position.needsUpdate = true;
       },
       show(v) { if (S.on !== v) { S.on = v; c.style.display = v ? '' : 'none'; } },
@@ -207,7 +237,7 @@ async function main() {
   const POSE = (g, curl, thumbIn, spread = .1) => g.pose({ curl, thumbIn, spread });
   // 指先の位置（手の中の座標）を決まった形で一度だけ測る
   const tipOf = (g, name, curl, thumbIn) => { POSE(g, curl, thumbIn, .12); return g.point(name).clone(); };
-  const HOLD = [[.2, .08, .12, .18, .26], .2], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.45, .08, .1, .14, .2], .6];
+  const HOLD = [[.55, .1, .16, .24, .32], .5], PINCH = [[.3, .22, .85, 1.05, 1.2], .5], FLICK = [[.4, .12, .95, 1.1, 1.2], .5], OPP = [[.45, .22, .3, .38, .46], .6];
   const TIP = { hold: tipOf(mine.left, 'thumb', ...HOLD), pinch: tipOf(mine.right, 'index', ...PINCH), flick: tipOf(mine.right, 'index', ...FLICK), opp: tipOf(theirs, 'index', ...OPP) };
   const aim = (g, scale, tip, x, y, z, rx, ry, rz) => {
     g.scale.setScalar(scale); g.rotation.set(rx, ry, rz, 'ZXY');
@@ -241,8 +271,8 @@ async function main() {
       const th = M?.thumb ? M.thumb(u) : { x: 0, y: 0, bend: 0 };
       const breathe = Math.sin(t * 1.5), sway = Math.sin(t * .9);
       // 持つ手（左手）：4本の指は札の後ろ。親指の先だけが札の下のふちに掛かる（名前や文は隠さない）
-      const tx = mid - 20 * S, ty = edgeY(rest, tx) - cardH * .035;
-      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 15 * S, -.3, 0, -.76 + sway * .008);
+      const tx = mid - 20 * S, ty = edgeY(rest, tx) - cardH * .07;
+      aim(mine.left, S, TIP.hold, tx + th.x + sway * .8, ty + breathe * .8 - th.y, 16 * S, -.28, 0, -.42 + sway * .008);
       const f = th.finger || 0;
       POSE(mine.left, [clamp(HOLD[0][0] + th.bend + breathe * .015), HOLD[0][1] + f, HOLD[0][2] + f * .8, HOLD[0][3] + f * .4, HOLD[0][4] + f * .2], clamp(HOLD[1] + th.bend * .5), .12);
       // もう片方の手（右手）：動きのある時だけ、右下から出てくる
@@ -259,7 +289,7 @@ async function main() {
           POSE(mine.right, [lerp(.05, PINCH[0][0], R.grip), lerp(.05, PINCH[0][1], R.grip), ...PINCH[0].slice(2)], PINCH[1], .05);
         }
       }
-      me.draw();
+      me.shades(q); me.draw();
     }
     // 相手：同じ持ち方を向こう側から（腕は上の表示の下から。4本の指が札の裏の手前に来て、親指は向こう側）
     const bend = theirCards(now);
@@ -270,7 +300,7 @@ async function main() {
       const mids = oq.map(k => ({ x: (k[0].x + k[1].x + k[2].x + k[3].x) / 4, y: (k[0].y + k[1].y + k[2].y + k[3].y) / 4, h: Math.hypot(k[3].x - k[0].x, k[3].y - k[0].y) }));
       const cx = mids.reduce((s, p) => s + p.x, 0) / mids.length, cy = mids.reduce((s, p) => s + p.y, 0) / mids.length, h = mids[0].h || 52;
       const S = clamp(h / 52, .9, 1.6) * .44, sway = Math.sin(t * .8 + 2);
-      aim(theirs, S, TIP.opp, cx - h * .22 + sway * .6, cy - h * .12 + Math.sin(t * 1.3 + 1) * .6, 7, .2, Math.PI, 2.05);
+      aim(theirs, S, TIP.opp, cx - h * .34 + sway * .6, cy + h * .02 + Math.sin(t * 1.3 + 1) * .6, 7, .1, Math.PI, 2.62);
       POSE(theirs, [clamp(OPP[0][0] + bend), ...OPP[0].slice(1)], OPP[1], .14);
       you.draw();
     }
