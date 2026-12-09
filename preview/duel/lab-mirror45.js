@@ -20,7 +20,7 @@ const NOISE = `float hash(vec3 p){ p = fract(p * .1031); p += dot(p, p.yzx + 33.
 /** メイン背景：虹色の立体的な空間。青緑・水色・紫・淡い橙がゆるく混ざり、球体の周りが明るく、遠くへ深くなる */
 function space(scene) {
   const u = { time: { value: 0 }, alpha: { value: 0 }, fill: { value: 0 }, center: { value: new THREE.Vector2() }, hitP: { value: new THREE.Vector2() }, retP: { value: new THREE.Vector2() }, hitK: { value: 0 }, retK: { value: 0 }, red: { value: 0 }, blue: { value: 0 }, shock: { value: -1 }, shk: { value: 0 }, shockP: { value: new THREE.Vector2() } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(22, 26, LIGHT ? 36 : 64, LIGHT ? 46 : 84), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 42, LIGHT ? 56 : 100, LIGHT ? 72 : 132), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     // 色は点で計算して間を埋める（画面いっぱいの1画素ごとの計算をしない＝軽い）
     vertexShader: `varying vec3 c; uniform float time, fill, hitK, retK, red, blue, shock, shk; uniform vec2 center, hitP, retP, shockP; ${NOISE}
       float cloud(vec2 p){ return noise(vec3(p * .45 + vec2(0., time * .35), time * .12)) * .65 + noise(vec3(p * 1.2 + vec2(0., time * .6), 3.)) * .35; }
