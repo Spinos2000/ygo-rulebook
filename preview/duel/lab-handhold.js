@@ -205,36 +205,90 @@ async function main() {
   const jit = (i, n) => { const a = Math.sin(i * 12.9 + n * 4.1), b = Math.sin(i * 7.7 + 1.3); return [a * 1.2, b * 1.6, a * 1.0 - b * .7]; };
   const settle = () => { for (const c of [...touched]) nudge(c, 0, 0, 0); };
 
-  /* ---------- シャカパチ（5種類）。u＝0〜1。card(i)＝i枚目のずれ [x, y, 角度]、thumb＝持つ手の親指、right＝もう片方の手 ---------- */
-  const MOVES = {
-    // ① 親指で右から左へ札の下をはじいて、順にパラパラと跳ねさせる
-    riffle: { ms: 1100, card: (u, i, n) => { const at = .06 + (n - 1 - i) / Math.max(1, n) * .62, k = bump(u, at, at + .2); return [k * 3, -k * 15, k * 3.2]; },
-      thumb: u => ({ x: 64 * (1 - ease(seg(u, .04, .74))) * bump(u, 0, .9), y: Math.abs(Math.sin(u * 22)) * 7 * bump(u, .04, .8), bend: Math.sin(u * 40) * .16 * bump(u, .04, .8) }) },
-    // ② もう片方の手で右端の札をつまんで抜き、少し持ち上げてから、パチッと差し戻す
-    pull: { ms: 1900, pick: n => n - 1,
-      card: (u, i, n, p) => { const up = ease(seg(u, .2, .46)) * (1 - ease(seg(u, .7, .76))), hit = bump(u, .75, .9);
-        if (i === p) return [Math.sin(seg(u, .46, .7) * Math.PI * 2) * 8 * up, -up * 42 + hit * 4, up * 4];
-        const side = i < p ? -1 : 1, near = Math.max(0, 1 - Math.abs(i - p) / 3); return [side * (up * 9 + hit * 3) * near, hit * 5 * near, side * hit * 1.6 * near]; },
-      right: u => ({ in: ease(seg(u, .02, .2)) * (1 - ease(seg(u, .8, .98))), grip: ease(seg(u, .14, .24)) * (1 - ease(seg(u, .76, .86))) }),
-      thumb: u => ({ x: 0, y: bump(u, .75, .9) * 5, bend: -bump(u, .16, .72) * .12 }) },
-    // ⑤ 持つ手の指が、まん中の札を裏から押し上げて、パチンと落とす
-    push: { ms: 1300, pick: n => n < 3 ? 0 : 1 + Math.floor(Math.random() * (n - 2)),
-      card: (u, i, n, p) => { const up = ease(seg(u, .08, .4)) * (1 - ease(seg(u, .6, .66))), hit = bump(u, .65, .82);
-        if (i === p) return [0, -up * 34 + hit * 5, Math.sin(u * 20) * 1.6 * up];
-        const near = Math.max(0, 1 - Math.abs(i - p) / 2.5); return [(i < p ? -1 : 1) * hit * 3 * near, hit * 4 * near, 0]; },
-      thumb: u => ({ x: 0, y: bump(u, .65, .82) * 5, bend: -bump(u, .08, .6) * .1, finger: -.22 * ease(seg(u, .06, .4)) * (1 - ease(seg(u, .6, .68))) + .07 * bump(u, .66, .9) }) },
-    // ③ 扇をすっと閉じてそろえ、パチンと開く
-    close: { ms: 1250, card: (u, i, n) => { const k = ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .66))), over = bump(u, .66, .86), c = i - (n - 1) / 2;
-        return [-c * 29 * k + c * 5 * over, k * 14 - over * 3, -c * 5 * k + c * 1.4 * over]; },
-      thumb: (u, n) => { const k = ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .66))); return { x: (n - 1) / 2 * 29 * k * room.s, y: bump(u, .5, .7) * 9 - k * 14 * room.s, bend: ease(seg(u, .02, .38)) * (1 - ease(seg(u, .56, .7))) * .3 }; } },
-    // ④ もう片方の人差し指で、右端の札の角を下からピンと弾く
-    flick: { ms: 1150, card: (u, i, n) => { const t = Math.max(0, u - .42), w = t > 0 ? Math.exp(-t * 8) * Math.sin(t * 34) : 0, d = n - 1 - i;
-        return d > 2 ? [0, 0, 0] : [w * 7 / (d + 1), -Math.abs(w) * 12 / (d + 1), w * 9 / (d + 1)]; },
-      right: u => ({ in: ease(seg(u, 0, .28)) * (1 - ease(seg(u, .62, .95))), grip: ease(seg(u, .26, .4)) * (1 - ease(seg(u, .42, .48))) }),
-      thumb: () => ({ x: 0, y: 0, bend: 0 }) },
+  /* ---------- シャカパチ（調査メモ docs/3d-shakapachi-research.md の S1〜S5）。u＝0〜1 ----------
+     S1 親指スライド / S2 1枚ずつ回収 / S3 前後に割って入れ替え / S4 パチ（溜め0.1→抜く0.04→余韻0.08秒）/ S5 束をそろえてトントン
+     1セット＝準備0.3秒 → S1かS2かS3を3〜10回続ける（量±20%・周期±15%）→ S4 → 止まり → S5。鳴る瞬間は run.marks に時刻で持つ（音はまだ無い）
+     親指が一番外側（左端）の札にあるので、押し出す向きは左（メモの鏡） */
+  const geom = { W: 70, H: 100, sp: 30, ang: [], dy: [], s: 1, left: 60 };
+  const eo3 = k => 1 - Math.pow(1 - clamp(k), 3);   // 速く始まってゆっくり止まる
+  const jr = a => 1 + (Math.random() * 2 - 1) * a;
+  const build = name => {
+    const segs = [], marks = []; let t = 300;
+    const add = (k, d, o = {}) => {
+      const g = { k, t0: t, d, a: jr(.2), ...o }; segs.push(g); t += d;
+      const m = (dt, n) => marks.push({ t: g.t0 + dt, n });
+      if (k === 'S1') { m(80, 'sha'); m(300, 'ka'); } else if (k === 'S2') { m(10, 'sha'); m(280, 'ka'); }
+      else if (k === 'S3') { m(40, 'sha'); m(350, 'pa'); m(550, 'chi'); } else if (k === 'S4') { m(120, 'pa'); m(170, 'chi'); }
+      else if (k === 'S5') { m(50, 'ton'); m(150, 'ton'); m(250, 'ton'); m(700, 'kata'); }
+      return g;
+    };
+    const cyc = (k, n, per) => { for (let j = 0; j < n; j++) add(k, per * jr(.15), { j }); };
+    let stair = false, p4 = null, rf = 100, rt = 0;
+    if (name === 'slide') { stair = true; cyc('S1', 3 + (Math.random() * 6 | 0), 550); t += 80; p4 = add('S4', 220); rf = Math.max(100, p4.t0 - 800); t += 500; rt = t; if (Math.random() < .6) { add('S5', 800); rt = t; } }
+    else if (name === 'collect') { cyc('S2', 5 + (Math.random() * 4 | 0), 450); t += 200; rt = t; if (Math.random() < .4) { add('S5', 800); rt = t; } }
+    else if (name === 'swap') { cyc('S3', 4 + (Math.random() * 4 | 0), 680); t += 200; rt = t; }
+    else if (name === 'pachi') { stair = true; cyc('S1', 2, 550); t += 80; p4 = add('S4', 220); rf = Math.max(100, p4.t0 - 800); t += 500; rt = t; }
+    else { add('S5', 800); rt = t; }
+    t += 300;
+    return { segs, marks, ms: t, stair, p4, rf, rt };
+  };
+  const frameOf = (run, tms, n) => {
+    if (run._t === tms && run._n === n) return run._f;
+    const { W, H, sp, ang, dy, s } = geom, mc = (n - 1) / 2;
+    const cards = Array.from({ length: n }, () => [0, 0, 0]), th = { x: 0, y: 0, bend: 0, finger: 0 }, R = { in: 0, grip: 0, dx: 0, dy: 0 };
+    // 階段状：シャカパチ中は扇を少し広げ（約+7度）、パチで一気にそろう
+    let env = 0;
+    if (run.stair) {
+      env = ease(seg(tms, 0, 300));
+      if (run.p4) { const tp = run.p4.t0; env *= tms < tp + 100 ? 1 : tms < tp + 140 ? lerp(1, .2, (tms - tp - 100) / 40) : .2 * (1 - ease(seg(tms, tp + 140, tp + 700))); }
+      else env *= 1 - ease(seg(tms, run.ms - 500, run.ms - 100));
+    }
+    cards.forEach((c, i) => { c[0] += (i - mc) * .05 * W * env; c[2] += (i - mc) * 1.4 * env; });
+    const sg = run.segs.find(g => tms >= g.t0 && tms < g.t0 + g.d);
+    let thx = 0;
+    if (sg) {
+      const p = (tms - sg.t0) / sg.d, a = sg.a;
+      if (sg.k === 'S1') {   // 親指が一番外側の札を押し出す：速く始まりゆっくり止まる → 0.02Wはね返り → ゆっくり戻す
+        const v = (eo3(seg(p, .15, .55)) - .06 * bump(p, .55, .7)) * (1 - ease(seg(p, .7, 1)));
+        cards[0][0] -= .36 * W * a * v; cards[0][2] -= 3.2 * a * v;
+        if (n > 1) { cards[1][0] -= .12 * W * a * v; cards[1][2] -= a * v; }
+        for (let i = 2; i < n; i++) cards[i][0] -= .03 * W * a * v;
+        thx = .1 * W * s * bump(p, 0, .18); th.bend += .1 * v;
+      } else if (sg.k === 'S2') {   // 1枚ずつ押し出して挟み、戻す
+        const ci = sg.j % n, v = eo3(seg(p, 0, .33)) * (1 - .08 * bump(p, .33, .67)) * (1 - ease(seg(p, .67, 1)));
+        cards[ci][0] -= .3 * W * a * v; cards[ci][1] -= .05 * H * v; cards[ci][2] -= 2.5 * v;
+        if (ci + 1 < n) cards[ci + 1][0] -= .06 * W * a * v;
+      } else if (sg.k === 'S3') {   // 束を前後に割る → 入れ替える → 戻す
+        const m = Math.max(1, n >> 1), k1 = ease(seg(p, 0, .23)), k2 = ease(seg(p, .23, .62)), k3 = ease(seg(p, .62, 1)), dyb = bump(p, .15, .85) * .06 * H;
+        const bx = lerp(lerp(0, .35, k1), -.15, k2) * (1 - k3), fx = lerp(0, .2, k2) * (1 - k3), br = lerp(6 * k1, -3, k2) * (1 - k3), fr = 3 * k2 * (1 - k3);
+        cards.forEach((c, i) => { if (i < m) { c[0] += bx * W * a; c[1] += dyb; c[2] += br; } else { c[0] += fx * W * a; c[1] -= dyb; c[2] += fr; } });
+      } else if (sg.k === 'S4') {   // パチ：溜め → 一瞬で抜く → 余韻のはずみ
+        const ch = ease(seg(p, 0, .45)) * (1 - eo3(seg(p, .45, .64)));
+        cards.forEach(c => { c[1] -= .03 * H * ch; });
+        if (p > .64) { const bn = Math.exp(-(p - .64) * 10) * Math.sin((p - .64) * Math.PI * 6); cards.forEach((c, i) => { c[0] += (i - mc) * .02 * W * bn; c[1] += .02 * H * bn; }); }
+      } else if (sg.k === 'S5') {   // 束をそろえて、軽くトントン、少し持ち上げて戻す
+        const g = ease(seg(p, 0, .25)) * (1 - ease(seg(p, .7, 1))), my = dy.reduce((q, v) => q + v, 0) / (n || 1);
+        let tap = 0; for (let q = 0; q < 3; q++) tap += bump(p, .05 + .12 * q, .15 + .12 * q);
+        const lift = ease(seg(p, .3, .6)) * (1 - ease(seg(p, .6, .75)));
+        cards.forEach((c, i) => { c[0] -= (i - mc) * sp * .92 * g; c[1] += -(dy[i] - my) * g - (.07 * W * tap + .1 * W * lift) * g; c[2] += -(ang[i] || 0) * g + 1.5 * bump(p, .6, .95) * g; });
+      }
+    }
+    cards[0][0] = Math.max(cards[0][0], -Math.max(0, geom.left - 10) / s);   // 一番外側の札は画面の左の外へ出さない
+    // 持つ手の親指は一番外側の札にくっついて動く
+    th.x = cards[0][0] * s + thx; th.y = -cards[0][1] * s;
+    // もう片方の右手：最初から束の近くに添える（出入りは前後0.35秒だけ、添えている間は±0.03W）
+    R.in = ease(seg(tms, run.rf, run.rf + 350)) * (1 - ease(seg(tms, run.rt - 350, run.rt)));
+    R.grip = ease(seg(tms, run.rf + 250, run.rf + 450)) * (1 - ease(seg(tms, run.rt - 450, run.rt - 250)));
+    R.dx = Math.sin(tms * .011) * .03 * W * s * R.grip;
+    if (run.p4) {   // パチ：右人差し指が下の方を押さえ、一気に下へ抜く
+      const g4 = run.p4, p = (tms - g4.t0) / g4.d, end = g4.t0 + g4.d;
+      R.dy = p < 0 ? 0 : p < .45 ? -5 * ease(p / .45) : p < .64 ? lerp(-5, .6 * W * s, eo3((p - .45) / .19)) : p < 1 ? .6 * W * s + .3 * W * s * seg(p, .64, 1) : .9 * W * s * (1 - ease(seg(tms, end, end + 450)));
+    }
+    run._t = tms; run._n = n; run._f = { cards, th, R };
+    return run._f;
   };
   // 待っている間の小さな動き（調査メモ③）：持ち直し・確認のぞき・もう片方の手を上の角に添える
-  Object.assign(MOVES, {
+  const MOVES = {
     regrip: { ms: 1000, card: (u, i, n) => { const k = bump(u, 0, 1); return [-k * 8, k * 15, -k * 2.4]; },
       thumb: u => { const k = bump(u, 0, 1); return { x: -8 * k, y: -15 * k, bend: Math.sin(u * Math.PI * 3) * .1 * k }; } },
     peek: { ms: 1600, card: (u, i, n) => { const k = ease(seg(u, .05, .4)) * (1 - ease(seg(u, .62, .95))), c = i - (n - 1) / 2; return [c * k * 5.5, -k * 7, c * k * 2.4]; },
@@ -242,10 +296,14 @@ async function main() {
     corner: { ms: 3400, card: (u, i, n) => i === n - 1 ? [0, 0, bump(u, .2, .8) * .8] : [0, 0, 0],
       right: u => ({ in: ease(seg(u, .02, .22)) * (1 - ease(seg(u, .78, .98))), grip: ease(seg(u, .2, .3)) * (1 - ease(seg(u, .7, .8))) }),
       thumb: () => ({ x: 0, y: 0, bend: 0 }) },
-  });
-  const IDLE = ['regrip', 'peek', 'corner'], SHAKA = ['riffle', 'pull', 'push', 'close', 'flick'], NAMES = [...IDLE, ...SHAKA];
+  };
+  for (const nm of ['slide', 'collect', 'swap', 'pachi', 'knock']) MOVES[nm] = { set: true,
+    card: (u, i, n) => frameOf(move.run, u * move.ms, n).cards[i], thumb: (u, n) => frameOf(move.run, u * move.ms, n).th, right: (u, n) => frameOf(move.run, u * move.ms, n || cardsOf(hand0()).length).R };
+  // 相手の手は、束をそっとトントンするだけ
+  const OPP_MOVE = { ms: 900, card: (u, i, n) => [0, -bump(u, .1, .9) * Math.abs(Math.sin(u * Math.PI * 3)) * 6, 0], thumb: u => ({ bend: .1 * bump(u, 0, 1) }) };
+  const IDLE = ['regrip', 'peek', 'corner'], SHAKA = ['slide', 'collect', 'swap'], NAMES = [...IDLE, 'slide', 'collect', 'swap', 'pachi', 'knock'];
   let move = null, nextAt = performance.now() + 5000, last = '', quiet = 0, forced = 0, lastTouch = performance.now(), nextShaka = lastTouch + 30000, seq = 0;
-  const start = (name, now) => { const n = cardsOf(hand0()).length; if (!n) return; move = { name, at: now, pick: MOVES[name].pick?.(n) ?? n - 1 }; last = name; };
+  const start = (name, now) => { const n = cardsOf(hand0()).length; if (!n) return; const run = MOVES[name].set ? build(name) : null; move = { name, at: now, run, ms: run ? run.ms : MOVES[name].ms, pt: -1 }; last = name; };
   const stop = now => { move = null; settle(); nextAt = now + (forced ? 2200 + Math.random() * 3300 : seq > 0 ? 350 : 10000 + Math.random() * 10000); };   // 見せ用は短い間隔、ふだんは10〜20秒に1回
   // 札や卓に触れたら、すぐ元の並びに戻して、しばらく動かさない
   doc.addEventListener('pointerdown', () => { const now = performance.now(); lastTouch = now; seq = 0; if (move) stop(now); quiet = now + 4500; wake(); }, true);
@@ -258,9 +316,9 @@ async function main() {
   const avg = xs => xs.reduce((p, q) => p + q, 0) / (xs.length || 1);
   const theirCards = (now) => {
     const cards = cardsOf(hand1());
-    if (!their && now >= theirAt && cards.length) their = { name: Math.random() < .5 ? 'riffle' : 'close', at: now };
+    if (!their && now >= theirAt && cards.length) their = { at: now };
     let u = 0, M = null;
-    if (their) { M = MOVES[their.name]; u = (now - their.at) / M.ms; if (u >= 1) { their = null; theirAt = now + 9000 + Math.random() * 7000; M = null; } }
+    if (their) { M = OPP_MOVE; u = (now - their.at) / M.ms; if (u >= 1) { their = null; theirAt = now + 9000 + Math.random() * 7000; M = null; } }
     // 胸の前で束にして持つ：元の扇の開きと並びを小さくする（開き0〜10度）
     const b = cards.map(c => { let p = baseOf.get(c); if (!p) { const m = new DOMMatrix(win.getComputedStyle(c).transform); baseOf.set(c, p = { a: Math.atan2(m.b, m.a) * 180 / Math.PI, x: m.e, y: m.f }); } return p; });
     const mx = avg(b.map(p => p.x)), my = avg(b.map(p => p.y));
@@ -292,9 +350,11 @@ async function main() {
     return Math.max(...q.map(k => Math.min(k[2].y, k[3].y)));
   };
   // 札の上に別の画面がかぶっている時（説明シート・ログ・メニューなど）は、手を描かない
-  const sheetOpen = () => !!root.querySelector('#detailSheet.open, #logSheet.open, #menu:not([hidden]), .overlay:not([hidden])');
-  const exposed = (box, cards) => {
-    if (!cards.length || !box) return false;
+  const cacheOf = new Map();   // 重い判定は 0.2 秒に1回だけ
+  const cached = (key, fn) => { const now = performance.now(), c = cacheOf.get(key); if (c && now - c.t < 200) return c.v; const v = fn(); cacheOf.set(key, { t: now, v }); return v; };
+  const sheetOpen = () => cached('sheet', () => !!root.querySelector('#detailSheet.open, #logSheet.open, #menu:not([hidden]), .overlay:not([hidden])'));
+  const exposed = (box, cards) => !cards.length || !box ? false : cached('exp' + box.id, () => exposedNow(box, cards));
+  const exposedNow = (box, cards) => {
     const c = cards[cards.length >> 1], r = c.getBoundingClientRect(), y = Math.min(r.top + r.height * .4, innerHeight - 3);
     if (y < 0) return true;
     const e = root.elementFromPoint(r.left + r.width / 2, y);
@@ -308,9 +368,15 @@ async function main() {
     me.show(!!visible);
     // 札を動かす
     let u = 0, M = null;
-    if (move) { M = MOVES[move.name]; u = (now - move.at) / M.ms; if (u >= 1) { stop(now); M = null; } }
+    if (move) { M = MOVES[move.name]; u = (now - move.at) / move.ms; if (u >= 1) { stop(now); M = null; } }
+    if (M && move.run) { const tm = u * move.ms; for (const mk of move.run.marks) if (mk.t > move.pt && mk.t <= tm) window.dispatchEvent(new CustomEvent("hh-sound", { detail: { name: mk.n, move: move.name, t: Math.round(mk.t) } })); move.pt = tm; }   // 鳴る瞬間（音はまだ無い）
+    if (rest && rest.length === cards.length && cards.length) {   // 札の大きさ・間隔・元の角度（動きの量の元）
+      const k0 = rest[0], g = geom, nn = cards.length; g.s = room.s || 1;
+      g.W = Math.hypot(k0[1].x - k0[0].x, k0[1].y - k0[0].y) / g.s; g.H = Math.hypot(k0[3].x - k0[0].x, k0[3].y - k0[0].y) / g.s;
+      g.sp = nn > 1 ? (rest[nn - 1][0].x - rest[0][0].x) / (nn - 1) / g.s : 0; g.ang = rest.map(k => Math.atan2(k[1].y - k[0].y, k[1].x - k[0].x) * 180 / Math.PI); g.dy = rest.map(k => k[0].y / g.s); g.left = Math.min(...rest[0].map(p => p.x));
+    }
     const calm = !picked(), nC = cards.length;
-    cards.forEach((c, i) => { const j = calm ? jit(i, nC) : [0, 0, 0], m = M ? M.card(u, i, nC, move.pick) : [0, 0, 0]; nudge(c, j[0] + m[0], j[1] + m[1], j[2] + m[2]); });
+    cards.forEach((c, i) => { const j = calm ? jit(i, nC) : [0, 0, 0], m = M ? M.card(u, i, nC) : [0, 0, 0]; nudge(c, j[0] + m[0], j[1] + m[1], j[2] + m[2]); });
     if (visible) {
       const q = cards.map(marks);
       me.walls(q);
@@ -332,7 +398,7 @@ async function main() {
       const f = th.finger || 0, B = HOLD[0];   // 人差し指が一番高く、小指が一番低い
       POSE(mine.left, [clamp(B[0] + th.bend + breathe * .015), B[1] + f + Math.sin(t * .9) * .02, B[2] + f * .8 + Math.sin(t * 1.1 + 1) * .02, B[3] + f * .4 + Math.sin(t * .8 + 2) * .02, B[4] + f * .2 + Math.sin(t * 1.3 + 3) * .025], clamp(HOLD[1] + th.bend * .5), .12);
       // もう片方の手（右手）：動きのある時だけ、右下から出てくる
-      const R = M?.right ? M.right(u) : null;
+      const R = M?.right ? M.right(u, n) : null;
       mine.right.visible = !!R && R.in > .01;
       if (mine.right.visible) {
         const k = q[n - 1], away = 1 - R.in; // 右手は手の甲をこちらに向けて右下から（持つ手と交差しない）
@@ -345,7 +411,7 @@ async function main() {
           POSE(mine.right, [FLICK[0][0], lerp(FLICK[0][1], .8, R.grip), ...FLICK[0].slice(2)], FLICK[1], .05);
         } else { // 右端の札の下の角を、指でつまむ（札の文字には掛からない）
           const x = lerp(k[3].x, k[2].x, .84), y = lerp(k[3].y, k[2].y, .84);
-          aim(mine.right, S * .9, TIP.pinch, x + away * 120, y - 6 + away * 90 + (1 - R.grip) * 10, 9, .12, Math.PI, .8);
+          aim(mine.right, S * .9, TIP.pinch, x + away * 120 + (R.dx || 0), y + 3 + away * 90 + (1 - R.grip) * 10 + (R.dy || 0), 9, .12, Math.PI, .8);
           POSE(mine.right, [lerp(.05, PINCH[0][0], R.grip), lerp(.05, PINCH[0][1], R.grip), ...PINCH[0].slice(2)], PINCH[1], .05);
         }
       }
@@ -355,7 +421,7 @@ async function main() {
     // 相手：同じ持ち方を向こう側から（腕は上の表示の下から。4本の指が札の裏の手前に来て、親指は向こう側）
     const bend = theirCards(now);
     const oc = cardsOf(hand1()), oq = oc.map(marks);
-    you.show(shown && !root.querySelector('#menu:not([hidden]), .overlay:not([hidden])') && oc.length > 0 && exposed(hand1(), oc));
+    you.show(shown && !cached('menu', () => !!root.querySelector('#menu:not([hidden]), .overlay:not([hidden])')) && oc.length > 0 && exposed(hand1(), oc));
     if (you.on) {
       you.walls(oq);
       const mids = oq.map(k => ({ x: (k[0].x + k[1].x + k[2].x + k[3].x) / 4, y: (k[0].y + k[1].y + k[2].y + k[3].y) / 4, h: Math.hypot(k[3].x - k[0].x, k[3].y - k[0].y) }));
@@ -380,8 +446,7 @@ async function main() {
       const pick = list => { let n = list[Math.floor(Math.random() * list.length)]; if (n === last) n = list[(list.indexOf(n) + 1) % list.length]; return n; };
       let name;
       if (forced) name = NAMES[(forced++ - 1) % NAMES.length];
-      else if (seq > 0) { name = pick(SHAKA); seq--; }                                                  // シャカパチの続き（数秒）
-      else if (now - lastTouch >= 30000 && now >= nextShaka) { name = pick(SHAKA); seq = Math.floor(Math.random() * 2) + 1; nextShaka = now + 30000 + Math.random() * 30000; }   // 30秒以上放っておいた時だけ
+      else if (now - lastTouch >= 30000 && now >= nextShaka) { name = pick(SHAKA); nextShaka = now + 30000 + Math.random() * 30000; }   // 30秒以上放っておいた時だけ
       else name = pick(IDLE);
       start(name, now);
     }
@@ -409,7 +474,7 @@ async function main() {
     else renew();
   };
   // 確かめ用：指定した動きの指定の所で止めて描く
-  window.__hold = { room, mine, theirs, theirs2, play: (name, u) => { cancelAnimationFrame(raf); raf = 0; const now = performance.now(); if (!name) { move = null; settle(); layout(now); return; } if (move?.name !== name) { settle(); start(name, now); } move.at = now - u * MOVES[name].ms; layout(now); }, resume: () => { move = null; settle(); nextAt = performance.now() + 800; wake(); } };
+  window.__hold = { get move() { return move; }, room, mine, theirs, theirs2, play: (name, u) => { cancelAnimationFrame(raf); raf = 0; const now = performance.now(); if (!name) { move = null; settle(); layout(now); return; } if (move?.name !== name) { settle(); start(name, now); } move.at = now - u * move.ms; layout(now); }, resume: () => { move = null; settle(); nextAt = performance.now() + 800; wake(); } };
 
   layout(performance.now());
   $('wait').hidden = true; $('keys').hidden = false;
