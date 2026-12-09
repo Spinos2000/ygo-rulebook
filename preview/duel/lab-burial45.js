@@ -331,8 +331,8 @@ export function build(ctx) {
   const bx = board.x, by = board.y, bw = board.w, bh = board.h;
   const cc = ctx.cast, to = cc ? cc.to : { x: bx, y: by - bh * .28, w: .7 };
   const R = .72, DEPTH = 1.8;
-  const G = V(bx, by - .84, 0);                           // お墓の足元
-  const O = V(bx, by + 1.08, 0);                          // 穴の中心（お墓の正面＝相手側。すぐ後ろ）
+  const G = V(bx, by - 1.32, 0);                          // お墓の足元（画面で墓と穴の境目が盤の中心に来る位置）
+  const O = V(bx, by + .6, 0);                            // 穴の中心（お墓の正面＝相手側。すぐ後ろ）
   const HEAP = [V(bx - 1.12, O.y - .08, 0), V(bx + 1.12, O.y - .08, 0)];
 
   const bg = sky(scene), plate = ground(scene);
