@@ -70,7 +70,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(DIM ? './lab-dimension45.js?v=20261210191000' : BURIAL ? './lab-burial45.js?v=20261209911000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261210120000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(DIM ? './lab-dimension45.js?v=20261210200500' : BURIAL ? './lab-burial45.js?v=20261209911000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261210120000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -305,7 +305,7 @@ async function main() {
   }
   // ディメンション・マジック（?card=dimension。部品は lab-dimension45.js、卓の用意は lab-dimension-table.js）：リリースする魔法使い・手札の魔法使い・壊す相手を順にタップ
   let dimension = null;
-  if (DIM) dimension = { ...(await (await import('./lab-dimension-table.js?v=20261210191000')).prepare({ win, doc, root, cards })), ui: $('ui') };
+  if (DIM) dimension = { ...(await (await import('./lab-dimension-table.js?v=20261210200500')).prepare({ win, doc, root, cards })), ui: $('ui') };
   let hand = null;
   const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, reborn, cyclone, terra, burial, dimension, physics, ext, redraw: () => { if (!raf) draw(shown); }, cast: slot && myGy ? cast : null, get guard() { return MIRROR ? guard() : null; }, get board() { return boardRect; }, get targets() { return AIMED ? aim() : null; } });
   gyPile.style.translate = gyAt;

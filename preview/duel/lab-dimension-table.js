@@ -49,6 +49,7 @@ export async function prepare({ win, doc, root, cards }) {
     /** i 番の手札の魔法使いを、release 番のリリースされた魔法使いのマスに出す／片づける */
     land(on, i, r) {
       const zone = rel[r].el.closest('[data-zone]');
+      landed.forEach((e, k) => { if (e && (!on || k !== i) && e.style.display !== 'none') e.style.display = 'none'; });   // 別の札で再生した時に、前の札が残らないように
       let el = landed[i];
       if (!el) { el = landed[i] = make(hand[i].def, 99020 + i); el.setAttribute('aria-label', hand[i].name + '（攻撃表示）'); el.style.display = 'none'; }
       if (on && el.parentNode !== zone) zone.appendChild(el);
