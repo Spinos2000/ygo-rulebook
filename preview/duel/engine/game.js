@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261204-1326-aa218b1a5b';
-import { SCRIPTS } from '../cards/index.js?v=20261204-1326-aa218b1a5b';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261211-0831-57a4517afa';
+import { SCRIPTS } from '../cards/index.js?v=20261211-0831-57a4517afa';
 
 export const START_LP = 8000;
 export const START_HAND = 5;

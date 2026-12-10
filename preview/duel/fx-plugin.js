@@ -1,0 +1,133 @@
+// 演出の差しこみ口（12-11・MEME）：完成した演出（3Dなど）を、対戦の中身に触れずに後から足せるようにする
+//
+// ・「カード → 演出ファイル」の一覧表は fx-table.js 1つだけ（このファイルと同じ場所に置く。作り直し（build）の対象外なので、
+//   完成した演出は「演出ファイル＋表の1行」を置くだけで動く。表は版の印を付けずに読むので、いつも最新）。
+// ・表に無いカード、表や演出の読み込みの失敗・時間切れ、重い端末、表の1行の off:true、表全体の off:true は、
+//   tryPluginFx が false を返す → 呼び出し側が今までの演出（sig.js の playSignature）を出す。対戦は止まらない。
+// ・演出には「盤面の写し（座標・カード番号・名前・表裏）」と、札の絵を作る窓口（host）だけを渡す。写しは凍らせてあり、
+//   対戦の状態（S）・乱数・エンジンには触れない（2台がずれないため）。演出ファイルは engine / ai / net / cards / data を import しない（test/fx-plugin.test.ts が見張る）。
+// ・演出の中の失敗で止まらない：始まる前の失敗は false（今の演出へ）、始まった後は急いで片付けて true（対戦は続く）。
+// 使い方の手順は docs/fx-plugin.md
+const TABLE_FILE = 'fx-table.js';
+const STAGE_FILE = 'lab-stage.js';
+
+const freeze = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Object.keys(o)) freeze(o[k]); } return o; };
+const rectOf = r => r ? { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right ?? r.left + r.width, bottom: r.bottom ?? r.top + r.height } : null;
+const withTimeout = (p, ms, what) => new Promise((ok, ng) => { const t = setTimeout(() => ng(new Error(`${what}：${ms}ms で終わらない`)), ms); p.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); ng(e); }); });
+
+/** sig.js に渡す info（DOM や盤面を含む）から、演出に渡してよい「写し」だけを作る */
+export function snapshotOf(info) {
+  const defs = new Map();
+  const card = c => {
+    if (!c) return null;
+    const d = c.d || null;
+    if (d && d.code !== undefined && !defs.has(String(d.code))) defs.set(String(d.code), { d, atk: c.atk, def: c.def });
+    return { uid: c.uid, code: d ? String(d.code) : null, name: d ? d.name : (c.name || ''), rect: rectOf(c.rect), faceUp: !!c.faceUp, defPos: !!c.defPos };
+  };
+  const list = a => (a || []).map(card).filter(Boolean);
+  const snap = {
+    key: info.key, name: info.name || null, me: !!info.me, speed: info.speed || 1, board: rectOf(info.board),
+    self: card(info.self), dest: list(info.dest), target: card(info.target), att: card(info.att),
+    mons: list(info.mons), opp: list(info.opp), traps: list(info.traps),
+  };
+  return { snap: freeze(snap), defs };
+}
+
+/** 端末が重い・動きを減らす設定・WebGLが無い時は、差しこみ口を使わない（今の演出のまま） */
+export function deviceCanPlugin(env = globalThis) {
+  try {
+    if (env.navigator && env.navigator.hardwareConcurrency && env.navigator.hardwareConcurrency <= 2) return false;
+    if (env.navigator && env.navigator.deviceMemory && env.navigator.deviceMemory <= 2) return false;
+    if (env.matchMedia && env.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const off = (() => { try { return env.localStorage && env.localStorage.getItem('ygo-fx-plugin'); } catch { return null; } })();
+    if (off === 'off') return false;
+    if (/[?&]fx=2d(&|$)/.test(String((env.location && env.location.search) || ''))) return false;
+    if (env.document && !(() => { const c = env.document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); })()) return false;
+    return true;
+  } catch { return false; }
+}
+
+/**
+ * deps（試験では差しかえる）：
+ *   cardImg(d, atk, def)・backImg()：札の絵（fx.js）
+ *   importer(url)：import の代わり　　base：この場所の URL　　canPlugin()：端末の判定
+ *   loadMs：表・演出の読み込みを待つ時間　　maxPlayMs：始まった演出を打ち切る時間　　slowMs：描く準備がこれより長い端末は以後使わない
+ */
+export function createFxPlugin(deps = {}) {
+  const importer = deps.importer || (u => import(u));
+  const base = deps.base || (typeof import.meta !== 'undefined' ? import.meta.url : 'http://localhost/');
+  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 15000, slowMs = deps.slowMs ?? 2000;
+  const canPlugin = deps.canPlugin || (() => deviceCanPlugin());
+  const url = (rel, v) => new URL(rel, base).href + (v ? `?v=${encodeURIComponent(v)}` : ''); // 文字を組み立てるので、build の版の印の書きかえには当たらない
+  let table = null, tablePromise = null, stagePromise = null, disabled = false;
+  const parts = new Map(); // カード名 → Promise<{ mod, file } | null>（失敗は null で覚える）
+  const log = (...a) => { try { (deps.log || console.warn)('[演出の差しこみ口]', ...a); } catch { /* 記録できなくても続ける */ } };
+
+  const loadTable = () => tablePromise ||= withTimeout(importer(url(TABLE_FILE)), loadMs, '表').then(m => table = (m && m.default) || {}).catch(e => { log('表を読めない→今の演出', e && e.message); return table = {}; });
+  const rowOf = name => {
+    const r = table && table[name];
+    if (!r || typeof r !== 'object' || r.off || !r.part || (table.__off === true)) return null;
+    return r;
+  };
+  const loadStage = () => stagePromise ||= (async () => {
+    const g = deps.global || globalThis;
+    g.__fx3d = { q: 'sp' }; // lab-stage.js を読む前に置く（卓のページの中で描く合図）
+    return withTimeout(importer(url(STAGE_FILE)), loadMs, '描く場');
+  })();
+  const loadPart = (name, row) => {
+    if (!parts.has(name)) {
+      parts.set(name, (async () => {
+        const [stage, mod] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), loadMs, `演出（${name}）`);
+        if (mod.load) await withTimeout(Promise.resolve(mod.load()), loadMs, `演出の絵（${name}）`);
+        const t0 = Date.now();
+        await withTimeout(Promise.resolve(stage.prepare(row.part, mod, null)), loadMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
+        if (Date.now() - t0 > slowMs) { disabled = true; log(`描く準備が ${Date.now() - t0}ms かかる端末→以後は今の演出`); return null; }
+        return { stage, mod, file: row.part };
+      })().catch(e => { log(`${name}：読めない→今の演出`, e && e.message); return null; }));
+    }
+    return parts.get(name);
+  };
+
+  /** デュエルを始める時などに、デッキに入っているカード名を渡して先に準備する（任意。しなくても、初めて出る時に準備する） */
+  async function warm(names) {
+    try {
+      if (disabled || !canPlugin()) return;
+      await loadTable();
+      for (const n of names || []) { const row = rowOf(n); if (row && !disabled) await loadPart(n, row); }
+    } catch (e) { log('先の準備に失敗', e && e.message); }
+  }
+
+  /** true＝演出を出した（呼び出し側は今の演出を出さない）／false＝何も出していない（今の演出を出す） */
+  async function tryPluginFx(root, info) {
+    try {
+      if (disabled || !info || !canPlugin()) return false;
+      await loadTable();
+      const name = info.name || (info.self && info.self.d && info.self.d.name);
+      const row = name ? rowOf(name) : null;
+      if (!row) return false;
+      const got = await loadPart(name, row);
+      if (!got) return false;
+      const { snap, defs } = snapshotOf({ ...info, name });
+      const chosen = snap.dest[0] || snap.target || null;
+      const host = {
+        fx3dCard: code => { const x = defs.get(String(code)); if (!x) throw new Error(`札の絵が無い：${code}`); return deps.cardImg(x.d, x.atk, x.def); },
+        fx3dBack: () => deps.backImg(),
+        fx3dChosen: () => chosen,
+        fx3dBoard: () => snap.board,
+        fx3dSnapshot: () => snap, // 演出が使えるのはこの写しだけ
+      };
+      return await new Promise(resolve => {
+        let handle = null, done = false;
+        const finish = (ok = true) => { if (done) return; done = true; clearTimeout(guard); clearTimeout(after); try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); } resolve(ok); };
+        const guard = setTimeout(() => { log(`${name}：${maxPlayMs}ms 経っても終わらない→切り上げ`); finish(true); }, maxPlayMs);
+        let after = 0;
+        try {
+          handle = got.stage.play(got.file, got.mod, host, () => { after = setTimeout(() => finish(true), 60); });
+          if (!handle) { finish(false); return; }
+        } catch (e) { log(`${name}：始まる前に失敗→今の演出`, e && e.message); try { got.stage.clear?.(); } catch { /* 片付けは任意 */ } finish(false); }
+      });
+    } catch (e) { log('差しこみ口で失敗→今の演出', e && e.message); return false; }
+  }
+
+  return { tryPluginFx, warm, isDisabled: () => disabled };
+}

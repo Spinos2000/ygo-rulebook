@@ -36,10 +36,12 @@ async function warm(event,extra){
     try{res=await done[0];await done[1];}catch(e){missed++;return;}
     if(!res||res.type==='opaque'||!/\.(js|html)(\?|$)/.test(u.pathname+u.search))return;
     var text=await res.clone().text(),next=[],r;REF.lastIndex=0;
+    /* 演出の差しこみ口の表（duel/fx-table.js）：載っている演出ファイルも取っておく（part と v は文字で組み立てて読まれるので、行をたどっても見つからない） */
+    if(/\/fx-table\.js$/.test(u.pathname)){var RW=/part:\s*['"]([^'"]+\.js)['"](?:\s*,\s*v:\s*['"]([^'"]*)['"])?/g,w;while((w=RW.exec(text)))next.push(new URL(w[1],href).href+(w[2]?'?v='+encodeURIComponent(w[2]):''));}
     while((r=REF.exec(text)))next.push(new URL(r[1],href).href);
     await Promise.all(next.map(get));}
   var base=self.registration.scope;
-  await Promise.all(['./','duel/version.json','duel/embed.js','duel/lab-calc.html','../manifest.webmanifest','../sounds/duel-start.mp3','../icons/icon-192.png','../icons/apple-touch-icon.png']
+  await Promise.all(['./','duel/version.json','duel/embed.js','duel/lab-calc.html','duel/fx-table.js','duel/lab-stage.js','../manifest.webmanifest','../sounds/duel-start.mp3','../icons/icon-192.png','../icons/apple-touch-icon.png']
     .map(function(p){return new URL(p,base).href;}).concat(extra||[]).map(get));
   /* 新しい版がそろったら、前の版の部品を消す */
   var now=Object.keys(stamps);
