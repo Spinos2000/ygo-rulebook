@@ -376,7 +376,8 @@ export function build(ctx) {
     { const par = fl.m.parent; if (par) { par.updateMatrixWorld(); inv.copy(par.matrixWorld).invert(); fog.u.uW.value.copy(inv); ws.u.uW.value.copy(inv); beam.u.uW.value.copy(inv); fl.u.uW.value.copy(inv); } }
     // 背景
     const fl_ = Math.min(1, r.flash), mo = r.mood * (1 - .55 * fl_);   // 雷の閃光の間だけ、まわりが照る
-    bg.u.time.value = c; bg.u.alpha.value = r.bgA; bg.u.sky.value = r.sky * vis; bg.u.mood.value = 1 - mo * .85;
+    bg.u.time.value = c; bg.u.alpha.value = r.bgA; bg.m.visible = r.bgA > .003;   // 明転が終わったら、暗い空の面そのものを描かない
+    bg.u.sky.value = r.sky * vis; bg.u.mood.value = 1 - mo * .85;
     fog.u.time.value = c; fog.u.k.value = r.fog * (.35 + .65 * Math.min(1, mo * 2.2 + .35)) * vis; fog.meshes[0].visible = fog.u.k.value > .01;
     fog.u.wx.value = r.wind * 5.5 * K; fog.u.c1.value.set(fx, fy); fog.u.g1.value = (r.beam * .65 + .3 * r.fog + .9 * fl_) * vis;
     SLOT.forEach((s_, i) => { const d_ = r.desc[i], l_ = d_ <= 0 ? 0 : Math.min(1.1, (.45 + .55 * out(sg(d_, 0, .8))) * (1 - r.ext[i]) * (1 - sg(r.brk[i], .3, .6)) * (1 + 1.6 * sg(r.brk[i], 0, .3) * (1 - sg(r.brk[i], .3, .5)))); fog.u.SG.value[i].set((fx / KS + s_.x) * KS, fy, l_ * vis * 1.1); });
