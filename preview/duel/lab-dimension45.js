@@ -380,7 +380,7 @@ function makeRig(scene, clip, env, flip = false) {
     rig.add(pivot); return { pivot, s };
   });
   // 鎖（立体の輪を1本のInstancedMeshで）。輪の位置は棺の座標
-  const steel = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, metalness: .7, roughness: .72, envMap: env, envMapIntensity: .5, emissive: 0x0a0402, emissiveIntensity: .35, clippingPlanes: [clip] }); mats.push(steel);   // 錆びた黒鉄
+  const steel = new THREE.MeshStandardMaterial({ color: 0x5a606c, metalness: .88, roughness: .42, envMap: env, envMapIntensity: .95, emissive: 0x10131a, emissiveIntensity: .4, clippingPlanes: [clip] }); mats.push(steel);   // 錆びた黒鉄
   const linkGeo = new THREE.TorusGeometry(.12, .062, 10, 20), curves = CHAINS.map(p => new THREE.CatmullRomCurve3(p.map(([x, y, z]) => V(x, y, z)))), counts = curves.map(c => Math.floor(c.getLength() / .2));
   const total = counts.reduce((a, b) => a + b, 0), links = new THREE.InstancedMesh(linkGeo, steel, total); links.frustumCulled = false; links.count = 0; rig.add(links);
   const q = new THREE.Quaternion(), tw = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), X = V(1, 0, 0);
