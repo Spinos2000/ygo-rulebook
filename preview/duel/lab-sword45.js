@@ -364,6 +364,7 @@ export function build(ctx) {
     low: lows,
     mode(m) { mode = m; api.end = ENDS[m]; },
     reset() { api.mode('activate'); },
+    gone: t => stateAt(mode, t).card >= 1,   // 札が墓地へ着いた（自分の墓地の枚数が増える）
     light: t => { const r = stateAt(mode, t); return 1 - .82 * r.mood * (1 - .6 * Math.min(1, r.flash)) + r.up; },   // 明転：暗さが戻る時、一瞬だけ通常より明るくして「ぱっと明るくなった」と分かるように
     warm: [300, 1800, 3000, 3700, 4500, 5800],
     cues: [], breaks: [], arrive: [], times: { END: ENDS.activate },
