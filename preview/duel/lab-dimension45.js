@@ -288,10 +288,10 @@ function altar(scene, clip, env) {
     // 魔法陣：ふだんは暗く静かな線のまま。相手の破壊と自分の特殊召喚の時だけ、ワインレッドに光って回る
     const pulse = .5 + .5 * Math.sin(clock * (3 + ch * 5)), fl = Math.sin(clock * 9) * Math.sin(clock * 5.3);
     circ.forEach((c, i) => {
-      const gi = ch * (.75 + .45 * pulse + .2 * fl), bi = ch * (.5 + .3 * pulse);
+      const kv = Math.min(1, k * 1.6), gi = kv * ch * (.75 + .45 * pulse + .2 * fl), bi = kv * ch * (.5 + .3 * pulse);
       c.glow.color.setRGB(gi * .8, 0, gi * .04); c.bloom.color.setRGB(bi * .8, 0, bi * .04);
       c.ink.opacity = (.34 + .55 * ch) * Math.min(1, k * 1.6); c.ink.color.setRGB(.13 + ch * .3, .008, .045 + ch * .05);
-      c.grp.rotation.z = c.dir * (c.rate * 3 * Math.pow(spin, 1.3) + .08 * Math.sin(spin * 1.3 + i) * Math.min(1, spin)); c.grp.scale.setScalar(1 + ch * .025 * pulse);
+      c.grp.rotation.z = c.dir * c.rate * 3 * spin; c.grp.scale.setScalar((.82 + .18 * kv) * (1 + ch * .025 * pulse));
       c.grp.visible = k > .01;
     });
   } };
@@ -708,13 +708,22 @@ export function build(ctx) {
     const doorAng1 = lerp(2.05, 0, shut1) + ajar + burstOpen * 1.9;
     // 祭壇：棺が出る前に、地面から立体の祭壇が現れ、その真ん中から棺が出る
     {
-      const ak = io(seg(t, HOLD, HOLD + 600)), k1 = ak * (1 - io(seg(t, T.SINK1 + 300, T.SINK1_END + 400))), k2 = ak * (1 - io(seg(t, T.SHATTER + 900, T.SHATTER + 1700)));
+      const ak = io(seg(t, HOLD - 150, HOLD + 650)), k1 = ak * (1 - io(seg(t, T.SINK1 + 300, T.SINK1_END + 400))), k2 = ak * (1 - io(seg(t, T.SHATTER + 900, T.SHATTER + 1700)));
       const hot2 = Math.pow(seg(t, T.SHATTER - 2300, T.SHATTER - 150), 1.3) * (1 - seg(t, T.SHATTER + 350, T.SHATTER + 1500)) * (.85 + .15 * Math.sin(clock * 17));   // 相手側の祭壇：棺が砕ける前に光って燃える
       const hot1 = seg(t, T.LEAK - 400, T.BURST) * (1 - seg(t, T.BURST + 300, T.BURST + 1500)) * (.85 + .15 * Math.sin(clock * 15));
-      const spin1 = Math.max(0, (t - (T.LEAK - 400)) / 1000), spin2 = Math.max(0, (t - (T.SHATTER - 2300)) / 1000);   // 自分側の祭壇：棺が出る時と、特殊召喚の前
-      for (const [A, c, k, hot, spin] of [[AL1, R1c, k1, hot1, spin1], [AL2, R2c, k2, hot2, spin2]]) {
+      // 魔法陣が光って回るのは、棺を召喚する時（出現〜棺が出きるまで）・相手の破壊の前・自分の特殊召喚の時だけ。回転量は強さを時間で足し合わせる
+      const smn = seg(t, HOLD - 100, HOLD + 400), ch1 = Math.max(smn * (1 - seg(t, T.RISE1_END, T.RISE1_END + 500)), hot1), ch2 = Math.max(smn * (1 - seg(t, T.RISE2_END, T.RISE2_END + 500)), hot2);
+      const chF1 = tt => Math.max(seg(tt, HOLD - 100, HOLD + 400) * (1 - seg(tt, T.RISE1_END, T.RISE1_END + 500)), seg(tt, T.LEAK - 400, T.BURST) * (1 - seg(tt, T.BURST + 300, T.BURST + 1500)));
+      const chF2 = tt => Math.max(seg(tt, HOLD - 100, HOLD + 400) * (1 - seg(tt, T.RISE2_END, T.RISE2_END + 500)), Math.pow(seg(tt, T.SHATTER - 2300, T.SHATTER - 150), 1.3) * (1 - seg(tt, T.SHATTER + 350, T.SHATTER + 1500)));
+      const spinOf = f => { let a = 0; const N = 140, tm = Math.min(t, T.END), dtm = tm / N; for (let i = 0; i < N; i++) a += f((i + .5) * dtm) * dtm / 1000; return a; };
+      const spin1 = spinOf(chF1), spin2 = spinOf(chF2);   // 自分側の祭壇：棺が出る時と、特殊召喚の前
+      for (const [A, c, k, hot, spin, ch] of [[AL1, R1c, k1, hot1, spin1, ch1], [AL2, R2c, k2, hot2, spin2, ch2]]) {
         A.g.visible = k > .01 && dim > .01; if (!A.g.visible) continue;
-        A.g.position.set(c.x, c.y, lerp(-.5 * K, 0, k)); A.g.scale.setScalar(K); A.update(clock, k, hot, hot, spin);
+        A.g.position.set(c.x, c.y, lerp(-.5 * K, 0, k)); A.g.scale.setScalar(K); A.update(clock, k, hot, ch, spin);
+        if (ch > .02) {   // 魔法陣の中心から、ワインレッドの光と闇が立ちのぼる（棺が召喚される時）
+          fine.put(c.x, c.y, .25 * K, 2.6 * K, [.9, 0, .06], ch * k * .2);
+          for (let n = 0; n < (LIGHT ? 8 : 16); n++) { const a = H(n + 981) * TAU, rr = H(n + 982) * 1.2 * K, f = (H(n + 983) + clock * (.5 + H(n + 984) * .5)) % 1; fine.put(c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr * .9, (.1 + f * 2.2) * K, (.14 - f * .08) * K, [1.2, 0, .08], ch * k * (1 - f) * .6); }
+        }
         if (hot > .02) {   // 暗赤の炎と煙が、石の台座の割れ目から立ちのぼる
           for (let n = 0; n < (LIGHT ? 20 : 36); n++) { const a = H(n + 891) * TAU, r = (1.4 + H(n + 892) * 1.35) * K, f = (H(n + 893) + clock * (.7 + H(n + 894) * .6)) % 1, sw = Math.sin(clock * 6 + n * 1.7) * .07 * K * f; fine.put(c.x + Math.cos(a) * r + sw, c.y + Math.sin(a) * r * .9 + sw * .6, (.12 + f * 1.5) * K * (.8 + H(n + 895) * .6), (.17 - f * .11) * K, f < .35 ? [.9, 0, .05] : [.5, 0, .04], hot * (1 - f) * .6); }
           for (let n = 0; n < (LIGHT ? 6 : 10); n++) { const a = H(n + 901) * TAU, r = (1.3 + H(n + 902) * .8) * K, f = (H(n + 903) + clock * .3) % 1; dust.put(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * .9, (.6 + f * 2.2) * K, (.4 + f * .5) * K, [.07, .005, .03], hot * (1 - f) * .5); }
@@ -888,7 +897,7 @@ export function build(ctx) {
       const up = io(seg(t, T.RISE2, T.RISE2_END)), sh2 = inn(seg(t, T.SHUT2, T.SHUT2_END)), glass = 0, burn = Math.pow(seg(t, T.SHATTER - 2300, T.SHATTER), 1.0) * (1 - seg(t, T.SHATTER, T.SHATTER + 700)) * (.9 + .1 * Math.sin(clock * 19)), sunk = 0, broke = t >= T.SHATTER, gone = broke;
       R2.holder.visible = t >= T.RISE2 - 20 && !gone;
       const riftOp2 = io(seg(t, T.RISE2 - 100, T.RISE2 + 400)) * (1 - io(seg(t, T.RISE2_END + 50, T.RISE2_END + 520))), slide2 = 1 - io(seg(t, T.RISE2 + 250, T.RISE2_END));
-      riftFx(RG1, domeW[0], domeW[1], R1c, riftOp1, slide1, clock, 0); riftFx(RG2, domeW[2], domeW[3], R2c, riftOp2, slide2, clock, 0);
+      riftFx(RG1, domeW[0], domeW[1], R1c, 0, slide1, clock, 0); riftFx(RG2, domeW[2], domeW[3], R2c, 0, slide2, clock, 0);
       // 静けさ → 小刻みな震え → 大きな揺れ → 一瞬の静止 → 突然の激しい揺れ（そのあと沈む）
       const SX = T.SHATTER, W0 = T.WRAP2_END;
       const trem = t < SX - 60 ? (.28 * seg(t, W0 + 900, SX - 1000) + 1.2 * Math.pow(seg(t, SX - 1000, SX - 320), 1.5)) * (t >= SX - 320 ? .06 : 1) : 2.8 * (1 - seg(t, SX - 60, SX + 450));
@@ -951,7 +960,7 @@ export function build(ctx) {
         if (st_ > 0 && st_ < 1.8 && i % 2 === 0) fine.put(Pm.x, Pm.y, Pm.z, (.12 + .1 * H(i)) * K, WHITE, Math.max(0, Math.sin(st_ * 26 + i * 3)) * (1 - st_ / 1.8) * .55);
       });
       glassMat.opacity = .8 * (1 - seg(st_, 1.7, 2.3)); glassMat.emissiveIntensity = .4 + Math.exp(-st_ / .4) * 1.5;
-      if (broke) bitsPose(bits2, R2, st_); else bits2.visible = false;
+      bits2.visible = false;   // 12-11 先輩：鎖の輪は飛び散らず、棺と一緒に砕ける
       if (t >= T.SHATTER) shake = Math.max(shake, .42 * Math.pow(1 - seg(t, T.SHATTER, T.SHATTER + 700), 1.6));
       if (t >= T.SHATTER - 400 && t < T.SHATTER) shake = Math.max(shake, .06 * seg(t, T.SHATTER - 400, T.SHATTER));
       if (st_ >= 0 && st_ < 1.2) {
