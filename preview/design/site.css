@@ -317,10 +317,10 @@ html body:not(#_) #life .tile.big[data-go="duel-open"]:not(#_),html body:not(#_)
 html body:not(#_) :is(.flow span,.kind-btn,.ctr-tb){border-radius:4px!important}
 
 /* 色の札の文字：明るい画面は白、暗い画面（札の色が明るい）は紺。.t-lim 等は色を変えたのに合わせる */
-html body:not(#_) :is(.t-lim .tier-h,.lv.lv-lim,.lv-lim i,.rl.draw .rl-res):not(#_){color:#fff!important}
-:root[data-theme="dark"] body:not(#_) :is(.t-ban .tier-h,.t-lim .tier-h,.t-semi .tier-h,.lv-ban i,.lv-lim i,.lv-semi i,i.lv-ban,i.lv-lim,i.lv-semi,.rl-res,.g-tabs button.on,.badge.new,.pl-me,.nw,.av-sm,#pf-theme-add):not(#_),:root[data-theme="dark"] body:not(#_) :is(.lv.lv-ban,.lv.lv-lim,.lv.lv-semi):not(#_){color:#0C1426!important}
+html body:not(#_) :is(.t-lim .tier-h,.lv-lim i,.rl.draw .rl-res):not(#_){color:#fff!important}
+:root[data-theme="dark"] body:not(#_) :is(.t-ban .tier-h,.t-lim .tier-h,.t-semi .tier-h,.lv-ban i,.lv-lim i,.lv-semi i,.rl-res,.g-tabs button.on,.badge.new,.pl-me,.nw,.av-sm,#pf-theme-add):not(#_){color:#0C1426!important}
 :root[data-theme="dark"] body:not(#_) .ctr-tb.on{color:#0C1426!important}
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]) body:not(#_) :is(.t-ban .tier-h,.t-lim .tier-h,.t-semi .tier-h,.lv-ban i,.lv-lim i,.lv-semi i,i.lv-ban,i.lv-lim,i.lv-semi,.rl-res,.g-tabs button.on,.badge.new,.pl-me,.nw,.av-sm,#pf-theme-add):not(#_),:root:not([data-theme="light"]) body:not(#_) :is(.lv.lv-ban,.lv.lv-lim,.lv.lv-semi):not(#_){color:#0C1426!important}
+  :root:not([data-theme="light"]) body:not(#_) :is(.t-ban .tier-h,.t-lim .tier-h,.t-semi .tier-h,.lv-ban i,.lv-lim i,.lv-semi i,.rl-res,.g-tabs button.on,.badge.new,.pl-me,.nw,.av-sm,#pf-theme-add):not(#_){color:#0C1426!important}
   :root:not([data-theme="light"]) body:not(#_) .ctr-tb.on{color:#0C1426!important}
 }
