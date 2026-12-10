@@ -281,24 +281,24 @@ function rift(scene, env) {
   const u = { time: { value: 0 } };
   const body = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u,
     vertexShader: 'varying vec3 n, e, o; void main(){ o = position; vec4 mv = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); e = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 n, e, o; uniform float time; void main(){ float f = pow(1. - abs(dot(normalize(n), normalize(e))), 2.); float sw = .5 + .5 * sin(o.x * 5. + o.z * 4. - time * 3.) * sin(o.z * 6. + o.y * 8. + time * 2.); float dp = .5 + .5 * sin(o.x * 3.1 + time * .9) * sin(o.z * 4.3 - time * 1.3 + o.x); vec3 c = mix(vec3(.0004, .0002, .0012) + vec3(.012, .0, .04) * dp * dp * (1. - f), vec3(.2, .012, .055), f * (.55 + .45 * sw)); gl_FragColor = vec4(c, 1.); }' }));
+    fragmentShader: 'varying vec3 n, e, o; uniform float time; void main(){ float f = pow(1. - abs(dot(normalize(n), normalize(e))), 2.); float sw = .5 + .5 * sin(o.x * 5. + o.z * 4. - time * 3.) * sin(o.z * 6. + o.y * 8. + time * 2.); float dp = .5 + .5 * sin(o.x * 3.1 + time * .9) * sin(o.z * 4.3 - time * 1.3 + o.x); vec3 c = mix(vec3(.0004, .0002, .0012) + vec3(.035, .0, .11) * (.3 + dp * dp) * (1. - f), vec3(.2, .012, .055), f * (.55 + .45 * sw)); gl_FragColor = vec4(c, 1.); }' }));
   g.add(body);
-  const N = 34, sh = new THREE.InstancedMesh(rough(new THREE.OctahedronGeometry(1, 0), .14, 21), new THREE.MeshStandardMaterial({ color: 0x2a1822, emissive: 0x5a0a1c, emissiveIntensity: .8, roughness: .8, metalness: .2, flatShading: true, envMap: env, envMapIntensity: .4 }), N);
+  const N = 34, sh = new THREE.InstancedMesh(rough(new THREE.OctahedronGeometry(1, 0), .14, 21), new THREE.MeshStandardMaterial({ color: 0x2a1822, emissive: 0x5a0a1c, emissiveIntensity: .5, roughness: .8, metalness: .2, flatShading: true, envMap: env, envMapIntensity: .4 }), N);
   sh.frustumCulled = false; g.add(sh);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3();
   for (let i = 0; i < N; i++) {   // 縁にめくれた、ひび割れた塊（縁に沿って並ぶ。放射状には出さない）
     const a = (i + .6 * H(i + 700)) / N * TAU, ax = Math.cos(a), az = Math.sin(a), X = ax * RX * (1 - .62 * az * az), Z = az * RZ;
     const dX = -az * RX * (1 - .62 * az * az) - ax * RX * 1.24 * az * ax, dZ = ax * RZ, psi = Math.atan2(dZ, dX), phi = Math.atan2(az / RZ, ax / RX);
-    const len = .2 + .26 * H(i + 701), dep = .09 + .1 * H(i + 702), rad = .06 + .09 * H(i + 703);
-    qa.setFromAxisAngle(V(0, 1, 0), -psi); qb.setFromAxisAngle(V(1, 0, 0), (H(i + 704) - .5) * 1.5); q.copy(qa).multiply(qb);
+    const len = .2 + .26 * H(i + 701), dep = .16 + .2 * H(i + 702), rad = .06 + .09 * H(i + 703);
+    qa.setFromAxisAngle(V(0, 1, 0), -psi); qb.setFromAxisAngle(V(1, 0, 0), (H(i + 704) - .5) * 1.7); q.copy(qa).multiply(qb);
     pos.set(X + Math.cos(phi) * rad * .3, (H(i + 706) - .5) * .3, Z + Math.sin(phi) * rad * .3);
     sh.setMatrixAt(i, m4.compose(pos, q, sc.set(len, dep, rad)));
   }
   sh.instanceMatrix.needsUpdate = true;
   return { g, u, update(x, y, z, K, op, clock, roll = 0) {
     g.visible = op > .01; if (!g.visible) return;
-    g.position.set(x, y, z); g.rotation.x = -TILT; g.rotation.y = roll; g.scale.set(K * Math.pow(op, 1.15) * (1 + .03 * Math.sin(clock * 23)), K * Math.max(.25, op), K * Math.pow(op, .65));
-    u.time.value = clock; sh.material.emissiveIntensity = .5 + .6 * op * (.5 + .5 * Math.sin(clock * 9));
+    g.position.set(x, y, z); g.rotation.x = -PI2; g.rotation.y = roll; g.scale.set(K * 1.02 * Math.pow(op, 1.15) * (1 + .03 * Math.sin(clock * 23)), K * 1.3 * Math.max(.3, op), K * 1.75 * Math.pow(op, .65));
+    u.time.value = clock; sh.material.emissiveIntensity = .35 + .5 * op * (.5 + .5 * Math.sin(clock * 9));
   } };
 }
 
@@ -449,8 +449,7 @@ export function build(ctx) {
   R1.holder.visible = R2.holder.visible = false;
   for (const R of [R1, R2]) { R.rig.scale.setScalar(K); }
   // 異次元の裂け目：棺は祭壇のうしろの空間の裂け目から、地面を割らずにせり出す（裂け目の面で切る）
-  const RG1 = rift(scene, env), RG2 = rift(scene, env), ctop1 = new THREE.Plane(V(0, -1, 0), 1e4), ctop2 = new THREE.Plane(V(0, -1, 0), 1e4), domeW = [0, 1, 2, 3].map(() => dome(scene, false));
-  for (const m of R1.mats) m.clippingPlanes = [clip, ctop1]; for (const m of R2.mats) m.clippingPlanes = [clip, ctop2];
+  const RG1 = rift(scene, env), RG2 = rift(scene, env), domeW = [0, 1, 2, 3].map(() => dome(scene, false));
   const lampR = new THREE.PointLight(0xc01830, 0, 9, 1.4), lampB = new THREE.PointLight(0x7a1a8a, 0, 9, 1.4), leakL = new THREE.PointLight(0xffd23a, 0, 10, 1.3);
   const torchL1 = new THREE.PointLight(0xd8461a, 0, 7 * K, 1.4), torchL2 = new THREE.PointLight(0xd8461a, 0, 7 * K, 1.4);
   scene.add(lampR, lampB, leakL, torchL1, torchL2);
@@ -545,19 +544,18 @@ export function build(ctx) {
 
   const P0 = V(0, 0, 0), P1 = V(0, 0, 0), E = new THREE.Euler(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QR = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI);
   const zRest = .46 * K, zHide = -1.05 * K;
-  const PY = 1.35 * K, SLIDE0 = 3.3 * K, RZc = .9 * K;   // 裂け目の位置（棺の中心から奥へ）／棺が裂け目の向こうに隠れている距離／裂け目の中心の高さ
-  const nTilt = V(0, -Math.cos(TILT), Math.sin(TILT)), P_ = V(0, 0, 0);
+  const DEPTH = 2.1 * K, RZc = .1 * K;   // 棺が裂け目の下に隠れている深さ／裂け目の高さ（棺の真下、地面のすぐ上）
   const riftFx = (RG, dA, dB, c, op, slide, clock, roll) => {
-    RG.update(c.x, c.y + PY, RZc, K, op, clock, roll);
+    RG.update(c.x, c.y, RZc, K, op, clock, roll);
     if (op < .01) { dA.m.visible = dB.m.visible = false; return; }
-    dA.show(c.x, c.y + PY, RZc, 1, op * .16, [.7, .06, .3], clock); dA.m.scale.set(K * 2.1 * Math.pow(op, .8), K * 1.0, K * 1.5 * Math.pow(op, .6));   // 裂け目のまわりの空間のゆがみ
+    dA.show(c.x, c.y, RZc, 1, op * .16, [.7, .06, .3], clock); dA.m.scale.set(K * 2.0 * Math.pow(op, .8), K * 2.2 * Math.pow(op, .6), K * .8);   // 裂け目のまわりの空間のゆがみ
     const bump = Math.min(1, 4 * slide * (1 - slide));
-    dB.show(c.x, c.y + slide * SLIDE0 * .5, zRest + .2 * K, 1, bump * .16, [.6, .06, .28], clock); dB.m.scale.set(K * 1.9, K * 1.7, K * .95);   // 通る棺のまわりのゆがみ
-    for (let n = 0; n < (LIGHT ? 14 : 26); n++) {
-      const a = H(n + 801) * TAU, f = (H(n + 802) + clock * (.25 + H(n + 803) * .3)) % 1, rr = 1 + .4 * (1 - f), ax = Math.cos(a), az = Math.sin(a);
-      fine.put(c.x + ax * 1.5 * (1 - .62 * az * az) * rr * K * Math.pow(op, 1.1), c.y + PY + (H(n + 804) - .5) * .6 * K, RZc + az * .85 * rr * K * Math.pow(op, .65), (.05 + H(n + 805) * .08) * K, n % 3 ? VIO : (n % 2 ? EMB : BONE), op * Math.sin(f * Math.PI) * .55);
+    dB.show(c.x, c.y, zRest - slide * DEPTH * .5, 1, bump * .16, [.6, .06, .28], clock); dB.m.scale.set(K * 1.7, K * 1.9, K * 1.2);   // せり出す棺のまわりのゆがみ
+    for (let n = 0; n < (LIGHT ? 14 : 26); n++) {   // 縁から立ちのぼる粒
+      const a = H(n + 801) * TAU, f = (H(n + 802) + clock * (.25 + H(n + 803) * .3)) % 1, rr = 1 + .25 * (1 - f), ax = Math.cos(a), az = Math.sin(a);
+      fine.put(c.x + ax * 1.43 * (1 - .62 * az * az) * rr * K * Math.pow(op, 1.1), c.y + az * 1.58 * rr * K * Math.pow(op, .65), RZc + f * 1.2 * K, (.05 + H(n + 805) * .08) * K, n % 3 ? VIO : (n % 2 ? EMB : BONE), op * Math.sin(f * Math.PI) * .55);
     }
-    for (let n = 0; n < (LIGHT ? 6 : 12); n++) dust.put(c.x + (H(n + 811) - .5) * 2.4 * K, c.y + PY - H(n + 812) * .7 * K, RZc + (H(n + 813) - .5) * 1.4 * K, (.4 + H(n + 814) * .5) * K, [.08, .004, .016], op * .5);   // 暗い煙
+    for (let n = 0; n < (LIGHT ? 6 : 12); n++) dust.put(c.x + (H(n + 811) - .5) * 2.3 * K, c.y + (H(n + 812) - .5) * 2.6 * K, RZc + H(n + 813) * .7 * K, (.4 + H(n + 814) * .5) * K, [.08, .004, .016], op * .5);   // 暗い煙
   };
   const wp = (R, x, y, z, out_) => out_.set(R.cx + R.sgn * x * K, R.cy + R.sgn * y * K, zRest + z * K);   // 棺の座標 → 盤の座標（浮き上がりきった位置で見る。棺が動いても破片・輪の飛び出しはずれない）
 
@@ -667,7 +665,7 @@ export function build(ctx) {
     { let w = 0; for (const f of [T.BURST, T.SHATTER]) if (t >= f) w += Math.exp(-(t - f) / 120) * .5; w = Math.min(.65, w); flashU.a.value = w; flashM.visible = w > .01; }
     /* ========== 棺1：リリース ========== */
     const sink1 = io(seg(t, T.SINK1, T.SINK1_END)), riftOp1 = io(seg(t, T.RISE1 - 100, T.RISE1 + 400)) * (1 - io(seg(t, T.RISE1_END + 50, T.RISE1_END + 520))), slide1 = 1 - io(seg(t, T.RISE1 + 250, T.RISE1_END));
-    const zc1 = zRest + sink1 * (zHide - zRest) + (t > T.RISE1_END && t < T.SHUT ? Math.sin(t / 420) * .03 * K : 0) + (t >= T.SHUT_END && t < T.SHUT_END + 260 ? Math.sin(seg(t, T.SHUT_END, T.SHUT_END + 260) * Math.PI) * .06 * K : 0);
+    const zc1 = zRest - slide1 * DEPTH + sink1 * (zHide - zRest) + (t > T.RISE1_END && t < T.SHUT ? Math.sin(t / 420) * .03 * K : 0) + (t >= T.SHUT_END && t < T.SHUT_END + 260 ? Math.sin(seg(t, T.SHUT_END, T.SHUT_END + 260) * Math.PI) * .06 * K : 0);
     const tr1 = seg(t, T.SHATTER + 300, T.LEAK) * .25 + seg(t, T.LEAK, T.BURST) * (.4 + .9 * seg(t, T.LEAK, T.BURST));
     const shut1 = inn(seg(t, T.SHUT, T.SHUT_END)), burstOpen = out(seg(t, T.BURST, T.BURST + 260)) * (1 - io(seg(t, T.SINK1 - 200, T.SINK1_END)));
     const ajar = t < T.BURST ? seg(t, T.LEAK, T.BURST - 60) * (.05 + .06 * (.5 + .5 * Math.sin(t / 61))) : 0;
@@ -692,7 +690,7 @@ export function build(ctx) {
       for (const [L, c, k] of [[torchL1, R1c, k1], [torchL2, R2c, k2]]) { L.intensity = k * (3.4 + 1.2 * Math.sin(clock * 13) * Math.sin(clock * 8.3)); L.position.set(c.x + Math.sin(clock * 2.3) * .9 * K, c.y + Math.cos(clock * 1.9) * .9 * K, 1.6 * K); }
     }
     R1.holder.visible = t >= T.RISE1 - 20 && t < T.SINK1_END + 20;
-    R1.holder.position.set(R1c.x + (tr1 && t < T.BURST ? Math.sin(t / 23) * tr1 * Wc * .03 : 0), R1c.y + slide1 * SLIDE0, zc1);
+    R1.holder.position.set(R1c.x + (tr1 && t < T.BURST ? Math.sin(t / 23) * tr1 * Wc * .03 : 0), R1c.y, zc1);
     R1.holder.rotation.set(tr1 && t < T.BURST ? Math.sin(t / 31) * tr1 * .03 : 0, 0, tr1 && t < T.BURST ? Math.sin(t / 27 + 1) * tr1 * .045 : 0);
     R1.doors.forEach(d => { d.pivot.rotation.y = d.s * doorAng1 + (t >= T.BURST ? Math.sin(t / 19 + d.s) * burstOpen * .05 : 0); });
     // 光が漏れる時、内側が白く光る
@@ -815,11 +813,9 @@ export function build(ctx) {
       const up = io(seg(t, T.RISE2, T.RISE2_END)), sh2 = inn(seg(t, T.SHUT2, T.SHUT2_END)), glass = 0, sunk = io(seg(t, T.SHATTER, T.SHATTER + 900)), broke = false, gone = t >= T.SHATTER + 950;
       R2.holder.visible = t >= T.RISE2 - 20 && !gone;
       const riftOp2 = io(seg(t, T.RISE2 - 100, T.RISE2 + 400)) * (1 - io(seg(t, T.RISE2_END + 50, T.RISE2_END + 520))), slide2 = 1 - io(seg(t, T.RISE2 + 250, T.RISE2_END));
-      // 裂け目の面で棺を切る（面の向こうは見えない）。通り終えたら外す
-      for (const [pl, c, on] of [[ctop1, R1c, t >= T.RISE1 - 150 && t < T.RISE1_END + 560], [ctop2, R2c, t >= T.RISE2 - 150 && t < T.RISE2_END + 560]]) { if (on) pl.setFromNormalAndCoplanarPoint(nTilt, P_.set(c.x, c.y + PY, RZc)); else { pl.normal.copy(nTilt); pl.constant = 1e4; } if (parent) pl.applyMatrix4(parent.matrixWorld); }
-      riftFx(RG1, domeW[0], domeW[1], R1c, riftOp1, slide1, clock, .2); riftFx(RG2, domeW[2], domeW[3], R2c, riftOp2, slide2, clock, -.2);
+      riftFx(RG1, domeW[0], domeW[1], R1c, riftOp1, slide1, clock, 0); riftFx(RG2, domeW[2], domeW[3], R2c, riftOp2, slide2, clock, 0);
       const trem = seg(t, T.WRAP2_END, T.SHATTER) * 1.3;
-      R2.holder.position.set(R2c.x + (trem ? Math.sin(t / 21) * trem * Wc * .035 : 0), R2c.y + slide2 * SLIDE0, zRest - sunk * (zRest - zHide + .1 * K) + (t >= T.SHUT2_END && t < T.SHUT2_END + 260 ? Math.sin(seg(t, T.SHUT2_END, T.SHUT2_END + 260) * Math.PI) * .06 * K : 0));
+      R2.holder.position.set(R2c.x + (trem ? Math.sin(t / 21) * trem * Wc * .035 : 0), R2c.y, zRest - slide2 * DEPTH - sunk * (zRest - zHide + .1 * K) + (t >= T.SHUT2_END && t < T.SHUT2_END + 260 ? Math.sin(seg(t, T.SHUT2_END, T.SHUT2_END + 260) * Math.PI) * .06 * K : 0));
       R2.holder.rotation.set(0, 0, trem ? Math.sin(t / 29) * trem * .05 : 0);
       R2.doors.forEach(d => { d.pivot.rotation.y = d.s * lerp(2.05, 0, sh2); });
       R2.velvet.emissive.setRGB(.2 + .5 * phase2 * (1 - sh2), .02, .1 + .5 * phase2 * (1 - sh2)); R2.velvet.emissiveIntensity = 1 + 1.2 * phase2;
