@@ -329,3 +329,6 @@ html body:not(#_) .tabbar .subnav:not(#_),html body:not(#_) .tabbar .subnav:not(
 html body:not(#_) .tabbar .subnav:not(#_) .toc a.on{background:var(--sig-fill)!important;color:#fff!important;border-color:var(--sig-fill)!important}
 html body:not(#_) .tabbar .subnav:not(#_) .toc a:not(.on){color:var(--ink)!important}
 html body:not(#_) .tabbar .sub-count{color:#AEB8CF!important}
+/* ログインの所に出す知らせ：紺の枠の中で読める色、1行まるごと使う */
+html body:not(#_) .me-card .acct-err:not(#_){color:#FFB08F!important;flex:1 0 100%}
+html body:not(#_) .me-card .acct:has(.acct-err:not(:empty)){flex-wrap:wrap!important}
