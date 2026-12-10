@@ -27,16 +27,16 @@ const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDs
 const LEN = 2.6, GB = .5;                  // 剣の長さ（柄の上端から切っ先まで）と、つばの位置（K単位）
 const ZH = 3.05;                            // 浮かんでいる時の柄の高さ（K単位）
 const SLOT = [{ x: -1.45, th: .28 }, { x: 0, th: 0 }, { x: 1.45, th: -.28 }];   // 0＝左・1＝真ん中・2＝右（自分から見て）。先は外へ開く
-const LAND = [3000, 3200, 3450], ENDS = { activate: 6200, turn1: 2500, turn2: 2500, turn3: 3700, fade: 2900, break: 3000 };
+const LAND = [3000, 3200, 3450], ENDS = { activate: 6200, turn1: 2500, turn2: 2500, turn3: 3700, fade: 2900, break: 3300 };
 const sg = (t, a, b) => seg(t, a, b);
 
 /* サイクロンで壊される時：剣に雷が当たる時刻（ms）。壊される度に、順番もタイミングもランダムに決め直す。雷の閃光の形 */
-const ENDB = 3000;   // 風でほどける間の長さ
+const ENDB = 3300, WST = [650, 950, 1250];   // 風でほどける間の長さ
 const flash1 = d => (d < 0 || d > 700 ? 0 : Math.exp(-d / 85) + (d > 130 ? .6 * Math.exp(-(d - 130) / 75) : 0));
 
 /** そのモード・時刻の状態。desc＝降りてくる(0→1)、ext＝消される(0→1)、brk＝割れる(0→1)。vis＝全体の濃さ。mood＝暗さ。beam＝光の強さ。front＝光が降りた先の位置 */
 function stateAt(mode, t) {
-  const r = { desc: [1, 1, 1], ext: [0, 0, 0], brk: [0, 0, 0], vis: 1, mood: .4, beam: .12, front: 1.2, sky: .6, card: 0, fog: 1, flash: 0, wind: 0, windA: 0 };
+  const r = { desc: [1, 1, 1], ext: [0, 0, 0], brk: [0, 0, 0], vis: 1, mood: .4, beam: .12, front: 1.2, sky: .6, card: 0, fog: 1, flash: 0, wind: 0, windA: 0, wsA: [0, 0, 0], wsR: [0, 0, 0] };
   if (mode === 'activate') {
     r.desc = LAND.map(a => sg(t, a, a + 1000));
     r.mood = io(sg(t, 0, 700)) * (1 - .6 * io(sg(t, 3300, 4800)));
@@ -53,11 +53,11 @@ function stateAt(mode, t) {
     r.vis = 1 - .82 * io(sg(t, 0, 500)) + .82 * io(sg(t, 1700, 2300));
     r.mood = .4 * r.vis;
   } else if (mode === 'break') {   // サイクロンの雷が札に当たる → 軽く暗くなる → 左から風が吹き、剣3本が右へ雲のようにほどけて消える（左→右の順）
-    r.brk = [sg(t, 650, 1800), sg(t, 950, 2100), sg(t, 1250, 2400)];
-    r.wind = sg(t, 350, ENDB - 100); r.windA = sg(t, 350, 750) * (1 - sg(t, 2300, ENDB));
+    r.brk = WST.map(a => sg(t, a, a + 1150));
+    r.wind = sg(t, 350, ENDB - 100); r.windA = sg(t, 350, 750) * (1 - sg(t, 2600, ENDB)); r.wsA = WST.map((a, i) => sg(t, a, a + 260) * (1 - sg(t, 2700, ENDB))); r.wsR = WST.map(a => .8 + Math.max(0, t - a) / 1000 * 4.6);
     r.flash = flash1(t);
     r.card = sg(t, 150, 620); r.beam = .12 * (1 - sg(t, 60, 420)); r.sky = .6 * (1 - sg(t, 100, 700));
-    r.mood = lerp(.4, .66, sg(t, 250, 700)) * (1 - .85 * sg(t, 2300, ENDB - 100)); r.fog = lerp(1, .55, sg(t, 250, 700)) * (1 - sg(t, 2500, ENDB + 300));
+    r.mood = lerp(.4, .66, sg(t, 250, 700)) * (1 - .85 * sg(t, 2700, ENDB - 100)); r.fog = lerp(1, .55, sg(t, 250, 700)) * (1 - sg(t, 2800, ENDB + 300));
   }
   return r;
 }
@@ -176,6 +176,58 @@ function sunBeam(scene, K, S, T) {
   return { m, u, axis, e1, e2 };
 }
 
+/** 風にほどけた炎・光の煙：体積（レイマーチ）。剣から右（風下）へ、帯状の雲が長く流れる。画面全体にも、奥行きの違う風の筋（薄い霞）が左→右へ流れる */
+function windSmoke(scene, K, box) {
+  const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, ph: { value: 0 }, G: { value: 0 }, vis: { value: 1 }, K: { value: K }, bmin: { value: box.min }, bmax: { value: box.max }, fy: { value: box.fy },
+    SW: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, SR: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
+  const STEPS = LIGHT ? 14 : 26;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, ...ADD, side: THREE.FrontSide,
+    vertexShader: 'varying vec3 wp; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax; uniform vec4 SW[3], SR[3]; uniform float time, ph, G, vis, K, fy; ${N3}
+      float rib(vec3 q){ return n3(q) * .5 + n3(q * vec3(2.1, 2.3, 2.1) + vec3(3.1, 1.7, 5.3)) * .3 + n3(q * vec3(4.6, 5.1, 4.4) + vec3(7.7, 2.9, 1.3)) * .2; }
+      void main(){
+        vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
+        vec3 inv = 1. / rd, t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
+        float ta = max(max(tmin.x, tmin.y), max(tmin.z, 0.)), tb = min(min(tmax.x, tmax.y), tmax.z);
+        if (tb <= ta) discard;
+        float dt = (tb - ta) / float(${STEPS}), tt = ta + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 acc = vec3(0.);
+        for (int i = 0; i < ${STEPS}; i++) {
+          vec3 p = ro + rd * tt, P = p / K; float d = 0., hot = 0.;
+          // 風の筋（画面全体・奥行きの違う2層）：x に長く伸びた波
+          if (G > .01) {
+            float g1 = rib(vec3((P.x - ph * 1.25) * .22, P.y * 1.5 + 2., P.z * .9 + time * .05)), g2 = rib(vec3((P.x - ph * .7) * .16 + 4., P.y * 1.1 - 3., P.z * .7 - time * .04));
+            float band = exp(-pow((P.z - 3.2 - 1.1 * sin(P.x * .35 + time * .6)) / 2.6, 2.));
+            d += G * band * (smoothstep(.42, .72, g1) * .22 + smoothstep(.45, .74, g2) * .16);
+          }
+          for (int j = 0; j < 3; j++) {
+            float A = SR[j].x, R = SR[j].y; if (A < .01) continue;
+            float th = SW[j].w, cth = cos(th), sth = sin(th);
+            float cx = SW[j].x - sth * 1.3, cz = SW[j].z - 1.3 * cth;
+            float dx = P.x - cx; if (dx < -.5 || dx > R) continue;
+            float along = smoothstep(-.5, .35, dx) * (1. - smoothstep(.45 * R, R, dx));
+            float wy = .85 + .2 * max(dx, 0.), wz = 1.45 + .26 * max(dx, 0.);
+            float ly = (P.y - SW[j].y) / wy, lift = max(dx, 0.) * .2 + sin(dx * .9 - ph * 1.1 + float(j) * 2.) * .22 * min(dx, 2.);
+            float lz = (P.z - cz - lift) / wz;
+            float env = exp(-ly * ly - lz * lz * .9) * along * (.9 / wy);
+            if (env < .01) continue;
+            float rb = rib(vec3((P.x - ph * 1.1 - float(j) * 3.) * .85, P.y * 2.3 + float(j), (P.z - lift) * 1.4 + time * .1));
+            float body = smoothstep(.3, .62, rb);
+            d += A * env * (.45 + 1.7 * body);
+            hot += A * env * exp(-max(dx, 0.) * .55);
+          }
+          if (d > .002) {
+            vec3 col = mix(vec3(.05, .42, .32), vec3(.22, 1.1, .7), clamp(hot * .5, 0., 1.));
+            acc += col * d * dt / K;
+          }
+          tt += dt;
+        }
+        vec3 o = acc * vis * .8; gl_FragColor = vec4((1. - exp(-o * 1.2)) * 1.1, 1.);
+      }`.replaceAll('${STEPS}', String(STEPS)) }));
+  m.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2); m.renderOrder = 3.35; m.frustumCulled = false; m.visible = false; scene.add(m);
+  return { m, u };
+}
+
 /** 剣の形の炎3本：刃・つば・柄・柄頭の輪郭そのものが炎でできている（硬い刃は無い）。輪郭から炎の舌が上へ立ち、中身は緑の発光。体積（レイマーチ）。
  *  消える時は先から揺らいで消え、壊される時は割れ目が白く光って、剣の形の炎が砕けて散る */
 function flames(scene, K, org, box) {
@@ -236,7 +288,7 @@ function flames(scene, K, org, box) {
             float lxs = lx - dj * wc, as = a + dj * ws + (nt - .5) * u * (.35 + .12 * fj) + (n2 - .5) * u * .2;
             col += layer(lxs, ly, as, nt, n2, riseK * (.6 + .2 * fj), upMore * .4, 0., u * (.25 + .12 * fj), sd) * (1. - fj * .1);
           }
-          col *= (1. - smoothstep(.72, 1., u)) * mix(vec3(1.), vec3(.55, .9, .75), smoothstep(.1, .8, u)) * .8;
+          col *= (1. - smoothstep(.3, .8, u)) * mix(vec3(1.), vec3(.55, .9, .75), smoothstep(.1, .8, u)) * .8;
         }
         return col * k;
       }
@@ -284,6 +336,7 @@ export function build(ctx) {
   const S = V(fx + .35 * K, fy + 5.8 * K, 17 * K), Tg = V(fx, fy - .2 * K, 0);
   const beam = sunBeam(scene, K, S, Tg);
   const fl = flames(scene, KS, V(fx, fy, 0), { min: V(fx - 3.9 * K, fy - 1.3 * K, 0), max: V(fx + 3.9 * K, fy + 1.3 * K, 13 * K) });
+  const ws = windSmoke(scene, KS, { min: V(fx - 5 * K, fy - 2.2 * K, 0), max: V(fx + 11 * K, fy + 2.4 * K, 13 * K), fy });
   const fine = softMotes(scene, LIGHT ? 700 : 1100, { order: 3.4 }), dust = softMotes(scene, LIGHT ? 120 : 220, { order: 3.2, additive: false });
   for (const mm of [fine.mesh, dust.mesh]) { const al_ = mm.geometry.getAttribute('al'), g_ = new THREE.IcosahedronGeometry(1, 3); g_.setAttribute('al', al_); mm.geometry = g_; }   // 粒を丸く細かい多面体に（角ばって見えないように）
   /* 雷（サイクロンの雷と同じ作り。札に1本、剣に1本ずつ）と、当たった所の光 */
@@ -322,7 +375,7 @@ export function build(ctx) {
   function draw(t) {
     const r = stateAt(mode, t), c = t / 1000, vis = r.vis;
     st.render(0);
-    { const par = fl.m.parent; if (par) { par.updateMatrixWorld(); inv.copy(par.matrixWorld).invert(); fog.u.uW.value.copy(inv); beam.u.uW.value.copy(inv); fl.u.uW.value.copy(inv); } }
+    { const par = fl.m.parent; if (par) { par.updateMatrixWorld(); inv.copy(par.matrixWorld).invert(); fog.u.uW.value.copy(inv); ws.u.uW.value.copy(inv); beam.u.uW.value.copy(inv); fl.u.uW.value.copy(inv); } }
     // 背景
     const fl_ = Math.min(1, r.flash), mo = r.mood * (1 - .55 * fl_);   // 雷の閃光の間だけ、まわりが照る
     bg.u.time.value = c; bg.u.sky.value = r.sky * vis; bg.u.mood.value = 1 - mo * .85;
@@ -342,6 +395,9 @@ export function build(ctx) {
     fl.u.time.value = c; fl.u.vis.value = vis * 1.0;
     sg_.forEach((q, i) => { fl.u.SW.value[i].set(q.hx, q.hy, q.hz, SLOT[i].th); fl.u.SS.value[i].set(q.life, q.e, q.b, i + 1); fl.u.SV.value[i].set(q.spd, Math.cos(SLOT[i].th), Math.sin(SLOT[i].th), 0); });
     fl.m.visible = sg_.some(q => q.life > .01);
+    ws.u.time.value = c; ws.u.ph.value = r.wind * 6.5; ws.u.vis.value = vis; ws.u.G.value = r.windA * .9;
+    sg_.forEach((q, i) => { ws.u.SW.value[i].set(q.hx, q.hy, ZH, SLOT[i].th); ws.u.SR.value[i].set(r.wsA[i], r.wsR[i], 0, 0); });
+    ws.m.visible = mode === 'break' && (r.windA > .01 || r.wsA.some(a => a > .01));
     // 札（置き場に残る。壊れる時は墓地へ）
     { const go = io(r.card), g = cc.gy || to;
       card.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + .1 * Math.sin(go * Math.PI));
