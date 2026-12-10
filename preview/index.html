@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MASTER RULE CLASSIC ｜ 独自環境ルール</title>
 <meta name="description" content="GX時代の遊戯王をもう一度遊ぶためのルールブックとデュエルツール">
-<meta name="theme-color" content="#4a7fcc">
+<meta name="theme-color" content="#0F1B33">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="あのころ遊戯王">
+<meta name="apple-mobile-web-app-title" content="MASTER RULE CLASSIC">
 <script>
 /* ホーム画面に追加（アプリ化）：本番と試作で同じファイルを使うので、場所に合わせてリンクを作る */
 (function(){var base=location.pathname.indexOf('/preview/')>=0?'../':'';window.YGO_BASE=base;
   [['manifest','manifest.webmanifest'],['apple-touch-icon','icons/apple-touch-icon.png']].forEach(function(a){var l=document.createElement('link');l.rel=a[0];l.href=base+a[1];document.head.appendChild(l);});
   if('serviceWorker' in navigator){
-    /* 試作版は preview/sw.js（Workbox）。中に入っていれば、CPU対戦の部品まで先に取っておく（本番は今までどおり1つ上の sw.js） */
-    var reg=null,warmed=false,warm=function(){if(!base||!reg||warmed||document.documentElement.classList.contains('gated'))return;
-      /* この ready ではなく、登録した preview/sw.js が動き出すのを待つ（初回は1つ上の sw.js が先にいる） */
-      var w=reg.active;if(!w){setTimeout(warm,500);return;}warmed=true;
+    /* 電波なしでも開く（Workbox）：本番は1つ上の sw.js、試作版は preview/sw.js。開いた後に、CPU対戦の部品まで先に取っておく */
+    var reg=null,warmed=false,tries=0,warm=function(){if(!reg||warmed||document.documentElement.classList.contains('gated'))return;
+      /* 登録した sw.js が動き出すのを待つ */
+      var w=reg.active;if(!w){if(++tries<40)setTimeout(warm,500);return;}warmed=true;/* 20秒待っても動かない時（部品が読めない等）はあきらめる */
       var urls=[].map.call(document.querySelectorAll('script[src],link[rel=stylesheet]'),function(e){return e.src||e.href;});
       try{performance.getEntriesByType('resource').forEach(function(x){if(x.name.indexOf('https://fonts.gstatic.com/')===0)urls.push(x.name);});}catch(e){}
       w.postMessage({type:'warm',urls:urls});};
@@ -1999,7 +1999,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 </style>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap"></noscript>
-<link rel="stylesheet" href="./design/site.css?v=6b">
+<link rel="stylesheet" href="./design/site.css?v=7">
 </head>
 <body>
 <!-- 名札の帯（先輩 11/23 08:56）：試作版（/preview/）の時だけ出す。版の名前は duel/version.json（作る時に書く）から読む。本番には出さない -->
@@ -2249,7 +2249,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
         <button type="button" id="pf-theme-add">追加</button>
       </div>
       <div class="kind-pick" id="pf-kind" role="radiogroup" aria-label="追加するテーマの種類"><span class="note">追加するテーマは</span><button type="button" role="radio" data-k="std" aria-checked="true">在校生デッキ</button><button type="button" role="radio" data-k="ryu" aria-checked="false">留学生デッキ</button></div>
-      <span class="note">登録したテーマの「／」を押すと、あとから切り替えられます。<a href="#ryu">留学生デッキとは？</a></span>
+      <span class="note">登録したテーマの「在校生／留学生」を押すと、あとから切り替えられます。<a href="#ryu">留学生デッキとは？</a></span>
     </div>
     <p class="dirty" id="pf-dirty" hidden>まだ保存されていない変更があります</p>
     <button type="button" class="start-btn" id="pf-save">プロフィールを保存</button>
@@ -4143,7 +4143,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   /* 招待リンク：LINEなどで送る。開いた人が子になる */
   $('inv-link').addEventListener('click',async function(){
     if(!myKey||role!=='host'){setLinkSt('ログインすると招待リンクを送れます。','err');return;}
-    var url=location.origin+location.pathname+'?duel='+myKey,txt='あのころ遊戯王で対戦しよう！このリンクを開くと、すぐにつながります（キー '+myKey+'）';
+    var url=location.origin+location.pathname+'?duel='+myKey,txt='MASTER RULE CLASSICで対戦しよう！このリンクを開くと、すぐにつながります（キー '+myKey+'）';
     try{if(navigator.share){await navigator.share({title:'デュエルの招待',text:txt,url:url});setLinkSt('📨 招待リンクを送りました。相手が開くと自動でつながります。','ok');return;}}catch(e){if(e&&e.name==='AbortError')return;}
     try{await navigator.clipboard.writeText(txt+'\n'+url);setLinkSt('📋 招待リンクをコピーしました。LINEなどに貼り付けて送ってください。','ok');}catch(e){setLinkSt('このリンクを送ってください：'+url,'ok');}
   });
@@ -4686,6 +4686,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     },function(){empty(faqEl,'読み込めませんでした。ページを開き直してください。');});
     /* 更新履歴：サイトの更新はここに書けば自動で載る（管理者が追加した分と合わせて表示） */
     var AUTO_LOG=[
+      {id:'auto-2026-12-08-gsap-offline-font',createdAt:1796712246506,text:'✨ サイト全体の改善：デュエルのカードの動き（引く・召喚・墓地へ・除外・攻撃）が、弧をえがいて着地で小さくはずむ、なめらかな動きになりました。一度開いたページとCPU対戦はスマホに取っておくので、2回目からは電波が弱い所・ない所でも開けます。初めて開く時は、文字の読みこみを待たずに表示するので速くなりました。'},
       {id:'auto-2026-11-21-zenryoku',createdAt:1795237537044,text:'🔥 CPU対戦の大型アップデート：CPUは強さを選ばず、いつも「全力」で戦います（とどめを逃す・意味のない手などのうっかりミスも多数直しました）。切り札は、デッキごとに決めた5つの分類（神・ロマンエース・トップエース・エース・相棒）で演出が変わり、はじめて出た時は大きく、2回目からは短く出ます。記録や盤面のカード名を押すと、そのカードの公式Q&Aがその場で読める「裁定の辞書」と、はじめて開いた時の「操作ガイド」（☰メニューから見直せます）を追加。公式Q&Aとちがっていた処理（邪帝ガイウス・邪神アバター・サイコ・ショッカーとリビングデッドの呼び声・闇の護封剣・光と闇の竜）を直し、フィールド魔法はルールブックどおり「お互い合わせて1枚」に。フェイズの日本語表示・降参・2人対戦の「プレイヤー1・2」・スマホ横向きの手札・考え中の進み具合なども見直しました'},
       {id:'auto-2026-11-20-cpu-level-setup',createdAt:1795159437043,text:'🤖 CPU対戦：CPUの強さ（🐣やさしい／🤖ふつう）を準備画面で選べるように。準備画面は外側を押しても閉じず、⚙️から設定を変えても選んだ内容が残ります。デュエル開始は「先攻の帯 → あいさつ → 先攻の行動」の順に1つずつ。説明欄のボタンで置く時も光るマスで置き場所を選べ、伏せカードからカウンターの数で中身が分からないように。エンドの2回押しの押し間違い、ログやメニューの「P1・P2」表示、選ぶ画面の言葉なども直しました'},
       {id:'auto-2026-11-20-cpu-level',createdAt:1795159307601,text:'🤖 CPU対戦：CPUの強さを「やさしい／ふつう」から選べるように（準備画面の先攻・後攻の次）。準備画面・メニューの使い勝手、開始の帯とセリフの順番、エンドの2回押しの押し間違い、置く場所を選ぶ案内、選ぶ画面の言葉、伏せカードのカウンター表示（中身が推測できた）などを修正。ログやメニューも「あなた／CPU」の表示に'},
@@ -6368,12 +6369,19 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   label();
   /* デュエル卓の招待リンク（?vs=キー）：ログインを待ってから、卓を開いて子としてつなぐ */
   var vsKey=(function(){try{var k=new URLSearchParams(location.search).get('vs');return /^\d{4}$/.test(k||'')?k:null;}catch(e){return null;}})();
-  if(vsKey&&window.YGO&&YGO.ready)YGO.ready.then(function(u){if(u)setTimeout(function(){btn.click();},300);});
+  /* ログインしていない人：卓を開いても相手とつながらないので、ログインのボタンへ案内する。ログインの後は、そのままオンライン対戦へ進む */
+  function needLogin(){close();try{sessionStorage.setItem('ygo-net-after-login','1');}catch(e){}
+    location.hash='#home-hub';setTimeout(function(){var er=document.getElementById('acct-err'),b=document.getElementById('acct-in');window.scrollTo({top:0});if(er)er.textContent='オンライン対戦には、Googleのログインが必要です。';if(b&&!b.hidden)b.focus();},400);}
+  if(window.YGO&&YGO.ready)YGO.ready.then(function(u){var go=false;try{go=sessionStorage.getItem('ygo-net-after-login')==='1';}catch(e){}
+    if(u){try{sessionStorage.removeItem('ygo-net-after-login');}catch(e){}if(vsKey)setTimeout(function(){btn.click();},300);else if(go)setTimeout(function(){window.YGO_openDuelNet();},300);}
+    else if(vsKey)needLogin();});
+  /* 卓の中の［オンライン対戦］も同じ */
+  host.addEventListener('click',function(e){if(window.YGO&&YGO.user)return;if(e.composedPath().some(function(n){return n.dataset&&n.dataset.su==='net';})){e.stopPropagation();e.preventDefault();needLogin();}},true);
   /* 招待の通知で［受ける］を押した時：卓を開いて、子としてつなぐ */
   window.YGO_openDuelVs=function(k){vsKey=k;if(!host.hidden&&window.__duel){close();}btn.click();};
   /* ホームの［👥 オンライン対戦］：同じ卓を開いて、そのままオンラインの準備へ（?online-test の時だけ出す）。CPUの入口は entry:'cpu' */
   var entry='cpu';if(true){[].forEach.call(document.querySelectorAll('.net-tile'),function(nt){nt.style.display='';});}
-  window.YGO_openDuelNet=function(){entry='net';if(!host.hidden&&window.__duel){close();}btn.click();};
+  window.YGO_openDuelNet=function(){if(!(window.YGO&&YGO.user)){if(window.YGO&&YGO.ready)YGO.ready.then(function(u){if(u)window.YGO_openDuelNet();else needLogin();});return;}entry='net';if(!host.hidden&&window.__duel){close();}btn.click();};
   btn.addEventListener('click',async function(){
     if(busy)return;busy=true;btn.textContent='読み込み中…';st.textContent='';st.className='status';
     try{

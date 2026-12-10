@@ -1,7 +1,7 @@
-/* あのころ遊戯王（試作版だけ）：中に入った後のページをスマホに取っておき、電波がなくても開けるようにする。Workbox（Google・MIT）を使う（MEME）
+/* あのころ遊戯王：開いたページをスマホに取っておき、電波がなくても開けるようにする。Workbox（Google・MIT）を使う（MEME）
    ・版の印（?v=日付-時刻-指紋）が付いた卓の部品：中身が変わると印も変わるので、取っておいた物をすぐ使う（速く開く）
    ・ページや、印の無い部品：電波があれば最新を取り、無い時・3秒で来ない時は取っておいた物（古いページが残らない）
-   ・Firebaseのデータ通信は触らない。本番はこのファイルを使わない（本番は1つ上の sw.js） */
+   ・Firebaseのデータ通信は触らない。試作版だけのファイル。本番は1つ上の sw.js */
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.4.0/workbox-sw.js');
 workbox.setConfig({debug:false});
 ['workbox-core','workbox-routing','workbox-strategies','workbox-cacheable-response'].forEach(function(m){workbox.loadModule(m);});/* 電波なしでも起動できるように、最初に全部読む */
@@ -21,9 +21,9 @@ function isFont(u){return u.hostname==='fonts.googleapis.com'||u.hostname==='fon
 function strategyFor(u){
   if(u.origin===self.location.origin)return STAMP.test(u.search)?stamped:fresh;
   return isLib(u)?lib:isFont(u)?font:null;}
-route(function(o){return !!strategyFor(o.url);},{handle:function(o){return strategyFor(new URL(o.request.url)).handle(o);}});
+route(function(o){return o.request.method==='GET'&&!!strategyFor(o.url);},{handle:function(o){return strategyFor(new URL(o.request.url)).handle(o);}});
 
-/* 中に入った後に、CPU対戦で使う部品を先に取っておく（読み込みの行をたどるので、ファイルが増えても直さなくていい） */
+/* 開いた後に、CPU対戦で使う部品を先に取っておく（読み込みの行をたどるので、ファイルが増えても直さなくていい） */
 var REF=/(?:\bfrom\s*|\bimport\s*\(?\s*|new URL\(\s*|\bsrc=)['"]((?:\.{1,2}\/|https:\/\/cdnjs\.cloudflare\.com\/)?[\w@.\/-]+\.(?:js|css)(?:\?[^'"\s]*)?)['"]/g;
 async function warm(event,extra){
   var seen={},stamps={},missed=0;
