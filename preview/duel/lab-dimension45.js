@@ -260,29 +260,8 @@ function altar(scene, clip, env) {
   const gem = M({ color: 0x180408, emissive: 0x6a0e18, emissiveIntensity: 1, roughness: .4, metalness: 0, envMapIntensity: .5 });
   const rune = M({ color: 0x1a0608, emissive: 0x5a0a14, emissiveIntensity: .5, roughness: .6, metalness: 0 });
   const add = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); (parent || g).add(o); return o; };
-  // 割れた石の台座：円ではなく、大きさ・向き・高さがばらばらの石塊が抜け落ちながら並ぶ（等間隔にしない）
-  const blocks = [];
-  for (let i = 0; i < 15; i++) {
-    if (H(i + 60) < .16) continue;                                                       // 抜け落ちている所
-    const a = i / 15 * TAU + (H(i + 50) - .5) * .35, r = 1.62 + (H(i + 70) - .5) * .42, w = .36 + H(i + 80) * .3, d = .3 + H(i + 90) * .26, h = .13 + H(i + 100) * .26;
-    const b = add(rough(new THREE.BoxGeometry(w, d, h, 2, 2, 1), .11, i + 1), i % 3 ? stone : stone2, Math.cos(a) * r, Math.sin(a) * r, h * .5 - .03 + (H(i + 110) - .5) * .04);
-    b.rotation.set((H(i + 120) - .5) * .22, (H(i + 130) - .5) * .22, a + PI2 + (H(i + 140) - .5) * .5); blocks.push({ b, h, i });
-  }
-  // かすれた赤黒い紋様：石の上の、盛り上がった小さな刻み（円や輪にしない）
-  blocks.forEach(({ b, h, i }) => { if (H(i + 150) < .45) return; for (let k = 0; k < 2 + (i % 2); k++) { const r = add(rough(new THREE.BoxGeometry(.1 + H(i * 5 + k) * .1, .026, .02), .012, i * 3 + k), rune, (H(i * 7 + k + 160) - .5) * .22, (H(i * 7 + k + 170) - .5) * .16, h * .5 + .008, b); r.rotation.z = (H(i * 9 + k + 180) - .5) * 1.6; } });
-  // 崩れた石くず
-  for (let i = 0; i < 16; i++) { const a = H(i + 200) * TAU, r = 1.35 + H(i + 210) * 1.0, s = .05 + H(i + 220) * .09, o = add(rough(new THREE.IcosahedronGeometry(s, 0), s * .6, i + 5), i % 2 ? stone : stone2, Math.cos(a) * r, Math.sin(a) * r, s * .35); o.rotation.set(H(i) * 3, H(i + 1) * 3, H(i + 2) * 3); o.scale.z = .6; }
-  // 欠けた骨のとげ：長さも向きもばらばら、折れているものも
-  for (let i = 0; i < 8; i++) { const a = H(i + 230) * TAU, r = 1.95 + H(i + 240) * .3, len = .18 + H(i + 250) * .42, c = add(rough(new THREE.CylinderGeometry(i % 3 ? .012 : .045, .06 + H(i + 255) * .03, len, 6, 1), .03, i + 9), bone, Math.cos(a) * r, Math.sin(a) * r, len * .42); c.rotation.set(Math.PI / 2 + (H(i + 260) - .5) * .5, 0, 0); c.rotateOnWorldAxis(V(0, 0, 1), a + (H(i + 270) - .5) * .8); }
-  // 転がった骨
-  for (let i = 0; i < 6; i++) { const a = H(i + 280) * TAU, r = 1.4 + H(i + 290) * .9, o = add(new THREE.CapsuleGeometry(.03, .16 + H(i + 300) * .2, 3, 6), bone, Math.cos(a) * r, Math.sin(a) * r, .045); o.rotation.set(Math.PI / 2, 0, H(i + 310) * 3); }
-  // 折れた石柱と、鈍い暗赤の宝玉（3本。高さも傾きもばらばら）
+  // 12-10 先輩：魔法陣の周りの岩（石塊・折れた石柱・骨のとげ・石くず）は無し。魔法陣・棺・松明だけを残す
   const gems = [];
-  [[.8, .62, 1.78], [2.75, .38, 1.85], [4.4, .78, 1.72]].forEach(([a, h, r], i) => {
-    const x = Math.cos(a) * r, y = Math.sin(a) * r, p = add(rough(new THREE.BoxGeometry(.2, .22, h, 2, 2, 3), .08, i + 31), stone2, x, y, h * .5); p.rotation.set((H(i + 320) - .5) * .12, (H(i + 330) - .5) * .12, H(i + 340) * 3);
-    add(rough(new THREE.DodecahedronGeometry(.12, 0), .07, i + 40), stone, x + .04, y - .03, h + .02);
-    if (i !== 1) { const gm = add(rough(new THREE.OctahedronGeometry(.1, 0), .03, i + 50), gem, x, y, h + .11); gm.scale.z = 1.2; gems.push(gm); }
-  });
   // 松明：祭壇のまわり4か所。錆びた鉄の柱（傾きも高さもばらばら）・欠けた石の台・錆びた受け皿・小さな残り火
   const tops = [], ember = M({ color: 0x1a0402, emissive: 0xa02a08, emissiveIntensity: 1.2, roughness: .7, metalness: 0 });
   for (let i = 0; i < 4; i++) {
