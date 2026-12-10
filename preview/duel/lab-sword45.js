@@ -37,7 +37,7 @@ const flash1 = d => (d < 0 || d > 700 ? 0 : Math.exp(-d / 85) + (d > 130 ? .6 * 
 
 /** そのモード・時刻の状態。desc＝降りてくる(0→1)、ext＝消される(0→1)、brk＝割れる(0→1)。vis＝全体の濃さ。mood＝暗さ。beam＝光の強さ。front＝光が降りた先の位置 */
 function stateAt(mode, t) {
-  const r = { desc: [1, 1, 1], ext: [0, 0, 0], brk: [0, 0, 0], vis: 1, mood: .4, beam: .12, front: 1.2, sky: .6, card: 0, bgA: 1, fog: 1, flash: 0, wind: 0, windA: 0, wsA: [0, 0, 0], wsR: [0, 0, 0] };
+  const r = { desc: [1, 1, 1], ext: [0, 0, 0], brk: [0, 0, 0], vis: 1, mood: .4, beam: .12, front: 1.2, sky: .6, card: 0, bgA: 1, up: 0, fog: 1, flash: 0, wind: 0, windA: 0, wsA: [0, 0, 0], wsR: [0, 0, 0] };
   if (mode === 'activate') {
     r.desc = LAND.map(a => sg(t, a, a + 1000));
     r.mood = io(sg(t, 0, 700)) * (1 - .6 * io(sg(t, 3300, 4800)));
@@ -49,7 +49,7 @@ function stateAt(mode, t) {
     const n = Number(mode.slice(4)), s = sg(t, 200, 1900);
     for (let k = 0; k < n; k++) { const i = [2, 0, 1][k]; r.ext[i] = k < n - 1 ? 1 : s; }
     if (n >= 1 && n < 3) for (let k = 0; k < n - 1; k++) r.desc[[2, 0, 1][k]] = 1;
-    if (n === 3) { r.card = sg(t, 1700, 2600); r.beam = .12 * (1 - sg(t, 1500, 2400)); r.mood = .4 * (1 - io(sg(t, 1900, 2800))); r.sky = .6 * (1 - sg(t, 1500, 2600)); r.fog = 1 - io(sg(t, 1900, 2800)); r.bgA = 1 - io(sg(t, 1900, 2800)); }   // 剣が全部消えたら、暗さ・霧を0.9秒で通常へ戻す（明転）
+    if (n === 3) { r.card = sg(t, 1700, 2600); r.beam = .12 * (1 - sg(t, 1500, 2400)); { const k = sg(t, 1900, 2900); r.mood = .4 * (1 - out(k)); r.fog = 1 - out(k); r.bgA = 1 - out(k); r.up = .25 * Math.sin(Math.PI * Math.min(1, k * 1.25)); } r.sky = .6 * (1 - sg(t, 1500, 2600)); }   // 剣が全部消えたら、暗さ・霧を0.9秒で通常へ戻す（明転）
   } else if (mode === 'fade') {
     r.vis = 1 - .82 * io(sg(t, 0, 500)) + .82 * io(sg(t, 1700, 2300));
     r.mood = .4 * r.vis;
@@ -58,7 +58,7 @@ function stateAt(mode, t) {
     r.wind = sg(t, 350, ENDB - 100); r.windA = sg(t, 350, 750) * (1 - sg(t, 2700, ENDB)); r.wsA = [0, 0, 0]; r.wsR = [0, 0, 0];
     r.flash = flash1(t);
     r.card = sg(t, 150, 620); r.beam = .12 * (1 - sg(t, 60, 420)); r.sky = .6 * (1 - sg(t, 100, 700));
-    r.mood = lerp(.4, .66, sg(t, 250, 700)) * (1 - io(sg(t, 2050, 2950))); r.fog = lerp(1, .55, sg(t, 250, 700)) * (1 - io(sg(t, 2050, 2950))); r.bgA = 1 - io(sg(t, 2050, 2950));   // 剣が全部消えたら、0.9秒で暗さ・霧を通常へ戻す（明転）
+    { const k = sg(t, 1850, 2850); r.mood = lerp(.4, .66, sg(t, 250, 700)) * (1 - out(k)); r.fog = lerp(1, .55, sg(t, 250, 700)) * (1 - out(k)); r.bgA = 1 - out(k); r.up = .25 * Math.sin(Math.PI * Math.min(1, k * 1.25)); }   // 剣が全部消えたら、0.9秒で暗さ・霧を通常へ戻す（明転）
   }
   return r;
 }
@@ -364,7 +364,7 @@ export function build(ctx) {
     low: lows,
     mode(m) { mode = m; api.end = ENDS[m]; },
     reset() { api.mode('activate'); },
-    light: t => { const r = stateAt(mode, t); return 1 - .82 * r.mood * (1 - .6 * Math.min(1, r.flash)); },
+    light: t => { const r = stateAt(mode, t); return 1 - .82 * r.mood * (1 - .6 * Math.min(1, r.flash)) + r.up; },   // 明転：暗さが戻る時、一瞬だけ通常より明るくして「ぱっと明るくなった」と分かるように
     warm: [300, 1800, 3000, 3700, 4500, 5800],
     cues: [], breaks: [], arrive: [], times: { END: ENDS.activate },
     draw,
