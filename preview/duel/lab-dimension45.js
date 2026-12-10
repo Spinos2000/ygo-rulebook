@@ -222,6 +222,36 @@ function rough(geo, amt, seed) {
 }
 
 /** 朽ちた祭壇：低く、いびつで、ところどころ欠けた黒い石の台座・かすれた紋様・折れた石柱・とげ・骨・錆びた松明。単位は K=1。中央は棺が出る穴 */
+/** 魔法陣の模様（図形の組み合わせ）：外の輪（二重・三重の輪、太さの強弱、かすれ、儀式の文字）と、内の輪（五芒星・六芒星・小さな紋）。2枚の層に分けて逆向きにゆっくり回す */
+let CIRCLE = null;
+function circleTex() {
+  if (CIRCLE) return CIRCLE;
+  const S = 1024, C = S / 2, TT = Math.PI * 2;
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.translate(C, C); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = '#fff'; return [c, x]; };
+  const ring = (x, r, lw, amp, seed, gap) => { const N = 280; for (let i = 0; i < N; i++) { if (H(i * 3 + seed) < gap) continue; x.globalAlpha = .6 + .4 * H(i * 5 + seed + 1); x.lineWidth = lw * (1 + amp * (.6 * Math.sin(i * .21 + seed) + .4 * Math.sin(i * .77 + seed * 2))); x.beginPath(); x.arc(0, 0, r * C, i / N * TT, (i + 1.2) / N * TT); x.stroke(); } x.globalAlpha = 1; };
+  const line = (x, ax, ay, bx, by, lw, amp, seed) => { const N = 26; for (let i = 0; i < N; i++) { if (H(i + seed) < .05) continue; x.globalAlpha = .65 + .35 * H(i * 3 + seed); x.lineWidth = lw * (1 + amp * Math.sin(i * .5 + seed)); x.beginPath(); x.moveTo(ax + (bx - ax) * i / N, ay + (by - ay) * i / N); x.lineTo(ax + (bx - ax) * (i + 1.2) / N, ay + (by - ay) * (i + 1.2) / N); x.stroke(); } x.globalAlpha = 1; };
+  const glyphs = (x, str, r, n, px, off, seed) => { x.font = '700 ' + px + 'px "Yu Mincho","MS Mincho","Noto Serif JP",serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < n; i++) { if (H(i + seed) < .07) continue; x.save(); x.rotate(i / n * TT + off); x.translate(0, -r * C); x.globalAlpha = .55 + .45 * H(i * 7 + seed); x.fillText(str[i % str.length], 0, 0); x.restore(); } x.globalAlpha = 1; };
+  const star = (x, r, k, lw, rot, seed) => { const P = i => [Math.cos(rot + i * TT / k) * r * C, Math.sin(rot + i * TT / k) * r * C]; for (let i = 0; i < k; i++) { const a = P(i), b = P((i + (k === 5 ? 2 : k === 6 ? 2 : 1)) % k); line(x, a[0], a[1], b[0], b[1], lw, .55, seed + i * 9); } };
+  const rune = (x, cx, cy, sz, seed) => { x.lineWidth = 4; x.beginPath(); let px = cx + (H(seed) - .5) * sz, py = cy - sz / 2; x.moveTo(px, py); for (let j = 1; j < 5; j++) { px = cx + (H(seed + j) - .5) * sz * 1.2; py = cy - sz / 2 + j * sz / 4; x.lineTo(px, py); } x.stroke(); x.beginPath(); x.moveTo(cx - sz * .45, cy + (H(seed + 9) - .5) * sz * .5); x.lineTo(cx + sz * .45, cy + (H(seed + 10) - .5) * sz * .5); x.stroke(); };
+  const [c1, x1] = mk(), [c2, x2] = mk();
+  // 外の層
+  ring(x1, .985, 10, .5, 3, .03); ring(x1, .95, 2.6, .2, 11, .06); ring(x1, .92, 6, .6, 17, .09);
+  glyphs(x1, '封閉異次元棺鎖亡魂贄闇獄呪縛葬冥界', .835, 30, 46, 0, 40);
+  ring(x1, .765, 5, .45, 23, .05); ring(x1, .745, 1.6, .2, 29, .12);
+  for (let i = 0; i < 120; i++) { if (H(i + 500) < .25) continue; const a = i / 120 * TT, r0 = .765, r1 = .765 + (i % 5 === 0 ? .03 : .014); x1.lineWidth = i % 5 === 0 ? 4 : 2; x1.beginPath(); x1.moveTo(Math.cos(a) * r0 * C, Math.sin(a) * r0 * C); x1.lineTo(Math.cos(a) * r1 * C, Math.sin(a) * r1 * C); x1.stroke(); }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TT; x1.save(); x1.rotate(a); x1.translate(0, -.955 * C); x1.lineWidth = 3; x1.beginPath(); x1.moveTo(0, -12); x1.lineTo(9, 0); x1.lineTo(0, 12); x1.lineTo(-9, 0); x1.closePath(); x1.stroke(); x1.restore(); }
+  // 内の層
+  ring(x2, .7, 4, .5, 31, .1); star(x2, .7, 5, 6.5, -Math.PI / 2, 600);
+  ring(x2, .455, 3.4, .4, 37, .07); star(x2, .455, 6, 4, -Math.PI / 2, 700); star(x2, .455, 3, 3, Math.PI / 2, 760);
+  ring(x2, .3, 6, .5, 41, .05); ring(x2, .272, 1.6, .2, 43, .1);
+  glyphs(x2, '棺鎖封魂', .205, 12, 30, 0, 800);
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * TT / 5, px = Math.cos(a) * .7 * C, py = Math.sin(a) * .7 * C; x2.lineWidth = 4.5; x2.beginPath(); x2.arc(px, py, 38, 0, TT); x2.stroke(); x2.lineWidth = 2; x2.beginPath(); x2.arc(px, py, 27, 0, TT); x2.stroke(); rune(x2, px, py, 30, 900 + i * 13); }
+  for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + i * TT / 6, px = Math.cos(a) * .455 * C, py = Math.sin(a) * .455 * C; x2.lineWidth = 3; x2.beginPath(); x2.arc(px, py, 20, 0, TT); x2.stroke(); rune(x2, px, py, 16, 950 + i * 7); }
+  const blur = c => { const b = document.createElement('canvas'); b.width = b.height = S; const y = b.getContext('2d'); y.filter = 'blur(16px)'; y.drawImage(c, 0, 0); y.filter = 'blur(5px)'; y.drawImage(c, 0, 0); y.filter = 'none'; return b; };
+  const T = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
+  return CIRCLE = { sharp: [T(c1), T(c2)], soft: [T(blur(c1)), T(blur(c2))] };
+}
+
 function altar(scene, clip, env) {
   const g = new THREE.Group(); g.visible = false; scene.add(g);
   const M = o => new THREE.MeshStandardMaterial({ envMap: env, clippingPlanes: [clip], flatShading: true, ...o });
@@ -264,9 +294,27 @@ function altar(scene, clip, env) {
     add(rough(new THREE.IcosahedronGeometry(.08, 0), .05, i + 100), ember, 0, 0, hgt + .07, grp);
     tops.push([x + Math.sin(grp.rotation.y) * hgt, y - Math.sin(grp.rotation.x) * hgt, hgt + .14]);
   }
+  // 魔法陣：祭壇の下の地面（盤の面）に、図形の組み合わせで描く。暗い赤黒の線が、熱を持つと赤く脈打って燃える
+  const CT = circleTex(), circ = [];
+  [[0, 5.3, .05], [1, 5.3, .06]].forEach(([li, size, z], li2) => {
+    const pl = new THREE.PlaneGeometry(size, size), grp = new THREE.Group(); grp.position.z = z; g.add(grp);
+    const mat = (map, add, col, op) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, color: col, opacity: op, clippingPlanes: [clip], polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const ink = mat(CT.sharp[li], false, 0x3a0710, .9), glow = mat(CT.sharp[li], true, 0x000000, 1), bloom = mat(CT.soft[li], true, 0x000000, 1);
+    [ink, glow, bloom].forEach((m, j) => { const o = new THREE.Mesh(pl, m); o.position.z = j * .004; o.renderOrder = 2 + j; grp.add(o); });
+    circ.push({ grp, ink, glow, bloom, dir: li2 ? -1 : 1, rate: li2 ? .09 : .05 });
+  });
   return { g, tops, gems, runeMat: rune, gemMat: gem, update(clock, k, hot = 0) {   // hot＝祭壇が光って燃える強さ（0〜1）。刻み・宝玉・石が暗赤に熱を持つ
     ember.emissiveIntensity = .9 + .5 * Math.sin(clock * 11) * Math.sin(clock * 7.3) + hot * 2.5; rune.emissiveIntensity = .15 + k * (.35 + .15 * Math.sin(clock * 2.3)) + hot * 2; gem.emissiveIntensity = .5 + k * (.5 + .2 * Math.sin(clock * 3.1)) + hot * 2.2;
     rune.emissive.setRGB(.353 + hot * .5, .04 + hot * .08, .078); stone.emissive.setRGB(.165 + hot * .4, .04 + hot * .02, .05); stone.emissiveIntensity = .45 + hot * .75; stone2.emissive.setRGB(.14 + hot * .38, .04 + hot * .02, .04); stone2.emissiveIntensity = .45 + hot * .75;
+    // 魔法陣：ふだんは暗い赤黒の線がかすかに脈打ち、熱を持つと赤く強く燃えて、ゆっくり逆向きに回る
+    const fl = Math.sin(clock * 9) * Math.sin(clock * 5.3), pulse = .5 + .5 * Math.sin(clock * (3 + hot * 5));
+    circ.forEach((c, i) => {
+      const gi = k * (.1 + .08 * pulse) + hot * (.75 + .45 * pulse + .2 * fl), bi = k * .05 + hot * (.5 + .3 * pulse);
+      c.glow.color.setRGB(gi * 1.0, gi * (.1 + hot * .1), gi * .07); c.bloom.color.setRGB(bi * 1.0, bi * (.1 + hot * .08), bi * .06);
+      c.ink.opacity = .9 * Math.min(1, k * 1.6); c.ink.color.setRGB(.17 + hot * .3, .02, .04);
+      c.grp.rotation.z = c.dir * (clock * (c.rate + hot * .12) + .08 * Math.sin(clock * 1.3 + i)); c.grp.scale.setScalar(1 + hot * .025 * pulse + (i ? .0 : .0));
+      c.grp.visible = k > .01;
+    });
   } };
 }
 
@@ -682,13 +730,13 @@ export function build(ctx) {
     // 祭壇：棺が出る前に、地面から立体の祭壇が現れ、その真ん中から棺が出る
     {
       const ak = io(seg(t, HOLD, HOLD + 600)), k1 = ak * (1 - io(seg(t, T.SINK1 + 300, T.SINK1_END + 400))), k2 = ak * (1 - io(seg(t, T.SHATTER + 900, T.SHATTER + 1700)));
-      const hot2 = seg(t, T.SHATTER - 1900, T.SHATTER - 150) * (1 - seg(t, T.SHATTER + 350, T.SHATTER + 1500)) * (.85 + .15 * Math.sin(clock * 17));   // 相手側の祭壇：棺が砕ける前に光って燃える
+      const hot2 = Math.pow(seg(t, T.SHATTER - 2300, T.SHATTER - 150), 1.3) * (1 - seg(t, T.SHATTER + 350, T.SHATTER + 1500)) * (.85 + .15 * Math.sin(clock * 17));   // 相手側の祭壇：棺が砕ける前に光って燃える
       const hot1 = Math.max(.7 * seg(t, T.RISE1 - 400, T.RISE1 + 300) * (1 - seg(t, T.RISE1_END, T.RISE1_END + 700)), seg(t, T.LEAK - 400, T.BURST) * (1 - seg(t, T.BURST + 300, T.BURST + 1500))) * (.85 + .15 * Math.sin(clock * 15));   // 自分側の祭壇：棺が出る時と、特殊召喚の前
       for (const [A, c, k, hot] of [[AL1, R1c, k1, hot1], [AL2, R2c, k2, hot2]]) {
         A.g.visible = k > .01 && dim > .01; if (!A.g.visible) continue;
         A.g.position.set(c.x, c.y, lerp(-.5 * K, 0, k)); A.g.scale.setScalar(K); A.update(clock, k, hot);
         if (hot > .02) {   // 暗赤の炎と煙が、石の台座の割れ目から立ちのぼる
-          for (let n = 0; n < (LIGHT ? 14 : 26); n++) { const a = H(n + 891) * TAU, r = (1.35 + H(n + 892) * .7) * K, f = (H(n + 893) + clock * (.7 + H(n + 894) * .6)) % 1, sw = Math.sin(clock * 6 + n * 1.7) * .07 * K * f; fine.put(c.x + Math.cos(a) * r + sw, c.y + Math.sin(a) * r * .9 + sw * .6, (.12 + f * 1.5) * K * (.8 + H(n + 895) * .6), (.17 - f * .11) * K, f < .35 ? [1.9, .35, .08] : [1.2, .1, .05], hot * (1 - f) * .6); }
+          for (let n = 0; n < (LIGHT ? 20 : 36); n++) { const a = H(n + 891) * TAU, r = (1.4 + H(n + 892) * 1.35) * K, f = (H(n + 893) + clock * (.7 + H(n + 894) * .6)) % 1, sw = Math.sin(clock * 6 + n * 1.7) * .07 * K * f; fine.put(c.x + Math.cos(a) * r + sw, c.y + Math.sin(a) * r * .9 + sw * .6, (.12 + f * 1.5) * K * (.8 + H(n + 895) * .6), (.17 - f * .11) * K, f < .35 ? [1.9, .35, .08] : [1.2, .1, .05], hot * (1 - f) * .6); }
           for (let n = 0; n < (LIGHT ? 6 : 10); n++) { const a = H(n + 901) * TAU, r = (1.3 + H(n + 902) * .8) * K, f = (H(n + 903) + clock * .3) % 1; dust.put(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * .9, (.6 + f * 2.2) * K, (.4 + f * .5) * K, [.06, .01, .015], hot * (1 - f) * .5); }
           fine.put(c.x, c.y, .3 * K, 3.2 * K, [1.4, .2, .1], hot * .18);
         }
