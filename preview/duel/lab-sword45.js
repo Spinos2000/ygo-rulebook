@@ -36,7 +36,7 @@ function stateAt(mode, t) {
     r.desc = LAND.map(a => sg(t, a, a + 1000));
     r.mood = io(sg(t, 0, 700)) * (1 - .6 * io(sg(t, 3300, 4800)));
     r.front = lerp(.3, 1.2, io(sg(t, 1400, 3300)));
-    r.beam = sg(t, 1400, 2500) * lerp(1, .3, io(sg(t, 3600, 5200)));
+    r.beam = sg(t, 1400, 2500) * lerp(1, .22, io(sg(t, 3300, 4600)));
     r.sky = io(sg(t, 500, 2000)) * lerp(1, .6, sg(t, 3500, 5500));
     r.fog = io(sg(t, 100, 900));
   } else if (mode === 'turn1' || mode === 'turn2' || mode === 'turn3') {
@@ -81,11 +81,11 @@ function sky(scene) {
 /** 机の面に這う霧：体積（レイマーチ）。盤の上の低い箱の中を、視線に沿って濃さを積算する。暗い青緑で、光の降りる所だけ薄緑に染まる。下の描画面（必須事項22） */
 function fogGreen(scene, board, K) {
   const Hf = 1.35 * K, bmin = new THREE.Vector3(board.x - board.w * .5, board.y - board.h * .47, .02), bmax = new THREE.Vector3(board.x + board.w * .5, board.y + board.h * .47, .02 + Hf);
-  const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, k: { value: 0 }, bmin: { value: bmin }, bmax: { value: bmax }, K: { value: K }, c1: { value: new THREE.Vector2(99, 99) }, g1: { value: 0 } };
+  const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, k: { value: 0 }, bmin: { value: bmin }, bmax: { value: bmax }, K: { value: K }, c1: { value: new THREE.Vector2(99, 99) }, g1: { value: 0 }, SG: { value: [0, 1, 2].map(() => new THREE.Vector3()) } };
   const STEPS = LIGHT ? 7 : 11;
   const m = new THREE.Mesh(new THREE.BoxGeometry(bmax.x - bmin.x, bmax.y - bmin.y, Hf), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.FrontSide,
     vertexShader: 'varying vec3 wp; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax; uniform float time, k, K, g1; uniform vec2 c1; ${N3}
+    fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax; uniform float time, k, K, g1; uniform vec2 c1; uniform vec3 SG[3]; ${N3}
       float dens(vec3 p){
         vec3 q = (p - bmin) / (bmax - bmin); float hg = q.z;
         vec3 w = vec3(time * .06, time * .02, time * .012) * K;
@@ -109,7 +109,9 @@ function fogGreen(scene, board, K) {
             float hg = clamp((p.z - bmin.z) / (bmax.z - bmin.z), 0., 1.);
             float gl = g1 * exp(-length(p.xy - c1) / (2.2 * K));
             vec3 col = mix(vec3(.002, .005, .005), vec3(.07, .18, .16), pow(hg, .8) * .8 + .2 * (1. - d));   // 下は黒、上の縁は暗い青緑
-            col += vec3(.16, .5, .34) * gl * (.4 + .6 * (1. - hg));                                          // 光の降りる所は薄緑に染まる
+            col += vec3(.16, .5, .34) * gl * (.4 + .6 * (1. - hg));
+            float g2 = 0.; for (int k2 = 0; k2 < 3; k2++) g2 += SG[k2].z * exp(-length(p.xy - SG[k2].xy) / (1.25 * K));
+            col += vec3(.08, .75, .36) * g2 * (.45 + .9 * hg);   // 緑の炎の光が霧に映り込む                                          // 光の降りる所は薄緑に染まる
             float a = 1. - exp(-d * 6.5 * dt / K); col *= 1. - .5 * A;
             acc += (1. - A) * a * col; A += (1. - A) * a;
           }
@@ -128,12 +130,12 @@ function sunBeam(scene, K, S, T) {
   const axis = T.clone().sub(S).normalize(), e1 = new THREE.Vector3().crossVectors(axis, V(1, 0, 0)).normalize(), e2 = new THREE.Vector3().crossVectors(axis, e1).normalize();
   const bmin = V(T.x - 3.6 * K, T.y - 3.3 * K, 0), bmax = V(T.x + 3.6 * K, T.y + 6.4 * K, 11.5 * K);
   const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, I: { value: 0 }, front: { value: 0 }, S: { value: S }, T: { value: T }, axis: { value: axis }, e1: { value: e1 }, e2: { value: e2 }, bmin: { value: bmin }, bmax: { value: bmax }, K: { value: K }, SL: { value: S.distanceTo(T) } };
-  const STEPS = LIGHT ? 14 : 24;
+  const STEPS = LIGHT ? 16 : 32;
   const m = new THREE.Mesh(new THREE.BoxGeometry(bmax.x - bmin.x, bmax.y - bmin.y, bmax.z - bmin.z), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, ...ADD, side: THREE.FrontSide,
     vertexShader: 'varying vec3 wp; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax, S, T, axis, e1, e2; uniform float time, I, front, K, SL; ${N3}
       void main(){
-        vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);   // 卓ごと傾いているので、盤の座標へ戻して測る
+        vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
         vec3 inv = 1. / rd, t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
         float ta = max(max(tmin.x, tmin.y), max(tmin.z, 0.)), tb = min(min(tmax.x, tmax.y), tmax.z);
         if (tb <= ta) discard;
@@ -143,19 +145,24 @@ function sunBeam(scene, K, S, T) {
           vec3 p = ro + rd * tt; vec3 v = p - S;
           float s = dot(v, axis), sn = s / SL; vec3 wv = v - axis * s; float rho = length(wv);
           float zz = max(p.z, 0.) / K;
-          float R = (.8 + s / K * .2) * K * (1. + 1.15 * exp(-zz / 1.4));               // 地面に近いほど広がる（屈折して広がる）
-          float edge = smoothstep(1.15, .25, rho / R);
-          float phi = atan(dot(wv, e2), dot(wv, e1));
-          float n1 = n3(vec3(p / K * vec3(1.5, 1.5, .7)) + vec3(time * .07, time * .05, time * .3));
-          float rays = pow(sin(phi * 15. + n1 * 4.2 + s / K * .3) * .5 + .5, 4.) * 1.15 + .05;
-          float head = smoothstep(front, front - .2, sn);
-          float pool = exp(-zz * 2.0) * exp(-dot(p.xy - T.xy, p.xy - T.xy) / (4.5 * K * K));
-          float d = (edge * rays * (.4 + 1.1 * n1) * (1.15 - sn * .55) + pool * .55 * (.6 + .6 * n1)) * head;
-          vec3 col = mix(vec3(.3, 1.1, .6), vec3(1.2, 1.6, 1.25), clamp(pool * .8 + edge * (1. - sn) * .5, 0., 1.));
+          float R = (.78 + s / K * .16) * K * (1. + .9 * exp(-zz / 1.4));                 // 地面に近いほど広がる（屈折して広がる）
+          float rr = rho / R, edge = smoothstep(1.02, .35, rr);
+          vec3 lat = normalize(cross(axis, rd)); float rx = dot(wv, lat) / R, phi = rx * 3.14159;   // 視線に直角な向きで筋を切る＝どの向きから見ても筋が潰れずに立つ
+          float n1 = n3(vec3(p / K * vec3(1.6, 1.6, .7)) + vec3(time * .07, time * .05, time * .3));
+          float n2 = n3(vec3(rx * 2.6, s / K * .45, time * .12)), dp = n3(vec3(rx * 5. + 3., s / K * .2, dot(wv, cross(axis, lat)) / K * 1.3 + time * .1));   // dp：奥行き方向の濃淡
+          float thick = pow(sin(phi * 5. + n2 * 3.4 + s / K * .12) * .5 + .5, 11.);                 // 太い束
+          float thin = pow(sin(phi * 27. + n1 * 5. + s / K * .22 + time * .4) * .5 + .5, 22.);       // 細い束
+          float mid = pow(sin(phi * 12. - n2 * 4. - time * .25) * .5 + .5, 14.);
+          float rays = (.015 + thick * 1.5 + mid * 1.2 + thin * 1.5) * (.35 + 1.3 * dp);
+          float core = exp(-rr * rr * 16.);                                                          // 軸の芯
+          float head = smoothstep(front, front - .16, sn);
+          float pool = exp(-zz * 2.4) * exp(-dot(p.xy - T.xy, p.xy - T.xy) / (4. * K * K));
+          float d = (edge * rays * (.25 + 1.3 * n1) * (1.2 - sn * .55) + core * .12) * head + pool * .05 * (.5 + .7 * n1) * head;
+          vec3 col = mix(vec3(.2, 1.0, .5), vec3(.9, 1.4, 1.0), clamp(core * .5 + thin * .45 + mid * .2, 0., 1.));
           acc += d * col * dt / K;
           tt += dt;
         }
-        vec3 o = acc * I * .62; gl_FragColor = vec4((1. - exp(-o * 1.3)) * 1.6, 1.);
+        vec3 o = acc * I * .8; gl_FragColor = vec4((1. - exp(-o * 1.5)) * 1.15, 1.);
       }`.replaceAll('${STEPS}', String(STEPS)) }));
   m.position.set((bmin.x + bmax.x) / 2, (bmin.y + bmax.y) / 2, (bmin.z + bmax.z) / 2); m.renderOrder = 3.0; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u, axis, e1, e2 };
@@ -164,31 +171,35 @@ function sunBeam(scene, K, S, T) {
 /** 緑の炎の剣3本：刃の形（つば・切っ先）を芯にして、炎が刃を包んで上へ昇る体積（レイマーチ）。消える時は揺らいで先からちぎれる */
 function flames(scene, K, org, box) {
   const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, vis: { value: 1 }, K: { value: K }, bmin: { value: box.min }, bmax: { value: box.max }, SW: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, SS: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
-  const STEPS = LIGHT ? 16 : 26;
+  const STEPS = LIGHT ? 18 : 30;
   const m = new THREE.Mesh(new THREE.BoxGeometry(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, ...ADD, side: THREE.FrontSide,
     vertexShader: 'varying vec3 wp; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax; uniform vec4 SW[3], SS[3]; uniform float time, vis, K; ${N3}
       const float LEN = ${LEN.toFixed(2)}, GB = ${GB.toFixed(2)};
-      float one(vec3 q, vec4 sw, vec4 ss, float n, float n2, out float core){
+      float one(vec3 q, vec4 sw, vec4 ss, float nt, float n2, out float inner, out float core){
         float th = sw.w, c = cos(th), s = sin(th); vec3 r = q - sw.xyz;
         float lx = r.x * c - r.z * s, lz = r.x * s + r.z * c, ly = r.y;
         float a = -lz, ext = ss.y, life = ss.x;
-        lx += ext * sin(time * 9. + a * 2.4 + ss.w * 6.) * .3 * (.25 + a / LEN);          // 消える時は横へなびく
+        lx += (n2 - .5) * .09 + ext * sin(time * 9. + a * 2.4 + ss.w * 6.) * .3 * (.25 + a / LEN);   // 熱のゆらぎ・消える時は横へなびく
         float tb = clamp((a - GB) / (LEN - GB), 0., 1.), up = max(-a, 0.);
         float bw = a < GB ? .06 : .19 * (1. - pow(tb, 1.7));
-        float baseW = a < 0. ? .12 * (1. - clamp(up / 1.3, 0., 1.)) : bw;
-        float hw = baseW * .9 + (.05 + .27 * n * (1. + .9 * (1. - tb))) * (a < 0. ? .8 : 1.);
-        float rr = length(vec2(lx / hw, ly / (hw * 1.5)));
-        float d = smoothstep(1.05, .08, rr) * smoothstep(LEN + .25, LEN - .1, a) * (1. - smoothstep(.8, 1.35, up));
-        float cw = bw + .03; core = smoothstep(.6, 0., length(vec2(lx / cw, ly / (cw * 1.6)))) * step(0., a) * smoothstep(LEN + .02, LEN - .08, a);
+        float baseW = a < 0. ? .1 * (1. - clamp(up / 1.1, 0., 1.)) : bw;
+        float w0 = baseW * 1.05 + .065;
+        float rrO = length(vec2(lx / w0, ly / (w0 * 1.6)));
+        float reach = 1. + 2.0 * nt * (1. + .6 * (1. - tb) + up * .3);                 // 縦に長い舌：雑音が高いほど遠くまで伸びる
+        float rrN = rrO / reach + (.5 - nt) * .75 + (.5 - n2) * .3;
+        float outer = pow(smoothstep(1., .04, rrN), 1.35) * (.25 + 1.25 * smoothstep(.28, .72, n2 * .5 + nt * .6));   // 炎の舌：濃淡のはっきりした縦長のゆらぎ
+        inner = pow(smoothstep(1., .1, rrO / (1. + .9 * nt) + (.5 - n2) * .4), 1.3);                       // 内炎（明るく細い）
+        float cw = bw + .03; core = smoothstep(.62, 0., length(vec2(lx / cw, ly / (cw * 1.7)))) * step(0., a) * smoothstep(LEN + .02, LEN - .08, a);
+        float endk = smoothstep(LEN + .3, LEN - .1, a) * (1. - smoothstep(.5, 1.1, up));
         float cut = 1.08 - ext * 1.35;
         float keep = smoothstep(cut + .12, cut - .12, tb + (n2 - .5) * .45 + (a < 0. ? .35 : 0.));   // 先からちぎれて消える
         float gut = mix(1., .3 + .7 * n3(vec3(time * 5. + ss.w * 9., ss.w * 3., 0.)), ext);             // 明滅
-        float k = keep * gut * life; core *= k;
-        return d * k;
+        float k = keep * gut * life * endk; core *= keep * gut * life; inner *= k;
+        return outer * k;
       }
       void main(){
-        vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);   // 卓ごと傾いているので、盤の座標へ戻して測る
+        vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
         vec3 inv = 1. / rd, t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
         float ta = max(max(tmin.x, tmin.y), max(tmin.z, 0.)), tb = min(min(tmax.x, tmax.y), tmax.z);
         if (tb <= ta) discard;
@@ -196,41 +207,53 @@ function flames(scene, K, org, box) {
         vec3 acc = vec3(0.);
         for (int i = 0; i < ${STEPS}; i++) {
           vec3 p = ro + rd * tt, q = p / K;
-          float n = fb3(vec3(q.x * 1.9, q.y * 1.9, q.z * 1.3 - time * 1.7)), n2 = n3(vec3(q.x * 3.3, q.y * 3.3, q.z * 2.4 - time * 2.9) + 11.);
-          float dens = 0., core = 0.;
-          for (int k = 0; k < 3; k++) { float c1; float d = one(q, SW[k], SS[k], n, n2, c1); dens += d; core = max(core, c1); }
-          if (dens > .003 || core > .003) {
-            vec3 col = mix(vec3(.0, .38, .2), vec3(.1, 1.0, .42), smoothstep(.1, .7, dens));
-            col = mix(col, vec3(1.0, 1.8, 1.15), clamp(core * .8 + smoothstep(.85, 1.4, dens) * .25, 0., 1.));
-            acc += col * (dens * .8 + core * .5) * dt / K * 1.7;
+          float nt = fb3(vec3(q.x * 3.4, q.y * 3.4, q.z * .55 - time * 2.6)), n2 = n3(vec3(q.x * 4.2, q.y * 4.2, q.z * 1.5 - time * 3.4) + 11.);
+          float dO = 0., dI = 0., dC = 0.;
+          for (int k = 0; k < 3; k++) { float i1, c1; float d = one(q, SW[k], SS[k], nt, n2, i1, c1); dO += d; dI += i1; dC = max(dC, c1); }
+          if (dO > .003 || dC > .003) {
+            vec3 c = vec3(.0, .72, .3) * dO * .85 + vec3(.2, 1.15, .5) * dI * .4 + vec3(.7, 1.4, .9) * dC * .12;
+            acc += c * dt / K * 1.5;
           }
           tt += dt;
         }
-        gl_FragColor = vec4(acc * vis, 1.);
+        vec3 o = acc * vis; gl_FragColor = vec4((1. - exp(-o * 1.2)) * 1.2, 1.);
       }`.replaceAll('${STEPS}', String(STEPS)) }));
   m.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2); m.renderOrder = 3.3; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
 
-/** 剣の刃の立体：厚みのある面取りの刃（6つに割れる）・柄と十字のつば。向きは「柄が上（+z）、切っ先が下」。K単位 */
+/** 剣の刃の立体：厚みのある面取りの刃（中央の稜線つき・6つに割れる）・十字のつば（反りと宝玉）・巻いた柄・柄頭。向きは「柄が上（+z）、切っ先が下」。K単位 */
 function makeSword(scene, th) {
   const og = new THREE.Group(); og.rotation.y = th; scene.add(og);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x2f7a5a, emissive: 0x1fa866, emissiveIntensity: .7, metalness: .3, roughness: .35, transparent: true, flatShading: true });
-  const matG = new THREE.MeshStandardMaterial({ color: 0x6fb896, emissive: 0x2fbf78, emissiveIntensity: .7, metalness: .5, roughness: .3, transparent: true });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1b5d47, emissive: 0x16a060, emissiveIntensity: .5, metalness: .35, roughness: .55, transparent: false, flatShading: false });
+  const matG = new THREE.MeshStandardMaterial({ color: 0x3f9a78, emissive: 0x28c070, emissiveIntensity: .45, metalness: .45, roughness: .45, transparent: false });
+  const matE = new THREE.MeshStandardMaterial({ color: 0xcfffe0, emissive: 0x7dffb0, emissiveIntensity: 1.3, roughness: .4, transparent: true });
   const bwAt = t => .19 * (1 - Math.pow(t, 1.7)), NSEG = 6, chunks = [];
   for (let j = 0; j < NSEG; j++) {
     const t0 = j / NSEG, t1 = (j + 1) / NSEG, h = (LEN - GB) / NSEG;
-    const g = new THREE.CylinderGeometry(bwAt(t0), Math.max(bwAt(t1), .001), h, 4, 1); g.scale(1, 1, .3); g.rotateX(Math.PI / 2);
+    const g = new THREE.CylinderGeometry(bwAt(t0), Math.max(bwAt(t1), .001), h, 6, 1); g.scale(1, 1, .3); g.rotateX(Math.PI / 2);
     const m = new THREE.Mesh(g, mat); m.position.z = -(GB + (j + .5) * h); og.add(m);
     chunks.push({ m, z0: m.position.z, v: [(H(j * 3 + 1) - .5) * 1.5, (H(j * 3 + 2) - .5) * 1.1, (H(j * 3 + 3) - .3) * .5], s: [(H(j + 40) - .5) * 5, (H(j + 50) - .5) * 5, (H(j + 60) - .5) * 5], mat });
   }
   const hilt = new THREE.Group(); hilt.position.z = -GB / 2; og.add(hilt);   // 柄とつば（中心は柄の真ん中）
-  const part = (w, d, hh, x, z, ry = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, d, hh), matG); b.position.set(x, 0, z); b.rotation.y = ry; hilt.add(b); };
-  part(1.05, .1, .1, 0, -GB / 2); part(.2, .12, .16, .52, -GB / 2, .5); part(.2, .12, .16, -.52, -GB / 2, -.5);   // 十字のつばと、先の反り
-  const gg = new THREE.CylinderGeometry(.045, .045, GB, 8, 1); gg.rotateX(Math.PI / 2); hilt.add(new THREE.Mesh(gg, matG));
-  const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(.085, 1), matG); pom.position.z = GB / 2 + .03; hilt.add(pom);
+  const box = (w, d, hh, x, z, ry = 0, m = matG) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, d, hh), m); b.position.set(x, 0, z); b.rotation.y = ry; hilt.add(b); return b; };
+  box(.36, .15, .15, 0, -GB / 2);                                                                 // つばの中央
+  for (const sd of [-1, 1]) {   // 反ったつばの腕：細くなりながら柄頭の側へ反る、なめらかな管
+    const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12, x = .12 + u * .74; pts.push(new THREE.Vector3(sd * x, 0, -GB / 2 + Math.pow(u, 2.2) * .3)); }
+    for (let i = 0; i < 12; i++) {
+      const a_ = pts[i], b_ = pts[i + 1], len = a_.distanceTo(b_), r0 = .075 * (1 - i / 12) + .018, r1 = .075 * (1 - (i + 1) / 12) + .018;
+      const g = new THREE.CylinderGeometry(r1, r0, len * 1.04, 8, 1); g.scale(1, 1, .75);
+      const m = new THREE.Mesh(g, matG); m.position.copy(a_).add(b_).multiplyScalar(.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b_.clone().sub(a_).normalize()); hilt.add(m);
+    }
+  }
+  for (const sd of [-1, 1]) { const tip = new THREE.Mesh(new THREE.IcosahedronGeometry(.055, 1), matE); tip.position.set(sd * .87, 0, -GB / 2 + .31); hilt.add(tip); }
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.075, 0), matE); gem.scale.set(1, .8, 1.5); gem.position.set(0, -.085, -GB / 2); hilt.add(gem);   // 宝玉
+  const gg = new THREE.CylinderGeometry(.05, .05, GB, 10, 1); gg.rotateX(Math.PI / 2); hilt.add(new THREE.Mesh(gg, mat));
+  for (const z of [-.14, 0, .14]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(.062, .016, 6, 14), matG); ring.position.z = z; hilt.add(ring); }   // 柄の巻き
+  const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(.095, 1), matG); pom.position.z = GB / 2 + .04; hilt.add(pom);
   chunks.push({ m: hilt, z0: -GB / 2, v: [(H(91) - .5) * 1.2, (H(92) - .5) * 1, .3], s: [(H(93) - .5) * 4, (H(94) - .5) * 4, (H(95) - .5) * 4], mat: matG, isHilt: true });
-  return { og, mat, matG, chunks };
+  return { og, mat, matG, matE, chunks };
 }
 
 export function build(ctx) {
@@ -250,6 +273,7 @@ export function build(ctx) {
   const beam = sunBeam(scene, K, S, Tg);
   const fl = flames(scene, KS, V(fx, fy, 0), { min: V(fx - 3.9 * K, fy - 1.3 * K, 0), max: V(fx + 3.9 * K, fy + 1.3 * K, 11 * K) });
   const fine = softMotes(scene, LIGHT ? 700 : 1100, { order: 3.4 }), dust = softMotes(scene, LIGHT ? 120 : 220, { order: 3.2, additive: false });
+  for (const mm of [fine.mesh, dust.mesh]) { const al_ = mm.geometry.getAttribute('al'), g_ = new THREE.IcosahedronGeometry(1, 3); g_.setAttribute('al', al_); mm.geometry = g_; }   // 粒を丸く細かい多面体に（角ばって見えないように）
   /* 刃の立体 */
   const SW = SLOT.map(s => makeSword(scene, s.th));
   for (const s of SW) s.og.scale.setScalar(KS);
@@ -281,7 +305,8 @@ export function build(ctx) {
     // 背景
     bg.u.time.value = c; bg.u.sky.value = r.sky * vis; bg.u.mood.value = 1 - r.mood * .85;
     fog.u.time.value = c; fog.u.k.value = r.fog * (.35 + .65 * Math.min(1, r.mood * 2.2 + .35)) * vis; fog.meshes[0].visible = fog.u.k.value > .01;
-    fog.u.c1.value.set(fx, fy); fog.u.g1.value = (r.beam * 2.6 + .3) * vis;
+    fog.u.c1.value.set(fx, fy); fog.u.g1.value = (r.beam * .65 + .3) * vis;
+    SLOT.forEach((s_, i) => { const d_ = r.desc[i], l_ = d_ <= 0 ? 0 : Math.min(1.1, (.45 + .55 * out(sg(d_, 0, .8))) * (1 - r.ext[i]) * (1 - sg(r.brk[i], .3, .6))); fog.u.SG.value[i].set((fx / KS + s_.x) * KS, fy, l_ * vis * 1.1); });
     // 天の光
     beam.u.time.value = c; beam.u.front.value = r.front; beam.u.I.value = r.beam * vis * 1.2; beam.m.visible = beam.u.I.value > .01;
     // 剣の状態
@@ -300,10 +325,12 @@ export function build(ctx) {
       sw.og.visible = shown;
       const crack = sg(q.b, 0, .3), split = sg(q.b, .3, 1), hot = crack * (1 - sg(split, .05, .6));
       const alpha = vis * Math.min(1, q.d * 3) * (1 - sg(q.e, .55, .95));
-      sw.mat.opacity = sw.matG.opacity = alpha;
+      sw.mat.opacity = sw.matG.opacity = sw.matE.opacity = alpha;
+      const solid = alpha > .985;   // ふだんは不透明の金属、薄れる間は加算（半透明の重なりで網目が出るのを避ける）
+      if (sw.solid !== solid) { sw.solid = solid; for (const m_ of [sw.mat, sw.matG, sw.matE]) { m_.transparent = !solid; m_.blending = solid ? THREE.NormalBlending : THREE.AdditiveBlending; m_.depthWrite = solid; m_.needsUpdate = true; } }
       const dim = 1 - .8 * sg(q.e, .1, .8);
-      sw.mat.emissiveIntensity = (.7 + 3.4 * hot) * dim; sw.matG.emissiveIntensity = (.7 + 3 * hot) * dim;
-      sw.mat.emissive.setRGB(.12 + .6 * hot, .66 + .3 * hot, .4 + .5 * hot);
+      sw.mat.emissiveIntensity = (.5 + 1.9 * hot) * dim; sw.matG.emissiveIntensity = (.45 + 1.7 * hot) * dim; sw.matE.emissiveIntensity = (1.3 + 1.2 * hot) * dim;
+      sw.mat.emissive.setRGB(.09 + .6 * hot, .63 + .3 * hot, .38 + .5 * hot);
       for (const ch of sw.chunks) {
         const jit = crack * (1 - split) * .012;
         const u2 = split, fade = 1 - sg(split, .65, 1);
@@ -324,21 +351,21 @@ export function build(ctx) {
     const bI = r.beam * vis;
     if (bI > .02) {
       const ax = beam.axis;
-      for (let i = 0; i < (LIGHT ? 70 : 130); i++) {   // 光の中を漂う塵
+      for (let i = 0; i < (LIGHT ? 90 : 220); i++) {   // 光の中を漂う塵
         const u1 = (H(i) + c * .028 * (.5 + H(i + 1))) % 1, zz = (.1 + u1 * 9.5) * K;
         const along = (zz - S.z) / ax.z;   // 太陽から zz の高さまでの距離
         const cx = S.x + ax.x * along, cy = S.y + ax.y * along, R = (.8 + along / K * .2) * K * (1 + 1.15 * Math.exp(-zz / K / 1.4)) * .8;
         const a = H(i + 2) * TAU + c * (.12 + H(i + 3) * .15), rr = Math.sqrt(H(i + 4)) * R;
-        fine.put(cx + Math.cos(a) * rr + Math.sin(c * .7 + i) * .04 * K, cy + Math.sin(a) * rr * .8, zz, (.025 + H(i + 5) * .07) * K, [1.1, 1.8, 1.3], bI * Math.sin(u1 * Math.PI) * (.4 + .5 * H(i + 6)) * Math.min(1, r.front * 1.2));
+        fine.put(cx + Math.cos(a) * rr + Math.sin(c * .7 + i) * .04 * K, cy + Math.sin(a) * rr * .8, zz, (i % 9 === 0 ? .07 + H(i + 5) * .06 : .012 + H(i + 5) * .04) * K, [1.1, 1.8, 1.3], bI * Math.sin(u1 * Math.PI) * (.4 + .5 * H(i + 6)) * Math.min(1, r.front * 1.2));
       }
     }
     sg_.forEach((q, i) => {   // 剣のまわりの火の粉・消える時の煙・割れる時の火花
       if (q.d <= 0.05) return;
       const gone = q.e >= 1 || q.b >= 1;
-      for (let n = 0; n < (LIGHT ? 6 : 12); n++) {
+      for (let n = 0; n < (LIGHT ? 10 : 22); n++) {
         const u1 = (H(i * 50 + n) + c * (.16 + H(i * 50 + n + 1) * .2)) % 1, side = (H(i * 50 + n + 2) - .5) * .3, a = H(i * 50 + n + 3) * LEN;
         const x = q.hx + side + Math.sin(c * 1.3 + n) * .06 - Math.sin(SLOT[i].th) * a, z = q.hz - a * Math.cos(SLOT[i].th) + u1 * 1.7;
-        fine.put(x * KS, q.hy * KS + (H(i * 50 + n + 4) - .5) * .2 * KS, z * KS, (.022 + H(i * 50 + n + 5) * .035) * KS, [.7, 2.2, 1.2], vis * (gone ? 0 : (1 - q.e) * (1 - q.b)) * Math.sin(u1 * Math.PI) * .85 * Math.min(1, q.d * 2));
+        fine.put(x * KS, q.hy * KS + (H(i * 50 + n + 4) - .5) * .2 * KS, z * KS, (.014 + H(i * 50 + n + 5) * .045) * KS, [.6, 2.3, 1.0], vis * (gone ? 0 : (1 - q.e) * (1 - q.b)) * Math.sin(u1 * Math.PI) * .85 * Math.min(1, q.d * 2));
       }
       if (q.e > .15 && q.e < 1) for (let n = 0; n < (LIGHT ? 6 : 12); n++) {   // 消された炎から立つ暗い煙
         const u1 = (H(i * 70 + n) + c * .3) % 1, a = H(i * 70 + n + 1) * LEN * (1 - q.e * .5);
