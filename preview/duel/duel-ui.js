@@ -1089,6 +1089,13 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .droot .top h1 { background: var(--band) !important; color: #fff !important; border: 0 !important; border-left: 4px solid var(--sig) !important; border-radius: 4px; box-shadow: none !important; transform: none !important; font-weight: 900 !important; padding: 2px 12px }
 .droot .fx-banner b, .fx-banner b { font-weight: 900 !important }
 
+/* 公開前の仕上げ（12-11）：残っていた細い文字と小さい文字・前のデザインの青いボタンと影 */
+.droot :is(.meta, .pl, .tag, .turn span, .net-row, .net-none, .su-note, .end-k, .end-why, dt, #setup p, #setup summary) { font-weight: 700 }
+.droot .net-row select { font-weight: 500 }
+.droot .end-btn:not(.armed) { background: var(--panel); color: var(--ink) }
+#endDlg .end-card { border: 1px solid var(--line) !important; box-shadow: var(--shadow) !important } #endDlg :is(.end-k, .end-why, dt, dd, .end-btns button small) { font-weight: 700 !important }
+.droot .su-big svg.ci, .droot .su-opts svg.ci { width: 1em; height: 1em }
+
 /* 演出中はUIを薄く消す：手札・ボタン・記録・フェイズの帯・チェーンの欄。名前とライフ（.pstrip）は残す（先輩 12-11・版をそろえて出し直し） */
 .droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: opacity .3s ease .12s, visibility 0s linear 0s }
 .droot.fx-stage .top, .droot.fx-stage .hand, .droot.fx-stage .tray, .droot.fx-stage .dock, .droot.fx-stage #chain, .droot.fx-stage .sidecol { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s linear .25s }
@@ -1161,7 +1168,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261211-0831</p>
+    <p class="menu-note ver">版：20261211-0842</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
