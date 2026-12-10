@@ -12,7 +12,7 @@ var STAMP=/[?&]v=(\d{8}-\d{4}-[0-9a-f]{10})\b/;
 var ok=new workbox.cacheableResponse.CacheableResponsePlugin({statuses:[0,200]});
 /* 印の無いファイルは、?以降を外した名前で1つだけ持つ */
 function plainKey(href){var u=new URL(href);u.search='';u.hash='';u.pathname=u.pathname.replace(/\/index\.html$/,'/');return u.href;}
-var fresh=new S.NetworkFirst({cacheName:PAGES,networkTimeoutSeconds:3,plugins:[ok,{cacheKeyWillBeUsed:function(o){return Promise.resolve(plainKey(o.request.url));}}]});
+var fresh=new S.NetworkFirst({cacheName:PAGES,networkTimeoutSeconds:3,plugins:[ok,{/* ブラウザ自身の覚え（10分）も使わず、毎回サーバーに新しいかを聞く（公開の直後に古い画面が出ないように。12-11） */requestWillFetch:function(o){return Promise.resolve(new Request(o.request.url,{cache:'no-cache',credentials:'same-origin'}));},cacheKeyWillBeUsed:function(o){return Promise.resolve(plainKey(o.request.url));}}]});
 var stamped=new S.CacheFirst({cacheName:STAMPED,plugins:[ok]});
 var lib=new S.CacheFirst({cacheName:LIB,plugins:[ok]});
 var font=new S.StaleWhileRevalidate({cacheName:FONT,plugins:[ok]});
