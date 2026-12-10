@@ -640,7 +640,7 @@ export function build(ctx) {
     shake = 0;
     const parent = R1.holder.parent; if (parent) { parent.updateMatrixWorld(); clip.copy(clipBase).applyMatrix4(parent.matrixWorld); }
     const ri = dflt(0), hi = dflt(1), fi = dflt(2), rc = relCards[ri], hc = handCards[hi], fc = foeCards[fi];
-    const leakK = seg(t, T.LEAK, T.BURST - 120) * (t < T.BURST ? 1 : 0) + (t >= T.BURST ? Math.exp(-(t - T.BURST) / 360) : 0);
+    const leakK = Math.pow(seg(t, T.LEAK, T.BURST - 120), 1.3) * (t < T.BURST ? 1 : 0) + (t >= T.BURST ? Math.exp(-(t - T.BURST) / 700) : 0);
     const bt = (t - T.BURST) / 1000, st_ = (t - T.SHATTER) / 1000;
     const phase2 = seg(t, T.RISE2 - 200, T.RISE2_END) * (1 - seg(t, T.SHATTER, T.SHATTER + 500)), chill = seg(t, T.WRAP2_END, T.SHATTER - 300) * (1 - seg(t, T.SHATTER, T.SHATTER + 500));   // 暗闇と引力の強さ／棺のまわりの冷え込み   // 暗闇と引力の強さ
 
@@ -649,9 +649,9 @@ export function build(ctx) {
       const u = b.u; u.time.value = clock; u.alpha.value = .98 * dim; b.m.visible = dim > .002; b.m.position.set(bx, by, 0);
       u.pulse.value = seg(t, T.LEAK, T.BURST) * (.5 + .5 * Math.sin(clock * 14)) * .6 + phase2 * .15;
       u.p1.value.set(R1c.x - bx, R1c.y - by); u.p2.value.set(R2c.x - bx, R2c.y - by);
-      u.g1.value = leakK * .9 + (t >= T.BURST ? Math.exp(-(t - T.BURST) / 260) * 1.2 : 0);
+      u.g1.value = leakK * .9 + (t >= T.BURST ? Math.exp(-(t - T.BURST) / 400) * .3 : 0);
       u.g2.value = seg(t, T.WRAP2_END, T.SHATTER) * .5 + (t >= T.SHATTER ? Math.exp(-(t - T.SHATTER) / 260) * .5 : 0);
-      u.flash.value = (t >= T.BURST ? Math.exp(-(t - T.BURST) / 220) * .55 : 0) + (t >= T.SHATTER ? Math.exp(-(t - T.SHATTER) / 220) * .2 : 0) + (t >= T.SHUT_END ? Math.exp(-(t - T.SHUT_END) / 120) * .2 : 0);
+      u.flash.value = (t >= T.SHATTER ? Math.exp(-(t - T.SHATTER) / 220) * .2 : 0) + (t >= T.SHUT_END ? Math.exp(-(t - T.SHUT_END) / 120) * .2 : 0);
     }
     // 盤の暗転：奥へ行くほど闇、棺のまわりだけ赤と青。相手を引きずり込む時は一段と暗く
     vl.m.visible = dim > .01; vl.u.k.value = dim * (.72 + .22 * phase2 + .12 * chill) * (1 - seg(t, T.END - 1100, T.END - 200) * 0); vl.u.time.value = clock; vl.u.S.value = K * 3.6;
@@ -698,12 +698,12 @@ export function build(ctx) {
     C.land(t >= T.EMERGE_END, hi, ri);   // 演出のあとも、特殊召喚された魔法使いはマスに残す
 
     fine.begin(); dust.begin();
-    { let w = 0; if (t >= T.SHATTER) w += Math.exp(-(t - T.SHATTER) / 120) * .5; if (t >= T.BURST) w += Math.exp(-(t - T.BURST) / 120) * .6; if (t >= T.BURST + 170) w += Math.exp(-(t - T.BURST - 170) / 110) * .3; if (t >= T.EMERGE_END) w += Math.exp(-(t - T.EMERGE_END) / 130) * .22; w = Math.min(.8, w); flashU.a.value = w; flashM.visible = w > .01; }
+    { let w = 0; if (t >= T.SHATTER) w += Math.exp(-(t - T.SHATTER) / 120) * .5; if (t >= T.EMERGE_END) w += Math.exp(-(t - T.EMERGE_END) / 130) * .22; w = Math.min(.8, w); flashU.a.value = w; flashM.visible = w > .01; }
     /* ========== 棺1：リリース ========== */
     const sink1 = io(seg(t, T.SINK1, T.SINK1_END)), riftOp1 = io(seg(t, T.RISE1 - 100, T.RISE1 + 400)) * (1 - io(seg(t, T.RISE1_END + 50, T.RISE1_END + 520))), slide1 = 1 - io(seg(t, T.RISE1 + 250, T.RISE1_END));
     const zc1 = zRest - slide1 * DEPTH + sink1 * (zHide - zRest) + (t > T.RISE1_END && t < T.SHUT ? Math.sin(t / 420) * .03 * K : 0) + (t >= T.SHUT_END && t < T.SHUT_END + 260 ? Math.sin(seg(t, T.SHUT_END, T.SHUT_END + 260) * Math.PI) * .06 * K : 0);
     const tr1 = seg(t, T.SHATTER + 300, T.LEAK) * .25 + seg(t, T.LEAK, T.BURST) * (.4 + .9 * seg(t, T.LEAK, T.BURST));
-    const shut1 = inn(seg(t, T.SHUT, T.SHUT_END)), burstOpen = out(seg(t, T.BURST, T.BURST + 260)) * (1 - io(seg(t, T.SINK1 - 200, T.SINK1_END)));
+    const shut1 = inn(seg(t, T.SHUT, T.SHUT_END)), burstOpen = io(seg(t, T.BURST, T.BURST + 760)) * (1 - io(seg(t, T.SINK1 - 200, T.SINK1_END)));
     const ajar = t < T.BURST ? seg(t, T.LEAK, T.BURST - 60) * (.05 + .06 * (.5 + .5 * Math.sin(t / 61))) : 0;
     const doorAng1 = lerp(2.05, 0, shut1) + ajar + burstOpen * 1.9;
     // 祭壇：棺が出る前に、地面から立体の祭壇が現れ、その真ん中から棺が出る
@@ -738,7 +738,8 @@ export function build(ctx) {
     R1.holder.rotation.set(tr1 && t < T.BURST ? Math.sin(t / 31) * tr1 * .03 : 0, 0, tr1 && t < T.BURST ? Math.sin(t / 27 + 1) * tr1 * .045 : 0);
     R1.doors.forEach(d => { d.pivot.rotation.y = d.s * doorAng1 + (t >= T.BURST ? Math.sin(t / 19 + d.s) * burstOpen * .05 : 0); });
     // 光が漏れる時、内側が白く光る
-    R1.velvet.emissive.setRGB(.14 + leakK * 1.6, .02 + leakK * 1.1, .06 + leakK * .1); R1.velvet.emissiveIntensity = .7 + leakK * 1.4;
+    { const ph1 = seg(t, T.RISE1 - 200, T.RISE1_END) * (1 - seg(t, T.BURST + 300, T.BURST + 800)) * (1 - shut1 * .0);   // 相手の棺の中と同じ（赤紫に強く光る）
+      R1.velvet.emissive.setRGB(.2 + .5 * ph1 * (1 - shut1) + leakK * 1.2, .02 + leakK * .6, .1 + .5 * ph1 * (1 - shut1) + leakK * .1); R1.velvet.emissiveIntensity = 1 + 1.2 * ph1 + leakK * 1.2; }
     // 自分の棺も、特殊召喚の前〜開く時に、表面・隙間・内側がワインレッドに光る（相手の棺が燃える前と同じ種類の光）
     {
       const g1 = Math.pow(seg(t, T.LEAK - 400, T.BURST), 1.2) * (1 - seg(t, T.BURST + 300, T.BURST + 1500)) * (.9 + .1 * Math.sin(clock * 19));
@@ -829,14 +830,14 @@ export function build(ctx) {
     /* 光の漏れ：棺のすき間から、筋（粒の連なり）と粒。弾ける時に一気に */
     {
       const seam = R1.holder.visible && leakK > .01;
-      leakL.intensity = seam ? leakK * 9 * (.8 + .2 * Math.sin(t / 37)) : 0; wp(R1, 0, 0, .6, leakL.position); leakL.position.y -= .4 * K;
+      leakL.intensity = seam ? leakK * 6 * (.8 + .2 * Math.sin(t / 37)) : 0; wp(R1, 0, 0, .6, leakL.position); leakL.position.y -= .4 * K;
       if (seam) {
         // 筋：すき間の縦の線から外へ放たれる粒の連なり
         for (let i = 0; i < (LIGHT ? 16 : 26); i++) {
-          const y = lerp(-1.05, 1.05, H(i + 1)), side = i % 2 ? 1 : -1, len = (.5 + H(i + 2) * 1.2) * (1 + (t >= T.BURST ? 2.4 : 0)), flick = .55 + .45 * Math.sin(t / 37 + i * 2.7);
+          const y = lerp(-1.05, 1.05, H(i + 1)), side = i % 2 ? 1 : -1, len = (.5 + H(i + 2) * 1.2) * (1 + (t >= T.BURST ? .5 : 0)), flick = .55 + .45 * Math.sin(t / 37 + i * 2.7);
           for (let n = 0; n < 7; n++) {
             const f = (.1 + n * .16) * len; wp(R1, side * f * .9 * (.4 + H(i + 3)), y + (H(i + n + 4) - .5) * .12, .34 + f * 1.1, Vp);
-            fine.put(Vp.x, Vp.y, Vp.z, (.2 - n * .02) * K, i % 3 ? YEL : [1.9, 1.1, .3], leakK * (1 - n / 7) * .3 * flick);
+            fine.put(Vp.x, Vp.y, Vp.z, (.2 - n * .02) * K, i % 3 ? YEL : [1.9, 1.1, .3], leakK * (1 - n / 7) * .42 * flick);
           }
         }
         for (let n = 0, nn = Math.floor(80 * leakK) + 8; n < nn; n++) {
@@ -844,39 +845,31 @@ export function build(ctx) {
           wp(R1, side * f * 1.5 * (.3 + H(n + 14)), y, .34 + f * 1.6, Vp);
           fine.put(Vp.x, Vp.y, Vp.z, (.05 + H(n + 15) * .1) * K, H(n + 16) > .5 ? YEL : [2.2, 1.4, .3], leakK * (1 - f) * .5);
         }
-        wp(R1, 0, 0, .34, Vp); fine.put(Vp.x, Vp.y, Vp.z, 2.6 * K, [2.2, 1.5, .35], leakK * .16); fine.put(Vp.x, Vp.y, Vp.z + .3 * K, 1.1 * K, YEL, leakK * .16);
+        wp(R1, 0, 0, .34, Vp); fine.put(Vp.x, Vp.y, Vp.z, 2.6 * K, [2.2, 1.5, .35], leakK * .09); fine.put(Vp.x, Vp.y, Vp.z + .3 * K, 1.1 * K, YEL, leakK * .09);
         // 紫の闇：すき間から重く立ちのぼる
         for (let n = 0; n < (LIGHT ? 16 : 28); n++) { const f = (H(n + 141) + clock * (.25 + H(n + 142) * .3)) % 1, sd = n % 2 ? 1 : -1; wp(R1, sd * f * 1.1 * (.4 + H(n + 143)), lerp(-1, 1, H(n + 144)), .3 + f * 1.3, Vp); dust.put(Vp.x, Vp.y, Vp.z, (.8 + H(n + 145) * 1.1) * K, [.1, .005, .015], Math.min(1, leakK * 1.3) * Math.sin(f * Math.PI)); fine.put(Vp.x, Vp.y, Vp.z, (.9 + H(n + 146)) * K, [.9, .08, .1], leakK * .18 * Math.sin(f * Math.PI)); }
       }
       // 土ぼこり：棺が地面から出る時・閉まる時・沈む時（暗い赤・紺の重いもや）
       const dustK = Math.max(t >= T.SHUT_END ? Math.exp(-(t - T.SHUT_END) / 320) : 0, seg(t, T.SINK1, T.SINK1 + 300) * (1 - seg(t, T.SINK1 + 300, T.SINK1_END)));
       if (dustK > .01) for (let n = 0; n < 60; n++) { const a = H(n + 21) * TAU, r = (.5 + H(n + 22) * 1.2) * K * (1 + (1 - dustK) * .5); dust.put(R1c.x + Math.cos(a) * r, R1c.y + Math.sin(a) * r * .8, .05 + H(n + 23) * .5 * K + (1 - dustK) * .3, (.22 + H(n + 24) * .34) * K, n % 3 ? DRED : DBLUE, dustK * .55 * (.4 + .6 * H(n + 25))); }
-      // 弾ける瞬間：放射する光の筋（粒の連なり）と大きな火花・衝撃の殻
-      if (bt >= 0 && bt < 1.1) {
-        for (let i = 0; i < (LIGHT ? 26 : 44); i++) {
-          const a = H(i + 31) * TAU, el = .2 + H(i + 32) * 1.1, dx = Math.cos(a) * Math.cos(el), dy = Math.sin(a) * Math.cos(el) * .8, dz = Math.sin(el) + .3, d = K * (.8 + 8 * (1 - Math.exp(-bt * 3.8)) * (.45 + H(i + 33)));
-          for (let n = 0; n < 8; n++) { const dd = d - n * .22 * K; if (dd < 0) break; wp(R1, 0, 0, .3, Vp); fine.put(Vp.x + dx * dd, Vp.y + dy * dd, zRest + .3 * K + dz * dd * .6, (.24 - n * .02) * K, i % 3 ? EMB : (i % 2 ? DKR : BONE), (1 - bt / 1.1) * (1 - n / 8) * .4); }
-        }
-        sparks(bt, 1.1, V(R1c.x, R1c.y, zRest + .3 * K), LIGHT ? 90 : 170, 4.6, .1, [EMB, BONE, DKR, BONE, EMB], 800);
-        for (let n = 0; n < (LIGHT ? 20 : 36); n++) { const a = H(n + 151) * TAU, d = K * (.5 + 3.6 * out(bt / 1.1)) * (.4 + H(n + 152)); dust.put(R1c.x + Math.cos(a) * d, R1c.y + Math.sin(a) * d * .8, zRest + (H(n + 153) - .3) * K, (.6 + H(n + 154)) * K, [.1, .012, .02], (1 - bt / 1.1) * .6); }
-      }
-      // 開く瞬間の豪華な演出：光の柱・闇の噴き出し・二重の衝撃・舞い上がる火の粉
+      // 12-11 先輩：爆発に見えないよう、放射する筋・火花・衝撃の殻はやめた（光と闇が棺から漏れ出し、最後に開く）
+      // 開く瞬間：光の柱（弱め）と、じわっと溢れる闇
       if (bt >= 0 && bt < 1.4) {
         const ck = Math.exp(-bt / .75), cu = out(Math.min(1, bt / .5));
-        for (let n = 0; n < (LIGHT ? 26 : 46); n++) { const zz = (n / 46) * (1.5 + 6 * cu) * K; fine.put(R1c.x + (H(n + 181) - .5) * .55 * K, R1c.y + (H(n + 182) - .5) * .4 * K, zRest + zz, (.6 - n * .008) * K, n % 3 ? EMB : BONE, ck * (1 - n / 60) * .3); }
-        for (let n = 0; n < (LIGHT ? 26 : 48); n++) { const a = H(n + 191) * TAU, r = (.4 + 3.4 * cu) * K * (.3 + H(n + 192)), zz = (H(n + 193) * 2.4 * cu + .1) * K; dust.put(R1c.x + Math.cos(a) * r, R1c.y + Math.sin(a) * r * .8, zRest + zz, (.8 + H(n + 194) * 1.1) * K, n % 2 ? [.1, .006, .014] : [.05, .004, .01], ck * .85); }
-        sparks(bt, 1.4, V(R1c.x, R1c.y, zRest + .4 * K), LIGHT ? 60 : 120, 2.4, .09, [EMB, [1.8, .4, .14], BONE, DKR], 1300, 2.2);
-        if (bt > .1 && bt < 1.2) shake = Math.max(shake, .1 * (1 - bt / 1.2) * (.7 + .3 * Math.sin(t / 25)));
+        for (let n = 0; n < (LIGHT ? 26 : 46); n++) { const zz = (n / 46) * (1.5 + 6 * cu) * K; fine.put(R1c.x + (H(n + 181) - .5) * .55 * K, R1c.y + (H(n + 182) - .5) * .4 * K, zRest + zz, (.6 - n * .008) * K, n % 3 ? EMB : BONE, ck * (1 - n / 60) * .15); }
+        for (let n = 0; n < (LIGHT ? 26 : 48); n++) { const a = H(n + 191) * TAU, r = (.4 + 1.8 * cu) * K * (.3 + H(n + 192)), zz = (H(n + 193) * 2.4 * cu + .1) * K; dust.put(R1c.x + Math.cos(a) * r, R1c.y + Math.sin(a) * r * .8, zRest + zz, (.8 + H(n + 194) * 1.1) * K, n % 2 ? [.1, .006, .014] : [.05, .004, .01], ck * .55); }
+        sparks(bt, 1.4, V(R1c.x, R1c.y, zRest + .4 * K), LIGHT ? 12 : 22, 1.4, .07, [EMB, [1.8, .4, .14], BONE, DKR], 1300, 2.2);
+        if (bt > .1 && bt < 1.2) shake = Math.max(shake, .03 * (1 - bt / 1.2) * (.7 + .3 * Math.sin(t / 25)));
       }
       if (bt >= 0 && bt < 1.9) {   // 開いた瞬間の強い光（くすんだ骨色の芯と紫のかさ）と、立ちのぼる闇と火の粉
-        const pk = Math.exp(-bt / .2), hl = Math.exp(-bt / .5);
-        for (let n = 0; n < 7; n++) fine.put(R1c.x + (H(n + 861) - .5) * .3 * K, R1c.y + (H(n + 862) - .5) * .3 * K, zRest + n * .36 * K * (1 + bt), (1.5 - n * .1) * K, [2.4, 1.85, 1.25], pk * .5);
+        const pk = Math.exp(-bt / .45) * .45, hl = Math.exp(-bt / .7) * .6;
+        for (let n = 0; n < 7; n++) fine.put(R1c.x + (H(n + 861) - .5) * .3 * K, R1c.y + (H(n + 862) - .5) * .3 * K, zRest + n * .36 * K * (1 + bt), (1.2 - n * .08) * K, [2.0, 1.5, 1.0], pk * .4);
         fine.put(R1c.x, R1c.y, zRest + .5 * K, 5 * K, VIO, hl * .34); fine.put(R1c.x, R1c.y, zRest + 1.4 * K, 3.4 * K, [1.4, .3, .9], hl * .26);
-        for (let n = 0; n < (LIGHT ? 22 : 40); n++) { const f = bt * (.55 + H(n + 871) * .7), a = H(n + 872) * TAU, r = (.3 + H(n + 873) * 1.4) * K; fine.put(R1c.x + Math.cos(a) * r * (1 + f * .6), R1c.y + Math.sin(a) * r * .8 * (1 + f * .6), zRest + (.4 + f * 5.2) * K, (.06 + H(n + 874) * .1) * K, n % 3 ? EMB : (n % 2 ? VIO : BONE), Math.max(0, 1 - bt / 1.9) * .7); }
-        sparks(bt, 1.9, V(R1c.x, R1c.y, zRest + .4 * K), LIGHT ? 50 : 90, 3.2, .08, [VIO, [1.6, .5, 1.1], BONE, EMB], 1700, 2.8);
+        for (let n = 0; n < (LIGHT ? 8 : 14); n++) { const f = bt * (.55 + H(n + 871) * .7), a = H(n + 872) * TAU, r = (.3 + H(n + 873) * 1.4) * K; fine.put(R1c.x + Math.cos(a) * r * (1 + f * .6), R1c.y + Math.sin(a) * r * .8 * (1 + f * .6), zRest + (.4 + f * 5.2) * K, (.06 + H(n + 874) * .1) * K, n % 3 ? EMB : (n % 2 ? VIO : BONE), Math.max(0, 1 - bt / 1.9) * .4); }
+        sparks(bt, 1.9, V(R1c.x, R1c.y, zRest + .4 * K), LIGHT ? 10 : 20, 1.8, .07, [VIO, [1.6, .5, 1.1], BONE, EMB], 1700, 2.8);
       }
-      if (t >= T.BURST && t < T.BURST + 260) shake = Math.max(shake, .5 * Math.pow(1 - seg(t, T.BURST, T.BURST + 260), 1.4));
-      if (t >= T.BURST + 260 && t < T.BURST + 800) shake = Math.max(shake, .06 * (1 - seg(t, T.BURST + 260, T.BURST + 800)));
+      if (t >= T.BURST && t < T.BURST + 260) shake = Math.max(shake, .05 * Math.pow(1 - seg(t, T.BURST, T.BURST + 260), 1.4));
+      if (t >= T.BURST + 260 && t < T.BURST + 800) shake = Math.max(shake, .02 * (1 - seg(t, T.BURST + 260, T.BURST + 800)));
       if (t >= T.BURST - 1100 && t < T.BURST) shake = Math.max(shake, .045 * seg(t, T.BURST - 1100, T.BURST) * (.7 + .3 * Math.sin(t / 23)));
       { const lt2 = (t - T.EMERGE_END) / 1000; if (lt2 > 0 && lt2 < 1) { fine.put(raw1.x, R1c.y, .12 * K, 2.2 * K, [2.0, 1.5, 1.0], Math.exp(-lt2 / .16) * .5); sparks(lt2, 1, V(raw1.x, R1c.y, .08 * K), LIGHT ? 40 : 70, 2.4, .08, [BONE, VIO, EMB, [1.6, .5, 1.1]], 1900); } }
       // 衝撃の殻（立体の半球）
@@ -884,16 +877,15 @@ export function build(ctx) {
       const s2 = (t - T.SHUT2_END) / 520;
       if (sh > 0 && sh < 1) domeA.show(R1c.x, R1c.y, 0, K * lerp(.7, 3.4, out(sh)), (1 - sh) * (1 - sh) * .5, BONE, clock);
       else if (s2 > 0 && s2 < 1) domeA.show(R2c.x, R2c.y, 0, K * lerp(.7, 3.4, out(s2)), (1 - s2) * (1 - s2) * .6, [.8, 1.1, 2.6], clock);
-      else if (bs > .13 && bs < 1) domeA.show(R1c.x, R1c.y, 0, K * lerp(.8, 6, out((bs - .13) / .87)), (1 - (bs - .13) / .87) * (1 - (bs - .13) / .87) * .45, [1.5, .28, .18], clock);
       else domeA.show(0, 0, 0, 0, 0, WHITE, 0);
-      { const cs = (t - T.BURST - 120) / 1100; if (cs > 0 && cs < 1) domeC.show(R1c.x, R1c.y, 0, K * lerp(.8, 8.5, out(cs)), (1 - cs) * (1 - cs) * .4, [.8, .2, 1.5], clock); else domeC.show(0, 0, 0, 0, 0, WHITE, 0); }
+      domeC.show(0, 0, 0, 0, 0, WHITE, 0);
       const lt = (t - T.EMERGE_END) / 650; if (lt > 0 && lt < 1) domeA.show(raw1.x, R1c.y, 0, K * lerp(.4, 3, out(lt)), (1 - lt) * (1 - lt) * .45, [1.3, .8, .6], clock);
-      if (bs >= 0 && bs < 1) domeB.show(R1c.x, R1c.y, 0, K * lerp(.9, 7.2, out(bs)), (1 - bs) * (1 - bs) * .55, [1.2, .75, .4], clock); else if (t < T.SHATTER) domeB.show(0, 0, 0, 0, 0, WHITE, 0);
+      if (t < T.SHATTER) domeB.show(0, 0, 0, 0, 0, WHITE, 0);
     }
 
     /* ========== 棺2：相手のモンスターを引きずり込む ========== */
     {
-      const up = io(seg(t, T.RISE2, T.RISE2_END)), sh2 = inn(seg(t, T.SHUT2, T.SHUT2_END)), glass = 0, burn = Math.pow(seg(t, T.SHATTER - 2300, T.SHATTER), 1.4) * (1 - seg(t, T.SHATTER, T.SHATTER + 700)) * (.9 + .1 * Math.sin(clock * 19)), sunk = 0, broke = t >= T.SHATTER, gone = broke;
+      const up = io(seg(t, T.RISE2, T.RISE2_END)), sh2 = inn(seg(t, T.SHUT2, T.SHUT2_END)), glass = 0, burn = Math.pow(seg(t, T.SHATTER - 2300, T.SHATTER), 1.0) * (1 - seg(t, T.SHATTER, T.SHATTER + 700)) * (.9 + .1 * Math.sin(clock * 19)), sunk = 0, broke = t >= T.SHATTER, gone = broke;
       R2.holder.visible = t >= T.RISE2 - 20 && !gone;
       const riftOp2 = io(seg(t, T.RISE2 - 100, T.RISE2 + 400)) * (1 - io(seg(t, T.RISE2_END + 50, T.RISE2_END + 520))), slide2 = 1 - io(seg(t, T.RISE2 + 250, T.RISE2_END));
       riftFx(RG1, domeW[0], domeW[1], R1c, riftOp1, slide1, clock, 0); riftFx(RG2, domeW[2], domeW[3], R2c, riftOp2, slide2, clock, 0);
@@ -910,9 +902,13 @@ export function build(ctx) {
       glaze.show(R2c.x, R2c.y, zRest, K * 1.5, burn * .45, [.8, 0, .05], clock); if (glaze.m.visible) glaze.m.scale.set(K * .95, K * 1.45, K * .7);
       // 棺と中の札が、ワインレッドの立体の炎・火の粉・熱の煙で燃える（炎が最も強くなったところで砕ける）
       if (burn > .02) {
-        for (let n = 0; n < (LIGHT ? 28 : 52); n++) { const f = (H(n + 933) + clock * (.9 + H(n + 934) * .8)) % 1, sw = Math.sin(clock * 7 + n * 1.9) * .1 * K * f; fine.put(R2c.x + (H(n + 931) - .5) * 1.5 * K + sw, R2c.y + (H(n + 932) - .5) * 1.5 * K, (.1 + f * 2.4) * K, (.5 - f * .3) * K * (.8 + .5 * H(n + 935)), f < .3 ? [.9, 0, .05] : f < .65 ? [.55, 0, .04] : [.25, 0, .03], burn * (1 - f) * 1.0); }
-        for (let n = 0; n < (LIGHT ? 8 : 14); n++) { const f = (H(n + 941) + clock * .35) % 1; dust.put(R2c.x + (H(n + 942) - .5) * 1.6 * K + Math.sin(clock * 2 + n) * .2 * K * f, R2c.y + (H(n + 943) - .5) * 1.6 * K, (1 + f * 2.6) * K, (.6 + f * .7) * K, [.08, .004, .03], burn * (1 - f) * .55); }
-        for (let n = 0; n < (LIGHT ? 10 : 18); n++) { const f = (H(n + 951) + clock * (.5 + H(n + 952) * .5)) % 1; fine.put(R2c.x + (H(n + 953) - .5) * 1.8 * K + Math.sin(clock * 5 + n) * .15 * K, R2c.y + (H(n + 954) - .5) * 1.8 * K, (.3 + f * 3) * K, (.05 + .04 * H(n + 955)) * K, [1.3, .03, .1], burn * (1 - f) * .85); }
+        // 根もとから広がる炎の海
+        for (let n = 0; n < (LIGHT ? 36 : 70); n++) { const f = (H(n + 933) + clock * (1.3 + H(n + 934) * 1.1)) % 1, sw = Math.sin(clock * 9 + n * 1.9) * .2 * K * f, a = H(n + 931) * TAU, rr = (.25 + .85 * H(n + 932)) * K; fine.put(R2c.x + Math.cos(a) * rr * 1.1 + sw, R2c.y + Math.sin(a) * rr * .9, (.1 + f * 2.8) * K, (.7 - f * .4) * K * (.8 + .5 * H(n + 935)), f < .3 ? [1.15, 0, .03] : f < .65 ? [.75, 0, .025] : [.35, 0, .02], burn * (1 - f) * 1.7); }
+        // 高く伸びる炎の舌
+        for (let n = 0; n < (LIGHT ? 14 : 26); n++) { const f = (H(n + 971) + clock * (1.6 + H(n + 972))) % 1, sw = Math.sin(clock * 11 + n * 2.3) * .32 * K * f; fine.put(R2c.x + (H(n + 973) - .5) * 1.3 * K + sw, R2c.y + (H(n + 974) - .5) * 1.3 * K, (.8 + f * 3.9) * K, (.55 - f * .35) * K, f < .4 ? [1.3, 0, .04] : [.65, 0, .03], burn * (1 - f) * 1.5); }
+        for (let n = 0; n < (LIGHT ? 12 : 22); n++) { const f = (H(n + 941) + clock * .45) % 1; dust.put(R2c.x + (H(n + 942) - .5) * 1.8 * K + Math.sin(clock * 2 + n) * .3 * K * f, R2c.y + (H(n + 943) - .5) * 1.8 * K, (1.2 + f * 3.2) * K, (.7 + f * .9) * K, [.09, .004, .04], burn * (1 - f) * .65); }
+        for (let n = 0; n < (LIGHT ? 22 : 44); n++) { const f = (H(n + 951) + clock * (.7 + H(n + 952) * .8)) % 1; fine.put(R2c.x + (H(n + 953) - .5) * 2.2 * K + Math.sin(clock * 6 + n) * .25 * K, R2c.y + (H(n + 954) - .5) * 2.2 * K, (.3 + f * 4.6) * K, (.05 + .05 * H(n + 955)) * K, [1.7, .05, .1], burn * (1 - f) * .95); }
+        fine.put(R2c.x, R2c.y, 1.0 * K, 3.8 * K, [.9, 0, .06], burn * .22);
       }
       // 相手の札：地面から立ち上がり、鎖で棺へ引きずり込まれる
       const e = io(seg(t, T.LIFT2, T.LIFT2_END)), pl = io(seg(t, T.PULL + 250, T.PULL_END));
