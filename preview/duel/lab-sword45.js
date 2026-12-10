@@ -37,7 +37,7 @@ const flash1 = d => (d < 0 || d > 700 ? 0 : Math.exp(-d / 85) + (d > 130 ? .6 * 
 
 /** そのモード・時刻の状態。desc＝降りてくる(0→1)、ext＝消される(0→1)、brk＝割れる(0→1)。vis＝全体の濃さ。mood＝暗さ。beam＝光の強さ。front＝光が降りた先の位置 */
 function stateAt(mode, t) {
-  const r = { desc: [1, 1, 1], ext: [0, 0, 0], brk: [0, 0, 0], vis: 1, mood: .4, beam: .12, front: 1.2, sky: .6, card: 0, fog: 1, flash: 0, wind: 0, windA: 0, wsA: [0, 0, 0], wsR: [0, 0, 0] };
+  const r = { desc: [1, 1, 1], ext: [0, 0, 0], brk: [0, 0, 0], vis: 1, mood: .4, beam: .12, front: 1.2, sky: .6, card: 0, bgA: 1, fog: 1, flash: 0, wind: 0, windA: 0, wsA: [0, 0, 0], wsR: [0, 0, 0] };
   if (mode === 'activate') {
     r.desc = LAND.map(a => sg(t, a, a + 1000));
     r.mood = io(sg(t, 0, 700)) * (1 - .6 * io(sg(t, 3300, 4800)));
@@ -49,7 +49,7 @@ function stateAt(mode, t) {
     const n = Number(mode.slice(4)), s = sg(t, 200, 1900);
     for (let k = 0; k < n; k++) { const i = [2, 0, 1][k]; r.ext[i] = k < n - 1 ? 1 : s; }
     if (n >= 1 && n < 3) for (let k = 0; k < n - 1; k++) r.desc[[2, 0, 1][k]] = 1;
-    if (n === 3) { r.card = sg(t, 1700, 2600); r.beam = .12 * (1 - sg(t, 1500, 2400)); r.mood = .4 * (1 - .75 * sg(t, 1800, 3000)); r.sky = .6 * (1 - sg(t, 1500, 2600)); r.fog = 1 - sg(t, 2500, 3700); }
+    if (n === 3) { r.card = sg(t, 1700, 2600); r.beam = .12 * (1 - sg(t, 1500, 2400)); r.mood = .4 * (1 - io(sg(t, 1900, 2800))); r.sky = .6 * (1 - sg(t, 1500, 2600)); r.fog = 1 - io(sg(t, 1900, 2800)); r.bgA = 1 - io(sg(t, 1900, 2800)); }   // 剣が全部消えたら、暗さ・霧を0.9秒で通常へ戻す（明転）
   } else if (mode === 'fade') {
     r.vis = 1 - .82 * io(sg(t, 0, 500)) + .82 * io(sg(t, 1700, 2300));
     r.mood = .4 * r.vis;
@@ -58,7 +58,7 @@ function stateAt(mode, t) {
     r.wind = sg(t, 350, ENDB - 100); r.windA = sg(t, 350, 750) * (1 - sg(t, 2700, ENDB)); r.wsA = [0, 0, 0]; r.wsR = [0, 0, 0];
     r.flash = flash1(t);
     r.card = sg(t, 150, 620); r.beam = .12 * (1 - sg(t, 60, 420)); r.sky = .6 * (1 - sg(t, 100, 700));
-    r.mood = lerp(.4, .66, sg(t, 250, 700)) * (1 - .85 * sg(t, 2800, ENDB - 100)); r.fog = lerp(1, .55, sg(t, 250, 700)) * (1 - sg(t, 2900, ENDB + 300));
+    r.mood = lerp(.4, .66, sg(t, 250, 700)) * (1 - io(sg(t, 2050, 2950))); r.fog = lerp(1, .55, sg(t, 250, 700)) * (1 - io(sg(t, 2050, 2950))); r.bgA = 1 - io(sg(t, 2050, 2950));   // 剣が全部消えたら、0.9秒で暗さ・霧を通常へ戻す（明転）
   }
   return r;
 }
@@ -376,7 +376,7 @@ export function build(ctx) {
     { const par = fl.m.parent; if (par) { par.updateMatrixWorld(); inv.copy(par.matrixWorld).invert(); fog.u.uW.value.copy(inv); ws.u.uW.value.copy(inv); beam.u.uW.value.copy(inv); fl.u.uW.value.copy(inv); } }
     // 背景
     const fl_ = Math.min(1, r.flash), mo = r.mood * (1 - .55 * fl_);   // 雷の閃光の間だけ、まわりが照る
-    bg.u.time.value = c; bg.u.sky.value = r.sky * vis; bg.u.mood.value = 1 - mo * .85;
+    bg.u.time.value = c; bg.u.alpha.value = r.bgA; bg.u.sky.value = r.sky * vis; bg.u.mood.value = 1 - mo * .85;
     fog.u.time.value = c; fog.u.k.value = r.fog * (.35 + .65 * Math.min(1, mo * 2.2 + .35)) * vis; fog.meshes[0].visible = fog.u.k.value > .01;
     fog.u.wx.value = r.wind * 5.5 * K; fog.u.c1.value.set(fx, fy); fog.u.g1.value = (r.beam * .65 + .3 * r.fog + .9 * fl_) * vis;
     SLOT.forEach((s_, i) => { const d_ = r.desc[i], l_ = d_ <= 0 ? 0 : Math.min(1.1, (.45 + .55 * out(sg(d_, 0, .8))) * (1 - r.ext[i]) * (1 - sg(r.brk[i], .3, .6)) * (1 + 1.6 * sg(r.brk[i], 0, .3) * (1 - sg(r.brk[i], .3, .5)))); fog.u.SG.value[i].set((fx / KS + s_.x) * KS, fy, l_ * vis * 1.1); });
