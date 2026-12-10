@@ -324,3 +324,8 @@ html body:not(#_) :is(.t-lim .tier-h,.lv-lim i,.rl.draw .rl-res):not(#_){color:#
   :root:not([data-theme="light"]) body:not(#_) :is(.t-ban .tier-h,.t-lim .tier-h,.t-semi .tier-h,.lv-ban i,.lv-lim i,.lv-semi i,.rl-res,.g-tabs button.on,.badge.new,.pl-me,.nw,.av-sm,#pf-theme-add):not(#_){color:#0C1426!important}
   :root:not([data-theme="light"]) body:not(#_) .ctr-tb.on{color:#0C1426!important}
 }
+/* 下のメニューの上の小さいメニュー：紺の帯になじませる（白い帯が浮いて見えないように）。今いる所はオレンジ */
+html body:not(#_) .tabbar .subnav:not(#_),html body:not(#_) .tabbar .subnav:not(#_) .toc{background:transparent!important;border-bottom:0!important}
+html body:not(#_) .tabbar .subnav:not(#_) .toc a.on{background:var(--sig-fill)!important;color:#fff!important;border-color:var(--sig-fill)!important}
+html body:not(#_) .tabbar .subnav:not(#_) .toc a:not(.on){color:var(--ink)!important}
+html body:not(#_) .tabbar .sub-count{color:#AEB8CF!important}
