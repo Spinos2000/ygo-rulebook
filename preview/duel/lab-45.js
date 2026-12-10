@@ -70,7 +70,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(SWORD ? './lab-sword45.js?v=20261211013000' : DIM ? './lab-dimension45.js?v=20261211013000' : BURIAL ? './lab-burial45.js?v=20261209911000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261210120000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(SWORD ? './lab-sword45.js?v=20261211120000' : DIM ? './lab-dimension45.js?v=20261211120000' : BURIAL ? './lab-burial45.js?v=20261209911000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261210120000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -305,7 +305,7 @@ async function main() {
   }
   // ディメンション・マジック（?card=dimension。部品は lab-dimension45.js、卓の用意は lab-dimension-table.js）：リリースする魔法使い・手札の魔法使い・壊す相手を順にタップ
   let dimension = null;
-  if (DIM) dimension = { ...(await (await import('./lab-dimension-table.js?v=20261211013000')).prepare({ win, doc, root, cards })), ui: $('ui') };
+  if (DIM) dimension = { ...(await (await import('./lab-dimension-table.js?v=20261211120000')).prepare({ win, doc, root, cards })), ui: $('ui') };
   let hand = null;
   const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, reborn, cyclone, terra, burial, dimension, physics, ext, redraw: () => { if (!raf) draw(shown); }, cast: slot && myGy ? cast : null, get guard() { return MIRROR ? guard() : null; }, get board() { return boardRect; }, get targets() { return AIMED ? aim() : null; } });
   gyPile.style.translate = gyAt;
@@ -498,9 +498,10 @@ async function main() {
   window.__sfx = sound;
   $('again').onclick = play;
   if (SWORD) { // 光の護封剣の見本：発動の通し再生と、ターン経過・フェード・破壊を見られるボタン
-    $('keys').style.cssText += ';flex-direction:column;gap:2px;align-items:stretch;top:122px;opacity:.8;padding:2px';
-    for (const [label, m] of [['発動（通し）', 'activate'], ['1ターン経過', 'turn1'], ['2ターン経過', 'turn2'], ['3ターン経過（消える）', 'turn3'], ['他のカードの効果でフェード', 'fade'], ['サイクロンで破壊（割れる）', 'break']]) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText += ';font-size:10.5px;min-height:26px;padding:1px 6px;border-width:1px';
+    $('keys').style.cssText += ';flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px;left:6px;right:6px;top:auto;bottom:136px;opacity:.85;padding:3px'; // 手札・LP欄と演出（盤の上）にかぶらない、盤の下の空き
+    { const sty = document.createElement('style'); sty.textContent = '#keys button{font-size:11px;min-height:26px;padding:1px 7px;border-width:1px;white-space:nowrap}'; document.head.append(sty); }
+    for (const [label, m] of [['発動（通し）', 'activate'], ['1ターン経過', 'turn1'], ['2ターン経過', 'turn2'], ['3ターン経過', 'turn3'], ['フェード', 'fade'], ['サイクロン破壊', 'break']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText += ';font-size:11px;min-height:26px;padding:1px 7px;border-width:1px;white-space:nowrap'; b.title = m === 'turn3' ? '3ターン経過（消える）' : m === 'fade' ? '他のカードの効果でフェード' : m === 'break' ? 'サイクロンで破壊（割れる）' : label;
       b.onclick = () => { from = m === 'activate' ? 0 : LEAD; play(); fx.mode(m); }; $('keys').append(b);
     }
   }

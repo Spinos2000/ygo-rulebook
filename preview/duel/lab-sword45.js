@@ -11,6 +11,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
+import { bolts, stroke, glowBall } from './lab-bolt45.js?v=20261211120000';
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const TAU = Math.PI * 2;
@@ -29,27 +30,36 @@ const SLOT = [{ x: -1.45, th: .28 }, { x: 0, th: 0 }, { x: 1.45, th: -.28 }];   
 const LAND = [3000, 3200, 3450], ENDS = { activate: 6200, turn1: 2500, turn2: 2500, turn3: 3700, fade: 2900, break: 4100 };
 const sg = (t, a, b) => seg(t, a, b);
 
+/* サイクロンで壊される時：剣に雷が当たる時刻（ms）。壊される度に、順番もタイミングもランダムに決め直す。雷の閃光の形 */
+let STRIKE = [900, 1250, 1600];
+const rollStrikes = () => { for (let k = 0; k < 60; k++) { const a = [0, 1, 2].map(() => 780 + Math.random() * 950), q = [...a].sort((x, y) => x - y); if (q[1] - q[0] > 190 && q[2] - q[1] > 190) return a; } return [0, 1, 2].map(i => 800 + i * 380).sort(() => Math.random() - .5); };
+const strikeEnd = () => Math.max(...STRIKE) + 1100;
+const flash1 = d => (d < 0 || d > 700 ? 0 : Math.exp(-d / 85) + (d > 130 ? .6 * Math.exp(-(d - 130) / 75) : 0));
+
 /** そのモード・時刻の状態。desc＝降りてくる(0→1)、ext＝消される(0→1)、brk＝割れる(0→1)。vis＝全体の濃さ。mood＝暗さ。beam＝光の強さ。front＝光が降りた先の位置 */
 function stateAt(mode, t) {
-  const r = { desc: [1, 1, 1], ext: [0, 0, 0], brk: [0, 0, 0], vis: 1, mood: .4, beam: .3, front: 1.2, sky: .6, card: 0, fog: 1 };
+  const r = { desc: [1, 1, 1], ext: [0, 0, 0], brk: [0, 0, 0], vis: 1, mood: .4, beam: .12, front: 1.2, sky: .6, card: 0, fog: 1, flash: 0 };
   if (mode === 'activate') {
     r.desc = LAND.map(a => sg(t, a, a + 1000));
     r.mood = io(sg(t, 0, 700)) * (1 - .6 * io(sg(t, 3300, 4800)));
     r.front = lerp(.3, 1.2, io(sg(t, 1400, 3300)));
-    r.beam = sg(t, 1400, 2500) * lerp(1, .22, io(sg(t, 3300, 4600)));
+    r.beam = sg(t, 1400, 2500) * lerp(1, .09, io(sg(t, 3300, 4600)));
     r.sky = io(sg(t, 500, 2000)) * lerp(1, .6, sg(t, 3500, 5500));
     r.fog = io(sg(t, 100, 900));
   } else if (mode === 'turn1' || mode === 'turn2' || mode === 'turn3') {
     const n = Number(mode.slice(4)), s = sg(t, 200, 1900);
     for (let k = 0; k < n; k++) { const i = [2, 0, 1][k]; r.ext[i] = k < n - 1 ? 1 : s; }
     if (n >= 1 && n < 3) for (let k = 0; k < n - 1; k++) r.desc[[2, 0, 1][k]] = 1;
-    if (n === 3) { r.card = sg(t, 1700, 2600); r.beam = .3 * (1 - sg(t, 1500, 2400)); r.mood = .4 * (1 - .75 * sg(t, 1800, 3000)); r.sky = .6 * (1 - sg(t, 1500, 2600)); r.fog = 1 - sg(t, 2500, 3700); }
+    if (n === 3) { r.card = sg(t, 1700, 2600); r.beam = .12 * (1 - sg(t, 1500, 2400)); r.mood = .4 * (1 - .75 * sg(t, 1800, 3000)); r.sky = .6 * (1 - sg(t, 1500, 2600)); r.fog = 1 - sg(t, 2500, 3700); }
   } else if (mode === 'fade') {
     r.vis = 1 - .82 * io(sg(t, 0, 500)) + .82 * io(sg(t, 1700, 2300));
     r.mood = .4 * r.vis;
-  } else if (mode === 'break') {
-    r.brk = [sg(t, 800, 2200), sg(t, 1400, 2800), sg(t, 300, 1700)];
-    r.card = sg(t, 2700, 3600); r.beam = .3 * (1 - sg(t, 1600, 3200)); r.mood = .4 * (1 - .75 * sg(t, 3000, 3900)); r.sky = .6 * (1 - sg(t, 1800, 3200)); r.fog = 1 - sg(t, 3000, 4100);
+  } else if (mode === 'break') {   // サイクロンの雷が札に当たる → 画面がさらに暗くなる → 剣3本に、ばらばらのタイミングで雷が当たって1本ずつ割れる
+    const end = strikeEnd();
+    r.brk = STRIKE.map(a => sg(t, a + 40, a + 700));
+    r.flash = [0, ...STRIKE].reduce((m, a) => m + flash1(t - a), 0);
+    r.card = sg(t, 150, 620); r.beam = .12 * (1 - sg(t, 60, 420)); r.sky = .6 * (1 - sg(t, 100, 600));
+    r.mood = lerp(.4, .93, sg(t, 150, 650)) * (1 - .9 * sg(t, end - 650, end - 100)); r.fog = lerp(1, .28, sg(t, 150, 650)) * (1 - sg(t, end - 500, end + 300));
   }
   return r;
 }
@@ -168,92 +178,102 @@ function sunBeam(scene, K, S, T) {
   return { m, u, axis, e1, e2 };
 }
 
-/** 緑の炎の剣3本：刃の形（つば・切っ先）を芯にして、炎が刃を包んで上へ昇る体積（レイマーチ）。消える時は揺らいで先からちぎれる */
+/** 剣の形の炎3本：刃・つば・柄・柄頭の輪郭そのものが炎でできている（硬い刃は無い）。輪郭から炎の舌が上へ立ち、中身は緑の発光。体積（レイマーチ）。
+ *  消える時は先から揺らいで消え、壊される時は割れ目が白く光って、剣の形の炎が砕けて散る */
 function flames(scene, K, org, box) {
-  const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, vis: { value: 1 }, K: { value: K }, bmin: { value: box.min }, bmax: { value: box.max }, SW: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, SS: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
-  const STEPS = LIGHT ? 18 : 30;
+  const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, vis: { value: 1 }, K: { value: K }, bmin: { value: box.min }, bmax: { value: box.max }, SW: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, SS: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, SV: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
+  const STEPS = LIGHT ? 18 : 36;
   const m = new THREE.Mesh(new THREE.BoxGeometry(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, ...ADD, side: THREE.FrontSide,
     vertexShader: 'varying vec3 wp; void main(){ vec4 w = modelMatrix * vec4(position, 1.); wp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax; uniform vec4 SW[3], SS[3]; uniform float time, vis, K; ${N3}
-      const float LEN = ${LEN.toFixed(2)}, GB = ${GB.toFixed(2)};
-      float one(vec3 q, vec4 sw, vec4 ss, float nt, float n2, out float inner, out float core){
-        float th = sw.w, c = cos(th), s = sin(th); vec3 r = q - sw.xyz;
-        float lx = r.x * c - r.z * s, lz = r.x * s + r.z * c, ly = r.y;
-        float a = -lz, ext = ss.y, life = ss.x;
-        lx += (n2 - .5) * .09 + ext * sin(time * 9. + a * 2.4 + ss.w * 6.) * .3 * (.25 + a / LEN);   // 熱のゆらぎ・消える時は横へなびく
-        float tb = clamp((a - GB) / (LEN - GB), 0., 1.), up = max(-a, 0.);
-        float bw = a < GB ? .06 : .19 * (1. - pow(tb, 1.7));
-        float baseW = a < 0. ? .1 * (1. - clamp(up / 1.1, 0., 1.)) : bw;
-        float w0 = baseW * 1.05 + .065;
-        float rrO = length(vec2(lx / w0, ly / (w0 * 1.6)));
-        float reach = 1. + 2.0 * nt * (1. + .6 * (1. - tb) + up * .3);                 // 縦に長い舌：雑音が高いほど遠くまで伸びる
-        float rrN = rrO / reach + (.5 - nt) * .75 + (.5 - n2) * .3;
-        float outer = pow(smoothstep(1., .04, rrN), 1.35) * (.25 + 1.25 * smoothstep(.28, .72, n2 * .5 + nt * .6));   // 炎の舌：濃淡のはっきりした縦長のゆらぎ
-        inner = pow(smoothstep(1., .1, rrO / (1. + .9 * nt) + (.5 - n2) * .4), 1.3);                       // 内炎（明るく細い）
-        float cw = bw + .03; core = smoothstep(.62, 0., length(vec2(lx / cw, ly / (cw * 1.7)))) * step(0., a) * smoothstep(LEN + .02, LEN - .08, a);
-        float endk = smoothstep(LEN + .3, LEN - .1, a) * (1. - smoothstep(.5, 1.1, up));
-        float cut = 1.08 - ext * 1.35;
-        float keep = smoothstep(cut + .12, cut - .12, tb + (n2 - .5) * .45 + (a < 0. ? .35 : 0.));   // 先からちぎれて消える
-        float gut = mix(1., .3 + .7 * n3(vec3(time * 5. + ss.w * 9., ss.w * 3., 0.)), ext);             // 明滅
-        float k = keep * gut * life * endk; core *= keep * gut * life; inner *= k;
-        return outer * k;
+    fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax; uniform vec4 SW[3], SS[3], SV[3]; uniform float time, vis, K; ${N3}
+      const float LEN = ${LEN.toFixed(2)}, GB = ${GB.toFixed(2)}, BW = .22, GW = .34;
+      float hs(float n){ return fract(sin(n * 91.7 + 7.1) * 43758.5453); }
+      // 剣の形（x＝横、a＝柄の上端から下へ）の符号つき距離。内側が負。刃＝平行な縁と尖った切っ先、つば＝両端が上へ反る、柄、柄頭
+      float sdS(vec2 p, out float wd){
+        float x = abs(p.x), a = p.y;
+        float tb = clamp((a - GB) / (LEN - GB), 0., 1.), w = BW * (1. - .22 * tb) * clamp((1. - tb) * 4.4, 0., 1.);
+        wd = a > GB ? w : BW * .3;
+        float db = max(x - w, max(GB - .03 - a, a - LEN));
+        float ga = GB - .1 * pow(min(x / GW, 1.3), 2.);
+        float dg = length(vec2(max(x - GW * .8, 0.), a - ga)) - (.058 - .028 * min(x / GW, 1.));
+        float dgp = max(x - .05 - .01 * sin(a * 38.), max(a - GB, .04 - a));
+        float dp = length(vec2(p.x, a + .05)) - .1;
+        return min(min(db, dg), min(dgp, dp));
+      }
+      // 炎の1層分の濃さ（色つき）。erode＝壊れた破片が痩せて炎へ戻っていく度合い
+      vec3 layer(float lx, float ly, float a, float nt, float n2, float riseK, float upMore, float crack, float erode, float sd){
+        float wd, wd2;
+        float dS = sdS(vec2(lx + (n2 - .5) * .04, a + (nt - .5) * .07), wd) + erode * (.35 + nt);
+        float dT = sdS(vec2(lx + (n2 - .5) * (.1 + .16 * upMore), a + nt * riseK * (.55 + 1.9 * upMore)), wd2) + erode * .5;
+        float sy = .075 + .06 * clamp(wd / BW, 0., 1.);   // 平らな板にならないよう、幅と同じくらいの厚みのある炎の塊
+        float yy = ly / sy, yT = ly / (sy * 1.25 + .04), ty = exp(-yy * yy), tyT = exp(-yT * yT);
+        float fill = smoothstep(.03, -.03, dS), rim = smoothstep(-.1, -.012, dS) * fill;
+        float tg = smoothstep(.17 * (.35 + nt * 1.1) * (1. + upMore), 0., dT) * (.45 + .9 * smoothstep(.3, .75, n2 * .5 + nt * .6));
+        float rx = lx / (.022 + .08 * clamp(wd / BW, 0., 1.)), ridge = exp(-rx * rx) * step(GB, a) * smoothstep(LEN, LEN - .35, a) * fill;
+        float gem = exp(-(lx * lx + (a - GB) * (a - GB)) / .0045);
+        float cl = 1. - abs(n3(vec3(lx * 5.2, a * 2.3, ly * 3.4) + sd * 7.) * 2. - 1.);
+        float lines = smoothstep(.9, .985, cl) * crack * fill;
+        vec3 c = fill * ty * (vec3(.2, 1.0, .5) * (.8 + .5 * nt) * .5 + vec3(.5, 1.2, .8) * rim * .45)
+               + ridge * ty * vec3(.7, 1.3, .95) * .2 + gem * vec3(.9, 1.5, 1.1) * .5
+               + tg * tyT * vec3(.03, .9, .35) * (.25 + .55 * upMore)
+               + lines * ty * vec3(1., 1.5, 1.1) * 4.;
+        return c * (1. + .9 * crack);
+      }
+      vec3 one(float lx, float ly, float a, vec4 ss, vec4 sv, float nt, float n2){
+        float life = ss.x, ext = ss.y, b = ss.z, sd = ss.w;
+        float crack = smoothstep(0., .3, b), split = smoothstep(.3, 1., b);
+        lx += ext * sin(time * 9. + a * 2.4 + sd * 6.) * .3 * (.25 + a / LEN);          // 消える時は炎が横へなびく
+        float f = clamp((a + .1) / (LEN + .1), 0., 1.);
+        float cut = 1.08 - ext * 1.35, keep = smoothstep(cut + .12, cut - .12, f + (n2 - .5) * .45);   // 先からちぎれて消える
+        float gut = mix(1., .3 + .7 * n3(vec3(time * 5. + sd * 9., sd * 3., 0.)), ext);                // 明滅
+        float k = keep * gut * life;
+        if (k < .003) return vec3(0.);
+        float riseK = .22 + sv.x * .9 + ext * .25, upMore = smoothstep(GB + .25, GB - .15, a);
+        vec3 col = vec3(0.);
+        if (split < .002) col = layer(lx, ly, a, nt, n2, riseK, upMore, crack, 0., sd);
+        else {
+          for (int j = 0; j < 6; j++) {   // 剣の形の炎が6つの塊に割れて、離れながら痩せて炎に戻っていく
+            float fj = float(j), e0 = j == 0 ? -9. : (j == 1 ? GB + .1 : GB + .1 + (fj - 1.) * .42), e1 = j == 5 ? 9. : (j == 0 ? GB + .1 : GB + .1 + fj * .42);
+            float h1 = hs(fj + sd * 7.), h2 = hs(fj + sd * 7. + 11.), h3 = hs(fj + sd * 7. + 23.);
+            float ts = clamp(split * (1.15 - .3 * h1), 0., 1.), ease = 1. - (1. - ts) * (1. - ts);
+            vec2 cj = vec2(0., (max(e0, -.3) + min(e1, LEN + .1)) * .5), disp = vec2((h1 - .5) * 2.4 * ease * (j == 0 ? .4 : 1.), (h2 - .15) * .9 * ease + .9 * ts * ts);
+            float om = (h3 - .5) * 4.2 * ts, cs = cos(om), sn = sin(om);
+            vec2 pp = vec2(lx, a) - cj - disp; pp = vec2(pp.x * cs + pp.y * sn, -pp.x * sn + pp.y * cs) + cj;
+            float jg = (n3(vec3(pp.x * 4.5, fj, sd)) - .5) * .16 + pp.x * (h1 - .5) * .5;
+            float mk = smoothstep(e0 + jg - .03, e0 + jg + .03, pp.y) * smoothstep(e1 + jg + .03, e1 + jg - .03, pp.y);
+            float pf = 1. - smoothstep(.5 + .2 * h2, 1., ts);
+            if (mk * pf < .003) continue;
+            col += layer(pp.x, ly - (h3 - .5) * .5 * ease, pp.y, nt, n2, riseK + .2 * ts, upMore * .5, crack * (1. - ts), ts * (.55 + .3 * h1), sd) * mk * pf;
+          }
+        }
+        return col * k;
       }
       void main(){
-        vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
-        vec3 inv = 1. / rd, t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
-        float ta = max(max(tmin.x, tmin.y), max(tmin.z, 0.)), tb = min(min(tmax.x, tmax.y), tmax.z);
-        if (tb <= ta) discard;
-        float dt = (tb - ta) / float(${STEPS}), tt = ta + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro), roK = ro / K;
+        float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
         vec3 acc = vec3(0.);
-        for (int i = 0; i < ${STEPS}; i++) {
-          vec3 p = ro + rd * tt, q = p / K;
-          float nt = fb3(vec3(q.x * 3.4, q.y * 3.4, q.z * .55 - time * 2.6)), n2 = n3(vec3(q.x * 4.2, q.y * 4.2, q.z * 1.5 - time * 3.4) + 11.);
-          float dO = 0., dI = 0., dC = 0.;
-          for (int k = 0; k < 3; k++) { float i1, c1; float d = one(q, SW[k], SS[k], nt, n2, i1, c1); dO += d; dI += i1; dC = max(dC, c1); }
-          if (dO > .003 || dC > .003) {
-            vec3 c = vec3(.0, .72, .3) * dO * .85 + vec3(.2, 1.15, .5) * dI * .4 + vec3(.7, 1.4, .9) * dC * .12;
-            acc += c * dt / K * 1.5;
+        for (int k = 0; k < 3; k++) {   // 剣ごとの箱の中だけを細かく積む（薄い炎を飛ばさない）
+          vec4 sw = SW[k], ss = SS[k], sv = SV[k];
+          if (ss.x < .003) continue;
+          float th = sw.w, c = cos(th), s = sin(th); vec3 r0 = roK - sw.xyz;
+          vec3 L0 = vec3(r0.x * c - r0.z * s, r0.y, -(r0.x * s + r0.z * c)), Ld = vec3(rd.x * c - rd.z * s, rd.y, -(rd.x * s + rd.z * c));
+          float br = step(.001, ss.z);
+          vec3 bl = vec3(-(.8 + 1.6 * br), -(.5 + .6 * br), -(.9 + 1.3 * sv.x + .6 * br)), bh = vec3(.8 + 1.6 * br, .5 + .6 * br, LEN + .25 + 1.6 * br);
+          vec3 iv = 1. / Ld, a0 = (bl - L0) * iv, a1 = (bh - L0) * iv, lo = min(a0, a1), hi = max(a0, a1);
+          float t0 = max(max(lo.x, lo.y), max(lo.z, 0.)), t1 = min(min(hi.x, hi.y), hi.z);
+          if (t1 <= t0) continue;
+          float dtk = (t1 - t0) / float(${STEPS}), tk = t0 + dtk * jit;
+          for (int i = 0; i < ${STEPS}; i++) {
+            vec3 Lp = L0 + Ld * tk, q = roK + rd * tk;
+            float nt = fb3(vec3(q.x * 3.4, q.y * 3.4, q.z * .55 - time * 2.6)), n2 = n3(vec3(q.x * 4.2, q.y * 4.2, q.z * 1.5 - time * 3.4) + 11.);
+            acc += one(Lp.x, Lp.y, Lp.z, ss, sv, nt, n2) * dtk * 8.;
+            tk += dtk;
           }
-          tt += dt;
         }
         vec3 o = acc * vis; gl_FragColor = vec4((1. - exp(-o * 1.2)) * 1.2, 1.);
       }`.replaceAll('${STEPS}', String(STEPS)) }));
   m.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2); m.renderOrder = 3.3; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
-}
-
-/** 剣の刃の立体：厚みのある面取りの刃（中央の稜線つき・6つに割れる）・十字のつば（反りと宝玉）・巻いた柄・柄頭。向きは「柄が上（+z）、切っ先が下」。K単位 */
-function makeSword(scene, th) {
-  const og = new THREE.Group(); og.rotation.y = th; scene.add(og);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x1b5d47, emissive: 0x16a060, emissiveIntensity: .5, metalness: .35, roughness: .55, transparent: false, flatShading: false });
-  const matG = new THREE.MeshStandardMaterial({ color: 0x3f9a78, emissive: 0x28c070, emissiveIntensity: .45, metalness: .45, roughness: .45, transparent: false });
-  const matE = new THREE.MeshStandardMaterial({ color: 0xcfffe0, emissive: 0x7dffb0, emissiveIntensity: 1.3, roughness: .4, transparent: true });
-  const bwAt = t => .19 * (1 - Math.pow(t, 1.7)), NSEG = 6, chunks = [];
-  for (let j = 0; j < NSEG; j++) {
-    const t0 = j / NSEG, t1 = (j + 1) / NSEG, h = (LEN - GB) / NSEG;
-    const g = new THREE.CylinderGeometry(bwAt(t0), Math.max(bwAt(t1), .001), h, 6, 1); g.scale(1, 1, .3); g.rotateX(Math.PI / 2);
-    const m = new THREE.Mesh(g, mat); m.position.z = -(GB + (j + .5) * h); og.add(m);
-    chunks.push({ m, z0: m.position.z, v: [(H(j * 3 + 1) - .5) * 1.5, (H(j * 3 + 2) - .5) * 1.1, (H(j * 3 + 3) - .3) * .5], s: [(H(j + 40) - .5) * 5, (H(j + 50) - .5) * 5, (H(j + 60) - .5) * 5], mat });
-  }
-  const hilt = new THREE.Group(); hilt.position.z = -GB / 2; og.add(hilt);   // 柄とつば（中心は柄の真ん中）
-  const box = (w, d, hh, x, z, ry = 0, m = matG) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, d, hh), m); b.position.set(x, 0, z); b.rotation.y = ry; hilt.add(b); return b; };
-  box(.36, .15, .15, 0, -GB / 2);                                                                 // つばの中央
-  for (const sd of [-1, 1]) {   // 反ったつばの腕：細くなりながら柄頭の側へ反る、なめらかな管
-    const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12, x = .12 + u * .74; pts.push(new THREE.Vector3(sd * x, 0, -GB / 2 + Math.pow(u, 2.2) * .3)); }
-    for (let i = 0; i < 12; i++) {
-      const a_ = pts[i], b_ = pts[i + 1], len = a_.distanceTo(b_), r0 = .075 * (1 - i / 12) + .018, r1 = .075 * (1 - (i + 1) / 12) + .018;
-      const g = new THREE.CylinderGeometry(r1, r0, len * 1.04, 8, 1); g.scale(1, 1, .75);
-      const m = new THREE.Mesh(g, matG); m.position.copy(a_).add(b_).multiplyScalar(.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b_.clone().sub(a_).normalize()); hilt.add(m);
-    }
-  }
-  for (const sd of [-1, 1]) { const tip = new THREE.Mesh(new THREE.IcosahedronGeometry(.055, 1), matE); tip.position.set(sd * .87, 0, -GB / 2 + .31); hilt.add(tip); }
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.075, 0), matE); gem.scale.set(1, .8, 1.5); gem.position.set(0, -.085, -GB / 2); hilt.add(gem);   // 宝玉
-  const gg = new THREE.CylinderGeometry(.05, .05, GB, 10, 1); gg.rotateX(Math.PI / 2); hilt.add(new THREE.Mesh(gg, mat));
-  for (const z of [-.14, 0, .14]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(.062, .016, 6, 14), matG); ring.position.z = z; hilt.add(ring); }   // 柄の巻き
-  const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(.095, 1), matG); pom.position.z = GB / 2 + .04; hilt.add(pom);
-  chunks.push({ m: hilt, z0: -GB / 2, v: [(H(91) - .5) * 1.2, (H(92) - .5) * 1, .3], s: [(H(93) - .5) * 4, (H(94) - .5) * 4, (H(95) - .5) * 4], mat: matG, isHilt: true });
-  return { og, mat, matG, matE, chunks };
 }
 
 export function build(ctx) {
@@ -262,7 +282,7 @@ export function build(ctx) {
   ctx.renderer.localClippingEnabled = true;
   const board = at3d(ctx.board) || { x: 0, y: 0, w: 5.6, h: 8 }, bx = board.x, by = board.y;
   const to = cc ? cc.to : { x: bx, y: by - board.h * .28, w: .7 };
-  const K = to.w / .86, kc = to.w / CW, KS = K * 1.12;   // KS＝剣の大きさの単位                                   // K＝置き場の横幅
+  const K = to.w / .86, kc = to.w / CW, KS = K * 1.3;   // KS＝剣の大きさの単位                                   // K＝置き場の横幅
   const fx = bx, fy = by + (by - to.y) * .5;                              // 相手のモンスターの列の中央（剣が浮かぶ所）
 
   /* 背景（下の描画面）：暗い空・机の面の体積の霧 */
@@ -271,15 +291,24 @@ export function build(ctx) {
   /* 天の光（太陽は画面の外）・炎・粒 */
   const S = V(fx + .35 * K, fy + 5.8 * K, 17 * K), Tg = V(fx, fy - .2 * K, 0);
   const beam = sunBeam(scene, K, S, Tg);
-  const fl = flames(scene, KS, V(fx, fy, 0), { min: V(fx - 3.9 * K, fy - 1.3 * K, 0), max: V(fx + 3.9 * K, fy + 1.3 * K, 11 * K) });
+  const fl = flames(scene, KS, V(fx, fy, 0), { min: V(fx - 3.9 * K, fy - 1.3 * K, 0), max: V(fx + 3.9 * K, fy + 1.3 * K, 13 * K) });
   const fine = softMotes(scene, LIGHT ? 700 : 1100, { order: 3.4 }), dust = softMotes(scene, LIGHT ? 120 : 220, { order: 3.2, additive: false });
   for (const mm of [fine.mesh, dust.mesh]) { const al_ = mm.geometry.getAttribute('al'), g_ = new THREE.IcosahedronGeometry(1, 3); g_.setAttribute('al', al_); mm.geometry = g_; }   // 粒を丸く細かい多面体に（角ばって見えないように）
-  /* 刃の立体 */
-  const SW = SLOT.map(s => makeSword(scene, s.th));
-  for (const s of SW) s.og.scale.setScalar(KS);
-  const shardGeo = new THREE.IcosahedronGeometry(1, 0);
-  const NSH = 14, shards = new THREE.InstancedMesh(shardGeo, new THREE.MeshStandardMaterial({ color: 0x4a9a78, emissive: 0x25b870, emissiveIntensity: .6, roughness: .35, flatShading: true, transparent: true }), 3 * NSH);
-  shards.frustumCulled = false; shards.visible = false; scene.add(shards);
+  /* 雷（サイクロンの雷と同じ作り。札に1本、剣に1本ずつ）と、当たった所の光 */
+  const unit = to.w / .7, strikes = [0, 1, 2, 3].map(i => ({ b: bolts(scene, 260, 3.6, unit), ball: glowBall(scene, [.25, 1.5, 1.3], 3.7), ball2: glowBall(scene, [.1, .5, 1.5], 3.65) }));
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), vtmp = new THREE.Vector3();
+  const onScreen = (sx, sy, z, out_) => {   // 画面の位置 → 盤の上の高さ z の点（雷の出どころを画面の上の端にする）
+    const parent = fl.m.parent; parent.updateMatrixWorld(); ctx.camera.updateMatrixWorld();
+    ray.setFromCamera(ndc.set(sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2), ctx.camera); ray.ray.applyMatrix4(new THREE.Matrix4().copy(parent.matrixWorld).invert());
+    plane.constant = -z; return ray.ray.intersectPlane(plane, out_) || out_.set(fx, fy + K, z);
+  };
+  const toScreenX = p => { const parent = fl.m.parent; parent.updateMatrixWorld(); vtmp.copy(p).applyMatrix4(parent.matrixWorld).project(ctx.camera); return (vtmp.x + 1) / 2 * innerWidth; };
+  let bolted = '', boltSeed = 0;
+  const strikePoint = i => { if (i === 0) return V(to.x, to.y, .07); const th = SLOT[i - 1].th, a = 1.3; return V(((fx / KS) + SLOT[i - 1].x - Math.sin(th) * a) * KS, fy, (ZH - a * Math.cos(th)) * KS); };
+  const buildBolts = () => {   // 雷の道は、壊される度・画面の大きさごとに1回だけ作る
+    const key = boltSeed + ':' + innerWidth + 'x' + innerHeight; if (key === bolted) return; bolted = key;
+    strikes.forEach((S_, i) => { const tp = strikePoint(i), sx = toScreenX(tp), from = onScreen(Math.min(innerWidth - 20, Math.max(20, sx + (Math.random() - .5) * 110)), 4, 4.6 * unit, V(0, 0, 0)); S_.tp = tp; S_.b.set(stroke(from, tp, 40 + i * 211 + boltSeed * 53, unit)); });
+  };
   /* 発動した札（置き場に残る）*/
   const back = tex(cardBack());
   const card = makeCard(tex(cc.face), back); scene.add(card);
@@ -290,9 +319,10 @@ export function build(ctx) {
     end: ENDS.activate, hold: 0,
     layout: (W_, H_, buf) => st.layout(W_, H_, buf),
     low: lows,
-    mode(m) { mode = m; api.end = ENDS[m]; },
+    mode(m) { mode = m; if (m === 'break') { STRIKE = rollStrikes(); boltSeed++; api.end = strikeEnd(); } else api.end = ENDS[m]; },
+    strikeAt(a) { STRIKE = a; boltSeed++; api.end = strikeEnd(); },   // 見本・確認用：雷の時刻を決める
     reset() { api.mode('activate'); },
-    light: t => 1 - .82 * stateAt(mode, t).mood,
+    light: t => { const r = stateAt(mode, t); return 1 - .82 * r.mood * (1 - .6 * Math.min(1, r.flash)); },
     warm: [300, 1800, 3000, 3700, 4500, 5800],
     cues: [], breaks: [], arrive: [], times: { END: ENDS.activate },
     draw,
@@ -303,10 +333,11 @@ export function build(ctx) {
     st.render(0);
     { const par = fl.m.parent; if (par) { par.updateMatrixWorld(); inv.copy(par.matrixWorld).invert(); fog.u.uW.value.copy(inv); beam.u.uW.value.copy(inv); fl.u.uW.value.copy(inv); } }
     // 背景
-    bg.u.time.value = c; bg.u.sky.value = r.sky * vis; bg.u.mood.value = 1 - r.mood * .85;
-    fog.u.time.value = c; fog.u.k.value = r.fog * (.35 + .65 * Math.min(1, r.mood * 2.2 + .35)) * vis; fog.meshes[0].visible = fog.u.k.value > .01;
-    fog.u.c1.value.set(fx, fy); fog.u.g1.value = (r.beam * .65 + .3) * vis;
-    SLOT.forEach((s_, i) => { const d_ = r.desc[i], l_ = d_ <= 0 ? 0 : Math.min(1.1, (.45 + .55 * out(sg(d_, 0, .8))) * (1 - r.ext[i]) * (1 - sg(r.brk[i], .3, .6))); fog.u.SG.value[i].set((fx / KS + s_.x) * KS, fy, l_ * vis * 1.1); });
+    const fl_ = Math.min(1, r.flash), mo = r.mood * (1 - .55 * fl_);   // 雷の閃光の間だけ、まわりが照る
+    bg.u.time.value = c; bg.u.sky.value = r.sky * vis; bg.u.mood.value = 1 - mo * .85;
+    fog.u.time.value = c; fog.u.k.value = r.fog * (.35 + .65 * Math.min(1, mo * 2.2 + .35)) * vis; fog.meshes[0].visible = fog.u.k.value > .01;
+    fog.u.c1.value.set(fx, fy); fog.u.g1.value = (r.beam * .65 + .3 * r.fog + .9 * fl_) * vis;
+    SLOT.forEach((s_, i) => { const d_ = r.desc[i], l_ = d_ <= 0 ? 0 : Math.min(1.1, (.45 + .55 * out(sg(d_, 0, .8))) * (1 - r.ext[i]) * (1 - sg(r.brk[i], .3, .6)) * (1 + 1.6 * sg(r.brk[i], 0, .3) * (1 - sg(r.brk[i], .3, .5)))); fog.u.SG.value[i].set((fx / KS + s_.x) * KS, fy, l_ * vis * 1.1); });
     // 天の光
     beam.u.time.value = c; beam.u.front.value = r.front; beam.u.I.value = r.beam * vis * 1.2; beam.m.visible = beam.u.I.value > .01;
     // 剣の状態
@@ -314,33 +345,11 @@ export function build(ctx) {
       const d = r.desc[i], e = r.ext[i], b = r.brk[i], fall = (1 - out(d)) * 5.4;
       const bob = d >= 1 ? Math.sin(c * 2.1 + i * 2.1) * .07 : 0;
       const hx = fx / KS + s.x, hy = fy / KS, hz = ZH + fall + bob;
-      const flare = b > 0 ? sg(b, .12, .3) * (1 - sg(b, .3, .45)) : 0;
-      const life = d <= 0 ? 0 : (.45 + .55 * out(sg(d, 0, .8))) * (b > 0 ? (1 + 1.3 * flare) * (1 - sg(b, .3, .5)) : 1);
-      return { hx, hy, hz, e, b, d, life };
-    });
-    SW.forEach((sw, i) => {
-      const q = sg_[i], th = SLOT[i].th;
-      sw.og.position.set(q.hx * KS, q.hy * KS, q.hz * KS);
-      const shown = q.d > 0 && q.e < .97 && q.b < 1;
-      sw.og.visible = shown;
-      const crack = sg(q.b, 0, .3), split = sg(q.b, .3, 1), hot = crack * (1 - sg(split, .05, .6));
-      const alpha = vis * Math.min(1, q.d * 3) * (1 - sg(q.e, .55, .95));
-      sw.mat.opacity = sw.matG.opacity = sw.matE.opacity = alpha;
-      const solid = alpha > .985;   // ふだんは不透明の金属、薄れる間は加算（半透明の重なりで網目が出るのを避ける）
-      if (sw.solid !== solid) { sw.solid = solid; for (const m_ of [sw.mat, sw.matG, sw.matE]) { m_.transparent = !solid; m_.blending = solid ? THREE.NormalBlending : THREE.AdditiveBlending; m_.depthWrite = solid; m_.needsUpdate = true; } }
-      const dim = 1 - .8 * sg(q.e, .1, .8);
-      sw.mat.emissiveIntensity = (.5 + 1.9 * hot) * dim; sw.matG.emissiveIntensity = (.45 + 1.7 * hot) * dim; sw.matE.emissiveIntensity = (1.3 + 1.2 * hot) * dim;
-      sw.mat.emissive.setRGB(.09 + .6 * hot, .63 + .3 * hot, .38 + .5 * hot);
-      for (const ch of sw.chunks) {
-        const jit = crack * (1 - split) * .012;
-        const u2 = split, fade = 1 - sg(split, .65, 1);
-        ch.m.position.set(ch.v[0] * u2 * 1.4 + Math.sin(c * 71 + ch.z0 * 9) * jit, ch.v[1] * u2 * 1.4, ch.z0 + ch.v[2] * u2 - 1.9 * u2 * u2);
-        ch.m.rotation.set(ch.s[0] * u2, ch.s[1] * u2, ch.s[2] * u2 * .6);
-        ch.m.scale.setScalar(Math.max(.001, fade));
-      }
+      const life = d <= 0 ? 0 : (.45 + .55 * out(sg(d, 0, .8))) * (b >= 1 ? 0 : 1);
+      return { hx, hy, hz, e, b, d, life, spd: d < 1 ? Math.min(1, (1 - out(d)) * 1.6) : 0 };
     });
     fl.u.time.value = c; fl.u.vis.value = vis * 1.0;
-    sg_.forEach((q, i) => { fl.u.SW.value[i].set(q.hx, q.hy, q.hz, SLOT[i].th); fl.u.SS.value[i].set(q.life, q.e, q.b, i + 1); });
+    sg_.forEach((q, i) => { fl.u.SW.value[i].set(q.hx, q.hy, q.hz, SLOT[i].th); fl.u.SS.value[i].set(q.life, q.e, q.b, i + 1); fl.u.SV.value[i].set(q.spd, 0, 0, 0); });
     fl.m.visible = sg_.some(q => q.life > .01);
     // 札（置き場に残る。壊れる時は墓地へ）
     { const go = io(r.card), g = cc.gy || to;
@@ -362,10 +371,14 @@ export function build(ctx) {
     sg_.forEach((q, i) => {   // 剣のまわりの火の粉・消える時の煙・割れる時の火花
       if (q.d <= 0.05) return;
       const gone = q.e >= 1 || q.b >= 1;
-      for (let n = 0; n < (LIGHT ? 10 : 22); n++) {
-        const u1 = (H(i * 50 + n) + c * (.16 + H(i * 50 + n + 1) * .2)) % 1, side = (H(i * 50 + n + 2) - .5) * .3, a = H(i * 50 + n + 3) * LEN;
-        const x = q.hx + side + Math.sin(c * 1.3 + n) * .06 - Math.sin(SLOT[i].th) * a, z = q.hz - a * Math.cos(SLOT[i].th) + u1 * 1.7;
-        fine.put(x * KS, q.hy * KS + (H(i * 50 + n + 4) - .5) * .2 * KS, z * KS, (.014 + H(i * 50 + n + 5) * .045) * KS, [.6, 2.3, 1.0], vis * (gone ? 0 : (1 - q.e) * (1 - q.b)) * Math.sin(u1 * Math.PI) * .85 * Math.min(1, q.d * 2));
+      for (let n = 0; n < (LIGHT ? 9 : 18); n++) {   // 輪郭から立ちのぼる火の粉：尾を引く細い粒（先頭が明るく、後ろへ細く薄く）
+        const sd_ = i * 50 + n, ph = H(sd_) + c * (.22 + H(sd_ + 1) * .3), a = (H(sd_ + 3) < .25 ? -.05 + H(sd_ + 7) * .5 : GB + H(sd_ + 3) * (LEN - GB)), wdt = a < GB ? .07 : .22 * (1 - .22 * (a - GB) / (LEN - GB)) * Math.min(1, (LEN - a) * 4.4);
+        const side = (H(sd_ + 2) < .5 ? -1 : 1) * (wdt + .02 + H(sd_ + 8) * .1), th_ = SLOT[i].th;
+        for (let tr = 0; tr < 3; tr++) {
+          const u1 = ((ph - tr * .04) % 1 + 1) % 1, rise = u1 * (1.1 + H(sd_ + 9) * 1.3);
+          const x = q.hx + side + Math.sin(c * 1.6 + n * 1.7 + u1 * 5) * .05 * u1 - Math.sin(th_) * (a - rise * .9), z = q.hz - (a - rise) * Math.cos(th_);
+          fine.put(x * KS, q.hy * KS + (H(sd_ + 4) - .5) * .12 * KS, z * KS, (.007 + H(sd_ + 5) * .016) * KS * (1 - tr * .28), [.45, 1.7, .8], vis * (gone ? 0 : (1 - q.e) * (1 - q.b)) * Math.sin(u1 * Math.PI) * (.75 - tr * .22) * Math.min(1, q.d * 2));
+        }
       }
       if (q.e > .15 && q.e < 1) for (let n = 0; n < (LIGHT ? 6 : 12); n++) {   // 消された炎から立つ暗い煙
         const u1 = (H(i * 70 + n) + c * .3) % 1, a = H(i * 70 + n + 1) * LEN * (1 - q.e * .5);
@@ -384,20 +397,24 @@ export function build(ctx) {
         fine.put((q.hx + Math.cos(a) * rr * .8) * KS, (q.hy + Math.sin(a) * rr * .45) * KS, (q.hz - LEN * .9 + .3 + H(i * 33 + n + 2) * .5) * KS, (.18 + H(i * 33 + n + 3) * .2) * KS, [.5, 1.5, 1.0], (1 - land) * .22);
       }
     });
-    fine.end(); dust.end();
-    // 破片
-    { let any = false, k = 0;
-      sg_.forEach((q, i) => {
-        for (let n = 0; n < NSH; n++, k++) {
-          const sp = sg(q.b, .3, 1), a = H(k * 7) * (LEN - GB) + GB, v = [(H(k * 7 + 1) - .5) * 2.6, (H(k * 7 + 2) - .5) * 1.4, (H(k * 7 + 3) - .3) * 1.6];
-          const on = q.b > .3 && q.b < 1; any ||= on;
-          o.position.set((q.hx - Math.sin(SLOT[i].th) * a + v[0] * sp) * KS, (q.hy + v[1] * sp) * KS, (q.hz - a * Math.cos(SLOT[i].th) + v[2] * sp - 1.9 * sp * sp) * KS);
-          o.rotation.set(sp * 6 * H(k + 3), sp * 5 * H(k + 4), sp * 4 * H(k + 5));
-          o.scale.setScalar(on ? (.03 + H(k * 7 + 4) * .05) * KS * (1 - sg(sp, .6, 1)) : .0001); o.updateMatrix(); shards.setMatrixAt(k, o.matrix);
+    // 雷（サイクロンの破壊のとき）：札に1本 → 暗くなる → 剣へ1本ずつ。立体の筋・当たった所の光・散る火花
+    if (mode === 'break') {
+      buildBolts();
+      strikes.forEach((S_, i) => {
+        const T_ = i === 0 ? 0 : STRIKE[i - 1], d_ = t - T_;
+        if (d_ < 0 || d_ > 650) { S_.b.show(0, 0, 0); S_.ball(vtmp, 0, 0); S_.ball2(vtmp, 0, 0); return; }
+        const core = (1 - sg(d_, 80, 140)) + .75 * sg(d_, 140, 165) * (1 - sg(d_, 165, 300)), halo = .95 * Math.exp(-d_ / 170);
+        S_.b.show(sg(d_, 0, 60), core, halo);
+        const fa = Math.exp(-d_ / 95) + (d_ > 130 ? .6 * Math.exp(-(d_ - 130) / 80) : 0);
+        S_.ball(S_.tp, (.55 + .7 * sg(d_, 0, 200)) * KS * 1.2, fa * .9); S_.ball2(S_.tp, (1.1 + 1.4 * sg(d_, 0, 300)) * KS * 1.2, fa * .5);
+        for (let n = 0; n < (LIGHT ? 16 : 34); n++) {   // 当たった所から散る火花
+          const sp = sg(d_, 30, 560), a = H(n * 5 + i * 77) * TAU, e_ = (H(n * 5 + i * 77 + 1) - .3) * 1.3, v = .5 + H(n * 5 + i * 77 + 2) * 1.8;
+          fine.put(S_.tp.x + Math.cos(a) * v * sp * KS * .8, S_.tp.y + Math.sin(a) * v * sp * KS * .5, S_.tp.z + (e_ * v * sp - 1.1 * sp * sp) * KS, (.012 + H(n * 5 + i * 77 + 3) * .03) * KS, i === 0 ? [1.4, 1.6, 1.2] : [.9, 2.2, 1.3], (1 - sp) * (1 - sp) * .9 * Math.min(1, d_ / 30));
         }
       });
-      shards.instanceMatrix.needsUpdate = true; shards.visible = any; shards.material.opacity = vis; }
-  }
+    } else strikes.forEach(S_ => { S_.b.show(0, 0, 0); S_.ball(vtmp, 0, 0); S_.ball2(vtmp, 0, 0); });
+    fine.end(); dust.end();
+    }
   draw(0);
   return api;
 }
