@@ -48,9 +48,9 @@ function goldEnv(renderer) {
   const s = new THREE.Scene();
   s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
     vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: 'varying vec3 p; void main(){ vec3 d = normalize(p); vec3 c = mix(vec3(.02,.01,.05), vec3(.42,.3,.55), smoothstep(-.5,.9,d.y*.7+d.z*.5)); c += vec3(.4,.02,.06) * smoothstep(.2,1.,-d.x) + vec3(.02,.1,.5) * smoothstep(.2,1.,d.x); gl_FragColor = vec4(c,1.); }' })));
+    fragmentShader: 'varying vec3 p; void main(){ vec3 d = normalize(p); vec3 c = mix(vec3(.015,.008,.02), vec3(.2,.12,.14), smoothstep(-.5,.9,d.y*.7+d.z*.5)); c += vec3(.3,.02,.04) * smoothstep(.2,1.,-d.x) + vec3(.08,.02,.1) * smoothstep(.2,1.,d.x); gl_FragColor = vec4(c,1.); }' })));
   const panel = (x, y, z, w, h, r, g, b) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  panel(-4, 5, 5, 5, 3, 9, 7.5, 5.5); panel(6, 1, 3, 1.4, 7, 3.2, .8, 4.5); panel(-6, 0, 2, 1.4, 6, 8, 1, 1.6); panel(0, -6, 3, 8, 1.2, 3, 2.2, 1.6); panel(1, 5, -2, 6, 1.2, 4, 3.6, 5);
+  panel(-4, 5, 5, 5, 3, 3.2, 1.8, 1.2); panel(6, 1, 3, 1.4, 7, 1.2, .3, 1.4); panel(-6, 0, 2, 1.4, 6, 4, .5, .7); panel(0, -6, 3, 8, 1.2, 1.4, 1, .7); panel(1, 5, -2, 6, 1.2, 1.4, 1.1, 1.4);
   const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, .03).texture; pm.dispose(); return t;
 }
 
@@ -183,33 +183,57 @@ function fogSheets(scene, board) {
   return { meshes, u };
 }
 
+/** 頂点を不規則にずらして、欠けた・いびつな塊にする（同じ位置の頂点は同じだけずらす＝割れない） */
+function rough(geo, amt, seed) {
+  const p = geo.attributes.position, hh = k => { const s = Math.sin(k * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); };
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = x * 17.3 + y * 5.1 + z * 9.7; p.setXYZ(i, x + (hh(k) - .5) * amt, y + (hh(k + 3.1) - .5) * amt, z + (hh(k + 7.7) - .5) * amt); }
+  geo.computeVertexNormals(); return geo;
+}
+
+/** 朽ちた祭壇：低く、いびつで、ところどころ欠けた黒い石の台座・かすれた紋様・折れた石柱・とげ・骨・錆びた松明。単位は K=1。中央は棺が出る穴 */
 function altar(scene, clip, env) {
   const g = new THREE.Group(); g.visible = false; scene.add(g);
-  const M = o => new THREE.MeshStandardMaterial({ envMap: env, clippingPlanes: [clip], ...o });
-  const stone = M({ color: 0x130a18, metalness: .4, roughness: .46, emissive: 0x24081c, emissiveIntensity: .5, envMapIntensity: .7 }), ivory = M({ color: 0x9a8e78, metalness: .3, roughness: .45, emissive: 0x241a14, emissiveIntensity: .25, envMapIntensity: .7 });
-  const gold = M({ color: 0xb0905a, metalness: 1, roughness: .3, emissive: 0x3a2a10, emissiveIntensity: .45, envMapIntensity: 1.5 }), gem = M({ color: 0x1a0410, emissive: 0xb01848, emissiveIntensity: 2.4, roughness: .14, metalness: 0, envMapIntensity: 2.2 });
-  const rune = M({ color: 0x2a0c18, emissive: 0xb01840, emissiveIntensity: 1.2, roughness: .3, metalness: .2 });
-  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  const lathe = (pts, m) => { const geo = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 56); geo.rotateX(Math.PI / 2); return add(geo, m, 0, 0, 0); };
-  lathe([[1.28, 0], [1.98, 0], [2.0, .05], [1.94, .09], [1.86, .09], [1.86, .12], [1.34, .16], [1.28, .12], [1.28, 0]], stone);          // 二段の台座（真ん中が穴）
-  lathe([[1.5, .15], [1.8, .12], [1.8, .17], [1.74, .2], [1.56, .2], [1.5, .17], [1.5, .15]], ivory);                                         // 象牙の盛り上がった帯
-  for (const [r, z, t, m] of [[1.62, .21, .032, gold], [1.42, .17, .03, gold], [1.9, .1, .034, gold], [1.69, .21, .02, gold]]) add(new THREE.TorusGeometry(r, t, 10, 72), m, 0, 0, z);
-  // 紋様の輪：帯の上に並ぶ小さな石と、その間をつなぐ金の弧
-  for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, b = add(new THREE.BoxGeometry(.13, .07, .045), i % 2 ? rune : ivory, Math.cos(a) * 1.65, Math.sin(a) * 1.65, .22); b.rotation.z = a + PI2; }
-  for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * TAU, o = add(new THREE.TorusGeometry(.19, .018, 6, 14, Math.PI), gold, Math.cos(a) * 1.8, Math.sin(a) * 1.8, .2); o.rotation.set(0, 0, a - PI2); }
-  // 外側のとげ
-  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, c = add(new THREE.ConeGeometry(.07, .24, 8), ivory, Math.cos(a) * 2.02, Math.sin(a) * 2.02, .1); c.rotation.set(0, Math.PI / 2, a); c.rotation.order = 'ZYX'; c.rotation.set(0, Math.PI / 2, a); }
-  // 柱と宝玉（4か所）
+  const M = o => new THREE.MeshStandardMaterial({ envMap: env, clippingPlanes: [clip], flatShading: true, ...o });
+  const stone = M({ color: 0x0f0b0d, metalness: .15, roughness: .92, emissive: 0x1a0508, emissiveIntensity: .3, envMapIntensity: .25 }), stone2 = M({ color: 0x17110f, metalness: .12, roughness: .95, emissive: 0x160406, emissiveIntensity: .3, envMapIntensity: .2 });
+  const bone = M({ color: 0x5c5240, metalness: .05, roughness: .92, emissive: 0x120a06, emissiveIntensity: .25, envMapIntensity: .2 }), rust = M({ color: 0x3a2214, metalness: .55, roughness: .82, emissive: 0x0c0402, emissiveIntensity: .3, envMapIntensity: .35 });
+  const gem = M({ color: 0x180408, emissive: 0x6a0e18, emissiveIntensity: 1, roughness: .4, metalness: 0, envMapIntensity: .5 });
+  const rune = M({ color: 0x1a0608, emissive: 0x5a0a14, emissiveIntensity: .5, roughness: .6, metalness: 0 });
+  const add = (geo, m, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); (parent || g).add(o); return o; };
+  // 割れた石の台座：円ではなく、大きさ・向き・高さがばらばらの石塊が抜け落ちながら並ぶ（等間隔にしない）
+  const blocks = [];
+  for (let i = 0; i < 15; i++) {
+    if (H(i + 60) < .16) continue;                                                       // 抜け落ちている所
+    const a = i / 15 * TAU + (H(i + 50) - .5) * .35, r = 1.62 + (H(i + 70) - .5) * .42, w = .36 + H(i + 80) * .3, d = .3 + H(i + 90) * .26, h = .07 + H(i + 100) * .15;
+    const b = add(rough(new THREE.BoxGeometry(w, d, h, 2, 2, 1), .11, i + 1), i % 3 ? stone : stone2, Math.cos(a) * r, Math.sin(a) * r, h * .5 - .03 + (H(i + 110) - .5) * .04);
+    b.rotation.set((H(i + 120) - .5) * .22, (H(i + 130) - .5) * .22, a + PI2 + (H(i + 140) - .5) * .5); blocks.push({ b, h, i });
+  }
+  // かすれた赤黒い紋様：石の上の、盛り上がった小さな刻み（円や輪にしない）
+  blocks.forEach(({ b, h, i }) => { if (H(i + 150) < .45) return; for (let k = 0; k < 2 + (i % 2); k++) { const r = add(rough(new THREE.BoxGeometry(.1 + H(i * 5 + k) * .1, .026, .02), .012, i * 3 + k), rune, (H(i * 7 + k + 160) - .5) * .22, (H(i * 7 + k + 170) - .5) * .16, h * .5 + .008, b); r.rotation.z = (H(i * 9 + k + 180) - .5) * 1.6; } });
+  // 崩れた石くず
+  for (let i = 0; i < 16; i++) { const a = H(i + 200) * TAU, r = 1.35 + H(i + 210) * 1.0, s = .05 + H(i + 220) * .09, o = add(rough(new THREE.IcosahedronGeometry(s, 0), s * .6, i + 5), i % 2 ? stone : stone2, Math.cos(a) * r, Math.sin(a) * r, s * .35); o.rotation.set(H(i) * 3, H(i + 1) * 3, H(i + 2) * 3); o.scale.z = .6; }
+  // 欠けた骨のとげ：長さも向きもばらばら、折れているものも
+  for (let i = 0; i < 8; i++) { const a = H(i + 230) * TAU, r = 1.95 + H(i + 240) * .3, len = .18 + H(i + 250) * .42, c = add(rough(new THREE.CylinderGeometry(i % 3 ? .012 : .045, .06 + H(i + 255) * .03, len, 6, 1), .03, i + 9), bone, Math.cos(a) * r, Math.sin(a) * r, len * .42); c.rotation.set(Math.PI / 2 + (H(i + 260) - .5) * .5, 0, 0); c.rotateOnWorldAxis(V(0, 0, 1), a + (H(i + 270) - .5) * .8); }
+  // 転がった骨
+  for (let i = 0; i < 6; i++) { const a = H(i + 280) * TAU, r = 1.4 + H(i + 290) * .9, o = add(new THREE.CapsuleGeometry(.03, .16 + H(i + 300) * .2, 3, 6), bone, Math.cos(a) * r, Math.sin(a) * r, .045); o.rotation.set(Math.PI / 2, 0, H(i + 310) * 3); }
+  // 折れた石柱と、鈍い暗赤の宝玉（3本。高さも傾きもばらばら）
   const gems = [];
-  for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * PI2, x = Math.cos(a) * 1.74, y = Math.sin(a) * 1.74; add(new THREE.CylinderGeometry(.1, .13, .5, 12).rotateX(Math.PI / 2), ivory, x, y, .3); add(new THREE.TorusGeometry(.12, .025, 8, 16), gold, x, y, .52); add(new THREE.CylinderGeometry(.14, .1, .06, 12).rotateX(Math.PI / 2), gold, x, y, .08);
-    const gm = add(new THREE.OctahedronGeometry(.17, 1), gem, x, y, .78); gm.scale.z = 1.35; gems.push(gm); }
-  // 松明：祭壇のまわりの4か所。柱・受け皿・燃える芯（炎と明かりは描画側）
-  const tops = [], iron = M({ color: 0x1c1618, metalness: .8, roughness: .5, emissive: 0x100608, emissiveIntensity: .4, envMapIntensity: .8 }), ember = M({ color: 0x300800, emissive: 0xff6a18, emissiveIntensity: 2.4, roughness: .6, metalness: 0 });
-  for (let i = 0; i < 4; i++) { const a = i * PI2 + .12, x = Math.cos(a) * 2.45, y = Math.sin(a) * 2.45;
-    add(new THREE.CylinderGeometry(.06, .09, 1.15, 10).rotateX(Math.PI / 2), iron, x, y, .55); add(new THREE.CylinderGeometry(.2, .12, .06, 14).rotateX(Math.PI / 2), gold, x, y, .05);
-    const bowl = new THREE.LatheGeometry([[0.02, 0], [.14, .02], [.22, .22], [.2, .24], [.12, .1], [.02, .08]].map(([r, h]) => new THREE.Vector2(r, h)), 16); bowl.rotateX(Math.PI / 2); add(bowl, iron, x, y, 1.1);
-    add(new THREE.IcosahedronGeometry(.13, 1), ember, x, y, 1.2); tops.push([x, y, 1.3]); }
-  return { g, tops, gems, runeMat: rune, gemMat: gem, update(clock, k) { ember.emissiveIntensity = 1.8 + .8 * Math.sin(clock * 11) * Math.sin(clock * 7.3); rune.emissiveIntensity = .5 + k * (1.1 + .6 * Math.sin(clock * 3)); gem.emissiveIntensity = 1 + k * (1.8 + .8 * Math.sin(clock * 4)); gems.forEach((m, i) => { m.rotation.z = clock * 1.4 + i; m.position.z = .78 + Math.sin(clock * 2 + i) * .05; }); } };
+  [[.8, .62, 1.78], [2.75, .38, 1.85], [4.4, .78, 1.72]].forEach(([a, h, r], i) => {
+    const x = Math.cos(a) * r, y = Math.sin(a) * r, p = add(rough(new THREE.BoxGeometry(.2, .22, h, 2, 2, 3), .08, i + 31), stone2, x, y, h * .5); p.rotation.set((H(i + 320) - .5) * .12, (H(i + 330) - .5) * .12, H(i + 340) * 3);
+    add(rough(new THREE.DodecahedronGeometry(.12, 0), .07, i + 40), stone, x + .04, y - .03, h + .02);
+    if (i !== 1) { const gm = add(rough(new THREE.OctahedronGeometry(.1, 0), .03, i + 50), gem, x, y, h + .11); gm.scale.z = 1.2; gems.push(gm); }
+  });
+  // 松明：祭壇のまわり4か所。錆びた鉄の柱（傾きも高さもばらばら）・欠けた石の台・錆びた受け皿・小さな残り火
+  const tops = [], ember = M({ color: 0x1a0402, emissive: 0xa02a08, emissiveIntensity: 1.2, roughness: .7, metalness: 0 });
+  for (let i = 0; i < 4; i++) {
+    const a = i * PI2 + .12 + (H(i + 350) - .5) * .5, x = Math.cos(a) * (2.4 + (H(i + 360) - .5) * .3), y = Math.sin(a) * (2.4 + (H(i + 360) - .5) * .3), hgt = .85 + H(i + 370) * .3;
+    const grp = new THREE.Group(); grp.position.set(x, y, 0); grp.rotation.set((H(i + 380) - .5) * .16, (H(i + 390) - .5) * .16, 0); g.add(grp);
+    add(rough(new THREE.DodecahedronGeometry(.17, 0), .08, i + 60), stone2, 0, 0, .06, grp).scale.z = .55;
+    add(rough(new THREE.CylinderGeometry(.04, .065, hgt, 6, 3).rotateX(Math.PI / 2), .035, i + 70), rust, 0, 0, hgt * .5, grp);
+    const bowl = new THREE.LatheGeometry([[0.02, 0], [.11, .02], [.17, .17], [.15, .19], [.09, .08], [.02, .06]].map(([r, h]) => new THREE.Vector2(r, h)), 9); bowl.rotateX(Math.PI / 2); add(rough(bowl, .03, i + 90), rust, 0, 0, hgt, grp);
+    add(rough(new THREE.IcosahedronGeometry(.08, 0), .05, i + 100), ember, 0, 0, hgt + .07, grp);
+    tops.push([x + Math.sin(grp.rotation.y) * hgt, y - Math.sin(grp.rotation.x) * hgt, hgt + .14]);
+  }
+  return { g, tops, gems, runeMat: rune, gemMat: gem, update(clock, k) { ember.emissiveIntensity = .9 + .5 * Math.sin(clock * 11) * Math.sin(clock * 7.3); rune.emissiveIntensity = .15 + k * (.35 + .15 * Math.sin(clock * 2.3)); gem.emissiveIntensity = .5 + k * (.5 + .2 * Math.sin(clock * 3.1)); } };
 }
 
 function makeRig(scene, clip, env, flip = false) {
@@ -219,9 +243,11 @@ function makeRig(scene, clip, env, flip = false) {
   const mats = [];
   const mat = o => { const m = new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 1.5, ...o, clippingPlanes: [clip] }); mats.push(m); return m; };
   // 魔法の柩：黒と深い紫の艶のある胴、象牙色の縁、淡い金の差し色、紫の宝玉（金一色にしない）
-  const body = mat({ color: 0x120720, metalness: .5, roughness: .32, emissive: 0x1c0832, emissiveIntensity: .55, envMapIntensity: .7 }), plate = mat({ color: 0x1a0c28, metalness: .45, roughness: .3, emissive: 0x28104a, emissiveIntensity: .5, envMapIntensity: .8 }), velvet = mat({ color: 0x0b0214, roughness: .9, metalness: 0, emissive: 0x2a0a48, emissiveIntensity: .8, envMapIntensity: .2 });
-  const trim = mat({ color: 0xa89c82, metalness: .3, roughness: .42, emissive: 0x241a14, emissiveIntensity: .22, envMapIntensity: .7 }), gold = mat({ color: 0xb8975a, metalness: 1, roughness: .3, emissive: 0x3a2a10, emissiveIntensity: .45, envMapIntensity: 1.5 });
-  const gemR = mat({ color: 0x1a0410, emissive: 0xb01848, emissiveIntensity: 2.6, roughness: .14, metalness: 0, envMapIntensity: 2.4 }), gemB = mat({ color: 0x14041a, emissive: 0x8a1a68, emissiveIntensity: 2.4, roughness: .14, metalness: 0, envMapIntensity: 2.4 });
+  // 朽ちた棺：黒ずんだ木と鉄、錆、くすんだ骨の色。つやは落とし、ざらついた面にする
+  const body = mat({ color: 0x120d0d, metalness: .25, roughness: .74, emissive: 0x1a0608, emissiveIntensity: .35, envMapIntensity: .4 }), plate = mat({ color: 0x1a1312, metalness: .3, roughness: .72, emissive: 0x1c0709, emissiveIntensity: .3, envMapIntensity: .45 }), velvet = mat({ color: 0x120406, roughness: .95, metalness: 0, emissive: 0x2a0408, emissiveIntensity: .6, envMapIntensity: .15 });
+  const trim = mat({ color: 0x4e4536, metalness: .1, roughness: .88, emissive: 0x0e0806, emissiveIntensity: .22, envMapIntensity: .3 }), gold = mat({ color: 0x3e2315, metalness: .55, roughness: .8, emissive: 0x0c0402, emissiveIntensity: .25, envMapIntensity: .5 });
+  const gemR = mat({ color: 0x180408, emissive: 0x70101a, emissiveIntensity: 1, roughness: .38, metalness: 0, envMapIntensity: .6, flatShading: true }), gemB = mat({ color: 0x14040a, emissive: 0x58081c, emissiveIntensity: .9, roughness: .38, metalness: 0, envMapIntensity: .6, flatShading: true });
+  const crackM = mat({ color: 0x030203, metalness: 0, roughness: 1, emissive: 0x000000, emissiveIntensity: 0, envMapIntensity: 0 });
   const shape = pts => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return s; };
   const ext = (s, d, m, z, bevel = .025) => { const o = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3 }), m); o.position.z = z; rig.add(o); return o; };
   const rim = (pts, z, parent, r = .036, m = trim) => { const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y]) => V(x, y, 0)), true, 'catmullrom', .02), 140, r, 10, true), m); o.position.z = z; (parent || rig).add(o); return o; };
@@ -242,20 +268,24 @@ function makeRig(scene, clip, env, flip = false) {
     const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x - s * .7, y, z); pivot.add(o); return o; };
     add(new THREE.BoxGeometry(.06, 2.0, .06), trim, s * .03, -.05, .12);                         // 合わせ目の太い筋
     add(new THREE.BoxGeometry(.52, .06, .06), trim, s * .3, .2, .12);                             // 十字の横木
-    add(new THREE.OctahedronGeometry(.13, 1), s < 0 ? gemB : gemR, s * .27, .62, .17).scale.z = .75;
-    add(new THREE.TorusGeometry(.18, .028, 10, 30), gold, s * .27, .62, .13);
-    add(new THREE.OctahedronGeometry(.07, 1), s < 0 ? gemR : gemB, s * .27, -.78, .15).scale.z = .7;
-    add(new THREE.TorusGeometry(.1, .02, 10, 24), gold, s * .27, -.78, .13);
-    add(new THREE.SphereGeometry(.05, 12, 10), gold, s * .55, .2, .12);
-    for (const [x, y] of [[.18, 1.0], [.46, .46], [.26, -1.0], [.14, -.45]]) add(new THREE.SphereGeometry(.045, 14, 10), gold, s * x, y, .12);
-    for (const k of [0, 1, 2]) add(new THREE.TorusGeometry(.12 + k * .055, .016, 8, 22, Math.PI * .7), gold, s * .25, -.3 - k * .14, .11).rotation.z = s < 0 ? 2.4 : -.5;
-    // 留め金：上と下の2か所
-    for (const y of [-.62, .86]) { add(new THREE.BoxGeometry(.22, .17, .05), plate, s * .02, y, .13); add(new THREE.TorusGeometry(.07, .022, 8, 18), gold, s * .02, y, .16); }
+    // 鈍い暗赤の宝玉（粗い削り出し・錆びた爪で留める。金の輪はやめた）
+    const gA = add(rough(new THREE.OctahedronGeometry(.12, 0), .035, 7 + s), s < 0 ? gemB : gemR, s * .27, .62, .16); gA.scale.z = .7; gA.rotation.z = .4 * s;
+    for (let k = 0; k < 3; k++) { const a = k * 2.1 + s, c = add(rough(new THREE.BoxGeometry(.04, .09, .035), .02, 9 + k + s), gold, s * .27 + Math.cos(a) * .15, .62 + Math.sin(a) * .15, .125); c.rotation.z = a + PI2; }
+    const gC = add(rough(new THREE.OctahedronGeometry(.06, 0), .02, 11 + s), s < 0 ? gemR : gemB, s * .27, -.78, .14); gC.scale.z = .7;
+    add(rough(new THREE.DodecahedronGeometry(.045, 0), .03, 13 + s), gold, s * .55, .2, .12);
+    for (const [x, y] of [[.18, 1.0], [.46, .46], [.26, -1.0], [.14, -.45]]) add(rough(new THREE.DodecahedronGeometry(.045, 0), .04, x * 31 + y * 17), gold, s * x, y, .12);   // 錆びた鋲
+    // 留め金：上と下の2か所（錆びてゆがんだ金具）
+    for (const y of [-.62, .86]) { add(rough(new THREE.BoxGeometry(.22, .17, .05, 2, 2, 1), .03, y * 9 + s), plate, s * .02, y, .13); const lk = add(rough(new THREE.BoxGeometry(.1, .09, .05), .02, y * 5 + s), gold, s * .02, y, .16); lk.rotation.z = y * .4; }
+    // ひび割れ（黒い裂け目）・剥がれた塗りの欠け・錆のしみ・縁のはがれ
+    const crack = (pts, w = .02) => { for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], len = Math.hypot(bx - ax, by - ay), c = add(new THREE.BoxGeometry(len * 1.08, w, .05), crackM, (ax + bx) / 2, (ay + by) / 2, .115); c.rotation.z = Math.atan2(by - ay, bx - ax); } };
+    crack([[.1, .95], [.06, .75], [.16, .6], [.1, .4], [.2, .22]]); crack([[.1, .6], [.3, .55], [.38, .4]], .014); crack([[.5, -.1], [.38, -.3], [.46, -.55], [.34, -.8]]); crack([[.26, -1.1], [.2, -.92], [.3, -.8]], .016);
+    for (let k = 0; k < 7; k++) { const r = add(rough(new THREE.IcosahedronGeometry(.05 + H(k * 3 + s + 400) * .06, 0), .05, k + s * 9), k % 3 ? gold : trim, s * (.08 + H(k + s + 410) * .5), -.95 + H(k + s * 3 + 420) * 2.0, .115); r.scale.z = .22; r.rotation.z = H(k + 430) * 3; }
+    for (let k = 0; k < 5; k++) { const t = H(k + s * 2 + 440), e = k % 2 ? half[(k + 1) % half.length] : half[k % half.length], f = half[(k + 2) % half.length], r = add(rough(new THREE.TetrahedronGeometry(.05 + H(k + 450) * .05, 0), .03, k * 5 + s), trim, 0, 0, .12); r.position.set(lerp(e[0], f[0], t) + 0 * s, lerp(e[1], f[1], t), .13); r.scale.set(1.3, .8, .5); r.rotation.z = H(k + 460) * 6; }
     rig.add(pivot); return { pivot, s };
   });
   // 鎖（立体の輪を1本のInstancedMeshで）。輪の位置は棺の座標
-  const steel = new THREE.MeshStandardMaterial({ color: 0x5d5873, metalness: 1, roughness: .3, envMap: env, envMapIntensity: 1.35, emissive: 0x100820, emissiveIntensity: .4, clippingPlanes: [clip] }); mats.push(steel);
-  const linkGeo = new THREE.TorusGeometry(.115, .048, 12, 26), curves = CHAINS.map(p => new THREE.CatmullRomCurve3(p.map(([x, y, z]) => V(x, y, z)))), counts = curves.map(c => Math.floor(c.getLength() / .2));
+  const steel = new THREE.MeshStandardMaterial({ color: 0x2c2218, metalness: .7, roughness: .72, envMap: env, envMapIntensity: .5, emissive: 0x0a0402, emissiveIntensity: .35, clippingPlanes: [clip] }); mats.push(steel);   // 錆びた黒鉄
+  const linkGeo = new THREE.TorusGeometry(.12, .062, 10, 20), curves = CHAINS.map(p => new THREE.CatmullRomCurve3(p.map(([x, y, z]) => V(x, y, z)))), counts = curves.map(c => Math.floor(c.getLength() / .2));
   const total = counts.reduce((a, b) => a + b, 0), links = new THREE.InstancedMesh(linkGeo, steel, total); links.frustumCulled = false; links.count = 0; rig.add(links);
   const q = new THREE.Quaternion(), tw = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), X = V(1, 0, 0);
   /** 各鎖が巻かれた割合（0〜1）。jit＝巻いている間の細かな揺れ、slack＝弛み（1＝だらんと浮く、0＝きつく締まる） */
@@ -349,7 +379,7 @@ export function build(ctx) {
   R1.holder.visible = R2.holder.visible = false;
   for (const R of [R1, R2]) { R.rig.scale.setScalar(K); }
   const lampR = new THREE.PointLight(0xc01830, 0, 9, 1.4), lampB = new THREE.PointLight(0x7a1a8a, 0, 9, 1.4), leakL = new THREE.PointLight(0xffd23a, 0, 10, 1.3);
-  const torchL1 = new THREE.PointLight(0xff7a28, 0, 7 * K, 1.4), torchL2 = new THREE.PointLight(0xff7a28, 0, 7 * K, 1.4);
+  const torchL1 = new THREE.PointLight(0xd8461a, 0, 7 * K, 1.4), torchL2 = new THREE.PointLight(0xd8461a, 0, 7 * K, 1.4);
   scene.add(lampR, lampB, leakL, torchL1, torchL2);
   // 札（リリースされる魔法使い・手札の魔法使い・相手のモンスター）
   const cardOf = face => makeCard(tex(face), back);
@@ -422,7 +452,13 @@ export function build(ctx) {
       // 光る枠は札そのものに付ける（傾いた盤・扇に並んだ手札でも、札の形にぴったり重なる）
       const cardEl = (s === 0 ? REL[i] : s === 1 ? C.hand[i] : FOE[i]).el, glow = on ? `0 0 0 3px ${s === 2 ? '#ff8b98' : '#b9ccff'}, 0 0 18px 4px ${s === 2 ? 'rgba(255,60,90,.8)' : 'rgba(90,130,255,.8)'}` : chosen && t < T.LIFT2 + 600 ? `0 0 0 3px ${s === 2 ? '#ff5468' : '#6a8cff'}` : '';
       if (cardEl.style.boxShadow !== glow) cardEl.style.boxShadow = glow;
-      cap.style.left = (r.left + r.width / 2) + 'px'; cap.style.top = (s === 1 ? Math.max(60, r.top - 20) : Math.min(r.bottom, innerHeight - 14) + 1) + 'px'; cap.style.opacity = chosen ? (t < (s === 2 ? T.LIFT2 : T.LIFT1) + 200 ? 1 : 0) : (on ? 1 : 0);
+      const cx = r.left + r.width / 2;
+      cap.style.left = cx + 'px'; cap.style.top = (s === 1 ? Math.max(60, r.top - 20) : Math.min(r.bottom, innerHeight - 14) + 1) + 'px';
+      let capA = chosen ? (t < (s === 2 ? T.LIFT2 : T.LIFT1) + 200 ? 1 : 0) : (on ? 1 : 0);
+      // ラベルは重ねない：拡大した札があればその1枚だけ。ほかは、先に出したラベルと横に近すぎる札には出さない
+      if (s === 1 && sel.pre >= 0 && !chosen) capA = i === sel.pre && on ? 1 : 0;
+      if (capA > 0 && !(s === 1 && sel.pre === i) && rects[s].some((q, j) => (s === 1 ? j > i : j < i) && Math.abs(q.left + q.width / 2 - cx) < (cap.offsetWidth || 64) + 8)) capA = 0;   // 手前（扇の上）にある札と近い札のラベルは出さない
+      cap.style.opacity = capA;
     }));
   };
 
@@ -554,18 +590,18 @@ export function build(ctx) {
       for (const [A, c, k] of [[AL1, R1c, k1], [AL2, R2c, k2]]) {
         A.g.visible = k > .01 && dim > .01; if (!A.g.visible) continue;
         A.g.position.set(c.x, c.y, lerp(-.5 * K, 0, k)); A.g.scale.setScalar(K); A.update(clock, k);
-        for (let n = 0; n < (LIGHT ? 12 : 22); n++) { const f = (H(n + 321) + clock * (.2 + H(n + 322) * .25)) % 1, a = H(n + 323) * TAU + clock * .5; fine.put(c.x + Math.cos(a) * 1.65 * K, c.y + Math.sin(a) * 1.65 * K, .2 * K + f * 1.4 * K, (.05 + H(n + 324) * .08) * K, n % 3 ? VIO : YEL, k * Math.sin(f * Math.PI) * .55); }
+        for (let n = 0; n < (LIGHT ? 12 : 22); n++) { const f = (H(n + 321) + clock * (.2 + H(n + 322) * .25)) % 1, a = H(n + 323) * TAU + clock * .5; fine.put(c.x + Math.cos(a) * 1.65 * K, c.y + Math.sin(a) * 1.65 * K, .2 * K + f * 1.4 * K, (.05 + H(n + 324) * .08) * K, n % 3 ? [.9, .08, .14] : [1.1, .3, .08], k * Math.sin(f * Math.PI) * .28); }
         fine.put(c.x, c.y, .1 * K, 2.6 * K, [1.1, .1, .25], k * .09);
         // 松明の炎：揺れて立ちのぼる（立体の粒を重ねた炎）と、暗い煙
         A.tops.forEach(([tx, ty, tz], j) => {
           const fl = .75 + .25 * Math.sin(clock * 13 + j * 2.1) * Math.sin(clock * 8.3 + j);
-          for (let n = 0; n < (LIGHT ? 7 : 12); n++) { const f = (H(n + j * 17 + 331) + clock * (1.1 + H(n + 332) * .6)) % 1, sw = Math.sin(clock * 5 + n + j) * .05 * f; fine.put(c.x + (tx + sw) * K, c.y + (ty + sw * .6) * K, (tz + f * .75) * K, (.17 - f * .1) * K, f < .45 ? [3, 1.5, .3] : [2.4, .6, .15], k * fl * (1 - f) * .75); }
-          fine.put(c.x + tx * K, c.y + ty * K, (tz + .1) * K, .7 * K, [1.8, .6, .15], k * fl * .22);
-          for (let n = 0; n < (LIGHT ? 3 : 5); n++) { const f = (H(n + j * 13 + 341) + clock * .35) % 1; dust.put(c.x + (tx + Math.sin(clock + n) * .12) * K, c.y + (ty + f * .2) * K, (tz + .6 + f * 1.4) * K, (.2 + f * .3) * K, [.06, .03, .05], k * (1 - f) * .5); }
+          for (let n = 0; n < (LIGHT ? 7 : 12); n++) { const f = (H(n + j * 17 + 331) + clock * (1.1 + H(n + 332) * .6)) % 1, sw = Math.sin(clock * 5 + n + j) * .05 * f; fine.put(c.x + (tx + sw) * K, c.y + (ty + sw * .6) * K, (tz + f * .75) * K, (.1 - f * .06) * K, f < .4 ? [1.9, .5, .1] : [1.2, .14, .06], k * fl * (1 - f) * .55); }
+          fine.put(c.x + tx * K, c.y + ty * K, (tz + .1) * K, .5 * K, [1.1, .22, .06], k * fl * .1);
+          for (let n = 0; n < (LIGHT ? 3 : 5); n++) { const f = (H(n + j * 13 + 341) + clock * .35) % 1; dust.put(c.x + (tx + Math.sin(clock + n) * .12) * K, c.y + (ty + f * .2) * K, (tz + .6 + f * 1.4) * K, (.22 + f * .34) * K, [.05, .025, .03], k * (1 - f) * .62); }
         });
       }
       // 松明の明かり：祭壇ごとに1つ。炎のゆれに合わせて明るさと位置が揺れ、祭壇と棺の陰影が動く
-      for (const [L, c, k] of [[torchL1, R1c, k1], [torchL2, R2c, k2]]) { L.intensity = k * (3.2 + 1.2 * Math.sin(clock * 13) * Math.sin(clock * 8.3)); L.position.set(c.x + Math.sin(clock * 2.3) * .9 * K, c.y + Math.cos(clock * 1.9) * .9 * K, 1.6 * K); }
+      for (const [L, c, k] of [[torchL1, R1c, k1], [torchL2, R2c, k2]]) { L.intensity = k * (2.4 + 1.1 * Math.sin(clock * 13) * Math.sin(clock * 8.3)); L.position.set(c.x + Math.sin(clock * 2.3) * .9 * K, c.y + Math.cos(clock * 1.9) * .9 * K, 1.6 * K); }
     }
     R1.holder.visible = t >= T.RISE1 - 20 && t < T.SINK1_END + 20;
     R1.holder.position.set(R1c.x + (tr1 && t < T.BURST ? Math.sin(t / 23) * tr1 * Wc * .03 : 0), R1c.y, zc1);
@@ -592,8 +628,8 @@ export function build(ctx) {
       if (t >= T.WRAP_END && t < T.WRAP_END + 400) shake = Math.max(shake, .1 * Math.pow(1 - seg(t, T.WRAP_END, T.WRAP_END + 400), 2));
       bitsPose(bits1, R1, bt);
       wp(R1, 0, 0, 0, Pn);
-      sparks((t - T.SHUT_END) / 1000, .9, V(R1c.x, R1c.y, .06), 46, 2.6, .1, [GOLD, WHITE, GOLD, [2.2, 1.1, .4]], 700);
-      sparks((t - T.WRAP_END) / 1000, .8, V(R1c.x, R1c.y, zRest + .5 * K), 40, 2.2, .09, [WHITE, [1.6, 1.8, 2.8], WHITE], 760);
+      sparks((t - T.SHUT_END) / 1000, .9, V(R1c.x, R1c.y, .06), 46, 2.6, .1, [[1.6, .55, .16], [1.2, .35, .14], [1.6, .55, .16], [1.3, .4, .14]], 700);
+      sparks((t - T.WRAP_END) / 1000, .8, V(R1c.x, R1c.y, zRest + .5 * K), 40, 2.2, .09, [[1.5, .5, .18], [1.1, .3, .15], [1.5, .5, .18]], 760);
     }
 
     /* 手札の魔法使い：フィールドの魔法使いが棺に入ったら、手札で光になって消え、光が棺へ移る。弾ける時に棺の中から出て、マスに降りる */
@@ -770,7 +806,7 @@ export function build(ctx) {
     /* 棺の周りを照らす赤と青の光（金の面が赤と青に染まる）。2つの棺の真ん中から */
     {
       const on = seg(t, T.RISE1 - 200, T.RISE1 + 300) * (1 - seg(t, T.SINK1, T.SINK1_END)) * (t < T.SHATTER ? 1 : .6), mx = (R1c.x + R2c.x) / 2, my = (R1c.y + R2c.y) / 2;
-      lampR.intensity = on * 1.2; lampB.intensity = on * 1.0; lampR.distance = lampB.distance = 14; lampR.position.set(mx - 2.4 * K, my - 1.6 * K, 2.4 * K); lampB.position.set(mx + 2.4 * K, my - 1.6 * K, 2.4 * K);
+      lampR.intensity = on * .75; lampB.intensity = on * .5; lampR.distance = lampB.distance = 14; lampR.position.set(mx - 2.4 * K, my - 1.6 * K, 2.4 * K); lampB.position.set(mx + 2.4 * K, my - 1.6 * K, 2.4 * K);
     }
 
     /* 墓地の枚数：リリースされた魔法使い（棺が沈む時）・破壊された相手（割れた後）・発動した札（終わり） */
