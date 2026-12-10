@@ -18,8 +18,8 @@ import { softMotes } from './lab-soft.js?v=20261205230933';
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const TAU = Math.PI * 2, CR = CH / CW, PI2 = Math.PI / 2;
-const RED = [1.9, .16, .28], BLUE = [.6, .1, .8], VIO = [1.5, .28, .72], WHITE = [2.6, 2.4, 2.9], GOLD = [2.6, 1.7, .5], YEL = [2.6, 2.0, .45], DRED = [.2, .04, .08], DBLUE = [.12, .02, .16];
-const BONE = [1.25, .95, .6], EMB = [1.5, .3, .12], DKR = [1.1, .08, .1];   // 朽ちた色：くすんだ骨・残り火・暗い血の赤
+const RED = [2.0, .05, .2], BLUE = [.5, .03, .95], VIO = [1.4, .1, .9], WHITE = [2.6, 2.4, 2.9], GOLD = [2.6, 1.7, .5], YEL = [2.6, 2.0, .45], DRED = [.22, .02, .08], DBLUE = [.12, 0, .22];
+const BONE = [1.25, .95, .6], EMB = [1.5, .1, .16], DKR = [1.1, .08, .1];   // 朽ちた色：くすんだ骨・残り火・暗い血の赤
 const NOISE = `float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
   float fbm(vec2 p){ return noise(p) * .55 + noise(p * 2.1 + 7.) * .3 + noise(p * 4.3 - 3.) * .15; }`;
@@ -69,7 +69,7 @@ function space(scene, o) {
         float rb = smoothstep(.4, .6, n + sin(qq.x * .5 + qq.y * .35 + t * .16) * .1);
         float ridge = pow(1. - abs(2. * fbm(qq * 1.15 + vec2(2., -t * .03)) - 1.), 5.);
         float fine = fbm(qq * 3.1 + 7.);
-        vec3 red = vec3(.62, .015, .04), blue = vec3(.26, .02, .24), base = mix(red, blue, rb);
+        vec3 red = vec3(.72, 0., .07), blue = vec3(.34, 0., .44), base = mix(red, blue, rb);
         vec3 c = vec3(.004, .002, .014);
         c += base * smoothstep(.3, .95, n) * .1 * (.4 + .6 * fine);
         c += base * ridge * .5 * (.35 + .65 * fine);
@@ -199,7 +199,7 @@ function fogSheets(scene, board, K) {
           if (d > .005) {
             float hg = clamp((p.z - bmin.z) / (bmax.z - bmin.z), 0., 1.);
             float gl = g1 * exp(-length(p.xy - c1) / (1.15 * K)) + g2 * exp(-length(p.xy - c2) / (1.15 * K));
-            vec3 col = mix(vec3(.002, .0008, .0012), vec3(.24, .11, .11), pow(hg, .8) * .8 + .2 * (1. - d));   // 下は黒、上の縁は鈍い灰赤
+            vec3 col = mix(vec3(.002, .0008, .0012), vec3(.2, .05, .25), pow(hg, .8) * .8 + .2 * (1. - d));   // 下は黒、上の縁は鈍い灰赤
             col += vec3(.07, .008, .004) * gl * (.35 + .65 * (1. - hg));   // 松明・棺の光が当たる所だけ赤く
             float a = 1. - exp(-d * 5. * dt / K); col *= 1. - .5 * A;
             acc += (1. - A) * a * col; A += (1. - A) * a;
@@ -340,8 +340,8 @@ function makeRig(scene, clip, env, flip = false) {
   const mat = o => { const m = new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 1.5, ...o, clippingPlanes: [clip] }); mats.push(m); return m; };
   // 魔法の柩：黒と深い紫の艶のある胴、象牙色の縁、淡い金の差し色、紫の宝玉（金一色にしない）
   // 朽ちた棺：黒ずんだ木と鉄、錆、くすんだ骨の色。つやは落とし、ざらついた面にする
-  const body = mat({ color: 0x241a19, metalness: .25, roughness: .72, emissive: 0x2a0a0c, emissiveIntensity: .5, envMapIntensity: .5 }), plate = mat({ color: 0x3a2d27, metalness: .3, roughness: .7, emissive: 0x2c0e0e, emissiveIntensity: .45, envMapIntensity: .55 }), velvet = mat({ color: 0x120406, roughness: .95, metalness: 0, emissive: 0x2a0408, emissiveIntensity: .6, envMapIntensity: .15 });
-  const trim = mat({ color: 0x6e644e, metalness: .1, roughness: .86, emissive: 0x1a100a, emissiveIntensity: .3, envMapIntensity: .35 }), gold = mat({ color: 0x6a3a1e, metalness: .55, roughness: .78, emissive: 0x1a0904, emissiveIntensity: .35, envMapIntensity: .55 });
+  const body = mat({ color: 0x2a1038, metalness: .25, roughness: .72, emissive: 0x38084c, emissiveIntensity: .5, envMapIntensity: .5 }), plate = mat({ color: 0x3e2250, metalness: .3, roughness: .7, emissive: 0x30083f, emissiveIntensity: .45, envMapIntensity: .55 }), velvet = mat({ color: 0x120406, roughness: .95, metalness: 0, emissive: 0x3a0410, emissiveIntensity: .6, envMapIntensity: .15 });
+  const trim = mat({ color: 0x6e644e, metalness: .1, roughness: .86, emissive: 0x1a100a, emissiveIntensity: .3, envMapIntensity: .35 }), gold = mat({ color: 0x6c2038, metalness: .55, roughness: .78, emissive: 0x24060f, emissiveIntensity: .35, envMapIntensity: .55 });
   const gemR = mat({ color: 0x180408, emissive: 0x70101a, emissiveIntensity: 1, roughness: .38, metalness: 0, envMapIntensity: .6, flatShading: true }), gemB = mat({ color: 0x14040a, emissive: 0x58081c, emissiveIntensity: .9, roughness: .38, metalness: 0, envMapIntensity: .6, flatShading: true });
   const crackM = mat({ color: 0x030203, metalness: 0, roughness: 1, emissive: 0x000000, emissiveIntensity: 0, envMapIntensity: 0 });
   const shape = pts => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return s; };
@@ -380,7 +380,7 @@ function makeRig(scene, clip, env, flip = false) {
     rig.add(pivot); return { pivot, s };
   });
   // 鎖（立体の輪を1本のInstancedMeshで）。輪の位置は棺の座標
-  const steel = new THREE.MeshStandardMaterial({ color: 0x5a606c, metalness: .88, roughness: .42, envMap: env, envMapIntensity: .95, emissive: 0x10131a, emissiveIntensity: .4, clippingPlanes: [clip] }); mats.push(steel);   // 錆びた黒鉄
+  const steel = new THREE.MeshStandardMaterial({ color: 0x5a6c92, metalness: .88, roughness: .4, envMap: env, envMapIntensity: 1.1, emissive: 0x0c1636, emissiveIntensity: .4, clippingPlanes: [clip] }); mats.push(steel);   // 錆びた黒鉄
   const linkGeo = new THREE.TorusGeometry(.12, .062, 10, 20), curves = CHAINS.map(p => new THREE.CatmullRomCurve3(p.map(([x, y, z]) => V(x, y, z)))), counts = curves.map(c => Math.floor(c.getLength() / .2));
   const total = counts.reduce((a, b) => a + b, 0), links = new THREE.InstancedMesh(linkGeo, steel, total); links.frustumCulled = false; links.count = 0; rig.add(links);
   const q = new THREE.Quaternion(), tw = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), X = V(1, 0, 0);
@@ -463,7 +463,7 @@ export function build(ctx) {
   const env = goldEnv(ctx.renderer);
 
   /* メイン背景（下の面）：奥の層・手前の層、盤の暗転、赤と青のもや・星の粒 */
-  const bgF = space(scene, { sc: 1.55, bright: .15, spd: .5, depth: 2.2, order: -3.2 }), bgN = space(scene, { sc: 1, bright: .17, spd: 1, depth: .25, order: -3 });
+  const bgF = space(scene, { sc: 1.55, bright: .2, spd: .5, depth: 2.2, order: -3.2 }), bgN = space(scene, { sc: 1, bright: .22, spd: 1, depth: .25, order: -3 });
   const vl = veil(scene, board);
   const hazeFar = softMotes(scene, LIGHT ? 200 : 320, { order: -1.5 }), hazeNear = softMotes(scene, LIGHT ? 150 : 240, { order: -1.4 });
   const fog = fogSheets(scene, board, K);   // 机の面に沿う怪しげな霧（必須事項22）
@@ -481,10 +481,10 @@ export function build(ctx) {
   R1.holder.visible = R2.holder.visible = false;
   for (const R of [R1, R2]) { R.rig.scale.setScalar(K); }
   // 異次元の裂け目：棺は祭壇のうしろの空間の裂け目から、地面を割らずにせり出す（裂け目の面で切る）
-  const gcol = new THREE.Color(0x1a0408), base2 = R2.mats.map(m => [m, { c: m.color.clone(), e: m.emissive.clone(), ei: m.emissiveIntensity }]);
+  const gcol = new THREE.Color(0x1a0408), base2 = R2.mats.map(m => [m, { c: m.color.clone(), e: m.emissive.clone(), ei: m.emissiveIntensity }]), base1 = R1.mats.map(m => [m, { c: m.color.clone(), e: m.emissive.clone(), ei: m.emissiveIntensity }]);
   const RG1 = rift(scene, env), RG2 = rift(scene, env), domeW = [0, 1, 2, 3].map(() => dome(scene, false));
   const lampR = new THREE.PointLight(0xc01830, 0, 9, 1.4), lampB = new THREE.PointLight(0x7a1a8a, 0, 9, 1.4), leakL = new THREE.PointLight(0xffd23a, 0, 10, 1.3);
-  const torchL1 = new THREE.PointLight(0xd8461a, 0, 7 * K, 1.4), torchL2 = new THREE.PointLight(0xd8461a, 0, 7 * K, 1.4);
+  const torchL1 = new THREE.PointLight(0xd8143a, 0, 7 * K, 1.4), torchL2 = new THREE.PointLight(0xd8143a, 0, 7 * K, 1.4);
   scene.add(lampR, lampB, leakL, torchL1, torchL2);
   // 札（リリースされる魔法使い・手札の魔法使い・相手のモンスター）
   const cardOf = face => makeCard(tex(face), back);
@@ -725,13 +725,13 @@ export function build(ctx) {
         // 松明の炎：揺れて立ちのぼる（立体の粒を重ねた炎）と、暗い煙
         A.tops.forEach(([tx, ty, tz], j) => {
           const fl = .75 + .25 * Math.sin(clock * 13 + j * 2.1) * Math.sin(clock * 8.3 + j);
-          for (let n = 0; n < (LIGHT ? 7 : 12); n++) { const f = (H(n + j * 17 + 331) + clock * (1.1 + H(n + 332) * .6)) % 1, sw = Math.sin(clock * 5 + n + j) * .05 * f; fine.put(c.x + (tx + sw) * K, c.y + (ty + sw * .6) * K, (tz + f * .75) * K, (.1 - f * .06) * K, f < .4 ? [1.9, .5, .1] : [1.2, .14, .06], k * fl * (1 - f) * .55); }
-          fine.put(c.x + tx * K, c.y + ty * K, (tz + .1) * K, .5 * K, [1.1, .22, .06], k * fl * .1);
-          for (let n = 0; n < (LIGHT ? 3 : 5); n++) { const f = (H(n + j * 13 + 341) + clock * .35) % 1; dust.put(c.x + (tx + Math.sin(clock + n) * .12) * K, c.y + (ty + f * .2) * K, (tz + .6 + f * 1.4) * K, (.22 + f * .34) * K, [.05, .025, .03], k * (1 - f) * .62); }
+          for (let n = 0; n < (LIGHT ? 7 : 12); n++) { const f = (H(n + j * 17 + 331) + clock * (1.1 + H(n + 332) * .6)) % 1, sw = Math.sin(clock * 5 + n + j) * .05 * f; fine.put(c.x + (tx + sw) * K, c.y + (ty + sw * .6) * K, (tz + f * .75) * K, (.1 - f * .06) * K, f < .4 ? [1.9, .12, .22] : [1.1, .03, .14], k * fl * (1 - f) * .55); }
+          fine.put(c.x + tx * K, c.y + ty * K, (tz + .1) * K, .5 * K, [1.1, .05, .12], k * fl * .1);
+          for (let n = 0; n < (LIGHT ? 3 : 5); n++) { const f = (H(n + j * 13 + 341) + clock * .35) % 1; dust.put(c.x + (tx + Math.sin(clock + n) * .12) * K, c.y + (ty + f * .2) * K, (tz + .6 + f * 1.4) * K, (.22 + f * .34) * K, [.05, .008, .06], k * (1 - f) * .62); }
         });
       }
       // 松明の明かり：祭壇ごとに1つ。炎のゆれに合わせて明るさと位置が揺れ、祭壇と棺の陰影が動く
-      for (const [L, c, k, hot] of [[torchL1, R1c, k1, hot1], [torchL2, R2c, k2, hot2]]) { L.intensity = k * (3.4 + 1.2 * Math.sin(clock * 13) * Math.sin(clock * 8.3)) * (1 + hot * 1.2); L.color.setRGB(.85 - hot * .1, .27 - hot * .25, .1 - hot * .06); L.position.set(c.x + Math.sin(clock * 2.3) * .9 * K, c.y + Math.cos(clock * 1.9) * .9 * K, 1.6 * K); }
+      for (const [L, c, k, hot] of [[torchL1, R1c, k1, hot1], [torchL2, R2c, k2, hot2]]) { L.intensity = k * (3.4 + 1.2 * Math.sin(clock * 13) * Math.sin(clock * 8.3)) * (1 + hot * 1.2); L.color.setRGB(.9, .12 - hot * .08, .16 - hot * .06); L.position.set(c.x + Math.sin(clock * 2.3) * .9 * K, c.y + Math.cos(clock * 1.9) * .9 * K, 1.6 * K); }
     }
     R1.holder.visible = t >= T.RISE1 - 20 && t < T.SINK1_END + 20;
     R1.holder.position.set(R1c.x + (tr1 && t < T.BURST ? Math.sin(t / 23) * tr1 * Wc * .03 : 0), R1c.y, zc1);
@@ -739,6 +739,16 @@ export function build(ctx) {
     R1.doors.forEach(d => { d.pivot.rotation.y = d.s * doorAng1 + (t >= T.BURST ? Math.sin(t / 19 + d.s) * burstOpen * .05 : 0); });
     // 光が漏れる時、内側が白く光る
     R1.velvet.emissive.setRGB(.14 + leakK * 1.6, .02 + leakK * 1.1, .06 + leakK * .1); R1.velvet.emissiveIntensity = .7 + leakK * 1.4;
+    // 自分の棺も、特殊召喚の前〜開く時に、表面・隙間・内側がワインレッドに光る（相手の棺が燃える前と同じ種類の光）
+    {
+      const g1 = Math.pow(seg(t, T.LEAK - 400, T.BURST), 1.2) * (1 - seg(t, T.BURST + 300, T.BURST + 1500)) * (.9 + .1 * Math.sin(clock * 19));
+      for (const [m, b] of base1) { if (m === R1.steel || m === R1.velvet || m === R1.gemR || m === R1.gemB) continue; if (g1 > .001) { m.emissive.setRGB(.55 * g1, 0, .035 * g1); m.emissiveIntensity = Math.max(b.ei, g1 * 1.7); m.color.copy(b.c).lerp(gcol, g1 * .4); } else { m.emissive.copy(b.e); m.emissiveIntensity = b.ei; m.color.copy(b.c); } }
+      if (g1 > .02) {
+        R1.velvet.emissive.r += g1 * .8; R1.velvet.emissiveIntensity += g1 * 1.2;
+        fine.put(R1c.x, R1c.y, .5 * K, 3.2 * K, [.8, 0, .05], g1 * .2);
+        for (let n = 0; n < (LIGHT ? 16 : 30); n++) { const f = (H(n + 963) + clock * (.9 + H(n + 964) * .8)) % 1, sw = Math.sin(clock * 7 + n * 1.9) * .1 * K * f; fine.put(R1c.x + (H(n + 961) - .5) * 1.4 * K + sw, R1c.y + (H(n + 962) - .5) * 1.4 * K, (.1 + f * 2.0) * K, (.4 - f * .25) * K * (.8 + .5 * H(n + 965)), f < .3 ? [1.1, 0, .14] : f < .65 ? [.7, 0, .12] : [.35, 0, .08], g1 * (1 - f) * .8); }
+      }
+    }
     // 閉まった瞬間：揺れ・衝撃の殻・火花・土ぼこり
     if (t >= T.SHUT_END && t < T.SHUT_END + 520) shake = Math.max(shake, .17 * Math.pow(1 - seg(t, T.SHUT_END, T.SHUT_END + 520), 2) * (.7 + .3 * Math.sin(t / 29)));
     // 札：地面の上で浮き上がり、棺が出きったら上から中へ降りる
