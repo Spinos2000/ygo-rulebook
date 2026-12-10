@@ -32,7 +32,7 @@ const sg = (t, a, b) => seg(t, a, b);
 
 /* サイクロンで壊される時：剣に雷が当たる時刻（ms）。壊される度に、順番もタイミングもランダムに決め直す。雷の閃光の形 */
 const ENDB = 3500, WST = [450, 700, 950], DUR = 1100, NB = 10;
-const birthU = (a, j) => .08 + .62 * (.5 + .5 * Math.sin(a * 2.7 + j * 2.1 + 1.3));   // 剣の位置 a がちぎれる時刻（0〜1）。シェーダーと同じ式   // 風でほどける間の長さ
+const birthU = (a, j) => .06 + .46 * (.5 + .5 * Math.sin(a * 2.7 + j * 2.1 + 1.3)) - .3 * (1 - Math.min(1, Math.max(0, a / .55)));   // 柄頭（丸い所）は先にほどける   // 剣の位置 a がちぎれる時刻（0〜1）。シェーダーと同じ式   // 風でほどける間の長さ
 const flash1 = d => (d < 0 || d > 700 ? 0 : Math.exp(-d / 85) + (d > 130 ? .6 * Math.exp(-(d - 130) / 75) : 0));
 
 /** そのモード・時刻の状態。desc＝降りてくる(0→1)、ext＝消される(0→1)、brk＝割れる(0→1)。vis＝全体の濃さ。mood＝暗さ。beam＝光の強さ。front＝光が降りた先の位置 */
@@ -211,12 +211,12 @@ function windSmoke(scene, K, box) {
             hot += cld * (1. - smoothstep(.0, 1.1, BA[i].z)) * (.5 + .8 * nb) * .5;
           }
           if (d > .002) {
-            vec3 col = mix(vec3(.05, .34, .28), vec3(.3, 1.2, .78), clamp(hot * .6, 0., 1.)) + vec3(.5, .7, .6) * clamp(hot * hot * .08, 0., .5);
+            vec3 col = mix(vec3(.05, .34, .28), vec3(.2, 1.05, .62), clamp(hot * .6, 0., 1.)) + vec3(.1, .45, .3) * clamp(hot * hot * .08, 0., .5);
             acc += col * d * dt / K;
           }
           tt += dt;
         }
-        vec3 o = acc * vis * .55; gl_FragColor = vec4((1. - exp(-o * 1.2)) * 1.1, 1.);
+        vec3 o = acc * vis * .42; gl_FragColor = vec4((1. - exp(-o * 1.2)) * 1.1, 1.);
       }`.replaceAll('${STEPS}', String(STEPS)) }));
   m.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2); m.renderOrder = 3.35; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
@@ -277,12 +277,12 @@ function flames(scene, K, org, box) {
         if (b < .002) col = layer(lx, ly, a, nt, n2, riseK, upMore, crack, 0., sd);
         else {   // 左から風：剣の形の炎が右へ帯状にほどけ、雲・煙のように流れて薄れる
           float u = b;
-          float tgt = .08 + .62 * (.5 + .5 * sin(a * 2.7 + (sd - 1.) * 2.1 + 1.3)) + .1 * clamp((lx + .3) / .6, 0., 1.);   // 風の当たる左側・先に崩れる所から
-          float nn = n3(vec3(lx * 3.4 + sd * 5., a * 2.3, sd * 3.7)) * .6 + n3(vec3(lx * 8., a * 6., sd + 9.)) * .4;
-          float x = u - tgt - (nn - .5) * .3, dis = smoothstep(-.02, .1, x), rim = smoothstep(-.1, 0., x) * (1. - smoothstep(0., .14, x));
+          float tgt = .06 + .46 * (.5 + .5 * sin(a * 2.7 + (sd - 1.) * 2.1 + 1.3)) - .3 * (1. - clamp(a / .55, 0., 1.)) + .1 * clamp((lx + .3) / .6, 0., 1.);   // 風の当たる左側・先に崩れる所から
+          float nn = n3(vec3(lx * 3.4 + sd * 5., a * 2.3, sd * 3.7)) * .4 + n3(vec3(lx * 9., a * 7., sd + 9.)) * .4 + n3(vec3(lx * 20., a * 15., sd + 3.)) * .2;
+          float x = u - tgt - (nn - .5) * .6, dis = smoothstep(-.02, .08, x), rim = smoothstep(-.1, 0., x) * (1. - smoothstep(0., .14, x));
           float pull = smoothstep(-.05, .2, x) * .5;                                                          // ちぎれる所は風下へ引かれる
           vec3 base = layer(lx - pull, ly, a, nt, n2, riseK * (1. + 1.5 * rim), upMore * (1. - rim), 0., dis * .7, sd);
-          col = base * (1. - dis) * (1. + rim * .9 * (.5 + nn)) + base * vec3(.3, .25, .2) * rim * dis;     // ちぎれ口は、剣の形の中だけ白く光る
+          col = base * (1. - dis) * (1. + rim * .35 * (.5 + nn)) * (1. - .6 * smoothstep(.15, .75, u)) * (1. - smoothstep(.62, .86, u)) + base * vec3(.2, .2, .15) * rim * dis;     // ちぎれ口は、剣の形の中だけ白く光る
         }
         return col * k;
       }
@@ -418,7 +418,8 @@ export function build(ctx) {
     sg_.forEach((q, i) => {   // 剣のまわりの火の粉・消える時の煙・割れる時の火花
       if (q.d <= 0.05) return;
       const gone = q.e >= 1 || q.b >= 1;
-      for (let n = 0; n < (LIGHT ? 9 : 18); n++) {   // 輪郭から立ちのぼる火の粉：尾を引く細い粒（先頭が明るく、後ろへ細く薄く）
+      for (let n = 0; n < (LIGHT ? 9 : 18) && q.b < .3; n++) {   // 輪郭から立ちのぼる火の粉：ほどけ始めたら止める
+
         const sd_ = i * 50 + n, ph = H(sd_) + c * (.22 + H(sd_ + 1) * .3), a = (H(sd_ + 3) < .25 ? -.05 + H(sd_ + 7) * .5 : GB + H(sd_ + 3) * (LEN - GB)), wdt = a < GB ? .07 : .22 * (1 - .22 * (a - GB) / (LEN - GB)) * Math.min(1, (LEN - a) * 4.4);
         const side = (H(sd_ + 2) < .5 ? -1 : 1) * (wdt + .02 + H(sd_ + 8) * .1), th_ = SLOT[i].th;
         for (let tr = 0; tr < 3; tr++) {
@@ -431,14 +432,11 @@ export function build(ctx) {
         const u1 = (H(i * 70 + n) + c * .3) % 1, a = H(i * 70 + n + 1) * LEN * (1 - q.e * .5);
         dust.put((q.hx - Math.sin(SLOT[i].th) * a + Math.sin(c * 2 + n) * .1) * KS, q.hy * KS, (q.hz - a * Math.cos(SLOT[i].th) + u1 * 1.6) * KS, (.2 + u1 * .5) * KS, [.05, .09, .08], vis * .3 * sg(q.e, .15, .5) * (1 - u1) * (1 - sg(q.e, .9, 1)));
       }
-      if (q.b > .02 && q.b < 1) {   // 風にほどけた炎・光：右へ流れる、雲のような煙の筋（尾を引く）
-        const ub = q.b;
-        for (let n = 0; n < (LIGHT ? 12 : 26); n++) {
-          const sd_ = i * 90 + n, a = H(sd_) * (LEN + .3) - .1, spd_ = 1.0 + H(sd_ + 1) * 2.4, x0 = q.hx - Math.sin(SLOT[i].th) * a, z0 = q.hz - a * Math.cos(SLOT[i].th);
-          for (let tr = 0; tr < 1; tr++) {
-            const uu = Math.max(0, ub - tr * .05), trav = uu * spd_ * 1.4, wob = Math.sin(c * 3 + n * 2.3 + trav * 3) * .08 * uu;
-            fine.put((x0 + trav) * KS, (q.hy + (H(sd_ + 2) - .5) * .3 * uu) * KS, (z0 + wob + (H(sd_ + 3) - .5) * .25 * uu - .12 * uu * uu) * KS, (.05 + H(sd_ + 4) * .08 + uu * .2) * KS * (1 - tr * .2), [.3, .95, .65], vis * (1 - ub) * .9 * (1 - tr * .25) * Math.min(1, ub * 8));
-          }
+      if (q.b > .02 && q.b < 1) {   // ちぎれる所から、小さな火の粉が雲に混ざって右へ（点だけ・光の塊にはしない）
+        for (let n = 0; n < (LIGHT ? 8 : 16); n++) {
+          const sd_ = i * 90 + n, a = H(sd_) * LEN, age = Math.max(0, (t - WST[i] - birthU(a, i) * DUR) / 1000);
+          if (age <= 0 || age > 1.5) continue;
+          fine.put((sg_[i].hx - Math.sin(SLOT[i].th) * a + age * (1.4 + H(sd_ + 1) * 1.6)) * KS, (q.hy + (H(sd_ + 2) - .5) * .4 * age) * KS, (ZH - a * Math.cos(SLOT[i].th) + age * .3 + Math.sin(age * 4 + n) * .1) * KS, (.006 + H(sd_ + 4) * .012) * KS, [.3, 1.0, .65], vis * (1 - sg(age, .6, 1.5)) * .8);
         }
       }
       const land = sg(t - LAND[i], 900, 1500);
