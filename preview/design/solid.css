@@ -1,0 +1,89 @@
+/* =====================================================================
+   ソリッド（12-11 先輩）：立体で厚みのある、かたまりの見た目
+   ・箱とボタンは「上の面＋下の側面」。押すと側面のぶん沈む
+   ・色は今までと同じ（白・紺・オレンジ）。site.css の後に読む
+   ===================================================================== */
+:root{--bg:#E3E7EE;--face1:#FFFFFF;--face2:#F3F5F9;--lit:#FFFFFF;--side:#B4BED0;--drop:rgba(15,27,51,.32);
+  --navy1:#22376A;--navy2:#142243;--navy-side:#060C1A;--org1:#DB4C13;--org2:#C23C0A;--org-side:#74250A;--groove:rgba(15,27,51,.16)}
+:root[data-theme="dark"]{--face1:#1B2B4C;--face2:#142139;--lit:rgba(255,255,255,.16);--side:#050A15;--drop:rgba(0,0,0,.6);--navy1:#2B4174;--navy2:#1C2D55;--navy-side:#040812;--groove:rgba(0,0,0,.5)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--face1:#1B2B4C;--face2:#142139;--lit:rgba(255,255,255,.16);--side:#050A15;--drop:rgba(0,0,0,.6);--navy1:#2B4174;--navy2:#1C2D55;--navy-side:#040812;--groove:rgba(0,0,0,.5)}}
+
+/* ---------- 箱 ---------- */
+html body:not(#_) :is(.wrap > section:not(.hub),.news,.srch-box,.me-rows):not(#_){background:linear-gradient(180deg,var(--face1),var(--face2))!important;border:1px solid var(--line)!important;border-radius:12px!important;
+  box-shadow:inset 0 1px 0 var(--lit),0 5px 0 var(--side),0 14px 20px -10px var(--drop)!important}
+html body:not(#_) .wrap > section:not(.hub):not(#_){margin-bottom:8px}
+html body:not(#_) .wrap > section.hub:not(#_){background:none!important;border:0!important;padding:0!important;box-shadow:none!important;display:flex;flex-direction:column;gap:16px!important}
+html body:not(#_) .wrap > section.hub.rt-off:not(#_){display:none!important}
+html body:not(#_) :is(.fold-in,.tier,.pool-row,.gd-row.has,.gd-sec,.lpc,.pg-box,.key-card,.wait-card,.rb-item,.pl-card,.ach,.stat,.faq-item,.modal-box,.match-msg-box):not(#_){border-radius:10px!important;box-shadow:inset 0 1px 0 var(--lit),0 3px 0 var(--side)!important}
+html body:not(#_) .fold-in .fold-in:not(#_){box-shadow:none!important}
+html body:not(#_) .tier:not(#_){overflow:hidden}
+
+/* ---------- 押すもの ---------- */
+html body:not(#_) :is(.toc-b,.tile.big,.stepnav button,.cr-open,.pg-opt,.btn-sub,.pg-b,.chip,.pl-jump,.pfi-reset,.ow-tabs button,.seg4 button,.su-first button,.cr-m,.lobby-b,.inv-b):not(#_){border-radius:10px!important;transition:transform .07s,box-shadow .07s}
+html body:not(#_) :is(.stepnav button,.btn-sub,.pg-b.ghost,.chip,.pl-jump,.pg-opt,.cr-m,.ow-tabs button,.seg4 button,.su-first button,.lobby-b,.inv-b):not(#_){box-shadow:inset 0 1px 0 var(--lit),0 3px 0 var(--side)!important}
+html body:not(#_) :is(.ow-tabs button[aria-selected="true"],.seg4 button[aria-checked="true"],.su-first button[aria-checked="true"],.pg-opt[aria-pressed="true"]):not(#_){transform:translateY(2px);box-shadow:inset 0 2px 3px rgba(0,0,0,.35),0 1px 0 var(--side)!important}
+/* 主な操作（オレンジ）・そのほかの操作（紺） */
+html body:not(#_) :is(.btn,.start-btn,.tile.big.cpu):not(#_):not(#_){background:linear-gradient(180deg,var(--org1),var(--org2))!important;color:#fff!important;border:0!important;border-radius:10px!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 5px 0 var(--org-side),0 12px 16px -8px var(--drop)!important}
+html body:not(#_) :is(.acct-btn,.pfi-up,.pg-b:not(.ghost),#pf-theme-add):not(#_):not(#_){background:linear-gradient(180deg,var(--navy1),var(--navy2))!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 0 var(--navy-side)!important}
+html body:not(#_) :is(.btn,.start-btn,.acct-btn,.pfi-up,.pg-b,.btn-sub,.chip,.stepnav button,.pl-jump,.pg-opt,.cr-m):not(#_):not(#_):not(:disabled):active{transform:translateY(3px)!important;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)!important}
+
+/* 入力欄：彫りこみ */
+html body:not(#_) :is(input[type=text],input[type=search]:not(.srch-box input),input[type=number],select,textarea):not(#_){border-radius:8px!important;box-shadow:inset 0 2px 4px var(--groove)!important}
+
+/* カード名の札 */
+html body:not(#_) .cards .card:not(#_){border-radius:6px!important;box-shadow:0 2px 0 color-mix(in srgb,currentColor 45%,var(--surface))!important}
+
+/* ---------- 目次（カード・ルール） ---------- */
+html body:not(#_) .top-h:not(#_){margin:14px 0 0;font-size:30px;line-height:1.2;letter-spacing:.04em;color:var(--ink);display:flex;align-items:center;gap:12px}
+html body:not(#_) .top-h:not(#_)::before{content:"";width:8px;height:28px;background:linear-gradient(180deg,var(--org1),var(--org2));transform:skewX(-14deg);box-shadow:0 3px 0 var(--org-side)}
+.toc-g{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;margin:2px 0 6px}
+html body:not(#_) .toc-b:not(#_){display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-height:104px;padding:14px;text-decoration:none;color:var(--ink);
+  background:linear-gradient(180deg,var(--face1),var(--face2))!important;border:1px solid var(--line)!important;
+  box-shadow:inset 0 1px 0 var(--lit),0 7px 0 var(--side),0 16px 18px -10px var(--drop)!important}
+html body:not(#_) .toc-b:not(#_) b{font-size:17px;font-weight:900;line-height:1.35}
+html body:not(#_) .toc-i:not(#_){flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:9px;color:#fff;background:linear-gradient(180deg,var(--navy1),var(--navy2));box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 3px 0 var(--navy-side)!important}
+.toc-i .ci{width:24px!important;height:24px!important}
+html body:not(#_) .toc-b:not(#_):active{transform:translateY(6px);box-shadow:inset 0 1px 0 var(--lit),0 1px 0 var(--side)!important}
+html body:not(#_) #cards-top .cr-open:not(#_):not(#_){margin:4px 0 10px;padding:14px!important;border:0!important;background:linear-gradient(180deg,var(--org1),var(--org2))!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 0 var(--org-side),0 14px 18px -8px var(--drop)!important}
+html body:not(#_) #cards-top .cr-open:not(#_):not(#_) :is(b,small,i,.cr-ic){color:#fff!important}
+html body:not(#_) #cards-top .cr-open:not(#_):not(#_):active{transform:translateY(5px)!important;box-shadow:0 1px 0 var(--org-side)!important}
+
+/* ---------- 対戦：3つだけ ---------- */
+.play3{display:flex;flex-direction:column;gap:24px;margin-top:8px}
+html body:not(#_) #home-hub .play3 .tile.big:not(#_):not(#_){display:flex;flex-direction:row!important;align-items:center!important;justify-content:flex-start;gap:18px!important;width:100%;min-height:clamp(108px,17vh,150px)!important;padding:18px 20px!important;text-align:left;border:0!important;border-radius:14px!important;overflow:hidden;position:relative}
+html body:not(#_) #home-hub .play3 .tile.big:not(#_):not(#_) b{font-size:26px!important;font-style:normal;line-height:1.3;color:inherit!important}
+html body:not(#_) #home-hub .play3 .tile.big:not(#_):not(#_) br{display:none!important}
+html body:not(#_) #home-hub .play3 .tile.big:not(#_):not(#_) small{display:block!important;margin-top:4px;font-size:13px!important;line-height:1.5;color:inherit!important;opacity:.94!important}
+html body:not(#_) #home-hub .play3 .tile.big:not(#_) .i{flex:none;display:grid;place-items:center;width:56px;height:56px;color:inherit}
+html body:not(#_) #home-hub .play3 .tile.big:not(#_) .i .ci{width:46px;height:46px}
+html body:not(#_) #home-hub .play3 .tile.big:not(#_)::after{display:none!important}
+html body:not(#_) #home-hub .play3 .tile.cpu:not(#_):not(#_){box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 9px 0 var(--org-side),0 20px 24px -10px var(--drop)!important}
+html body:not(#_) #home-hub .play3 .tile.net:not(#_):not(#_){background:linear-gradient(180deg,var(--navy1),var(--navy2))!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 9px 0 var(--navy-side),0 20px 24px -10px var(--drop)!important}
+html body:not(#_) #home-hub .play3 .tile.life:not(#_):not(#_){background:linear-gradient(180deg,var(--face1),var(--face2))!important;color:var(--ink)!important;box-shadow:inset 0 1px 0 var(--lit),0 9px 0 var(--side),0 20px 24px -10px var(--drop)!important}
+html body:not(#_) #home-hub .play3 .tile.big:not(#_):not(#_):active{transform:translateY(8px)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 rgba(0,0,0,.5)!important}
+
+/* ---------- 自分 ---------- */
+html body:not(#_) #me-top .me-links{display:none!important}
+html body:not(#_) #me-top .me-card:not(#_):not(#_){clip-path:none!important;padding:16px!important;border-radius:14px!important;background:linear-gradient(180deg,var(--navy1),var(--navy2))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 7px 0 var(--navy-side),0 16px 20px -10px var(--drop)!important}
+html body:not(#_) #me-top .me-av:not(#_){width:60px!important;height:60px!important;border-radius:10px!important;font-size:28px}
+html body:not(#_) #me-top .me-nm:not(#_) b{font-size:21px}
+html body:not(#_) #me-top .me-stats:not(:empty):not(#_){display:block!important;margin:4px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.18);font-size:14px;font-weight:700;line-height:1.6}
+.me-g h3{margin:4px 0 8px;font-size:15px;color:var(--muted)}
+html body:not(#_) .me-rows:not(#_){overflow:hidden}
+html body:not(#_) .me-r{display:flex;align-items:center;gap:14px;min-height:62px;padding:9px 16px 9px 12px;text-decoration:none;color:var(--ink)}
+html body:not(#_) .me-r[hidden]{display:none}
+html body:not(#_) .me-r + .me-r{border-top:1px solid var(--line)}
+html body:not(#_) .me-r b{flex:1;font-size:17px;font-weight:900}
+html body:not(#_) .me-r i{font-style:normal;font-size:22px;font-weight:900;color:var(--sig-text)}
+html body:not(#_) .me-r:active{background:var(--surface2)}
+html body:not(#_) :is(.me-r,.toc-b):focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+@media (min-width:640px){.toc-g{grid-template-columns:repeat(4,1fr)}}
+
+/* ---------- 検索・戻る ---------- */
+html body:not(#_) .srch-box .srch-back:not(#_):not(#_){width:auto!important;padding:0 12px!important;font-family:var(--body)!important;font-size:14px!important;font-weight:900!important;border-radius:8px!important;background:linear-gradient(180deg,var(--navy1),var(--navy2))!important;box-shadow:0 3px 0 var(--navy-side)!important;white-space:nowrap}
+
+/* ---------- 最初のページ ---------- */
+html body #gate:not(#_):not(#_) #gate-acct{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 0 #060B17!important}
+html body #gate:not(#_):not(#_) button:not(.sub){transition:transform .07s;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 7px 0 #6E2204,0 16px 24px -8px rgba(0,0,0,.6)!important}
+html body #gate:not(#_):not(#_) button:not(.sub):active{transform:translateY(6px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 #6E2204!important}

@@ -38,13 +38,18 @@
 <style>
 #gate{display:none}
 html.gated body>*:not(#gate){display:none!important}
-html.gated #gate{display:flex;position:fixed;inset:0;z-index:2147483647;overflow:auto;padding:24px 16px;background:#eef2f9;color:#1d1b26;font-family:'Zen Kaku Gothic New',sans-serif;text-align:center}
-#gate .g-box{margin:auto;max-width:360px;width:100%;padding:24px 20px;background:#fff;border:2px solid #34405a;border-radius:16px;box-shadow:none}
-#gate h2{margin:0 0 8px;font:900 20px 'Zen Kaku Gothic New',sans-serif}
-#gate p{margin:10px 0;line-height:1.7;overflow-wrap:anywhere}
-#gate button{display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:2px solid #34405a;background:#4a7fcc;color:#fff;font:700 16px 'Zen Kaku Gothic New',sans-serif;cursor:pointer}
-#gate button.sub{background:#fff;color:#1d1b26}
-#gate [hidden]{display:none}
+html.gated #gate{display:flex;position:fixed;inset:0;z-index:2147483647;overflow:auto;padding:24px 20px;--ink:#fff;--sig:#FF6A2A;--muted:#AEB8CF;background:linear-gradient(180deg,#1B2E57 0%,#0F1B33 55%,#0A1224 100%);color:#fff;font-family:'Zen Kaku Gothic New',sans-serif;text-align:center}
+#gate .g-box{margin:auto;max-width:400px;width:100%;padding:0}
+#gate .g-logo{margin:0 0 44px}#gate .g-logo svg{margin:0 auto}
+#gate p{margin:0 0 18px;line-height:1.8;font-weight:500;overflow-wrap:anywhere}
+#gate-acct{display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;margin:0 0 22px;border-radius:12px;background:linear-gradient(180deg,#2A4070,#1E3159)}
+#gate .g-nm{min-width:0;display:flex;flex-direction:column;line-height:1.4}
+#gate .g-nm b{font-size:19px;font-weight:900}#gate .g-nm small{font-size:13px;font-weight:700;color:#AEB8CF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gate #gate-av{flex:none;width:52px;height:52px;border-radius:8px;font-size:24px;border:0}
+#gate button{display:block;width:100%;margin:0 0 20px;padding:17px 12px;border-radius:12px;border:0;background:linear-gradient(180deg,#DB4C13,#C23C0A);color:#fff;font:900 20px 'Zen Kaku Gothic New',sans-serif;letter-spacing:.06em;cursor:pointer}
+#gate button.sub{background:none;font-size:14px;font-weight:700;letter-spacing:0;color:#AEB8CF;padding:10px}
+#gate button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#gate [hidden]{display:none!important}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%83%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2000,6 +2005,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap"></noscript>
 <link rel="stylesheet" href="./design/site.css?v=11">
+<link rel="stylesheet" href="./design/solid.css?v=1">
 </head>
 <body>
 <!-- 名札の帯（先輩 11/23 08:56）：試作版（/preview/）の時だけ出す。版の名前は duel/version.json（作る時に書く）から読む。本番には出さない -->
@@ -2114,9 +2120,11 @@ document.addEventListener('DOMContentLoaded',function(){var d=document.getElemen
 })();
 </script>
 
-<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t"><div class="g-box">
-  <h2 id="gate-t">あのころ遊戯王</h2>
+<div id="gate" role="dialog" aria-modal="true" aria-label="MASTER RULE CLASSIC"><div class="g-box">
+  <div class="g-logo"><svg viewBox="-3 -5 432 78" width="100%" style="max-width:420px;display:block" aria-hidden="true"><defs><clipPath id="gate-cut"><rect x="-5" y="-10" width="450" height="35.3"/><rect x="-5" y="27.5" width="450" height="50"/></clipPath></defs><polygon points="7,12 13,12 6,40 0,40" style="fill:var(--ink)"/><polygon points="17,12 23,12 16,40 10,40" style="fill:var(--sig)"/><g clip-path="url(#gate-cut)"><g transform="matrix(1 0 -0.2126 1 8.5 0)" font-family="Oswald" font-weight="700" font-style="normal" font-size="34" letter-spacing="3"><text x="30" y="40" style="fill:var(--ink)" textLength="223" lengthAdjust="spacing">MASTER RULE</text><text x="269" y="40" style="fill:var(--sig)" textLength="137" lengthAdjust="spacing">CLASSIC</text></g></g><line x1="30" y1="50.5" x2="406" y2="50.5" style="stroke:var(--ink)" stroke-opacity=".55" stroke-width=".8"/><text x="30" y="64" font-family="Zen Kaku Gothic New" font-style="normal" font-weight="900" font-size="10" letter-spacing="3" style="fill:var(--muted)">独自環境ルール</text><text x="406" y="64" text-anchor="end" font-family="Oswald" font-style="normal" font-weight="700" font-size="10" letter-spacing="2.5" style="fill:var(--muted)">SINCE 2008.03</text></svg></div>
   <p id="gate-msg" role="status">確認中…</p>
+  <div id="gate-acct" hidden><span id="gate-av"></span><span class="g-nm"><b id="gate-nm"></b><small id="gate-ml"></small></span></div>
+  <button type="button" id="gate-go" hidden>はじめる</button>
   <button type="button" id="gate-in" hidden>Googleでログイン</button>
   <button type="button" id="gate-retry" hidden>もう一度確かめる</button>
   <button type="button" class="sub" id="gate-out" hidden>別のアカウントに切り替える（ログアウト）</button>
@@ -2125,21 +2133,28 @@ document.addEventListener('DOMContentLoaded',function(){var d=document.getElemen
 /* 入口画面：一覧の人かどうかは、Firestoreの gate/check が読めるかで確かめる */
 (function(){
   if(!window.YGO_GATE)return;
-  var Y=window.YGO,KEY='ygo-gate-ok';
+  var Y=window.YGO,KEY='ygo-gate-ok',ENTER='ygo-gate-enter';/* ENTER：［はじめる］を押した人（その端末では、次からこのページを出さない） */
   function $(id){return document.getElementById(id);}
-  function show(msg,btn){$('gate-msg').textContent=msg;['in','retry','out'].forEach(function(k){$('gate-'+k).hidden=(btn||[]).indexOf(k)<0;});}
+  function show(msg,btn){$('gate-msg').textContent=msg;$('gate-msg').hidden=!msg;['go','acct','in','retry','out'].forEach(function(k){$('gate-'+k).hidden=(btn||[]).indexOf(k)<0;});}
   function open(){document.documentElement.classList.remove('gated');window.dispatchEvent(new Event('ygo:in'));window.dispatchEvent(new Event('resize'));}
   function saved(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
   function save(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY);}catch(e){}}
+  function entered(){try{return localStorage.getItem(ENTER);}catch(e){return null;}}
+  function setEnter(v){try{if(v)localStorage.setItem(ENTER,v);else localStorage.removeItem(ENTER);}catch(e){}}
+  /* 入れる人：もう［はじめる］を押した端末はそのまま中へ。まだなら、アカウントとボタンを出す */
+  function pass(u){if(entered()===u.uid){open();return;}
+    var paint=function(){var m=(Y.members||{})[u.uid]||{},n=m.name||u.displayName||String(u.email||'').split('@')[0];$('gate-nm').textContent=n;$('gate-ml').textContent=u.email||'';if(window.YGO_AV)window.YGO_AV({name:n,icon:m.icon},'',$('gate-av'));};
+    paint();document.addEventListener('ygo:data',paint);show('',['acct','go','out']);}
+  $('gate-go').onclick=function(){if(Y.user)setEnter(Y.user.uid);open();};
   $('gate-retry').onclick=function(){location.reload();};
   $('gate-out').onclick=function(){save(null);Y.signOut();};
   $('gate-in').onclick=function(){Y.signIn().catch(function(){show('ログインできませんでした。もう一度お試しください。',['in']);});};
   if(!Y||!Y.ok){show('ログインの準備ができません。電波のよい所で、もう一度お試しください。',['retry']);return;}
   Y.ready.then(function(u){
-    if(!u){show('このアプリは身内だけで使います。登録してあるGoogleアカウントでログインしてください。',['in']);return;}
+    if(!u){setEnter(null);show('このアプリは身内だけで使います。登録してあるGoogleアカウントでログインしてください。',['in']);return;}
     /* 一度入れた端末は、電波が無くても開ける */
-    var had=saved()===u.uid;if(had)open();
-    Y.db.collection('gate').doc('check').get({source:'server'}).then(function(){save(u.uid);open();},function(e){
+    var had=saved()===u.uid;if(had)pass(u);
+    Y.db.collection('gate').doc('check').get({source:'server'}).then(function(){save(u.uid);if(!had)pass(u);},function(e){
       if(e&&e.code==='permission-denied'){save(null);document.documentElement.classList.add('gated');
         show((u.email||'このアカウント')+' は、まだ身内の一覧に入っていません。管理者にこのメールアドレスを伝えてください。',['retry','out']);}
       else if(!had)show('確かめられませんでした。電波のよい所で、もう一度お試しください。',['retry','out']);
@@ -2163,30 +2178,13 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   <p class="hd-sub"><span class="hd-chip">独自環境ルール</span><span class="hd-upd">📅 <span id="last-upd">2026年10月19日</span> 更新</span></p>
 </header>
 
-<section id="home-hub" class="hub" aria-label="ホーム">
-  <div class="me-card">
-    <div class="acct" id="acct"><span class="acct-l" id="acct-l">ログイン状態を確認中…</span><button type="button" class="acct-btn" id="acct-in" hidden>Googleでログイン</button><button type="button" class="acct-out" id="acct-out" hidden>ログアウト</button><p class="acct-err" id="acct-err" role="status"></p></div>
-    <p class="me-stats" id="me-stats" aria-live="polite"></p>
-    <nav class="me-links" aria-label="アカウントに紐づく情報">
-      <a href="#account" data-go="account"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span><b>プロフィール</b></a>
-      <a href="#results" data-go="results"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/></svg></span><b>戦績</b></a>
-      <a href="#ach" data-go="ach"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg></span><b>実績</b></a>
-      <a href="#players" data-go="players"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><b>プレイヤー</b></a>
-    </nav>
+<section id="home-hub" class="hub" aria-label="対戦">
+  <div class="play3">
+  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i" data-v6="1"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
+  <button type="button" class="tile big net net-tile" data-go="net-open" id="net-tile" style="display:none"><span class="i" data-v6="1"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
+  <button type="button" class="tile big life" data-go="duel-open"><span class="i" data-v6="1"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg></span><span><b id="duel-open-lbl">ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
   </div>
-  <div class="duel-row">
-  <button type="button" class="tile big" data-go="duel-open"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 17l-3 3M17 17l3 3"/></svg></span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
-  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
-  <button type="button" class="tile big net net-tile" data-go="net-open" id="net-tile" style="display:none"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
-  </div>
-  <a class="pv-demo" id="pv-demo" href="./duel/demo3d.html" hidden>3Dデモを開く<small>（3Dの演出の見本・試作版だけ）</small></a>
-  <div class="srch" id="srch" role="search">
-    <div class="srch-box"><button type="button" class="srch-back" id="srch-back" aria-label="1つ前のページに戻る" hidden>←</button><span aria-hidden="true"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg></span><input type="search" id="srch-q" placeholder="カード・ルール・機能を検索" autocomplete="off" aria-label="ルールブック内を検索"><button type="button" id="srch-x" aria-label="検索をクリア" hidden>✕</button></div>
-    <div class="srch-pop" id="srch-pop" hidden>
-      <p class="srch-n" id="srch-n" role="status"></p>
-      <div class="srch-r" id="srch-r"></div>
-    </div>
-  </div>
+  <p class="status" id="cpu-st" role="status"></p>
   <div class="hacc" id="hacc">
     <div class="hacc-row">
       <button type="button" class="hacc-b" data-g="reg" aria-expanded="false" aria-controls="hp-reg"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg></span><b>規制</b><i aria-hidden="true">▾</i></button>
@@ -2212,11 +2210,79 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       <a href="#faq" data-go="faq" class="hb"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/></svg></span><b>よくある質問</b></a>
     </div>
   </div>
+</section>
+
+<!-- カードの目次 -->
+<section id="cards-top" class="hub top" aria-label="カードの目次">
+  <h2 class="top-h">カード</h2>
+  <div class="srch" id="srch" role="search">
+    <div class="srch-box"><button type="button" class="srch-back" id="srch-back" aria-label="1つ前のページに戻る" hidden>←</button><span aria-hidden="true"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg></span><input type="search" id="srch-q" placeholder="カード・ルール・機能を検索" autocomplete="off" aria-label="ルールブック内を検索"><button type="button" id="srch-x" aria-label="検索をクリア" hidden>✕</button></div>
+    <div class="srch-pop" id="srch-pop" hidden>
+      <p class="srch-n" id="srch-n" role="status"></p>
+      <div class="srch-r" id="srch-r"></div>
+    </div>
+  </div>
+  <nav class="toc-g" aria-label="目次">
+    <a class="toc-b" href="#mlist" data-go="mlist"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8a7 7 0 0 1 14 0v8l-3-2-2 2-2-2-2 2-2-2z"/><circle cx="9.5" cy="11" r="1"/><circle cx="14.5" cy="11" r="1"/></svg></span><b>モンスターの規制</b></a>
+    <a class="toc-b" href="#list" data-go="list"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L16 8M14 4v2M20 10h-2M18 6l-1.5 1.5M19 3l-1 1"/></svg></span><b>魔法・罠の規制</b></a>
+    <a class="toc-b" href="#allow" data-go="allow"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></span><b>許可リスト</b></a>
+    <a class="toc-b" href="#watch" data-go="watch"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span><b>見直し候補</b></a>
+    <a class="toc-b" href="#board" data-go="board"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg></span><b>デッキごとの規制</b></a>
+    <a class="toc-b" href="#deck" data-go="deck"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 0-2-2z"/></svg></span><b>デッキ構築</b></a>
+    <a class="toc-b" href="#owners" data-go="owners"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><b>テーマ一覧</b></a>
+    <a class="toc-b" href="#pool" data-go="pool"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="11" height="15" rx="1"/><path d="M8 3h11v15"/></svg></span><b>カードプール</b></a>
+  </nav>
   <button type="button" class="cr-open" id="cr-open"><span class="cr-ic"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3h6v1M8 10h8M8 14h8M8 18h5"/></svg></span><span class="cr-tx"><b>カード規制を登録</b><small>汎用の規制・デッキごとの規制をここから</small></span><i>›</i></button>
+</section>
+
+<!-- ルールの目次 -->
+<section id="rules-top" class="hub top" aria-label="ルールの目次">
+  <h2 class="top-h">ルール</h2>
+  <nav class="toc-g" aria-label="目次">
+    <a class="toc-b" href="#basic" data-go="basic"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 17l-3 3M17 17l3 3"/></svg></span><b>基本ルール</b></a>
+    <a class="toc-b" href="#flow" data-go="flow"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/></svg></span><b>対戦の流れ</b></a>
+    <a class="toc-b" href="#cmp" data-go="cmp"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span><b>GXとの違い</b></a>
+    <a class="toc-b" href="#faq" data-go="faq"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7M12 17h.01"/></svg></span><b>よくある質問</b></a>
+    <a class="toc-b" href="#why" data-go="why"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h13l-3 4 3 4H5"/></svg></span><b>大義</b></a>
+    <a class="toc-b" href="#base" data-go="base"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2"/><path d="M20 4v14h-7"/></svg></span><b>基盤</b></a>
+    <a class="toc-b" href="#balance" data-go="balance"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 21h10M5 6h14M5 6l-3 7a3 3 0 0 0 6 0zM19 6l-3 7a3 3 0 0 0 6 0z"/></svg></span><b>強さの判定</b></a>
+    <a class="toc-b" href="#tune" data-go="tune"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><b>調整</b></a>
+  </nav>
+</section>
+
+<!-- 自分 -->
+<section id="me-top" class="hub top" aria-label="自分">
+  <h2 class="top-h">自分</h2>
+  <div class="me-card">
+    <div class="acct" id="acct"><span class="acct-l" id="acct-l">ログイン状態を確認中…</span><button type="button" class="acct-btn" id="acct-in" hidden>Googleでログイン</button><button type="button" class="acct-out" id="acct-out" hidden>ログアウト</button><p class="acct-err" id="acct-err" role="status"></p></div>
+    <p class="me-stats" id="me-stats" aria-live="polite"></p>
+    <nav class="me-links" aria-label="アカウントに紐づく情報">
+      <a href="#account" data-go="account"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span><b>プロフィール</b></a>
+      <a href="#results" data-go="results"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/></svg></span><b>戦績</b></a>
+      <a href="#ach" data-go="ach"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg></span><b>実績</b></a>
+      <a href="#players" data-go="players"><span><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><b>プレイヤー</b></a>
+    </nav>
+  </div>
   <div class="news" aria-roledescription="ニュースのティッカー">
     <div class="news-head"><h2 class="news-ttl"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 9h6M7 13h10M7 16h10"/></svg><span>ニュース</span></h2><span class="news-dots" id="news-dots"></span><button type="button" class="news-more" id="news-more">すべて見る ›</button></div>
     <ul class="news-list" id="news-list"></ul>
   </div>
+  <div class="me-g"><h3>記録</h3><nav class="me-rows" aria-label="記録">
+    <a class="me-r" href="#results" data-go="results"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/></svg></span><b>戦績・リザルト</b><i aria-hidden="true">›</i></a>
+    <a class="me-r" href="#ach" data-go="ach"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/></svg></span><b>実績</b><i aria-hidden="true">›</i></a>
+    <a class="me-r" href="#players" data-go="players"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><b>プレイヤー</b><i aria-hidden="true">›</i></a>
+  </nav></div>
+  <div class="me-g"><h3>設定</h3><nav class="me-rows" aria-label="設定">
+    <a class="me-r" href="#account" data-go="account"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></span><b>アカウント設定</b><i aria-hidden="true">›</i></a>
+    <a class="me-r" href="#app" data-go="app"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span><b>アプリとして使う</b><i aria-hidden="true">›</i></a>
+    <a class="me-r" href="#data" data-go="data"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><b>データ</b><i aria-hidden="true">›</i></a>
+    <a class="me-r" href="#admin" data-go="admin" id="me-r-admin" hidden><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span><b>管理者</b><i aria-hidden="true">›</i></a>
+  </nav></div>
+  <div class="me-g"><h3>案内</h3><nav class="me-rows" aria-label="案内">
+    <a class="me-r" href="#log" data-go="log"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3h6v1M8 10h8M8 14h8M8 18h5"/></svg></span><b>更新履歴</b><i aria-hidden="true">›</i></a>
+    <a class="me-r" href="#life" data-go="life"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg></span><b>ライフ電卓の使い方</b><i aria-hidden="true">›</i></a>
+    <a class="me-r" href="#cpu" data-go="cpu"><span class="toc-i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><b>CPU対戦の使い方</b><i aria-hidden="true">›</i></a>
+  </nav></div>
 </section>
 
 
@@ -2234,7 +2300,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     <div class="field pf-icon" id="pf-icon"><span>アイコン</span>
       <div class="pfi-row"><span class="pfi-prev" id="pfi-prev"></span>
         <div class="pfi-act"><label class="pfi-up">写真を選ぶ<input type="file" id="pfi-file" accept="image/*" hidden></label><button type="button" class="pfi-reset" id="pfi-reset">頭文字に戻す</button></div></div>
-      <div class="pfi-emo" id="pfi-emo" role="group" aria-label="絵文字のアイコン"></div>
+      <details class="fold-in pfi-d"><summary>絵文字のアイコン</summary><div class="fold-body"><div class="pfi-emo" id="pfi-emo" role="group" aria-label="絵文字のアイコン"></div></div></details>
       <p class="status" id="pfi-st" role="status"></p>
     </div>
     <div class="pf-cur"><span>いま使っている人</span><b id="pf-cur-name">未登録</b><button type="button" class="chip" id="pf-switch">切り替え・追加</button></div>
@@ -2263,16 +2329,11 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 
 <!-- デュエル -->
 <section id="life">
-  <div class="sec-h"><span>DUEL</span><h2>デュエル</h2><p class="note">ライフ計算・リンク対戦・リザルトログ</p></div>
-  <div class="duel-row">
-  <button type="button" class="tile big" data-go="duel-open"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 17l-3 3M17 17l3 3"/></svg></span><span><b id="duel-open-lbl">ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
-  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
-  <button type="button" class="tile big net net-tile" data-go="net-open" style="display:none"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
-  </div>
+  <div class="sec-h"><span>DUEL</span><h2>ライフ電卓の使い方</h2><p class="note">ライフ計算・リンク対戦・リザルトログ</p></div>
 
   <button type="button" class="start-btn" id="duel-open" hidden style="display:none">デュエルを始める</button>
 
-  <details class="fold-in">
+  <details class="fold-in" open>
     <summary>使い方・できること</summary>
     <div class="fold-body">
     <ol class="steps seq">
@@ -2317,15 +2378,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
 
 <!-- CPU対戦 -->
 <section id="cpu">
-  <div class="sec-h"><span>VS CPU</span><h2>CPU対戦</h2><p class="note">カードの効果を自動で処理するデュエル卓。1人でCPUと練習できます</p></div>
-  <div class="duel-row">
-  <button type="button" class="tile big" data-go="duel-open"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 17l-3 3M17 17l3 3"/></svg></span><span><b>ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
-  <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
-  <button type="button" class="tile big net net-tile" data-go="net-open" style="display:none"><span class="i"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
-  </div>
+  <div class="sec-h"><span>VS CPU</span><h2>CPU対戦の使い方</h2><p class="note">カードの効果を自動で処理するデュエル卓。1人でCPUと練習できます</p></div>
 
   <button type="button" class="start-btn" id="cpu-open">CPUと対戦する</button>
-  <p class="status" id="cpu-st" role="status"></p>
 
   <details class="fold-in" open>
     <summary>使い方・できること</summary>
@@ -2430,7 +2485,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   <p class="note" id="rb-count"></p>
   <ul class="rb-list" id="rb-list"></ul>
 
-  <p class="note" id="rb-guest" hidden>規制を登録するには、ページ上部の「Googleでログイン」でログインしてください。</p>
+  <p class="note" id="rb-guest" hidden>規制を登録するには、自分ページの「Googleでログイン」でログインしてください。</p>
   <form class="add" id="rb-form" hidden>
     <b>規制を登録</b>
     <span class="note">ログインしているメンバーなら誰でも登録できます。自分が登録したものは自分で削除できます。</span>
@@ -5574,50 +5629,49 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
   var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var TABS=[
-    {k:'home',i:'⚔️',l:'対戦',subs:[['home-hub','🏠 ホーム'],['life','🧮 デュエル'],['cpu','🤖 CPU対戦']]},
-    {k:'cards',i:'🃏',l:'カード',subs:[['reg-mo','👾 モンスターの規制',{show:['mlist','allow','watch'],kind:'mo'}],['reg-st','🪄 魔法・罠の規制',{show:['list','allow','watch'],kind:'st'}],['board','🃏 デッキごとの規制'],['deck','🛠️ デッキ構築'],['owners','👥 テーマ一覧'],['pool','🗃️ カードプール']]},
-    {k:'rules',i:'📜',l:'ルール',subs:[['basic','⚔️ 基本ルール'],['flow','🔁 対戦の流れ'],['cmp','🕰️ GXとの違い'],['faq','❓ よくある質問'],['why','🔥 大義'],['base','📜 基盤'],['balance','⚖️ 強さの判定'],['tune','🔧 調整']]},
-    {k:'more',i:'👤',l:'自分',subs:[['account','⚙️ アカウント設定'],['results','📊 戦績・リザルト'],['players','🧑‍🤝‍🧑 プレイヤー'],['ach','🏆 実績'],['app','📲 アプリとして使う'],['log','🗒️ 更新履歴'],['data','💾 データ'],['admin','🛠️ 管理者']]}
+    {k:'home',i:'⚔️',l:'対戦',subs:[['home-hub','対戦',{top:1}]]},
+    {k:'cards',i:'🃏',l:'カード',subs:[['cards-top','カード',{top:1}],['mlist','モンスターの規制'],['list','魔法・罠の規制'],['allow','許可リスト'],['watch','見直し候補'],['board','デッキごとの規制'],['deck','デッキ構築'],['owners','テーマ一覧'],['pool','カードプール']]},
+    {k:'rules',i:'📜',l:'ルール',subs:[['rules-top','ルール',{top:1}],['basic','基本ルール'],['flow','対戦の流れ'],['cmp','GXとの違い'],['faq','よくある質問'],['why','大義'],['base','基盤'],['balance','強さの判定'],['tune','調整']]},
+    {k:'more',i:'👤',l:'自分',subs:[['me-top','自分',{top:1}],['results','戦績・リザルト'],['ach','実績'],['players','プレイヤー'],['account','アカウント設定'],['app','アプリとして使う'],['data','データ'],['log','更新履歴'],['life','ライフ電卓の使い方'],['cpu','CPU対戦の使い方'],['admin','管理者']]}
   ];
   var SEC={},LAST={};
   TABS.forEach(function(t){t.subs.forEach(function(s){SEC[s[0]]={tab:t,label:s[1],opt:s[2]||null};});});
-  /* 規制の各リストは「モンスター」「魔法・罠」のページの中に表示（直接のリンクもそのページへ） */
-  (function(){var R=TABS[1];[['list','🪄 魔法・罠の規制リスト','reg-st'],['mlist','👾 モンスター規制リスト','reg-mo'],['allow','🟢 許可リスト',null],['watch','👀 見直し候補',null]].forEach(function(a){SEC[a[0]]={tab:R,label:a[1],alias:a[2],opt:null};});})();
+  /* 前のデザインのリンク（#reg-mo・#reg-st）は、今のページへ */
+  SEC['reg-mo']={tab:TABS[1],label:'モンスターの規制',alias:'mlist'};SEC['reg-st']={tab:TABS[1],label:'魔法・罠の規制',alias:'list'};
   var header=document.querySelector('.wrap > header'),subnav=$('subnav'),toc=$('toc'),srch=$('srch'),bar=$('tabbar-in');
   if(!header||!toc||!bar)return;
   document.body.classList.add('rt');
   function subsOf(t){return t.subs.filter(function(s){if(s[2])return true;var e=$(s[0]);return e&&!(s[0]==='admin'&&e.hidden);});}
   /* タブバー */
   TABS.forEach(function(t){var b=el('button');b.type='button';b.dataset.tab=t.k;b.appendChild(el('span','i',t.i));b.appendChild(el('span','l',t.l));
-    b.addEventListener('click',function(){var subs=subsOf(t);var id=LAST[t.k]&&$(LAST[t.k])?LAST[t.k]:subs[0][0];if(cur&&SEC[cur].tab===t&&id===cur){window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});return;}go(id,{push:true});});
+    b.addEventListener('click',function(){var subs=subsOf(t);var id=subs[0][0];if(cur&&SEC[cur].tab===t&&id===cur){window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});return;}go(id,{push:true});});
     bar.appendChild(b);});
   var step=el('div','stepnav'),cur=null;
   function stepBtn(s,next){var b=el('button',next?'n':'p');b.type='button';b.appendChild(el('small','',next?'次へ →':'← 前へ'));b.appendChild(el('b','',s[1]));b.addEventListener('click',function(){go(s[0],{push:true});});return b;}
   function go(id,o){o=o||{};var info=SEC[id];if(!info)return false;
-    if(info.alias){var r=go(info.alias,{push:o.push,noScroll:true});var tg=$(id);if(!o.noScroll&&tg)setTimeout(function(){siv.call(tg,{block:'start'});},30);return r;}
+    if(info.alias)return go(info.alias,o);
     var t=info.tab,subs=subsOf(t),show=(info.opt&&info.opt.show)||[id];
     cur=id;LAST[t.k]=id;
     Object.keys(SEC).forEach(function(k){var e=$(k);if(e)e.classList.toggle('rt-off',show.indexOf(k)<0);});
     document.body.setAttribute('data-kind',(info.opt&&info.opt.kind)||'');
     header.classList.toggle('rt-off',t.k!=='home');
     var e=null;show.forEach(function(k){var x=$(k);if(!x)return;if(x.classList.contains('fold')){x.classList.add('open');var h=x.querySelector('.sec-h');if(h)h.setAttribute('aria-expanded','true');}if(!e||(e.compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING))e=x;});
-    /* サブメニュー */
-    toc.innerHTML='';subnav.classList.toggle('rt-off',subs.length<2);document.body.classList.toggle('has-sub',subs.length>1);
-    subs.forEach(function(s){var a=el('a',s[0]===id?'on':'',s[1]);a.href='#'+s[0];a.draggable=false;if(s[0]===id)a.setAttribute('aria-current','page');toc.appendChild(a);});
-    $('sub-count').textContent=subs.length>4?(subs.map(function(s){return s[0];}).indexOf(id)+1)+'/'+subs.length:'';
-    /* 前へ・次へ（ルールとその他） */
-    var ix=subs.map(function(s){return s[0];}).indexOf(id);
-    if(subs.length>1&&e){step.innerHTML='';if(ix>0)step.appendChild(stepBtn(subs[ix-1],false));if(ix<subs.length-1)step.appendChild(stepBtn(subs[ix+1],true));e.insertAdjacentElement('afterend',step);step.hidden=false;}else step.hidden=true;
-    /* 検索：ホームではプロフィール・デュエルの下、ほかのページでは一番上 */
-    var hd=t.k==='home'&&(document.querySelector('#home-hub .duel-row')||document.querySelector('#home-hub > .tile.big'));
-    if(hd){if(hd.nextElementSibling!==srch)hd.insertAdjacentElement('afterend',srch);}
-    else if(header.nextElementSibling!==srch)header.insertAdjacentElement('afterend',srch);
+    /* 各ページの入口は「目次」のページ。下のメニューの上の小さいメニューは出さない */
+    var top=!!(info.opt&&info.opt.top);document.body.classList.toggle('is-top',top);
+    subnav.classList.add('rt-off');
+    /* 前へ・次へ（目次の中のページだけ） */
+    var pages=subs.filter(function(s){return !(s[2]&&s[2].top);}),ix=pages.map(function(s){return s[0];}).indexOf(id);
+    if(!top&&(t.k==='cards'||t.k==='rules')&&e){step.innerHTML='';if(ix>0)step.appendChild(stepBtn(pages[ix-1],false));if(ix<pages.length-1)step.appendChild(stepBtn(pages[ix+1],true));e.insertAdjacentElement('afterend',step);step.hidden=false;}else step.hidden=true;
+    /* 検索：カードの目次では見出しの下、ほかのページでは一番上。対戦のページには出さない */
+    srch.classList.toggle('rt-off',t.k==='home');
+    var hd=id==='cards-top'?$('cards-top').querySelector('.top-h'):header;
+    if(hd.nextElementSibling!==srch)hd.insertAdjacentElement('afterend',srch);
     [].forEach.call(bar.children,function(b){if(b.dataset.tab===t.k)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
     var hash='#'+id;if(t.k==='home')hash=location.pathname+location.search;
     try{if(o.push){if(location.hash!=='#'+id&&!(t.k==='home'&&!location.hash)){history.pushState({rt:id},'',hash);DEPTH++;}}else history.replaceState({rt:id},'',hash);}catch(err){}
-    var bk=$('srch-back');if(bk)bk.hidden=(id==='home-hub'&&DEPTH<=0);
+    var bk=$('srch-back');if(bk){bk.hidden=top;bk.textContent='‹ '+t.l;bk.setAttribute('aria-label',t.l+'の目次に戻る');}
     if(!o.noScroll)window.scrollTo(0,0);
-    requestAnimationFrame(function(){var a=toc.querySelector('.on');if(a)toc.scrollLeft=a.offsetLeft-toc.clientWidth/2+a.offsetWidth/2;edges();window.dispatchEvent(new Event('resize'));});
+    requestAnimationFrame(function(){window.dispatchEvent(new Event('resize'));});
     return true;}
   window.ygoRoute=function(id){if(!SEC[id])return false;go(id,{push:true});return true;};
   /* ページ内のほかの場所へ移動するとき、その画面に切り替える */
@@ -5625,15 +5679,15 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   Element.prototype.scrollIntoView=function(){try{var s=this.closest&&this.closest('section[id]');if(s&&SEC[s.id]&&s.classList.contains('rt-off'))go(s.id,{push:true,noScroll:true});}catch(err){}return siv.apply(this,arguments);};
   var DEPTH=0;
   window.addEventListener('popstate',function(){DEPTH=Math.max(0,DEPTH-1);start(false);});
-  (function(){var bk=$('srch-back');if(bk)bk.addEventListener('click',function(){if(DEPTH>0)history.back();else go('home-hub',{push:true});});})();
+  (function(){var bk=$('srch-back');if(bk)bk.addEventListener('click',function(){go(cur&&SEC[cur]?SEC[cur].tab.subs[0][0]:'home-hub',{push:true});});})();
   function start(first){var h=decodeURIComponent((location.hash||'').slice(1));
     if(SEC[h]){go(h);return;}
     var t=h&&$(h);if(t){var s=t.closest('section[id]');if(s&&SEC[s.id]){go(s.id,{noScroll:true});var d=t.closest('details');if(d)d.open=true;setTimeout(function(){siv.call(t,{block:'start'});},first?300:0);return;}}
     go('home-hub');}
   /* ホームのボタン */
-  [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.addEventListener('click',function(e){e.preventDefault();var id=b.getAttribute('data-go');if(id==='duel-open'){go('life',{push:true});var d=$('duel-open');if(d)d.click();return;}if(id==='net-open'){go('cpu',{push:true});if(window.YGO_openDuelNet)window.YGO_openDuelNet();return;}if(id==='cpu-open'){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();return;}if(!SEC[id]){var t=$(id);if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({block:'start'});}return;}go(id,{push:true});});});
+  [].forEach.call(document.querySelectorAll('[data-go]'),function(b){b.addEventListener('click',function(e){e.preventDefault();var id=b.getAttribute('data-go');if(id==='duel-open'){var d=$('duel-open');if(d)d.click();return;}if(id==='net-open'){if(window.YGO_openDuelNet)window.YGO_openDuelNet();return;}if(id==='cpu-open'){var c=$('cpu-open');if(c)c.click();return;}if(!SEC[id]){var t=$(id);if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({block:'start'});}return;}go(id,{push:true});});});
   /* 管理者メニューが出たらサブメニューを作り直す */
-  var adm=$('admin');if(adm&&window.MutationObserver)new MutationObserver(function(){if(cur&&SEC[cur].tab.k==='more')go(cur,{noScroll:true});}).observe(adm,{attributes:true,attributeFilter:['hidden']});
+  var adm=$('admin'),admR=$('me-r-admin');if(admR&&adm)admR.hidden=adm.hidden;if(adm&&window.MutationObserver)new MutationObserver(function(){if(admR)admR.hidden=adm.hidden;if(cur&&SEC[cur].tab.k==='more')go(cur,{noScroll:true});}).observe(adm,{attributes:true,attributeFilter:['hidden']});
 
   /* ---- 横スクロール：マウスホイール・ドラッグ・矢印ボタン ---- */
   function scroller(n){for(;n&&n!==document.body&&n.nodeType===1;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2){var ox=getComputedStyle(n).overflowX;if(ox==='auto'||ox==='scroll')return n;}}return null;}
@@ -5667,10 +5721,10 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     if(st>0)f.appendChild(document.createTextNode('…'));f.appendChild(document.createTextNode(text.slice(st,a)));f.appendChild(el('mark','',text.slice(a,z)));f.appendChild(document.createTextNode(text.slice(z,en)));if(en<text.length)f.appendChild(document.createTextNode('…'));return f;}
   function flash(n){if(!n)return;requestAnimationFrame(function(){siv.call(n,{block:'center',behavior:reduce?'auto':'smooth'});n.classList.add('hit-flash');setTimeout(function(){n.classList.remove('hit-flash');},2200);});}
   /* 候補の集め方 */
-  var FEAT=[{t:'🤖 CPU対戦',s:'カードの効果を自動で処理するデュエル卓で、CPUと1人で練習',k:'CPU 対戦 練習 1人 ひとり コンピューター 自動 エンジン 対戦卓 デュエル卓',run:function(){go('cpu',{push:true});var c=$('cpu-open');if(c)c.click();}},{t:'📖 デッキの回し方',s:'人のデッキを借りて使うときの説明。自分のデッキの回し方も書ける',k:'回し方 デッキ 使い方 借りる 説明 コンボ 勝ち筋',run:function(){if(window.YGO_GUIDE)YGO_GUIDE.list();}},{t:'⚔️ ライフ電卓',s:'ライフ計算・リンク対戦・先攻後攻の抽選',k:'デュエル 開始 始める ライフ 計算 リンク 対戦 抽選 先攻 後攻 コイン サイコロ',run:function(){go('life',{push:true});var d=$('duel-open');if(d)d.click();}}];
+  var FEAT=[{t:'🤖 CPU対戦',s:'カードの効果を自動で処理するデュエル卓で、CPUと1人で練習',k:'CPU 対戦 練習 1人 ひとり コンピューター 自動 エンジン 対戦卓 デュエル卓',run:function(){var c=$('cpu-open');if(c)c.click();}},{t:'📖 デッキの回し方',s:'人のデッキを借りて使うときの説明。自分のデッキの回し方も書ける',k:'回し方 デッキ 使い方 借りる 説明 コンボ 勝ち筋',run:function(){if(window.YGO_GUIDE)YGO_GUIDE.list();}},{t:'⚔️ ライフ電卓',s:'ライフ計算・リンク対戦・先攻後攻の抽選',k:'デュエル 開始 始める ライフ 計算 リンク 対戦 抽選 先攻 後攻 コイン サイコロ',run:function(){var d=$('duel-open');if(d)d.click();}}];
   function collect(ws){var G={page:[],card:[],text:[]},listed={};
     FEAT.forEach(function(f){var m=hit(f.t+' '+f.k,ws);if(m)G.page.push({icon:'',title:f.t,sub:f.s,m:hit(f.t,ws),score:hit(f.t,ws)?2:1,run:f.run});});
-    Object.keys(SEC).forEach(function(id){var s=$(id);if(!s||id==='home-hub'||(id==='admin'&&s.hidden))return;
+    Object.keys(SEC).forEach(function(id){var s=$(id);if(!s||(SEC[id].opt&&SEC[id].opt.top)||(id==='admin'&&s.hidden))return;
       var h=s.querySelector('.sec-h'),note=h&&h.querySelector('.note')?txtOf(h.querySelector('.note')):'',lab=SEC[id].label;
       var mt=hit(lab,ws),mk=hit(lab+' '+(h?txtOf(h):'')+' '+SEC[id].tab.l,ws);
       if(mk)G.page.push({title:lab,sub:tabLabel(id)+(note?'｜'+note:''),m:mt,score:mt?3:1,run:function(){go(id,{push:true});}});
@@ -5688,7 +5742,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       G.card.push({card:cd.ty||'',title:cd.name,tag:'📗 規制リストにないカード',sub:(yo?'読み：'+yo+(sm?'｜':''):'')+sm,m:hit(cd.name,ws),score:1,run:function(){q.value=cd.name;render();q.focus();}});});}
     var alt=(ws.length===1&&window.ygoCardFind)?window.ygoCardFind(q.value.trim(),4).map(function(c){return nmap(c.name).s;}).filter(function(k){return k.indexOf(ws[0])<0;}):[];
     var SEL='p,li,tr,h3,h4,dt,dd,label,.al-empty';
-    Object.keys(SEC).forEach(function(id){var s=$(id);if(!s||id==='home-hub'||(id==='admin'&&s.hidden))return;
+    Object.keys(SEC).forEach(function(id){var s=$(id);if(!s||(SEC[id].opt&&SEC[id].opt.top)||(id==='admin'&&s.hidden))return;
       [].forEach.call(s.querySelectorAll(SEL),function(n){if(!vis(n)||n.querySelector(SEL)||n.closest('.tier,.al-items,summary,.sec-h'))return;if(n.matches('label')&&n.querySelector('input,select,textarea')&&!n.firstChild.nodeValue)return;
         var t=txtOf(n);if(!t||t.length<2)return;var m=hit(t,ws);if(!m&&alt.length){var tn=nmap(t);if(alt.some(function(a){return tn.s.indexOf(a)>=0;}))m=tn;}if(m)(/^H[34]$/.test(n.tagName)?G.page:G.text).push({title:t,sub:tabLabel(id),m:m,score:/^H[34]$/.test(n.tagName)?2:1,run:function(){go(id,{push:true,noScroll:true});var d=n.closest('details');if(d)d.open=true;flash(n);}});});});
     ['page','card','text'].forEach(function(k){G[k].sort(function(a,b){return b.score-a.score;});});
@@ -6194,7 +6248,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   function admin(){return !!Y.isAdmin;}
   function renderMenu(){var a=admin(),u=!!Y.user;
     [].forEach.call(M.querySelectorAll('.cr-m'),function(b){var g=b.getAttribute('data-go'),ok=g==='rb'?u:a;b.disabled=!ok;b.querySelector('i').textContent=ok?'›':(g==='rb'?'🔑 ログインが必要':'🔒 ルール管理者だけ');});
-    $('cr-who').textContent=!u?'🔑 登録するには、ページ上部の「Googleでログイン」でログインしてください。':a?'あなたはルール管理者なので、すべての規制に登録できます。':'汎用カードの規制はルール管理者が登録します。デッキごとの規制は、だれでも登録できます。';}
+    $('cr-who').textContent=!u?'🔑 登録するには、自分ページの「Googleでログイン」でログインしてください。':a?'あなたはルール管理者なので、すべての規制に登録できます。':'汎用カードの規制はルール管理者が登録します。デッキごとの規制は、だれでも登録できます。';}
   function seg(id,v){[].forEach.call($(id).querySelectorAll('button'),function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===v));});}
   function segV(id){var b=$(id).querySelector('button[aria-pressed="true"]');return b?b.getAttribute('data-v'):'';}
   M.addEventListener('click',function(e){var b=e.target.closest('.cr-seg button');if(b){seg(b.parentNode.id,b.getAttribute('data-v'));}});
@@ -6371,7 +6425,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   var vsKey=(function(){try{var k=new URLSearchParams(location.search).get('vs');return /^\d{4}$/.test(k||'')?k:null;}catch(e){return null;}})();
   /* ログインしていない人：卓を開いても相手とつながらないので、ログインのボタンへ案内する。ログインの後は、そのままオンライン対戦へ進む */
   function needLogin(){close();try{sessionStorage.setItem('ygo-net-after-login','1');}catch(e){}
-    location.hash='#home-hub';setTimeout(function(){var er=document.getElementById('acct-err'),b=document.getElementById('acct-in');window.scrollTo({top:0});if(er)er.textContent='オンライン対戦には、Googleのログインが必要です。';if(b&&!b.hidden)b.focus();},400);}
+    location.hash='#me-top';setTimeout(function(){var er=document.getElementById('acct-err'),b=document.getElementById('acct-in');window.scrollTo({top:0});if(er)er.textContent='オンライン対戦には、Googleのログインが必要です。';if(b&&!b.hidden)b.focus();},400);}
   if(window.YGO&&YGO.ready)YGO.ready.then(function(u){var go=false;try{go=sessionStorage.getItem('ygo-net-after-login')==='1';}catch(e){}
     if(u){try{sessionStorage.removeItem('ygo-net-after-login');}catch(e){}if(vsKey)setTimeout(function(){btn.click();},300);else if(go)setTimeout(function(){window.YGO_openDuelNet();},300);}
     else if(vsKey)needLogin();});
@@ -6405,6 +6459,6 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   window.addEventListener('popstate',close);
 })();
 </script>
-<script src="./design/site.js?v=6a"></script>
+<script src="./design/site.js?v=7"></script>
 </body>
 </html>
