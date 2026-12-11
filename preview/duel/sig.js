@@ -1,7 +1,7 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261211-1205-81b64b9def';
-import { boardPath } from './board-tilt.js?v=20261211-1205-81b64b9def';
+import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261211-1920-4f2e5d6a24';
+import { boardPath } from './board-tilt.js?v=20261211-1920-4f2e5d6a24';
 const TAU = Math.PI * 2;
 /** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
 const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
