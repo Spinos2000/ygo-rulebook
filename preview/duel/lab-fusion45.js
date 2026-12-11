@@ -162,15 +162,15 @@ function vortex(scene, c, R, order, flame) {
         vec2 v = p.xy - VC.xy; float R = VC.z, r = length(v) / R, a = atan(v.y, v.x), op = VC.w;
         float tw = a + 4. / (r + .35) - ROT;                                                  // 外から中心へ巻く腕
         float surf = -${DEP} * R * exp(-r * r * 2.) * op;                                    // 漏斗の面：中心ほど深く落ちこむ
-        float dz = (p.z - surf) / (R * mix(.2, .4, CL));                                   // 雲は厚く、炎は薄く
+        float dz = (p.z - surf) / (R * mix(.075, .4, CL));   // 炎の渦は盤にぺたっと平たく（斜めから見ても腕がぶれない薄さ）                                   // 雲は厚く、炎は薄く
         float lim = 1. + (n3(vec3(cos(a) * 2., sin(a) * 2., time * .3)) - .5) * .12;         // ふちはなめらかに波うつ
         float arm = .5 + .5 * sin(tw * 2. + (n3(vec3(cos(tw), sin(tw), r * 1.2 - time * .2)) - .5) * 2.6);
         vec3 sq = vec3(cos(tw) * 5.5, sin(tw) * 5.5, r * 1.6 - time * .12);                // 腕に沿って細い筋が流れる（腕の向きにゆるく、横に細かく）
-        float st = n3(sq) * .4 + n3(sq * 2.1 + 5.) * .25 + n3(vec3(cos(tw) * 15., sin(tw) * 15., r * 2.4 - time * .2)) * .2 + n3(vec3(cos(tw) * 30., sin(tw) * 30., r * 3.2 - time * .3)) * .15;   st = clamp((st - .5) * 2.8 + .5, 0., 1.);   // 腕に沿って流れる、粗い筋から細い筋まで（濃淡の幅を広げる）
+        float st = n3(sq * .75) * .42 + n3(sq * 1.5 + 5.) * .3 + n3(vec3(cos(tw) * 8.5, sin(tw) * 8.5, r * 2. - time * .2)) * .28;   st = clamp((st - .5) * 2.4 + .5, 0., 1.);   // 腕に沿って流れる、粗い筋から細い筋まで（濃淡の幅を広げる）
         float edgeR = smoothstep(1.12 * lim, .9 * lim, r), coreR = smoothstep(.0, mix(.1, .16, CL), r);   // 雲は中心に穴
-        float armK = pow(arm, mix(2.4, 1.9, CL));
+        float armK = pow(arm, mix(.85, 1.9, CL));
         float lay = .55 + .45 * n3(vec3(cos(tw) * 1.6, sin(tw) * 1.6, p.z / R * 5. - time * .15)), bil = n3(vec3(cos(tw) * 2.2 + r * 2., sin(tw) * 2.2, time * .1 + 4.));   // 雲の層の重なり・大きな濃淡
-        float body = exp(-dz * dz) * edgeR * coreR * (.06 + 2.2 * armK * (-.1 + 1.9 * st) * (.4 + 1.1 * bil)) * lay * op * mix(1., .85, CL);
+        float body = exp(-dz * dz) * edgeR * coreR * (.3 + 2.0 * armK * (-.1 + 1.9 * st) * (.4 + 1.1 * bil)) * lay * op * mix(1., .85, CL);
         float thr = exp(-r * r * 140.) * exp(-pow((p.z - surf) / (R * .28), 2.)) * op * mix(1., .3, CL);   // 中心の深い光の芯（雲は暗い穴）
         float lip = exp(-dz * dz * .8) * smoothstep(.7, .98, r) * smoothstep(1.14 * lim, .96 * lim, r) * (.35 + .65 * st) * (.5 + .5 * arm) * op * mix(1., armK * 1.1 + .06, CL);   // ふちの明るい肩（雲は腕のところだけ）
         float mq = smoothstep(.3, .7, .5 + .5 * sin(tw + (n3(vec3(cos(tw) * 1.5, sin(tw) * 1.5, time * .3)) - .5) * 2.4));   // 青と赤が半分ずつ混ざる（腕に乗って巻く）
@@ -180,8 +180,9 @@ function vortex(scene, c, R, order, flame) {
         float ak = pow(arm, 3.2) * (.35 + .9 * st);   // 色は腕の芯と筋のところだけ明るく（濃淡の階調）
         vec3 bl = mix(vec3(.005, .015, .18), vec3(.03, .15, .75), st); bl = mix(bl, vec3(.1, .55, 1.3), smoothstep(.3, .8, ak)); bl = mix(bl, vec3(.35, .75, 1.4), smoothstep(.8, 1., armK) * smoothstep(.4, .75, st) * .6);   // 青い炎
         vec3 rc = mix(vec3(.14, .01, .005), vec3(.7, .07, .02), st); rc = mix(rc, vec3(1.5, .4, .08), smoothstep(.3, .8, ak)); rc = mix(rc, vec3(1.7, .75, .3), smoothstep(.8, 1., armK) * smoothstep(.4, .75, st) * .6);   // 赤い炎
-        vec3 c = mix(mix(bl, rc, mq), cb, CL);
-        c *= mix(.32, 1., smoothstep(.03, .6, r)) * mix(.45 + .75 * armK, 1., CL);   // 腕と腕のあいだは暗く（炎の渦の輪郭）                                             // 中心へ向かって暗く、深く
+        float rim = smoothstep(.5, .78, arm) * (1. - smoothstep(.78, .97, arm)) * (.45 + .8 * st);   // 腕の縁の明るい光
+        vec3 c = mix(mix(bl, rc, mq) + mix(vec3(.25, .6, 1.2), vec3(1.4, .6, .22), mq) * rim * 1.1, cb, CL);
+        c *= mix(.32, 1., smoothstep(.03, .6, r)) * mix(.16 + 1.0 * pow(arm, 1.5), 1., CL);   // 腕と腕のあいだは暗い谷（炎の渦の輪郭）                                             // 中心へ向かって暗く、深く
         vec3 lipC = mix(mix(vec3(.15, .6, 1.1), vec3(1.1, .35, .12), mq), vec3(.4, .43, .55), CL);
         vec3 thrC = mix(vec3(.4, .75, 1.25), vec3(.5, .55, .75), CL);
         float shd = exp(-dz * dz * .5) * smoothstep(.98, 1.12, r) * smoothstep(1.55, 1.18, r) * (.35 + .65 * st) * op * .55;   // 渦の外の暗い影（ふちの明るさを引き立て、盤から渦を浮かせる）
