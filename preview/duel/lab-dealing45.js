@@ -270,7 +270,7 @@ function cladFlame(scene, K, dark) {
 export function build(ctx) {
   begin(ctx);
   const st = stage(ctx), { scene, camera } = st, C = ctx.dealing;
-  const board = at3d(ctx.board) || { x: 0, y: 0, w: 5.6, h: 8 }, bx = board.x, by = board.y, bh = board.h;
+  const board = at3d(ctx.board) || { x: 0, y: 0, w: 5.6, h: 8 }, bx = board.x + (+new URLSearchParams(location.search).get('hx') || 0), by = board.y + (+new URLSearchParams(location.search).get('hy') || 0), bh = board.h;   // hx・hy：穴の位置を盤面座標でずらす試験用
   const cc = ctx.cast, to = cc ? cc.to : { x: bx, y: by - bh * .28, w: .7 }, K = to.w / .86, kc = to.w / CW;
   const back = tex(cardBack());
   const gy = cc ? cc.gy : { x: bx + board.w * .4, y: by - bh * .4, w: .6 };
@@ -427,12 +427,13 @@ export function build(ctx) {
   /** 穴の上で止まる札の大きさ：手札の札の実寸（px）に合わせる。穴の上の位置での、画面1pxあたりの長さで測る */
   const holdScale = (W, z = 1.25 * K) => { const c = pj(bx, by, z), Hh = W * CH / CW; return W * pxScale({ left: c[0] - W / 2, top: c[1] - Hh / 2, width: W, height: Hh }, z).s / CW; };   // W＝手札の札の実寸の幅（px）。扇で傾いた札の外接の幅ではなく、札そのものの幅
   const HZ = -1.1, ZS = HZ - CH * kc * .4 * .6;   // 穴の面（床の落ち込みの縁）の高さ／札が全部穴の面の下に隠れる出発点
-  const riseOf = (r, W) => { const e = io(seg(r, 0, .62)) * .38 + io(seg(r, .38, 1)) * .62, z = lerp(HZ - CH * holdScale(W) * .45, 1.25 * K, e); return { z, s: holdScale(W, z) * (.85 + .15 * smoother(Math.max(0, Math.min(1, (z - HZ) / (1.25 * K - HZ))))), sw: io(seg(r, .85, 1)), op: io(seg(r, 0, .02)), vis: io(seg(r, .45, .75)) }; };   // 真上へ生える（xyは固定）。穴の面より下は、穴の面でクリップして隠す
+  const riseOf = (r, W) => { const e = io(seg(r, 0, .62)) * .38 + io(seg(r, .38, 1)) * .62, z = lerp(HZ - CH * holdScale(W) * .58, 1.25 * K, e); return { z, s: holdScale(W, z) * (.85 + .15 * smoother(Math.max(0, Math.min(1, (z - HZ) / (1.25 * K - HZ))))), sw: io(seg(r, .85, 1)), op: io(seg(r, 0, .02)), vis: io(seg(r, .45, .75)) }; };   // 真上へ生える（xyは固定）。穴の面より下は、穴の面でクリップして隠す
+  const QV = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2);   // 札は盤面に垂直（高さ方向＝盤面座標の上）に立つ。手札へ向かう間だけ、なめらかに画面向きへ
   const pose = (o, fu, hp, hs, rs, clk) => {
     const sx = Math.sin(clk * 2.1) * .06 * K, sy = Math.cos(clk * 1.7) * .05 * K, P = o.holder.position; let sc, ang, ef = 0;
     if (fu > 0) { ef = io(fu); P.set(bx + sx, by + sy, 1.25 * K).lerp(hp, ef); P.z += Math.sin(ef * Math.PI) * .7 * K; sc = lerp(rs.s, hs, ef); ang = 0; }
     else { P.set(bx + sx * rs.sw, by + sy * rs.sw, rs.z); sc = rs.s; ang = 0; }
-    faceQ(Qf); o.holder.quaternion.copy(Qf); o.card.scale.setScalar(sc);   // 回転しない：札はカメラを向いたまま、穴の真ん中から上へ・手前へ出る
+    faceQ(Qf); o.holder.quaternion.copy(QV).slerp(Qf, ef); o.card.scale.setScalar(sc);   // 回転しない：札はカメラを向いたまま、穴の真ん中から上へ・手前へ出る
   };
   let idle = 0, idleSpin = 0, lastW = 0;   // 手札を選んで待つ間も、渦・雲・雷は止めない（待った時間だけ時計を進める）
   const draw = t => {
@@ -520,7 +521,7 @@ export function build(ctx) {
         lights(1, discAt.x, discAt.y, discA * .0);
       }
     }
-    { const par2 = bg.m.parent; if (par2 && par2 !== scene && rim.parent !== par2) par2.add(rim); rim.position.set(bx, by, HZ); rim.visible = !!par2 && open > .01 && !(window.__dbgAura && window.__dbgAura.norim); rimU.HCr.value = holeU.HC.value.w; rimU.RA.value = Math.min(1, pres * 1.6) * (1 - smoother(seg(rimZ - HZ, CH * rimH * .16, CH * rimH * .62))); }   // 穴の手前の縁：札が穴の面の近くにある間だけ、札より手前に描く
+    { const par2 = bg.m.parent; if (par2 && par2 !== scene && rim.parent !== par2) par2.add(rim); rim.position.set(bx, by, HZ); rim.visible = !!par2 && open > .01 && !(window.__dbgAura && window.__dbgAura.norim); rimU.HCr.value = holeU.HC.value.w; rimU.RA.value = Math.min(1, pres * 1.6) * (1 - smoother(seg(rimZ - HZ, CH * rimH * .3, CH * rimH * .85))); }   // 穴の手前の縁：札が穴の面の近くにある間だけ、札より手前に描く
     // 穴へ向かって吸い込まれる雲の粒（捨てる間）
     if (sinkB > .02) for (let i = 0; i < (LIGHT ? 22 : 44); i++) {
       const f = (H(i + 331) + clock * (.55 + H(i + 332) * .4)) % 1, a = H(i + 333) * 6.283 + clock * (1.4 + 2.4 * (1 - f)) , r = ER * (2.6 - 2.3 * f) * (.7 + H(i + 334) * .6);
