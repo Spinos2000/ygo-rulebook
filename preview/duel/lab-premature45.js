@@ -181,8 +181,8 @@ function flames(scene, K, box) {
         float sd2 = length(max(e, 0.)) + min(max(e.x, e.y), 0.), dist = length(vec2(max(sd2, 0.), max(abs(l.z) - .02, 0.) * 2.4));
         float rel = (P.z - c.z) / max(hh, .25);
         float n = fb3(vec3(P.xy * 2.6 + sd, P.z * .8 - time * 2.6)), n2 = n3(vec3(P.xy * 5.5, P.z * 1.7 - time * 4.4 + sd * 2.));
-        float rise = smoothstep(-.5, 1., rel) * (1. - smoothstep(1.5, 3.4, rel));      // 上へ向かって炎が長く伸びる（高いほど途中でちぎれる）
-        float shell = hw * ((.14 + .42 * n) * (.5 + 1.2 * rise) + 1.7 * smoothstep(.3, .75, n) * rise) * (.75 + .5 * n2);
+        float rise = smoothstep(-.5, 1., rel) * (1. - smoothstep(.9, 1.7, rel));      // 上へ向かって炎が長く伸びる（高いほど途中でちぎれる）
+        float shell = hw * ((.12 + .34 * n) * (.5 + .7 * rise) + .8 * smoothstep(.3, .75, n) * rise) * (.75 + .5 * n2);
         float f = 1. - dist / max(shell, .03);
         float inner = mix(.05, 1., smoothstep(-.03, .12, sd2));    // 札の面の中は炎を薄く（絵を隠さない）
         float dn = smoothstep(0., .5, f) * inner * (.65 + .6 * n2);
@@ -203,7 +203,7 @@ function flames(scene, K, box) {
           float dtk = (t1 - t0) / float(${STEPS}), tk = t0 + dtk * jit;
           for (int i = 0; i < ${STEPS}; i++) {
             vec3 P = roK + rd * tk; vec4 r = isClad ? clad(P, sp.xyz, P - sp.xyz, R, Hh, sq.w) : tongues(P - sp.xyz, R, Hh, sq.w, ln, nT, P.x);
-            acc += r.rgb * r.a * sq.x * dtk * (isClad ? 17. : 13.);
+            acc += r.rgb * r.a * sq.x * dtk * (isClad ? 17. : 50.);
             tk += dtk;
           }
         }
@@ -531,14 +531,14 @@ export function build(ctx) {
     const gyOn = io(seg(t, GY, GY + 900)) * (1 - .85 * io(seg(t, HOLD + 600, HOLD + 2200))) * (1 - .35 * (t > HOLD + 1 || sel.zone >= 0 ? 1 : pickK));
     const pulse = .88 + .12 * Math.sin(clock * 3.3) * Math.sin(clock * 1.7 + 1);
     const g = gyAt, inw = g ? (Math.sign(bx - g.x) || -1) : -1;
-    flame.u.SP.value[0].set(g ? (g.x + inw * g.w * 1.9) / K : 0, g ? g.y / K : 0, 0, 8);      // 墓地の炎の舌（8本）：盤の内側へ傾けて、左右の端で切れないように収める
-    flame.u.SQ.value[0].set(gyOn * pulse, g ? g.w * 1.5 / K : 1, g ? g.w * 8.4 / K : 3, 1.3);
-    flame.u.LN.value[0].set(g ? inw * g.w * 2.2 / K : 0, g ? .25 * g.w / K : 0);
-    flame.u.XE.value.set((bx - board.w * .5) / K, (bx + board.w * .5) / K, w * 1.7 / K);
+    flame.u.SP.value[0].set(g ? g.x / K : 0, g ? g.y / K : 0, 0, 7);      // 墓地の炎の舌（8本）：盤の内側へ傾けて、左右の端で切れないように収める
+    flame.u.SQ.value[0].set(gyOn * pulse, g ? g.w * .4 / K : 1, g ? g.h * 1.35 / K : 1, 1.3);
+    flame.u.LN.value[0].set(g ? inw * g.w * .18 / K : 0, 0);      // 札の上に短く立つ（横・上へ広げない）
+    flame.u.XE.value.set(-99, 99, 1);
     flame.u.SQ.value[3].set(0, 1, 1, 0); flame.u.SQ.value[4].set(0, 1, 1, 0);
     if (gyOn > .01 && g) {
-      lights(0, g.x + inw * g.w * 1.8, g.y, gyOn * pulse * 1.5);
-      for (let n = 0; n < 90; n++) { const l = (H(n + 3) + clock * (.22 + H(n + 61) * .5)) % 1, a = H(n + 62) * 6.283 + clock * 1.1 + l * 3, r = g.w * (.2 + H(n + 63) * 1.3) * (1 - l * .4); motes.put(g.x + inw * l * g.w * 1.6 + Math.cos(a) * r, g.y + Math.sin(a) * r, .08 + l * g.w * 6., .025 + H(n + 64) * .06, n % 4 ? BLUE : PALE, gyOn * Math.sin(l * Math.PI) * 1.2); }
+      lights(0, g.x, g.y, gyOn * pulse * 1.1);
+      for (let n = 0; n < 60; n++) { const l = (H(n + 3) + clock * (.22 + H(n + 61) * .5)) % 1, a = H(n + 62) * 6.283 + clock * 1.1 + l * 3, r = g.w * (.08 + H(n + 63) * .4) * (1 - l * .5); motes.put(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r * 1.2, .06 + l * g.h * 1.5, .025 + H(n + 64) * .06, n % 4 ? BLUE : PALE, gyOn * Math.sin(l * Math.PI) * 1.2); }
     } else lights(0, 0, 0, 0);
 
     // 出現先（自分の空いているモンスターゾーン）：選べるマスが青く光る
@@ -561,9 +561,9 @@ export function build(ctx) {
     }
 
     if (flow > .02 && flow < 1 && g) for (let b = 0; b < 3; b++) {   // 流れる炎の尾：弧をえがいて飛ぶ炎の頭から、細くなりながら尾を引く帯（立体）
-      const eh = io(Math.min(1, Math.max(0, flow * 1.25 - b * .07))), off = (b - 1) * w * .32, al = seg(flow, .02, .12) * (1 - seg(flow, .78, 1)), P = (e, o) => B.set(lerp(g.x, zx, e) + o * (1 - e), lerp(g.y, zy, e) + o * .5 * (1 - e), .12 + Math.sin(e * Math.PI) * (1.5 + b * .4) * w);
+      const eh = io(Math.min(1, Math.max(0, flow * 1.25 - b * .07))), off = (b - 1) * w * .12, al = seg(flow, .02, .12) * (1 - seg(flow, .78, 1)), P = (e, o) => B.set(lerp(g.x, zx, e) + o * (1 - e), lerp(g.y, zy, e) + o * .5 * (1 - e), .12 + Math.sin(e * Math.PI) * (.8 + b * .2) * w);
       let prev = P(eh, off).clone();
-      for (let j = 1; j <= 9; j++) { const cur = P(Math.max(0, eh - j * .045), off).clone(), f = 1 - j / 10; lift.put(prev, cur, w * (.1 + .3 * f), w * (.06 + .3 * (1 - (j - 1) / 10)), al * f * 1.6, b === 1 ? BLUE : NAVY, b * 3.1 + j); prev = cur; }
+      for (let j = 1; j <= 9; j++) { const cur = P(Math.max(0, eh - j * .045), off).clone(), f = 1 - j / 10; lift.put(prev, cur, w * (.025 + .065 * f), w * (.015 + .065 * (1 - (j - 1) / 10)), al * f * 1.4, b === 1 ? BLUE : NAVY, b * 3.1 + j); prev = cur; }
     }
 
     // 赤い×印（サブオブジェクト）：地面に2本の溝が刻まれ、画面が揺れる
@@ -593,7 +593,7 @@ export function build(ctx) {
     // 選んだマスで炎の柱が噴き上がる
     const eruptOn = io(seg(t, CUT1, CUT1 + 320)) * (1 - io(seg(t, RISE + 200, RISE + 1300)));
     flame.u.SP.value[1].set(zx / K, zy / K, 0, 5);
-    flame.u.SQ.value[1].set(eruptOn * (.85 + .2 * Math.sin(clock * 9)), w * .75 / K, w * 4.2 / K, 4.1);
+    flame.u.SQ.value[1].set(eruptOn * (.85 + .2 * Math.sin(clock * 9)), w * .38 / K, hc * 1.35 / K, 4.1);
     lights(1, zx, zy, eruptOn * .95);
 
     // モンスターカード：相手側の向き（こちらへ裏を向けて）で、地面から生えてくる。向き直って寝る
@@ -642,7 +642,7 @@ export function build(ctx) {
       if (edge > .01) {
         for (let n = 0; n < 34; n++) { const side = n % 2 ? 1 : -1, ux = H(n + 231) - .5, hop = Math.max(0, Math.sin(t / (55 + H(n + 232) * 45) + n)) * strain; soilRocks.put(zx + ux * w * 1.25, zy + side * w * (.09 + H(n + 233) * .2), .015 + hop * w * .2, w * (.016 + H(n + 234) ** 2 * .06) * edge, n + hop * 2, n * 1.7); }
       }
-      for (let n = 0; n < 26; n++) { const l = (H(n + 241) + clock * (.5 + H(n + 242) * .5)) % 1; motes.put(zx + (H(n + 243) - .5) * w * 1.1, zy + (H(n + 244) - .5) * hc * .9, .08 + l * w * 2.2, .018 + H(n + 245) * .03, n % 3 ? BLUE : PALE, cladOn * Math.sin(l * Math.PI) * .8); }
+      for (let n = 0; n < 26; n++) { const l = (H(n + 241) + clock * (.5 + H(n + 242) * .5)) % 1; motes.put(zx + (H(n + 243) - .5) * w * .8, zy + (H(n + 244) - .5) * hc * .7, .08 + l * hc * 1.3, .018 + H(n + 245) * .03, n % 3 ? BLUE : PALE, cladOn * Math.sin(l * Math.PI) * .8); }
     } else { flame.u.SQ.value[2].set(0, 1, 1, 0); lights(3, 0, 0, 0); }
     glowLamp.intensity = Math.max(cladOn, eruptOn) * (2.4 + .5 * Math.sin(clock * 5)) * w * w * 2.2; glowLamp.position.set(zx, zy - hc * .25, w * .9);
     redLamp.intensity = crossOn * (1 - .55 * seg(t, UP, LAY + 500)) * (1.2 + 2.2 * (hit1 + hit2)) * w * w * 2.2; redLamp.position.set(zx, zy - hc * .12, w * .5);
