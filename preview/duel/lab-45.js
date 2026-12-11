@@ -70,7 +70,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(DEAL ? './lab-dealing45.js?v=20261212111000' : PREM ? './lab-premature45.js?v=20261212060000' : SWORD ? './lab-sword45.js?v=20261212060000' : DIM ? './lab-dimension45.js?v=20261212060000' : BURIAL ? './lab-burial45.js?v=20261209911000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261210120000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(DEAL ? './lab-dealing45.js?v=20261212123200' : PREM ? './lab-premature45.js?v=20261212060000' : SWORD ? './lab-sword45.js?v=20261212060000' : DIM ? './lab-dimension45.js?v=20261212060000' : BURIAL ? './lab-burial45.js?v=20261209911000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261210120000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
