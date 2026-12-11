@@ -3,7 +3,7 @@
 // 傾き（真上からの角度）：演出中は45度の見下ろし。普段は 60度（30傾ける）／平ら／45度 を切り替えて比べる
 // 斜め盤面（先輩が選んだ見え方。斜め版 lab-handhold-tilt と同じカメラ：遠近900px・26度）。?view=old で、従来の60度⇄45度に傾ける版（比較用）
 // 斜め盤面にして見え方を1枚ずつ確かめ終えた札（ここに入った札は既定で斜め盤面。それ以外は ?view=tilt で試せる）
-const OBL_READY = ['', 'pit', 'decree', 'hole', 'mirror', 'burial', 'reborn', 'cyclone', 'living', 'terra', 'dimension', 'sword', 'premature'], V = new URLSearchParams(location.search), OBL_P = 900;
+const OBL_READY = ['', 'pit', 'decree', 'hole', 'mirror', 'burial', 'reborn', 'cyclone', 'living', 'terra', 'dimension', 'sword', 'premature', 'dealing'], V = new URLSearchParams(location.search), OBL_P = 900;
 const OBL = V.get('view') ? V.get('view') !== 'old' : OBL_READY.includes(V.get('card') || '');
 const PLAY = 45, TILT = 350, HOLD = 1300, BASE = { sixty: OBL ? 26 : 30 };
 // 演出の間は（先輩の暫定採用の案3）：画面全体が舞台になり、LP欄は細く、手札は下がって、卓が中央に大きくなる。
@@ -19,7 +19,7 @@ const OUT = .62;
 // ?card=cyclone でサイクロン（部品は lab-cyclone45.js。場の魔法・罠をタップすると雷が落ちて壊す。選ぶまで止まって待つ）
 // ?card=burial でおろかな埋葬（部品は lab-burial45.js。山札のモンスターをタップすると、お墓の前の渦の穴へ入る。選ぶまで止まって待つ。腕の模型は lab-arm-hand.js と models/generic-hand）
 // ?card=living でリビングデッドの呼び声（部品は lab-living45.js。伏せ札から発動し、自分の墓地のモンスター→光るマスの順にタップ。攻撃表示で出て、札は場に残る）
-const CARD = new URLSearchParams(location.search).get('card'), HOLE = CARD === 'hole', MIRROR = CARD === 'mirror', PIT = CARD === 'pit', DECREE = CARD === 'decree' || PIT, KIND = new URLSearchParams(location.search).get('kind'), REBORN = CARD === 'reborn', CYCLONE = CARD === 'cyclone', LIVING = CARD === 'living', TERRA = CARD === 'terra', BURIAL = CARD === 'burial', DIM = CARD === 'dimension', SWORD = CARD === 'sword', PREM = CARD === 'premature', PICKS = REBORN || CYCLONE || LIVING || TERRA || BURIAL || DIM || PREM, AIMED = HOLE || MIRROR || DECREE || PICKS || SWORD, CODE = PREM ? '4966' : SWORD ? '4354' : DIM ? '5752' : BURIAL ? '5236' : TERRA ? '5537' : LIVING ? '4989' : CYCLONE ? '4909' : REBORN ? '4842' : HOLE ? '4342' : MIRROR ? '4887' : PIT ? '5400' : DECREE ? '4861' : '4678';
+const CARD = new URLSearchParams(location.search).get('card'), HOLE = CARD === 'hole', MIRROR = CARD === 'mirror', PIT = CARD === 'pit', DECREE = CARD === 'decree' || PIT, KIND = new URLSearchParams(location.search).get('kind'), REBORN = CARD === 'reborn', CYCLONE = CARD === 'cyclone', LIVING = CARD === 'living', TERRA = CARD === 'terra', BURIAL = CARD === 'burial', DIM = CARD === 'dimension', SWORD = CARD === 'sword', PREM = CARD === 'premature', DEAL = CARD === 'dealing', PICKS = DEAL || REBORN || CYCLONE || LIVING || TERRA || BURIAL || DIM || PREM, AIMED = HOLE || MIRROR || DECREE || PICKS || SWORD, CODE = DEAL ? '7002' : PREM ? '4966' : SWORD ? '4354' : DIM ? '5752' : BURIAL ? '5236' : TERRA ? '5537' : LIVING ? '4989' : CYCLONE ? '4909' : REBORN ? '4842' : HOLE ? '4342' : MIRROR ? '4887' : PIT ? '5400' : DECREE ? '4861' : '4678';
 // 失敗した時は、どこで何が起きたかと「もう一度読み込む」を出す（先輩の端末での失敗を調べられるように）
 let step = '読み込みの開始';
 const fail = e => {
@@ -70,7 +70,7 @@ async function main() {
   step = '3Dの部品を読み込む'; $('wait').textContent = '読み込み中…（3Dの部品）';
   const { THREE, environment, bloomPipeline } = await import('./lab-3d.js');
   const momo = await import('./lab-momo.js?v=20261205230933');
-  const part = await import(PREM ? './lab-premature45.js?v=20261212060000' : SWORD ? './lab-sword45.js?v=20261212060000' : DIM ? './lab-dimension45.js?v=20261212060000' : BURIAL ? './lab-burial45.js?v=20261209911000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261210120000' : './lab-harpie.js?v=20261206011954');
+  const part = await import(DEAL ? './lab-dealing45.js?v=20261212070000' : PREM ? './lab-premature45.js?v=20261212060000' : SWORD ? './lab-sword45.js?v=20261212060000' : DIM ? './lab-dimension45.js?v=20261212060000' : BURIAL ? './lab-burial45.js?v=20261209911000' : TERRA ? './lab-terra45.js?v=20261209780000' : LIVING ? './lab-living45.js?v=20261209780000' : CYCLONE ? './lab-cyclone45.js?v=20261209790000' : REBORN ? './lab-reborn45.js?v=20261209790000' : HOLE ? './lab-hole45.js?v=20261206033225' : PIT ? './lab-pit45.js?v=20261209260200' : DECREE ? './lab-decree45.js?v=20261209330900' : MIRROR ? './lab-mirror45.js?v=20261210120000' : './lab-harpie.js?v=20261206011954');
   step = '演出の準備'; $('wait').textContent = '読み込み中…（演出の準備）';
   const S = win.__duel.state, board = root.getElementById('board');
   // 見本：相手の伏せ札を「このあと壊れる札」にする（卓の状態は変えず、演出に渡す写しだけ）
@@ -151,7 +151,7 @@ async function main() {
   let physics = null;
   if (CYCLONE) { const mod = await import('./lab-physics.js?v=20261209413000'); physics = { bake: mod.bake, lib: new URLSearchParams(location.search).get('ext') === '0' ? null : await mod.load() }; }
   // お墓と札と煙の前後が正しく隠れるように、上の描画面に奥行きの記録を持たせる（スマホ用の描き方は持っていないので）
-  if (LIVING || TERRA || BURIAL || DIM || SWORD || PREM) high.post.target.depthBuffer = true;
+  if (LIVING || TERRA || BURIAL || DIM || SWORD || PREM || DEAL) high.post.target.depthBuffer = true;
   const env = environment(high.r);
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gyPile = root.querySelector('[data-pile="1:gy"]'), gyAt = gyPile.style.translate;
@@ -318,10 +318,11 @@ async function main() {
     cyclone = { ui: $('ui'), targets, others: [...root.querySelectorAll('#board [data-uid]')].filter(e => !targets.some(t => t.el === e)), piles, counts, base: counts.map(n => Number(n?.textContent) || 0) };
   }
   // ディメンション・マジック（?card=dimension。部品は lab-dimension45.js、卓の用意は lab-dimension-table.js）：リリースする魔法使い・手札の魔法使い・壊す相手を順にタップ
-  let dimension = null;
+  let dimension = null, dealing = null;
+  if (DEAL) dealing = { ...(await (await import('./lab-dealing-table.js?v=20261212070000')).prepare({ win, doc, root, cards })), ui: $('ui') };
   if (DIM) dimension = { ...(await (await import('./lab-dimension-table.js?v=20261212060000')).prepare({ win, doc, root, cards })), ui: $('ui') };
   let hand = null;
-  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, reborn, cyclone, terra, burial, dimension, physics, ext, redraw: () => { if (!raf) draw(shown); }, cast: slot && myGy ? cast : null, get guard() { return MIRROR ? guard() : null; }, get board() { return boardRect; }, get targets() { return AIMED ? aim() : null; } });
+  const fx = part.build({ renderer: high.r, scene, camera, host, tex, stand: true, wide: true, chain: true, reborn, cyclone, terra, burial, dimension, dealing, physics, ext, redraw: () => { if (!raf) draw(shown); }, cast: slot && myGy ? cast : null, get guard() { return MIRROR ? guard() : null; }, get board() { return boardRect; }, get targets() { return AIMED ? aim() : null; } });
   gyPile.style.translate = gyAt;
   low.r.shadowMap.enabled = false;
   for (const o of fx.low) o.layers.set(1);
@@ -484,7 +485,7 @@ async function main() {
     put(g.n, got + mine ? String(Number(g.was) + got + mine) : g.was); g.n.style.scale = String(1 + Math.max(0, glow) * .6);
   });
   rest();
-  const { cardSound } = await import('./lab-sfx45.js?v=20261209700000'); const sound = BURIAL || DIM || SWORD || PREM ? { unlock() {}, play() {}, stop() {}, frame() {}, ui() {}, ready: Promise.resolve() } /* 効果音とBGMは映像の合格後 */ : TERRA ? (await import('./lab-bgmterra.js?v=20261209770002')).withBgm((await import('./lab-sfxterra.js?v=20261209770002')).terraSound(fx.times, LEAD), fx.times, LEAD) : LIVING ? (await import('./lab-bgmliving.js?v=20261209580000')).withBgm((await import('./lab-sfxliving.js?v=20261209550000')).livingSound(fx.times, LEAD), fx.times, LEAD) : CYCLONE ? (await import('./lab-bgmcyclone.js?v=20261209650000')).withBgm((await import('./lab-sfxcyclone.js?v=20261209640000')).cycloneSound(fx.times, LEAD), fx.times, LEAD) : REBORN ? (await import('./lab-bgmreborn.js?v=20261209631000')).withBgm((await import('./lab-sfxreborn.js?v=20261209610000')).rebornSound(fx.times, LEAD), fx.times, LEAD) : PIT ? (await import('./lab-bgmpit.js?v=20261209680000')).withBgm((await import('./lab-sfxpit.js?v=20261209680000')).pitSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000) : DECREE ? (await import('./lab-bgmdecree.js?v=20261209600000')).withBgm((await import('./lab-sfxdecree.js?v=20261209600000')).decreeSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000) : MIRROR ? (await import('./lab-bgmmirror.js?v=20261209670000')).withBgm((await import('./lab-sfxmirror.js?v=20261209660000')).mirrorSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-bgmhole.js?v=20261209690000')).withBgm((await import('./lab-sfxhole.js?v=20261209690000')).holeSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000) : (await import('./lab-bgmharpie.js?v=20261209700000')).withBgm(cardSound(fx.breaks.map(ms => ms / 1000)), fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
+  const { cardSound } = await import('./lab-sfx45.js?v=20261209700000'); const sound = BURIAL || DIM || SWORD || PREM || DEAL ? { unlock() {}, play() {}, stop() {}, frame() {}, ui() {}, ready: Promise.resolve() } /* 効果音とBGMは映像の合格後 */ : TERRA ? (await import('./lab-bgmterra.js?v=20261209770002')).withBgm((await import('./lab-sfxterra.js?v=20261209770002')).terraSound(fx.times, LEAD), fx.times, LEAD) : LIVING ? (await import('./lab-bgmliving.js?v=20261209580000')).withBgm((await import('./lab-sfxliving.js?v=20261209550000')).livingSound(fx.times, LEAD), fx.times, LEAD) : CYCLONE ? (await import('./lab-bgmcyclone.js?v=20261209650000')).withBgm((await import('./lab-sfxcyclone.js?v=20261209640000')).cycloneSound(fx.times, LEAD), fx.times, LEAD) : REBORN ? (await import('./lab-bgmreborn.js?v=20261209631000')).withBgm((await import('./lab-sfxreborn.js?v=20261209610000')).rebornSound(fx.times, LEAD), fx.times, LEAD) : PIT ? (await import('./lab-bgmpit.js?v=20261209680000')).withBgm((await import('./lab-sfxpit.js?v=20261209680000')).pitSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000) : DECREE ? (await import('./lab-bgmdecree.js?v=20261209600000')).withBgm((await import('./lab-sfxdecree.js?v=20261209600000')).decreeSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000) : MIRROR ? (await import('./lab-bgmmirror.js?v=20261209670000')).withBgm((await import('./lab-sfxmirror.js?v=20261209660000')).mirrorSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000) : HOLE ? (await import('./lab-bgmhole.js?v=20261209690000')).withBgm((await import('./lab-sfxhole.js?v=20261209690000')).holeSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000) : (await import('./lab-bgmharpie.js?v=20261209700000')).withBgm(cardSound(fx.breaks.map(ms => ms / 1000)), fx.breaks.map(ms => ms / 1000)); let elapsed = 0; // ブラック・ホールの音は札を置く所から
   let sounded = false, from = 0;
   if (PICKS) { fx.listen(k => sound.ui(k)); await Promise.race([sound.ready, new Promise(ok => setTimeout(ok, 6000))]); } // 音を作り終えてから始める（始まりの引っかかりを避ける）
   // ?perf の時だけ：隅に1コマの時間のメーター（付けない時は読み込みもしない）
@@ -495,7 +496,7 @@ async function main() {
     seek: ms => { cancelAnimationFrame(raf); raf = 0; sound.stop(); hand.busy(false); draw(ms + LEAD); keysShow(true); },
     resume: ms => { cancelAnimationFrame(raf); edit.restart(); t0 = 0; from = ms + LEAD; sound.stop(); sound.play(); hand.busy(true); keysShow(false); raf = requestAnimationFrame(loop); }, redraw: () => { if (!raf && shown != null) draw(shown); } }))
     .catch(e => { console.warn('調整画面を使えません', e); return null; }) : null;
-  const keysShow = on => { if (SWORD) { const k = $('keys'); k.style.opacity = on ? .9 : .3; return; }   /* 光の護封剣：再生中はボタン列をうすくして、盤面を隠さない */ const k = $('keys'); k.style.opacity = on ? 1 : MIRROR || DECREE || PICKS ? 0 : .3; k.style.pointerEvents = on || !(MIRROR || DECREE || PICKS) ? '' : 'none'; }; // ミラーフォースは演出中、ボタンを隠す（終わったら戻す）
+  const keysShow = on => { if (DEAL) { const k = $('keys'); k.style.opacity = on ? .9 : 0; k.style.pointerEvents = on ? '' : 'none'; return; } if (SWORD) { const k = $('keys'); k.style.opacity = on ? .9 : .3; return; }   /* 光の護封剣：再生中はボタン列をうすくして、盤面を隠さない */ const k = $('keys'); k.style.opacity = on ? 1 : MIRROR || DECREE || PICKS ? 0 : .3; k.style.pointerEvents = on || !(MIRROR || DECREE || PICKS) ? '' : 'none'; }; // ミラーフォースは演出中、ボタンを隠す（終わったら戻す）
   const loop = now => { if (edit) now = edit.clock(now); if (!t0) { t0 = now - from; from = 0; } let el = now - t0; if (fx.hold && !fx.chosen() && el > LEAD + fx.hold) { el = LEAD + fx.hold; t0 = now - el; } /* 選ぶまで、この場面で止まる */ elapsed = el - LEAD; if (PICKS) { if (!edit || edit.speed === 1) sound.frame(el, fx.chosen()); else sound.stop(); } edit?.at(elapsed); if (!AIMED && !sounded && el >= LEAD) { sounded = true; sound.play(() => elapsed); } perf?.begin(); draw(SWORD ? el : Math.min(el, total)); perf?.end(now); raf = SWORD || el < total ? requestAnimationFrame(loop) : 0; if (!raf) { edit?.done(); hand.busy(false); keysShow(true); } };
   const play = () => { cancelAnimationFrame(raf); fx.reset?.(); perf?.reset(); edit?.restart(); t0 = 0; elapsed = 0; sounded = false; sound.stop(); hand.busy(true); keysShow(false); raf = requestAnimationFrame(loop); if (HOLE || MIRROR || DECREE) { elapsed = -LEAD; sound.play(() => elapsed + LEAD); } if (PICKS) sound.play(); };
   // 画面を一度でも押したら、以後は音が出せる。演出中のダブルタップは最後まで飛ばす（音も止める）
@@ -513,6 +514,10 @@ async function main() {
   window.__sfx = sound;
   $('again').onclick = play;
   let endTimer = 0;
+  if (DEAL) { // 暗黒界の取引：ボタン列は盤の下の空きへ（演出と手札・LP欄にかぶらない）
+    $('keys').style.cssText += ';flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px;left:6px;right:6px;top:auto;bottom:136px;opacity:.85;padding:3px';
+    { const sty = document.createElement('style'); sty.textContent = '#keys button{font-size:11px;min-height:26px;padding:1px 7px;border-width:1px;white-space:nowrap}'; document.head.append(sty); }
+  }
   if (SWORD) { // 光の護封剣の見本：発動の通し再生と、ターン経過・フェード・破壊を見られるボタン
     $('keys').style.cssText += ';flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px;left:6px;right:6px;top:auto;bottom:136px;opacity:.85;padding:3px'; // 手札・LP欄と演出（盤の上）にかぶらない、盤の下の空き
     { const sty = document.createElement('style'); sty.textContent = '#keys button{font-size:11px;min-height:26px;padding:1px 7px;border-width:1px;white-space:nowrap}'; document.head.append(sty); }
@@ -535,6 +540,7 @@ async function main() {
   if (BURIAL) document.title = '卓を45度にしたおろかな埋葬';
   if (SWORD) document.title = '卓を45度にした光の護封剣';
   if (PREM) document.title = '卓を45度にした早すぎた埋葬';
+  if (DEAL) document.title = '卓を45度にした暗黒界の取引';
   if (DIM) document.title = '卓を45度にしたディメンション・マジック';
   if (LIVING) document.title = '卓を45度にしたリビングデッドの呼び声';
   if (HOLE) document.title = '卓を45度にしたブラック・ホール';
