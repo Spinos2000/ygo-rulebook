@@ -1,6 +1,7 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261211-0908-c35e70a5ab';
+import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261211-0914-0dba08f53b';
+import { boardPath } from './board-tilt.js?v=20261211-0914-0dba08f53b';
 const TAU = Math.PI * 2;
 /** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
 const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
@@ -759,21 +760,22 @@ function mk(c) {
 
 
 /* ---------- 演出はプレイマット（盤面）の中だけに描く：描いた後、盤面の外を消す ---------- */
-let clipR = null;
-function setClip(root) { const b = root.querySelector('#board'); clipR = b ? b.getBoundingClientRect() : null; }
+let clipR = null, clipB = null; // clipB：盤面（斜めの時は台形なので、その形で切り抜く）
+function setClip(root) { const b = root.querySelector('#board'); clipB = b; clipR = b ? b.getBoundingClientRect() : null; }
 /** 盤面の外（画面全体）にも、演出と同じ暗さ・白いベールをかける（MASTER：暗転と明転は画面全体で） */
 function veilOutside(fill) {
   if (!clipR || !fill) return;
   const dpr = cv.width / (window.innerWidth || 1), b = clipR, r = 14;
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = fill; ctx.beginPath(); ctx.rect(-10, -10, W + 20, H + 20);
-  ctx.moveTo(b.left + r, b.top); ctx.arcTo(b.left, b.top, b.left, b.bottom, r); ctx.arcTo(b.left, b.bottom, b.right, b.bottom, r); ctx.arcTo(b.right, b.bottom, b.right, b.top, r); ctx.arcTo(b.right, b.top, b.left, b.top, r); ctx.closePath();
+  if (clipB && clipB.isConnected) boardPath(ctx, clipB, r); else { ctx.moveTo(b.left + r, b.top); ctx.arcTo(b.left, b.top, b.left, b.bottom, r); ctx.arcTo(b.left, b.bottom, b.right, b.bottom, r); ctx.arcTo(b.right, b.bottom, b.right, b.top, r); ctx.arcTo(b.right, b.top, b.left, b.top, r); ctx.closePath(); }
   ctx.fill('evenodd'); ctx.restore();
 }
 function maskToBoard() {
   if (!clipR) return;
   const dpr = cv.width / (window.innerWidth || 1);
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'destination-in';
-  ctx.fillStyle = '#000'; rr(ctx, clipR.left, clipR.top, clipR.width, clipR.height, 14); ctx.fill();
+  ctx.fillStyle = '#000'; if (clipB && clipB.isConnected) { ctx.beginPath(); boardPath(ctx, clipB); } else rr(ctx, clipR.left, clipR.top, clipR.width, clipR.height, 14);
+  ctx.fill();
   ctx.restore();
 }
 

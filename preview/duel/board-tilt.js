@@ -3,7 +3,7 @@
 const P = 900, MS = 350, REST = 26, PLAY = 45;
 let deg = REST, anim = null;
 /** 3Dデモ・見本の画面は、その画面の側で傾けるので何もしない */
-const OFF = /\/(demo3d|lab-)[^/]*$/.test(location.pathname) || /[?&]tilt=0(&|$)/.test(location.search);
+const OFF = typeof location === 'undefined' || /\/(demo3d|lab-)[^/]*$/.test(location.pathname) || /[?&]tilt=0(&|$)/.test(location.search);
 
 /** 傾けた時に左右が画面に収まる倍率と、上下の真ん中に置くためのずらし */
 function poseOf(b, d) {
@@ -43,4 +43,22 @@ export const tilting = () => !!anim;
 export function flatTop(b, r) {
   const sum = e => { let y = 0; for (let n = e; n; n = n.offsetParent) y += n.offsetTop; return y; };
   return OFF ? b.getBoundingClientRect().top - r.getBoundingClientRect().top : sum(b) - sum(r);
+}
+
+/** 盤面の、画面上の四隅（左上・右上・右下・左下）。傾いている時は台形になる */
+export function boardQuad(b) {
+  const r = b.getBoundingClientRect(), t = OFF ? 'none' : getComputedStyle(b).transform;
+  const flat = [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]];
+  if (!t || t === 'none' || typeof DOMMatrix === 'undefined') return flat;
+  const m = new DOMMatrix(t), w = b.offsetWidth / 2, h = b.offsetHeight / 2;
+  const q = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => { const k = m.m14 * x + m.m24 * y + m.m44; return [(m.m11 * x + m.m21 * y + m.m41) / k, (m.m12 * x + m.m22 * y + m.m42) / k]; });
+  const dx = r.left - Math.min(...q.map(p => p[0])), dy = r.top - Math.min(...q.map(p => p[1]));
+  return q.map(p => [p[0] + dx, p[1] + dy]);
+}
+/** 盤面の形（角を丸めた四角・台形）の道すじを足す */
+export function boardPath(c, b, r = 14) {
+  const q = boardQuad(b), n = q.length, mid = (a, z) => [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2], s = mid(q[3], q[0]);
+  c.moveTo(s[0], s[1]);
+  for (let i = 0; i < n; i++) { const p = q[i], z = mid(p, q[(i + 1) % n]); c.arcTo(p[0], p[1], z[0], z[1], r); }
+  c.closePath();
 }
