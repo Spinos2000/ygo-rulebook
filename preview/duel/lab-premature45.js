@@ -54,10 +54,12 @@ function noiseTex() {
 function soil(scene) {
   const u = { alpha: { value: 0 }, time: { value: 0 }, GL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, .15)) }, GC: { value: [[.08, .22, 1.7], [.08, .22, 1.7], [2.2, .22, .04], [.08, .22, 1.7]].map(c => new THREE.Vector3(...c)) } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 46), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 vq; void main(){ vq = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, -1.1, 1.); }',
-    fragmentShader: `varying vec2 vq; uniform float alpha, time; uniform vec4 GL[4]; uniform vec3 GC[4]; ${N3}
+    vertexShader: 'varying vec2 vq0; void main(){ vq0 = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, -1.1, 1.); }',
+    fragmentShader: `varying vec2 vq0; uniform float alpha, time; uniform vec4 GL[4]; uniform vec3 GC[4]; ${N3}
       float ht(vec2 p){ return n3(vec3(p * .55, 1.)) * .5 + n3(vec3(p * 1.7, 2.)) * .28 + n3(vec3(p * 5.2, 3.)) * .15 + n3(vec3(p * 14., 4.)) * .07; }
       void main(){
+        vec2 vq = vq0; float hz = 0.; for (int i = 0; i < 4; i++) hz += GL[i].z * exp(-length(GL[i].xy - vq0) * .55);
+        hz = min(hz, 1.6); vq += vec2(sin(vq0.y * 6. + time * 3.2 + sin(vq0.x * 4. + time)), cos(vq0.x * 5. - time * 2.7 + sin(vq0.y * 3.))) * .1 * hz;    // 陽炎：炎・裂け目の近くで地面がゆらゆら揺れる
         float e = .06, h0 = ht(vq), hx = ht(vq + vec2(e, 0.)), hy = ht(vq + vec2(0., e));
         vec3 nrm = normalize(vec3(-(hx - h0) / e * .5, -(hy - h0) / e * .5, 1.));
         float clod = smoothstep(.3, .72, h0);
@@ -103,7 +105,8 @@ function fogLow(scene, board, K) {
         float dt = (tb - ta) / float(${STEPS}), tt = ta + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
         vec3 acc = vec3(0.); float A = 0.;
         for (int i = 0; i < ${STEPS}; i++) {
-          vec3 p = ro + rd * tt; float d = dens(p);
+          vec3 p = ro + rd * tt; float hz = 0.; for (int j = 0; j < 4; j++) hz += SG[j].z * exp(-length(p.xy - SG[j].xy) / (1.2 * K));
+          float d = dens(p + vec3(sin(p.y * 7. / K + time * 3. + p.z * 2.), cos(p.x * 6. / K - time * 2.6), 0.) * K * .16 * min(hz, 1.5));   // 陽炎：霧もゆらぐ
           if (d > .005) {
             float hg = clamp((p.z - bmin.z) / (bmax.z - bmin.z), 0., 1.);
             vec3 col = mix(vec3(.004, .004, .007), vec3(.07, .085, .14), pow(hg, .8) * .8 + .2 * (1. - d));     // 下は黒、上の縁は暗い青灰色
@@ -126,7 +129,7 @@ function fogLow(scene, board, K) {
 function flames(scene, K, box) {
   const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, vis: { value: 1 }, K: { value: K }, bmin: { value: box.min }, bmax: { value: box.max },
     SP: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) }, SQ: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) }, LN: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector2()) }, CM: { value: new THREE.Matrix3() } };
-  const STEPS = LIGHT ? 16 : 28;
+  const STEPS = LIGHT ? 20 : 34;
   const m = new THREE.Mesh(new THREE.BoxGeometry(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, ...ADD, side: THREE.FrontSide,
     vertexShader: VERT_WP,
     fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform mat3 CM; uniform vec3 bmin, bmax; uniform vec4 SP[5], SQ[5]; uniform vec2 LN[5]; uniform float time, vis, K; ${N3}
@@ -144,6 +147,31 @@ function flames(scene, K, box) {
         d += smoothstep(.55, .9, n2) * smoothstep(1.05, .15, r) * (1. - h) * smoothstep(0., .08, h) * .45;     // 縁の炎の舌
         float core = smoothstep(.45, .95, f - h * .55) * (1. - h);   // 芯（青白く細い）と外炎（深い紺で太い）
         return vec4(navy(f, clamp(core * 1.6, 0., 1.)), clamp(d, 0., 1.));
+      }
+      // 炎の舌：地面から縦に伸びる細い炎が何本も並ぶ。先は尖り、根元は太い。1本ごとに揺らぎと長さが違い、芯（青白）と外炎（紺）の二層
+      vec4 tongues(vec3 q, float R, float Hh, float sd, vec2 lean, int nT) {
+        float dens = 0., core = 0.;
+        for (int i = 0; i < 9; i++) {
+          if (i >= nT) break;
+          float fi = float(i), h1 = fract(sin((fi + sd) * 12.9898) * 43758.5453), h2 = fract(sin((fi + sd) * 78.233 + 3.) * 43758.5453), h3 = fract(sin((fi + sd) * 39.346 + 7.) * 43758.5453);
+          float Hi = Hh * (.42 + .58 * h1), hh = q.z / Hi;
+          if (hh < -.03 || hh > 1.04) continue;
+          float ang = fi * 2.399 + sd, rr = R * .9 * sqrt((fi + .5) / float(nT));
+          vec2 base = vec2(cos(ang), sin(ang)) * rr;
+          float sw = sin(time * (1.6 + h2 * 2.4) + fi * 1.9 + hh * 4.5) * .2 + (n3(vec3(hh * 3. - time * 1.3, fi, sd)) - .5) * .55;
+          vec2 off = base + lean * (.45 + .55 * h3) * hh * hh + vec2(sw, sw * .7) * R * (.3 + hh);
+          float w0 = R * (.4 + .26 * h2), tip = pow(max(1. - hh, 0.), .8);
+          float wd = w0 * tip * (.55 + .45 * smoothstep(0., .22, hh));
+          float rag = n3(vec3((q.xy - off) * 5. / R, hh * 6. - time * 4. + fi * 3.));
+          wd *= .72 + .55 * rag;
+          float r = length(q.xy - off);
+          float flick = .8 + .4 * n3(vec3(q.xy * 3. / R, hh * 5. - time * 3.2 + fi * 2.));
+          float d = smoothstep(wd, wd * .3, r) * flick * smoothstep(-.03, .05, hh);
+          float c = smoothstep(wd * .5, 0., r) * pow(max(1. - hh, 0.), 1.1);
+          dens += d; core = max(core, c);
+        }
+        float dd = clamp(dens, 0., 1.4);
+        return vec4(navy(clamp(dd, 0., 1.) * .8, clamp(core * 1.1, 0., 1.)), dd);
       }
       // 札にまとわりつく炎：札の形（薄い板）からの距離が近いほど濃く、縁と上へ向かって炎の舌が伸びる。札の面の中は薄く（絵を隠さない）
       vec4 clad(vec3 P, vec3 c, vec3 d, float hw, float hh, float sd) {
@@ -164,16 +192,16 @@ function flames(scene, K, box) {
         vec3 acc = vec3(0.);
         for (int s = 0; s < 5; s++) {
           vec4 sp = SP[s], sq = SQ[s]; if (sq.x < .003) continue;
-          bool isClad = sp.w > .5; float R = sq.y, Hh = sq.z;
-          float mg = isClad ? max(R, Hh) * 1.9 : R * 1.8;
-          vec3 bl = sp.xyz - vec3(mg, mg, isClad ? mg : R * .3), bh = sp.xyz + vec3(mg, mg, isClad ? mg * 1.5 : Hh * 1.15);
+          bool isClad = sp.w > .5 && sp.w < 1.5; int nT = sp.w > 1.5 ? int(sp.w + .5) : 0; float R = sq.y, Hh = sq.z; vec2 ln = LN[s];
+          float mg = isClad ? max(R, Hh) * 1.9 : R * 1.5;
+          vec3 bl = isClad ? sp.xyz - vec3(mg, mg, mg) : sp.xyz + vec3(min(ln.x, 0.) - mg, min(ln.y, 0.) - mg, -R * .3), bh = isClad ? sp.xyz + vec3(mg, mg, mg * 1.5) : sp.xyz + vec3(max(ln.x, 0.) + mg, max(ln.y, 0.) + mg, Hh * 1.1);
           vec3 iv = 1. / rd, a0 = (bl - roK) * iv, a1 = (bh - roK) * iv, lo = min(a0, a1), hi = max(a0, a1);
           float t0 = max(max(lo.x, lo.y), max(lo.z, 0.)), t1 = min(min(hi.x, hi.y), hi.z);
           if (t1 <= t0) continue;
           float dtk = (t1 - t0) / float(${STEPS}), tk = t0 + dtk * jit;
           for (int i = 0; i < ${STEPS}; i++) {
-            vec3 P = roK + rd * tk; vec4 r = isClad ? clad(P, sp.xyz, P - sp.xyz, R, Hh, sq.w) : column(P - sp.xyz, R, Hh, sq.w, LN[s]);
-            acc += r.rgb * r.a * sq.x * dtk * (isClad ? 17. : 10.);
+            vec3 P = roK + rd * tk; vec4 r = isClad ? clad(P, sp.xyz, P - sp.xyz, R, Hh, sq.w) : tongues(P - sp.xyz, R, Hh, sq.w, ln, nT);
+            acc += r.rgb * r.a * sq.x * dtk * (isClad ? 17. : 22.);
             tk += dtk;
           }
         }
@@ -231,11 +259,13 @@ function gouge(scene, C, L, W, D) {
         float df = clamp(-z / D, 0., 1.), inside = smoothstep(.01, .16, df);
         float lava = n3(vec3(p.xy * 8. / L, time * .5)) * .6 + n3(vec3(p.xy * 19. / L, time * .9 + 3.)) * .4;
         float flick = .8 + .2 * sin(time * 6. + lava * 14.);
-        vec3 hot = mix(vec3(.42, .012, .006), vec3(1.5, .1, .03), smoothstep(.15, .85, lava * .8 + df * .6));
-        hot += vec3(1.1, .3, .12) * pow(df, 4.) * smoothstep(.5, .85, lava) * heat * 1.1;                 // 底の白熱
-        vec3 wall = vec3(.05, .022, .016) * (.4 + .6 * max(dot(nrm, normalize(vec3(-.4, -.5, .8))), 0.)) + vec3(.8, .08, .015) * df * .4 * heat;
-        vec3 col = mix(wall, hot * flick, inside) * mix(.22, 1., heat);
-        col += vec3(1.4, .2, .04) * (1. - smoothstep(0., .22, df)) * smoothstep(.0, .02, df) * .5 * heat;   // 縁の赤い光
+        // 奈落の裂け目のように：奥は黒に近い暗さ、縁は熱い赤→焼けこげ、奥の所々から赤い熱がにじむ
+        float rim = 1. - smoothstep(.04, .42, df);
+        float vein = smoothstep(.55, .85, lava) * smoothstep(.35, .95, df);
+        vec3 hot = vec3(.012, .005, .005) + vec3(1.7, .13, .035) * rim * (.6 + .6 * lava) * heat + vec3(.85, .07, .02) * vein * (.5 + .5 * flick) * heat;
+        hot += vec3(1.3, .38, .12) * pow(max(1. - df * 1.7, 0.), 5.) * heat * .6;
+        vec3 wall = vec3(.02, .009, .007) * (.4 + .6 * max(dot(nrm, normalize(vec3(-.4, -.5, .8))), 0.)) + vec3(.9, .08, .015) * rim * .28 * heat;
+        vec3 col = mix(wall, hot, inside) * mix(.3, 1., heat);
         vec3 scorchC = vec3(.01, .006, .005) + vec3(1.2, .22, .05) * step(.86, n3(vec3(p.xy * 26. / L, time * .15))) * burn * .4 * heat + vec3(1.7, .16, .03) * pow(burn, 2.2) * (.6 + .5 * n3(vec3(p.xy * 12. / L, time * .7))) * heat;   // 割れ目からにじむ赤い光   // 焼け跡のおき火
         col = mix(scorchC, col, smoothstep(.004, .05, df));
         float al = max(smoothstep(.004, .05, df), burn * .95);
@@ -356,7 +386,7 @@ export function build(ctx) {
   // 地面（z=0）より下は切る
   const clip = new THREE.Plane(), cardClip = new THREE.Plane(), CLIP0 = new THREE.Plane(new THREE.Vector3(0, 0, 1), -.004);
   // 溝は選んだマスごとに作ると重いので、中心を原点に作ってマスへ動かす（箱ごと動かす）
-  const cut = gouge(scene, V(0, 0, 0), w * 2.5, w * .3, w * .62), cutHome = cut.m.position.clone(), cutB = { min: cut.u.bmin.value.clone(), max: cut.u.bmax.value.clone() };
+  const cut = gouge(scene, V(0, 0, 0), w * 2.5, w * .3, w * 1.15), cutHome = cut.m.position.clone(), cutB = { min: cut.u.bmin.value.clone(), max: cut.u.bmax.value.clone() };
   const rig = new THREE.Group(), glowLamp = new THREE.PointLight(0x3a62ff, 0, w * 8, 1.5), redLamp = new THREE.PointLight(0xff3a14, 0, w * 6, 1.6); rig.add(glowLamp, redLamp); scene.add(rig);
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
@@ -499,11 +529,10 @@ export function build(ctx) {
     const gyOn = io(seg(t, GY, GY + 900)) * (1 - .85 * io(seg(t, HOLD + 600, HOLD + 2200))) * (1 - .35 * (t > HOLD + 1 || sel.zone >= 0 ? 1 : pickK));
     const pulse = .88 + .12 * Math.sin(clock * 3.3) * Math.sin(clock * 1.7 + 1);
     const g = gyAt, inw = g ? (Math.sign(bx - g.x) || -1) : -1;
-    [[0, 1.0, 1.7, 1.0, 3.2], [3, 2.0, 1.5, .85, 4.4], [4, .3, 2.1, .7, 2.0]].forEach(([i, off, rad, hh, lean], n) => {   // 墓地全体を包む3本の炎の柱（太さ・高さ・傾きをずらす）
-      flame.u.SP.value[i].set(g ? (g.x + inw * g.w * off) / K : 0, g ? (g.y + (n - 1) * g.w * .5) / K : 0, 0, 0);
-      flame.u.SQ.value[i].set(gyOn * pulse * (n ? .8 : 1), g ? g.w * rad / K : 1, g ? g.w * 8.4 * hh / K : 3, 1.3 + n * 2.9);
-      flame.u.LN.value[i].set(g ? inw * g.w * lean / K : 0, (n - 1) * .35);
-    });
+    flame.u.SP.value[0].set(g ? (g.x + inw * g.w * 1.3) / K : 0, g ? g.y / K : 0, 0, 8);      // 墓地の炎の舌（8本）：盤の内側へ傾けて、左右の端で切れないように収める
+    flame.u.SQ.value[0].set(gyOn * pulse, g ? g.w * 1.5 / K : 1, g ? g.w * 8.4 / K : 3, 1.3);
+    flame.u.LN.value[0].set(g ? inw * g.w * 2.2 / K : 0, g ? .25 * g.w / K : 0);
+    flame.u.SQ.value[3].set(0, 1, 1, 0); flame.u.SQ.value[4].set(0, 1, 1, 0);
     if (gyOn > .01 && g) {
       lights(0, g.x + inw * g.w * 1.8, g.y, gyOn * pulse * 2.4);
       for (let n = 0; n < 90; n++) { const l = (H(n + 3) + clock * (.22 + H(n + 61) * .5)) % 1, a = H(n + 62) * 6.283 + clock * 1.1 + l * 3, r = g.w * (.2 + H(n + 63) * 1.3) * (1 - l * .4); motes.put(g.x + inw * l * g.w * 1.6 + Math.cos(a) * r, g.y + Math.sin(a) * r, .08 + l * g.w * 6., .025 + H(n + 64) * .06, n % 4 ? BLUE : PALE, gyOn * Math.sin(l * Math.PI) * 1.2); }
@@ -554,8 +583,8 @@ export function build(ctx) {
 
     // 選んだマスで炎の柱が噴き上がる
     const eruptOn = io(seg(t, CUT1, CUT1 + 320)) * (1 - io(seg(t, RISE + 200, RISE + 1300)));
-    flame.u.SP.value[1].set(zx / K, zy / K, 0, 0);
-    flame.u.SQ.value[1].set(eruptOn * (.85 + .2 * Math.sin(clock * 9)), w * .95 / K, w * 4.4 / K, 4.1);
+    flame.u.SP.value[1].set(zx / K, zy / K, 0, 5);
+    flame.u.SQ.value[1].set(eruptOn * (.85 + .2 * Math.sin(clock * 9)), w * .75 / K, w * 4.2 / K, 4.1);
     lights(1, zx, zy, eruptOn * 1.5);
 
     // モンスターカード：相手側の向き（こちらへ裏を向けて）で、地面から生えてくる。向き直って寝る
