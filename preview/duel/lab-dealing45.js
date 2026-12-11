@@ -32,10 +32,10 @@ const T0 = HOLD, RM = HOLD + 90, FLY0 = HOLD + 200, FLY1 = HOLD + 1100, SK0 = HO
 /* ---------- メイン背景：暗黒界の床。黒〜濃い灰の鎧の板を段をずらして敷きつめ、縁は削れて銀色に光る。手の近くの光は板のへこみに沿って照らし、
  *  霧の影・手と札の影が落ち、光の当たる所だけ銀の細かい反射がきらめく（GL＝光、SH＝影を落とす物の位置と大きさ） ---------- */
 function floor(scene, K) {
-  const u = { alpha: { value: 0 }, time: { value: 0 }, uK: { value: K }, SP: { value: new THREE.Vector3(0, 0, 0) }, GL: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, .12)) }, GC: { value: [[1.3, 1.35, 1.7], [1.3, 1.35, 1.7], [.5, .35, .8]].map(c => new THREE.Vector3(...c)) }, SH: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 0, 0)) }, VE: { value: new THREE.Vector4(0, 0, 1, 0) }, FP: { value: new THREE.Vector4() } };
+  const u = { alpha: { value: 0 }, time: { value: 0 }, uK: { value: K }, SP: { value: new THREE.Vector3(0, 0, 0) }, GL: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, .12)) }, GC: { value: [[1.3, 1.35, 1.7], [1.3, 1.35, 1.7], [.5, .35, .8]].map(c => new THREE.Vector3(...c)) }, SH: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 0, 0)) }, VE: { value: new THREE.Vector4(0, 0, 1, 0) }, CAM: { value: new THREE.Vector3(0, 0, 9) }, FP: { value: new THREE.Vector4() } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 46), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vq0; void main(){ vq0 = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, -1.1, 1.); }',
-    fragmentShader: `varying vec2 vq0; uniform float alpha, time, uK; uniform vec3 SP, GC[3]; uniform vec4 GL[3], SH[6], VE, FP; ${N3}
+    fragmentShader: `varying vec2 vq0; uniform float alpha, time, uK; uniform vec3 SP, GC[3], CAM; uniform vec4 GL[3], SH[6], VE, FP; ${N3}
       float ht(vec2 p, out float seam){
         vec2 p0 = p; float fd = 1. - smoothstep(3., 8., length(p)); vec2 s = vec2(7., 5.); float row = floor(p.y / s.y); p.x += mod(row, 2.) * s.x * .5 + sin(row * 3.7) * .5;
         vec2 c = fract(p / s), d = min(c, 1. - c) * s; float e = min(d.x, d.y); seam = (1. - smoothstep(.0, .16, e)) * fd;
@@ -61,9 +61,23 @@ function floor(scene, K) {
         }
         float gl = pow(max(0., h3(vec3(floor(vq * 38.), 7. + floor(time * 1.5))) - .985) * 60., 1.) * (1. - smoothstep(3., 9., length(vq)));   // 銀の細かい反射：光の当たる所だけきらめく
         col += vec3(.9, .92, 1.15) * gl * min(lit * lit, 1.) * .8 * shadow;
-        { float er = length(vq - VE.xy) / max(VE.z, .01), hole = (1. - smoothstep(.74, 1.1, er)) * VE.w;   // 台風の目の穴：奥は暗く、ときどき紫に光る
-          col *= 1. - hole * .99; col += vec3(.2, .08, .42) * hole * (.004 + FP.z * 1.1) * (1. - er * .45);
-          col += vec3(.45, .46, .56) * exp(-pow((er - 1.16) / .16, 2.)) * VE.w * .09; }
+        { // 台風の目の穴：盤面（床）に水平な円の穴。盤と同じ透視で楕円に見える。視線をたどって、遠い側の内壁と奥の底を描く（近い側の内壁は見えない）
+          vec2 rel = vq - VE.xy; float dist = length(rel), an0 = atan(rel.y, rel.x);
+          float Rp = VE.z * .95 * sqrt(clamp(VE.w, 0., 1.)) * (1. + (n3(vec3(cos(an0) * 1.6, sin(an0) * 1.6, time * .2 + 3.)) - .5) * .16);
+          float lip = exp(-pow((dist - Rp * 1.06) / (Rp * .09 + .001), 2.)) * (.5 + .5 * n3(vec3(cos(an0) * 3.1, sin(an0) * 3.1, time * .1))) * step(.02, VE.w);
+          col += vec3(.2, .2, .25) * lip * .16;                                                  // 縁の盛り上がり（細い明るい肩）
+          if (Rp > .02 && dist < Rp * 1.02) {
+            vec3 P0 = vec3(vq, -1.1), dr = normalize(P0 - CAM); float D = Rp * 3.4, dz = max(-dr.z, .02);
+            float sF = D / dz, a2 = max(dot(dr.xy, dr.xy), 1e-5), b2 = dot(rel, dr.xy), c2 = dot(rel, rel) - Rp * Rp, sW = (-b2 + sqrt(max(b2 * b2 - a2 * c2, 0.))) / a2;
+            vec3 pc;
+            if (sW < sF) {                                                                       // 遠い側の内壁：縁は雲の灰色、奥へ向かって暗くなる。渦の筋が壁を回りながら落ちる
+              float dep = clamp(sW * dz / D, 0., 1.); vec2 hp = rel + dr.xy * sW; float an = atan(hp.y, hp.x);
+              float st = .5 + .5 * sin(an * 3. + dep * 7. - time * 1.5 + 2. * sin(an + time * .3));
+              pc = vec3(.085, .082, .105) * pow(1. - dep, 2.6) * (.45 + .75 * st) + vec3(.012, .005, .03) * (1. - dep) * 0.;
+            } else { pc = vec3(0.); }                                                            // 奥の底：真っ黒
+            pc += vec3(.2, .08, .42) * (.003 + FP.z * 1.1) * (1. - dist / Rp * .5) * (.3 + .7 * smoothstep(.0, .6, 1. - dist / Rp));   // 雷のときだけ奥が紫に光る
+            col = mix(col, pc, smoothstep(Rp * 1.02, Rp * .985, dist));
+          } }
         col *= 1. - smoothstep(5., 17., length(vq)) * .88;
         col = mix(vec3(dot(col, vec3(.33))), col, .85);
         float edge = length(vq - SP.xy) + (n3(vec3(vq * .5, 2.)) - .5) * 4.;
@@ -135,7 +149,7 @@ function fogLow(scene, board, K, kind, order) {
       float dens(vec3 p){
         float boost = 0.;
         vec2 vv = p.xy - VC.xy; float vr = length(vv) / K, R0 = VC.z / K;
-        vec3 axd = normalize(gRo - vec3(VC.xy, 0.)), dpp = p - vec3(VC.xy, 0.); float dAx = length(dpp - axd * dot(dpp, axd)) / K;   // 穴は見る方向へ傾けた筒：目の穴が丸く床まで見える
+        vec3 axd = normalize(gRo - vec3(VC.xy, 0.)), dpp = p - vec3(VC.xy, 0.); float dAx = length(dpp - axd * dot(dpp, axd)) / K;   // 雲の目：見る方向へ通した筒（手前の雲に穴が隠れない）。穴そのもの（床の落ち込み）は盤面に水平な楕円（盤の傾きのまま、楕円に見える）
         float wb = 1. + (n3(vec3(normalize(vv + 1e-4) * 1.7, time * .2 + 3.)) - .5) * .34;
         float eye = smoothstep(R0 * .72 * wb, R0 * 1.12 * wb, dAx);                                   // 台風の目：中は雲が無い
         float wallB = exp(-pow((dAx - R0 * 1.3) / (R0 * .55 + .001), 2.)) * VC.w;            // 目のまわりの雲の壁
@@ -159,7 +173,7 @@ function fogLow(scene, board, K, kind, order) {
       }
       float voidD(vec3 p){   // 台風の目の中の暗がり（前の層だけ。ほぼ真っ黒で、雷のときだけ紫に光る）
         vec3 axd = normalize(gRo - vec3(VC.xy, 0.)), dpp = p - vec3(VC.xy, 0.); float dAx = length(dpp - axd * dot(dpp, axd)) / K, R0 = VC.z / K, hg = clamp((p.z - bmin.z) / (bmax.z - bmin.z), 0., 1.);
-        float wb = 1. + (n3(vec3(normalize(p.xy - VC.xy + 1e-4) * 1.7, time * .2 + 3.)) - .5) * .34; return (1. - smoothstep(R0 * .72 * wb, R0 * 1.12 * wb, dAx)) * VC.w * (.7 + .3 * n3(vec3(p.xy / K * 1.3, 1.) + time * .12)) * (1. - smoothstep(.6, 1., hg));
+        float wb = 1. + (n3(vec3(normalize(p.xy - VC.xy + 1e-4) * 1.7, time * .2 + 3.)) - .5) * .34; return (1. - smoothstep(R0 * .72 * wb, R0 * 1.12 * wb, dAx)) * VC.w * (.7 + .3 * n3(vec3(p.xy / K * 1.3, 1.) + time * .12)) * exp(-hg * 18.) * .5;
       }
       void main(){
         vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz; gRo = ro; vec3 rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
@@ -227,7 +241,7 @@ function panel(C, pick) {
  *  SP＝札の中心、CM＝札の向き、SQ＝(濃さ, 半幅, 半高, 箱の半径)、VEL＝札の動き（尾はその後ろへ流れる） ---------- */
 function cladFlame(scene, K, dark) {
   const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, K: { value: K }, SP: { value: new THREE.Vector3() }, SQ: { value: new THREE.Vector4(0, 1, 1, 1) }, CM: { value: new THREE.Matrix3() }, VEL: { value: new THREE.Vector3() } };
-  const STEPS = LIGHT ? 36 : 60, NW = LIGHT ? 5 : 7, SEED = dark ? '7.3' : '1.7';
+  const STEPS = LIGHT ? 34 : 52, NW = LIGHT ? 18 : 26, SEED = dark ? '7.3' : '1.7';
   const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, ...(dark ? { blending: THREE.NormalBlending } : { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, blendEquation: THREE.AddEquation }), side: THREE.FrontSide,
     vertexShader: VERT_WP,
     fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform mat3 CM; uniform vec3 SP, VEL; uniform vec4 SQ; uniform float time, K; ${N3}
@@ -237,11 +251,11 @@ function cladFlame(scene, K, dark) {
         float hw = SQ.y, hh = SQ.z, best = 0., heat = 0., rim = 0., tot = 0.;
         for (int i = 0; i < ${NW}; i++) {
           float fi = float(i), h1 = hs(fi + ${SEED}), h2 = hs(fi * 1.7 + ${SEED} + 3.), h3 = hs(fi * 2.3 + ${SEED} + 8.);
-          vec2 b = i < 4 ? vec2((fi / 3. * 1.5 - .75) * hw, hh * 1.02) : i == 4 ? vec2(-1.06 * hw, .1 * hh) : i == 5 ? vec2(1.06 * hw, .1 * hh) : vec2(.15 * hw, hh * 1.02);   // 札の縁（上辺に4本・左右の辺に1本ずつ・上辺にもう1本）
+          vec2 b = i < 4 ? vec2((fi / 3. * 1.5 - .75) * hw, hh * 1.02) : i == 4 ? vec2(-1.06 * hw, .1 * hh) : i == 5 ? vec2(1.06 * hw, .1 * hh) : vec2((h1 * 2. - 1.) * hw * .88, (h3 * 2. - 1.) * hh * .85);   // 札の縁（上辺に4本・左右の辺に1本ずつ・上辺にもう1本）
           float ph = fract(time * (.2 + .16 * h2) + h1), env = smoothstep(0., .12, ph) * (1. - smoothstep(.8, 1., ph));   // 縁で生まれ、立ち上りながら太り、尾を残して消える
           float sw = sin(time * (1.3 + h3) + fi * 2.1) * .12 * hw;
-          float rh = hw * (.2 + .07 * h1) * (.45 + .55 * env), Lt = hw * (1.4 + .5 * h2) * (.55 + .45 * env);
-          vec3 hc = vec3(b.x + sw + (ph - .3) * (i == 4 ? -.3 : i == 5 ? .3 : 0.) * hw, b.y + rh * .6 + ph * .14 * hw, 0.);   // 頭の位置（立ち上る・横へゆれる）
+          float rh = hw * (i < 6 ? .2 + .07 * h1 : .3 + .09 * h2) * (.5 + .5 * env), Lt = hw * (i < 6 ? 1.4 + .5 * h2 : 1.1 + .6 * h1) * (.55 + .45 * env);
+          vec3 hc = vec3(b.x + sw + (ph - .3) * (i == 4 ? -.3 : i == 5 ? .3 : 0.) * hw, b.y + rh * .6 + ph * (i < 6 ? .14 : .7) * hw, .06 * hw);   // 頭の位置（立ち上る・横へゆれる）
           float y = l.y - hc.y; if (y < -rh * 1.2 || y > Lt) continue;
           float sl = clamp(y / Lt, 0., 1.);                                                                       // 尾の上での位置（0＝頭、1＝尾の先）
           float ws = sl * sl * (3. - 2. * sl);
@@ -258,9 +272,7 @@ function cladFlame(scene, K, dark) {
           tot += g;
           if (g > best) { best = g; heat = ht; rim = dn; }
         }
-        vec2 e = abs(l.xy) - vec2(hw, hh);
-        float inner = smoothstep(-.03 * hh, .1 * hh, max(e.x, e.y));                                             // 札の面の中は出さない（絵を隠さない）
-        return vec3(clamp(tot, 0., 1.2) * inner, heat, rim);
+        return vec3(clamp(tot, 0., 1.2), heat, rim);
       }
       void main(){
         vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
@@ -271,13 +283,13 @@ function cladFlame(scene, K, dark) {
         for (int i = 0; i < ${STEPS}; i++) {
           vec3 P = ro + rd * tk; vec3 r = souls(CM * (P - SP));
           if (r.x > .004) {
-            ${dark ? `float a = 1. - exp(-r.x * dK * 16.); vec3 c = mix(vec3(.003, .0, .01), vec3(.26, .21, .33), smoothstep(.5, 1.05, r.z)); c = mix(vec3(.17, .14, .22), c, smoothstep(.0, .5, r.y)); acc += (1. - A) * a * c; A += (1. - A) * a;` : `vec3 c = mix(vec3(.22, .32, .8), vec3(.7, .82, 1.1), smoothstep(.05, .6, r.y)) + vec3(1., 1., 1.1) * smoothstep(.5, 1., r.y) * .9; acc += c * r.x * dK * 13.;`}
+            ${dark ? `float a = 1. - exp(-r.x * dK * 16.); vec3 c = mix(vec3(.003, .0, .01), vec3(.26, .21, .33), smoothstep(.5, 1.05, r.z)); c = mix(vec3(.17, .14, .22), c, smoothstep(.0, .5, r.y)); acc += (1. - A) * a * c; A += (1. - A) * a;` : `vec3 c = mix(vec3(.22, .32, .8), vec3(.7, .82, 1.1), smoothstep(.05, .6, r.y)) + vec3(1., 1., 1.1) * smoothstep(.55, 1., r.y) * .75; acc += c * r.x * dK * 5.5;`}
           }
           tk += dt;
         }
-        ${dark ? 'if (A < .01) discard; gl_FragColor = vec4(acc / A, min(1., A * 1.05) * SQ.x);' : 'vec3 o = acc * SQ.x; gl_FragColor = vec4((1. - exp(-o * 1.1)) * 1.1, 1.);'}
+        ${dark ? 'if (A < .01) discard; gl_FragColor = vec4(acc / A, min(.9, A * 1.05) * SQ.x);' : 'vec3 o = acc * SQ.x; gl_FragColor = vec4((1. - exp(-o * 1.1)) * 1.1, 1.);'}
       }`.replaceAll('${STEPS}', String(STEPS)).replaceAll('${NW}', String(NW)) }));
-  m.renderOrder = 4.47; m.frustumCulled = false; m.visible = false; scene.add(m);
+  m.renderOrder = 4.55; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u, pv: new THREE.Vector3(), pt: -1, vs: new THREE.Vector3() };
 }
 
@@ -302,7 +314,7 @@ export function build(ctx) {
   const bolt2 = bolts(scene, 180, 3.02, K * 1.2, [[.16, .0, .6], [.8, .14, 1.8], [1.6, 1.1, 2.5]]);
   const sparks = softMotes(scene, LIGHT ? 60 : 120, { order: 4.6 });
   const motes = softMotes(scene, LIGHT ? 140 : 280, { order: 3.5 }), puffs = softMotes(scene, 80, { order: 4.48, additive: false }), glow = softMotes(scene, 40, { order: 4.35 });
-  const ER = board.w * .135, EC = V(bx, by, 0);   // 台風の目の穴：プレイマットの中心
+  const ER = board.w * .16, EC = V(bx, by, 0);   // 台風の目の穴：プレイマットの中心
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); for (const m of card.children) m.renderOrder = 4.5; holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
   const castCard = cc ? make(cc.face) : null, offer = make(C.drawn.face);
@@ -355,7 +367,7 @@ export function build(ctx) {
   };
 
   /* ---- 画面の位置 → 盤の座標（手札・札の画面の位置と、3D の札をそろえる） ---- */
-  const ray = new THREE.Raycaster(), inv = new THREE.Matrix4(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const camTmp = new THREE.Vector3(), ray = new THREE.Raycaster(), inv = new THREE.Matrix4(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   const onScreen = (sx, sy, z, out_) => {
     const parent = bg.m.parent; parent.updateMatrixWorld(); camera.updateMatrixWorld();
     ray.setFromCamera(ndc.set(sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2), camera); ray.ray.applyMatrix4(inv.copy(parent.matrixWorld).invert());
@@ -444,6 +456,7 @@ export function build(ctx) {
     for (const f of FOGS) { f.u.time.value = clock; f.u.SP.value.set(bx, by - bh * .1, R); f.m.visible = fogK > .01 && !(window.__dbgAura && (window.__dbgAura.bare || window.__dbgAura.hide === (f === fogFar ? 'far' : f === fogMid ? 'mid' : 'front'))); f.u.VC.value.set(bx, by, ER * (1 + .14 * sinkB), open); f.u.VS.value.set(ph, 0); }
     fogFar.u.k.value = fogK * .9; fogMid.u.k.value = fogK; fogFront.u.k.value = fogK * .8;
     bg.u.VE.value.set(0, 0, ER * (1 + .14 * sinkB), open);
+    { bg.m.updateMatrixWorld(true); camera.updateMatrixWorld(); camera.getWorldPosition(camTmp); bg.m.worldToLocal(camTmp); bg.u.CAM.value.copy(camTmp); }
 
     // 紫の雷（雲の内側から光る・雲全体が一瞬紫に照らされる・穴の奥が時々光る）
     const sk = fogK > .05 && !(window.__dbgAura && window.__dbgAura.calm) ? strikeOf(ta) : null, e = sk ? envOf(sk.l) * fogK : 0;
