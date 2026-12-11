@@ -1,6 +1,6 @@
-// 斜めの盤面（先輩 12-11「試作版に入れちゃって」）：ふだんは26度、カードの専用演出の間は45度。3Dデモの斜め盤面（lab-45.js）と同じ遠近（900px）
+// 斜めの盤面（先輩 12-11「試作版に入れちゃって」）：ふだんは30度（先輩が12-05に決めた「普段60度・演出45度」の60度＝真上を90度と数えた値）、カードの専用演出の間は45度。3Dデモの斜め盤面（lab-45.js）と同じ遠近（900px）
 // 盤面（#board）を CSS で傾けるだけ。演出の場所は画面上の四角（getBoundingClientRect）で測るので、傾けた後の場所に出る
-const P = 900, MS = 350, REST = 26, PLAY = 45;
+const P = 900, MS = 350, REST = 30, PLAY = 45;
 let deg = REST, anim = null;
 /** 3Dデモ・見本の画面は、その画面の側で傾けるので何もしない */
 const OFF = typeof location === 'undefined' || /\/(demo3d|lab-)[^/]*$/.test(location.pathname) || /[?&]tilt=0(&|$)/.test(location.search);
