@@ -288,8 +288,19 @@ export function build(ctx) {
   const motes = softMotes(scene, LIGHT ? 140 : 280, { order: 3.5 }), puffs = softMotes(scene, 80, { order: 4.48, additive: false }), glow = softMotes(scene, 40, { order: 4.35 });
   const ER = board.w * .26, EC = V(bx, by, 0);   // 台風の目の穴：プレイマットの中心
 
-  const clipPl = new THREE.Plane(), nTmp = new THREE.Vector3(), pTmp = new THREE.Vector3(); if (ctx.renderer) ctx.renderer.localClippingEnabled = true;
-  const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); for (const m of card.children) m.renderOrder = 4.5; card.traverse(o => { for (const mt of [].concat(o.material || [])) mt.clippingPlanes = [clipPl]; }); holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
+  /** 札が穴を通って出入りする見え方：穴の面（HC.z）より下の札は、カメラから見て穴の楕円の内側を通る所だけ見える（穴の手前の縁が札の下側を隠し、札の下端は穴の暗闇に沈む）。穴の面を通る所には、細い暗紫の光 */
+  const holeU = { uW: { value: new THREE.Matrix4() }, CAMl: bg.u.CAM, HC: { value: new THREE.Vector4(0, 0, 0, 0) }, HD: { value: 1 } };
+  window.__holeU = holeU;
+  const holeCard = mt => { mt.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uWh: holeU.uW, CAMl: holeU.CAMl, HC: holeU.HC, HD: holeU.HD });
+    sh.vertexShader = 'varying vec3 vHp; uniform mat4 uWh;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHp = (uWh * modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = 'varying vec3 vHp; uniform vec3 CAMl; uniform vec4 HC; uniform float HD;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', [
+      '#include <dithering_fragment>',
+      'if (HC.w > .001) { float zc = HC.z;',
+      '  if (vHp.z < zc) { float tt = (zc - CAMl.z) / (vHp.z - CAMl.z); vec2 q = CAMl.xy + (vHp.xy - CAMl.xy) * tt; if (length(q - HC.xy) > HC.w) discard;',
+      '    float dp = (zc - vHp.z) / HD; gl_FragColor.rgb *= mix(1., .05, smoothstep(0., .5, dp)); gl_FragColor.a *= 1. - smoothstep(.55, 1.05, dp); }',
+      '  else { float g = exp(-(vHp.z - zc) / (HD * .07)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.3, .08, .6), g * .55); }',
+      '}'].join('\n')); }; };
+  const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); for (const m of card.children) m.renderOrder = 4.5; card.traverse(o => { for (const mt of [].concat(o.material || [])) holeCard(mt); }); holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
   const castCard = cc ? make(cc.face) : null, offer = make(C.drawn.face);
   const faceCards = new Map();   // 捨てる札の絵（手札の要素ごと）
   const faceOf = e => { let c = faceCards.get(e.el); if (!c) { c = make(e.face); const par = bg.m.parent; if (par && par !== scene) par.add(c.holder); faceCards.set(e.el, c); } return c; };   // 後から作る札も、盤と同じ傾いた空間に入れる（オーラと同じ座標になる）
@@ -401,7 +412,7 @@ export function build(ctx) {
   /** 穴の上で止まる札の大きさ：手札の札の実寸（px）に合わせる。穴の上の位置での、画面1pxあたりの長さで測る */
   const holdScale = (W, z = 1.25 * K) => { const c = pj(bx, by, z), Hh = W * CH / CW; return W * pxScale({ left: c[0] - W / 2, top: c[1] - Hh / 2, width: W, height: Hh }, z).s / CW; };   // W＝手札の札の実寸の幅（px）。扇で傾いた札の外接の幅ではなく、札そのものの幅
   const HZ = -1.1, ZS = HZ - CH * kc * .4 * .6;   // 穴の面（床の落ち込みの縁）の高さ／札が全部穴の面の下に隠れる出発点
-  const riseOf = (r, W) => { const z = lerp(HZ - CH * holdScale(W) * .62, 1.25 * K, io(r)); return { z, s: holdScale(W, z), sw: io(seg(r, .85, 1)), op: io(seg(r, 0, .02)), vis: io(seg(r, .45, .75)) }; };   // 真上へ生える（xyは固定）。穴の面より下は、穴の面でクリップして隠す
+  const riseOf = (r, W) => { const e = io(seg(r, 0, .62)) * .38 + io(seg(r, .38, 1)) * .62, z = lerp(HZ - CH * holdScale(W) * .45, 1.25 * K, e); return { z, s: holdScale(W, z) * (.85 + .15 * smoother(Math.max(0, Math.min(1, (z - HZ) / (1.25 * K - HZ))))), sw: io(seg(r, .85, 1)), op: io(seg(r, 0, .02)), vis: io(seg(r, .45, .75)) }; };   // 真上へ生える（xyは固定）。穴の面より下は、穴の面でクリップして隠す
   const pose = (o, fu, hp, hs, rs, clk) => {
     const sx = Math.sin(clk * 2.1) * .06 * K, sy = Math.cos(clk * 1.7) * .05 * K, P = o.holder.position; let sc, ang, ef = 0;
     if (fu > 0) { ef = io(fu); P.set(bx + sx, by + sy, 1.25 * K).lerp(hp, ef); P.z += Math.sin(ef * Math.PI) * .7 * K; sc = lerp(rs.s, hs, ef); ang = 0; }
@@ -421,7 +432,7 @@ export function build(ctx) {
     if (t < HOLD - 700 && handShift) raiseHand(false);
     { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); inv.copy(parent.matrixWorld).invert(); for (const f of FOGS) f.u.uW.value.copy(inv); for (const f of FLAMES) f.u.uW.value.copy(inv); } }
 
-    { const par = bg.m.parent; par.updateMatrixWorld(); clipPl.setFromNormalAndCoplanarPoint(nTmp.set(0, 0, 1).transformDirection(par.matrixWorld), pTmp.set(bx, by, HZ).applyMatrix4(par.matrixWorld)); }   // 穴の面：札が穴を通って出入りする時、この面より下は見せない
+    { const par = bg.m.parent; par.updateMatrixWorld(); bg.m.updateMatrixWorld(true); holeU.uW.value.copy(bg.m.matrixWorld).invert(); }   // 穴の面：札が穴を通って出入りする時の見え方に使う
     const dim = io(seg(t, 0, 750)) * (1 - io(seg(t, END - 900, END - 100)));
     const spread = io(seg(t, SPREAD0, SPREAD1)), R = lerp(0, 36, spread) * K / .7;
     motes.begin(); puffs.begin(); sparks.begin(); glow.begin(); wisp.begin(clock); smoke.begin(clock);
@@ -432,7 +443,7 @@ export function build(ctx) {
     bg.u.alpha.value = .97 * dim; bg.u.time.value = clock; bg.m.visible = dim > .002 && !(window.__dbgAura && (window.__dbgAura.bare || window.__dbgAura.hide === 'bg')); bg.m.position.set(bx, by, 0); bg.m2.visible = bg.m.visible; bg.m2.position.copy(bg.m.position); bg.u.SP.value.set(0, 0, R / K * .7);
     for (const f of FOGS) { f.u.time.value = clock; f.u.SP.value.set(bx, by - bh * .1, R); f.m.visible = fogK > .01 && !(window.__dbgAura && (window.__dbgAura.bare || window.__dbgAura.hide === (f === fogFar ? 'far' : f === fogMid ? 'mid' : 'front'))); f.u.VC.value.set(bx, by, ER * (1 + .14 * sinkB), open); f.u.VS.value.set(ph, 0); }
     fogFar.u.k.value = fogK * .9; fogMid.u.k.value = fogK; fogFront.u.k.value = fogK * .8;
-    bg.u.VE.value.set(0, 0, ER * (1 + .14 * sinkB), open);
+    bg.u.VE.value.set(0, 0, ER * (1 + .14 * sinkB), open); holeU.HC.value.set(0, 0, HZ, ER * (1 + .14 * sinkB) * Math.sqrt(Math.max(open, 0)) * .96 * (window.__hr || 1)); holeU.HD.value = CH * kc * .5;
     { bg.m.updateMatrixWorld(true); camera.updateMatrixWorld(); camera.getWorldPosition(camTmp); bg.m.worldToLocal(camTmp); bg.u.CAM.value.copy(camTmp); }
 
     // 紫の雷（雲の内側から光る・雲全体が一瞬紫に照らされる・穴の奥が時々光る）
