@@ -1090,7 +1090,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .droot .fx-banner b, .fx-banner b { font-weight: 900 !important }
 
 /* 公開前の仕上げ（12-11）：残っていた細い文字と小さい文字・前のデザインの青いボタンと影 */
-.droot :is(.meta, .pl, .tag, .turn span, .net-row, .net-none, .su-note, .end-k, .end-why, dt, #setup p, #setup summary) { font-weight: 700 }
+.droot :is(.meta, .pl, .tl, .log li, li, .tag, .turn span, .net-row, .net-none, .su-note, .end-k, .end-why, dt, #setup p, #setup summary) { font-weight: 700 }
 .droot .net-row select { font-weight: 500 }
 .droot .end-btn:not(.armed) { background: var(--panel); color: var(--ink) }
 #endDlg .end-card { border: 1px solid var(--line) !important; box-shadow: var(--shadow) !important } #endDlg :is(.end-k, .end-why, dt, dd, .end-btns button small) { font-weight: 700 !important }
@@ -1168,7 +1168,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261211-0842</p>
+    <p class="menu-note ver">版：20261211-0908</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
