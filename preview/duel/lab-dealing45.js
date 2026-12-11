@@ -443,7 +443,7 @@ export function build(ctx) {
     const list = C.list(), n = list.length;
     // 手札の状態：引いた札が加わる／捨てる札が抜ける（時刻に合わせて作り直す）
     const want = t >= FD0 - 150; if (want !== added) { added = want; C.add(want); }
-    const dsel = dflt(C.list()), listNow = C.list(), chosen = t > HOLD + 1 || sel.k >= 0 ? listNow[dsel] : null;
+    const full = C.list(true), dsel = dflt(full), listNow = C.list(), chosen = t > HOLD + 1 || sel.k >= 0 ? full[dsel] : null;   // 選んだ札は、抜ける前の全体の並びで数える（抜けた後に番号がずれて別の札に替わらないように）
     const rm = t >= RM && chosen ? chosen.el : null; if (rm !== gone) { gone = rm; C.discard(rm, !!rm); }
     if (t < HOLD - 700 && handShift) raiseHand(false);
     { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); inv.copy(parent.matrixWorld).invert(); for (const f of FOGS) f.u.uW.value.copy(inv); for (const f of FLAMES) f.u.uW.value.copy(inv); } }

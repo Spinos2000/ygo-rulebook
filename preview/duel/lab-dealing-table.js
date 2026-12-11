@@ -15,10 +15,13 @@ export async function prepare({ win, doc, root, cards }) {
   };
   const hold = root.getElementById('hand0');
   const num = (e, k) => parseFloat(e.style.getPropertyValue(k)) || 0;
-  const orig = [...hold.querySelectorAll(':scope > [data-uid]')];
+  const Q = new URLSearchParams(location.search);   // 試験用：?hand=N で手札の枚数を減らす（0・1枚の確認）、?deck=N で山札の枚数
+  let orig = [...hold.querySelectorAll(':scope > [data-uid]')];
+  if (Q.has('hand')) { const k = Math.max(0, Number(Q.get('hand')) || 0); for (const e of orig.slice(k)) e.remove(); orig = orig.slice(0, k); }
   const saved = orig.map(e => [e, e.getAttribute('style')]);
   const fan = orig.length ? { x0: num(orig[0], '--tx'), x1: num(orig[orig.length - 1], '--tx'), r0: num(orig[0], '--rot'), r1: num(orig[orig.length - 1], '--rot'),
     lo: Math.min(...orig.map(e => num(e, '--ty'))), hi: Math.max(...orig.map(e => num(e, '--ty'))) } : null;
+  if (fan && orig.length === 1) { const w = orig[0].offsetWidth || 60; fan.x0 -= w * .3; fan.x1 += w * .3; fan.r0 -= 4; fan.r1 += 4; }   // 手札が1枚だけの時：足した札と同じ所に重ならないよう、左右に開く
   const face = e => win.fx3dCard(cards[e.dataset.uid]?.code);
   const faces = new Map(orig.map(e => [e, face(e)]));
   const def = pool[code('黒き森のウィッチ')] || pool[code('ブラック・マジシャン')];
@@ -35,12 +38,12 @@ export async function prepare({ win, doc, root, cards }) {
   };
   const meta = () => root.querySelector('#side0 .meta'), metaWas = meta()?.textContent;
   const deck = root.querySelector('[data-pile="0:deck"]'), grave = root.querySelector('[data-pile="0:gy"]');
-  const deckWas = deck?.querySelector('.cnt')?.textContent, graveWas = grave?.querySelector('.cnt')?.textContent, handN = orig.length;
+  const deckWas = Q.has('deck') ? Q.get('deck') : deck?.querySelector('.cnt')?.textContent, graveWas = grave?.querySelector('.cnt')?.textContent, handN = orig.length;
   const write = (n, s) => { if (n && n.textContent !== s) n.textContent = s; };
   return {
     hand: hold, piles: [grave], drawn: { face: drawnFace, name: def?.name || '手札', def },
     /** 今の手札（左から）：{ el, face } */
-    list() { return [...orig, ...(drawnEl ? [drawnEl] : [])].filter(e => e !== gone).map(e => ({ el: e, face: e === drawnEl ? drawnFace : faces.get(e), drawn: e === drawnEl })); },
+    list(all) { return [...orig, ...(drawnEl ? [drawnEl] : [])].filter(e => all || e !== gone).map(e => ({ el: e, face: e === drawnEl ? drawnFace : faces.get(e), drawn: e === drawnEl })); },
     /** 引いた札を手札の右端に足す／外す。足した札の要素を返す */
     add(on) {
       if (on && !drawnEl) { drawnEl = make(def, 99030); const last = orig[orig.length - 1]; drawnEl.setAttribute('style', last?.getAttribute('style') || ''); hold.appendChild(drawnEl); fit(); }
@@ -62,10 +65,10 @@ export async function prepare({ win, doc, root, cards }) {
       for (const [e, s] of saved) { s == null ? e.removeAttribute('style') : e.setAttribute('style', s); e.style.visibility = ''; }
     },
     counts(drawn, sent) { // 山札から1枚／墓地へ sent 枚
-      write(deck?.querySelector('.cnt'), String(Number(deckWas) - (drawn ? 1 : 0)));
+      write(deck?.querySelector('.cnt'), String(Math.max(0, Number(deckWas) - (drawn ? 1 : 0))));
       write(grave?.querySelector('.cnt'), String(Number(graveWas) + sent));
       const m = meta();
-      if (m && metaWas) write(m, metaWas.replace(/手札[0-9]+/, '手札' + (handN + (drawn ? 1 : 0) - (sent > 1 ? 1 : 0))).replace(/デッキ[0-9]+/, 'デッキ' + (Number(deckWas) - (drawn ? 1 : 0))));
+      if (m && metaWas) write(m, metaWas.replace(/手札[0-9]+/, '手札' + (handN + (drawn ? 1 : 0) - (sent > 1 ? 1 : 0))).replace(/デッキ[0-9]+/, 'デッキ' + Math.max(0, Number(deckWas) - (drawn ? 1 : 0))));
     },
   };
 }
