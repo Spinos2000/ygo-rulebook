@@ -51,8 +51,8 @@ function floor(scene, K, c, R) {
 /* ---------- 背景エフェクト：机の面の体積の霧（必須22）。黒・灰・銀・白の雲が低くたなびき、渦のそばでは渦に引かれて回る。渦の光・炎の橙・素材の2色の光が霧に映る ---------- */
 const LAYERS = {
   far: { h: 1.0, sc: '2.4,2.4,.9', spd: .035, thr: '.34,.66', fall: 2.4, dens: 2.8, lo: '.012,.014,.04', hi: '.12,.14,.25', amax: .85, seed: 3 },
-  mid: { h: 1.5, sc: '1.7,1.7,.8', spd: .05, thr: '.4,.72', fall: 1.9, dens: 2.2, lo: '.06,.07,.13', hi: '.3,.34,.5', amax: .55, seed: 11 },
-  front: { h: 2.3, sc: '1.5,1.5,.7', spd: .06, thr: '.5,.8', fall: 1.7, dens: 1.2, lo: '.2,.22,.32', hi: '.5,.55,.72', amax: .16, seed: 23 },
+  mid: { h: 1.5, sc: '1.7,1.7,.8', spd: .05, thr: '.4,.72', fall: 1.9, dens: 2.2, lo: '.03,.04,.1', hi: '.2,.24,.44', amax: .55, seed: 11 },
+  front: { h: 2.3, sc: '1.5,1.5,.7', spd: .06, thr: '.5,.8', fall: 1.7, dens: 1.2, lo: '.2,.22,.32', hi: '.34,.4,.62', amax: .16, seed: 23 },
 };
 function fogBox(scene, board, K, kind, order) {
   const Ly = LAYERS[kind], Hf = Ly.h * K, bmin = new THREE.Vector3(board.x - board.w * .62, board.y - board.h * 1.1, .02), bmax = new THREE.Vector3(board.x + board.w * .62, board.y + board.h * .52, .02 + Hf);
@@ -113,7 +113,7 @@ function vortex(scene, c, R, order, flame) {
   const DEP = .6, bmin = new THREE.Vector3(c.x - R * 1.9, c.y - R * 1.9, flame ? -R * .12 : -R * DEP * 1.12), bmax = new THREE.Vector3(c.x + R * 1.9, c.y + R * 1.9, flame ? R * .95 : R * .14);
   const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, k: { value: 0 }, bmin: { value: bmin }, bmax: { value: bmax }, VC: { value: new THREE.Vector4(c.x, c.y, R, 0) }, FL: { value: 0 }, MX: { value: 0 }, K: { value: R / 1.9 },
     LS: { value: [0, 1].map(() => new THREE.Vector4()) }, LC: { value: [LC0, LC1].map(a => new THREE.Vector3(...a)) } };
-  const STEPS = LIGHT ? 16 : flame ? 30 : 30;
+  const STEPS = LIGHT ? 18 : flame ? 44 : 36;
   const m = new THREE.Mesh(new THREE.BoxGeometry(bmax.x - bmin.x, bmax.y - bmin.y, bmax.z - bmin.z), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.FrontSide,
     vertexShader: VERT_WP,
     fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax, LC[2]; uniform vec4 VC, LS[2]; uniform float time, k, FL, K, MX; ${N3}
@@ -135,9 +135,9 @@ function vortex(scene, c, R, order, flame) {
           vec2 tg = vec2(-sin(ab), cos(ab));
           vec2 off = base + tg * sw * R * (.3 + hh) * 1.1 - normalize(base) * hh * hh * R * .1;   // 先は渦の内側へ傾く
           float w0 = R * (.11 + .05 * h2), tip = pow(max(1. - hh, 0.), .75), wd = w0 * tip * (.55 + .45 * smoothstep(0., .2, hh));
-          float rag = n3(vec3((v - off) * 6. / R, hh * 6. - time * 4. + sdx * 3.)); wd *= .72 + .55 * rag;
+          float rag = n3(vec3((v - off) * 2.4 / R, hh * 3. - time * 3. + sdx * 3.)); wd *= .8 + .4 * rag;
           float rr = length(v - off);
-          float dd = smoothstep(wd, wd * .25, rr) * smoothstep(-.06, .06, hh) * (.8 + .4 * n3(vec3(v * 4. / R, hh * 5. - time * 3.2 + sdx * 2.)));
+          float dd = smoothstep(wd, wd * .25, rr) * smoothstep(-.06, .06, hh) * (.85 + .3 * n3(vec3(v * 2. / R, hh * 3. - time * 3.2 + sdx * 2.)));
           d += dd; core = max(core, smoothstep(wd * .5, 0., rr) * pow(max(1. - hh, 0.), 1.1));
         }
         d = clamp(d, 0., 1.4) * op;
@@ -165,8 +165,9 @@ function vortex(scene, c, R, order, flame) {
         c *= mix(.32, 1., smoothstep(.03, .6, r));                                             // 中心へ向かって暗く、深く
         float mi = MX * smoothstep(.05, .5, r);                                                // 素材の2色の光が、腕に乗って渦を巻きながら溶け合う（外ほど色、中心は白へ）
         vec3 mc = mix(LC[0], LC[1], .5 + .5 * sin(tw * 2. + time * .8)) * 1.5; c = mix(c, mc * (.5 + .9 * armK), mi * .75);
-        float d = body + thr * 1.1 + lip * .55;
-        gCol = (c * body + vec3(.55, .9, 1.25) * thr * 1.1 + mix(vec3(.15, .6, 1.1), mc * .9, mi * .5) * lip * .55) / max(d, 1e-4);
+        float shd = exp(-dz * dz * .35) * smoothstep(.98, 1.12, r) * smoothstep(1.55, 1.18, r) * (.35 + .65 * st) * op * .55;   // 渦の外の暗い影（ふちの明るさを引き立て、盤から渦を浮かせる）
+        float d = body + thr * 1.1 + lip * .55 + shd;
+        gCol = (c * body + vec3(.55, .9, 1.25) * thr * 1.1 + mix(vec3(.15, .6, 1.1), mc * .9, mi * .5) * lip * .55 + vec3(.004, .006, .03) * shd) / max(d, 1e-4);
         gCol += vec3(.8, .95, 1.25) * FL * exp(-r * r * 3.) * exp(-dz * dz * .1) * .45;       // 混ざりきった時の閃光
         return d + FL * exp(-r * r * 5.) * exp(-dz * dz * .15) * .45 * (.5 + .5 * arm);
       }`}
@@ -175,7 +176,7 @@ function vortex(scene, c, R, order, flame) {
         vec3 inv = 1. / rd, t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
         float ta = max(max(tmin.x, tmin.y), max(tmin.z, 0.)), tb = min(min(tmax.x, tmax.y), tmax.z);
         if (tb <= ta) discard;
-        float dt = (tb - ta) / float(${STEPS}), tt = ta + dt * (.1 + .8 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453));
+        float dt = (tb - ta) / float(${STEPS}), tt = ta + dt * (.05 + .9 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453));
         vec3 acc = vec3(0.); float A = 0.;
         for (int i = 0; i < ${STEPS}; i++) {
           vec3 p = ro + rd * tt; float d = dens(p);
