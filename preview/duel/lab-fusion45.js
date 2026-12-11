@@ -83,7 +83,7 @@ function fogBox(scene, board, K, kind, order) {
         float vert = exp(-hg * ${Ly.fall.toFixed(1)}) * (1. - smoothstep(.72, 1., hg)) * (.3 + .7 * smoothstep(.0, .1, hg));
         float edge = smoothstep(.0, 1.3 * K, min(min(p.x - bmin.x, bmax.x - p.x), min(p.y - bmin.y, bmax.y - p.y)));
         float rv = 1. - smoothstep(SP.z - 3. * K, SP.z, length(p.xy - SP.xy) + (n3(p / K * .4) - .5) * 3. * K);
-        float hole = mix(1., smoothstep(R0 * .5, R0 * 1.0, vr) * .92 + .08, op);       // 渦の真上は霧を薄く（渦が見えるように）
+        float hole = mix(1., smoothstep(R0 * .9, R0 * 1.5, vr) * .96 + .04, op);       // 渦の真上は霧を薄く（渦が見えるように）
         float ring = 1. + op * 1.1 * exp(-pow((vr - R0 * 1.55) / (R0 * .7), 2.));     // 渦のまわりに雲が集まる
         return shape * vert * edge * rv * hole * ring;
       }
@@ -101,8 +101,8 @@ function fogBox(scene, board, K, kind, order) {
             vec3 col = mix(vec3(${Ly.lo}), vec3(${Ly.hi}), smoothstep(.1, .95, hg) * (.55 + .45 * d));                    // 下は暗く、上ほど銀・白
             float wisp = n3(vec3(p.xy / (K * 1.3) + vec2(time * .14, -time * .06), p.z / K * 2.)); col += vec3(.55, .6, .75) * smoothstep(.55, .85, wisp) * (.2 + .8 * hg) * .5;   // 流れる白い筋
             vec2 vv = p.xy - VC.xy; float vr = length(vv) / (VC.z + 1e-3), op = VC.w;
-            col += GA * op * exp(-vr * vr * 1.3) * (.6 + .4 * (1. - hg)) * .45;                                          // 渦の光が霧に映る
-            col += GB * op * exp(-pow((vr - 1.45) / .45, 2.)) * (.5 + .5 * (1. - hg)) * .5;                              // 外の赤い炎の光
+            col += GA * op * exp(-vr * vr * 1.3) * (.6 + .4 * (1. - hg)) * .16;                                          // 渦の光が霧に映る
+            col += GB * op * exp(-pow((vr - 1.45) / .45, 2.)) * (.5 + .5 * (1. - hg)) * .2;                              // 外の赤い炎の光
             for (int j = 0; j < 2; j++) { vec3 dd = (p - vec3(LS[j].xy, K * .6)) / K; col += LC[j] * LS[j].w * exp(-dot(dd, dd) * .32) * 3.6 * (.6 + .4 * hg); }   // 素材の光・着地の光
             { vec3 dd = (p - BL.xyz) / K; col += vec3(.85, .92, 1.3) * BL.w * exp(-dot(dd, dd) * .14) * 2.2; }          // 雷の白い光
             float a = 1. - exp(-d * ${Ly.dens.toFixed(1)} * dt / K); col *= 1. - .4 * A;
@@ -120,11 +120,11 @@ function fogBox(scene, board, K, kind, order) {
 
 /* ---------- メインエフェクト：渦。盤面に水平な漏斗の体積。雲のとき＝黒・灰・銀・白の厚い雲が中心の穴へ巻き込まれる。炎のとき＝青と赤の炎が半分ずつ混ざり、外に炎の舌が立ちのぼる ---------- */
 function vortex(scene, c, R, order, flame) {
-  const DEP = .6, zlo = flame ? -R * .12 : -R * DEP * 1.12, zhi = flame ? R * .95 : R * .3;
+  const DEP = .1, zlo = flame ? -R * .12 : -R * .5, zhi = flame ? R * .95 : R * .5;
   const bmin = new THREE.Vector3(c.x - R * 1.9, c.y - R * 1.9, zlo), bmax = new THREE.Vector3(c.x + R * 1.9, c.y + R * 1.9, zhi);
   const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, k: { value: 0 }, bmin: { value: bmin }, bmax: { value: bmax }, VC: { value: new THREE.Vector4(c.x, c.y, R, 0) }, FL: { value: 0 }, CL: { value: 1 }, ROT: { value: 0 }, K: { value: R / 1.9 },
     LS: { value: [0, 1].map(() => new THREE.Vector4()) }, LC: { value: [LC0, LC1].map(a => new THREE.Vector3(...a)) } };
-  const STEPS = LIGHT ? 18 : flame ? 44 : 36;
+  const STEPS = LIGHT ? 20 : flame ? 44 : 44;
   const m = new THREE.Mesh(new THREE.BoxGeometry(R * 3.8, R * 3.8, zhi - zlo), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.FrontSide,
     vertexShader: VERT_WP,
     fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax, LC[2]; uniform vec4 VC, LS[2]; uniform float time, k, FL, K, CL, ROT; ${N3}
@@ -162,27 +162,29 @@ function vortex(scene, c, R, order, flame) {
         vec2 v = p.xy - VC.xy; float R = VC.z, r = length(v) / R, a = atan(v.y, v.x), op = VC.w;
         float tw = a + 4. / (r + .35) - ROT;                                                  // 外から中心へ巻く腕
         float surf = -${DEP} * R * exp(-r * r * 2.) * op;                                    // 漏斗の面：中心ほど深く落ちこむ
-        float dz = (p.z - surf) / (R * mix(.15, .26, CL));                                   // 雲は厚く、炎は薄く
+        float dz = (p.z - surf) / (R * mix(.2, .4, CL));                                   // 雲は厚く、炎は薄く
         float lim = 1. + (n3(vec3(cos(a) * 2., sin(a) * 2., time * .3)) - .5) * .12;         // ふちはなめらかに波うつ
-        float arm = .5 + .5 * sin(tw * 3. + (n3(vec3(cos(tw), sin(tw), r * 1.2 - time * .2)) - .5) * 2.);
+        float arm = .5 + .5 * sin(tw * 2. + (n3(vec3(cos(tw), sin(tw), r * 1.2 - time * .2)) - .5) * 2.6);
         vec3 sq = vec3(cos(tw) * 5.5, sin(tw) * 5.5, r * 1.6 - time * .12);                // 腕に沿って細い筋が流れる（腕の向きにゆるく、横に細かく）
-        float st = n3(sq) * .6 + n3(sq * 2.1 + 5.) * .4;
+        float st = n3(sq) * .4 + n3(sq * 2.1 + 5.) * .25 + n3(vec3(cos(tw) * 15., sin(tw) * 15., r * 2.4 - time * .2)) * .2 + n3(vec3(cos(tw) * 30., sin(tw) * 30., r * 3.2 - time * .3)) * .15;   st = clamp((st - .5) * 2.8 + .5, 0., 1.);   // 腕に沿って流れる、粗い筋から細い筋まで（濃淡の幅を広げる）
         float edgeR = smoothstep(1.12 * lim, .9 * lim, r), coreR = smoothstep(.0, mix(.1, .16, CL), r);   // 雲は中心に穴
-        float armK = pow(arm, mix(2.2, 1.9, CL));
-        float body = exp(-dz * dz) * edgeR * coreR * (.03 + 2.3 * armK * (.2 + 1.25 * st)) * op * mix(1., .85, CL);
+        float armK = pow(arm, mix(2.4, 1.9, CL));
+        float lay = .55 + .45 * n3(vec3(cos(tw) * 1.6, sin(tw) * 1.6, p.z / R * 5. - time * .15)), bil = n3(vec3(cos(tw) * 2.2 + r * 2., sin(tw) * 2.2, time * .1 + 4.));   // 雲の層の重なり・大きな濃淡
+        float body = exp(-dz * dz) * edgeR * coreR * (.06 + 2.2 * armK * (-.1 + 1.9 * st) * (.4 + 1.1 * bil)) * lay * op * mix(1., .85, CL);
         float thr = exp(-r * r * 140.) * exp(-pow((p.z - surf) / (R * .28), 2.)) * op * mix(1., .3, CL);   // 中心の深い光の芯（雲は暗い穴）
-        float lip = exp(-dz * dz * .8) * smoothstep(.62, .96, r) * smoothstep(1.14 * lim, .96 * lim, r) * (.35 + .65 * st) * (.5 + .5 * arm) * op * mix(1., armK * 1.1 + .06, CL);   // ふちの明るい肩（雲は腕のところだけ）
+        float lip = exp(-dz * dz * .8) * smoothstep(.7, .98, r) * smoothstep(1.14 * lim, .96 * lim, r) * (.35 + .65 * st) * (.5 + .5 * arm) * op * mix(1., armK * 1.1 + .06, CL);   // ふちの明るい肩（雲は腕のところだけ）
         float mq = smoothstep(.3, .7, .5 + .5 * sin(tw + (n3(vec3(cos(tw) * 1.5, sin(tw) * 1.5, time * .3)) - .5) * 2.4));   // 青と赤が半分ずつ混ざる（腕に乗って巻く）
         vec3 cb = mix(vec3(.004, .005, .012), vec3(.13, .14, .19), st);                          // 雲：黒 → 灰
         cb = mix(cb, vec3(.42, .45, .56), smoothstep(.45, .95, armK));                           // 銀
         cb = mix(cb, vec3(.95, .98, 1.1), smoothstep(.85, 1., armK) * smoothstep(.5, .8, st));   // 白
-        vec3 bl = mix(vec3(.01, .03, .3), vec3(.04, .2, .9), st); bl = mix(bl, vec3(.1, .55, 1.3), smoothstep(.35, .9, armK)); bl = mix(bl, vec3(.35, .75, 1.4), smoothstep(.8, 1., armK) * smoothstep(.4, .75, st) * .6);   // 青い炎
-        vec3 rc = mix(vec3(.3, .02, .01), vec3(.9, .1, .03), st); rc = mix(rc, vec3(1.5, .4, .08), smoothstep(.35, .9, armK)); rc = mix(rc, vec3(1.7, .75, .3), smoothstep(.8, 1., armK) * smoothstep(.4, .75, st) * .6);   // 赤い炎
+        float ak = pow(arm, 3.2) * (.35 + .9 * st);   // 色は腕の芯と筋のところだけ明るく（濃淡の階調）
+        vec3 bl = mix(vec3(.005, .015, .18), vec3(.03, .15, .75), st); bl = mix(bl, vec3(.1, .55, 1.3), smoothstep(.3, .8, ak)); bl = mix(bl, vec3(.35, .75, 1.4), smoothstep(.8, 1., armK) * smoothstep(.4, .75, st) * .6);   // 青い炎
+        vec3 rc = mix(vec3(.14, .01, .005), vec3(.7, .07, .02), st); rc = mix(rc, vec3(1.5, .4, .08), smoothstep(.3, .8, ak)); rc = mix(rc, vec3(1.7, .75, .3), smoothstep(.8, 1., armK) * smoothstep(.4, .75, st) * .6);   // 赤い炎
         vec3 c = mix(mix(bl, rc, mq), cb, CL);
-        c *= mix(.32, 1., smoothstep(.03, .6, r));                                             // 中心へ向かって暗く、深く
+        c *= mix(.32, 1., smoothstep(.03, .6, r)) * mix(.45 + .75 * armK, 1., CL);   // 腕と腕のあいだは暗く（炎の渦の輪郭）                                             // 中心へ向かって暗く、深く
         vec3 lipC = mix(mix(vec3(.15, .6, 1.1), vec3(1.1, .35, .12), mq), vec3(.4, .43, .55), CL);
         vec3 thrC = mix(vec3(.4, .75, 1.25), vec3(.5, .55, .75), CL);
-        float shd = exp(-dz * dz * .35) * smoothstep(.98, 1.12, r) * smoothstep(1.55, 1.18, r) * (.35 + .65 * st) * op * .55;   // 渦の外の暗い影（ふちの明るさを引き立て、盤から渦を浮かせる）
+        float shd = exp(-dz * dz * .5) * smoothstep(.98, 1.12, r) * smoothstep(1.55, 1.18, r) * (.35 + .65 * st) * op * .55;   // 渦の外の暗い影（ふちの明るさを引き立て、盤から渦を浮かせる）
         float d = body + thr * 1.1 + lip * .55 + shd;
         gCol = (c * body + thrC * thr * 1.1 + lipC * lip * .55 + vec3(.004, .006, .03) * shd) / max(d, 1e-4);
         gCol += vec3(.8, .95, 1.25) * FL * exp(-r * r * 3.) * exp(-dz * dz * .1) * .45;       // 閃光
@@ -255,7 +257,7 @@ export function build(ctx) {
   const whiten = f => { f.m.material.fragmentShader = f.m.material.fragmentShader.replaceAll('vec3(.55, .3, 1.)', 'vec3(.8, .88, 1.2)').replaceAll('vec3(.55, .32, 1.)', 'vec3(.8, .88, 1.2)').replaceAll('vec3(.22, .1, .46)', 'vec3(.2, .22, .3)').replaceAll('vec3(.9, .8, 1.)', 'vec3(1., .98, 1.1)').replaceAll('vec3(.3, .16, .7)', 'vec3(.2, .22, .3)').replaceAll('vec3(.3, .2, .46)', 'vec3(.22, .24, .3)'); return f; };
   const dFar = whiten(fogLow(scene, board, K, 'far', -1.4)), dMid = whiten(fogLow(scene, board, K, 'mid', -1.3)), dFront = whiten(fogLow(scene, board, K, 'front', 4)), DFOGS = [dFar, dMid, dFront];
   const bg = floor(scene, K, c0, R), fogFar = fogBox(scene, board, K, 'far', -1.4), fogMid = fogBox(scene, board, K, 'mid', -1.3), fogFront = fogBox(scene, board, K, 'front', 4), FOGS = [fogFar, fogMid, fogFront];
-  const vor = vortex(scene, c0, R, 2.2, false), flm = vortex(scene, c0, R, 2.3, true), VORS = [vor, flm];
+  const vor = vortex(scene, c0, R, 2.2, false), VORS = [vor];
   const motes = softMotes(scene, LIGHT ? 180 : 360, { order: 4.4 }), burst = softMotes(scene, LIGHT ? 90 : 180, { order: 4.7 }), smoke = softMotes(scene, LIGHT ? 50 : 110, { order: 4.6, additive: false });
   const bolt = bolts(scene, 240, 3.2, K * 1.5, [[.22, .26, .42], [.9, 1., 1.5], [2.6, 2.7, 2.9]]);   // 白い雷（暗黒界の紫の雷を白に）
   const FB = new THREE.Vector4();
@@ -294,7 +296,7 @@ export function build(ctx) {
   const candPose = (i, t, clock) => {   // 札 i の姿（浮く高さ・大きさ・向き）
     const isMat = sel.mats.includes(i), rise = risen(t) * (isMat || t < HOLD + 1 ? 1 : 1 - io(seg(t, HOLD, HOLD + 600)));
     const P = candP[i], pk = preK[i];
-    const hv = (.5 * K + .1 * K * Math.sin(clock * 1.5 + i * 2.1) + .35 * K * pk) * rise;
+    const hv = (.5 * K + .35 * K * pk) * rise;
     return { x: P.x, y: P.y, z: .04 + hv, s: P.w / CW * (1 + .18 * rise + .3 * pk), rise };
   };
   const drawPanel = (t, clock) => {
@@ -349,6 +351,7 @@ export function build(ctx) {
     { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); inv.copy(parent.matrixWorld).invert(); for (const f of [...FOGS, ...DFOGS, ...VORS]) f.u.uW.value.copy(inv); } }
     const Z = ZC(), zone3 = sel.zone >= 0;
     const dim = io(seg(t, 0, DIM1)) * (1 - io(seg(t, LAND, LAND + 900)));
+    if (C.hand) { const f = dim > .002 ? `brightness(${(1 - dim * .62).toFixed(3)})` : ''; if (C.hand.style.filter !== f) C.hand.style.filter = f; }   // 手札欄も暗く（素材の候補は場の札だけ。手札は選べない見た目）
     const opC = zone3 ? cloudK(t) : 0, fogK = io(seg(t, 80, 900)) * (1 - io(seg(t, LAND + 100, LAND + 1100)));
     const fo = zone3 ? io(seg(t, T0 + 150, T1 + 300)) * (1 - io(seg(t, LAND + 200, LAND + 1000))) : 0, cl = 1 - io(seg(t, T0, T1));   // cl: 1＝雲、0＝青と赤の炎
     const sp = io(seg(t, 80, 1700)), Rs = lerp(0, 36, sp) * K / .7;
@@ -392,10 +395,7 @@ export function build(ctx) {
     const rot = spinInt(t, .55, .35, 3.4) * 1.0 + idle * .0006;
     const fl = io(seg(t, T0 + 150, T0 + 450)) * (1 - io(seg(t, T0 + 450, T1 + 200))) + Math.exp(-Math.max(0, t - LAND) / 110) * (t >= LAND ? 1 : 0) * .32;
     vor.u.VC.value.w = fo; vor.u.k.value = fo > .01 ? Math.min(1, fo * 1.4) * Math.min(1, dim * 4) : 0;
-    flm.u.VC.value.w = fo; flm.u.k.value = fo > .01 ? Math.min(1, fo * 1.4) : 0;
     for (const v of VORS) { v.u.time.value = clock; v.u.CL.value = cl; v.u.ROT.value = rot; v.m.visible = v.u.k.value > .004; v.u.FL.value = fl; for (let i = 0; i < 2; i++) v.u.LS.value[i].copy(lamp[i]); }
-    // 渦のふちの火の粉（青と赤）
-    if (fo > .02) for (let n = 0; n < (LIGHT ? 24 : 60); n++) { const a = H(n * 1.7) * 6.283 + clock * (.6 + H(n + 5) * .6), rr = R * (1.05 + H(n + 1) * .6), f = (clock * (.3 + H(n + 2) * .4) + H(n + 3)) % 1; burst.put(Z.x + Math.cos(a) * rr * (1 - f * .12), Z.y + Math.sin(a) * rr * (1 - f * .12), f * 1.7 * K + .05, K * (.035 + H(n + 4) * .05), Math.sin(a + 1.) > 0 ? [.4, .8, 2.] : [2., .4, .15], Math.sin(f * Math.PI) * fo * .9); }
     // 暗転中の漂う灰・銀の粒（禍々しい空気）
     if (dim > .05) for (let n = 0; n < (LIGHT ? 20 : 44); n++) { const f = (H(n + 3) + clock * (.05 + .06 * H(n + 2))) % 1, x = bx + (H(n + 6) - .5) * board.w * 1.1, y = by + (H(n + 8) - .5) * bh * .9; motes.put(x, y, K * (.2 + 1.4 * f), K * (.03 + H(n + 4) * .04), [.7, .75, .95], Math.sin(f * Math.PI) * dim * .35); }
 
@@ -462,9 +462,9 @@ export function build(ctx) {
     chosen: () => isDone(),
     times: { OPEN: V1, HOLD, MIX: T0, BORN: DROP0, LAND, CAST, END },
     listen(f) { onUi = f; },
-    reset() { idle = 0; lastStrike = -1; sel.pre = -1; sel.mats = []; sel.zone = -1; preK.fill(0); landOn = false; matsGone = [false, false]; for (const c of cands) { C.hide(c.el, false); C.gone(c.el, false); } C.land(false, null); C.restore(); C.counts(0, false, false);
+    reset() { idle = 0; lastStrike = -1; sel.pre = -1; sel.mats = []; sel.zone = -1; preK.fill(0); landOn = false; matsGone = [false, false]; for (const c of cands) { C.hide(c.el, false); C.gone(c.el, false); } C.land(false, null); C.restore(); C.counts(0, false, false); if (C.hand) C.hand.style.filter = '';
       if (dbg.get('fm')) { sel.mats = dbg.get('fm').split(',').map(Number).filter(i => cands[i]).slice(0, 2); if (dbg.get('fz') != null && zones[+dbg.get('fz')]) sel.zone = +dbg.get('fz'); } },
-    close() { ui.box.style.display = 'none'; },
+    close() { ui.box.style.display = 'none'; if (C.hand) C.hand.style.filter = ''; },
     result: () => ({ mats: sel.mats.slice(), zone: sel.zone }),
     warm: [300, 900, 1500, HOLD, HOLD + 800, HOLD + 2200, T0 + 400, DROP0 + 300, LAND + 100, LAND + 500],
     cues: [], breaks: [], arrive: [],
