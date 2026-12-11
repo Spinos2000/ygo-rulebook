@@ -288,7 +288,8 @@ export function build(ctx) {
   const motes = softMotes(scene, LIGHT ? 140 : 280, { order: 3.5 }), puffs = softMotes(scene, 80, { order: 4.48, additive: false }), glow = softMotes(scene, 40, { order: 4.35 });
   const ER = board.w * .26, EC = V(bx, by, 0);   // 台風の目の穴：プレイマットの中心
 
-  const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); for (const m of card.children) m.renderOrder = 4.5; holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
+  const clipPl = new THREE.Plane(), nTmp = new THREE.Vector3(), pTmp = new THREE.Vector3(); if (ctx.renderer) ctx.renderer.localClippingEnabled = true;
+  const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); for (const m of card.children) m.renderOrder = 4.5; card.traverse(o => { for (const mt of [].concat(o.material || [])) mt.clippingPlanes = [clipPl]; }); holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
   const castCard = cc ? make(cc.face) : null, offer = make(C.drawn.face);
   const faceCards = new Map();   // 捨てる札の絵（手札の要素ごと）
   const faceOf = e => { let c = faceCards.get(e.el); if (!c) { c = make(e.face); const par = bg.m.parent; if (par && par !== scene) par.add(c.holder); faceCards.set(e.el, c); } return c; };   // 後から作る札も、盤と同じ傾いた空間に入れる（オーラと同じ座標になる）
@@ -397,11 +398,12 @@ export function build(ctx) {
 
   let added = false, gone = null;
   /** 札の姿：穴から出る（rise）→ 穴の上で止まる → 手札へ（flight）。捨てる札は同じ軌跡を逆向きにたどる */
-  const riseOf = r => ({ z: lerp(-.9 * K, 1.25 * K, io(r)), s: kc * (.4 + 1.2 * io(r)), spin: io(seg(r, .3, 1)), op: io(seg(r, 0, .12)) });
+  const HZ = -1.1, ZS = HZ - CH * kc * .4 * .6;   // 穴の面（床の落ち込みの縁）の高さ／札が全部穴の面の下に隠れる出発点
+  const riseOf = r => ({ z: lerp(ZS, 1.25 * K, io(r)), s: kc * (.4 + 1.2 * io(r)), sw: io(seg(r, .85, 1)), op: io(seg(r, 0, .02)), vis: io(seg(r, .45, .75)) });   // 真上へ生える（xyは固定）。穴の面より下は、穴の面でクリップして隠す
   const pose = (o, fu, hp, hs, rs, clk) => {
     const sx = Math.sin(clk * 2.1) * .06 * K, sy = Math.cos(clk * 1.7) * .05 * K, P = o.holder.position; let sc, ang, ef = 0;
     if (fu > 0) { ef = io(fu); P.set(bx + sx, by + sy, 1.25 * K).lerp(hp, ef); P.z += Math.sin(ef * Math.PI) * .7 * K; sc = lerp(kc * 1.6, hs, ef); ang = 0; }
-    else { P.set(bx + sx, by + sy, rs.z); sc = rs.s; ang = 0; }
+    else { P.set(bx + sx * rs.sw, by + sy * rs.sw, rs.z); sc = rs.s; ang = 0; }
     faceQ(Qf); o.holder.quaternion.copy(Qf); o.card.scale.setScalar(sc);   // 回転しない：札はカメラを向いたまま、穴の真ん中から上へ・手前へ出る
   };
   let idle = 0, idleSpin = 0, lastW = 0;   // 手札を選んで待つ間も、渦・雲・雷は止めない（待った時間だけ時計を進める）
@@ -417,6 +419,7 @@ export function build(ctx) {
     if (t < HOLD - 700 && handShift) raiseHand(false);
     { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); inv.copy(parent.matrixWorld).invert(); for (const f of FOGS) f.u.uW.value.copy(inv); for (const f of FLAMES) f.u.uW.value.copy(inv); } }
 
+    { const par = bg.m.parent; par.updateMatrixWorld(); clipPl.setFromNormalAndCoplanarPoint(nTmp.set(0, 0, 1).transformDirection(par.matrixWorld), pTmp.set(bx, by, HZ).applyMatrix4(par.matrixWorld)); }   // 穴の面：札が穴を通って出入りする時、この面より下は見せない
     const dim = io(seg(t, 0, 750)) * (1 - io(seg(t, END - 900, END - 100)));
     const spread = io(seg(t, SPREAD0, SPREAD1)), R = lerp(0, 36, spread) * K / .7;
     motes.begin(); puffs.begin(); sparks.begin(); glow.begin(); wisp.begin(clock); smoke.begin(clock);
@@ -453,11 +456,11 @@ export function build(ctx) {
       const hp = pxScale(tr, K * .55), hs = tr.width * hp.s / CW; pose(offer, fu, hp.p, hs, rs, clock);
       offer.card.opacity(rs.op * own); offer.card.children[0].material.opacity = rs.op * own;   // 札は不透明。手札の札が上に乗って完全に見えてから消える
       if (newEl) newEl.style.opacity = String(smoother(seg(t, ADD, ADD + 200)));
-      heldAt = offer.holder.position.clone(); heldA = 0; heldW = 1; const ga = AU * io(seg(t, EM0 - 50, EM0 + 450)) * (1 - hand0) * rs.op;
+      heldAt = offer.holder.position.clone(); heldA = 0; heldW = 1; const ga = AU * io(seg(t, EM0 - 50, EM0 + 450)) * (1 - hand0) * rs.vis;
       const q = offer.holder.quaternion, hw = CW * offer.card.scale.x * .5, hh = CH * offer.card.scale.x * .5, aw = ga * (1 - .5 * smoother(seg(t, ADD - 350, ADD)));
       AC.set(0, 0, 0); ACw = 0; aR.set(1, 0, 0).applyQuaternion(q); aU.set(0, 1, 0).applyQuaternion(q);
       setFlame(flameW, heldAt, q, hw, hh, aw);   // 白い炎：札の外枠から縦に立つ（体積）
-      meas('white', heldAt, aw, fu > .98 ? tr : null, t);
+      acc(heldAt.x, heldAt.y, heldAt.z, 1); meas('white', heldAt, 1, fu > .98 ? tr : null, t);
     } else if (newEl) newEl.style.opacity = '';
     const FL = 1 - smoother(seg(t, FD0 + 100, FD0 + 450));   // 手札へ向かう間は、霧に映る光を消していく
     const FD = smoother(seg(t, FLY0 + 500, FLY1 + 150));   // 捨てる札が手札から穴へ飛ぶ間は、霧に映る暗い影を出さない（飛び終えてから）
@@ -474,11 +477,11 @@ export function build(ctx) {
         const fu = 1 - seg(t, FLY0, FLY1), ru = 1 - seg(t, SK0, DROP), rs = riseOf(ru), hp = pxScale(pr, K * .55), hs = pr.width * hp.s / CW;   // 逆再生
         pose(dc, fu, hp.p, hs, rs, clock);
         dc.card.opacity(rs.op); dc.card.children[0].material.opacity = rs.op;
-        discAt = dc.holder.position.clone(); const dga = AU * io(seg(t, T0 + 100, T0 + 500)) * (1 - io(seg(t, DROP - 450, DROP + 50))) * rs.op;
+        discAt = dc.holder.position.clone(); const dga = AU * io(seg(t, T0 + 100, T0 + 500)) * (1 - io(seg(t, DROP - 450, DROP + 50))) * rs.vis;
         const q = dc.holder.quaternion, hw = CW * dc.card.scale.x * .5, hh = CH * dc.card.scale.x * .5;
         AC.set(0, 0, 0); ACw = 0; aR.set(1, 0, 0).applyQuaternion(q); aU.set(0, 1, 0).applyQuaternion(q);
         setFlame(flameB, discAt, q, hw, hh, dga);   // 黒い炎：札の外枠から縦に立つ（体積）
-        meas('black', discAt, dga, t < FLY0 ? pr : null, t);
+        acc(discAt.x, discAt.y, discAt.z, 1); meas('black', discAt, 1, t < FLY0 ? pr : null, t);
         lights(1, discAt.x, discAt.y, discA * .0);
       }
     }
