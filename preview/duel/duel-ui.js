@@ -761,6 +761,19 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 :is(#board, .fly-layer) > .zone > .card.def { width: min(64cqw, 92cqh); font-size: calc(min(64cqw, 92cqh) / 8) }
 :is(#board, .fly-layer) > .zone > .card:not(.back) { font-size: calc(min(92cqw, 94cqh * 59 / 86) / 8 * .9) }
 :is(#board, .fly-layer) > .zone > .card.def:not(.back) { font-size: calc(min(64cqw, 92cqh) / 8 * .9) }
+/* 斜めの盤面（web/board-tilt.js）：マスの並びと枠を3Dデモと同じに */
+.droot:has(#board[data-tilt]) { overflow-x: clip }
+#board[data-tilt] > .zone { --c: 0; background: transparent; border-style: solid; border-color: rgba(92, 140, 120, .9) !important; border-radius: 0; box-shadow: inset 0 0 0 1px rgba(92, 140, 120, .9); translate: calc(var(--c) * var(--tx, 0px)) var(--ry, 0px) }
+#board[data-tilt] > :is(.mz, .st):not(.opp) { --ry: var(--ty, 0px) }
+#board[data-tilt] > :is(.mz, .st).opp { --ry: calc(-1 * var(--ty, 0px)) }
+#board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":0"], .opp[data-zone$=":4"]) { --c: -2 }
+#board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":1"], .opp[data-zone$=":3"]) { --c: -1 }
+#board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":3"], .opp[data-zone$=":1"]) { --c: 1 }
+#board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":4"], .opp[data-zone$=":0"]) { --c: 2 }
+#board[data-tilt] > :is(.pile.opp:not([data-pile$=":extra"]), .pile:not(.opp)[data-pile$=":extra"], .fz:not(.opp)) { translate: calc(-1 * var(--tp, 0px)) 0 }
+#board[data-tilt] > :is(.pile:not(.opp):not([data-pile$=":extra"]), .pile.opp[data-pile$=":extra"], .fz.opp) { translate: var(--tp, 0px) 0 }
+/* フィールド魔法の枠：デモと同じく、何も置いていない時は見せない（置く時・選ぶ時は出す） */
+#board[data-tilt] > [data-zone*=":fz:"]:not(:has(.card)):not(.aim-ok):not(.aim-hover):not(.zone-pick) { opacity: 0 }
 #board > .zone.opp:not(.pile) { border-color: color-mix(in srgb, var(--mat-line) 60%, var(--opp) 40%) }
 @media (max-width: 860px) {
   /* スマホ：盤面は手札の開け閉めに関係なく、画面の端から端まで、上のLPから下のボタンまで（手札は盤面の下の方に重ねて出す） */
@@ -1168,7 +1181,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261211-1043</p>
+    <p class="menu-note ver">版：20261211-1205</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
