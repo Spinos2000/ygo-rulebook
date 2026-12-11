@@ -398,11 +398,13 @@ export function build(ctx) {
 
   let added = false, gone = null;
   /** 札の姿：穴から出る（rise）→ 穴の上で止まる → 手札へ（flight）。捨てる札は同じ軌跡を逆向きにたどる */
+  /** 穴の上で止まる札の大きさ：手札の札の実寸（px）に合わせる。穴の上の位置での、画面1pxあたりの長さで測る */
+  const holdScale = (W, z = 1.25 * K) => { const c = pj(bx, by, z), Hh = W * CH / CW; return W * pxScale({ left: c[0] - W / 2, top: c[1] - Hh / 2, width: W, height: Hh }, z).s / CW; };   // W＝手札の札の実寸の幅（px）。扇で傾いた札の外接の幅ではなく、札そのものの幅
   const HZ = -1.1, ZS = HZ - CH * kc * .4 * .6;   // 穴の面（床の落ち込みの縁）の高さ／札が全部穴の面の下に隠れる出発点
-  const riseOf = r => ({ z: lerp(ZS, 1.25 * K, io(r)), s: kc * (.4 + 1.2 * io(r)), sw: io(seg(r, .85, 1)), op: io(seg(r, 0, .02)), vis: io(seg(r, .45, .75)) });   // 真上へ生える（xyは固定）。穴の面より下は、穴の面でクリップして隠す
+  const riseOf = (r, W) => { const z = lerp(HZ - CH * holdScale(W) * .62, 1.25 * K, io(r)); return { z, s: holdScale(W, z), sw: io(seg(r, .85, 1)), op: io(seg(r, 0, .02)), vis: io(seg(r, .45, .75)) }; };   // 真上へ生える（xyは固定）。穴の面より下は、穴の面でクリップして隠す
   const pose = (o, fu, hp, hs, rs, clk) => {
     const sx = Math.sin(clk * 2.1) * .06 * K, sy = Math.cos(clk * 1.7) * .05 * K, P = o.holder.position; let sc, ang, ef = 0;
-    if (fu > 0) { ef = io(fu); P.set(bx + sx, by + sy, 1.25 * K).lerp(hp, ef); P.z += Math.sin(ef * Math.PI) * .7 * K; sc = lerp(kc * 1.6, hs, ef); ang = 0; }
+    if (fu > 0) { ef = io(fu); P.set(bx + sx, by + sy, 1.25 * K).lerp(hp, ef); P.z += Math.sin(ef * Math.PI) * .7 * K; sc = lerp(rs.s, hs, ef); ang = 0; }
     else { P.set(bx + sx * rs.sw, by + sy * rs.sw, rs.z); sc = rs.s; ang = 0; }
     faceQ(Qf); o.holder.quaternion.copy(Qf); o.card.scale.setScalar(sc);   // 回転しない：札はカメラを向いたまま、穴の真ん中から上へ・手前へ出る
   };
@@ -444,6 +446,7 @@ export function build(ctx) {
     const newEl = listNow.find(e2 => e2.drawn)?.el, last = listNow[Math.max(0, listNow.length - (newEl ? 2 : 1))]?.el, lr = last ? liveRect(last) : { left: midX - 30, top: hand.top, width: 60, height: 90 };
     const stepX = listNow.length > 1 ? (liveRect(listNow[1].el).left - liveRect(listNow[0].el).left) : lr.width * .5;
     const tr = newEl ? liveRect(newEl) : { left: lr.left + (n >= 2 ? stepX : lr.width * .4), top: lr.top, width: lr.width, height: lr.height };
+    const handW = (newEl || last)?.offsetWidth || tr.width;   // 手札の札の実寸（px）
     const handAt = onScreen(tr.left + tr.width / 2, tr.top + tr.height * .35, K * .55, B).clone();
 
     /* ---- ドロー：穴の中から白いオーラをまとった札が上がってきて、手札へ ---- */
@@ -452,14 +455,15 @@ export function build(ctx) {
     const DBG = window.__dbgAura || {}, AU = DBG.aura === false ? 0 : 1, CD = DBG.card === false ? 0 : 1, PU = DBG.pure ? 0 : 1, OW = !DBG.only || DBG.only === 'w' ? 1 : 0, OG = !DBG.only || DBG.only === 'g' ? 1 : 0, OS = !DBG.only || DBG.only === 's' ? 1 : 0;
     offer.holder.visible = oOn && !!CD;
     if (oOn) {
-      const ru = seg(t, EM0, EM1), fu = seg(t, FD0, ADD), rs = riseOf(ru), hand0 = newEl ? smoother(seg(t, ADD, ADD1)) : 0, own = t < ADD + 220 ? 1 : 0;
-      const hp = pxScale(tr, K * .55), hs = tr.width * hp.s / CW; pose(offer, fu, hp.p, hs, rs, clock);
+      const ru = seg(t, EM0, EM1), fu = seg(t, FD0, ADD), rs = riseOf(ru, handW), hand0 = newEl ? smoother(seg(t, ADD, ADD1)) : 0, own = t < ADD + 220 ? 1 : 0;
+      const hp = pxScale(tr, K * .55), hs = handW * hp.s / CW; pose(offer, fu, hp.p, hs, rs, clock);
       offer.card.opacity(rs.op * own); offer.card.children[0].material.opacity = rs.op * own;   // 札は不透明。手札の札が上に乗って完全に見えてから消える
       if (newEl) newEl.style.opacity = String(smoother(seg(t, ADD, ADD + 200)));
       heldAt = offer.holder.position.clone(); heldA = 0; heldW = 1; const ga = AU * io(seg(t, EM0 - 50, EM0 + 450)) * (1 - hand0) * rs.vis;
       const q = offer.holder.quaternion, hw = CW * offer.card.scale.x * .5, hh = CH * offer.card.scale.x * .5, aw = ga * (1 - .5 * smoother(seg(t, ADD - 350, ADD)));
       AC.set(0, 0, 0); ACw = 0; aR.set(1, 0, 0).applyQuaternion(q); aU.set(0, 1, 0).applyQuaternion(q);
       setFlame(flameW, heldAt, q, hw, hh, aw);   // 白い炎：札の外枠から縦に立つ（体積）
+      { const a1 = pj(heldAt.x - aR.x * hw, heldAt.y - aR.y * hw, heldAt.z - aR.z * hw), a2 = pj(heldAt.x + aR.x * hw, heldAt.y + aR.y * hw, heldAt.z + aR.z * hw); (window.__sz = window.__sz || {}).white = [+Math.hypot(a2[0] - a1[0], a2[1] - a1[1]).toFixed(1), +handW.toFixed(1)]; }
       acc(heldAt.x, heldAt.y, heldAt.z, 1); meas('white', heldAt, 1, fu > .98 ? tr : null, t);
     } else if (newEl) newEl.style.opacity = '';
     const FL = 1 - smoother(seg(t, FD0 + 100, FD0 + 450));   // 手札へ向かう間は、霧に映る光を消していく
@@ -469,18 +473,20 @@ export function build(ctx) {
 
     /* ---- 捨てる札：手札から浮き、黒いオーラをまとって、中心の穴へ吸い込まれる ---- */
     const pr = chosen ? liveRect(chosen.el) : { left: midX - 30, top: hand.top, width: 60, height: 90 };
+    const dW = chosen?.el?.offsetWidth || pr.width;
     for (const c of faceCards.values()) c.holder.visible = false;
     let discAt = null, discA = 0;
     if (chosen && t >= T0) {
       const dc = faceOf(chosen), onc = t < DROP + 60; dc.holder.visible = onc && !!CD;
       if (onc) {
-        const fu = 1 - seg(t, FLY0, FLY1), ru = 1 - seg(t, SK0, DROP), rs = riseOf(ru), hp = pxScale(pr, K * .55), hs = pr.width * hp.s / CW;   // 逆再生
+        const fu = 1 - seg(t, FLY0, FLY1), ru = 1 - seg(t, SK0, DROP), rs = riseOf(ru, dW), hp = pxScale(pr, K * .55), hs = dW * hp.s / CW;   // 逆再生
         pose(dc, fu, hp.p, hs, rs, clock);
         dc.card.opacity(rs.op); dc.card.children[0].material.opacity = rs.op;
         discAt = dc.holder.position.clone(); const dga = AU * io(seg(t, T0 + 100, T0 + 500)) * (1 - io(seg(t, DROP - 450, DROP + 50))) * rs.vis;
         const q = dc.holder.quaternion, hw = CW * dc.card.scale.x * .5, hh = CH * dc.card.scale.x * .5;
         AC.set(0, 0, 0); ACw = 0; aR.set(1, 0, 0).applyQuaternion(q); aU.set(0, 1, 0).applyQuaternion(q);
         setFlame(flameB, discAt, q, hw, hh, dga);   // 黒い炎：札の外枠から縦に立つ（体積）
+        { const a1 = pj(discAt.x - aR.x * hw, discAt.y - aR.y * hw, discAt.z - aR.z * hw), a2 = pj(discAt.x + aR.x * hw, discAt.y + aR.y * hw, discAt.z + aR.z * hw); (window.__sz = window.__sz || {}).black = [+Math.hypot(a2[0] - a1[0], a2[1] - a1[1]).toFixed(1), +dW.toFixed(1)]; }
         acc(discAt.x, discAt.y, discAt.z, 1); meas('black', discAt, 1, t < FLY0 ? pr : null, t);
         lights(1, discAt.x, discAt.y, discA * .0);
       }
