@@ -2005,7 +2005,7 @@ body.rt.has-sub{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap"></noscript>
 <link rel="stylesheet" href="./design/site.css?v=11">
-<link rel="stylesheet" href="./design/solid.css?v=1">
+<link rel="stylesheet" href="./design/solid.css?v=2">
 </head>
 <body>
 <!-- 名札の帯（先輩 11/23 08:56）：試作版（/preview/）の時だけ出す。版の名前は duel/version.json（作る時に書く）から読む。本番には出さない -->
@@ -2182,7 +2182,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
   <div class="play3">
   <button type="button" class="tile big cpu" data-go="cpu-open"><span class="i" data-v6="1"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><span><b>CPU対戦</b><br><small>カードの効果を自動で処理する卓で、1人で練習</small></span></button>
   <button type="button" class="tile big net net-tile" data-go="net-open" id="net-tile" style="display:none"><span class="i" data-v6="1"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg></span><span><b>オンライン対戦</b><br><small>キー番号・招待でほかの人と対戦</small></span></button>
-  <button type="button" class="tile big life" data-go="duel-open"><span class="i" data-v6="1"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg></span><span><b id="duel-open-lbl">ライフ電卓</b><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
+  <button type="button" class="tile big life" data-go="duel-open"><span class="i" data-v6="1"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg></span><span><b>ライフ電卓</b><em class="tile-st" id="duel-open-lbl"></em><br><small>対面の対戦用：ライフ計算・リンク対戦・先攻後攻の抽選</small></span></button>
   </div>
   <p class="status" id="cpu-st" role="status"></p>
   <div class="hacc" id="hacc">
@@ -4592,7 +4592,7 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
       b.addEventListener('click',function(){var i=why.indexOf(w);if(i>=0)why.splice(i,1);else why.push(w);renderRes();});box.appendChild(b);});
   }
   [].forEach.call(document.querySelectorAll('.seg3 button'),function(b){b.addEventListener('click',function(){if(resLock)return;res=b.getAttribute('data-r');var all=res==='win'?WHY.win:res==='lose'?WHY.lose:WHY.win.concat(WHY.lose);why=why.filter(function(w){return all.indexOf(w)>=0;});renderRes();pushPresence();});});
-  function setDuelLbl(){var l=$('duel-open-lbl');if(!l)return;l.textContent=(D&&D.phase==='play')?'デュエルを再開する':(getM()?'🏆 マッチの次のデュエルへ':'ライフ電卓');}
+  function setDuelLbl(){var l=$('duel-open-lbl');if(!l)return;l.textContent=(D&&D.phase==='play')?'デュエルを再開する':(getM()?'🏆 マッチの次のデュエルへ':'');}
   function finish(keep){if(D&&D.myTheme!=null)S2.theme=D.myTheme;D=null;saveD();if(sub&&opp){show('setup');S2.hist=[];S2.start=S2.start;S2.page=role==='host'?'go':'wait';renderSetup();pushPresence();}else{leave();closeOverlay();}renderLog();setDuelLbl();}
   function matchMsg(t,sub2,res){var m=$('match-msg');$('match-msg-t').textContent=t;$('match-msg-s').textContent=sub2;m.className='match-msg'+(res?' '+res:'');m.hidden=false;}
   $('match-msg-ok').addEventListener('click',function(){$('match-msg').hidden=true;});
@@ -5662,9 +5662,9 @@ window.YGO_AV=function(m,size,box){m=m||{};var e=box||document.createElement('sp
     /* 前へ・次へ（目次の中のページだけ） */
     var pages=subs.filter(function(s){return !(s[2]&&s[2].top);}),ix=pages.map(function(s){return s[0];}).indexOf(id);
     if(!top&&(t.k==='cards'||t.k==='rules')&&e){step.innerHTML='';if(ix>0)step.appendChild(stepBtn(pages[ix-1],false));if(ix<pages.length-1)step.appendChild(stepBtn(pages[ix+1],true));e.insertAdjacentElement('afterend',step);step.hidden=false;}else step.hidden=true;
-    /* 検索：カードの目次では見出しの下、ほかのページでは一番上。対戦のページには出さない */
+    /* 検索：目次では見出しの下、ほかのページでは一番上。対戦のページには出さない */
     srch.classList.toggle('rt-off',t.k==='home');
-    var hd=id==='cards-top'?$('cards-top').querySelector('.top-h'):header;
+    var hd=top&&t.k!=='home'?$(id).querySelector('.top-h'):header;
     if(hd.nextElementSibling!==srch)hd.insertAdjacentElement('afterend',srch);
     [].forEach.call(bar.children,function(b){if(b.dataset.tab===t.k)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
     var hash='#'+id;if(t.k==='home')hash=location.pathname+location.search;
