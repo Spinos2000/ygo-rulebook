@@ -231,16 +231,17 @@ export function build(ctx) {
   const gy = cc ? cc.gy : { x: bx + board.w * .4, y: by - bh * .4, w: .6 };
 
   const bg = floor(scene, K), fogFar = fogLow(scene, board, K, 'far', -1.4), fogMid = fogLow(scene, board, K, 'mid', -1.3), fogFront = fogLow(scene, board, K, 'front', 4), FOGS = [fogFar, fogMid, fogFront];
-  const beams = shafts(scene, 10, 3.4), wisp = shafts(scene, 30, 3.46, { speed: .85 }), smoke = shafts(scene, 24, 3.47, { dark: true, speed: .6 });
+  const beams = shafts(scene, 10, 3.4), wisp = shafts(scene, 30, 4.46, { speed: .85 }), smoke = shafts(scene, 24, 4.47, { dark: true, speed: .6 });   // オーラは手前の雲より前・札より後ろ
   const bolt = bolts(scene, 240, 3.0, K * 1.5, [[.16, .0, .6], [.8, .14, 1.8], [1.6, 1.1, 2.5]]);
   const bolt2 = bolts(scene, 180, 3.02, K * 1.2, [[.16, .0, .6], [.8, .14, 1.8], [1.6, 1.1, 2.5]]);
-  const motes = softMotes(scene, LIGHT ? 140 : 280, { order: 3.5 }), puffs = softMotes(scene, 80, { order: 3.48, additive: false });
+  const sparks = softMotes(scene, LIGHT ? 60 : 120, { order: 4.6 });
+  const motes = softMotes(scene, LIGHT ? 140 : 280, { order: 3.5 }), puffs = softMotes(scene, 80, { order: 4.48, additive: false }), glow = softMotes(scene, 40, { order: 4.35 });
   const ER = board.w * .24, EC = V(bx, by, 0);   // 台風の目の穴：プレイマットの中心
 
-  const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
+  const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); for (const m of card.children) m.renderOrder = 4.5; holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
   const castCard = cc ? make(cc.face) : null, offer = make(C.drawn.face);
   const faceCards = new Map();   // 捨てる札の絵（手札の要素ごと）
-  const faceOf = e => { let c = faceCards.get(e.el); if (!c) { c = make(e.face); faceCards.set(e.el, c); } return c; };
+  const faceOf = e => { let c = faceCards.get(e.el); if (!c) { c = make(e.face); const par = bg.m.parent; if (par && par !== scene) par.add(c.holder); faceCards.set(e.el, c); } return c; };   // 後から作る札も、盤と同じ傾いた空間に入れる（オーラと同じ座標になる）
   for (const c of [offer, castCard]) if (c) for (const m of c.card.children) m.material.depthWrite = false;
 
   /* ---- 選ぶ ---- */
@@ -302,7 +303,10 @@ export function build(ctx) {
     const { p, s } = pxScale(r, z);
     obj.holder.position.lerp(p, pk); obj.holder.quaternion.slerp(faceQ(Qf), k); obj.card.scale.setScalar(lerp(obj.card.scale.x, r.width * s / CW, k));
   };
-  const lights = (i, x, y, a) => { bg.u.GL.value[i].set(x - bx, y - by, a, .1); for (const f of FOGS) f.u.SG.value[i].set(x, y, a); };
+  /** 札（空中）を通るカメラの光線が、高さ zt の面と交わる点。床や雲に映る光を、画面では札の真うしろに見せる（札の真下に置くと、斜めの盤では下へずれて見える） */
+  const Cw = V(0, 0, 0), Rv = V(0, 0, 0);
+  const behind = (P, zt) => { const par = bg.m.parent; par.updateMatrixWorld(); Cw.copy(camera.position); camera.getWorldPosition(Cw); par.worldToLocal(Cw); const dz = P.z - Cw.z; const sc = Math.abs(dz) < 1e-4 ? 0 : (zt - Cw.z) / dz; return Rv.copy(P).sub(Cw).multiplyScalar(sc).add(Cw); };
+  const lights = (i, x, y, a, fx = x, fy = y) => { bg.u.GL.value[i].set(x - bx, y - by, a, .1); for (const f of FOGS) f.u.SG.value[i].set(fx, fy, a); };
 
   /* ---- 台風の目：開き具合と、雲の回転の位相（時刻だけで決まる。止め絵でも同じ） ---- */
   const holeOpen = t => io(seg(t, EYE0, EYE1)) * (1 - io(seg(t, CLOSE0, CLOSE1)));
@@ -337,13 +341,13 @@ export function build(ctx) {
       aB.copy(p).addScaledVector(aR, px).addScaledVector(aU, py);
       const L = len * (.5 + .6 * H(hn + 7)), sw = Math.sin(ph * 2.1 + hn * 1.9) * .22 * len;   // ふちから外へ、札の面の中で（上下左右に同じだけ）ふくらみ、ゆらぐ
       aT.copy(aB).addScaledVector(aR, c * L - s * sw).addScaledVector(aU, s * L + c * sw);
-      sh.put(aB, aT, K * (th0 + .08 * H(i + 9)), K * .03, a * (.7 + .3 * H(i + 11)), rgb, i * 1.37 + ph * .2); acc((aB.x + aT.x) / 2, (aB.y + aT.y) / 2, (aB.z + aT.z) / 2, a);
+      sh.put(aB, aT, K * (th0 + .08 * H(hn + 9)), K * .03, a * (.7 + .3 * H(hn + 11)), rgb, hn * 1.37 + ph * .2); acc((aB.x + aT.x) / 2, (aB.y + aT.y) / 2, (aB.z + aT.z) / 2, a);
     }
   };
 
   let added = false, gone = null;
   /** 札の姿：穴から出る（rise）→ 穴の上で止まる → 手札へ（flight）。捨てる札は同じ軌跡を逆向きにたどる */
-  const riseOf = r => ({ z: lerp(-.9 * K, 1.25 * K, io(r)), s: kc * (.4 + 1.2 * io(r)), spin: io(seg(r, .3, 1)), op: io(seg(r, 0, .45)) });
+  const riseOf = r => ({ z: lerp(-.9 * K, 1.25 * K, io(r)), s: kc * (.4 + 1.2 * io(r)), spin: io(seg(r, .3, 1)), op: io(seg(r, 0, .12)) });
   const pose = (o, fu, hp, hs, rs, clk) => {
     const sx = Math.sin(clk * 2.1) * .06 * K, sy = Math.cos(clk * 1.7) * .05 * K, P = o.holder.position; let sc, ang, ef = 0;
     if (fu > 0) { ef = io(fu); P.set(bx + sx, by + sy, 1.25 * K).lerp(hp, ef); P.z += Math.sin(ef * Math.PI) * .7 * K; sc = lerp(kc * 1.6, hs, ef); ang = 0; }
@@ -365,18 +369,18 @@ export function build(ctx) {
 
     const dim = io(seg(t, 0, 750)) * (1 - io(seg(t, END - 900, END - 100)));
     const spread = io(seg(t, SPREAD0, SPREAD1)), R = lerp(0, 36, spread) * K / .7;
-    motes.begin(); puffs.begin(); wisp.begin(clock); smoke.begin(clock);
+    motes.begin(); puffs.begin(); sparks.begin(); glow.begin(); wisp.begin(clock); smoke.begin(clock);
 
     // 背景（暗黒界の床）と机の面の雲（必須22）：始めから終わりまで
     const fogK = io(seg(t, 80, 900)) * (1 - io(seg(t, END - 900, END - 100)));
     const open = holeOpen(t), sinkB = pull(t), ph = spinPh(t) + idleSpin;
-    bg.u.alpha.value = .97 * dim; bg.u.time.value = clock; bg.m.visible = dim > .002; bg.m.position.set(bx, by, 0); bg.u.SP.value.set(0, 0, R / K * .7);
-    for (const f of FOGS) { f.u.time.value = clock; f.u.SP.value.set(bx, by - bh * .1, R); f.m.visible = fogK > .01; f.u.VC.value.set(bx, by, ER * (1 + .14 * sinkB), open); f.u.VS.value.set(ph, 0); }
+    bg.u.alpha.value = .97 * dim; bg.u.time.value = clock; bg.m.visible = dim > .002 && !(window.__dbgAura && window.__dbgAura.bare); bg.m.position.set(bx, by, 0); bg.u.SP.value.set(0, 0, R / K * .7);
+    for (const f of FOGS) { f.u.time.value = clock; f.u.SP.value.set(bx, by - bh * .1, R); f.m.visible = fogK > .01 && !(window.__dbgAura && window.__dbgAura.bare); f.u.VC.value.set(bx, by, ER * (1 + .14 * sinkB), open); f.u.VS.value.set(ph, 0); }
     fogFar.u.k.value = fogK * .9; fogMid.u.k.value = fogK; fogFront.u.k.value = fogK * .8;
     bg.u.VE.value.set(0, 0, ER * (1 + .14 * sinkB), open);
 
     // 紫の雷（雲の内側から光る・雲全体が一瞬紫に照らされる・穴の奥が時々光る）
-    const sk = fogK > .05 ? strikeOf(ta) : null, e = sk ? envOf(sk.l) * fogK : 0;
+    const sk = fogK > .05 && !(window.__dbgAura && window.__dbgAura.calm) ? strikeOf(ta) : null, e = sk ? envOf(sk.l) * fogK : 0;
     if (sk && sk.s !== boltIdx) { boltIdx = sk.s; makeStrike(sk.s, open); }
     const hum = open * (.18 + .12 * Math.sin(clock * 2.3) + .1 * Math.sin(clock * 5.1 + 1)) * fogK;
 
@@ -391,42 +395,48 @@ export function build(ctx) {
     /* ---- ドロー：穴の中から白いオーラをまとった札が上がってきて、手札へ ---- */
     let heldAt = null, heldA = 0, heldW = 0;   // 札のまわりの雲の渦・影（白＝ドロー、黒＝捨てる）
     const oOn = t >= EM0 - 50 && t < ADD1 + 50;
-    offer.holder.visible = oOn;
+    const DBG = window.__dbgAura || {}, AU = DBG.aura === false ? 0 : 1, CD = DBG.card === false ? 0 : 1, PU = DBG.pure ? 0 : 1, OW = !DBG.only || DBG.only === 'w' ? 1 : 0, OG = !DBG.only || DBG.only === 'g' ? 1 : 0, OS = !DBG.only || DBG.only === 's' ? 1 : 0;
+    offer.holder.visible = oOn && !!CD;
     if (oOn) {
-      const ru = seg(t, EM0, EM1), fu = seg(t, FD0, ADD), rs = riseOf(ru), hand0 = newEl ? smoother(seg(t, ADD, ADD1)) : 0;
+      const ru = seg(t, EM0, EM1), fu = seg(t, FD0, ADD), rs = riseOf(ru), hand0 = newEl ? smoother(seg(t, ADD, ADD1)) : 0, own = t < ADD + 220 ? 1 : 0;
       const hp = pxScale(tr, K * .55), hs = tr.width * hp.s / CW; pose(offer, fu, hp.p, hs, rs, clock);
-      offer.card.opacity(rs.op * (1 - hand0)); offer.card.children[0].material.opacity = rs.op * (1 - hand0) ** 2;
-      if (newEl) newEl.style.opacity = String(Math.min(1, hand0 * 1.4));
-      heldAt = offer.holder.position.clone(); heldA = io(seg(t, EM0 - 50, EM0 + 450)) * (1 - hand0); heldW = 1;
+      offer.card.opacity(rs.op * own); offer.card.children[0].material.opacity = rs.op * own;   // 札は不透明。手札の札が上に乗って完全に見えてから消える
+      if (newEl) newEl.style.opacity = String(smoother(seg(t, ADD, ADD + 200)));
+      heldAt = offer.holder.position.clone(); heldA = AU * io(seg(t, EM0 - 50, EM0 + 450)) * (1 - hand0); heldW = 1;
       const q = offer.holder.quaternion, hw = CW * offer.card.scale.x * .5, hh = CH * offer.card.scale.x * .5, aw = heldA * (1 - .6 * smoother(seg(t, ADD - 350, ADD))) * (1 - .5 * Math.min(1, e));
       AC.set(0, 0, 0); ACw = 0; aR.set(1, 0, 0).applyQuaternion(q); aU.set(0, 1, 0).applyQuaternion(q);
-      wisps(wisp, heldAt, q, hw, hh, aw * 1.3, [1, 1.02, 1.2], clock, K * .75, LIGHT ? 16 : 24, .2);
+      const hc = heldAt.clone().addScaledVector(aU, -(window.__ab?.w ?? .02) * hh);   // 画面で測った上へのかたよりを打ち消す
+      wisps(wisp, hc, q, hw, hh, aw * 1.3 * OW, [1, 1.02, 1.2], clock, K * .75, LIGHT ? 16 : 24, .2);
       for (let i = 0, NG = LIGHT ? 8 : 14; i < NG; i++) { const th = i / NG * 6.283 + clock * .5, f = .75 + .5 * H((i % (NG >> 1)) + 340), cx = Math.cos(th) * hw * 1.12, cy = Math.sin(th) * hh * 1.12;
-        const x = heldAt.x + aR.x * cx + aU.x * cy, y = heldAt.y + aR.y * cx + aU.y * cy, z = heldAt.z + aR.z * cx + aU.z * cy; motes.put(x, y, z, K * (.7 + .6 * H((i % (NG >> 1)) + 341)) * f, [.8, .85, 1.1], aw * .3); acc(x, y, z, aw * .3); }   // 白い光のかたまり（ふちのない立体）で札を包む
+        const x = hc.x + aR.x * cx + aU.x * cy, y = hc.y + aR.y * cx + aU.y * cy, z = hc.z + aR.z * cx + aU.z * cy; glow.put(x, y, z, K * (.7 + .6 * H((i % (NG >> 1)) + 341)) * f, [.8, .85, 1.1], aw * .3 * OG); acc(x, y, z, aw * .3); }   // 白い光のかたまり（ふちのない立体）で札を包む
       for (let i = 0, NS = LIGHT ? 16 : 30; i < NS; i++) { const hn = i % (NS >> 1), f = (H(hn + 301) + clock * (.35 + H(hn + 302) * .4)) % 1, a = H(hn + 303) * 6.283 + (i >= NS >> 1 ? Math.PI : 0) + clock * (1.2 + H(hn + 304)), r = 1 + .9 * H(hn + 305), cx = Math.cos(a) * hw * r, cy = Math.sin(a) * hh * r;
-        const x = heldAt.x + aR.x * cx + aU.x * cy, y = heldAt.y + aR.y * cx + aU.y * cy, z = heldAt.z + aR.z * cx + aU.z * cy + (f - .5) * .3 * K; motes.put(x, y, z, K * (.035 + H(hn + 306) * .05), hn % 3 ? WHITE : SILV, aw * Math.sin(f * Math.PI) * .8); acc(x, y, z, aw * Math.sin(f * Math.PI) * .8); }
+        const x = hc.x + aR.x * cx + aU.x * cy, y = hc.y + aR.y * cx + aU.y * cy, z = hc.z + aR.z * cx + aU.z * cy + (f - .5) * .3 * K; sparks.put(x, y, z, K * (.03 + H(hn + 306) * .04), hn % 3 ? WHITE : SILV, aw * Math.sin(f * Math.PI) * .8 * OS); acc(x, y, z, aw * Math.sin(f * Math.PI) * .8); }
       meas('white', heldAt, aw, fu > .98 ? tr : null, t);
     } else if (newEl) newEl.style.opacity = '';
-    lights(0, heldAt ? heldAt.x : bx, heldAt ? heldAt.y : by, heldA * heldW * 1.5);
+    const FL = 1 - smoother(seg(t, FD0 + 100, FD0 + 450));   // 手札へ向かう間は、霧に映る光を消していく
+    const FD = smoother(seg(t, FLY0 + 500, FLY1 + 150));   // 捨てる札が手札から穴へ飛ぶ間は、霧に映る暗い影を出さない（飛び終えてから）
+    const zhOf = P => Math.max(.15, Math.min(1.2, (P ? P.z : 1.25 * K) / (1.25 * K))), ZH = zhOf(heldAt);   // 札の高さに合わせて、霧に映す光の高さも変える
+    { const g0 = heldAt ? behind(heldAt, 0).clone() : V(bx, by, 0); bg.u.GL.value[0].set(g0.x - bx, g0.y - by, 0, .1); for (const f of FOGS) { const g1 = heldAt ? behind(heldAt, (f === fogFront ? (window.__zt?.f ?? .7) : (window.__zt?.l ?? 1.0)) * K * ZH) : g0; f.u.SG.value[0].set(g1.x, g1.y, heldA * heldW * (f === fogFront ? 1.5 : .6) * PU * FL * (DBG.nosg && f !== fogFront ? 0 : 1)); } }
 
     /* ---- 捨てる札：手札から浮き、黒いオーラをまとって、中心の穴へ吸い込まれる ---- */
     const pr = chosen ? liveRect(chosen.el) : { left: midX - 30, top: hand.top, width: 60, height: 90 };
     for (const c of faceCards.values()) c.holder.visible = false;
     let discAt = null, discA = 0;
     if (chosen && t >= T0) {
-      const dc = faceOf(chosen), onc = t < DROP + 60; dc.holder.visible = onc;
+      const dc = faceOf(chosen), onc = t < DROP + 60; dc.holder.visible = onc && !!CD;
       if (onc) {
         const fu = 1 - seg(t, FLY0, FLY1), ru = 1 - seg(t, SK0, DROP), rs = riseOf(ru), hp = pxScale(pr, K * .55), hs = pr.width * hp.s / CW;   // 逆再生
         pose(dc, fu, hp.p, hs, rs, clock);
-        dc.card.opacity(rs.op); dc.card.children[0].material.opacity = rs.op ** 2;
-        discAt = dc.holder.position.clone(); discA = io(seg(t, T0 + 100, T0 + 500)) * (1 - io(seg(t, DROP - 450, DROP + 50)));
+        dc.card.opacity(rs.op); dc.card.children[0].material.opacity = rs.op;
+        discAt = dc.holder.position.clone(); discA = AU * io(seg(t, T0 + 100, T0 + 500)) * (1 - io(seg(t, DROP - 450, DROP + 50)));
         const q = dc.holder.quaternion, hw = CW * dc.card.scale.x * .5, hh = CH * dc.card.scale.x * .5;
         AC.set(0, 0, 0); ACw = 0; aR.set(1, 0, 0).applyQuaternion(q); aU.set(0, 1, 0).applyQuaternion(q);
-        wisps(smoke, discAt, q, hw, hh, discA * 1.3, BLK, clock, K * .85, LIGHT ? 14 : 22, .26);
-        const at = (cx, cy, cz) => [discAt.x + aR.x * cx + aU.x * cy, discAt.y + aR.y * cx + aU.y * cy, discAt.z + aR.z * cx + aU.z * cy + cz];
+        const dcn = discAt.clone().addScaledVector(aU, -(window.__ab?.b ?? .09) * hh);
+        wisps(smoke, dcn, q, hw, hh, discA * 1.3 * OW, BLK, clock, K * .85, LIGHT ? 14 : 22, .26);
+        const at = (cx, cy, cz) => [dcn.x + aR.x * cx + aU.x * cy, dcn.y + aR.y * cx + aU.y * cy, dcn.z + aR.z * cx + aU.z * cy + cz];
         for (let i = 0, NP = LIGHT ? 22 : 40; i < NP; i++) { const hn = i % (NP >> 1), f = (H(hn + 311) + clock * (.3 + H(hn + 312) * .3)) % 1, a = H(hn + 313) * 6.283 + (i >= NP >> 1 ? Math.PI : 0) + clock * (1.1 + H(hn + 314)), r = .9 + .9 * H(hn + 315), [x, y, z] = at(Math.cos(a) * hw * r, Math.sin(a) * hh * r, (f - .5) * .3 * K);
-          puffs.put(x, y, z, K * (.4 + H(hn + 316) * .4), BLK, discA * Math.sin(f * Math.PI) * .85); acc(x, y, z, discA * Math.sin(f * Math.PI) * .85); }
-        for (let i = 0, NM = LIGHT ? 8 : 14; i < NM; i++) { const hn = i % (NM >> 1), f = (H(hn + 321) + clock * .5) % 1, a = H(hn + 322) * 6.283 + (i >= NM >> 1 ? Math.PI : 0) + clock * 2.2, [x, y, z] = at(Math.cos(a) * hw * 1.3 * (1 - f * .3), Math.sin(a) * hh * 1.3 * (1 - f * .3), 0); motes.put(x, y, z, K * .03, [.4, .26, .75], discA * Math.sin(f * Math.PI) * .45); acc(x, y, z, discA * Math.sin(f * Math.PI) * .45); }
+          puffs.put(x, y, z, K * (.4 + H(hn + 316) * .4), BLK, discA * Math.sin(f * Math.PI) * .85 * OG); acc(x, y, z, discA * Math.sin(f * Math.PI) * .85); }
+        for (let i = 0, NM = LIGHT ? 8 : 14; i < NM; i++) { const hn = i % (NM >> 1), f = (H(hn + 321) + clock * .5) % 1, a = H(hn + 322) * 6.283 + (i >= NM >> 1 ? Math.PI : 0) + clock * 2.2, [x, y, z] = at(Math.cos(a) * hw * 1.3 * (1 - f * .3), Math.sin(a) * hh * 1.3 * (1 - f * .3), 0); sparks.put(x, y, z, K * .03, [.5, .34, .9], discA * Math.sin(f * Math.PI) * .45 * OS); acc(x, y, z, discA * Math.sin(f * Math.PI) * .45); }
         meas('black', discAt, discA, t < FLY0 ? pr : null, t);
         lights(1, discAt.x, discAt.y, discA * .0);
       }
@@ -442,33 +452,31 @@ export function build(ctx) {
       motes.put(bx + Math.cos(a) * r, by + Math.sin(a) * r * .95, z, K * (.025 + H(i + 356) * .045), i % 4 ? ASH : SILV, open * fogK * (.25 + .5 * H(i + 357)));
     }
     // 雷の明かり：白いオーラ・黒いオーラの札のときは弱めて、白飛びさせない
-    { const q2 = 1 - .5 * Math.min(1, Math.max(heldA, discA)), eq = e * q2;
+    { const q2 = PU ? 1 - .5 * Math.min(1, Math.max(heldA, discA)) : 1, eq = e * q2;
       bolt.show(sk ? Math.min(1, sk.l / 70) : 0, eq * 1.1, eq * .9);
       const l2 = sk && b2On ? sk.l - 100 : -1, e2 = l2 >= 0 ? envOf(l2) * fogK * q2 * .85 : 0; bolt2.show(Math.min(1, Math.max(0, l2) / 60), e2, e2 * .9);
       for (const f of FOGS) { f.u.FLG.value = eq * .55; f.u.FB.value[0].set(bAt.x, bAt.y, bAt.z, eq * .9); f.u.FB.value[1].set(bx, by, .35 * K, hum * .55 + (bHole ? eq * 1.1 : 0)); f.u.FB.value[2].set(b2At.x, b2At.y, b2At.z, e2 * .8); f.u.hum2.value = hum + eq * .5; }
       bg.u.FP.value.set(0, 0, hum + (bHole ? eq : 0) * .8, 0); lights(2, bAt.x, bAt.y, eq * 1.05); }
     // 雲の渦・影・光の筋
     FOGS.forEach(f => {
-      f.u.SW.value[0].set(heldAt ? heldAt.x : 0, heldAt ? heldAt.y : 0, heldA * heldW * .85);
-      f.u.SW.value[1].set(discAt ? discAt.x : 0, discAt ? discAt.y : 0, discA * .9);
+      const zk0 = (f === fogFront ? (window.__zt?.f ?? .7) : (window.__zt?.l ?? 1.0)) * K, zk = zk0 * ZH, sw0 = heldAt ? behind(heldAt, zk) : null; f.u.SW.value[0].set(sw0 ? sw0.x : 0, sw0 ? sw0.y : 0, heldA * heldW * .85 * PU * FL * (DBG.nosw && f !== fogFront ? 0 : 1));
+      const sw1 = discAt ? behind(discAt, zk0 * zhOf(discAt)) : null; f.u.SW.value[1].set(sw1 ? sw1.x : 0, sw1 ? sw1.y : 0, discA * .9 * PU * FD * (DBG.nosw && f !== fogFront ? 0 : 1));
       f.u.SW.value[2].set(0, 0, 0);
     });
     beams.begin(clock);
     const top = K * 5, cool = [.55, .6, .8];
-    if (heldAt) beams.put(V(heldAt.x, heldAt.y, top), V(heldAt.x, heldAt.y, .05), K * .9, K * .4, heldA * .3, [.8, .84, 1.], 2.2);
     beams.put(V(bx - board.w * .3, by + bh * .12, top * 1.2), V(bx - board.w * .3, by + bh * .12, .05), K * 1.3, K * 2.2, fogK * .2, [.4, .43, .56], 7.7);
     beams.put(V(bx + board.w * .3, by - bh * .15, top * 1.2), V(bx + board.w * .3, by - bh * .15, .05), K * 1.1, K * 1.9, fogK * .16, [.4, .43, .56], 9.1);
     beams.end(); wisp.end(); smoke.end();
     const SHs = bg.u.SH.value; SHs.forEach(v => v.set(0, 0, 0, 0));
-    if (heldAt) SHs[0].set(heldAt.x - bx, heldAt.y - by, heldAt.z, K * .55 * heldA);
-    if (discAt) SHs[1].set(discAt.x - bx, discAt.y - by, discAt.z, K * .6 * discA);
+    // 空中の札の影は床に落とさない（札の真下ではなく斜め下に濃い染みが出て、オーラがずれて見えるため）
     // 霧の中から立ちのぼる粒（灰・銀）
     for (let i = 0; i < (LIGHT ? 40 : 90); i++) {
       const l = (H(i + 3) + clock * (.12 + H(i + 61) * .22)) % 1, x = bx + (H(i + 62) - .5) * board.w * 1.2, y = by + (H(i + 63) - .5) * bh * 1.0;
       if (open > .3 && Math.hypot(x - bx, y - by) < ER * .9) continue;
       motes.put(x, y, .05 + l * K * 3.4, K * (.015 + H(i + 64) * .03), i % 5 ? ASH : SILV, fogK * Math.sin(l * Math.PI) * .6);
     }
-    motes.end(); puffs.end();
+    motes.end(); puffs.end(); sparks.end(); glow.end();
 
     // 発動した札：墓地へ
     if (castCard) {
