@@ -149,7 +149,7 @@ const LAYERS = {
   mid:   { h: 1.7, sc: '2.3, 2.3, 1.2', spd: .06, thr: '.39, .56', dens: 9.4, fall: 1.8, lo: '.05, .052, .065', hi: '.46, .48, .56', amax: .86, seed: 12.5, mix: .75, conc: '.42, 1.35' },  // 中間の銀灰
   front: { h: 1.15, sc: '1.7, 1.7, 1.0', spd: .105, thr: '.46, .62', dens: 8.4, fall: 2.8, lo: '.006, .006, .01', hi: '.2, .21, .26', amax: .68, seed: 31.7, mix: 1., conc: '.65, 1.2' },       // 手前の濃い黒灰
 };
-function fogLow(scene, board, K, kind, order) {
+export function fogLow(scene, board, K, kind, order) {
   const Ly = LAYERS[kind], Hf = Ly.h * K, bmin = new THREE.Vector3(board.x - board.w * .62, board.y - board.h * 1.1, .02), bmax = new THREE.Vector3(board.x + board.w * .62, board.y + board.h * .52, .02 + Hf);
   const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, k: { value: 0 }, bmin: { value: bmin }, bmax: { value: bmax }, K: { value: K }, SP: { value: new THREE.Vector3(0, 0, 0) },
     SG: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, SW: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, VC: { value: new THREE.Vector4(0, 0, 1, 0) }, VS: { value: new THREE.Vector2() }, FB: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, FLG: { value: 0 }, hum2: { value: 0 } };

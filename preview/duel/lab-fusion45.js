@@ -14,6 +14,7 @@ import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
 import { bolts, stroke } from './lab-bolt45.js';
+import { fogLow } from './lab-dealing45.js?v=20261212205000';   // 暗黒界の取引の雲（3層・うねり・縁のちぎれ・影・目の深さ）をそのまま使う。雷だけ白にする
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const N3 = `float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -251,6 +252,8 @@ export function build(ctx) {
   const cands = C.cands, zones = C.zones, candP = cands.map(c => m3(c.zone)), zoneP = zones.map(z => m3(z.el));
   const R = board.w * .27, c0 = V(bx, by - bh * .14, 0), kc = zoneP.length ? zoneP[Math.floor(zoneP.length / 2)].w / CW : to.w / CW;
 
+  const whiten = f => { f.m.material.fragmentShader = f.m.material.fragmentShader.replaceAll('vec3(.55, .3, 1.)', 'vec3(.8, .88, 1.2)').replaceAll('vec3(.55, .32, 1.)', 'vec3(.8, .88, 1.2)').replaceAll('vec3(.22, .1, .46)', 'vec3(.2, .22, .3)').replaceAll('vec3(.9, .8, 1.)', 'vec3(1., .98, 1.1)').replaceAll('vec3(.3, .16, .7)', 'vec3(.2, .22, .3)').replaceAll('vec3(.3, .2, .46)', 'vec3(.22, .24, .3)'); return f; };
+  const dFar = whiten(fogLow(scene, board, K, 'far', -1.4)), dMid = whiten(fogLow(scene, board, K, 'mid', -1.3)), dFront = whiten(fogLow(scene, board, K, 'front', 4)), DFOGS = [dFar, dMid, dFront];
   const bg = floor(scene, K, c0, R), fogFar = fogBox(scene, board, K, 'far', -1.4), fogMid = fogBox(scene, board, K, 'mid', -1.3), fogFront = fogBox(scene, board, K, 'front', 4), FOGS = [fogFar, fogMid, fogFront];
   const vor = vortex(scene, c0, R, 2.2, false), flm = vortex(scene, c0, R, 2.3, true), VORS = [vor, flm];
   const motes = softMotes(scene, LIGHT ? 180 : 360, { order: 4.4 }), burst = softMotes(scene, LIGHT ? 90 : 180, { order: 4.7 }), smoke = softMotes(scene, LIGHT ? 50 : 110, { order: 4.6, additive: false });
@@ -343,7 +346,7 @@ export function build(ctx) {
     cur = t;
     { const w = performance.now(), dw = Math.min(100, w - (lastW || w)); lastW = w; if (choosing()) { idle += dw; lastPre += dw; } for (let i = 0; i < preK.length; i++) preK[i] += ((sel.pre === i ? 1 : 0) - preK[i]) * Math.min(1, dw / 120); }
     const ta = Math.max(0, t) + idle, clock = ta / 1000;
-    { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); inv.copy(parent.matrixWorld).invert(); for (const f of [...FOGS, ...VORS]) f.u.uW.value.copy(inv); } }
+    { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); inv.copy(parent.matrixWorld).invert(); for (const f of [...FOGS, ...DFOGS, ...VORS]) f.u.uW.value.copy(inv); } }
     const Z = ZC(), zone3 = sel.zone >= 0;
     const dim = io(seg(t, 0, DIM1)) * (1 - io(seg(t, LAND, LAND + 900)));
     const opC = zone3 ? cloudK(t) : 0, fogK = io(seg(t, 80, 900)) * (1 - io(seg(t, LAND + 100, LAND + 1100)));
@@ -379,10 +382,16 @@ export function build(ctx) {
       f.u.time.value = clock; f.u.SP.value.set(bx, by - bh * .1, Rs); f.u.VC.value.set(Z.x, Z.y, R, Math.max(opC, fo)); f.u.spin.value = spin; f.m.visible = fogK > .01;
       f.u.GA.value.copy(GA); f.u.GB.value.copy(GB); f.u.BL.value.copy(FB); for (let i = 0; i < 2; i++) f.u.LS.value[i].copy(lamp[i]);
     }
-    fogFar.u.k.value = fogK * .9; fogMid.u.k.value = fogK; fogFront.u.k.value = fogK * .8;
+    const fmix = io(seg(t, T0, T1 + 200)), dfk = fogK * (1 - fmix), eyeOpen = zone3 && t < LAND ? io(seg(t, V0, V1)) * (1 - io(seg(t, T0, T1 + 200))) : 0;
+    fogFar.u.k.value = fogK * .9 * fmix; fogMid.u.k.value = fogK * fmix; fogFront.u.k.value = fogK * .8 * fmix;
+    for (const f of FOGS) f.m.visible = fogK * fmix > .01;
+    // 暗黒界の取引の雲（3層）：暗転から炎に変わるまで。目（穴）が選んだ場所に開き、白い雷が雲の内側から光る
+    for (const f of DFOGS) { f.u.time.value = clock; f.u.SP.value.set(bx, by - bh * .1, Rs); f.u.VC.value.set(Z.x, Z.y, R, eyeOpen); f.u.VS.value.set(spin, 0); f.m.visible = dfk > .01;
+      f.u.FB.value[0].set(strikeAt.x, strikeAt.y, strikeAt.z, eq * .9); f.u.FB.value[1].set(Z.x, Z.y, .35 * K, eq * .5); f.u.FB.value[2].set(0, 0, 0, 0); f.u.FLG.value = eq * .55; f.u.hum2.value = eq * .5; }
+    dFar.u.k.value = dfk * .9; dMid.u.k.value = dfk; dFront.u.k.value = dfk * .8;
     const rot = spinInt(t, .55, .35, 3.4) * 1.0 + idle * .0006;
     const fl = io(seg(t, T0 + 150, T0 + 450)) * (1 - io(seg(t, T0 + 450, T1 + 200))) + Math.exp(-Math.max(0, t - LAND) / 110) * (t >= LAND ? 1 : 0) * .32;
-    vor.u.VC.value.w = opC; vor.u.k.value = opC > .01 ? Math.min(1, opC * 1.4) * Math.min(1, dim * 4) : 0;
+    vor.u.VC.value.w = fo; vor.u.k.value = fo > .01 ? Math.min(1, fo * 1.4) * Math.min(1, dim * 4) : 0;
     flm.u.VC.value.w = fo; flm.u.k.value = fo > .01 ? Math.min(1, fo * 1.4) : 0;
     for (const v of VORS) { v.u.time.value = clock; v.u.CL.value = cl; v.u.ROT.value = rot; v.m.visible = v.u.k.value > .004; v.u.FL.value = fl; for (let i = 0; i < 2; i++) v.u.LS.value[i].copy(lamp[i]); }
     // 渦のふちの火の粉（青と赤）
@@ -448,7 +457,7 @@ export function build(ctx) {
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
   return {
     end: END, hold: HOLD, layout, draw,
-    low: [bg.m, fogFar.m, fogMid.m],
+    low: [bg.m, fogFar.m, fogMid.m, dFar.m, dMid.m],
     light: t => 1 - io(seg(t, 0, DIM1)) * .84 * (1 - io(seg(t, LAND, LAND + 900))),   // 暗転 → 着地の瞬間から0.9秒で通常へ
     chosen: () => isDone(),
     times: { OPEN: V1, HOLD, MIX: T0, BORN: DROP0, LAND, CAST, END },
