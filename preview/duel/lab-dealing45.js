@@ -225,47 +225,75 @@ function panel(C, pick) {
  *  dark=false：白い炎（芯が白、外が淡い銀〜青白。加算）／dark=true：黒い炎（暗い紫黒、縁に濃灰。ふつうの重ね）。位置は札のまま（SP＝札の中心、CM＝札の向き、SQ＝(濃さ, 半幅, 半高, 箱の半径)） ---------- */
 function cladFlame(scene, K, dark) {
   const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, K: { value: K }, SP: { value: new THREE.Vector3() }, SQ: { value: new THREE.Vector4(0, 1, 1, 1) }, CM: { value: new THREE.Matrix3() } };
-  const STEPS = LIGHT ? 16 : 26, SEED = dark ? '7.3' : '1.7';
+  const STEPS = LIGHT ? 26 : 46, SEED = dark ? '7.3' : '1.7';
   const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, ...(dark ? { blending: THREE.NormalBlending } : { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, blendEquation: THREE.AddEquation }), side: THREE.FrontSide,
     vertexShader: VERT_WP,
     fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform mat3 CM; uniform vec3 SP; uniform vec4 SQ; uniform float time, K; ${N3}
-      float fl(vec3 l, out float core) {
-        float hw = SQ.y, hh = SQ.z; core = 0.;
-        vec2 e = abs(l.xy) - vec2(hw, hh);
-        float inner = smoothstep(-.02 * hh, .04 * hh, max(e.x, e.y));               // 札の面の中は出さない（絵を隠さない）
-        float sx = l.x / hw, sy = l.y / hw, zz = l.z / hw, rise = time * 2.2;
-        // 熱で揺れる：下から上へ流れるノイズで座標をゆがめる（高いほど強い）→ 舌が曲がって揺れる
-        float up = clamp((l.y - hh) / (hw * .9), 0., 1.);
-        float wob = (n3(vec3(sx * 1.7 + ${SEED}, sy * 1.2 - rise * .8, zz)) - .5) * .8 * (.3 + up) + (n3(vec3(sx * 4.1 + 3., sy * 2.6 - rise * 1.5, zz * 2.)) - .5) * .22 * up;
-        vec2 eo = max(e + vec2(wob * hw * .5, 0.), 0.);
-        float dO = length(vec2(eo.x * 2.1, l.y > 0. ? eo.y * .5 : eo.y * 4.));    // 縁からの距離（上へ長く、横は短く、下はほとんど出ない）
-        // 炎の塊の高さ：縁に沿ってゆっくり変わる（根もとでつながる）＋舌ごとの長短（先が分かれる）
-        float lick = n3(vec3(sx * 5.4 + ${SEED}, sy * 1.6 - rise * .55, time * .3)) * .7 + n3(vec3(sx * 11.5, sy * 3.2 - rise, time * .5 + 5.)) * .3;
-        lick = clamp((lick - .3) * 2.3, 0., 1.);                                    // 長い舌と短い所をはっきり分ける
-        float Lg = hw * (.2 + 1.2 * lick * (.35 + .65 * lick));
-        float hgt = dO / Lg;                                                        // 0＝縁、1＝先
-        // 先がちぎれる：上へ流れるノイズで高い所を削る
-        float tear = clamp((n3(vec3(sx * 5.5, sy * 3.4 - rise * 1.6, zz * 2. + 2.)) * .6 + n3(vec3(sx * 12., sy * 7. - rise * 2.8 + 7., 6.)) * .4 - .25) * 2., 0., 1.);
-        float heat = 1. - hgt - (1. - tear) * (.1 + .9 * hgt) * .75 + .1;
-        float zf = exp(-pow(zz / .42, 2.));
-        float d = smoothstep(-.12, .5, heat) * inner * zf;                           // 縁ははっきり、外へ透明に溶ける
-        core = smoothstep(.45, 1.0, heat) * inner * zf;
-        return d;
+      float fb3(vec3 x){ return n3(x) * .55 + n3(x * 2.1 + 7.3) * .3 + n3(x * 4.3 + 2.1) * .15; }
+      // lab-premature45.js（早すぎた埋葬）の「札にまとわりつく炎」の clad() をそのまま使う。違いは、上＝札の上（札の向き）にしたことと、色（navy → 白/黒）だけ
+      vec4 clad(vec3 l, float sd) {
+        float s = 2. * SQ.y; vec3 k = l / s; float hw = .5, hh = SQ.z / s;
+        vec2 e = abs(k.xy) - vec2(hw, hh);
+        float sd2 = length(max(e, 0.)) + min(max(e.x, e.y), 0.), dist = length(vec2(max(sd2, 0.), max(abs(k.z) - .02, 0.) * 2.4));
+        float rel = k.y / max(hh, .25);
+        float n = fb3(vec3(k.x * 2.6 + sd, k.z * 2.6 + sd, k.y * .8 - time * 2.6)), n2 = n3(vec3(k.x * 5.5, k.z * 5.5, k.y * 1.7 - time * 4.4 + sd * 2.));
+        float rise = smoothstep(-.5, 1., rel) * (1. - smoothstep(.9, 1.7, rel));      // 上へ向かって炎が長く伸びる（高いほど途中でちぎれる）
+        float shell = 2.1 * hw * ((.12 + .34 * n) * (.5 + .7 * rise) + .8 * smoothstep(.3, .75, n) * rise) * (.75 + .5 * n2);
+        float f = 1. - dist / max(shell, .03);
+        float inner = mix(.05, 1., smoothstep(-.03, .12, sd2));    // 札の面の中は炎を薄く（絵を隠さない）
+        float dn = smoothstep(0., .5, f) * inner * (.65 + .6 * n2);
+        return vec4(f, clamp(f * 1.2 - .25, 0., 1.), clamp(dn, 0., 1.), 0.);
+      }
+      // 炎の舌（lab-premature45.js の tongues() と同じ作り）：根元が太く先が尖る舌が何本も並び、1本ごとに長さ・揺らぎが違う。上昇気流でねじれる。戻り値＝(濃さの段階, 芯, 密度)
+      vec3 tongues(vec3 q, float R, float Hh, float sd, int nT) {
+        float dens = 0., core = 0.;
+        float hz = clamp(q.z / Hh, 0., 1.), sa = hz * 2.6 - time * 1.2, cs = cos(sa), sn = sin(sa);
+        vec2 qq = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
+        for (int i = 0; i < 8; i++) {
+          if (i >= nT) break;
+          float fi = float(i), h1 = fract(sin((fi + sd) * 12.9898) * 43758.5453), h2 = fract(sin((fi + sd) * 78.233 + 3.) * 43758.5453);
+          float Hi = Hh * (.42 + .58 * h1), hh = q.z / Hi;
+          if (hh < -.03 || hh > 1.04) continue;
+          float ang = fi * 2.399 + sd, rr = R * .9 * sqrt((fi + .5) / float(nT));
+          vec2 base = vec2(cos(ang), sin(ang)) * rr;
+          float sw = sin(time * (1.6 + h2 * 2.4) + fi * 1.9 + hh * 4.5) * .2 + (n3(vec3(hh * 3. - time * 1.3, fi, sd)) - .5) * .55;
+          vec2 off = base + vec2(sw, sw * .7) * R * (.3 + hh);
+          float w0 = R * (.4 + .26 * h2), tip = pow(max(1. - hh, 0.), .8);
+          float wd = w0 * tip * (.55 + .45 * smoothstep(0., .22, hh));
+          float rag = n3(vec3((qq - off) * 5. / R, hh * 6. - time * 4. + fi * 3.));
+          wd *= .72 + .55 * rag;
+          float r = length(qq - off);
+          float flick = .8 + .4 * n3(vec3(qq * 3. / R, hh * 5. - time * 3.2 + fi * 2.));
+          dens += smoothstep(wd, wd * .3, r) * flick * smoothstep(-.03, .05, hh);
+          core = max(core, smoothstep(wd * .5, 0., r) * pow(max(1. - hh, 0.), 1.1));
+        }
+        float dd = clamp(dens, 0., 1.4);
+        return vec3(clamp(dd, 0., 1.) * .8, clamp(core * 1.1, 0., 1.), dd);
       }
       void main(){
         vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
         vec3 bl = SP - vec3(SQ.w), bh = SP + vec3(SQ.w), iv = 1. / rd, a0 = (bl - ro) * iv, a1 = (bh - ro) * iv, lo = min(a0, a1), hi = max(a0, a1);
         float t0 = max(max(lo.x, lo.y), max(lo.z, 0.)), t1 = min(min(hi.x, hi.y), hi.z); if (t1 <= t0 || SQ.x < .003) discard;
-        float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), dt = (t1 - t0) / float(${STEPS}), tk = t0 + dt * jit;
+        float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), dt = (t1 - t0) / float(${STEPS}), tk = t0 + dt * jit, dK = dt / (2. * SQ.y);
         vec3 acc = vec3(0.); float A = 0.;
         for (int i = 0; i < ${STEPS}; i++) {
-          vec3 P = ro + rd * tk; float core; float d = fl(CM * (P - SP), core);
-          if (d > .004) {
-            ${dark ? `float a = 1. - exp(-(d * .6 + core * 1.2) * dt / SQ.y * 4.6); vec3 c = mix(vec3(.17, .13, .24), vec3(.003, .0, .01), smoothstep(.02, .6, core * 1.7 + d * .3)) + vec3(.12, .0, .22) * (1. - d) * .3; acc += (1. - A) * a * c; A += (1. - A) * a;` : `vec3 c = mix(vec3(.2, .3, .7), vec3(.7, .82, 1.05), smoothstep(.15, .85, d)) + vec3(1.0, 1.0, 1.15) * core; acc += c * d * dt / SQ.y * 1.7;`}
+          vec3 P = ro + rd * tk; vec3 l = CM * (P - SP); vec4 r = clad(l, ${SEED});
+          { // 札の縁に沿った発生点（上辺に3つ・左右の辺に1つずつ）から立つ舌。札の面の中（絵）には出さない
+            float hw = SQ.y, hh = SQ.z, mask = mix(0., 1., smoothstep(-.02 * hh, .1 * hh, max(abs(l.x) - hw, abs(l.y) - hh)));
+            vec3 tt = tongues(vec3(l.x + .72 * hw, l.z, l.y - hh), .56 * hw, 2.0 * hw, ${SEED} + 1., 6);
+            tt = max(tt, tongues(vec3(l.x, l.z, l.y - hh), .6 * hw, 2.5 * hw, ${SEED} + 4., 6));
+            tt = max(tt, tongues(vec3(l.x - .72 * hw, l.z, l.y - hh), .56 * hw, 2.0 * hw, ${SEED} + 9., 6));
+            tt = max(tt, tongues(vec3(l.x + 1.2 * hw, l.z, l.y + .1 * hh), .3 * hw, 1.5 * hh, ${SEED} + 13., 5));
+            tt = max(tt, tongues(vec3(l.x - 1.2 * hw, l.z, l.y + .1 * hh), .3 * hw, 1.5 * hh, ${SEED} + 17., 5));
+            tt *= mask;
+            r = vec4(max(r.x, tt.x), max(r.y, tt.y), clamp(r.z * .5 + tt.z * 1.5, 0., 1.6), 0.);
+          }
+          if (r.z > .004) {
+            ${dark ? `float a = 1. - exp(-r.z * dK * 7.); vec3 c = mix(vec3(.2, .16, .27), vec3(.003, .0, .01), smoothstep(.05, .75, r.x)); acc += (1. - A) * a * c; A += (1. - A) * a;` : `vec3 c = mix(vec3(.12, .17, .45), vec3(.4, .5, .85), smoothstep(.08, .7, r.x)) + vec3(1., 1., 1.2) * r.y * r.y * .75; acc += c * r.z * dK * 11.;`}
           }
           tk += dt;
         }
-        ${dark ? 'if (A < .01) discard; gl_FragColor = vec4(acc / A, min(1., A * 1.15) * SQ.x);' : 'vec3 o = acc * SQ.x; gl_FragColor = vec4((1. - exp(-o * 1.1)) * 1.1, 1.);'}
+        ${dark ? 'if (A < .01) discard; gl_FragColor = vec4(acc / A, min(1., A * 1.1) * SQ.x);' : 'vec3 o = acc * SQ.x; gl_FragColor = vec4((1. - exp(-o * 1.1)) * 1.1, 1.);'}
       }`.replaceAll('${STEPS}', String(STEPS)) }));
   m.renderOrder = 4.47; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
