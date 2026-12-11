@@ -151,7 +151,7 @@ function flames(scene, K, box) {
       // 炎の舌：地面から縦に伸びる細い炎が何本も並ぶ。先は尖り、根元は太い。1本ごとに揺らぎと長さが違い、芯（青白）と外炎（紺）の二層
       vec4 tongues(vec3 q, float R, float Hh, float sd, vec2 lean, int nT, float px) {
         float dens = 0., core = 0.;
-        float hz = clamp(q.z / Hh, 0., 1.), sa = hz * 2.6 - time * 1.2, cs = cos(sa), sn = sin(sa);   // 上昇気流のねじれ：高いほど渦を巻いて立ちのぼる
+        float hz = clamp(q.z / Hh, 0., 1.), sa = nT == 5 ? 0. : hz * 2.6 - time * 1.2, cs = cos(sa), sn = sin(sa);   // 上昇気流のねじれ：高いほど渦を巻いて立ちのぼる
         vec2 qq = q.xy - lean * hz * hz * .55; qq = vec2(cs * qq.x - sn * qq.y, sn * qq.x + cs * qq.y);
         for (int i = 0; i < 9; i++) {
           if (i >= nT) break;
@@ -160,8 +160,9 @@ function flames(scene, K, box) {
           if (hh < -.03 || hh > 1.04) continue;
           float ang = fi * 2.399 + sd, rr = R * .9 * sqrt((fi + .5) / float(nT));
           vec2 base = vec2(cos(ang), sin(ang)) * rr;
+          if (nT == 5) base = vec2(.7071, (i - (i / 2) * 2 == 0) ? .7071 : -.7071) * R * 1.25 * (h3 * 2. - 1.);   // 割れ目（×の2本の溝）の上から漏れる
           float sw = sin(time * (1.6 + h2 * 2.4) + fi * 1.9 + hh * 4.5) * .2 + (n3(vec3(hh * 3. - time * 1.3, fi, sd)) - .5) * .55;
-          vec2 off = base + lean * .2 * h3 * hh * hh + vec2(sw, sw * .7) * R * (.3 + hh);
+          vec2 off = base * (1. + (nT == 5 ? .55 * hh * hh : 0.)) + lean * .2 * h3 * hh * hh + vec2(sw, sw * .7) * R * (.3 + hh);
           float w0 = R * (.4 + .26 * h2), tip = pow(max(1. - hh, 0.), .8);
           float wd = w0 * tip * (.55 + .45 * smoothstep(0., .22, hh));
           float rag = n3(vec3((qq - off) * 5. / R, hh * 6. - time * 4. + fi * 3.));
@@ -203,7 +204,7 @@ function flames(scene, K, box) {
           float dtk = (t1 - t0) / float(${STEPS}), tk = t0 + dtk * jit;
           for (int i = 0; i < ${STEPS}; i++) {
             vec3 P = roK + rd * tk; vec4 r = isClad ? clad(P, sp.xyz, P - sp.xyz, R, Hh, sq.w) : tongues(P - sp.xyz, R, Hh, sq.w, ln, nT, P.x);
-            acc += r.rgb * r.a * sq.x * dtk * (isClad ? 17. : 50.);
+            acc += r.rgb * r.a * sq.x * dtk * (isClad ? 7. : (s == 1 ? 17. : 50.));
             tk += dtk;
           }
         }
@@ -593,7 +594,7 @@ export function build(ctx) {
     // 選んだマスで炎の柱が噴き上がる
     const eruptOn = io(seg(t, CUT1, CUT1 + 320)) * (1 - io(seg(t, RISE + 200, RISE + 1300)));
     flame.u.SP.value[1].set(zx / K, zy / K, 0, 5);
-    flame.u.SQ.value[1].set(eruptOn * (.85 + .2 * Math.sin(clock * 9)), w * .38 / K, hc * 1.35 / K, 4.1);
+    flame.u.SQ.value[1].set(eruptOn * (.85 + .2 * Math.sin(clock * 9)), w * .75 / K, hc * 1.25 / K, 4.1);   // 割れ目から漏れる炎：中心に固まらず、割れ目の上に散らす
     lights(1, zx, zy, eruptOn * .95);
 
     // モンスターカード：相手側の向き（こちらへ裏を向けて）で、地面から生えてくる。向き直って寝る
@@ -644,7 +645,7 @@ export function build(ctx) {
       }
       for (let n = 0; n < 26; n++) { const l = (H(n + 241) + clock * (.5 + H(n + 242) * .5)) % 1; motes.put(zx + (H(n + 243) - .5) * w * .8, zy + (H(n + 244) - .5) * hc * .7, .08 + l * hc * 1.3, .018 + H(n + 245) * .03, n % 3 ? BLUE : PALE, cladOn * Math.sin(l * Math.PI) * .8); }
     } else { flame.u.SQ.value[2].set(0, 1, 1, 0); lights(3, 0, 0, 0); }
-    glowLamp.intensity = Math.max(cladOn, eruptOn) * (2.4 + .5 * Math.sin(clock * 5)) * w * w * 2.2; glowLamp.position.set(zx, zy - hc * .25, w * .9);
+    glowLamp.intensity = Math.max(cladOn, eruptOn) * (1.2 + .3 * Math.sin(clock * 5)) * w * w * 2.2; glowLamp.position.set(zx, zy - hc * .25, w * .9);
     redLamp.intensity = crossOn * (1 - .55 * seg(t, UP, LAY + 500)) * (1.2 + 2.2 * (hit1 + hit2)) * w * w * 2.2; redLamp.position.set(zx, zy - hc * .12, w * .5);
 
     // 背景（暗い土）と机の面の霧：始めから終わりまで（必須22）
