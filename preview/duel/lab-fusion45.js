@@ -22,7 +22,7 @@ const LC0 = [.55, .25, 1.0], LC1 = [1.0, .62, .18];   // 素材の属性の光�
 
 // 時刻（ms）。0＝発動モーションの後。HOLD で止まって素材を選ぶのを待つ
 const OP0 = 150, OP1 = 1750, HOLD = 2100;
-const OUT0 = HOLD + 100, OUT1 = HOLD + 1250, SP0 = HOLD + 1000, MIX = HOLD + 3000, FLASH1 = HOLD + 3800;   // 墓地から出る→渦のふちを回って中心へ→混ざる
+const OUT0 = HOLD + 100, OUT1 = HOLD + 1450, SP0 = HOLD + 1300, MIX = HOLD + 3000, FLASH1 = HOLD + 3800;   // 墓地から出る→渦のふちを回って中心へ→混ざる
 const BORN = HOLD + 3150, UP1 = HOLD + 4150, LAND0 = HOLD + 4350, LAND1 = HOLD + 5150, CAST = HOLD + 4900;   // EXから渦の上へ→場所へ降りる→発動札は墓地へ
 const CLOSE0 = HOLD + 5000, CLOSE1 = HOLD + 6000, END = HOLD + 6500;
 
@@ -34,7 +34,7 @@ function floor(scene, K, c, R) {
     fragmentShader: `varying vec2 vq; uniform float alpha, time; uniform vec3 SP, LC[2]; uniform vec4 VC, LS[2]; ${N3}
       void main(){
         float n = n3(vec3(vq * .22, 1.)) * .55 + n3(vec3(vq * .6 + 3., 2.)) * .3 + n3(vec3(vq * 1.7, 3. + time * .03)) * .15;
-        vec3 col = mix(vec3(.004, .006, .022), vec3(.03, .045, .13), smoothstep(.25, .85, n));
+        vec3 col = mix(vec3(.002, .003, .014), vec3(.02, .03, .09), smoothstep(.25, .85, n));
         float d = length(vq - VC.xy) / VC.z, op = VC.w;
         col += vec3(.03, .22, .5) * exp(-d * d * 1.6) * op * .55;                                   // 渦の水色の光が床を照らす
         col += vec3(.95, .34, .08) * exp(-pow((d - 1.3) / .42, 2.)) * op * .28 * (.6 + .4 * n3(vec3(vq * 1.2, time * .4)));   // 外の炎の橙の光
@@ -50,9 +50,9 @@ function floor(scene, K, c, R) {
 
 /* ---------- 背景エフェクト：机の面の体積の霧（必須22）。黒・灰・銀・白の雲が低くたなびき、渦のそばでは渦に引かれて回る。渦の光・炎の橙・素材の2色の光が霧に映る ---------- */
 const LAYERS = {
-  far: { h: 1.0, sc: '2.4,2.4,.9', spd: .035, thr: '.34,.66', fall: 2.4, dens: 2.8, lo: '.012,.014,.04', hi: '.2,.22,.32', amax: .85, seed: 3 },
-  mid: { h: 1.5, sc: '1.7,1.7,.8', spd: .05, thr: '.4,.72', fall: 1.9, dens: 2.2, lo: '.06,.07,.13', hi: '.42,.46,.6', amax: .7, seed: 11 },
-  front: { h: 2.3, sc: '1.5,1.5,.7', spd: .06, thr: '.5,.8', fall: 1.7, dens: 1.2, lo: '.2,.22,.32', hi: '.62,.66,.8', amax: .32, seed: 23 },
+  far: { h: 1.0, sc: '2.4,2.4,.9', spd: .035, thr: '.34,.66', fall: 2.4, dens: 2.8, lo: '.012,.014,.04', hi: '.12,.14,.25', amax: .85, seed: 3 },
+  mid: { h: 1.5, sc: '1.7,1.7,.8', spd: .05, thr: '.4,.72', fall: 1.9, dens: 2.2, lo: '.06,.07,.13', hi: '.3,.34,.5', amax: .55, seed: 11 },
+  front: { h: 2.3, sc: '1.5,1.5,.7', spd: .06, thr: '.5,.8', fall: 1.7, dens: 1.2, lo: '.2,.22,.32', hi: '.5,.55,.72', amax: .16, seed: 23 },
 };
 function fogBox(scene, board, K, kind, order) {
   const Ly = LAYERS[kind], Hf = Ly.h * K, bmin = new THREE.Vector3(board.x - board.w * .62, board.y - board.h * 1.1, .02), bmax = new THREE.Vector3(board.x + board.w * .62, board.y + board.h * .52, .02 + Hf);
@@ -70,7 +70,7 @@ function fogBox(scene, board, K, kind, order) {
         s += (vec3(n3(s * .55 + 3.1 + w), n3(s * .55 + 9.7 - w), n3(s * .4 + 5.3)) - .5) * 1.1;
         float n = n3(s + w + ${Ly.seed.toFixed(1)}) * .5 + n3(s * 2.1 - w * 1.4 + 7.3) * .3 + n3(s * 4.3 + w * .6 + 2.1) * .13;
         float fine = n3(s * 9.1 - w * 2.5 + 5.7) * .6 + n3(s * 17.3 + w * 1.3 + 1.3) * .4;
-        float shape = smoothstep(${Ly.thr.split(',')[0]}, ${Ly.thr.split(',')[1]}, n + (fine - .5) * .17);
+        float shape = smoothstep(${Ly.thr.split(',')[0]}, ${Ly.thr.split(',')[1]}, n + (fine - .5) * .09);
         float vert = exp(-hg * ${Ly.fall.toFixed(1)}) * (1. - smoothstep(.72, 1., hg)) * (.3 + .7 * smoothstep(.0, .1, hg));
         float edge = smoothstep(.0, 1.3 * K, min(min(p.x - bmin.x, bmax.x - p.x), min(p.y - bmin.y, bmax.y - p.y)));
         float rv = 1. - smoothstep(SP.z - 3. * K, SP.z, length(p.xy - SP.xy) + (n3(p / K * .4) - .5) * 3. * K);
@@ -83,7 +83,7 @@ function fogBox(scene, board, K, kind, order) {
         vec3 inv = 1. / rd, t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
         float ta = max(max(tmin.x, tmin.y), max(tmin.z, 0.)), tb = min(min(tmax.x, tmax.y), tmax.z);
         if (tb <= ta) discard;
-        float dt = (tb - ta) / float(${STEPS}), tt = ta + dt * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        float dt = (tb - ta) / float(${STEPS}), tt = ta + dt * (.2 + .6 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453));
         vec3 acc = vec3(0.); float A = 0.;
         for (int i = 0; i < ${STEPS}; i++) {
           vec3 p = ro + rd * tt; float d = dens(p);
@@ -109,40 +109,67 @@ function fogBox(scene, board, K, kind, order) {
 }
 
 /* ---------- メインエフェクト：藍の渦。盤面に水平な漏斗の体積。水色と濃い青の腕が中心へ巻き込まれ、外のふちには橙の炎が立ちのぼる。視線に沿って濃さを積む ---------- */
-function vortex(scene, c, R, order) {
-  const DEP = .55, bmin = new THREE.Vector3(c.x - R * 1.9, c.y - R * 1.9, -R * DEP * 1.15), bmax = new THREE.Vector3(c.x + R * 1.9, c.y + R * 1.9, R * .75);
-  const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, k: { value: 0 }, bmin: { value: bmin }, bmax: { value: bmax }, VC: { value: new THREE.Vector4(c.x, c.y, R, 0) }, FL: { value: 0 }, SC: { value: new THREE.Vector3(1, 1, 1) }, K: { value: R / 1.9 },
+function vortex(scene, c, R, order, flame) {
+  const DEP = .6, bmin = new THREE.Vector3(c.x - R * 1.9, c.y - R * 1.9, flame ? -R * .12 : -R * DEP * 1.12), bmax = new THREE.Vector3(c.x + R * 1.9, c.y + R * 1.9, flame ? R * .95 : R * .14);
+  const u = { uW: { value: new THREE.Matrix4() }, time: { value: 0 }, k: { value: 0 }, bmin: { value: bmin }, bmax: { value: bmax }, VC: { value: new THREE.Vector4(c.x, c.y, R, 0) }, FL: { value: 0 }, MX: { value: 0 }, K: { value: R / 1.9 },
     LS: { value: [0, 1].map(() => new THREE.Vector4()) }, LC: { value: [LC0, LC1].map(a => new THREE.Vector3(...a)) } };
-  const STEPS = LIGHT ? 14 : 26;
+  const STEPS = LIGHT ? 16 : flame ? 30 : 30;
   const m = new THREE.Mesh(new THREE.BoxGeometry(bmax.x - bmin.x, bmax.y - bmin.y, bmax.z - bmin.z), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.FrontSide,
     vertexShader: VERT_WP,
-    fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax, LC[2], SC; uniform vec4 VC, LS[2]; uniform float time, k, FL, K; ${N3}
+    fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax, LC[2]; uniform vec4 VC, LS[2]; uniform float time, k, FL, K, MX; ${N3}
       vec3 gCol;
+      ${flame ? `
+      // 外周の炎の舌：渦のふちに沿って何本も並ぶ細い炎。根元は太く先は尖り、1本ごとに揺らぎと長さが違う。芯は黄白、外は橙〜赤。上昇気流で渦と同じ向きにねじれる
       float dens(vec3 p){
         vec2 v = p.xy - VC.xy; float R = VC.z, r = length(v) / R, a = atan(v.y, v.x), op = VC.w;
-        float tw = a + 4.4 / (r + .32) - time * 1.15;                                       // 外から中心へ巻く腕
-        float surf = -${DEP} * R * exp(-r * r * 2.3) * op;                                   // 漏斗の面：中心ほど深く落ちこむ
-        float dz = (p.z - surf) / (R * .17);
-        vec3 q = vec3(cos(tw) * (.6 + r), sin(tw) * (.6 + r), r * 1.4 - time * .22);
-        float n1 = n3(q * 1.8), n2 = n3(q * 4.1 + 7.);
-        float arm = .5 + .5 * sin(tw * 3. + (n1 - .5) * 5.);
-        float body = exp(-dz * dz) * smoothstep(1.2, .86, r) * smoothstep(.0, .12, r) * (.04 + 2.4 * pow(arm, 3.)) * (.7 + .6 * n1) * op;
-        float thr = exp(-r * r * 95.) * exp(-pow((p.z - surf) / (R * .38), 2.)) * op;     // 中心の喉：白く明るい
-        vec3 c = mix(vec3(.01, .03, .2), vec3(.03, .13, .6), n2);                         // 濃い青
-        c = mix(c, vec3(.04, .5, 1.05), smoothstep(.45, .95, arm));                            // 水色
-        c = mix(c, vec3(.4, .8, 1.1), smoothstep(.8, 1., arm) * smoothstep(.35, .8, n2));
-        c = mix(c, vec3(.9, 1., 1.2), smoothstep(.2, .0, r));
-        float fm = smoothstep(.95, 1.15, r) * smoothstep(1.7, 1.3, r);                       // 外の炎：渦のふちから立ちのぼる橙の炎
-        float zz = max(p.z, 0.) / R, ph = a - time * .45 + zz * 2.;
-        vec3 fq = vec3(cos(ph) * 2.2, sin(ph) * 2.2, r * 1.2 + zz * 3.2 - time * 2.1);
-        float fn = n3(fq) * .6 + n3(fq * 2.3 + 3.) * .4;
-        float fd = fm * smoothstep(.4, .86, fn) * exp(-zz / .3) * smoothstep(-.15, .05, p.z / R) * op;
-        vec3 fc = mix(vec3(.9, .2, .04), vec3(1.5, .8, .22), smoothstep(.45, .95, fn) * exp(-zz / .5));
-        float d = body + thr * 1.3 + fd * 1.2;
-        gCol = (c * body + vec3(.7, .95, 1.2) * thr * 1.3 + fc * fd * 1.2) / max(d, 1e-4);
-        gCol += vec3(.8, .95, 1.25) * FL * exp(-r * r * 3.) * exp(-dz * dz * .1) * .45;       // 混ざった時の閃光
+        if (op < .01 || r < .8 || r > 1.6) return 0.;
+        float hz = max(p.z, 0.) / R, tw = hz * .55, N = 30., d = 0., core = 0.;
+        float ang = a + tw; float u0 = (ang / 6.2832 + .5) * N;
+        for (int j = -1; j <= 1; j++) {
+          float idx = floor(u0) + float(j), sdx = mod(idx, N), h1 = fract(sin(sdx * 12.9898) * 43758.5453), h2 = fract(sin(sdx * 78.233 + 3.) * 43758.5453), h3 = fract(sin(sdx * 39.346 + 7.) * 43758.5453);
+          float Hi = R * (.26 + .4 * h1) * op, hh = p.z / max(Hi, .001);
+          if (hh < -.1 || hh > 1.05) continue;
+          float ab = ((idx + .5 + (h3 - .5) * .6) / N - .5) * 6.2832 - tw, rb = 1.1 + (h2 - .5) * .14;
+          vec2 base = vec2(cos(ab), sin(ab)) * rb * R;
+          float sw = sin(time * (1.7 + h2 * 2.4) + sdx * 1.9 + hh * 4.5) * .1 + (n3(vec3(hh * 3. - time * 1.3, sdx, 1.)) - .5) * .3;
+          vec2 tg = vec2(-sin(ab), cos(ab));
+          vec2 off = base + tg * sw * R * (.3 + hh) * 1.1 - normalize(base) * hh * hh * R * .1;   // 先は渦の内側へ傾く
+          float w0 = R * (.11 + .05 * h2), tip = pow(max(1. - hh, 0.), .75), wd = w0 * tip * (.55 + .45 * smoothstep(0., .2, hh));
+          float rag = n3(vec3((v - off) * 6. / R, hh * 6. - time * 4. + sdx * 3.)); wd *= .72 + .55 * rag;
+          float rr = length(v - off);
+          float dd = smoothstep(wd, wd * .25, rr) * smoothstep(-.06, .06, hh) * (.8 + .4 * n3(vec3(v * 4. / R, hh * 5. - time * 3.2 + sdx * 2.)));
+          d += dd; core = max(core, smoothstep(wd * .5, 0., rr) * pow(max(1. - hh, 0.), 1.1));
+        }
+        d = clamp(d, 0., 1.4) * op;
+        vec3 outer = mix(vec3(.75, .12, .02), vec3(1.4, .5, .1), clamp(d * .8, 0., 1.)), inner = vec3(1.7, 1.25, .6);
+        gCol = mix(outer, inner, clamp(core * 1.2, 0., 1.));
+        return d * 1.3;
+      }` : `
+      float dens(vec3 p){
+        vec2 v = p.xy - VC.xy; float R = VC.z, r = length(v) / R, a = atan(v.y, v.x), op = VC.w;
+        float tw = a + 4. / (r + .35) - time * 1.1;                                          // 外から中心へ巻く腕
+        float surf = -${DEP} * R * exp(-r * r * 2.) * op;                                    // 漏斗の面：中心ほど深く落ちこむ
+        float dz = (p.z - surf) / (R * .15);
+        float lim = 1. + (n3(vec3(cos(a) * 2., sin(a) * 2., time * .3)) - .5) * .12;         // ふちはなめらかに波うつ
+        float arm = .5 + .5 * sin(tw * 3. + (n3(vec3(cos(tw), sin(tw), r * 1.2 - time * .2)) - .5) * 2.);
+        vec3 sq = vec3(cos(tw) * 5.5, sin(tw) * 5.5, r * 1.6 - time * .12);                // 腕に沿って細い筋が流れる（腕の向きにゆるく、横に細かく）
+        float st = n3(sq) * .6 + n3(sq * 2.1 + 5.) * .4;
+        float edgeR = smoothstep(1.12 * lim, .9 * lim, r), coreR = smoothstep(.0, .1, r);
+        float armK = pow(arm, 2.2);
+        float body = exp(-dz * dz) * edgeR * coreR * (.04 + 2.3 * armK * (.3 + 1.05 * st)) * op;
+        float thr = exp(-r * r * 140.) * exp(-pow((p.z - surf) / (R * .28), 2.)) * op;       // 中心の深い光の芯（小さく細い）
+        float lip = exp(-dz * dz * .8) * smoothstep(.62, .96, r) * smoothstep(1.14 * lim, .96 * lim, r) * (.35 + .65 * st) * (.5 + .5 * arm) * op;   // ふちの明るい肩（腕と筋で途切れる）
+        vec3 c = mix(vec3(.01, .03, .2), vec3(.03, .12, .58), st);                             // 濃い青
+        c = mix(c, vec3(.05, .5, 1.05), smoothstep(.35, .9, armK));                            // 水色
+        c = mix(c, vec3(.45, .85, 1.15), smoothstep(.72, 1., armK) * smoothstep(.35, .75, st)); // 腕の芯の明るい筋
+        c *= mix(.32, 1., smoothstep(.03, .6, r));                                             // 中心へ向かって暗く、深く
+        float mi = MX * smoothstep(.05, .5, r);                                                // 素材の2色の光が、腕に乗って渦を巻きながら溶け合う（外ほど色、中心は白へ）
+        vec3 mc = mix(LC[0], LC[1], .5 + .5 * sin(tw * 2. + time * .8)) * 1.5; c = mix(c, mc * (.5 + .9 * armK), mi * .75);
+        float d = body + thr * 1.1 + lip * .55;
+        gCol = (c * body + vec3(.55, .9, 1.25) * thr * 1.1 + mix(vec3(.15, .6, 1.1), mc * .9, mi * .5) * lip * .55) / max(d, 1e-4);
+        gCol += vec3(.8, .95, 1.25) * FL * exp(-r * r * 3.) * exp(-dz * dz * .1) * .45;       // 混ざりきった時の閃光
         return d + FL * exp(-r * r * 5.) * exp(-dz * dz * .15) * .45 * (.5 + .5 * arm);
-      }
+      }`}
       void main(){
         vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz; vec3 rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
         vec3 inv = 1. / rd, t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv, tmin = min(t0, t1), tmax = max(t0, t1);
@@ -153,16 +180,16 @@ function vortex(scene, c, R, order) {
         for (int i = 0; i < ${STEPS}; i++) {
           vec3 p = ro + rd * tt; float d = dens(p);
           if (d > .004) {
-            vec3 col = gCol * .95;
+            vec3 col = gCol * ${flame ? '1.1' : '.95'};
             for (int j = 0; j < 2; j++) { vec3 dd = (p - vec3(LS[j].xy, K * .6)) / K; col += LC[j] * LS[j].w * exp(-dot(dd, dd) * .6) * 1.1; }
-            float a = 1. - exp(-d * 7. * dt / VC.z); acc += (1. - A) * a * col; A += (1. - A) * a;
+            float a = 1. - exp(-d * ${flame ? '9.' : '9.'} * dt / VC.z); acc += (1. - A) * a * col; A += (1. - A) * a;
           }
           tt += dt;
         }
         if (A < .004) discard;
         vec3 pe = ro + rd * ta; float fe = smoothstep(.0, VC.z * .3, min(min(pe.x - bmin.x, bmax.x - pe.x), min(pe.y - bmin.y, bmax.y - pe.y)));
         gl_FragColor = vec4(acc / A, min(1., A * 1.05) * k * fe);
-      }`.replaceAll('${STEPS}', String(STEPS)).replaceAll('${DEP}', DEP.toFixed(2)) }));
+      }`.replaceAll('${STEPS}', String(STEPS)) }));
   m.position.set(c.x, c.y, (bmin.z + bmax.z) / 2); m.renderOrder = order; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -210,7 +237,7 @@ export function build(ctx) {
   const R = board.w * .3, c0 = V(bx, by, 0);
 
   const bg = floor(scene, K, c0, R), fogFar = fogBox(scene, board, K, 'far', -1.4), fogMid = fogBox(scene, board, K, 'mid', -1.3), fogFront = fogBox(scene, board, K, 'front', 4), FOGS = [fogFar, fogMid, fogFront];
-  const vor = vortex(scene, c0, R, 2.2);
+  const vor = vortex(scene, c0, R, 2.2, false), flm = vortex(scene, c0, R, 2.3, true), VORS = [vor, flm];
   const motes = softMotes(scene, LIGHT ? 160 : 320, { order: 4.4 }), burst = softMotes(scene, LIGHT ? 80 : 160, { order: 4.7 });
 
   const make = (face, fade) => { const holder = new THREE.Group(), card = makeCard(tex(face), back); for (const m of card.children) { m.renderOrder = 4.5; m.material.depthWrite = false; } holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
@@ -266,14 +293,25 @@ export function build(ctx) {
   const surfZ = (r, op) => -.55 * R * Math.exp(-(r / R) * (r / R) * 2.3) * op;   // 漏斗の面の高さ
   const vOpen = t => io(seg(t, OP0, OP1)) * (1 - io(seg(t, CLOSE0, CLOSE1)));
   /** 素材 i の姿（時刻 tt）：墓地の山から飛び出す → 渦のふちを回りながら中心へ → 小さくなって混ざる */
+  /** 手札の画面の位置 → 盤の座標（素材が手札から飛び出す始点。手札の札の実寸に合わせる） */
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(V(0, 0, 1), 0), tinv = new THREE.Matrix4(), Pa = V(0, 0, 0), Pb = V(0, 0, 0);
+  const onScreen = (sx, sy, z, o) => { const parent = bg.m.parent; parent.updateMatrixWorld(); camera.updateMatrixWorld(); ray.setFromCamera(ndc.set(sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2), camera); ray.ray.applyMatrix4(tinv.copy(parent.matrixWorld).invert()); plane.constant = -z; return ray.ray.intersectPlane(plane, o) || o.set(bx, by - bh * .5, z); };
+  const hsC = [];
+  const handStart = i => {
+    if (hsC[i]) return hsC[i];
+    const h = C.list(true).filter(q => q.mat >= 0)[i], r = h && lastR.get(h.el), z0 = .9 * K;
+    const cx = r ? r.left + r.width / 2 : innerWidth * (.62 + .12 * i), cy = r ? r.top + r.height / 2 : innerHeight * .86, w = r ? r.width : innerWidth * .22;
+    onScreen(cx, cy, z0, Pa); const x = Pa.x, y = Pa.y; onScreen(cx + 100, cy, z0, Pb); const sc = Pa.distanceTo(Pb) / 100;
+    const o = { x, y, z: z0, s: w * sc / CW }; if (cur >= OUT0) hsC[i] = o; return o;
+  };
   const matPos = (i, tt) => {
-    const mp = {};
+    const mp = {}, hs = handStart(i);
     const o = io(seg(tt, OUT0 + i * 140, OUT1 + i * 140)), sp = seg(tt, SP0 + i * 60, MIX), q = inn(sp), ang = i * Math.PI + .7 + q * 8.5 + sp * 2.2, rr = R * 1.05 * (1 - q * .97);
     const sx = c0.x + Math.cos(ang) * rr, sy = c0.y + Math.sin(ang) * rr, op = 1;
-    mp.x = lerp(gy.x, sx, o); mp.y = lerp(gy.y, sy, o);
+    mp.x = lerp(hs.x, sx, o); mp.y = lerp(hs.y, sy, o); mp.o = o;
     mp.hov = (.5 * K + Math.sin(o * Math.PI) * .55 * K) * (1 - q * .85);
-    mp.z = lerp(.09, Math.max(surfZ(rr, op) + .1 * K, 0) + mp.hov, o) * (1 - q * .1) + Math.min(0, surfZ(rr, op)) * q * .0;
-    mp.s = lerp(gy.w / CW, kc * 1.75, o) * (1 - q * .88); mp.ang = ang; mp.q = q;
+    mp.z = lerp(hs.z, Math.max(surfZ(rr, op) + .1 * K, 0) + mp.hov, o) * (1 - q * .1) + Math.min(0, surfZ(rr, op)) * q * .0;
+    mp.s = lerp(hs.s, kc * 1.75, o) * (1 - q * .88); mp.ang = ang; mp.q = q;
     mp.v = io(seg(tt, OUT0 + i * 140 - 60, OUT0 + i * 140 + 200)) * (1 - inn(seg(tt, MIX - 380, MIX)));
     return mp;
   };
@@ -287,7 +325,7 @@ export function build(ctx) {
     const list = C.list();
     const mo = t >= OUT0; if (mo !== matsOut) { matsOut = mo; C.discard(mo ? list.filter(h => h.mat >= 0).map(h => h.el) : [], mo); }
     if (t < HOLD - 700 && handShift) raiseHand(false);
-    { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); inv.copy(parent.matrixWorld).invert(); for (const f of [...FOGS, vor]) f.u.uW.value.copy(inv); } }
+    { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); inv.copy(parent.matrixWorld).invert(); for (const f of [...FOGS, ...VORS]) f.u.uW.value.copy(inv); } }
     const dim = io(seg(t, 0, 750)) * (1 - io(seg(t, END - 900, END - 100)));
     const op = vOpen(t), fogK = io(seg(t, 80, 900)) * (1 - io(seg(t, END - 900, END - 100)));
     const sp = io(seg(t, 80, 1700)), Rs = lerp(0, 36, sp) * K / .7;
@@ -309,16 +347,14 @@ export function build(ctx) {
       for (let i = 0; i < 2; i++) f.u.LS.value[i].copy(LSV[i]);
     }
     fogFar.u.k.value = fogK * .9; fogMid.u.k.value = fogK; fogFront.u.k.value = fogK * .8;
-    vor.u.time.value = clock; vor.u.VC.value.set(c0.x, c0.y, R, op); vor.u.k.value = op > .01 ? Math.min(1, op * 1.4) * dim : 0; vor.m.visible = vor.u.k.value > .004;
-    vor.u.FL.value = io(seg(t, MIX - 250, MIX + 150)) * (1 - io(seg(t, MIX + 150, FLASH1)));
-    for (let i = 0; i < 2; i++) vor.u.LS.value[i].copy(LSV[i]);
+    for (const v of VORS) { v.u.time.value = clock; v.u.VC.value.set(c0.x, c0.y, R, op); v.u.k.value = op > .01 ? Math.min(1, op * 1.4) * dim : 0; v.m.visible = v.u.k.value > .004; v.u.FL.value = io(seg(t, MIX - 250, MIX + 150)) * (1 - io(seg(t, MIX + 150, FLASH1))); v.u.MX.value = io(seg(t, SP0 + 500, MIX - 100)) * (1 - io(seg(t, MIX + 100, MIX + 900))); for (let i = 0; i < 2; i++) v.u.LS.value[i].copy(LSV[i]); }
 
     // 素材：墓地の山から飛び出して渦のふちを回り、中心へ引きこまれる
     mats.forEach((o, i) => {
       const p = matPos(i, t), show = t >= OUT0 + i * 140 - 60 && t < MIX && p.v > .003;
       o.holder.visible = show; if (!show) return;
       o.holder.position.set(p.x, p.y, p.z);
-      Qa.setFromAxisAngle(Zs, p.ang + Math.PI / 2); Qb.setFromAxisAngle(Xs, (.55 * (1 - p.q) + .2) * (i ? -1 : 1)); faceQ(Qf); o.holder.quaternion.copy(Qa).multiply(Qb).slerp(Qf, .62 - p.q * .2);   // 渦のふちを回りながらも、札の絵が読めるようカメラ寄りに向ける
+      Qa.setFromAxisAngle(Zs, p.ang + Math.PI / 2); Qb.setFromAxisAngle(Xs, (.55 * (1 - p.q) + .2) * (i ? -1 : 1)); faceQ(Qf); o.holder.quaternion.copy(Qa).multiply(Qb).slerp(Qf, lerp(1, .62 - p.q * .2, p.o));   // 渦のふちを回りながらも、札の絵が読めるようカメラ寄りに向ける
       o.card.scale.setScalar(p.s); o.card.opacity(p.v);
       // 尾（素材の属性の光の粒）
       if (t > SP0) for (let j = 1; j < 30; j++) { const tp = Math.max(SP0, t - j * 16), q2 = matPos(i, tp), f = (1 - j / 30) * p.v * .8; motes.put(q2.x, q2.y, Math.max(.05, q2.z - .1 * K), K * (.17 - j * .004), i ? [1.8, 1.1, .3] : [.9, .45, 1.9], f * .4); }
@@ -328,25 +364,32 @@ export function build(ctx) {
     if (op > .02) for (let n = 0; n < (LIGHT ? 24 : 56); n++) { const a = H(n * 1.7) * 6.283 + clock * (.25 + H(n + 5) * .2), rr = R * (1.05 + H(n + 1) * .6), f = (clock * (.3 + H(n + 2) * .4) + H(n + 3)) % 1; burst.put(c0.x + Math.cos(a) * rr * (1 - f * .12), c0.y + Math.sin(a) * rr * (1 - f * .12), f * 1.7 * K + .05, K * (.035 + H(n + 4) * .05), [2., .85, .22], Math.sin(f * Math.PI) * op * .9); }
     // 混ざりきる：2色の粒が中心から広がる
     const boom = seg(t, MIX - 100, MIX + 900);
-    if (boom > 0 && boom < 1) for (let n = 0; n < 70; n++) { const a = H(n * 3.1) * 6.283, b = H(n * 5.3 + 1), r = out(boom) * (.2 + b * 1.7) * K * 1.5; burst.put(c0.x + Math.cos(a) * r, c0.y + Math.sin(a) * r, (.15 + H(n + 9) * .9) * K * (1 + boom), K * (.07 + H(n + 4) * .1), n % 2 ? [1.7, 1., .3] : [.9, .45, 1.9], (1 - boom) * .8); }
+    if (boom > 0 && boom < 1) for (let n = 0; n < 70; n++) { const b = H(n * 5.3 + 1), a = H(n * 3.1) * 6.283 + out(boom) * 2.2 * (1.2 - b), r = out(boom) * (.2 + b * 1.7) * K * 1.5; burst.put(c0.x + Math.cos(a) * r, c0.y + Math.sin(a) * r, (.15 + H(n + 9) * .9) * K * (1 + boom), K * (.07 + H(n + 4) * .1), n % 2 ? [1.7, 1., .3] : [.9, .45, 1.9], (1 - boom) * .8); }
 
     // 融合モンスター：EXの山から渦の上へ → 場所へ降りる
-    const up = io(seg(t, BORN, UP1)), go = io(seg(t, LAND0, LAND1)), fv = io(seg(t, BORN - 50, BORN + 250)) * (1 - seg(t, LAND1 - 60, LAND1));
+    const fusAt = (tt, clk) => {
+      const up = io(seg(tt, BORN, UP1)), go = io(seg(tt, LAND0, LAND1)), hz = 1.4 * K + Math.sin(clk * 1.6) * .05 * K, bx0 = lerp(ex.x, c0.x, up), by0 = lerp(ex.y, c0.y, up), bz0 = lerp(.09, hz, out(seg(tt, BORN, UP1)));
+      return { up, go, x: lerp(bx0, zn.x, go), y: lerp(by0, zn.y, go), z: lerp(bz0, .05, go) + Math.sin(go * Math.PI) * .5 * K, s: lerp(lerp(ex.w / CW, kc * 1.9, up), zn.w / CW, go) };
+    };
+    const fv = io(seg(t, BORN - 50, BORN + 250)) * (1 - seg(t, LAND1 - 60, LAND1));
     const fsh = t >= BORN - 50 && t < LAND1 && fv > .003;
     fusC.holder.visible = fsh;
     if (fsh) {
-      const hz = 1.4 * K + Math.sin(clock * 1.6) * .05 * K, bx0 = lerp(ex.x, c0.x, up), by0 = lerp(ex.y, c0.y, up), bz0 = lerp(.09, hz, out(seg(t, BORN, UP1)));
-      fusC.holder.position.set(lerp(bx0, zn.x, go), lerp(by0, zn.y, go), lerp(bz0, .05, go) + Math.sin(go * Math.PI) * .5 * K);
+      const f = fusAt(t, clock);
+      fusC.holder.position.set(f.x, f.y, f.z);
       faceQ(Qf); Qa.identity();
-      const face = up * (1 - go); fusC.holder.quaternion.copy(Qa).slerp(Qf, face);
-      fusC.card.scale.setScalar(lerp(lerp(ex.w / CW, kc * 1.9, up), zn.w / CW, go)); fusC.card.opacity(fv);
+      fusC.holder.quaternion.copy(Qa).slerp(Qf, f.up * (1 - f.go));
+      fusC.card.scale.setScalar(f.s); fusC.card.opacity(fv);
+      // 光の尾：移動の間、札のあとに2色の柔らかい光が流れて渦を巻く（EXから渦の上へ、渦の上から場所へ）
+      const mv = Math.max(seg(t, BORN, UP1) * (1 - seg(t, UP1 - 250, UP1)), seg(t, LAND0, LAND1));
+      if (mv > .02) for (let j = 1; j < 34; j++) { const tp = t - j * 18, g = fusAt(tp, tp / 1000), w = (1 - j / 34), sw = Math.sin(j * .5 + clock * 6) * K * .07 * w; motes.put(g.x + sw, g.y - sw * .6, Math.max(.05, g.z - .15 * K) + w * .1 * K, K * (.2 - j * .004) * (.7 + .5 * w), j % 2 ? [1.8, 1.1, .35] : [.95, .5, 1.9], w * w * .75 * Math.min(1, mv * 2.2)); }
       // 立ち上がる光：2色の光の粒が札のまわりを昇る
-      if (t < LAND1) for (let n = 0; n < 40; n++) { const a = H(n * 2.9) * 6.283 + clock * (.8 + H(n) * .6), r = (.35 + H(n + 3) * .7) * K * (1.1 - go * .4), f = (clock * (.4 + H(n + 7) * .4) + H(n + 1)) % 1; motes.put(fusC.holder.position.x + Math.cos(a) * r, fusC.holder.position.y + Math.sin(a) * r * .8, fusC.holder.position.z - .2 * K + f * 1.5 * K, K * (.06 + H(n + 5) * .08), n % 2 ? [1.7, 1., .3] : [.9, .45, 1.9], Math.sin(f * Math.PI) * up * (1 - go * .6) * .8); }
+      if (t < LAND1) for (let n = 0; n < 40; n++) { const a = H(n * 2.9) * 6.283 + clock * (.8 + H(n) * .6), r = (.35 + H(n + 3) * .7) * K * (1.1 - f.go * .4), fr = (clock * (.4 + H(n + 7) * .4) + H(n + 1)) % 1; motes.put(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r * .8, f.z - .2 * K + fr * 1.5 * K, K * (.06 + H(n + 5) * .08), n % 2 ? [1.7, 1., .3] : [.9, .45, 1.9], Math.sin(fr * Math.PI) * f.up * (1 - f.go * .6) * .8); }
     }
     const landed = t >= LAND1; if (landed !== landOn) { landOn = landed; C.land(landed); }
     // 降りた時の光の粒
-    const lt = seg(t, LAND1 - 100, LAND1 + 700);
-    if (lt > 0 && lt < 1) for (let n = 0; n < 40; n++) { const a = H(n * 4.7) * 6.283, r = out(lt) * (.3 + H(n + 2) * 1.2) * K; burst.put(zn.x + Math.cos(a) * r, zn.y + Math.sin(a) * r * .8, (.05 + H(n + 6) * .5) * K, K * (.06 + H(n + 8) * .1), n % 2 ? [1.7, 1., .3] : [.9, .45, 1.9], (1 - lt) * .7); }
+    const lt = seg(t, LAND1 - 100, LAND1 + 900);
+    if (lt > 0 && lt < 1) for (let n = 0; n < 64; n++) { const a = H(n * 4.7) * 6.283 + out(lt) * .6, r = out(lt) * (.3 + H(n + 2) * 1.9) * K; burst.put(zn.x + Math.cos(a) * r, zn.y + Math.sin(a) * r * .8, (.05 + H(n + 6) * .5) * K, K * (.06 + H(n + 8) * .1), n % 2 ? [1.7, 1., .3] : [.9, .45, 1.9], (1 - lt) * .7); }
     motes.end(); burst.end();
 
     // 発動した札：墓地へ
@@ -359,7 +402,7 @@ export function build(ctx) {
     // 墓地：素材が混ざって消えると＋2、発動した札も届くと＋1。EX：融合モンスターが出ると−1
     C.counts(t >= OUT0, (t >= MIX - 300 ? 2 : 0) + (t >= CAST + 900 ? 1 : 0), t >= BORN, t >= CAST + 900);
     drawPanel(t, C.list());
-    st.render(t > MIX - 80 && t < MIX + 350 ? .014 * Math.exp(-(t - MIX + 80) / 150) : 0);
+    st.render(t > MIX - 80 && t < MIX + 350 ? .014 * Math.exp(-(t - MIX + 80) / 150) : t > LAND1 - 40 && t < LAND1 + 400 ? .012 * Math.exp(-(t - LAND1 + 40) / 130) : 0);
   };
   st.render(0);
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
@@ -370,7 +413,7 @@ export function build(ctx) {
     chosen: () => sel.picks.length >= 2,
     times: { OPEN: OP1, HOLD, MIX, BORN, LAND: LAND1, CAST, END },
     listen(f) { onUi = f; },
-    reset() { idle = 0; sel.pre = -1; for (const e of sel.picks) e.style.outline = ''; sel.picks = []; addedHand = false; matsOut = false; landOn = false; raiseHand(false); C.discard([], false); C.restore(); C.land(false); for (const h of C.list()) h.el.style.boxShadow = ''; C.counts(false, 0, false, false); },
+    reset() { hsC.length = 0; idle = 0; sel.pre = -1; for (const e of sel.picks) e.style.outline = ''; sel.picks = []; addedHand = false; matsOut = false; landOn = false; raiseHand(false); C.discard([], false); C.restore(); C.land(false); for (const h of C.list()) h.el.style.boxShadow = ''; C.counts(false, 0, false, false); },
     close() { ui.box.style.display = 'none'; },
     result: () => sel.picks.slice(),
     warm: [300, 900, 1600, HOLD, HOLD + 1200, MIX - 200, MIX + 200, BORN + 600, LAND0 + 400, LAND1 + 100, CAST + 500],
