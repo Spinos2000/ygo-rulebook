@@ -291,6 +291,21 @@ export function build(ctx) {
   /** 札が穴を通って出入りする見え方：穴の面（HC.z）より下の札は、カメラから見て穴の楕円の内側を通る所だけ見える（穴の手前の縁が札の下側を隠し、札の下端は穴の暗闇に沈む）。穴の面を通る所には、細い暗紫の光 */
   const holeU = { uW: { value: new THREE.Matrix4() }, CAMl: bg.u.CAM, HC: { value: new THREE.Vector4(0, 0, 0, 0) }, HD: { value: 1 } };
   window.__holeU = holeU;
+  /** 穴の手前の縁（札より手前に描く）：盛り上がった縁・手前の暗い影・紫の細い光。札の下端はこの弧の内側で切れて見える */
+  const rimU = { HCr: { value: 1 }, CAMl: bg.u.CAM, RA: { value: 0 } };
+  const rim = new THREE.Mesh(new THREE.PlaneGeometry(ER * 4.4, ER * 4.4), new THREE.ShaderMaterial({ uniforms: rimU, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vp; void main() { vp = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: ['varying vec2 vp; uniform float HCr, RA; uniform vec3 CAMl;',
+      'void main() { float Rr = HCr; if (Rr < .01 || RA < .003) discard; float d = length(vp); vec2 nd = normalize(CAMl.xy + vec2(1e-4)); float nk = smoothstep(-.05, .42, dot(vp / max(d, 1e-3), nd));',
+      '  float lip = smoothstep(Rr * .985, Rr * 1.012, d) * (1. - smoothstep(Rr * 1.06, Rr * 1.22, d));',
+      '  float sh = smoothstep(Rr * .72, Rr * .985, d) * (1. - step(Rr * .985, d));',
+      '  vec3 lc = mix(vec3(.2, .13, .3), vec3(.04, .025, .08), smoothstep(Rr * 1.0, Rr * 1.2, d));',
+      '  float ln = exp(-pow((d - Rr * .995) / (Rr * .014), 2.));',
+      '  lc += vec3(.6, .22, 1.) * ln * .9;',
+      '  float a1 = clamp(lip * .96 + ln * .8, 0., 1.), a2 = sh * .72 * (1. - a1);',
+      '  float al = a1 + a2; if (al < .003) discard; vec3 col = (lc * a1 + vec3(.012, .004, .035) * a2) / al;',
+      '  gl_FragColor = vec4(col, al * nk * RA); }'].join('\n') }));
+  rim.renderOrder = 4.8; rim.visible = false; window.__rimU = rimU;
   const holeCard = mt => { mt.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uWh: holeU.uW, CAMl: holeU.CAMl, HC: holeU.HC, HD: holeU.HD });
     sh.vertexShader = 'varying vec3 vHp; uniform mat4 uWh;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHp = (uWh * modelMatrix * vec4(transformed, 1.)).xyz;');
     sh.fragmentShader = 'varying vec3 vHp; uniform vec3 CAMl; uniform vec4 HC; uniform float HD;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', [
@@ -440,10 +455,12 @@ export function build(ctx) {
     // 背景（暗黒界の床）と机の面の雲（必須22）：始めから終わりまで
     const fogK = io(seg(t, 80, 900)) * (1 - io(seg(t, END - 900, END - 100)));
     const open = holeOpen(t), sinkB = pull(t), ph = spinPh(t) + idleSpin;
+    const pres = Math.max(io(seg(t, EM0 - 300, EM0 + 100)) * (1 - io(seg(t, EM1 - 100, EM1 + 400))), io(seg(t, SK0 - 300, SK0)) * (1 - io(seg(t, DROP, DROP + 350)))), ERt = ER * (1 + .14 * sinkB) * (1 + .5 * pres);   // 札が出入りする間だけ穴を札の幅の約2倍に広げる
+    let rimZ = 1e3, rimH = 1;
     bg.u.alpha.value = .97 * dim; bg.u.time.value = clock; bg.m.visible = dim > .002 && !(window.__dbgAura && (window.__dbgAura.bare || window.__dbgAura.hide === 'bg')); bg.m.position.set(bx, by, 0); bg.m2.visible = bg.m.visible; bg.m2.position.copy(bg.m.position); bg.u.SP.value.set(0, 0, R / K * .7);
-    for (const f of FOGS) { f.u.time.value = clock; f.u.SP.value.set(bx, by - bh * .1, R); f.m.visible = fogK > .01 && !(window.__dbgAura && (window.__dbgAura.bare || window.__dbgAura.hide === (f === fogFar ? 'far' : f === fogMid ? 'mid' : 'front'))); f.u.VC.value.set(bx, by, ER * (1 + .14 * sinkB), open); f.u.VS.value.set(ph, 0); }
+    for (const f of FOGS) { f.u.time.value = clock; f.u.SP.value.set(bx, by - bh * .1, R); f.m.visible = fogK > .01 && !(window.__dbgAura && (window.__dbgAura.bare || window.__dbgAura.hide === (f === fogFar ? 'far' : f === fogMid ? 'mid' : 'front'))); f.u.VC.value.set(bx, by, ERt, open); f.u.VS.value.set(ph, 0); }
     fogFar.u.k.value = fogK * .9; fogMid.u.k.value = fogK; fogFront.u.k.value = fogK * .8;
-    bg.u.VE.value.set(0, 0, ER * (1 + .14 * sinkB), open); holeU.HC.value.set(0, 0, HZ, ER * (1 + .14 * sinkB) * Math.sqrt(Math.max(open, 0)) * .96 * (window.__hr || 1)); holeU.HD.value = CH * kc * .5;
+    bg.u.VE.value.set(0, 0, ERt, open); holeU.HC.value.set(0, 0, HZ, ERt * Math.sqrt(Math.max(open, 0)) * .96); holeU.HD.value = CH * kc * .4;
     { bg.m.updateMatrixWorld(true); camera.updateMatrixWorld(); camera.getWorldPosition(camTmp); bg.m.worldToLocal(camTmp); bg.u.CAM.value.copy(camTmp); }
 
     // 紫の雷（雲の内側から光る・雲全体が一瞬紫に照らされる・穴の奥が時々光る）
@@ -467,7 +484,7 @@ export function build(ctx) {
     offer.holder.visible = oOn && !!CD;
     if (oOn) {
       const ru = seg(t, EM0, EM1), fu = seg(t, FD0, ADD), rs = riseOf(ru, handW), hand0 = newEl ? smoother(seg(t, ADD, ADD1)) : 0, own = t < ADD + 220 ? 1 : 0;
-      const hp = pxScale(tr, K * .55), hs = handW * hp.s / CW; pose(offer, fu, hp.p, hs, rs, clock);
+      const hp = pxScale(tr, K * .55), hs = handW * hp.s / CW; pose(offer, fu, hp.p, hs, rs, clock); if (fu < .01) { rimZ = rs.z; rimH = rs.s; }
       offer.card.opacity(rs.op * own); offer.card.children[0].material.opacity = rs.op * own;   // 札は不透明。手札の札が上に乗って完全に見えてから消える
       if (newEl) newEl.style.opacity = String(smoother(seg(t, ADD, ADD + 200)));
       heldAt = offer.holder.position.clone(); heldA = 0; heldW = 1; const ga = AU * io(seg(t, EM0 - 50, EM0 + 450)) * (1 - hand0) * rs.vis;
@@ -482,6 +499,7 @@ export function build(ctx) {
     const zhOf = P => Math.max(.15, Math.min(1.2, (P ? P.z : 1.25 * K) / (1.25 * K))), ZH = zhOf(heldAt);   // 札の高さに合わせて、霧に映す光の高さも変える
     { const g0 = heldAt ? behind(heldAt, 0).clone() : V(bx, by, 0); bg.u.GL.value[0].set(g0.x - bx, g0.y - by, 0, .1); for (const f of FOGS) { const g1 = heldAt ? behind(heldAt, (f === fogFront ? (window.__zt?.f ?? .7) : (window.__zt?.l ?? 1.0)) * K * ZH) : g0; f.u.SG.value[0].set(g1.x, g1.y, heldA * heldW * (f === fogFront ? 1.5 : .6) * PU * FL * (DBG.nosg && f !== fogFront ? 0 : 1)); } }
 
+    /* rim は下の捨てる札の処理のあとで更新する */
     /* ---- 捨てる札：手札から浮き、黒いオーラをまとって、中心の穴へ吸い込まれる ---- */
     const pr = chosen ? liveRect(chosen.el) : { left: midX - 30, top: hand.top, width: 60, height: 90 };
     const dW = chosen?.el?.offsetWidth || pr.width;
@@ -491,7 +509,7 @@ export function build(ctx) {
       const dc = faceOf(chosen), onc = t < DROP + 60; dc.holder.visible = onc && !!CD;
       if (onc) {
         const fu = 1 - seg(t, FLY0, FLY1), ru = 1 - seg(t, SK0, DROP), rs = riseOf(ru, dW), hp = pxScale(pr, K * .55), hs = dW * hp.s / CW;   // 逆再生
-        pose(dc, fu, hp.p, hs, rs, clock);
+        pose(dc, fu, hp.p, hs, rs, clock); if (fu < .01) { rimZ = Math.min(rimZ, rs.z); rimH = rs.s; }
         dc.card.opacity(rs.op); dc.card.children[0].material.opacity = rs.op;
         discAt = dc.holder.position.clone(); const dga = AU * io(seg(t, T0 + 100, T0 + 500)) * (1 - io(seg(t, DROP - 450, DROP + 50))) * rs.vis;
         const q = dc.holder.quaternion, hw = CW * dc.card.scale.x * .5, hh = CH * dc.card.scale.x * .5;
@@ -502,6 +520,7 @@ export function build(ctx) {
         lights(1, discAt.x, discAt.y, discA * .0);
       }
     }
+    { const par2 = bg.m.parent; if (par2 && par2 !== scene && rim.parent !== par2) par2.add(rim); rim.position.set(bx, by, HZ); rim.visible = !!par2 && open > .01 && !(window.__dbgAura && window.__dbgAura.norim); rimU.HCr.value = holeU.HC.value.w; rimU.RA.value = Math.min(1, pres * 1.6) * (1 - smoother(seg(rimZ - HZ, CH * rimH * .16, CH * rimH * .62))); }   // 穴の手前の縁：札が穴の面の近くにある間だけ、札より手前に描く
     // 穴へ向かって吸い込まれる雲の粒（捨てる間）
     if (sinkB > .02) for (let i = 0; i < (LIGHT ? 22 : 44); i++) {
       const f = (H(i + 331) + clock * (.55 + H(i + 332) * .4)) % 1, a = H(i + 333) * 6.283 + clock * (1.4 + 2.4 * (1 - f)) , r = ER * (2.6 - 2.3 * f) * (.7 + H(i + 334) * .6);
