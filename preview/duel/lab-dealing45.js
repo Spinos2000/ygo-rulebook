@@ -232,21 +232,25 @@ function cladFlame(scene, K, dark) {
       float fl(vec3 l, out float core) {
         float hw = SQ.y, hh = SQ.z; core = 0.;
         vec2 e = abs(l.xy) - vec2(hw, hh);
-        float ang = atan(l.y / hh, l.x / hw), N = 26.;
-        float pos = (ang / 6.2832 + .5) * N + sin(time * 1.7 + l.y / hw * 3.) * .12;   // 舌ごとの区画（ゆらぎで横にも揺れる）
-        float ci = floor(pos), u = fract(pos) - .5;
-        float h1 = fract(sin((ci + ${SEED}) * 12.9898) * 43758.5453), h2 = fract(sin((ci + ${SEED}) * 78.233 + 3.) * 43758.5453);
-        float Lg = hw * (.22 + .62 * h1) * (.72 + .28 * sin(time * (2. + h2 * 3.) + ci * 1.7) + .3 * n3(vec3(ci, time * 1.3, 4.)));   // 舌ごとに長さ・揺らぎが違う
-        vec2 eo = max(e, 0.);
-        float dO = length(vec2(eo.x * 2.8, l.y > 0. ? eo.y * .52 : eo.y * 4.));   // 上へは長く、横は短く、下はほとんど出ない
-        float rag = n3(vec3(l.x / hw * 5. + ${SEED}, l.y / hw * 2. - time * 3., l.z / hw * 2.));
-        dO += (rag - .5) * Lg * .3;
-        float r = clamp(1. - dO / Lg, 0., 1.), wdt = .5 * pow(r, .7), lat = smoothstep(wdt, wdt * .3, abs(u));   // 先へ行くほど細く尖る
-        float d = max(r * lat, .5 * clamp(1. - dO / (.09 * hw), 0., 1.));   // 舌のあいだも縁は細く光る
-        float inner = smoothstep(-.02 * hh, .05 * hh, max(e.x, e.y));   // 札の面の中は炎を出さない
-        float zf = exp(-pow(l.z / (hw * .55), 2.));
-        d *= inner * zf * (.8 + .4 * rag);
-        core = pow(d, 2.4); return d;
+        float inner = smoothstep(-.02 * hh, .04 * hh, max(e.x, e.y));               // 札の面の中は出さない（絵を隠さない）
+        float sx = l.x / hw, sy = l.y / hw, zz = l.z / hw, rise = time * 2.2;
+        // 熱で揺れる：下から上へ流れるノイズで座標をゆがめる（高いほど強い）→ 舌が曲がって揺れる
+        float up = clamp((l.y - hh) / (hw * .9), 0., 1.);
+        float wob = (n3(vec3(sx * 1.7 + ${SEED}, sy * 1.2 - rise * .8, zz)) - .5) * .8 * (.3 + up) + (n3(vec3(sx * 4.1 + 3., sy * 2.6 - rise * 1.5, zz * 2.)) - .5) * .22 * up;
+        vec2 eo = max(e + vec2(wob * hw * .5, 0.), 0.);
+        float dO = length(vec2(eo.x * 2.1, l.y > 0. ? eo.y * .5 : eo.y * 4.));    // 縁からの距離（上へ長く、横は短く、下はほとんど出ない）
+        // 炎の塊の高さ：縁に沿ってゆっくり変わる（根もとでつながる）＋舌ごとの長短（先が分かれる）
+        float lick = n3(vec3(sx * 5.4 + ${SEED}, sy * 1.6 - rise * .55, time * .3)) * .7 + n3(vec3(sx * 11.5, sy * 3.2 - rise, time * .5 + 5.)) * .3;
+        lick = clamp((lick - .3) * 2.3, 0., 1.);                                    // 長い舌と短い所をはっきり分ける
+        float Lg = hw * (.2 + 1.2 * lick * (.35 + .65 * lick));
+        float hgt = dO / Lg;                                                        // 0＝縁、1＝先
+        // 先がちぎれる：上へ流れるノイズで高い所を削る
+        float tear = clamp((n3(vec3(sx * 5.5, sy * 3.4 - rise * 1.6, zz * 2. + 2.)) * .6 + n3(vec3(sx * 12., sy * 7. - rise * 2.8 + 7., 6.)) * .4 - .25) * 2., 0., 1.);
+        float heat = 1. - hgt - (1. - tear) * (.1 + .9 * hgt) * .75 + .1;
+        float zf = exp(-pow(zz / .42, 2.));
+        float d = smoothstep(-.12, .5, heat) * inner * zf;                           // 縁ははっきり、外へ透明に溶ける
+        core = smoothstep(.45, 1.0, heat) * inner * zf;
+        return d;
       }
       void main(){
         vec3 ro = (uW * vec4(cameraPosition, 1.)).xyz, rd = normalize((uW * vec4(wp, 1.)).xyz - ro);
@@ -257,7 +261,7 @@ function cladFlame(scene, K, dark) {
         for (int i = 0; i < ${STEPS}; i++) {
           vec3 P = ro + rd * tk; float core; float d = fl(CM * (P - SP), core);
           if (d > .004) {
-            ${dark ? `float a = 1. - exp(-d * dt / SQ.y * 7.); vec3 c = mix(vec3(.09, .085, .11), vec3(.004, .0, .012), smoothstep(.2, .7, d)) + vec3(.1, .0, .2) * (1. - d) * .35; acc += (1. - A) * a * c; A += (1. - A) * a;` : `vec3 c = mix(vec3(.26, .32, .6), vec3(.85, .9, 1.05), smoothstep(.1, .75, d)) + vec3(1.1, 1.1, 1.25) * core; acc += c * d * dt / SQ.y * 3.0;`}
+            ${dark ? `float a = 1. - exp(-(d * .6 + core * 1.2) * dt / SQ.y * 4.6); vec3 c = mix(vec3(.17, .13, .24), vec3(.003, .0, .01), smoothstep(.02, .6, core * 1.7 + d * .3)) + vec3(.12, .0, .22) * (1. - d) * .3; acc += (1. - A) * a * c; A += (1. - A) * a;` : `vec3 c = mix(vec3(.2, .3, .7), vec3(.7, .82, 1.05), smoothstep(.15, .85, d)) + vec3(1.0, 1.0, 1.15) * core; acc += c * d * dt / SQ.y * 1.7;`}
           }
           tk += dt;
         }
@@ -288,7 +292,7 @@ export function build(ctx) {
   const bolt2 = bolts(scene, 180, 3.02, K * 1.2, [[.16, .0, .6], [.8, .14, 1.8], [1.6, 1.1, 2.5]]);
   const sparks = softMotes(scene, LIGHT ? 60 : 120, { order: 4.6 });
   const motes = softMotes(scene, LIGHT ? 140 : 280, { order: 3.5 }), puffs = softMotes(scene, 80, { order: 4.48, additive: false }), glow = softMotes(scene, 40, { order: 4.35 });
-  const ER = board.w * .24, EC = V(bx, by, 0);   // 台風の目の穴：プレイマットの中心
+  const ER = board.w * .135, EC = V(bx, by, 0);   // 台風の目の穴：プレイマットの中心
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); for (const m of card.children) m.renderOrder = 4.5; holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
   const castCard = cc ? make(cc.face) : null, offer = make(C.drawn.face);
