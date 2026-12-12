@@ -5,12 +5,13 @@
 // 表に無いカード・読み込みの失敗・時間切れ・重い端末は、自動で今の演出に戻る。
 export default {
   'サイクロン': { part: 'lab-cyclone.js', v: '20261211' },
-  'ハーピィの羽根帚': { part: 'lab-bt-harpie.js', v: '20261212220000' },
-  '神の宣告': { part: 'lab-bt-decree.js', v: '20261212220000' },
-  '聖なるバリア －ミラーフォース－': { part: 'lab-bt-mirror.js', v: '20261212220000' },
-  '奈落の落とし穴': { part: 'lab-bt-pit.js', v: '20261212220000' },
-  'ディメンション・マジック': { part: 'lab-bt-dimension.js', v: '20261212220000' },
-  '死者蘇生': { part: 'lab-bt-reborn.js', v: '20261212220000' },
-  'リビングデッドの呼び声': { part: 'lab-bt-living.js', v: '20261212220000' },
-  'ブラック・ホール': { part: 'lab-bt-hole.js', v: '20261212220000' },
+  'ハーピィの羽根帚': { part: 'lab-bt-harpie.js', v: '20261212233000' },
+  '神の宣告': { part: 'lab-bt-decree.js', v: '20261212233000' },
+  '聖なるバリア －ミラーフォース－': { part: 'lab-bt-mirror.js', v: '20261212233000' },
+  '奈落の落とし穴': { part: 'lab-bt-pit.js', v: '20261212233000' },
+  'ディメンション・マジック': { part: 'lab-bt-dimension.js', v: '20261212233000' },
+  '死者蘇生': { part: 'lab-bt-reborn.js', v: '20261212233000' },
+  'リビングデッドの呼び声': { part: 'lab-bt-living.js', v: '20261212233000' },
+  '早すぎた埋葬': { part: 'lab-bt-premature.js', v: '20261212233000' },
+  'ブラック・ホール': { part: 'lab-bt-hole.js', v: '20261212233000' },
 };

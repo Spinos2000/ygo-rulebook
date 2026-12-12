@@ -73,7 +73,7 @@ export function battlePart(cfg) {
     if (!made.has(key)) try { made.set(key, SOUNDS[cfg.sound].make(sounds, fx)); } catch (e) { console.warn('[演出] 音を作れません', e); made.set(key, null); }
     return made.get(key);
   };
-  const revive = cfg.kind === 'reborn' || cfg.kind === 'living';
+  const revive = cfg.kind === 'reborn' || cfg.kind === 'living' || cfg.kind === 'premature'; // 早すぎた埋葬も死者蘇生と同じ「卓」で動く
   const picking = revive || cfg.kind === 'dimension'; // 見本が指を待つ演出（対戦では選び終わっているので自動で進める）
   /* 追加の部品（postprocessing など）は中で 'three' などの名前で読むので、見本（lab-45.html）と同じ対応表を足してから読む */
   const addNames = () => {
@@ -166,7 +166,7 @@ export function battlePart(cfg) {
     }
 
     let built = false;
-    const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || emptySt, self, partHost, cast, isBuilt: () => built })
+    const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || (snap?.land?.self && view.zones[snap.land.self] ? snap.land.self : emptySt), self, partHost, cast, isBuilt: () => built })
       : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, partHost, isBuilt: () => built }) : null;
 
     let camera, fxPost = null;
@@ -213,7 +213,7 @@ export function battlePart(cfg) {
     const size = () => {
       const ratio = Math.min(1.25, devicePixelRatio || 1);
       for (const x of [low, high]) { x.r.setPixelRatio(ratio); x.r.setSize(W, H, false); const b = x.r.getDrawingBufferSize(new THREE.Vector2()); (x === high ? highPost() : x.post).size(b.x, b.y); }
-      const deep = cfg.kind === 'living', t = high.post.target; // リビングデッドは、お墓と札と煙の前後が正しく隠れるように奥行きの記録を持つ
+      const deep = cfg.kind === 'living' || cfg.kind === 'premature', t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
       if (t.depthBuffer !== deep) { t.depthBuffer = deep; t.dispose(); }
     };
     size();
@@ -324,8 +324,8 @@ export function battlePart(cfg) {
   function revival({ snap, host, view, G, caster, mineSeat, selfZone, self, partHost, cast, isBuilt }) {
     const land = snap ? snap.land : { zone: `${caster}:mz:2`, def: false };
     if (!land) throw new Error('降りるマスが無い');
-    const living = cfg.kind === 'living';
-    const seats = living ? [caster] : [mineSeat, 1 - mineSeat]; // 死者蘇生は両方の墓地、リビングデッドは使った側の墓地だけ
+    const own = cfg.kind !== 'reborn';
+    const seats = own ? [caster] : [mineSeat, 1 - mineSeat]; // 死者蘇生は両方の墓地、リビングデッド・早すぎた埋葬は使った側の墓地だけ
     let monsters = seats.flatMap(seat => (snap ? snap.graves?.[seat] || [] : [{ uid: 1, code: cfg.code, kind: 'monster', name: '', atk: 0, def: 0 }])
       .filter(c => c.kind === 'monster').map(c => ({ code: c.code, uid: c.uid, owner: seat === mineSeat ? 0 : 1, def: { name: c.name, atk: c.atk, def: c.def } })));
     const want = snap ? snap.want : 1;
