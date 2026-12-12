@@ -1145,6 +1145,14 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .droot .ask-btns .su-deck.k-mon { border-color: #d9741f !important; border-left: 8px solid #d9741f !important }
 .droot .ask-btns .su-deck.ask-sub { min-height: 50px }
 @media (max-width: 520px) { .droot .ask-box { padding: 14px } .droot .ask-card { gap: 10px } .droot .ask-face { --cw: 112px } .droot .ask-text > b { font-size: 17px } .droot .ask-text > p { font-size: 14.5px; line-height: 1.65 } .droot .ask-q { font-size: 15.5px } .droot .ask-btns .su-deck { min-height: 52px } .droot .ask-btns .su-deck.ask-sub { min-height: 46px } }
+
+/* 対戦画面の字をそろえる（12-12 先輩「対戦画面の字全部」）：日本語は Zen Kaku Gothic New、数字は Oswald。細い字は使わない（本文500以上、小さい字と数字は700） */
+.fx-layer { z-index: 31 }
+.droot :is(small, #actorHint, #oppInfo, .menu-note, .pc-only, .zl, .pstrip .think, .rul-id, .deck-fmt, .zone-tip small, .opt.cardopt small.wh, #goBtn small, .net-modes small, .rul-box h3 small, .pile .lbl, .pile-lbl) { font-weight: 700 !important }
+.droot :is(.pstrip .lp, .pile .cnt, .ctr b, .deck-n, #chain li > b, .ts) { font-family: var(--num) !important; font-weight: 700 !important }
+.droot #speech .speech-text, .droot #speech .speech-who { font-family: var(--display) !important }
+#endDlg .end-stats dd { font-family: "Oswald", "Zen Kaku Gothic New", sans-serif !important; font-weight: 700 !important }
+#endDlg .end-btns button small, #endDlg .end-stats dt { font-weight: 700 !important }
 `;
 
 export const MARKUP = `
@@ -1212,7 +1220,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261212-1715</p>
+    <p class="menu-note ver">版：20261212-1930</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

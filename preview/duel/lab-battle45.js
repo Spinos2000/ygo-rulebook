@@ -68,12 +68,13 @@ export function battlePart(cfg) {
   let sounds = null;
   const made = new Map(); // 作った音は使い回す（同じ場面なら同じ音）
   const soundFor = fx => {
-    if (!sounds || muted()) return null;
-    const key = JSON.stringify(cfg.sound === 'harpie' ? fx.breaks : revive ? fx.times : fx.cues);
+    if (!cfg.sound || !sounds || muted()) return null;
+    const key = JSON.stringify(cfg.sound === 'harpie' ? fx.breaks : revive ? fx.times : fx.cues || null);
     if (!made.has(key)) try { made.set(key, SOUNDS[cfg.sound].make(sounds, fx)); } catch (e) { console.warn('[演出] 音を作れません', e); made.set(key, null); }
     return made.get(key);
   };
   const revive = cfg.kind === 'reborn' || cfg.kind === 'living';
+  const picking = revive || cfg.kind === 'dimension'; // 見本が指を待つ演出（対戦では選び終わっているので自動で進める）
   /* 追加の部品（postprocessing など）は中で 'three' などの名前で読むので、見本（lab-45.html）と同じ対応表を足してから読む */
   const addNames = () => {
     if (document.querySelector('script[data-fx3d-names]')) return;
@@ -127,14 +128,14 @@ export function battlePart(cfg) {
       return { uid: c.uid, code: c.code, seat, zone, back: !!v?.back, rect: G.flat(v?.rect || view.zones[`${seat}:mz:2`]) };
     }).filter(Boolean);
     if (snap && !targets.length && cfg.kind === 'aimed') throw new Error('壊す札が見つからない');
-    if (revive) targets.length = 0; // 蘇生は壊さない（墓地の札を隠さない）
+    if (picking) targets.length = 0; // 蘇生・ディメンションは、この土台では壊さない（部品が自分で描く）
 
     /* 発動した札：盤面にあればその場所、手札からの発動は空いている魔法・罠の場所 */
     const used = Object.values(view.cards).map(c => c.zone);
     const emptySt = [2, 1, 3, 0, 4].map(i => `${caster}:st:${i}`).find(z => view.zones[z] && !used.includes(z)) || `${caster}:st:2`;
     const slotRect = G.flat(selfView?.zone ? view.zones[selfView.zone] : view.zones[emptySt]);
     const s = at(slotRect), side = Math.min(s.w, s.h), hand = at((caster === mineSeat ? view.hand0 : view.hand1) || slotRect), g = at(G.flat(view.piles[`${caster}:gy`]));
-    const w = cfg.kind === 'aimed' || revive ? side : s.w;
+    const w = cfg.kind === 'aimed' || picking ? side : s.w;
     const cast = { face: partHost.fx3dCard(cfg.code), placed: true, from: { x: hand.x, y: hand.y, w }, to: { x: s.x, y: s.y, w: w * .86 }, gy: { x: g.x, y: g.y, w: w * .7 } };
 
     let aimed = null, guarded;
@@ -165,7 +166,8 @@ export function battlePart(cfg) {
     }
 
     let built = false;
-    const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || emptySt, self, partHost, cast, isBuilt: () => built }) : null;
+    const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || emptySt, self, partHost, cast, isBuilt: () => built })
+      : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, partHost, isBuilt: () => built }) : null;
 
     let camera, fxPost = null;
     if (revive && ext?.pp) { // 追加の仕上げ（衝撃波・光の筋）は、専用のカメラで1回だけ作る
@@ -176,7 +178,7 @@ export function battlePart(cfg) {
     camera.fov = 2 * Math.atan(H / 2 / P) * 180 / Math.PI; camera.aspect = W / H;
     const scene = new THREE.Scene();
     let fx; // 組み立てに失敗した時は、足した部品を片づけてから今の演出へ
-    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: R, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
+    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: revive ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
       get guard() { return guard(); }, get targets() { return cfg.kind === 'aimed' ? aim() : null; } }); } catch (e) { R?.box.remove(); throw e; }
     built = true;
     const highPost = () => fxPost || high.post;
@@ -252,14 +254,13 @@ export function battlePart(cfg) {
 
     let white = null, sound = null, clock = 0, sounded = false, mounted = false, shown = false, drawn = 0, failed = false;
     /* 蘇生：見本は「選ぶ所」で指を待つ。対戦は卓でもう選んでいるので、同じ指の動きを順に自動で行う（待ちの間は見本と同じ場面で止まる） */
-    const PICK = 450, TURN = 900, PUT = R?.def ? 1900 : 1400;
+    const steps = R?.steps || [], PUT = steps.length ? steps[steps.length - 1][0] : 0; // [指を待ち始めてからの時間, 操作]。最後の操作で先へ進む
     let putTime = null, step = 0;
-    const partTime = at_ => { const t = at_ - LEAD; return !revive || t < fx.hold ? t : putTime === null ? fx.hold : fx.hold + (t - putTime); };
+    const partTime = at_ => { const t = at_ - LEAD; return !picking || t < fx.hold ? t : putTime === null ? fx.hold : fx.hold + (t - putTime); };
     const auto = at_ => {
-      const wait = at_ - LEAD - fx.hold; if (!revive || !host || putTime !== null || wait < PICK) return;
-      if (step === 0) { R.tapCard(); step = 1; }
-      else if (step === 1 && R.def && wait >= TURN) { R.turn(); step = 2; }
-      else if (wait >= PUT) { R.tapZone(); putTime = at_ - LEAD; api.end = LEAD + putTime + fx.end - fx.hold; }
+      const wait = at_ - LEAD - fx.hold; if (!picking || !host || putTime !== null) return;
+      while (step < steps.length && wait >= steps[step][0]) steps[step++][1]();
+      if (step === steps.length) { putTime = at_ - LEAD; api.end = LEAD + putTime + fx.end - fx.hold; }
     };
     const frame = at_ => {
       const t = partTime(at_), on = t >= 0 && t <= fx.end;
@@ -268,7 +269,7 @@ export function battlePart(cfg) {
       if (host) {
         const [sx, sy] = on ? shakeOf(camera, camHome, H) : [0, 0];
         let light = 1;
-        if (cfg.kind === 'aimed' || revive) { light = on ? fx.light(t) : 1; white.style.opacity = on && fx.white ? fx.white(t) : 0; }
+        if (cfg.kind === 'aimed' || picking) { light = on ? fx.light(t) : 1; white.style.opacity = on && fx.white ? fx.white(t) : 0; }
         else if (on) { const dark = clamp((t - 3900) / 900) * (1 - clamp((t - 7750) / 600)), shine = Math.max(0, 1 - Math.abs(t - 8300) / 700); light = 1 - .52 * dark + .28 * shine; }
         host.fx3dLook(light, sx, sy);
         if (self) host.fx3dHide(self.uid, true); // 発動した札は、演出の札に入れ替わる
@@ -279,13 +280,13 @@ export function battlePart(cfg) {
     };
 
     const api = {
-      end: LEAD + fx.end + (revive ? PUT : 0),
+      end: LEAD + fx.end + (picking ? PUT : 0),
       layout() {},
       draw(at_) {
         if (failed) return;
         drawn = at_;
         try {
-          if (!host) { if (!mounted) { mounted = true; if (revive) putTime = fx.hold; for (const t of [fx.end * .25, fx.end * .5, fx.end * .8]) frame(LEAD + t); } return; } // 描く準備：主な場面を1回ずつ
+          if (!host) { if (!mounted) { mounted = true; if (picking) putTime = fx.hold; for (const t of [fx.end * .25, fx.end * .5, fx.end * .8]) frame(LEAD + t); } return; } // 描く準備：主な場面を1回ずつ
           if (!mounted) {
             mounted = true;
             host.fx3dMount(low.r.domElement, high.r.domElement);
@@ -309,6 +310,7 @@ export function battlePart(cfg) {
         if (core.fxPost) { core.fxPost.look.source = null; core.fxPost.look.wave = -1; core.fxPost.look.rays = 0; }
         if (host && drawn < api.end - 200) sound?.stop(); // 途中で閉じた時だけ音を止める（最後まで出た時は余韻を残す）
         release({ part: fx, scene });
+        R?.done?.(); // 部品を片づけた後に、盤に置いた札も消す
         for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); }
       },
     };
@@ -353,11 +355,11 @@ export function battlePart(cfg) {
     box.appendChild(css);
     if (host) document.body.appendChild(box);
     const tap = q => box.querySelector(q)?.click(); // 部品はキーボードの押下（click）でも同じに動く
+    const turn = () => { const pad = box.querySelector('.pad'), o = { bubbles: true, isPrimary: true, pointerId: 7, button: 0, clientY: 200 }; pad?.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 100 })); pad?.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: 170 })); }; // 横に滑らせる＝守備表示
     return {
-      box, def: !!land.def,
-      tapCard: () => tap(`[data-card="${chosenIdx}"]`),
-      turn: () => { const pad = box.querySelector('.pad'), o = { bubbles: true, isPrimary: true, pointerId: 7, button: 0, clientY: 200 }; pad?.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 100 })); pad?.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: 170 })); }, // 横に滑らせる＝守備表示
-      tapZone: () => tap(`[data-zone="${landIdx}"]`),
+      box,
+      steps: [[450, () => tap(`[data-card="${chosenIdx}"]`)],
+        ...(land.def ? [[900, () => turn()]] : []), [land.def ? 1900 : 1400, () => tap(`[data-zone="${landIdx}"]`)]],
       ui: box, defRatio: 1, monsters, sample, piles,
       zones: keys.map(k => ({ el: spot(() => view.zones[k]), col: Number(k.split(':')[2]) })),
       counts: [null, null], base: seats.map(seat => snap?.graves?.[seat]?.length || 0),
@@ -365,6 +367,62 @@ export function battlePart(cfg) {
       clear() { if (placed) { host.fx3dUnplace(placed); placed = null; } },
       live() { if (!trap && host && self) trap = host.fx3dPlace(selfZone, cast.face, false, self.uid); return trap; },
       unlive() { if (trap) { host.fx3dUnplace(trap); trap = null; } },
+    };
+  }
+  /**
+   * ディメンション・マジックの見本が使う「卓」（ctx.dimension）を、対戦の写しから作る。
+   * リリースする札・手札の魔法使い・壊す札は対戦で選び終わっているので、同じ順に自動で指を動かす。
+   * 盤の札は、その場所に置いた札（place）を「選べる札」として渡す（部品が隠したり光らせたりする）
+   */
+  function sealing({ snap, host, view, G, caster, partHost, isBuilt }) {
+    const d = snap ? snap.dim : { rel: { uid: 1, code: cfg.code, name: '', zone: `${caster}:mz:2` }, hand: [{ uid: 2, code: cfg.code, name: '' }], foes: [{ uid: 3, code: cfg.code, name: '', zone: `${1 - caster}:mz:2` }], pick: 2, zone: `${caster}:mz:2`, def: false, foe: 3 };
+    if (!d) throw new Error('この形（壊さない・自分の札を壊す）は見本に無い');
+    const hi = d.hand.findIndex(c => c.uid === d.pick), fi = d.foes.findIndex(c => c.uid === d.foe);
+    if (hi < 0 || fi < 0) throw new Error('選んだ札が見つからない');
+    for (const k of [d.rel.zone, d.zone, ...d.foes.map(c => c.zone)]) if (!view.zones[k]) throw new Error(`マスが見つからない：${k}`);
+
+    /* 盤の上の札の大きさ（傾ける前）。部品は組み立ての時に傾ける前の場所を測る */
+    const flatCard = k => { const f = G.flat(view.zones[k]), w = (view.size?.w || f.width) * .72, h = w * 86 / 59, l = f.left + (f.width - w) / 2, t = f.top + (f.height - h) / 2; return { left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }; };
+    const blank = () => { const c = document.createElement('canvas'); c.width = 59 * 3; c.height = 86 * 3; return c; };
+    const placed = [];
+    const onBoard = (key, canvas, uid) => { const el = host ? host.fx3dPlace(key, canvas, false, uid) : null; if (el) placed.push(el); return el; };
+    const rectOn = (el, key) => () => (isBuilt() && el ? el.getBoundingClientRect() : flatCard(key));
+
+    const relFace = partHost.fx3dCard(d.rel.code), relEl = onBoard(d.rel.zone, relFace, d.rel.uid);
+    const rel = [{ el: { getBoundingClientRect: rectOn(relEl, d.rel.zone), style: relEl ? relEl.style : {} }, side: 0, col: Number(d.rel.zone.split(':')[2]), code: d.rel.code, name: d.rel.name, face: relFace }];
+    const foes = d.foes.map(c => {
+      const mark = onBoard(c.zone, blank(), `mark-${c.uid}`), own = mark ? mark.style : {};
+      const style = new Proxy({}, { get: (_, k) => own[k], set: (_, k, v) => { if (k === 'visibility') { if (v === 'hidden') host?.fx3dHide(c.uid, false); } else own[k] = v; return true; } });
+      return { el: { getBoundingClientRect: rectOn(mark, c.zone), style }, side: 1, col: Number(c.zone.split(':')[2]), code: c.code, name: c.name, face: partHost.fx3dCard(c.code) };
+    });
+
+    const box = document.createElement('div');
+    box.className = 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
+    const css = document.createElement('style'); // 自動で進むので、押す案内は出さない・指は受けない
+    css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto .ask,.fx3d-auto .back{display:none!important}';
+    box.appendChild(css);
+    if (host) document.body.appendChild(box);
+    /* 手札の魔法使い：手札の場所に並べる */
+    const area = view.hand0 || view.hand1, cw = Math.min(84, innerWidth / (d.hand.length + 1)), ch = cw * 86 / 59;
+    const cx = area ? area.left + area.width / 2 : innerWidth / 2, top = Math.min(innerHeight - ch - 8, area ? area.top : innerHeight - ch - 8);
+    const hand = d.hand.map((c, i) => {
+      const face = partHost.fx3dCard(c.code), el = document.createElement('canvas'); el.width = face.width; el.height = face.height; el.getContext('2d').drawImage(face, 0, 0);
+      el.style.cssText = `position:fixed;left:${cx + (i - (d.hand.length - 1) / 2) * cw * 1.08 - cw / 2}px;top:${top}px;width:${cw}px;height:${ch}px;border-radius:5px`;
+      box.appendChild(el);
+      return { el, code: c.code, name: c.name, def: null, face };
+    });
+    const gy = seat => ({ getBoundingClientRect: () => G.flat(view.piles[`${seat}:gy`]) });
+    let landed = null;
+    const tap = (row, i) => box.querySelector(`button[data-s="${row}"][data-i="${i}"]`)?.click();
+    return {
+      box, ui: box, rel, hand, foes, handBox: null, piles: [gy(caster), gy(1 - caster)], counts: [null, null], base: [0, 0],
+      landAt: d.zone === d.rel.zone ? null : { getBoundingClientRect: () => flatCard(d.zone) },
+      land(on) {
+        if (on && !landed && host) landed = host.fx3dPlace(d.zone, hand[hi].face, d.def, d.pick);
+        else if (!on && landed) { host.fx3dUnplace(landed); landed = null; }
+      },
+      steps: [[450, () => tap(0, 0)], [950, () => tap(1, hi)], [1600, () => tap(1, hi)], [2150, () => tap(2, fi)], [2500, () => {}]],
+      done() { for (const el of placed.splice(0)) host.fx3dUnplace(el); },
     };
   }
   return { build, load };

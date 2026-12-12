@@ -29,6 +29,8 @@ export function snapshotOf(info) {
     key: info.key, name: info.name || null, me: !!info.me, speed: info.speed || 1, board: rectOf(info.board),
     self: card(info.self), dest: list(info.dest), target: card(info.target), att: card(info.att),
     mons: list(info.mons), opp: list(info.opp), traps: list(info.traps),
+    dim: info.dim ? { rel: { ...card(info.dim.rel), atk: info.dim.rel.atk, def: info.dim.rel.def, zone: String(info.dim.rel.zone) }, hand: info.dim.hand.map(c => ({ ...card(c), atk: c.atk, def: c.def })),
+      foes: info.dim.foes.map(c => ({ ...card(c), atk: c.atk, def: c.def, zone: String(c.zone) })), pick: info.dim.pick, zone: String(info.dim.zone), def: !!info.dim.def, foe: info.dim.foe } : null, // ディメンション・マジック：選んだ札
     graves: info.graves ? info.graves.map(a => a.map(c => ({ ...card(c), kind: c.d.kind, atk: c.atk, def: c.def }))) : null, want: info.tgtUid ?? null, land: info.landAt ? { zone: String(info.landAt.zone), def: !!info.landAt.def } : null, // 蘇生の演出が使う（両方の墓地の札・降りるマス）
   };
   return { snap: freeze(snap), defs };
@@ -159,7 +161,7 @@ export function createFxPlugin(deps = {}) {
         if (mod.load) await withTimeout(Promise.resolve(mod.load()), loadMs, `演出の絵（${name}）`);
         const t0 = Date.now();
         await withTimeout(Promise.resolve(stage.prepare(row.part, mod, null)), loadMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
-        if (Date.now() - t0 > slowMs) { disabled = true; log(`描く準備が ${Date.now() - t0}ms かかる端末→以後は今の演出`); return null; }
+        if (Date.now() - t0 > slowMs) { disabled = true; log(`${name}：描く準備が ${Date.now() - t0}ms かかる端末→以後は今の演出`); return null; }
         return { stage, mod, file: row.part };
       })().catch(e => { log(`${name}：読めない→今の演出`, e && e.message); return null; }));
     }
@@ -211,5 +213,8 @@ export function createFxPlugin(deps = {}) {
     } catch (e) { log('差しこみ口で失敗→今の演出', e && e.message); return false; }
   }
 
-  return { tryPluginFx, warm, isDisabled: () => disabled };
+  /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
+  const has = name => { try { if (disabled || !canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
+
+  return { tryPluginFx, warm, has, isDisabled: () => disabled };
 }

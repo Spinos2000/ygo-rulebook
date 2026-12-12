@@ -14,7 +14,7 @@
 import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
-import { softMotes } from './lab-soft.js?v=20261205230933';
+import { softMotes } from './lab-soft.js';
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const TAU = Math.PI * 2, CR = CH / CW, PI2 = Math.PI / 2;
@@ -497,6 +497,7 @@ export function build(ctx) {
   const at = list => list.map(T => { const a = at3d(T.el.getBoundingClientRect()); return { ...T, at: a, w: Math.min(a.w, a.h / CR) }; });
   const REL = at(C.rel), FOE = at(C.foes), HAND = C.hand.map(T => ({ ...T }));
   const gyAt = C.piles.map(e => at3d(e.getBoundingClientRect()));
+  const landAt = C.landAt ? at3d(C.landAt.getBoundingClientRect()) : null; // 呼び出した札を置くマス（対戦で、リリースしたマスと違う時）
   const Wc = REL[0].w;   // 札の横幅（盤の座標）。棺の大きさのもと
   const K = Wc * .9, kc = Wc / CW;   // 棺はゾーンの枠より少しはみ出るくらい
   const env = goldEnv(ctx.renderer);
@@ -842,7 +843,7 @@ export function build(ctx) {
       } else if (hc.visible) {
         // 棺の中で仰向けに寝た札が、裏側をこちら（自分側）に向けて起き上がり、起ききると回って表が出る。そのあとマスへ降りる
         const ch = CR * Wc, sc1 = kc * lerp(.62, 1.05, out(seg(t, T.EMERGE, T.EMERGE + 700))), hh = ch * .5 * (sc1 / kc);
-        const S = V(R1c.x, R1c.y, zRest + .05 * K), U = V(R1c.x, R1c.y + .15 * ch, zRest + hh + .45 * K), Ee = V(raw1.x, R1c.y, .03);
+        const S = V(R1c.x, R1c.y, zRest + .05 * K), U = V(R1c.x, R1c.y + .15 * ch, zRest + hh + .45 * K), Ee = landAt ? V(landAt.x, landAt.y, .03) : V(raw1.x, R1c.y, .03);
         const A = io(seg(t, T.EMERGE, T.EMERGE + 570)), Cc = io(seg(t, LAND, T.EMERGE_END)), Bs = io(seg(t, LAND, LAND + 560));   // 棺が沈みきるまで宙に浮いたまま、そのあとマスへ   // 起き上がる → 裏を見せたまま少し間 → 回りながらマスへ降りる
         hc.rotation.order = 'ZXY'; hc.rotation.set(t < LAND ? A * Math.PI / 2 : lerp(Math.PI / 2, 0, Cc), 0, Math.PI + Math.PI * Bs);
         if (t < LAND) hc.position.set(lerp(S.x, U.x, A), lerp(S.y, U.y, A), lerp(S.z, U.z, A) + (t > T.EMERGE + 570 ? Math.sin((t - T.EMERGE - 570) / 160) * .04 * K : 0)); else hc.position.set(lerp(U.x, Ee.x, Cc), lerp(U.y, Ee.y, Cc), lerp(U.z, Ee.z, Cc));

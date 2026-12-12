@@ -1,7 +1,7 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261212-1715-dfecc8cf40';
-import { boardPath } from './board-tilt.js?v=20261212-1715-dfecc8cf40';
+import { partnerLine } from './lines.js?v=20261212-1930-18d84bb2a3';
+import { boardPath } from './board-tilt.js?v=20261212-1930-18d84bb2a3';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -497,14 +497,14 @@ function draw(S) {
   if (dmg > 0 && S.dmgT >= 0 && S.dmgT < 1400) {
     const k = S.dmgT / 1400, sc = S.dmgT < 140 ? .5 + S.dmgT / 140 * .9 : 1.4 - .3 * k;
     ctx.save(); ctx.translate(S.info.dmgAt.x, S.info.dmgAt.y - 34 * k); ctx.scale(sc * (S.god ? 1.25 : 1), sc * (S.god ? 1.25 : 1)); ctx.globalAlpha = 1 - Math.max(0, (k - .6) / .4);
-    ctx.font = '700 30px "Fredoka", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#2a0606'; ctx.strokeText('-' + dmg, 0, 0); ctx.fillStyle = S.god ? S.c2 : '#ff6b6b'; ctx.fillText('-' + dmg, 0, 0); ctx.restore();
+    ctx.font = '700 32px "Oswald", "Zen Kaku Gothic New", sans-serif'; ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#2a0606'; ctx.strokeText('-' + dmg, 0, 0); ctx.fillStyle = S.god ? S.c2 : '#ff6b6b'; ctx.fillText('-' + dmg, 0, 0); ctx.restore();
   }
   ctx.restore();
   if (S.chroma > .02) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,40,40,${S.chroma * .22})`; ctx.fillRect(-6 * S.chroma, 0, W, H); ctx.fillStyle = `rgba(40,120,255,${S.chroma * .22})`; ctx.fillRect(6 * S.chroma, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
   if (S.flash > .01) { ctx.fillStyle = `rgba(255,255,255,${S.flash * .5})`; ctx.fillRect(0, 0, W, H); }
   if (S.bars > 0) {
     const bh = 44 * ease(S.bars); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
-    if (S.bars > .5 && S.ret < 0) { ctx.fillStyle = hexA(S.c2, Math.min(1, (S.bars - .5) * 2) * .9); ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('― 神 の 一 撃 ―', W / 2, bh - 16); ctx.textAlign = 'left'; }
+    if (S.bars > .5 && S.ret < 0) { ctx.fillStyle = hexA(S.c2, Math.min(1, (S.bars - .5) * 2) * .9); ctx.font = '700 13px "Zen Kaku Gothic New", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('― 神 の 一 撃 ―', W / 2, bh - 16); ctx.textAlign = 'left'; }
   }
 }
 function drawRace(S, t) {
@@ -1128,26 +1128,26 @@ function summonDraw(S) {
     const bl = clipR ? clipR.left : 0, bw = clipR ? clipR.width : W, cx = bl + bw / 2, yb = plateY(S);
     ctx.globalAlpha = k2 * fo; ctx.save(); ctx.translate((1 - k2) * -60, 0); ctx.transform(1, 0, -.2, 1, 0, 0);
     ctx.fillStyle = 'rgba(10,10,14,.88)'; ctx.fillRect(-40, yb - 26, W + 120, 52); ctx.fillStyle = S.c; ctx.fillRect(-40, yb - 26, W + 120, 3); ctx.fillRect(-40, yb + 23, W + 120, 3);
-    ctx.restore(); ctx.textAlign = 'center'; ctx.fillStyle = S.c; ctx.font = '700 11px sans-serif';
+    ctx.restore(); ctx.textAlign = 'center'; ctx.fillStyle = S.c; ctx.font = '700 11px "Zen Kaku Gothic New", sans-serif';
     const head = `${S.plate.side ? `${S.plate.side}の` : ''}${S.plate.label}`, info = S.d.level != null ? `　★${S.d.level} ${S.d.attribute || ''}属性 ${S.d.race || ''}` : '';
-    const hl = `― ${head} ―${info}`; let hz = 11; while (hz > 9 && ctx.measureText(hl).width > bw - 16) { hz -= 1; ctx.font = `700 ${hz}px sans-serif`; }
+    const hl = `― ${head} ―${info}`; let hz = 11; while (hz > 9 && ctx.measureText(hl).width > bw - 16) { hz -= 1; ctx.font = `700 ${hz}px "Zen Kaku Gothic New", sans-serif`; }
     ctx.fillText(fitText(ctx, hl, bw - 16), cx, yb - 8);
     // カード名と攻撃力：幅に収まらない時は、まず文字を小さくして（11pxまで）、それでも入らない時だけ「…」で切る
     const line = `${S.d.name}　${S.pos === 'def' ? `DEF ${S.def}` : `ATK ${S.atk}`}`;
-    let fz = Math.min(22, Math.max(14, bw / 22)); ctx.font = `700 ${fz}px sans-serif`;
-    while (fz > 11 && ctx.measureText(line).width > bw - 16) { fz -= 1; ctx.font = `700 ${fz}px sans-serif`; }
+    let fz = Math.min(22, Math.max(14, bw / 22)); ctx.font = `700 ${fz}px "Zen Kaku Gothic New", sans-serif`;
+    while (fz > 11 && ctx.measureText(line).width > bw - 16) { fz -= 1; ctx.font = `700 ${fz}px "Zen Kaku Gothic New", sans-serif`; }
     ctx.fillStyle = '#fff'; ctx.fillText(fitText(ctx, line, bw - 16), cx, yb + 15); ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }
   // 短い演出：着地した後、カードの上に小さい札「★エース」
   if (S.chip && t >= S.chipAt && t < S.textEnd) {
     const a = Math.min(1, (t - S.chipAt) / 150) * textFade(S, t), fs = Math.max(12, Math.min(15, S.w * .18));
-    ctx.font = `700 ${fs}px sans-serif`; const tw = ctx.measureText(S.chip.label).width + 14, bx = x - tw / 2, by = y - S.h / 2 - fs - 12 - 6 * ease(Math.min(1, (t - S.chipAt) / 250));
+    ctx.font = `700 ${fs}px "Zen Kaku Gothic New", sans-serif`; const tw = ctx.measureText(S.chip.label).width + 14, bx = x - tw / 2, by = y - S.h / 2 - fs - 12 - 6 * ease(Math.min(1, (t - S.chipAt) / 250));
     ctx.globalAlpha = a; rr(ctx, bx, by, tw, fs + 8, (fs + 8) / 2); ctx.fillStyle = 'rgba(10,10,14,.85)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = S.chip.c; ctx.stroke();
     ctx.fillStyle = S.chip.c; ctx.textAlign = 'center'; ctx.fillText(S.chip.label, x, by + fs + 1); ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }
   if (k === 'god') {
     const bh = 44 * Math.min(1, t / 400) * soft((S.end - t) / SOFT_OUT);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
-    if (bh > 20) { ctx.fillStyle = '#fff1b0'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(godKind(S.d) ? '― 神 の 降 臨 ―' : '― 降 臨 ―', W / 2, bh - 16); ctx.textAlign = 'left'; }
+    if (bh > 20) { ctx.fillStyle = '#fff1b0'; ctx.font = '700 13px "Zen Kaku Gothic New", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(godKind(S.d) ? '― 神 の 降 臨 ―' : '― 降 臨 ―', W / 2, bh - 16); ctx.textAlign = 'left'; }
   }
 }

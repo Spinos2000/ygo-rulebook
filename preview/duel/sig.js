@@ -1,7 +1,7 @@
 // カードごとの専用演出（キャンバスに描く）。強力な制限カードの発動を、カード名と効果に合わせて見せる。
 // playSignature() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261212-1715-dfecc8cf40';
-import { boardPath } from './board-tilt.js?v=20261212-1715-dfecc8cf40';
+import { cardImg, backImg, fusionVortex, SOFT_OUT, soft } from './fx.js?v=20261212-1930-18d84bb2a3';
+import { boardPath } from './board-tilt.js?v=20261212-1930-18d84bb2a3';
 const TAU = Math.PI * 2;
 /** 画面の部品で作った演出の終わり：全体を SOFT_OUT かけて消す */
 const softOut = (el, speed) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SOFT_OUT / (speed || 1), easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }).finished;
@@ -2677,7 +2677,7 @@ function drawPitFront(p, t, U) {
     ctx.restore();
   }
 }
-const FONT = '"Zen Maru Gothic","M PLUS Rounded 1c","Hiragino Sans","Yu Gothic",sans-serif';
+const FONT = '"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif'; // 12-12：対戦画面の字をそろえる（DESIGN.md）
 function draw(S) {
   const t = S.t, B = S.B, U = S.U;
   ctx.save(); ctx.clearRect(-50, -50, W + 100, H + 100);
@@ -2776,10 +2776,10 @@ function draw(S) {
   if (S.scroll) {
     const k2 = Math.min(1, (t - S.scroll.t) / 600), sw = 200 * U, sh = 130 * U, y0 = B.cy - sh / 2;
     ctx.fillStyle = '#f3e6c4'; ctx.strokeStyle = '#8a6a1a'; ctx.lineWidth = 2; ctx.fillRect(B.cx - sw / 2 * k2, y0, sw * k2, sh); ctx.strokeRect(B.cx - sw / 2 * k2, y0, sw * k2, sh);
-    if (k2 > .9) { ctx.fillStyle = '#5a3a10'; ctx.textAlign = 'center'; ctx.font = `500 ${17 * U}px ${FONT}`; ctx.fillText('お触れ', B.cx, y0 + 34 * U); ctx.font = `${12 * U}px ${FONT}`; ctx.fillText('罠の効果を禁ずる', B.cx, y0 + 62 * U); ctx.textAlign = 'left'; }
-    if (S.seal) { const k3 = Math.min(1, (t - S.seal.t) / 200); ctx.fillStyle = `rgba(196,38,46,${k3})`; ctx.beginPath(); ctx.arc(B.cx + 55 * U, y0 + sh - 28 * U, 20 * U * (2 - k3), 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `500 ${14 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('令', B.cx + 55 * U, y0 + sh - 23 * U); ctx.textAlign = 'left'; }
+    if (k2 > .9) { ctx.fillStyle = '#5a3a10'; ctx.textAlign = 'center'; ctx.font = `700 ${17 * U}px ${FONT}`; ctx.fillText('お触れ', B.cx, y0 + 34 * U); ctx.font = `${12 * U}px ${FONT}`; ctx.fillText('罠の効果を禁ずる', B.cx, y0 + 62 * U); ctx.textAlign = 'left'; }
+    if (S.seal) { const k3 = Math.min(1, (t - S.seal.t) / 200); ctx.fillStyle = `rgba(196,38,46,${k3})`; ctx.beginPath(); ctx.arc(B.cx + 55 * U, y0 + sh - 28 * U, 20 * U * (2 - k3), 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${14 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('令', B.cx + 55 * U, y0 + sh - 23 * U); ctx.textAlign = 'left'; }
   }
-  if (S.counter) { const c = S.counter; ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(c.x, c.y, 13 * U, 0, TAU); ctx.fill(); ctx.fillStyle = '#1d1405'; ctx.font = `500 ${15 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('3', c.x, c.y + 5 * U); ctx.textAlign = 'left'; }
+  if (S.counter) { const c = S.counter; ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(c.x, c.y, 13 * U, 0, TAU); ctx.fill(); ctx.fillStyle = '#1d1405'; ctx.font = `700 ${15 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('3', c.x, c.y + 5 * U); ctx.textAlign = 'left'; }
 
   ctx.globalCompositeOperation = 'lighter';
   if (S.hole) {
@@ -2935,9 +2935,9 @@ function draw(S) {
   // 照準（ナイト・ショット）
   if (S.scope) { const c = S.scope.c, k9 = Math.min(1, (t - S.scope.t) / 500), R = Math.max(60 * U, (260 - 200 * k9) * U); ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(c.x, c.y, R, 0, TAU, true); ctx.fill(); ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, TAU); ctx.moveTo(c.x - R, c.y); ctx.lineTo(c.x + R, c.y); ctx.moveTo(c.x, c.y - R); ctx.lineTo(c.x, c.y + R); ctx.stroke(); ctx.beginPath(); ctx.arc(c.x, c.y, 8, 0, TAU); ctx.stroke(); }
   // 警報（神の警告）
-  if (S.alarm) { const ph = (t - S.alarm.t) / 130, z = 1.3 * U; ctx.fillStyle = `rgba(255,40,30,${.18 + .14 * Math.sin(ph)})`; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(255,74,61,.95)'; ctx.beginPath(); ctx.moveTo(B.cx, B.cy - 40 * z); ctx.lineTo(B.cx + 38 * z, B.cy + 26 * z); ctx.lineTo(B.cx - 38 * z, B.cy + 26 * z); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `500 ${34 * z}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('!', B.cx, B.cy + 18 * z); ctx.textAlign = 'left'; }
-  if (S.lock) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = `500 ${13 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('チェーン不可', B.cx, B.cy - 70 * U); ctx.textAlign = 'left'; }
-  if (S.clock) { ctx.fillStyle = '#fff'; ctx.font = `500 ${13 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('2回目のスタンバイに融合召喚', S.clock.x, S.clock.y + 72 * U); ctx.textAlign = 'left'; }
+  if (S.alarm) { const ph = (t - S.alarm.t) / 130, z = 1.3 * U; ctx.fillStyle = `rgba(255,40,30,${.18 + .14 * Math.sin(ph)})`; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(255,74,61,.95)'; ctx.beginPath(); ctx.moveTo(B.cx, B.cy - 40 * z); ctx.lineTo(B.cx + 38 * z, B.cy + 26 * z); ctx.lineTo(B.cx - 38 * z, B.cy + 26 * z); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${34 * z}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('!', B.cx, B.cy + 18 * z); ctx.textAlign = 'left'; }
+  if (S.lock) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = `700 ${13 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('チェーン不可', B.cx, B.cy - 70 * U); ctx.textAlign = 'left'; }
+  if (S.clock) { ctx.fillStyle = '#fff'; ctx.font = `700 ${13 * U}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('2回目のスタンバイに融合召喚', S.clock.x, S.clock.y + 72 * U); ctx.textAlign = 'left'; }
   if (S.chroma > .03) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,30,30,${S.chroma * .25})`; ctx.fillRect(-8 * S.chroma, 0, W, H); ctx.fillStyle = `rgba(30,120,255,${S.chroma * .25})`; ctx.fillRect(8 * S.chroma, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
   if (S.invert > .05) { ctx.globalCompositeOperation = 'difference'; ctx.fillStyle = `rgba(255,255,255,${Math.min(1, S.invert)})`; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
   if (S.flash > .01) { ctx.fillStyle = `rgba(${S.flashC},${S.flash * .5})`; ctx.fillRect(0, 0, W, H); }
@@ -2948,6 +2948,6 @@ function draw(S) {
     ctx.fillStyle = 'rgba(10,10,14,.9)'; ctx.fillRect(-60, y - bh / 2, W + 200, bh);
     if (T.rb) { const g = ctx.createLinearGradient(0, 0, W, 0); for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, hsl(i * 60, 62, 1)); ctx.fillStyle = g; } else ctx.fillStyle = T.col;
     ctx.fillRect(-60, y - bh / 2, W + 200, 3); ctx.fillRect(-60, y + bh / 2 - 3, W + 200, 3);
-    ctx.restore(); ctx.fillStyle = '#fff'; ctx.font = `500 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T.text, W / 2, y + 1); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
+    ctx.restore(); ctx.fillStyle = '#fff'; ctx.font = `700 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T.text, W / 2, y + 1); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
   }
 }
