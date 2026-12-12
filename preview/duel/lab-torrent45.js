@@ -14,7 +14,7 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const AQUA = [.3, .7, .76], ICE = [.95, 1.08, 1.16], DEEP = [.015, .12, .22], PURPLE = [.36, .22, .6], GREEN = [.14, .56, .42];
 
 /* 時刻（ミリ秒） */
-const END = 9600, CHARGE = 1100, ERUPT = 2300, WAVE1 = 2950, WAVE2 = 3650, CRACK = 4800, STEP = 270, BREAK = 420, GATHER = 6950, FLASH = 7950;
+const END = 9600, CHARGE = 1100, ERUPT = 2300, WAVE1 = 2950, WAVE2 = 3650, CRACK = 4800, STEP = 270, BREAK = 420, GATHER = 6950, FLASH = 7950, DRAIN0 = 6550, DRAIN1 = 8050;   // 水が引く間
 
 const NOISE = `float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -193,21 +193,21 @@ function crownMesh(scene, { R0, R1, Hc, seed, inward = 0 }) {
 
 /* ---------- 深淵：盤の中央が底知れない渦になって落ちこむ（立体のすり鉢。重いうねり・渦を巻いて落ちる泡の筋・中心は光の届かない黒） ---------- */
 function abyss(scene, { U, C }) {
-  const u = { time: { value: 0 }, k: { value: 0 }, R: { value: U }, D: { value: 0 }, U: { value: U }, C: { value: new THREE.Vector3(C.x, C.y, 0) } };
+  const u = { time: { value: 0 }, k: { value: 0 }, R: { value: U }, D: { value: 0 }, U: { value: U }, C: { value: new THREE.Vector3(C.x, C.y, 0) }, drain: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, LIGHT ? 96 : 180, LIGHT ? 32 : 60), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `${NOISE}
-      uniform vec3 C; uniform float R, D, U, time;
+      uniform vec3 C; uniform float R, D, U, time, drain;
       varying vec3 nv, ev; varying vec2 st;
       vec3 surf(float a, float q){
         float th = a * 6.28318, sw = th + 2.3 * log(q + .08) - time * 1.25;
         float swell = (n3(vec3(cos(sw) * 2.2, sin(sw) * 2.2, q * 3.2 - time * .55)) - .5) * .85 + (n3(vec3(cos(sw) * 6., sin(sw) * 6., q * 9. + time * .9)) - .5) * .26;
         float rim = exp(-pow((q - .74) / .13, 2.)) * (.2 + .85 * n3(vec3(cos(th) * 3. - time * .5, sin(th) * 3., time * .7)));
-        float z = -D * pow(1. - smoothstep(0., .8, q), 1.6) + (swell * smoothstep(.06, .4, q) + rim * .55) * U * (1. - smoothstep(.86, 1., q));
+        float z = -D * pow(1. - smoothstep(0., .8, q), 1.6) + (swell * (1. - drain * .75) * smoothstep(.06, .4, q) + rim * .55 * (1. - smoothstep(0., .6, drain))) * U * (1. - smoothstep(.86, 1., q));   // 勢いが落ちて水位が下がる
         return C + vec3(cos(th) * q * R, sin(th) * q * R * .92, z + .012); }
       void main(){ float a = position.x + .5, q = position.y + .5; vec3 p = surf(a, q), ta = surf(a + .004, q) - p, tq = surf(a, q + .012) - p;
         vec4 mv = modelViewMatrix * vec4(p, 1.); ev = -mv.xyz; nv = normalize(normalMatrix * cross(ta, tq + vec3(1e-5))); st = vec2(a, q); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `${NOISE} ${WATER}
-      varying vec3 nv, ev; varying vec2 st;
+      varying vec3 nv, ev; varying vec2 st; uniform float drain;
       void main(){
         if (st.y > .93 || k < .004) discard;
         float q = st.y, th = st.x * 6.28318, sw = th + 2.3 * log(q + .08) - time * 1.25;
@@ -217,13 +217,58 @@ function abyss(scene, { U, C }) {
         float line = smoothstep(.56, .8, streak) * smoothstep(.12, .5, q) * (1. - smoothstep(.8, .98, q));
         float grain = n3(vec3(cos(th) * 40., sin(th) * 40., q * 60. + time * 9.));
         c.rgb = mix(c.rgb, vec3(.17, .34, .42) * (.4 + 1.2 * grain), line * .75);                  // 渦に引きこまれる泡の筋
-        float dark = smoothstep(.06, .62, q);
+        float dark = smoothstep(.06 * (1. - drain), .62 * (1. - .7 * drain), q);
         c.rgb += (vec3(.07, .006, .16) * smoothstep(.45, .8, fbm(vec3(cos(sw) * 1.6, sin(sw) * 1.6, q * 2. - time * .2))) + vec3(.0, .075, .045) * smoothstep(.5, .85, fbm(vec3(cos(sw) * 2.1 + 4., sin(sw) * 2.1, q * 2.6 + time * .25)))) * smoothstep(.18, .5, q);   // 底から差す淡い光
         c.rgb *= .015 + .985 * dark * dark;                                                      // 底は光が届かない
         float edge = n3(vec3(cos(th) * 5., sin(th) * 5., time * .8));
         c.a = k * (1. - smoothstep(.68 + edge * .16, 1., q)) * mix(1., c.a, dark);
+        if (drain > .001) {
+          // 外の端から舌の形に引いていき、膜は渦を巻く筋にちぎれて細くなる
+          vec3 sp = vec3(cos(sw) * 5.5, sin(sw) * 5.5, q * 2.4 + time * 1.3);
+          float fil = fbm(sp) * .7 + n3(sp * vec3(2.4, 2.4, 1.7)) * .3;
+          float line = mix(1.14, -.02, drain * drain * .5 + drain * .5) + (fbm(vec3(cos(th) * 3.2, sin(th) * 3.2, 4.)) - .5) * .55 * min(1., drain * 3.);
+          float body = 1. - smoothstep(line - .16, line, q);                                  // まだ水がある内側
+          float cut = mix(.1, .64, smoothstep(.15, 1., drain + (q - .5) * .45 * drain));
+          float streak = smoothstep(cut - .045, cut + .045, fil);
+          float thread = smoothstep(cut + .06, cut + .13, fil) * (1. - smoothstep(line, line + .3, q));  // 引いた跡に残る細い筋
+          float keep = max(body * mix(1., streak, smoothstep(.2, .85, drain)), thread * (1. - body) * .9);
+          float lipf = max((1. - smoothstep(cut + .01, cut + .13, fil)) * streak * body, (1. - smoothstep(0., .07, abs(q - line + .05))) * .8) * smoothstep(.05, .3, drain);
+          c.rgb = mix(c.rgb, vec3(.33, .45, .53) * (.5 + 1.1 * grain), lipf * .75);             // 膜の縁の泡と照り
+          c.a *= keep * mix(1., .82, drain);
+        }
         gl_FragColor = c; }` }));
   m.frustumCulled = false; m.renderOrder = -1; m.visible = false; scene.add(m);
+  return { m, u };
+}
+
+/* ---------- 水が引いた跡：机に残る泡の網目と濡れ（中央へ寄りながら、ぷつぷつ消える） ---------- */
+function residue(scene, { U, C }) {
+  const u = { line: { value: 1.2 }, since: { value: 0 }, fade: { value: 0 }, k: { value: 0 }, R: { value: 3.25 * U }, U: { value: U } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(7.6 * U, 7.2 * U), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 d; void main(){ d = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `${NOISE} varying vec2 d; uniform float line, since, fade, k, R, U;
+      // 泡の粒の並び：いちばん近い2粒との差が小さい所が、泡の膜の縁
+      vec3 cells(vec2 p){ vec2 i = floor(p), f = fract(p); float a = 8., b = 8., id = 0.;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); vec3 c = vec3(i + g, 1.);
+          vec2 o = vec2(h3(c), h3(c + 17.3)); float l = length(g + o - f); if (l < a) { b = a; a = l; id = h3(c + 5.1); } else if (l < b) b = l; }
+        return vec3(a, b - a, id); }
+      void main(){
+        float r = length(d * vec2(1., 1.08)) / R;
+        if (r > 1.25 || k < .004) discard;
+        float th = atan(d.y, d.x), a = th + since * .5 * (1.2 - min(r, 1.));
+        vec2 p = vec2(cos(a), sin(a)) * length(d) / U * (1. + since * .14);                        // 泡は中央へ寄っていく
+        float patch_ = smoothstep(.4, .72, fbm(vec3(p * 1.15, 2.)) + (n3(vec3(p * 5., 6.)) - .5) * .3);
+        vec2 warp = vec2(n3(vec3(p * 3., since * .3)), n3(vec3(p * 3. + 7., since * .3))) - .5;
+        vec3 big = cells(p * 6.5 + warp * 1.4), tiny = cells(p * 17. + warp * 2.5);
+        float froth = (1. - smoothstep(.02, .14, big.y)) * .7 * step(.3, big.z) + (1. - smoothstep(.04, .26, tiny.y)) * .55 + (1. - smoothstep(.1, .3, tiny.x)) * step(.72, tiny.z) * .9;
+        float shown = smoothstep(line - .04, line + .14, r) * (1. - smoothstep(.86, 1.18, r + (n3(vec3(p * 1.7, 1.)) - .5) * .35));
+        float live = smoothstep(fade * 1.15 - .14, fade * 1.15 + .02, n3(vec3(p * 3.6, 11.)) * .7 + tiny.z * .3);
+        float foam = shown * live * clamp(froth * patch_, 0., 1.);
+        float wet = shown * (1. - fade) * (.16 + .2 * smoothstep(.45, .75, fbm(vec3(p * .9 + 4., since * .2))));
+        float sheen = pow(smoothstep(.62, .92, fbm(vec3(p * 2.3, since * .35 + 3.))), 2.) * shown * (1. - fade) * .6;
+        vec3 col = mix(vec3(.001, .02, .035), vec3(.42, .53, .62), clamp(foam + sheen * .45, 0., 1.));
+        gl_FragColor = vec4(col, k * clamp(foam * .68 + wet + sheen * .16, 0., 1.)); }` }));
+  m.position.set(C.x, C.y, .016); m.renderOrder = .7; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
 
@@ -242,10 +287,10 @@ function waveShadow(scene) {
 
 /* ---------- 深海の底（レイヤー1）：水面の光のゆらぎ・紫と緑の光・中央の渦と寄せる波紋 ---------- */
 function seabed(scene, board) {
-  const u = { time: { value: 0 }, k: { value: 0 }, c: { value: new THREE.Vector2(board.x, board.y) }, sc: { value: board.w * .5 }, pull: { value: 0 }, burst: { value: 0 }, whirl: { value: 0 } };
+  const u = { time: { value: 0 }, k: { value: 0 }, c: { value: new THREE.Vector2(board.x, board.y) }, sc: { value: board.w * .5 }, pull: { value: 0 }, burst: { value: 0 }, whirl: { value: 0 }, ebb: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * 5, board.h * 4), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 wp; void main(){ vec4 w = vec4(position, 1.); wp = (position.xy); gl_Position = projectionMatrix * modelViewMatrix * w; }',
-    fragmentShader: `${NOISE} varying vec2 wp; uniform float time, k, sc, pull, burst, whirl; uniform vec2 c;
+    fragmentShader: `${NOISE} varying vec2 wp; uniform float time, k, sc, pull, burst, whirl, ebb; uniform vec2 c;
       float caustic(vec2 p, float t){ vec2 w = p + (vec2(n3(vec3(p * 1.3, t * .5)), n3(vec3(p * 1.3 + 5., t * .5))) - .5) * 1.1;
         float a = abs(n3(vec3(w * 2.1, t * .65)) - .5), b = abs(n3(vec3(w * 2.6 + 11., -t * .55)) - .5); return pow(1. - clamp((a + b) * 1.9, 0., 1.), 3.2); }
       void main(){
@@ -263,7 +308,13 @@ function seabed(scene, board) {
         col += vec3(.014, .09, .11) * arm * min(1., whirl * .9) * exp(-r * .8) * (.2 + 1.2 * fbm(vec3(p * 6., time)));
         col += vec3(.16, .3, .38) * exp(-r * r * 12.) * burst * .7;
         col *= mix(1., .06, smoothstep(.9, 3.4, r));
-        gl_FragColor = vec4(col, k); }` }));
+        float a = k;
+        if (ebb > .001) {
+          float line = mix(6., -.4, ebb) + (fbm(vec3(cos(an) * 3.4, sin(an) * 3.4, time * .25)) - .5) * .8;
+          a *= (1. - smoothstep(line - 2.4, line, r)) * (1. - .45 * smoothstep(.25, 1., ebb));
+          col += vec3(.02, .07, .09) * (1. - smoothstep(0., .14, abs(r - line + .28))) * smoothstep(.45, .75, fbm(vec3(p * 9., time)));   // 引き際の水の照り
+        }
+        gl_FragColor = vec4(col, a); }` }));
   m.position.set(board.x, board.y, -.05); m.renderOrder = -3; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -511,7 +562,7 @@ export function build(ctx) {
   }
   const jets = JETS.map(j => ({ ...j, ...jetMesh(scene, j, C) }));
   const arms = Array.from({ length: 5 }, (_, i) => armMesh(scene, { a0: i / 5 * 6.283, U, C, seed: i * 1.9 + .4 }));
-  const pit = abyss(scene, { U, C }), shade = waveShadow(scene);
+  const pit = abyss(scene, { U, C }), shade = waveShadow(scene), left = residue(scene, { U, C });
   const crowns = [
     { ...crownMesh(scene, { R0: .25 * U, R1: 2.9 * U, Hc: 1.25 * U, seed: 2.2 }), t0: ERUPT - 40, dur: 1250 },
     { ...crownMesh(scene, { R0: .15 * U, R1: 1.35 * U, Hc: 2.0 * U, seed: 5.6 }), t0: ERUPT + 90, dur: 1100 },
@@ -547,13 +598,15 @@ export function build(ctx) {
 
   const draw = t => {
     const s = t / 1000;
-    const deep = io(seg(t, 0, 800)) * (1 - io(seg(t, FLASH + 150, FLASH + 1100)));
+    const deep = io(seg(t, 0, 800)) * (1 - io(seg(t, 8500, 9150)));
+    const drain = Math.pow(seg(t, DRAIN0, DRAIN1), 1.15), ebb = io(seg(t, 7100, 8900));
+    const slow = Math.max(0, Math.min(s, 8.3) - 6.55), flowT = s - slow * slow * .15 - Math.max(0, s - 8.3) * .52;      // 勢いが落ちる
     const pull = io(seg(t, CHARGE, ERUPT - 150)) * (1 - io(seg(t, ERUPT, ERUPT + 500)));
     const burst = seg(t, ERUPT, ERUPT + 160) * (1 - .65 * io(seg(t, ERUPT + 200, ERUPT + 1400))) * (1 - io(seg(t, GATHER, FLASH)));
     const whirl = io(seg(t, GATHER - 500, GATHER + 500)) * (1 - io(seg(t, FLASH, FLASH + 500)));
 
-    bed.u.time.value = s; bed.u.k.value = deep; bed.u.pull.value = pull; bed.u.burst.value = burst; bed.u.whirl.value = whirl * (1 + seg(t, GATHER, FLASH) * 1.6); bed.m.visible = deep > .002;
-    fog.u.time.value = s; fog.u.k.value = deep; fog.u.pull.value = pull + whirl; fog.m.visible = deep > .002;
+    bed.u.time.value = s; bed.u.k.value = deep; bed.u.pull.value = pull; bed.u.burst.value = burst; bed.u.whirl.value = whirl * (1 + seg(t, GATHER, FLASH) * 1.6); bed.m.visible = deep > .002; bed.u.ebb.value = ebb;
+    fog.u.time.value = s; fog.u.k.value = deep * (1 - ebb); fog.u.pull.value = pull + whirl; fog.m.visible = deep > .002;
     fog.m.updateWorldMatrix(true, false); camera.updateWorldMatrix(true, false);
     fog.u.cam.value.copy(camera.position).applyMatrix4(inv.copy(fog.m.matrixWorld).invert());
 
@@ -731,6 +784,22 @@ export function build(ctx) {
         drops.put(p.x + Math.cos(g) * sp * d, p.y + Math.sin(g) * sp * d, z, (.018 + H(i + c.i) ** 2 * .06) * U * (1 - d * .7), Math.cos(g) * sp, Math.sin(g) * sp, up - 6.4 * d);
       }
     }
+    {
+      const gulp = (t - (DRAIN1 - 330)) / 1000;                                                    // 渦が閉じる時のひと跳ね
+      if (gulp > 0 && gulp < 1) for (let i = 0; i < (LIGHT ? 26 : 40); i++) {
+        const g = H(i + 1201) * 6.283, sp = .15 + H(i + 1202) * .9, up = 1.4 + H(i + 1203) * 2.6, z = .05 + (up * gulp - 3.6 * gulp * gulp) * U; if (z < 0) continue;
+        drops.put(C.x + Math.cos(g) * sp * gulp, C.y + Math.sin(g) * sp * gulp, z, (.012 + H(i + 1204) ** 3 * .05) * U, Math.cos(g) * sp, Math.sin(g) * sp, up - 7.2 * gulp);
+      }
+      if (t > DRAIN0 && t < 9350) {                                                                // 机に残る水滴（少しずつ小さくなる）
+        const line = lerp(1.12, -.06, drain);
+        for (let i = 0; i < (LIGHT ? 46 : 70); i++) {
+          const g = H(i + 1301) * 6.283, q = .15 + H(i + 1302) * .85; if (q < line) continue;
+          const life = 1 - io(seg(t, 8100 + H(i + 1303) * 700, 8750 + H(i + 1304) * 600)); if (life <= 0) continue;
+          const R = q * 3.0 * U * (1 - .05 * seg(t, DRAIN0, 9350));
+          drops.put(C.x + Math.cos(g) * R, C.y + Math.sin(g) * R * .92, .03, (.008 + H(i + 1305) ** 4 * .045) * U * life, .02, .02, .01);
+        }
+      }
+    }
     drops.end();
 
     // 引き寄せの渦の腕
@@ -742,11 +811,11 @@ export function build(ctx) {
 
     // 深淵：引き寄せで口を開け、明転で閉じる
     {
-      const on = t > CHARGE - 350 && t < FLASH + 150; pit.m.visible = on;
+      const on = t > CHARGE - 350 && t < DRAIN1 + 300; pit.m.visible = on;
       if (on) {
         const open = io(seg(t, CHARGE - 350, ERUPT + 500));
-        pit.u.time.value = s; pit.u.k.value = io(seg(t, CHARGE - 350, CHARGE + 350)) * (1 - io(seg(t, FLASH - 150, FLASH + 120)));
-        pit.u.R.value = (1.5 + 1.9 * open) * U; pit.u.D.value = 2.9 * U * open;
+        pit.u.time.value = flowT; pit.u.drain.value = drain; pit.u.k.value = io(seg(t, CHARGE - 350, CHARGE + 350)) * (1 - io(seg(t, DRAIN1 - 200, DRAIN1 + 280)));
+        pit.u.R.value = (1.5 + 1.9 * open) * U * (1 - .12 * drain); pit.u.D.value = 2.9 * U * open * (1 - .45 * io(seg(drain, .35, 1)));
       }
     }
     // 大波の影：波より先に盤と札へ落ちる
@@ -758,6 +827,24 @@ export function build(ctx) {
         shade.m.position.set(C.x, w.u.Y.value - len * .42, .02); shade.m.scale.set(board.w * 1.6, len, 1); shade.u.k.value = k; dim = k;
       }
       for (const c of cards) c.card.traverse(o => { if (o.isMesh && o.material.color) { if (!o.userData.col) o.userData.col = o.material.color.clone(); o.material.color.copy(o.userData.col).multiplyScalar(1 - .5 * dim); } });
+    }
+
+    // 水が引く：筋になった水が渦の中心へ流れ落ち、最後にひと跳ねして閉じる。机には泡と水滴が少し残って消える
+    {
+      const on = t > DRAIN0 && t < 9350; left.m.visible = on;
+      if (on) {
+        left.u.line.value = lerp(1.12, -.06, drain); left.u.since.value = (t - DRAIN0) / 1000;
+        left.u.fade.value = io(seg(t, 8050, 9300)); left.u.k.value = io(seg(t, DRAIN0, DRAIN0 + 500)) * (1 - io(seg(t, 9000, 9350)));
+      }
+      if (t > DRAIN0 && t < DRAIN1) {
+        const gk = io(seg(t, DRAIN0, DRAIN0 + 350)) * (1 - io(seg(t, DRAIN1 - 450, DRAIN1))), reach = lerp(3.0, .5, drain) * U;
+        for (let i = 0; i < (LIGHT ? 110 : 180); i++) {
+          const f = ((t - DRAIN0) / (620 + H(i + 1101) * 420) + H(i + 1102)) % 1, ff = f * f, a = (i % 9) / 9 * 6.283 + H(i + 1103) * .45 + f * 2.6 - flowT * 1.25;
+          const R = (1 - ff) * reach * (.75 + H(i + 1104) * .45) + .06, sp = 1 + 3.4 * f;
+          splash.put(C.x + Math.cos(a) * R, C.y + Math.sin(a) * R * .9, .03 + H(i + 1105) * .1 * U - ff * .55 * U, (.07 + H(i + 1106) * .17) * U * (1.1 - ff * .55),
+            (-Math.cos(a) - Math.sin(a) * .8) * sp, (-Math.sin(a) + Math.cos(a) * .8) * sp, -ff * 2, i % 3 === 0 ? mix3(WHITE, CYAN, .35) : mix3(CYAN, BLUE, H(i + 1107)), gk * Math.sin(Math.PI * f) * .75, i % 3 === 0 ? .3 : 0, i);
+        }
+      }
     }
 
     // 王冠の水しぶき
@@ -798,7 +885,7 @@ export function build(ctx) {
     /** 盤の明るさ：深海に沈むと暗く、明転で戻る */
     light: t => 1 - .8 * io(seg(t, 100, 900)) * (1 - io(seg(t, FLASH, FLASH + 900))) + .2 * Math.max(0, 1 - Math.abs(t - FLASH - 350) / 450),
     /** 画面の白い光：噴き出す瞬間に短く、最後の明転で大きく */
-    white: t => Math.max(.16 * Math.max(0, 1 - Math.abs(t - ERUPT - 60) / 130), ...cards.filter(c => c.destroy).map(c => t < c.breakAt ? 0 : .11 * Math.max(0, 1 - (t - c.breakAt) / 160)), t < FLASH ? io(seg(t, FLASH - 200, FLASH)) * .66 : .66 * (1 - io(seg(t, FLASH + 40, FLASH + 650)))),
+    white: t => Math.max(.16 * Math.max(0, 1 - Math.abs(t - ERUPT - 60) / 130), ...cards.filter(c => c.destroy).map(c => t < c.breakAt ? 0 : .11 * Math.max(0, 1 - (t - c.breakAt) / 160)), t < FLASH + 60 ? io(seg(t, FLASH - 380, FLASH + 60)) * .56 : .56 * (1 - io(seg(t, FLASH + 60, FLASH + 850)))),
     // 効果音（映像のOKの後に作る）に渡す時刻（秒）
     cues: { charge: CHARGE / 1000, erupt: ERUPT / 1000, waves: [WAVE1 / 1000, WAVE2 / 1000], breaks: order ? Array.from({ length: order }, (_, i) => (CRACK + i * STEP + BREAK) / 1000) : [], gather: GATHER / 1000, flash: FLASH / 1000 },
     warm: [400, 1800, 2600, 3600, 4300, 5300, 6000, 7200, 8200],
