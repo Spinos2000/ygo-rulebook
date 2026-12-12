@@ -2,9 +2,9 @@
 // 場面を足す時は SCENES に1行：{ name, file, hand（手札の一番左に置く札）, zone（置き場） }。部品は lab-stage.js の約束
 window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
 
-const V = '20261213140000';
+const V = '20261213150000';
 const SCENES = [
-  { name: '魔法の発動', file: 'lab-cast', card: '8993', zone: '0:st:2' },
+  { name: '魔法の発動', file: 'lab-cast', card: '4342', zone: '0:st:2' },
 ];
 const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes'), host = $('duel-host');
 
@@ -24,9 +24,10 @@ history.replaceState(history.state, '', here);
 
 /* 見本の盤面：お互いのモンスター・伏せ札・手札がある中盤（置き場の真ん中は空けておく） */
 function board(scene) {
-  // 手札の枚数は 5・7・10 で切り替える（左端はいつも発動する札。モンスター・魔法・罠が混ざる）
-  const mine = [scene.card, '6161', '5328', '7389', '4821', '7094', '4887', '5649', '5114', '4041'].slice(0, handCount);
-  const sc = { mons: [['4041', '7094'], ['4041', '5649']], set: [['4887'], ['5114', '4342']], hand: [mine, ['4842', '5544', '4861']] };
+  // 手札の枚数は 5・7・10 で切り替える（左端はいつも発動する札）。手札は自分も相手も、3D演出が完成した札だけ（モンスターは入れない・12-13 先輩）
+  // 残りは：ハーピィ・神の宣告・死者蘇生・激流葬・サイクロン・ミラーフォース・暗黒界の取引・光の護封剣・早すぎた埋葬
+  const mine = [scene.card, '4678', '4861', '4842', '5114', '4909', '4887', '7002', '4354', '4966'].slice(0, handCount);
+  const sc = { mons: [['4041', '7094'], ['4041', '5649']], set: [['4887'], ['5114', '4342']], hand: [mine, ['5400', '5236', '4989']] };
   const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(31).fill('7094'), p ? '5649' : '4041', ...sc.mons[p], ...sc.set[p], ...sc.hand[p]], extra: [] })), seed: 7, firstPlayer: 0, shuffle: false });
   for (const p of [0, 1]) {
     const P = s.players[p];
