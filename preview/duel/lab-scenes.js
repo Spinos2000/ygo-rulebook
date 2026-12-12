@@ -1,0 +1,85 @@
+// 共通の演出（発動・召喚など）の見本ページ。12-13 MOMO。本物の卓を開き、対戦と同じ盤の窓口（fx-plugin の boardWindow）で部品を動かす。
+// 場面を足す時は SCENES に1行：{ name, file, hand（手札の一番左に置く札）, zone（置き場） }。部品は lab-stage.js の約束
+window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
+
+const V = '20261213030000';
+const SCENES = [
+  { name: '魔法の発動', file: 'lab-cast', card: '8993', zone: '0:st:2' },
+];
+const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes'), host = $('duel-host');
+
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow }, stage] = await Promise.all([
+  import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import('./lab-stage.js'),
+]);
+mountDuel(host, { demo: true });
+
+/* 見本の盤面：お互いのモンスター・伏せ札・手札がある中盤（置き場の真ん中は空けておく） */
+function board(scene) {
+  const sc = { mons: [['4041', '7094'], ['4041', '5649']], set: [['4887'], ['5114', '4342']], hand: [[scene.card, '6161', '5328', '7389', '4821'], ['4842', '5544', '4861']] };
+  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('7094'), ...sc.mons[p], ...sc.set[p], ...sc.hand[p]], extra: [] })), seed: 7, firstPlayer: 0, shuffle: false });
+  for (const p of [0, 1]) {
+    const P = s.players[p];
+    for (const u of P.hand) Object.assign(s.cards[u], { zone: 'deck', faceUp: false }); P.deck.push(...P.hand); P.hand = [];
+    const take = code => { const u = P.deck.find(x => s.cards[x].code === code); P.deck = P.deck.filter(x => x !== u); return u; };
+    sc.mons[p].forEach((code, i) => { const at = [1, 3][i], u = take(code); P.mzone[at] = u; Object.assign(s.cards[u], { zone: 'mzone', index: at, faceUp: true, position: 'atk', controller: p, enteredTurn: 1, summonedTurn: 1 }); });
+    sc.set[p].forEach((code, i) => { const at = [0, 4][i], u = take(code); P.szone[at] = u; Object.assign(s.cards[u], { zone: 'szone', index: at, faceUp: false, position: null, controller: p, enteredTurn: 1 }); });
+    sc.hand[p].forEach(code => { const u = take(code); P.hand.push(u); Object.assign(s.cards[u], { zone: 'hand', index: P.hand.length - 1, faceUp: false }); });
+    P.deck.forEach((u, i) => { s.cards[u].index = i; });
+  }
+  Object.assign(s, { turn: 3, turnPlayer: 0, phase: 'main1', window: { kind: 'open', respondDue: false }, chain: [], pending: null, battle: null });
+  return s;
+}
+
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+const root = () => host.shadowRoot;
+let playing = null, placed = null, hidden = null, run = 0;
+/* 手札を開く（スマホの手札トレイの取っ手を押すのと同じ） */
+function openHand() { const r = root().querySelector('.droot'), h = root().getElementById('trayHandle'); if (r && h && r.classList.contains('tray-closed')) h.click(); }
+function reset(scene) {
+  if (playing) { playing.handle?.close(); playing.view.restore(); playing = null; }
+  placed?.remove(); placed = null;
+  if (hidden) { hidden.style.visibility = ''; hidden = null; }
+  window.__duel.load(board(scene));
+}
+
+async function play(scene) {
+  const my = ++run;
+  for (const b of bar.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.textContent === scene.name));
+  try {
+    reset(scene);
+    const mod = await import(`./${scene.file}.js?v=${V}`);
+    openHand(); await sleep(450); if (my !== run) return;
+    const uid = window.__duel.state.players[0].hand[0];
+    const view = boardWindow(root(), window), face = cardImg(CARD_POOL[scene.card]);
+    const snap = Object.freeze({ me: true, uid, selfAt: scene.zone, self: Object.freeze({ uid, code: scene.card }) });
+    const win = {
+      fx3dSnapshot: () => snap, fx3dCard: code => cardImg(CARD_POOL[code]), fx3dBack: () => backImg(),
+      fx3dView: () => view.view(), fx3dMount: (low, high) => view.mount(low, high), fx3dHide: (u, back) => view.hide(u, back), fx3dLook: (l, x, y) => view.look(l, x, y),
+    };
+    playing = { view, handle: null };
+    playing.handle = stage.play(scene.file, mod, win, () => setTimeout(() => { if (my === run) settle(scene, uid, face); }, 60));
+  } catch (e) { console.error(e); wait.hidden = false; wait.textContent = '表示できませんでした：' + (e && e.message || e); }
+}
+
+/* 終わり：盤の見た目を戻して、置いた札を卓の上に残す（対戦では本物の札がここに出る） */
+function settle(scene, uid, face) {
+  if (!playing) return;
+  playing.handle?.close(); playing.view.restore(); playing = null;
+  const zone = root().querySelector(`#board [data-zone="${scene.zone}"]`);
+  hidden = root().querySelector(`#hand0 [data-uid="${uid}"]`); if (hidden) hidden.style.visibility = 'hidden';
+  if (!zone) return;
+  const el = document.createElement('canvas'), w = zone.offsetWidth * .91;
+  el.width = face.width; el.height = face.height; el.getContext('2d').drawImage(face, 0, 0);
+  if (getComputedStyle(zone).position === 'static') zone.style.position = 'relative';
+  el.style.cssText = `position:absolute;left:50%;top:50%;width:${w}px;height:${w * 86 / 59}px;transform:translate(-50%,-50%);border-radius:5px;z-index:2;pointer-events:none`;
+  zone.appendChild(el); placed = el;
+}
+
+for (const scene of SCENES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = scene.name; b.onclick = () => play(scene); bar.appendChild(b); }
+bar.insertAdjacentHTML('beforeend', '<small>2回押すと飛ばす・音はまだ</small>');
+
+/* 先に部品を読んで、描く準備をしておく（発動の瞬間に固まらないように） */
+window.__duel.load(board(SCENES[0]));
+try { const mod = await import(`./${SCENES[0].file}.js?v=${V}`); await stage.prepare(SCENES[0].file, mod); } catch (e) { console.warn('描く準備に失敗', e); }
+wait.hidden = true;
+play(SCENES[0]);

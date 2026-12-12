@@ -27,7 +27,7 @@ const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'of
 
 /* ---------- 描く面は、ページに下・上の1組だけ ---------- */
 let core = null;
-function surfaces() {
+export function surfaces() {
   if (core) return core;
   const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); return { r, post: bloomPipeline(r) }; };
   const low = make(), high = make();

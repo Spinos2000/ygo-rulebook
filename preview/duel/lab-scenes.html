@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>共通の演出の見本</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
+<style>
+/* 対戦の卓と同じ色（cpu-demo.html と同じ） */
+:root {
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
+  --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+}
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif }
+/* 場面を切り替えるボタン（今後の場面もここに並ぶ） */
+#scenes { position: fixed; left: 0; right: 0; top: 0; z-index: 60; display: flex; gap: 6px; align-items: center; overflow-x: auto; padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px; background: rgba(12, 18, 34, .96); color: #fff }
+#scenes b { flex: none; font-size: 13px; font-weight: 700 }
+#scenes button { flex: none; min-height: 44px; padding: 0 14px; border: 2px solid #f1c95b; border-radius: 12px; background: #1c2742; color: #ffe9a8; font: 700 15px/1 inherit; font-family: inherit; cursor: pointer }
+#scenes button[aria-pressed="true"] { background: #f1c95b; color: #1c1606 }
+#scenes small { flex: none; font-size: 12px; font-weight: 700; color: #b9c2da }
+#wait { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 70; max-width: 86vw; padding: 12px 18px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700; line-height: 1.6 }
+[hidden] { display: none !important }
+</style>
+</head>
+<body>
+<div id="duel-host"></div>
+<nav id="scenes"><b>場面</b></nav>
+<div id="wait">読み込み中…</div>
+<script type="module" src="./lab-scenes.js?v=20261213030000"></script>
+</body>
+</html>
