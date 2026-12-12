@@ -6,7 +6,7 @@ import { release } from './lab-stage.js';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import * as part from './lab-sword45.js?v=20261213020000';
-import { geometry, dummyView } from './lab-battle45.js?v=20261213020000';
+import { geometry, dummyView } from './lab-battle45.js?v=20261215010000';
 
 const P = 900, CODE = '4354';
 const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };

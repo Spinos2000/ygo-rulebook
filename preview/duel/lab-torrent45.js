@@ -531,10 +531,11 @@ export function build(ctx) {
   const make = face => { const holder = new THREE.Group(), t = tex(face), card = makeCard(t, back); card.traverse(o => { if (o.isMesh) o.renderOrder = 1; }); holder.add(card); scene.add(holder); return { holder, card, t }; };
   const list = ctx.targets || [];
   let order = 0;
+  const step = Math.min(STEP, 1350 / Math.max(1, list.filter(c => c.destroy).length - 1)); // 7体以上の対戦でも、渦が集め始める前に全部割れる（6体までは見本どおり）
   const cards = list.map((c, i) => {
     const o = { ...c, ...make(c.face), i, k: Math.min(c.at.w, c.at.h) / CW, base: c.at.w > c.at.h ? Math.PI / 2 : 0, r: [0, 1, 2, 3, 4, 5].map(n => H(i * 13 + n + 2)) };
     if (c.destroy) {
-      o.crackAt = CRACK + order++ * STEP; o.breakAt = o.crackAt + BREAK;
+      o.crackAt = CRACK + order++ * step; o.breakAt = o.crackAt + BREAK;
       const frac = fracture(i * 31 + 5);
       o.crack = crackPlane(frac); o.holder.add(o.crack.m);
       o.shard = shards(scene, frac, i * 47 + 3, o.t, back);
@@ -887,7 +888,7 @@ export function build(ctx) {
     /** 画面の白い光：噴き出す瞬間に短く、最後の明転で大きく */
     white: t => Math.max(.16 * Math.max(0, 1 - Math.abs(t - ERUPT - 60) / 130), ...cards.filter(c => c.destroy).map(c => t < c.breakAt ? 0 : .11 * Math.max(0, 1 - (t - c.breakAt) / 160)), t < FLASH + 60 ? io(seg(t, FLASH - 380, FLASH + 60)) * .56 : .56 * (1 - io(seg(t, FLASH + 60, FLASH + 850)))),
     // 効果音（映像のOKの後に作る）に渡す時刻（秒）
-    cues: { charge: CHARGE / 1000, erupt: ERUPT / 1000, waves: [WAVE1 / 1000, WAVE2 / 1000], breaks: order ? Array.from({ length: order }, (_, i) => (CRACK + i * STEP + BREAK) / 1000) : [], gather: GATHER / 1000, flash: FLASH / 1000 },
+    cues: { charge: CHARGE / 1000, erupt: ERUPT / 1000, waves: [WAVE1 / 1000, WAVE2 / 1000], breaks: order ? Array.from({ length: order }, (_, i) => (CRACK + i * step + BREAK) / 1000) : [], gather: GATHER / 1000, flash: FLASH / 1000 },
     warm: [400, 1800, 2600, 3600, 4300, 5300, 6000, 7200, 8200],
   };
 }

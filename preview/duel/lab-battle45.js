@@ -62,7 +62,8 @@ export function dummyView() {
 }
 
 /**
- * cfg：{ code（発動する札の番号）, mod（演出の部品）, kind: 'aimed'（壊す相手を持つ）|'harpie', set（伏せ札から発動）, sound（SOUNDS の名前）, mine（自分が使った時だけ出す） }
+ * cfg：{ code（発動する札の番号）, mod（演出の部品）, kind: 'aimed'（壊す相手を持つ）|'harpie', set（伏せ札から発動）, sound（SOUNDS の名前）, mine（自分が使った時だけ出す）,
+ *   depth（上の面に奥行きの記録を持つ）, stay（札がめくれて発動する間も、壊れる札を盤に見せておく） }
  * 返り値：lab-stage.js の部品の { build, load }
  */
 export function battlePart(cfg) {
@@ -219,7 +220,7 @@ export function battlePart(cfg) {
     const size = () => {
       const ratio = Math.min(1.25, devicePixelRatio || 1);
       for (const x of [low, high]) { x.r.setPixelRatio(ratio); x.r.setSize(W, H, false); const b = x.r.getDrawingBufferSize(new THREE.Vector2()); (x === high ? highPost() : x.post).size(b.x, b.y); }
-      const deep = cfg.kind === 'living' || cfg.kind === 'premature' || deckKind, t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
+      const deep = cfg.depth || cfg.kind === 'living' || cfg.kind === 'premature' || deckKind, t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
       if (t.depthBuffer !== deep) { t.depthBuffer = deep; t.dispose(); }
     };
     size();
@@ -269,6 +270,12 @@ export function battlePart(cfg) {
       while (step < steps.length && wait >= steps[step][0]) steps[step++][1]();
       if (step === steps.length) { putTime = at_ - LEAD; api.end = LEAD + putTime + fx.end - fx.hold; }
     };
+    /* 発動の間（3Dの札はまだ出ない）：壊れる札の写しを盤に置いておき、3Dの札が出る時に下げる */
+    let held = null;
+    const stay = t => {
+      if (t < 0 && !held) held = targets.map((x, i) => { const c = listed.find(l => l.uid === x.uid); return host.fx3dPlace(x.zone, aim()[i].face, !!c?.defPos, x.uid); });
+      else if (t >= 0 && held) { for (const el of held) if (el) host.fx3dUnplace(el); held = []; }
+    };
     const frame = at_ => {
       const t = partTime(at_), on = t >= 0 && t <= fx.end;
       fx.draw(clamp(t, 0, fx.end)); weather(t, on);
@@ -281,6 +288,7 @@ export function battlePart(cfg) {
         host.fx3dLook(light, sx, sy);
         if (self) host.fx3dHide(self.uid, true); // 発動した札は、演出の札に入れ替わる
         if (t >= 0) for (const x of targets) host.fx3dHide(x.uid, false);
+        if (cfg.stay) stay(at_ - LEAD);
       }
       act.draw(at_);
       render(on);
