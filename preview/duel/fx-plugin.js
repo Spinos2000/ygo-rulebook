@@ -29,6 +29,7 @@ export function snapshotOf(info) {
     key: info.key, name: info.name || null, me: !!info.me, speed: info.speed || 1, board: rectOf(info.board),
     self: card(info.self), dest: list(info.dest), target: card(info.target), att: card(info.att),
     mons: list(info.mons), opp: list(info.opp), traps: list(info.traps),
+    graves: info.graves ? info.graves.map(a => a.map(c => ({ ...card(c), kind: c.d.kind, atk: c.atk, def: c.def }))) : null, want: info.tgtUid ?? null, land: info.landAt ? { zone: String(info.landAt.zone), def: !!info.landAt.def } : null, // 蘇生の演出が使う（両方の墓地の札・降りるマス）
   };
   return { snap: freeze(snap), defs };
 }
@@ -65,7 +66,8 @@ export function boardWindow(root, env = globalThis) {
     for (const e of all('#board [data-uid], #hand0 [data-uid], #hand1 [data-uid]')) { const z = e.closest('[data-zone]'); cards[e.dataset.uid] = { rect: box(e), zone: z ? z.dataset.zone : null, back: e.classList.contains('back') }; }
     for (const e of all('#board [data-zone]')) zones[e.dataset.zone] = box(e);
     for (const e of all('#board [data-pile]')) piles[e.dataset.pile] = box(e);
-    return freeze({ m: [m.m11, m.m21, m.m41, m.m12, m.m22, m.m42, m.m14, m.m24, m.m44], w, h, cx: r.left - Math.min(...q.map(p => p[0])), cy: r.top - Math.min(...q.map(p => p[1])), cards, zones, piles, hand0: box($('#hand0')), hand1: box($('#hand1')) });
+    const mz = $('#board [data-zone*=":mz:"]'), size = mz ? { w: mz.offsetWidth, h: mz.offsetHeight } : null; // 傾ける前のマスの大きさ
+    return freeze({ m: [m.m11, m.m21, m.m41, m.m12, m.m22, m.m42, m.m14, m.m24, m.m44], w, h, size, cx: r.left - Math.min(...q.map(p => p[0])), cy: r.top - Math.min(...q.map(p => p[1])), cards, zones, piles, hand0: box($('#hand0')), hand1: box($('#hand1')) });
   };
   /** 盤面の下（low）と上（high）に描く面を差しこむ。盤面の地の色・枠は下の板に移す（下の面が隠れないように） */
   const mount = (low, high) => {
@@ -90,8 +92,19 @@ export function boardWindow(root, env = globalThis) {
   };
   const cardEls = uid => all(`#board [data-uid="${uid}"], #hand0 [data-uid="${uid}"], #hand1 [data-uid="${uid}"]`);
   const own = new Set(); // 演出の間だけ隠して、終わったら戻す札
+  const placed = []; // 演出が盤に置いた札（蘇った札。卓が描き直して本物が出たら消す）
+  /** マス key に札の絵を置く（大きさは卓の札と同じ：マスの幅の72%）。def＝守備（横向き）。uid＝本物の札 */
+  const place = (key, canvas, def, uid) => {
+    const z = $(`#board [data-zone="${key}"]`); if (!z) return null;
+    const el = z.ownerDocument.createElement('canvas'); el.width = canvas.width; el.height = canvas.height; el.getContext('2d').drawImage(canvas, 0, 0);
+    const w = z.offsetWidth * .72;
+    if (env.getComputedStyle(z).position === 'static') { keep(z); z.style.position = 'relative'; }
+    el.style.cssText = `position:absolute;left:50%;top:50%;width:${w}px;height:${w * 86 / 59}px;transform:translate(-50%,-50%)${def ? ' rotate(-90deg)' : ''};border-radius:5px;z-index:2;pointer-events:none`;
+    z.appendChild(el); placed.push({ el, z, uid }); return el;
+  };
+  const unplace = el => { const i = placed.findIndex(p => p.el === el); if (i >= 0) placed.splice(i, 1); el && el.remove(); };
   return {
-    view, mount,
+    view, mount, place, unplace,
     /** 札を隠す。back:true は終わったら戻す（発動した札）。false は戻さない（壊れた札：このあと卓が描き直す） */
     hide(uid, back) { for (const e of cardEls(uid)) { if (back) { keep(e); own.add(e); } if (e.style.visibility !== 'hidden') e.style.visibility = 'hidden'; } },
     /** 盤面と下の板の明るさ（1＝ふつう）と画面の揺れ */
@@ -101,6 +114,10 @@ export function boardWindow(root, env = globalThis) {
       for (const e of [b, mat]) { if (!e) continue; const f = Math.abs(light - 1) < .004 ? '' : `brightness(${light})`, m = sx || sy ? `${sx}px ${sy}px` : ''; if (e.style.filter !== f) e.style.filter = f; if (e.style.translate !== m) e.style.translate = m; }
     },
     restore() {
+      for (const { el, z, uid } of placed.splice(0)) { // 本物の札が描かれるまで残して、すき間を作らない（長くても約1.5秒）
+        let n = 0; const wait = () => { if (!env.requestAnimationFrame || n++ > 90 || z.querySelector(`[data-uid="${uid}"]`)) el.remove(); else env.requestAnimationFrame(wait); };
+        setTimeout(wait, 0); // 下で見た目を戻した後に確かめる
+      }
       for (const [e, st] of saved) { try { st == null ? e.removeAttribute('style') : e.setAttribute('style', st); } catch { /* 消えた札 */ } }
       saved.clear(); own.clear();
       for (const e of added.splice(0)) { try { e.remove(); } catch { /* 片付けは任意 */ } }
@@ -117,7 +134,7 @@ export function boardWindow(root, env = globalThis) {
 export function createFxPlugin(deps = {}) {
   const importer = deps.importer || (u => import(u));
   const base = deps.base || (typeof import.meta !== 'undefined' ? import.meta.url : 'http://localhost/');
-  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 15000, slowMs = deps.slowMs ?? 2000;
+  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 30000, slowMs = deps.slowMs ?? 2000;
   const canPlugin = deps.canPlugin || (() => deviceCanPlugin());
   const url = (rel, v) => new URL(rel, base).href + (v ? `?v=${encodeURIComponent(v)}` : ''); // 文字を組み立てるので、build の版の印の書きかえには当たらない
   let table = null, tablePromise = null, stagePromise = null, disabled = false;
@@ -179,6 +196,7 @@ export function createFxPlugin(deps = {}) {
         fx3dBoard: () => snap.board,
         fx3dSnapshot: () => snap, // 演出が使えるのはこの写しだけ
         fx3dView: () => view.view(), fx3dMount: (low, high) => view.mount(low, high), fx3dHide: (uid, back) => view.hide(uid, back), fx3dLook: (light, sx, sy) => view.look(light, sx, sy), // 盤面の見た目の窓口（boardWindow）
+        fx3dPlace: (key, canvas, def, uid) => view.place(key, canvas, def, uid), fx3dUnplace: el => view.unplace(el),
       };
       return await new Promise(resolve => {
         let handle = null, done = false;
