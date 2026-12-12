@@ -125,7 +125,7 @@ export async function prepare() {
  * 卓に剣を出して残す。opts：activate（発動の通し再生から始める）・zone（札の置き場）・turns（もう消えた本数）・uid（札の番号）
  * 返り値：done（発動の再生が終わると解ける）・turns(n)・busy(b)＝ほかのカードの演出の間はうすく・end(why)＝'expire'|'break'|'gone'・close()
  */
-export function hold(host, { activate = false, zone = '0:st:2', turns = 0, uid = null } = {}) {
+export function hold(host, { activate = false, zone = '0:st:2', turns = 0, uid = null, skipLead = false } = {}) {
   const root = host.fx3dRoot(), board = () => root.querySelector('#board');
   if (!board()) throw new Error('盤面が無い');
   current?.(); // 前の剣が消える途中でも片づけてから（同じ面に2つ描かない）
@@ -138,7 +138,7 @@ export function hold(host, { activate = false, zone = '0:st:2', turns = 0, uid =
   for (const [c, z] of [[lowEl, 0], [highEl, 3]]) c.style.cssText = `position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:${z}`;
 
   let alive = true, faint = false, mode = turns ? `turn${Math.min(2, turns)}` : 'activate', lost = Math.min(2, turns);
-  let t0 = null, offset = activate ? 0 : LEAD + MODE_END[mode], last = 0, frame = 0, fadeFrom = null, fadeOut = null, ending = null, raf = 0, resolveDone;
+  let t0 = null, offset = activate ? (skipLead ? LEAD : 0) : LEAD + MODE_END[mode], last = 0, frame = 0, fadeFrom = null, fadeOut = null, ending = null, raf = 0, resolveDone;
   const done = new Promise(ok => { resolveDone = ok; });
   if (!activate) resolveDone();
 

@@ -137,7 +137,7 @@ export function battlePart(cfg) {
   };
   const revive = cfg.kind === 'reborn' || cfg.kind === 'living' || cfg.kind === 'premature'; // 早すぎた埋葬も死者蘇生と同じ「卓」で動く
   const deckKind = cfg.kind === 'terra' || cfg.kind === 'burial'; // テラ・フォーミング／おろかな埋葬：デッキから選ぶ見本
-  const picking = revive || deckKind || cfg.kind === 'dimension'; // 見本が指を待つ演出（対戦では選び終わっているので自動で進める）
+  const picking = revive || deckKind || cfg.kind === 'dimension' || cfg.kind === 'dealing'; // 見本が指を待つ演出（対戦では選び終わっているので自動で進める）
   const timed = revive || cfg.kind === 'terra'; // 音が時刻表（times）で決まる演出
   let arms = null; // おろかな埋葬の地面から出る手（見本と同じ模型。読めない時は無しで続ける）
   /* 追加の部品（postprocessing など）は中で 'three' などの名前で読むので、見本（lab-45.html）と同じ対応表を足してから読む */
@@ -234,7 +234,8 @@ export function battlePart(cfg) {
     let built = false;
     const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || (snap?.land?.self && view.zones[snap.land.self] ? snap.land.self : emptySt), self, partHost, cast, isBuilt: () => built })
       : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, partHost, isBuilt: () => built })
-      : deckKind ? decking({ snap, host, view, G, caster, partHost, isBuilt: () => built }) : null;
+      : deckKind ? decking({ snap, host, view, G, caster, partHost, isBuilt: () => built })
+      : cfg.kind === 'dealing' ? dealing({ host, partHost }) : null;
 
     let camera, fxPost = null;
     if (revive && ext?.pp) { // 追加の仕上げ（衝撃波・光の筋）は、専用のカメラで1回だけ作る
@@ -245,7 +246,7 @@ export function battlePart(cfg) {
     camera.fov = 2 * Math.atan(H / 2 / P) * 180 / Math.PI; camera.aspect = W / H;
     const scene = new THREE.Scene();
     let fx; // 組み立てに失敗した時は、足した部品を片づけてから今の演出へ
-    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
+    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, dealing: cfg.kind === 'dealing' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
       get guard() { return guard(); }, get targets() { return cfg.kind === 'aimed' ? aim() : null; } }); } catch (e) { R?.box.remove(); throw e; }
     built = true;
     const highPost = () => fxPost || high.post;
@@ -280,7 +281,7 @@ export function battlePart(cfg) {
     const size = () => {
       const ratio = Math.min(1.25, devicePixelRatio || 1);
       for (const x of [low, high]) { x.r.setPixelRatio(ratio); x.r.setSize(W, H, false); const b = x.r.getDrawingBufferSize(new THREE.Vector2()); (x === high ? highPost() : x.post).size(b.x, b.y); }
-      const deep = cfg.depth || cfg.kind === 'living' || cfg.kind === 'premature' || deckKind, t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
+      const deep = cfg.depth || cfg.kind === 'living' || cfg.kind === 'premature' || cfg.kind === 'dealing' || deckKind, t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
       if (t.depthBuffer !== deep) { t.depthBuffer = deep; t.dispose(); }
     };
     size();
@@ -503,6 +504,25 @@ export function battlePart(cfg) {
       counts() {}, // 枚数の表示は、演出の後で卓が描き直す
       steps: [[500, tap], [560, () => {}]],
     };
+  }
+  /**
+   * 暗黒界の取引（ctx.dealing）の「卓」。手札を動かす窓口は host.fx3dDealing()（lab-dealing-table.js の prepare の返り値）。
+   * いまは見本だけが持つ（対戦には、引いた札と捨てた札を渡す配線がまだ無い）。捨てる札は、指の代わりに自動で2回押す（大きくする→決める）
+   */
+  function dealing({ host, partHost }) {
+    const table = host?.fx3dDealing?.();
+    if (host && !table) throw new Error('取引の手札の窓口が無い');
+    const box = document.createElement('div');
+    box.className = 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
+    const css = document.createElement('style'); // 自動で進むので、押す案内は出さない・指は受けない
+    css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto .ask,.fx3d-auto .back,.fx3d-auto .cap{display:none!important}';
+    box.appendChild(css);
+    if (host) document.body.appendChild(box);
+    const spot = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 46, height: 66, right: 46, bottom: 66 }), querySelector: () => null, children: [], style: {} };
+    const stub = { hand: spot, piles: [spot], drawn: { face: partHost.fx3dCard(cfg.code), name: '', def: null }, list: () => [], add: () => null, discard() {}, restore() {}, counts() {} }; // 描く準備（host なし）
+    const C = { ...(table || stub), ui: box };
+    const tap = () => { const all = box.querySelectorAll('button[data-i]'), n = C.list(true).length; all[n > 2 ? 1 : 0]?.click(); };
+    return { ...C, box, steps: [[500, tap], [1100, tap], [1180, () => {}]] };
   }
   /**
    * ディメンション・マジックの見本が使う「卓」（ctx.dimension）を、対戦の写しから作る。

@@ -37,6 +37,11 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 #wait { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 70; max-width: 86vw; padding: 12px 18px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700; line-height: 1.6 }
 /* 準備が済むまでは画面ごと隠す（準備の数秒は描き直しが止まるので、途中の盤を見せない） */
 #wait.cover { inset: 0; transform: none; max-width: none; border-radius: 0; background: var(--d-bg); color: var(--d-ink); display: grid; place-items: center }
+/* 下の操作：発動・解決する・もう一度（手札の少し上）と、その上の短い案内 */
+#act { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; min-height: 46px; max-width: 92vw; padding: 0 22px; border: 2px solid #f1c95b; border-radius: 14px; background: #1c2742; color: #ffe9a8; font: 700 16px/1.2 "Zen Kaku Gothic New", sans-serif; white-space: nowrap }
+#act:disabled { opacity: .7 }
+#hint { position: fixed; left: 50%; bottom: calc(202px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; margin: 0; max-width: 92vw; padding: 3px 10px; border-radius: 9px; background: #000c; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none }
+#hint:empty { display: none }
 [hidden] { display: none !important }
 </style>
 </head>
@@ -44,6 +49,8 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <nav id="scenes"><b>場面</b></nav>
 <div id="wait" class="cover">読み込み中…</div>
-<script type="module" src="./lab-scenes.js?v=20261213160000"></script>
+<p id="hint" role="status"></p>
+<button id="act" type="button" hidden></button>
+<script type="module" src="./lab-scenes.js?v=20261215030000"></script>
 </body>
 </html>

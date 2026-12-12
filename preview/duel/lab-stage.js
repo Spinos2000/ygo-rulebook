@@ -97,12 +97,13 @@ export async function prepare(file, mod, opts) {
   return true;
 }
 
-/** 演出を出す。消えきったら onDone を1回呼ぶ。返り値の close() で、急に消さずに下げて後片付け */
-export function play(file, mod, host, onDone) {
+/** 演出を出す。消えきったら onDone を1回呼ぶ。返り値の close() で、急に消さずに下げて後片付け。
+ *  from＝この時刻から始める（発動の動きを別に見せた後、部品の「発動の動き」の分を飛ばす） */
+export function play(file, mod, host, onDone, from = 0) {
   clear();
   const my = token, { canvas } = stageCore();
   const p = live = make(mod, host);
-  p.frame(0);
+  p.frame(from);
   canvas.id = 'stage'; canvas.dataset.file = file;
   canvas.style.transition = 'none'; canvas.style.opacity = '0'; canvas.style.visibility = 'visible';
   let t0 = null, told = false, skipped = false;
@@ -111,7 +112,7 @@ export function play(file, mod, host, onDone) {
   const tick = now => {
     if (my !== token) return;
     if (t0 === null) { t0 = now; canvas.style.transition = 'opacity .18s ease'; canvas.style.opacity = '1'; }
-    const t = skipped ? p.part.end : Math.min(p.part.end, now - t0);
+    const t = skipped ? p.part.end : Math.min(p.part.end, from + now - t0);
     try { p.frame(t); } catch (e) { console.warn('[演出] 途中で描けない→終わりにする', e && e.message || e); if (!told) { told = true; onDone?.(); } return; }
     if (!told && t >= p.part.end) { told = true; onDone?.(); }
     raf = requestAnimationFrame(tick);

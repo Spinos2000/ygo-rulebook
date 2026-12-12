@@ -3,6 +3,8 @@
 // 6素材：①メイン背景＝置き場から卓に広がる緑の魔力の光（水面のようにゆらぐ） ②背景エフェクト＝机を這う立体の霧 ③メインオブジェクト＝札そのもの（厚み・光沢）
 //        ④その横＝軌跡に沿う光の粒の尾 ⑤サブ＝札からはがれて舞う薄い光の欠片 ⑥メインエフェクト＝着地の衝撃（卓の札も揺れる）と短い明るさ
 // 盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dMount・fx3dHide・fx3dLook・fx3dCard・fx3dBack）だけで知る。音はまだ
+// ctx.chain（見本の「発動→効果」・12-13）：置いた所で終わらず、札が浮き光・霧・粒が流れ続ける（効果の演出へ移るまで）。
+//   chain＝{ surfaces: 自分の描く面, fit: 置いた札の幅（マスの幅に対する割合） }。返り値の aim(view) で盤の傾きに付いていき、quiet=true で盤の見た目に触らなくなる
 import { THREE } from './lab-3d.js';
 import { geometry, dummyView, surfaces } from './lab-battle45.js?v=20261215020000';
 import { softMotes } from './lab-soft.js';
@@ -129,7 +131,7 @@ function shards(n) {
 
 export function build(ctx) {
   const host = ctx.host || null, snap = host ? host.fx3dSnapshot() : null;
-  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces();
+  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), chain = ctx.chain || null, { low, high, env } = chain?.surfaces || surfaces();
   const W = innerWidth, H = innerHeight, deg = G.deg;
   const K = Math.min(G.board.width / 5.8, G.board.height / 7.6); // 画面の何px が 1（札の横幅くらい）か
   const at = r => ({ x: (r.left + r.width / 2 - view.cx) / K, y: -(r.top + r.height / 2 - view.cy) / K, w: r.width / K, h: r.height / K });
@@ -168,7 +170,7 @@ export function build(ctx) {
   /* 3つの場面：手札の上／正面で見せる所／置き場 */
   const A = onTable(handRect.left + handRect.width / 2, handRect.top + handRect.height / 2, .6), sA = sized(A, handRect.width);
   // 置いた時の大きさは卓の札に合わせる（本物が盤にあればその幅。無ければ、マスの幅の91%＝卓の札と同じ）
-  const C = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), sC = (seen?.zone && seen.rect ? at(G.flat(seen.rect)).w : slot.w * .91) / CW;
+  const C = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), sC = (seen?.zone && seen.rect ? at(G.flat(seen.rect)).w : slot.w * (chain?.fit ?? .91)) / CW;
   const [, slotY] = screen(C), showY = clamp(slotY - H * .16, H * .34, H * .52), showPx = Math.min(W * .47, H * .25);
   const B = onTable(W / 2, showY, 1.7), sB = sized(B, showPx);
   const up = new THREE.Vector3(0, 1, 0);
@@ -229,6 +231,18 @@ export function build(ctx) {
   const shade = softShadow(); highW.add(shade.m);
   const halo = softHalo(); highW.add(halo.m);
   const tail = softMotes(highW, 230, { order: 3.5 }), dust = softMotes(highW, 300, { order: 3.6 }), flakes = shards(150); highW.add(flakes.mesh);
+  const rising = softMotes(highW, 90, { order: 3.55 });
+  /* 待ちの間：置いた札のまわりから光の粒が立ちのぼり続ける（粒ごとに周期がずれ、出る時と消える時は透けるので、継ぎ目が無い） */
+  const drawRising = (t, k) => {
+    rising.begin();
+    if (k > .002) for (let i = 0; i < 90; i++) {
+      const life = 1700 + hash(i + 610) * 1500, p = (t / life + hash(i + 620)) % 1, a = hash(i + 630) * 6.283 + p * (hash(i + 640) - .5) * 2.2, r = .28 + hash(i + 650) * .75, big = i % 13 === 0;
+      rising.put(C.x + Math.cos(a) * sC * CW * r, C.y + Math.sin(a) * sC * CH * r * .8, .04 + p * (.5 + hash(i + 660) * .9), big ? .2 + hash(i) * .14 : .022 + hash(i + 670) ** 2 * .07,
+        big ? [.2, .75, .5] : [.8, 1.55, 1.2], Math.sin(p * Math.PI) * k * (big ? .15 : .7));
+    }
+    rising.end();
+  };
+  const HOLD = LAND + 420; // ここから先は、光と霧と札の明るみを消さずに保つ
 
   /* 尾：少し前の時刻の札の場所に粒を残す（札が動いている間だけ濃い） */
   const speed = t => t <= 0 || t >= LAND ? 0 : pose(t).p.distanceTo(pose(Math.max(0, t - 30)).p);
@@ -292,28 +306,42 @@ export function build(ctx) {
   const lightAt = t => t < LAND ? 1 - .28 * io(seg(t, 0, 520)) : lerp(.72, 1, io(seg(t, LAND, LAND + 620))) + .62 * Math.sin(clamp((t - LAND) / 360) * Math.PI) * (t < LAND + 360 ? 1 : 0);
 
   const paint = (t, cx, cy) => {
-    const time = t / 1000, o = pose(t);
+    const time = t / 1000, o = pose(t), tt = chain ? Math.min(t, HOLD) : t; // tt＝消えていく流れの時刻（待ちの間は止めて保つ）
+    const amp = chain ? io(seg(t, LAND + 200, LAND + 1000)) : 0; // 置いた後、少しずつ浮き始める
+    if (amp) { o.p.z += amp * (.13 + .05 * Math.sin(t / 430)); o.rx += amp * .07 * Math.sin(t / 610); o.ry += amp * .1 * Math.sin(t / 830); o.rz += amp * .02 * Math.sin(t / 990); }
+    drawRising(t, amp);
     card.g.position.copy(o.p); card.g.scale.setScalar(o.s); card.g.rotation.set(o.rx, o.ry, o.rz);
     dressHand?.(1 - io(seg(t, SHOW + 40, LAND - 60))); // 手札の絵 → 卓の札の絵
     card.gloss(lerp(-.35, 1.55, io(seg(t, LIFT - 140, SHOW - 40))), t < SHOW + 100 ? 1 : 0);
-    card.glow(Math.sin(seg(t, LIFT - 200, SHOW) * Math.PI) * .7 + (t >= LAND ? (1 - seg(t, LAND, LAND + 700)) * .8 : 0));
+    card.glow(Math.sin(seg(t, LIFT - 200, SHOW) * Math.PI) * .7 + (t >= LAND ? (1 - seg(t, LAND, LAND + 700)) * .8 : 0) + amp * (.35 + .15 * Math.sin(t / 520)));
     const height = Math.max(0, o.p.z);
     shade.set(o.p.x + height * .1, o.p.y - height * .18, CW * o.s, CH * o.s * Math.max(.45, Math.cos(o.rx)), (.55 - clamp(height / 3) * .35) * (1 - seg(t, END - 250, END)) * seg(t, 0, 200), clamp(height / 3) * .5);
-    lamp.position.set(o.p.x, o.p.y, o.p.z + .7); lamp.intensity = 5 * Math.sin(seg(t, 100, LAND + 500) * Math.PI);
+    lamp.position.set(o.p.x, o.p.y, o.p.z + .7); lamp.intensity = Math.max(5 * Math.sin(seg(t, 100, LAND + 500) * Math.PI), amp * (1.8 + .5 * Math.sin(t / 520)));
     drawTail(t); drawFlakes(t); drawDust(t);
     // ① 光：見せている間に置き場から滲み出て、着地で卓いっぱいに広がり、置いた札が分かる間に引いていく
-    const R = lerp(0, 2.6, out(seg(t, 250, LAND))) + out(seg(t, LAND, LAND + 520)) * 7.5;
-    const k = seg(t, 200, 700) * (t < LAND ? .8 : .78 + .3 * (1 - seg(t, LAND, LAND + 450))) * (1 - io(seg(t, LAND + 420, END - 120)));
-    halo.set(C.x, C.y, CW * sC, CH * sC, seg(t, LAND, LAND + 120) * (1 - io(seg(t, END - 420, END - 20))));
+    const R = lerp(0, 2.6, out(seg(tt, 250, LAND))) + out(seg(tt, LAND, LAND + 520)) * 7.5;
+    const k = seg(t, 200, 700) * (tt < LAND ? .8 : .78 + .3 * (1 - seg(tt, LAND, LAND + 450))) * (1 - io(seg(tt, LAND + 420, END - 120))) * (1 + amp * .1 * Math.sin(t / 700));
+    halo.set(C.x, C.y, CW * sC, CH * sC, seg(t, LAND, LAND + 120) * (1 - io(seg(tt, END - 420, END - 20))) * (1 - amp * (.18 + .12 * Math.sin(t / 560))));
     light.set(cx, cy, R, k, time);
-    const push = out(seg(t, LAND, LAND + 650)) * 1.1, fk = seg(t, 250, 900) * (1 - io(seg(t, LAND + 620, END - 40)));
-    for (const [i, f] of fogs.entries()) f.set(cx, cy, lerp(.8, 3.4, out(seg(t, 250, LAND))) + out(seg(t, LAND, LAND + 800)) * 4.2, push * (i ? 1.3 : 1), fk, time);
+    const push = out(seg(tt, LAND, LAND + 650)) * 1.1, fk = seg(t, 250, 900) * (1 - io(seg(tt, LAND + 620, END - 40)));
+    for (const [i, f] of fogs.entries()) f.set(cx, cy, lerp(.8, 3.4, out(seg(tt, 250, LAND))) + out(seg(tt, LAND, LAND + 800)) * 4.2, push * (i ? 1.3 : 1), fk, time);
   };
   const render = () => { low.post.render(lowScene, camera); high.post.render(highScene, camera); };
 
+  /* 盤の傾きが変わっても付いていく（待ちの演出から効果の演出へ移る時に、卓が45度へ起きる） */
+  const aim = v => {
+    const g = geometry(v);
+    lowW.rotation.x = highW.rotation.x = -g.deg;
+    camera.position.set(-(v.cx - W / 2) / K, (v.cy - H / 2) / K, P / K); camera.zoom = g.k;
+    camera.setViewOffset(W, H, -(v.cx - W / 2) * (1 - g.k), -((v.cy - H / 2) * (1 - g.k) + g.up), W, H);
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  };
+
   let mounted = false, failed = false, ended = false, shook = '';
   const api = {
-    end: END,
+    end: chain ? Infinity : END,
+    quiet: false,
+    aim,
     layout() {},
     draw(t) {
       if (failed || ended) return; // 最後のコマを出した後は、盤の見た目にもう触らない（片づけた後に札を隠し直さないように）
@@ -326,6 +354,7 @@ export function build(ctx) {
           for (const c of [low.r.domElement, high.r.domElement]) { c.style.transition = 'none'; c.style.opacity = '1'; } // 手札の札と入れ替わる瞬間に、薄くならないように
         }
         render();
+        if (api.quiet) return; // 効果の演出へ移った後は、盤の見た目にも重なりの順にも触らない
         if (seen) host.fx3dHide(uid, true); // 本物の札（手札または置き場）は、演出の間は隠して終わったら戻す
         const q = seg(t, LAND, LAND + 420), amp = t >= LAND && t < LAND + 420 ? 7 * (1 - q) ** 2 : 0, sx = amp * Math.sin(t / 15), sy = amp * Math.cos(t / 11);
         host.fx3dLook(lightAt(t), sx, sy);
@@ -333,7 +362,7 @@ export function build(ctx) {
         if (m !== shook) { shook = m; low.r.domElement.style.translate = high.r.domElement.style.translate = m; } // 札と卓は一緒に揺れる
         // 札が手札の上にある間だけ手札より手前。離れたら手札の後ろ（演出は手札より手前に出さない）
         const z = t < LIFT ? '31' : '3'; if (high.r.domElement.style.zIndex !== z) high.r.domElement.style.zIndex = z;
-        if (t >= END) ended = true;
+        if (!chain && t >= END) ended = true;
       } catch (e) {
         if (!host || !mounted) throw e; // 描く準備・最初のコマの失敗は投げる：差しこみ口が今の演出に戻す
         console.warn('[演出] 途中で描けない→切り上げ', e && e.message || e); failed = true; this.end = 0; low.r.clear(); high.r.clear();
