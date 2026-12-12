@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261212-1930-18d84bb2a3';
-import { SCRIPTS } from '../cards/index.js?v=20261212-1930-18d84bb2a3';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261212-2040-1194c7ed0b';
+import { SCRIPTS } from '../cards/index.js?v=20261212-2040-1194c7ed0b';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -1005,6 +1005,7 @@ export function advanceSummonNow(x     , uid        , tributes          )       
   const s = x.s, p = x.player;
   if (s.cards[uid].zone !== 'hand') return false;
   newStep(s);
+  useStorm(s, p, tributes);
   release(s, tributes, 'release');
   const z = freeMZones(s, p);
   if (!z.length) return false;
@@ -1749,6 +1750,7 @@ function performMain(s           , a        )       {
       const zone = a.zone ?? zones[0];
       if (!zones.includes(zone)) throw new RuleError('そのモンスターゾーンには出せません');
       newStep(s);
+      useStorm(s, p, a.tributes);
       if (a.tributes.length) release(s, a.tributes, 'release');
       s.animMats = [...a.tributes];
       const setting = a.type === 'setMonster';
@@ -1758,7 +1760,6 @@ function performMain(s           , a        )       {
       s.lingering = s.lingering.filter(l => l.type !== 'tributeFreeSummon' || l.player !== p);
       s.cards[a.card].counters.tributes = a.tributes.length; // 召喚に使ったリリースの数（神獣王バルバロス）
       s.cards[a.card].tributedWith = [...a.tributes];
-      if (s.animMats?.some(u => s.cards[u].owner !== p)) s.lingering = s.lingering.filter(l => !(l.type === 'tributeOpp' && l.player === p));
       if (setting) {
         log(s, `${pl(p)}：モンスターをセット`);
         emit(s, { type: 'set', uid: a.card, player: p });
@@ -1981,6 +1982,26 @@ function battleProc(s           , step            )       {
 /* =====================================================================
  * 行える行動
  * ===================================================================== */
+/** 帝王の烈旋が、このターンそのプレイヤーに適用されているか */
+const stormOn = (s           , p          )          => s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn);
+/** 帝王の烈旋の「1度だけ」：相手の場のモンスターをリリースに使ったら終わり（持ち主でなく、今の場の側で見る。release の前に呼ぶ） */
+function useStorm(s           , p          , tributes          ) {
+  if (tributes.some(u => s.cards[u].controller !== p)) s.lingering = s.lingering.filter(l => !(l.type === 'tributeOpp' && l.player === p));
+}
+/**
+ * アドバンス・フォースなど（tributeAid）で使えるリリースの組み合わせ。帝王の烈旋があれば、そのうち1体を相手のモンスターにできる。
+ * 相手の裏側守備表示はレベルを確かめられないので選べない
+ */
+function aidTributes(s           , p          , uid        )             {
+  const out             = [];
+  for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) {
+    const ok = (u        ) => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute;
+    const mine = monstersOf(s, p).filter(ok);
+    out.push(...combos(mine, aid .count));
+    if (stormOn(s, p)) for (const o of monstersOf(s, opp(p)).filter(u => s.cards[u].faceUp && ok(u))) for (const tr of combos(mine, aid .count - 1)) out.push([...tr, o]);
+  }
+  return out;
+}
 /**
  * アドバンス召喚（リリースが1体以上）で使えるリリースの組み合わせを全部返す。
  * 普通のリリース数・リリースの数を選べるモンスター（神獣王バルバロス）・別のリリース（墓守の審神者・竜脚獣ブラキオン）・
@@ -1996,7 +2017,7 @@ export function advanceTributeSets(s           , p          , uid        )      
   if (s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {
     for (const n of counts) for (const o of monstersOf(s, opp(p)).filter(u => releasable(s, u))) for (const tr of combos(rel, n - 1)) out.push([...tr, o]);
   }
-  for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) out.push(...combos(myMons.filter(u => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), aid .count));
+  out.push(...aidTributes(s, p, uid));
   for (const alt of [sc.altTribute ?? []].flat()) out.push(...combos(myMons.filter(u => alt.ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), alt.count));
   const seen = new Set        ();
   return out.filter(tr => { const k = [...tr].sort((a, b) => a - b).join(','); if (seen.has(k) || !freeMZones(s, p, tr).length) return false; seen.add(k); return true; });
@@ -2041,11 +2062,9 @@ function mainActions(s           )           {
             if (!scriptOf(s, uid).cannotSet && n < 3) acts.push({ type: 'setMonster', card: uid, tributes: tr }); // 3体リリースの方法は表側表示の召喚のみ（神獣王バルバロス）
           }
           // アドバンス・フォース：レベル5以上のモンスター1体のリリースで、リリース2体の召喚として行える
-          for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) {
-            for (const tr of combos(myMons.filter(u => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), aid .count)) if (freeMZones(s, p, tr).length) {
-              if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
-              if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
-            }
+          for (const tr of aidTributes(s, p, uid)) if (freeMZones(s, p, tr).length) {
+            if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
+            if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
           }
           // 帝王の烈旋：リリースのうち1体を相手のモンスターにできる（例：バルバロスを自分2体＋相手1体の3体リリースで召喚）
           if (s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {
@@ -2057,11 +2076,9 @@ function mainActions(s           )           {
           }
           continue;
         }
-        for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) {
-          for (const tr of combos(myMons.filter(u => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), aid .count)) if (freeMZones(s, p, tr).length) {
-            if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
-            if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
-          }
+        for (const tr of aidTributes(s, p, uid)) if (freeMZones(s, p, tr).length) {
+          if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
+          if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
         }
         // 帝王の烈旋：1度だけ、自分のモンスター1体の代わりに相手のモンスター1体をリリースできる
         if (tributesFor(s, uid) > 0 && s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {

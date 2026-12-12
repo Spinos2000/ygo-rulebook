@@ -1,7 +1,7 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261212-1930-18d84bb2a3';
-import { boardPath } from './board-tilt.js?v=20261212-1930-18d84bb2a3';
+import { partnerLine } from './lines.js?v=20261212-2040-1194c7ed0b';
+import { boardPath } from './board-tilt.js?v=20261212-2040-1194c7ed0b';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
@@ -267,7 +267,9 @@ export function playBattle(root, info) {
       if (S.done) return;
       frame(S, now); maskToBoard(); veilOutside(veilOf(S));
       const left = S.end - S.t; cv.style.opacity = left < SOFT_OUT ? String(soft(left / SOFT_OUT)) : '';
-      if (S.t > S.end) { S.done = true; ctx.clearRect(0, 0, W, H); cv.style.display = 'none'; cv.style.opacity = ''; resolve(); return; }
+      // 12-12 先輩：攻撃の後、残るカードまで一緒にフェードで消えて見えた。攻撃したカードが元の場所に戻ったら、本物のカードを先に見せる（写しはその上で消える）
+      if (!S.back && S.ret >= 0 && S.t >= S.ret + 640) { S.back = true; try { info.onBack?.(); } catch (e) { console.error(e); } }
+      if (S.t > S.end) { S.done = true; if (!S.back) { S.back = true; try { info.onBack?.(); } catch (e) { console.error(e); } } ctx.clearRect(0, 0, W, H); cv.style.display = 'none'; cv.style.opacity = ''; resolve(); return; }
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
