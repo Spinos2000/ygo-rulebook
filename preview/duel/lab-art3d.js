@@ -2,7 +2,7 @@
 // 渦・後光・風の帯は lab-harpie.js から写し、羽と水面は lab-harpie-soft.js をそのまま使う。構図はこのファイルで自分たちが決める
 import { THREE, environment } from './lab-3d.js';
 import { SEEDS } from './lab-common.js';
-import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261205142139';
+import { fluffy, seaFloor } from './lab-harpie-soft.js?v=20261215020000';
 const LIGHT = false, FEATHER = 'float feather = 1.;', floorVertex = () => '';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function vortex(scene, floor) {

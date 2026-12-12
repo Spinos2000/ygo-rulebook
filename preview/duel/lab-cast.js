@@ -4,7 +4,7 @@
 //        ④その横＝軌跡に沿う光の粒の尾 ⑤サブ＝札からはがれて舞う薄い光の欠片 ⑥メインエフェクト＝着地の衝撃（卓の札も揺れる）と短い明るさ
 // 盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dMount・fx3dHide・fx3dLook・fx3dCard・fx3dBack）だけで知る。音はまだ
 import { THREE } from './lab-3d.js';
-import { geometry, dummyView, surfaces } from './lab-battle45.js?v=20261215010000';
+import { geometry, dummyView, surfaces } from './lab-battle45.js?v=20261215020000';
 import { softMotes } from './lab-soft.js';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;

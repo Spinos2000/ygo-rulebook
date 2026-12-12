@@ -152,18 +152,19 @@ export function lpCurtain(maxMs) {
  * deps（試験では差しかえる）：
  *   cardImg(d, atk, def)・backImg()：札の絵（fx.js）
  *   importer(url)：import の代わり　　base：この場所の URL　　canPlugin()：端末の判定
- *   loadMs：表・演出の読み込みを待つ時間　　maxPlayMs：始まった演出を打ち切る時間　　slowMs：描く準備がこれより長い端末は以後使わない
+ *   loadMs：表の読み込みと、発動の時に準備を待つ時間（間に合わなければその回だけ今の演出。準備は続く）　　maxPlayMs：始まった演出を打ち切る時間
+ *   prepMs：裏で進める読み込みと描く準備を、固まったと見なしてあきらめる時間
  */
 export function createFxPlugin(deps = {}) {
   const importer = deps.importer || (u => import(u));
   const base = deps.base || (typeof import.meta !== 'undefined' ? import.meta.url : 'http://localhost/');
-  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 30000, slowMs = deps.slowMs ?? 2000, barsMs = deps.barsMs ?? 320;
+  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 30000, prepMs = deps.prepMs ?? 60000, warmDelayMs = deps.warmDelayMs ?? 3000, warmGapMs = deps.warmGapMs ?? 600, barsMs = deps.barsMs ?? 320;
   const hideBars = lpCurtain(maxPlayMs + 2000);
   // LP の枠を戻し、出きってから次へ進む（演出の間に変わった LP は、この後の描き直しで数字が動くので、枠が見えてから分かる）
   const showBars = back => (back && back() ? new Promise(ok => setTimeout(ok, barsMs)) : Promise.resolve());
   const canPlugin = deps.canPlugin || (() => deviceCanPlugin());
   const url = (rel, v) => new URL(rel, base).href + (v ? `?v=${encodeURIComponent(v)}` : ''); // 文字を組み立てるので、build の版の印の書きかえには当たらない
-  let table = null, tablePromise = null, stagePromise = null, disabled = false;
+  let table = null, tablePromise = null, stagePromise = null, playing = 0; // playing＝いま出している演出の数（出している間は先の準備を止める）
   const parts = new Map(); // カード名 → Promise<{ mod, file } | null>（失敗は null で覚える）
   const holds = new Map(); // 卓に残る演出（光の護封剣）：札の番号 → { handle, turns, name }
   const loaded = new Map(); // 読み終わった「残る演出」の部品（カード名 → mod）。ひとつ戻した時などに、すぐ出し直す
@@ -178,18 +179,24 @@ export function createFxPlugin(deps = {}) {
   const loadStage = () => stagePromise ||= (async () => {
     const g = deps.global || globalThis;
     g.__fx3d = { q: 'sp' }; // lab-stage.js を読む前に置く（卓のページの中で描く合図）
-    return withTimeout(importer(url(STAGE_FILE)), loadMs, '描く場');
+    return withTimeout(importer(url(STAGE_FILE)), prepMs, '描く場');
   })();
+  const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+  /** 描く準備。シェーダーは裏で作るので時間がかかっても画面は止まらない。演出が始まったら中断して、終わってからやり直す */
+  async function prepared(stage, mod, row) {
+    if (row.hold) { while (playing) await sleep(200); return mod.prepare(); } // hold:true＝自分で描く面を持つ「残る演出」
+    for (;;) {
+      while (playing) await sleep(200);
+      if ((await stage.prepare(row.part, mod, { keepLive: true })) !== false) return;
+      await sleep(200);
+    }
+  }
   const loadPart = (name, row) => {
     if (!parts.has(name)) {
       parts.set(name, (async () => {
-        const [stage, mod] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), loadMs, `演出（${name}）`);
-        const prepare = () => (row.hold ? mod.prepare() : stage.prepare(row.part, mod, null)); // hold:true＝自分で描く面を持つ「残る演出」
-        if (mod.load) await withTimeout(Promise.resolve(mod.load()), loadMs, `演出の絵（${name}）`);
-        const t0 = Date.now();
-        await withTimeout(Promise.resolve(prepare()), loadMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
-        // 表の slow：作りが重くて初回の準備が長い演出だけ、待てる時間を長くする（端末が重い訳ではない）
-        if (Date.now() - t0 > (row.slow ?? slowMs)) { disabled = true; log(`${name}：描く準備が ${Date.now() - t0}ms かかる端末→以後は今の演出`); return null; }
+        const [stage, mod] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, `演出（${name}）`);
+        if (mod.load) await withTimeout(Promise.resolve(mod.load()), prepMs, `演出の絵（${name}）`);
+        await withTimeout(Promise.resolve(prepared(stage, mod, row)), prepMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
         if (row.hold) loaded.set(name, mod);
         return { stage, mod, file: row.part, hold: !!row.hold };
       })().catch(e => { log(`${name}：読めない→今の演出`, e && e.message); return null; }));
@@ -200,21 +207,24 @@ export function createFxPlugin(deps = {}) {
   /** デュエルを始める時などに、デッキに入っているカード名を渡して先に準備する（任意。しなくても、初めて出る時に準備する） */
   async function warm(names) {
     try {
-      if (disabled || !canPlugin()) return;
+      if (!canPlugin()) return;
       await loadTable();
-      for (const n of names || []) { const row = rowOf(n); if (row && !disabled) await loadPart(n, row); }
+      const list = (names || []).filter(n => rowOf(n) && !parts.has(n));
+      if (!list.length) return;
+      await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
+      for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
   }
 
   /** true＝演出を出した（呼び出し側は今の演出を出さない）／false＝何も出していない（今の演出を出す） */
   async function tryPluginFx(root, info) {
     try {
-      if (disabled || !info || !canPlugin()) return false;
+      if (!info || !canPlugin()) return false;
       await loadTable();
       const name = info.name || (info.self && info.self.d && info.self.d.name);
       const row = name ? rowOf(name) : null;
       if (!row) return false;
-      const got = await loadPart(name, row);
+      const got = await withTimeout(loadPart(name, row), loadMs, `準備が間に合わない（${name}）`).catch(e => { log(`${e && e.message}→今回は今の演出`); return null; });
       if (!got) return false;
       const { snap, defs } = snapshotOf({ ...info, name });
       if (info.d && info.d.code !== undefined && !defs.has(String(info.d.code))) defs.set(String(info.d.code), { d: info.d }); // 手札から発動した札（盤面に無い）の絵
@@ -230,6 +240,8 @@ export function createFxPlugin(deps = {}) {
         fx3dPlace: (key, canvas, def, uid) => view.place(key, canvas, def, uid), fx3dUnplace: el => view.unplace(el),
       };
       if (got.hold) return await startHold(root, got.mod, host, snap, name, true);
+      playing++;
+      try {
       return await new Promise(resolve => {
         let handle = null, done = false;
         const bars = hideBars(root);
@@ -241,24 +253,26 @@ export function createFxPlugin(deps = {}) {
           if (!handle) { finish(false); return; }
         } catch (e) { log(`${name}：始まる前に失敗→今の演出`, e && e.message); try { got.stage.clear?.(); } catch { /* 片付けは任意 */ } finish(false); }
       });
+      } finally { playing--; }
     } catch (e) { log('差しこみ口で失敗→今の演出', e && e.message); return false; }
   }
 
   /** 卓に残る演出を始める。activate＝発動の再生から（終わるまで待つ）。失敗は false（今の演出へ） */
   async function startHold(root, mod, host, snap, name, activate, card) {
+    let counted = false;
     let bars = null; // LP の枠を消すのは発動の演出の間だけ（剣が卓に残る3ターンの間は出したまま）
     try {
       const uid = card ? card.uid : (snap.self && snap.self.uid) ?? snap.uid, zone = card ? card.zone : snap.selfAt, turns = card ? card.turns : 0;
       if (uid == null || !zone || (snap && !snap.me)) return false; // 自分が使った時だけ
       holds.get(uid)?.handle.close();
-      if (activate) bars = hideBars(root);
+      if (activate) { bars = hideBars(root); playing++; counted = true; }
       const handle = mod.hold({ ...host, fx3dRoot: () => root }, { activate, zone, turns, uid });
       holds.set(uid, { handle, turns, name });
       await withTimeout(handle.done, maxPlayMs, name);
       await showBars(bars);
       return true;
     } catch (e) { log(`${name}：始まる前に失敗→今の演出`, e && e.message); return false; }
-    finally { bars?.(); }
+    finally { bars?.(); if (counted) playing--; }
   }
 
   /**
@@ -272,7 +286,7 @@ export function createFxPlugin(deps = {}) {
         if (c.turns !== h.turns) { h.turns = c.turns; h.handle.turns(c.turns); }
         if (!h.handle.alive) holds.delete(uid);
       }
-      if (holds.size || disabled || !canPlugin()) return; // 残すのは1枚分
+      if (holds.size || !canPlugin()) return; // 残すのは1枚分
       const c = cards.find(x => rowOf(x.name)?.hold);
       if (!c) return;
       const mod = loaded.get(c.name);
@@ -286,7 +300,7 @@ export function createFxPlugin(deps = {}) {
   const busy = on => { for (const h of holds.values()) { try { h.handle.busy(!!on); } catch { /* 任意 */ } } };
 
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
-  const has = name => { try { if (disabled || !canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
+  const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { tryPluginFx, warm, has, sustain, busy, isDisabled: () => disabled };
+  return { tryPluginFx, warm, has, sustain, busy };
 }

@@ -19,7 +19,7 @@ let core = null;
 function stageCore() {
   if (core) return core;
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
-  if (BOARD) renderer.setClearColor(0x000000, 0);
+  if (BOARD) { renderer.setClearColor(0x000000, 0); renderer.debug.checkShaderErrors = false; } // 対戦：誤りの確認の問い合わせは、裏の作業が終わるまで画面を待たせる
   const canvas = renderer.domElement;
   if (INLINE) canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;background:transparent;pointer-events:none;opacity:0;visibility:hidden';
   document.body.appendChild(canvas);
@@ -45,7 +45,7 @@ function make(mod, host) {
   };
   layout();
   const render = () => post.render(scene, camera);
-  return { part, scene, render, frame(t) { if (innerWidth !== W || innerHeight !== H) layout(); part.draw(t); render(); } };
+  return { part, scene, camera, render, frame(t) { if (innerWidth !== W || innerHeight !== H) layout(); part.draw(t); render(); } };
 }
 
 /** 場の中の形と絵だけを捨てる（material は捨てない＝シェーダーを作り直さない） */
@@ -71,17 +71,30 @@ function clear() {
   if (live) { release(live); live = null; }
 }
 
-/** 発動の前に：描く場を作り、部品を1回作って全部の物を出した状態で1コマ描いて捨てる（描く準備を済ませる） */
-export async function prepare(file, mod) {
+/** 発動の前に：描く場を作り、部品を1回作ってシェーダーを裏で用意し（待つ間も画面は動く・12-13 MOMO）、全部の物を出した状態で1コマ描いて捨てる。
+ *  opts.keepLive＝演出を出している最中なら何もしない（描く面は1組なので、出ている演出を消さない）。返り値 false＝準備していない（後でもう一度） */
+export async function prepare(file, mod, opts) {
+  if (opts?.keepLive && live) return false;
   clear();
-  const { renderer } = stageCore();
+  const { renderer, post } = stageCore();
   const p = make(mod, null);
+  try {
+    // 裏の用意は、描く時と同じ条件（描き先・光）で頼む。自分の描く面を持つ部品（lab-battle45.js）は compile() を持つ
+    let job;
+    await new Promise(ok => setTimeout(ok, 30)); // 部品を作る重さと、裏の用意の依頼を分ける
+    if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; }
+    if (p.part.compile) job = p.part.compile(() => !!(opts?.keepLive && live));
+    else { renderer.setRenderTarget(post.target); job = renderer.compileAsync(p.scene, p.camera); renderer.setRenderTarget(null); }
+    await Promise.race([job, new Promise(ok => setTimeout(ok, 20000))]);
+  } catch (e) { console.warn('[演出] 裏での用意ができない→描く時に作る', e && e.message || e); }
+  if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; } // 待つ間に演出が始まった
   p.part.draw(p.part.end / 3);
   p.scene.traverse(o => { o.visible = true; o.frustumCulled = false; });
   p.render();
   renderer.getContext().finish();
   release(p);
   renderer.setRenderTarget(null); renderer.clear();
+  return true;
 }
 
 /** 演出を出す。消えきったら onDone を1回呼ぶ。返り値の close() で、急に消さずに下げて後片付け */

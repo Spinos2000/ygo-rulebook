@@ -6,7 +6,7 @@ import { release } from './lab-stage.js';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import * as part from './lab-sword45.js?v=20261213020000';
-import { geometry, dummyView } from './lab-battle45.js?v=20261215010000';
+import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261215020000';
 import { watchSkip } from './lab-skip.js';
 
 const P = 900, CODE = '4354';
@@ -20,7 +20,7 @@ export const load = () => part.load?.();
 let core = null, current = null; // 描く面は1組を使い回すので、残す演出も1つだけ
 function surfaces() {
   if (core) return core;
-  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); return { r, post: bloomPipeline(r) }; };
+  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
   const low = make(), high = make();
   return core = { low, high, env: environment(high.r) };
 }
@@ -96,7 +96,7 @@ function makeScene(view, host, zone) {
     return Math.max(.5, s);
   };
   return {
-    fx, act, fit,
+    scene, camera, fx, act, fit,
     size: `${W}x${H}:${Math.round(view.w)}x${Math.round(view.h)}`,
     aim,
     render(withLow) {
@@ -110,13 +110,14 @@ function makeScene(view, host, zone) {
 /** 画面の上の帯（名前・LP の枠）の四角。演出の間は透明になっていても場所は測れる */
 const barRects = root => [...root.querySelectorAll('.pstrip')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.bottom < innerHeight / 2);
 
-/** 発動の前の準備：仮の盤面で主な場面を1回ずつ描く */
+/** 発動の前の準備：仮の盤面でシェーダーを少しずつ裏で用意してから、1回描く（画面は止まらない・12-13） */
 export async function prepare() {
-  const s = makeScene(dummyView(), null, '0:st:2');
-  for (const t of [300, 1800, 3000, 4500, 6200]) s.fx.draw(t);
-  for (const m of ['break', 'turn3']) { s.fx.mode(m); s.fx.draw(1000); }
-  s.fx.mode('activate'); s.fx.draw(3000); s.act.draw(300); s.render(true);
-  surfaces().high.r.getContext().finish();
+  const s = makeScene(dummyView(), null, '0:st:2'), { low, high, env } = surfaces(), tick = () => new Promise(ok => setTimeout(ok, 30));
+  const at = t => () => s.fx.draw(t), mode = (m, t) => () => { s.fx.mode(m); s.fx.draw(t); };
+  const steps = [...[300, 1800, 3000, 4500, 6200].map(at), mode('break', 1000), mode('turn3', 1000), () => { s.fx.mode('activate'); s.fx.draw(3000); s.act.draw(300); }];
+  await tick(); // 場を作る重さと分ける
+  await compileBit(s.scene, s.camera, [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env]], steps);
+  s.render(true); await tick();
   s.dispose();
 }
 

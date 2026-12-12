@@ -123,9 +123,10 @@ export function fluffy(len, wid, small = false, jade = false) {
 /** 床：静かな水面 → 着水の波紋から荒波が広がる → そのまま渦を巻いて禍々しい渦になる（1枚の面が連続して変わる）。
  *  set(濃さ, 時計, 中心x, 中心y, 着水からの秒, 荒れ 0..1, 渦 0..1) */
 export function seaFloor(scene, f) {
-  const u = { time: { value: 0 }, alpha: { value: 0 }, land: { value: -1 }, storm: { value: 0 }, murk: { value: 0 }, dawn: { value: 0 }, center: { value: new THREE.Vector2() } };
+  const u = { time: { value: 0 }, alpha: { value: 0 }, land: { value: -1 }, storm: { value: 0 }, murk: { value: 0 }, dawn: { value: 0 }, center: { value: new THREE.Vector2() },
+    fieldHalf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, innerHalf: { value: new THREE.Vector2((f.inner?.w ?? f.w) / 2, (f.inner?.h ?? f.h) / 2) } }; // 卓の寸法は後から渡す（数字で書きこむと寸法が変わるたびに作り直しで止まる）
   const m = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h, (LIGHT ? 96 : 130) * (f.inner ? 1.7 : 1), (LIGHT ? 124 : 168) * (f.inner ? 1.7 : 1)), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: true, depthTest: true,
-    vertexShader: `uniform float time, land, storm, murk, dawn; uniform vec2 center; varying vec3 col; varying vec2 vq, vp; varying float still;
+    vertexShader: `uniform float time, land, storm, murk, dawn; uniform vec2 center, fieldHalf, innerHalf; varying vec3 col; varying vec2 vq, vp; varying float still;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
       // 静かな水面：向きの違ううねりを重ねて高低を作る
@@ -175,9 +176,9 @@ export function seaFloor(scene, f) {
         vec3 morning = mix(vec3(.42, .64, .86), vec3(1., .95, .8), clamp(h * 1.6 + .55, 0., 1.)) * (.62 + .55 * diff) * (.6 + .4 * sh);
         col = mix(col, morning, lit_); still *= 1. - lit_;
         ${f.inner ? `// 盤の外は奥行きを持って暗く沈む
-        float far_ = max(abs(p.x) - ${(f.inner.w / 2).toFixed(3)}, abs(p.y) - ${(f.inner.h / 2).toFixed(3)});
+        float far_ = max(abs(p.x) - innerHalf.x, abs(p.y) - innerHalf.y);
         col *= mix(1., .34, smoothstep(0., 2.6, far_)); h -= smoothstep(0., 3., far_) * .5 * (1. - noise(p * .8 + time * .1));` : ''}
-        float edge = smoothstep(0., .55, min(${(f.w / 2).toFixed(3)} - abs(p.x), ${(f.h / 2).toFixed(3)} - abs(p.y)));
+        float edge = smoothstep(0., .55, min(fieldHalf.x - abs(p.x), fieldHalf.y - abs(p.y)));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, h * edge, 1.); }`,
     fragmentShader: `uniform float alpha, time, land, storm; varying vec3 col; varying vec2 vq, vp; varying float still;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

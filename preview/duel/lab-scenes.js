@@ -2,7 +2,7 @@
 // 場面を足す時は SCENES に1行：{ name, file, hand（手札の一番左に置く札）, zone（置き場） }。部品は lab-stage.js の約束
 window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
 
-const V = '20261213150000';
+const V = '20261213160000';
 const SCENES = [
   { name: '魔法の発動', file: 'lab-cast', card: '4342', zone: '0:st:2' },
 ];

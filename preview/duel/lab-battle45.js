@@ -29,7 +29,8 @@ const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'of
 let core = null;
 export function surfaces() {
   if (core) return core;
-  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); return { r, post: bloomPipeline(r) }; };
+  // checkShaderErrors を切る：誤りの確認の問い合わせは、裏で作っているシェーダーが終わるまで画面を待たせる
+  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
   const low = make(), high = make();
   return core = { low, high, env: environment(high.r) };
 }
@@ -66,6 +67,65 @@ export function dummyView() {
  *   depth（上の面に奥行きの記録を持つ）, stay（札がめくれて発動する間も、壊れる札を盤に見せておく） }
  * 返り値：lab-stage.js の部品の { build, load }
  */
+const tick = () => new Promise(ok => setTimeout(ok, 30));
+/**
+ * シェーダーを少しずつ裏で用意する（待つ間も画面は動く・12-13 MOMO）。描く時と同じ条件（描く面・描き先・環境・層・明かり）で頼む。
+ * まとめてやると数秒止まるので、少しずつ進めて間で画面に順番を返す。
+ * faces＝[描く面, 描き先, 層, 環境]、steps＝場面を進める関数（途中で増える物・点いたり消えたりする明かりの組み合わせも先に作る）。
+ * stopped() が true になったら（演出が始まった）そこでやめて false
+ */
+export async function compileBit(scene, camera, faces, steps, stopped) {
+  const gone = () => !!stopped?.();
+  let last = performance.now();
+  const breathe = async () => { if (performance.now() - last < 40) return; await tick(); last = performance.now(); };
+  const empty = new THREE.Scene();
+  // 切り抜き面を使う素材は、面の数が違うと別のシェーダーになる。three はその数を「直前に描いた時の値」で決めるので、空の場を1回描いて合わせる
+  const count = (R, n) => { R.clippingPlanes = Array.from({ length: n }, () => new THREE.Plane()); R.render(empty, camera); R.clippingPlanes = []; };
+  const clips = (R, o) => (R.localClippingEnabled ? [o.material].flat()[0].clippingPlanes?.length || 0 : 0);
+  // 点の明かりが消えている時は別の部品になるので、全部消した組み合わせも最後に作る（明かりは後で元に戻す）
+  const lamps = []; scene.traverse(o => { if (o.isPointLight || o.isSpotLight) lamps.push(o); });
+  let lit = null;
+  const dark = () => { lit = lamps.map(l => l.visible); for (const l of lamps) l.visible = false; };
+  const relight = () => { if (lit) lamps.forEach((l, i) => { l.visible = lit[i]; }); lit = null; };
+  for (const step of lamps.length ? [...steps, dark] : steps) {
+    if (gone()) return false;
+    step();
+    for (const [R, target, layer, around] of faces) {
+      const list = []; scene.traverse(o => { if (o.material && o.layers.mask & (1 << layer)) list.push(o); });
+      list.sort((x, y) => clips(R, x) - clips(R, y));
+      let now = 0;
+      for (const o of list) {
+        if (gone()) return false;
+        const n = clips(R, o), only = { traverse: f => f(o), traverseVisible: () => {} }; // three の compile はこの2つしか呼ばない
+        const mask = camera.layers.mask, kept = scene.environment;
+        if (n !== now) count(R, now = n);
+        camera.layers.set(layer); scene.environment = around; R.setRenderTarget(target);
+        R.compile(only, camera, scene);
+        R.setRenderTarget(null); camera.layers.mask = mask; scene.environment = kept;
+        await breathe();
+      }
+      if (now) count(R, 0);
+    }
+  }
+  // 全部できるまで待つ（待つ間、画面は止まらない）
+  const all = () => [...new Set(faces.map(f => f[0]))].every(R => (R.info.programs || []).every(p => p.isReady()));
+  for (let i = 0; i < 400 && !all(); i++) await tick();
+  relight();
+  for (const R of new Set(faces.map(f => f[0]))) { await keepPrograms(R, breathe); if (gone()) return false; }
+  return true;
+}
+
+/** 用意した描く部品（シェーダー）は捨てずに持ち続ける。捨てると発動の時に作り直して止まる（大きな部品はブラウザが覚えてくれない）。
+ * three は使う素材が無くなると捨てるので、使っている数を1つ多くしておく。中身もここで一度読んでおく（発動の時に読みに行かない） */
+async function keepPrograms(R, breathe) {
+  for (const p of [...(R.info.programs || [])]) {
+    if (p.kept || !p.isReady()) continue;
+    p.kept = true; p.usedTimes++;
+    p.getUniforms(); p.getAttributes();
+    await breathe();
+  }
+}
+
 export function battlePart(cfg) {
   let sounds = null;
   const made = new Map(); // 作った音は使い回す（同じ場面なら同じ音）
@@ -297,6 +357,22 @@ export function battlePart(cfg) {
     const api = {
       end: LEAD + fx.end + (picking ? PUT : 0),
       layout() {},
+      /** 描く前に、シェーダーを裏で用意する（compileBit）。主な場面の本番の描画も1つずつして、間で画面に順番を返す */
+      async compile(stopped) {
+        const was = quiet, empty = new THREE.Scene(), at = [.25, .5, .8].map(k => LEAD + fx.end * k);
+        if (picking) putTime = fx.hold;
+        const faces = [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env], ...(cfg.core ? [[high.r, null, 2, env]] : [])];
+        // 始まりと終わりの場面も見る（明かりが消えている間は別の部品になる。抜けると発動の出だしで止まる）
+        const steps = [1, LEAD + fx.end * .02, ...at, LEAD + fx.end * .97].map(a => () => { quiet = true; frame(a); quiet = was; }); // 描かずにその場面へ進める
+        if (!(await compileBit(scene, camera, faces, steps, stopped))) return;
+        // 光のにじみなどの仕上げの分と、主な場面の描画。ここで描くので、この後の draw() は描かない
+        for (const draw of [() => low.post.render(empty, camera), () => highPost().render(empty, camera), ...at.map(a => () => frame(a))]) {
+          if (stopped?.()) return;
+          draw(); await tick();
+        }
+        for (const R of [low.r, high.r]) await keepPrograms(R, tick);
+        mounted = true;
+      },
       draw(at_) {
         if (failed) return;
         drawn = at_;
@@ -330,11 +406,11 @@ export function battlePart(cfg) {
       },
       dispose() {
         white?.remove(); R?.box.remove();
-        if (core.fxPost) { core.fxPost.look.source = null; core.fxPost.look.wave = -1; core.fxPost.look.rays = 0; }
+        if (core.fxPost && !this.aborted) { core.fxPost.look.source = null; core.fxPost.look.wave = -1; core.fxPost.look.rays = 0; }
         if (host && (skipped || drawn < api.end - 200)) sound?.stop(); // 途中で閉じた時だけ音を止める（最後まで出た時は余韻を残す）
         release({ part: fx, scene });
         R?.done?.(); // 部品を片づけた後に、盤に置いた札も消す
-        for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); }
+        if (!this.aborted) for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); } // 用意の途中でやめた分は、出ている演出の面を消さない
       },
     };
     return api;
