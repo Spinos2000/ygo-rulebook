@@ -4,6 +4,8 @@ import { createGame, legalActions } from './engine/game.js';
 import { answerCandidates } from './ai/cpu.js';
 import { cardImg, backImg } from './fx.js';
 
+if (window.__demo3dUrl) history.replaceState(history.state, '', window.__demo3dUrl); // 卓の部品を読み終えたので、ページの呼び名を戻す（demo3d.html）
+
 /* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる）。
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */

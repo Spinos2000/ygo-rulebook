@@ -11,7 +11,8 @@ import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
 import { deckStacks, shakeOf } from './lab-deck.js';
 
-const REST = 30, PLAY = 45, TILT = 350, OUT = .62; // 傾きは真上からの角度（普段＝60度の見下ろし＝30傾ける）
+const REST = 26, PLAY = 45, TILT = 350, OUT = .62, P = 900; // 傾き（ふだん26度・演出45度）と遠近900px。lab-45.js・board-tilt.js と同じ（12-13）
+const fovFor = h => 2 * Math.atan(h / 2 / P) * 180 / Math.PI;
 const io = k => k * k * (3 - 2 * k), clamp = k => Math.max(0, Math.min(1, k));
 const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
@@ -102,7 +103,7 @@ export async function setupTable(root) {
     return Math.min(1.35, half / far, (half - 1) / main);
   };
   const measure = () => {
-    W = innerWidth; H = innerHeight; camera0.aspect = W / H; camera0.updateProjectionMatrix();
+    W = innerWidth; H = innerHeight; camera0.aspect = W / H; camera0.fov = fovFor(H); camera0.updateProjectionMatrix();
     flat(() => { const r = board.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; });
     board.style.transformOrigin = mat.style.transformOrigin = `${board.offsetWidth / 2}px ${board.offsetHeight / 2}px`;
     kPlay = fit(PLAY); kRest = fit(REST); pose(0, camera0);
@@ -111,7 +112,7 @@ export async function setupTable(root) {
   setInterval(() => { if (!live) inside(kRest); }, 300);
 
   function build(mod, host) {
-    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, .1, 400);
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(fovFor(innerHeight), innerWidth / innerHeight, .1, 400);
     const part = flat(() => mod.build({ renderer: high.r, scene, camera, host, tex, table: { flat, root, board, low: low.r, mat, leadOK: true } }));
     for (const o of part.low || []) o.traverse(c => c.layers.set(1));
     const world = new THREE.Group();

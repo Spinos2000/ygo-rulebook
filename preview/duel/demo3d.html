@@ -44,6 +44,14 @@ body { margin:0; background:var(--d-bg); color:var(--d-ink); font-family:"M PLUS
 /* 2Dの演出の部品（sig.js・fx.js の演出）を、このページだけ「何もしない部品」に差しかえてから、卓を開く */
 (async () => {
   const v = await (await fetch('./version.json', { cache: 'no-store' })).json();
+  // ふだんの卓は対戦と同じ26度（board-tilt.js）。board-tilt.js は「demo3d」のページを対象外にしているので、卓の部品を読む間だけ呼び名を変える（demo3d-main.js の最初で戻す）。
+  // 自分で卓を傾ける札（lab-table45-list.js）を3Dで見る時は、今までどおりその土台に任せる
+  const table = (await import('./lab-table45-list.js?' + Date.now()).catch(() => ({ default: {} }))).default;
+  let mode = null; try { mode = localStorage.getItem('fx3d-mode'); } catch (e) { /* 保存できない環境 */ }
+  if (!(table[new URLSearchParams(location.search).get('play')] && (mode || '3d') === '3d')) {
+    window.__demo3dUrl = location.href;
+    history.replaceState(history.state, '', 'table-demo.html' + location.search);
+  }
   const map = document.createElement('script'); map.type = 'importmap';
   map.textContent = JSON.stringify({ imports: { ['./sig.js?v=' + v.stamp]: './sig-none.js', ['./fx.js?v=' + v.stamp]: './fx-none.js' } });
   document.head.appendChild(map);

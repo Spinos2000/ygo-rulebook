@@ -1,6 +1,6 @@
-// カードの発動モーションの見本（試作版だけ）。効果の演出ではないので卓は普段の60度のまま。札は盤の札と同じ部品（動いている間も置いた後も。置き終わりは盤のマスの札そのものに引き継ぐ）。外の部品や素材は使わない。
+// カードの発動モーションの見本（試作版だけ）。効果の演出ではないので卓は普段の角度（26度）のまま。札は盤の札と同じ部品（動いている間も置いた後も。置き終わりは盤のマスの札そのものに引き継ぐ）。外の部品や素材は使わない。
 // 場面ごとに動きを分ける：召喚／魔法／罠（相手の伏せ札が盤の上に立ってこちらに表を見せる）／残る札
-const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), OUT = .62, FOV = 35;
+const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), OUT = .62, FOV = 2 * Math.atan(innerHeight / 2 / 900) * 180 / Math.PI; // 遠近900px・ふだん26度（lab-45.js と同じ。12-13）
 /** [番号, 分け方, 場面, 動き, 長さms] */
 const SCENES = [
   ['sum1', '召喚', '攻撃表示で召喚', '高く掲げて打ち下ろす（波紋と粒）', 1250],
@@ -89,7 +89,7 @@ async function main() {
     const main = Math.max(...cells.filter(e => e.dataset.zone && !e.dataset.zone.includes(':fz:')).map(e => { const q = e.getBoundingClientRect(); return Math.max(W / 2 - q.left, q.right - W / 2); }));
     return Math.min(1.35, W / 2 / far, (W / 2 - 1) / main);
   };
-  const K30 = fitK(30), K45 = fitK(45);
+  const K30 = fitK(26), K45 = fitK(45);
 
   const renderer = new THREE.WebGLRenderer({ canvas: $('fx'), alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); renderer.setSize(W, H, false); renderer.setClearColor(0, 0);
@@ -203,8 +203,8 @@ async function main() {
   const io = k => k * k * (3 - 2 * k), out = k => 1 - (1 - k) ** 3, inn = k => k * k * k;
   const quat = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'ZXY'));
 
-  const rad = THREE.MathUtils.degToRad(30), k = K30;
-  board.style.transform = `scale(${k}) ` + tiltCss(30);
+  const rad = THREE.MathUtils.degToRad(26), k = K30;
+  board.style.transform = `scale(${k}) ` + tiltCss(26);
   table.rotation.x = -rad;
   camera.zoom = k; camera.setViewOffset(W, H, -(cx - W / 2) * (1 - k), -(cy - H / 2) * (1 - k), W, H);
   // 画面の場所（拡大の分を戻す）と、盤の面の上の場所

@@ -2,15 +2,23 @@
 // 場面を足す時は SCENES に1行：{ name, file, hand（手札の一番左に置く札）, zone（置き場） }。部品は lab-stage.js の約束
 window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
 
-const V = '20261213050000';
+const V = '20261213120000';
 const SCENES = [
   { name: '魔法の発動', file: 'lab-cast', card: '8993', zone: '0:st:2' },
 ];
 const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes'), host = $('duel-host');
 
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow }, stage, { mountHand3d }] = await Promise.all([
-  import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import('./lab-stage.js'), import(`./lab-hand3d.js?v=${V}`),
+// 卓は対戦と同じ角度・大きさ（board-tilt.js：ふだん26度、演出の間45度、遠近900px、大きさと並びは lab-45.js と同じ式）。
+// board-tilt.js は名前が「lab-」で始まるページを対象外にしているので、読みこむ間だけ呼び名を変える（本体は変えない）
+const here = location.href;
+history.replaceState(history.state, '', 'scenes-table.html');
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow }, stage, { mountHand3d }, { mountTable3d }] = await Promise.all([
+  import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import('./lab-stage.js'), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
 ]);
+// 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
+const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
+const tilt = tiltUrl ? await import(tiltUrl) : null;
+history.replaceState(history.state, '', here);
 mountDuel(host, { demo: true });
 
 /* 見本の盤面：お互いのモンスター・伏せ札・手札がある中盤（置き場の真ん中は空けておく） */
@@ -18,7 +26,7 @@ function board(scene) {
   // 手札の枚数は 5・7・10 で切り替える（左端はいつも発動する札。モンスター・魔法・罠が混ざる）
   const mine = [scene.card, '6161', '5328', '7389', '4821', '7094', '4887', '5649', '5114', '4041'].slice(0, handCount);
   const sc = { mons: [['4041', '7094'], ['4041', '5649']], set: [['4887'], ['5114', '4342']], hand: [mine, ['4842', '5544', '4861']] };
-  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('7094'), ...sc.mons[p], ...sc.set[p], ...sc.hand[p]], extra: [] })), seed: 7, firstPlayer: 0, shuffle: false });
+  const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(31).fill('7094'), p ? '5649' : '4041', ...sc.mons[p], ...sc.set[p], ...sc.hand[p]], extra: [] })), seed: 7, firstPlayer: 0, shuffle: false });
   for (const p of [0, 1]) {
     const P = s.players[p];
     for (const u of P.hand) Object.assign(s.cards[u], { zone: 'deck', faceUp: false }); P.deck.push(...P.hand); P.hand = [];
@@ -26,6 +34,9 @@ function board(scene) {
     sc.mons[p].forEach((code, i) => { const at = [1, 3][i], u = take(code); P.mzone[at] = u; Object.assign(s.cards[u], { zone: 'mzone', index: at, faceUp: true, position: 'atk', controller: p, enteredTurn: 1, summonedTurn: 1 }); });
     sc.set[p].forEach((code, i) => { const at = [0, 4][i], u = take(code); P.szone[at] = u; Object.assign(s.cards[u], { zone: 'szone', index: at, faceUp: false, position: null, controller: p, enteredTurn: 1 }); });
     sc.hand[p].forEach(code => { const u = take(code); P.hand.push(u); Object.assign(s.cards[u], { zone: 'hand', index: P.hand.length - 1, faceUp: false }); });
+    // 墓地・除外・EXデッキの束も見えるように、何枚かを移しておく
+    const move = (codes, to, faceUp) => codes.forEach(code => { const u = take(code); P[to].push(u); Object.assign(s.cards[u], { zone: to, index: P[to].length - 1, faceUp }); });
+    move(['7094', '7094', '7094', p ? '5649' : '4041'], 'gy', true); move(['7094', '7094'], 'banished', true); move(['7094', '7094', '7094', '7094', '7094'], 'extra', false);
     P.deck.forEach((u, i) => { s.cards[u].index = i; });
   }
   Object.assign(s, { turn: 3, turnPlayer: 0, phase: 'main1', window: { kind: 'open', respondDue: false }, chain: [], pending: null, battle: null });
@@ -71,6 +82,7 @@ function settle(scene, uid, face) {
   hidden = root().querySelector(`#hand0 [data-uid="${uid}"]`); if (hidden) hidden.style.visibility = 'hidden';
   if (!zone) return;
   const el = document.createElement('canvas'), w = zone.offsetWidth * .91;
+  el.className = 'placed3d';
   el.width = face.width; el.height = face.height; el.getContext('2d').drawImage(face, 0, 0);
   if (getComputedStyle(zone).position === 'static') zone.style.position = 'relative';
   el.style.cssText = `position:absolute;left:50%;top:50%;width:${w}px;height:${w * 86 / 59}px;transform:translate(-50%,-50%);border-radius:5px;z-index:2;pointer-events:none`;
@@ -85,8 +97,14 @@ for (const n of [5, 7, 10]) {
   b.onclick = async () => { handCount = n; ++run; for (const x of counts.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b)); reset(shown); await sleep(60); openHand(); };
   counts.appendChild(b);
 }
+/* 演出の時の角度（45度）を、止めて見るためのボタン。発動の動きでは角度は変えない決まり */
+if (tilt) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = '45度'; b.setAttribute('aria-pressed', 'false');
+  b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); tilt.tiltTo(root().querySelector('#board'), on); };
+  bar.appendChild(b);
+}
 bar.appendChild(counts);
-bar.title = '手札はいつも立体。演出は2回押すと飛ばす・音はまだ';
+bar.title = '手札と卓の札はいつも立体。演出は2回押すと飛ばす・音はまだ';
 
 /* 手札の立体：どの札にどの絵を出すか（本物の札の番号から。閉じた手の絵は並び順から） */
 const backFace = { key: 'back', image: () => backImg() }, faces = new Map();
@@ -105,6 +123,7 @@ function face(el) {
   return f;
 }
 window.__hand3d = mountHand3d({ root: host.shadowRoot, face });
+window.__table3d = mountTable3d({ root: host.shadowRoot });
 
 /* 先に部品を読んで、描く準備をしておく（発動の瞬間に固まらないように） */
 window.__duel.load(board(SCENES[0]));

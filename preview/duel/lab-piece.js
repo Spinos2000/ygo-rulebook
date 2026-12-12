@@ -1,7 +1,7 @@
-// 盤のモンスター札の上に駒が立つ見本（試作版だけ）。卓の角度は普段の60度のまま。本体は種族ごとの普通の色と質感、台座の色は属性。まず魔法使い・ドラゴン・戦士の3体。
+// 盤のモンスター札の上に駒が立つ見本（試作版だけ）。卓の角度は普段の角度（26度）のまま。本体は種族ごとの普通の色と質感、台座の色は属性。まず魔法使い・ドラゴン・戦士の3体。
 // 自分の駒は背中、相手の駒はこちら向き。攻撃表示と守備表示で姿勢が変わる。攻撃宣言などで大きくなって全身が動く。破壊・墓地・召喚の場面。
 // 軽くする工夫：骨のある1つの形へまとめる／盤では面の少ない版／影は丸い絵1枚／動いている間だけ描く
-const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), OUT = .62, FOV = 35;
+const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), OUT = .62, FOV = 2 * Math.atan(innerHeight / 2 / 900) * 180 / Math.PI; // 遠近900px・ふだん26度（lab-45.js と同じ。12-13）
 const SIZES = [['小', .62], ['中', .82], ['大', 1.05]];
 let step = '読み込み';
 main().catch(e => { $('wait').hidden = false; $('wait').textContent = `表示できませんでした（${step}）：${e.message}`; console.error(e); });
@@ -60,11 +60,11 @@ async function main() {
   const P = H / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
   const tiltCss = deg => `translate(${W / 2 - cx}px,${H / 2 - cy}px) perspective(${P}px) translate(${cx - W / 2}px,${cy - H / 2}px) rotateX(${deg}deg)`;
   board.style.transformOrigin = `${cx - br.left}px ${cy - br.top}px`;
-  board.style.transform = tiltCss(30);
+  board.style.transform = tiltCss(26);
   const far = Math.max(...cells.filter(e => e.dataset.pile).map(e => { const q = e.getBoundingClientRect(); return Math.abs(q.left + q.width / 2 - W / 2) + q.width * (.5 - OUT); }));
   const wide = Math.max(...cells.filter(e => e.dataset.zone && !e.dataset.zone.includes(':fz:')).map(e => { const q = e.getBoundingClientRect(); return Math.max(W / 2 - q.left, q.right - W / 2); }));
   const k = Math.min(1.35, W / 2 / far, (W / 2 - 1) / wide);
-  board.style.transform = `scale(${k}) ` + tiltCss(30);
+  board.style.transform = `scale(${k}) ` + tiltCss(26);
 
   const renderer = new THREE.WebGLRenderer({ canvas: $('fx'), alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(W, H, false); renderer.setClearColor(0, 0);
@@ -76,7 +76,7 @@ async function main() {
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.6); sun.position.set(-520, 260, 420); scene.add(sun);
   const rim = new THREE.DirectionalLight(0xbcd4ff, 1.4); rim.position.set(420, 500, 120); scene.add(rim);
   // 盤の面：この中の x＝右、y＝奥、z＝盤から浮く向き
-  const table = new THREE.Group(); table.position.set(cx - W / 2, H / 2 - cy, 0); table.rotation.x = -THREE.MathUtils.degToRad(30); scene.add(table);
+  const table = new THREE.Group(); table.position.set(cx - W / 2, H / 2 - cy, 0); table.rotation.x = -THREE.MathUtils.degToRad(26); scene.add(table);
   // 盤の面より下は描かない（墓地へ沈む駒）
   const floor = new THREE.Plane().setFromNormalAndCoplanarPoint(V(0, 0, 1).applyQuaternion(table.quaternion), table.position), white = new THREE.Color(0xffffff);
 
