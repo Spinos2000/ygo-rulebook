@@ -14,7 +14,7 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const AQUA = [.35, 1.05, 1.35], ICE = [1.05, 1.35, 1.5], DEEP = [.05, .28, .75], PURPLE = [.6, .22, 1.05], GREEN = [.16, .95, .6];
 
 /* 時刻（ミリ秒） */
-const END = 9600, CHARGE = 1100, ERUPT = 2300, WAVE1 = 2950, WAVE2 = 3650, CRACK = 4850, STEP = 260, BREAK = 340, GATHER = 6950, FLASH = 7950;
+const END = 9600, CHARGE = 1100, ERUPT = 2300, WAVE1 = 2950, WAVE2 = 3650, CRACK = 4800, STEP = 270, BREAK = 420, GATHER = 6950, FLASH = 7950;
 
 const NOISE = `float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -29,19 +29,19 @@ vec4 water(vec3 nv, vec3 ev, vec2 flow, float foamK, float up){
   float fres = pow(1. - clamp(dot(n, e), 0., 1.), 2.6);
   float body = fbm(vec3(flow.x * 9., flow.y * 3.2 - time * 2.4, time * .35));
   float thread = fbm(vec3(flow.x * 30., flow.y * 4.5 - time * 4.2, time * .2));
-  vec3 rn = normalize(n + (vec3(n3(vec3(flow * 26., time * 3.)), n3(vec3(flow * 26. + 9., time * 3.)), n3(vec3(flow * 26. + 4., time * 3.))) - .5) * 1.7);
+  vec3 rn = normalize(n + (vec3(n3(vec3(flow * 26., time * 3.)), n3(vec3(flow * 26. + 9., time * 3.)), n3(vec3(flow * 26. + 4., time * 3.))) - .5) * 2.6);
   float spark = n3(vec3(flow.x * 64., flow.y * 13. - time * 6.5, time * 1.3));
-  vec3 col = mix(vec3(.002, .01, .05), vec3(.004, .085, .25), smoothstep(.1, 1., up));
-  col += vec3(.012, .27, .45) * smoothstep(.46, .8, body);                          // 透ける水色
-  col += vec3(.22, .66, .82) * pow(smoothstep(.6, .87, thread), 3.) * (.3 + .6 * up); // 流れの筋
-  col += vec3(.3, .68, .95) * fres * .55;
-  col += vec3(.5, .1, .95) * pow(max(dot(rn, normalize(vec3(-.8, .35, .45))), 0.), 5.) * 1.15;  // 紫の光
-  col += vec3(.03, .85, .46) * pow(max(dot(rn, normalize(vec3(.85, -.1, .4))), 0.), 6.) * .95;  // 緑の光
-  col += vec3(1.) * pow(max(dot(rn, normalize(vec3(.15, .55, .75))), 0.), 70.) * 1.7;           // きらめき
-  col += vec3(.7, .95, 1.15) * pow(smoothstep(.7, .93, spark), 2.) * (.18 + up * .5);    // 表面の細かい反射
-  float foam = clamp(foamK * smoothstep(.4, .74, thread * .6 + body * .55), 0., 1.);
-  col = mix(col, vec3(.72, .9, 1.02), foam);
-  float a = clamp(.66 + fres * .26 + foam * .4 + body * .1, 0., 1.);
+  vec3 col = mix(vec3(.0003, .003, .025), vec3(.0006, .035, .17), smoothstep(.05, 1., up));
+  col += vec3(.0, .13, .34) * smoothstep(.48, .78, body);                            // 透ける水色
+  col += vec3(.2, .75, .95) * pow(smoothstep(.6, .85, thread), 3.) * (.35 + .75 * up); // 流れの筋
+  col += vec3(.015, .28, .7) * fres * .9;
+  col += vec3(.36, .015, .8) * pow(max(dot(rn, normalize(vec3(-.8, .35, .45))), 0.), 6.) * .8;  // 紫の光
+  col += vec3(.0, .62, .26) * pow(max(dot(rn, normalize(vec3(.85, -.1, .4))), 0.), 6.);          // 緑の光
+  col += vec3(1.) * pow(max(dot(rn, normalize(vec3(.15, .55, .75))), 0.), 70.) * 2.4;            // きらめき
+  col += vec3(.55, .95, 1.2) * pow(smoothstep(.72, .93, spark), 2.) * (.15 + up * .7);           // 表面の細かい反射
+  float foam = clamp(foamK * smoothstep(.45, .72, thread * .55 + body * .5), 0., 1.);
+  col = mix(col, vec3(.85, 1.08, 1.3), foam * foam * (3. - 2. * foam));
+  float a = clamp(.82 + fres * .16 + foam * .2, 0., 1.);
   return vec4(col, a * k);
 }`;
 
@@ -49,7 +49,7 @@ vec4 water(vec3 nv, vec3 ev, vec2 flow, float foamK, float up){
 const WAVE_SHAPE = `uniform float Y, Hw, W, L, seed, time;
 vec3 wave(float a, float b){
   float taper = smoothstep(0., .14, a) * smoothstep(1., .86, a);
-  float h = Hw * (.62 + .62 * n3(vec3(a * 4.5 + seed, time * .7, 0.))) * (.35 + .65 * taper);
+  float hn = n3(vec3(a * 5.5 + seed, time * .9, 0.)); float h = Hw * (.3 + 1.45 * hn * hn + .25 * n3(vec3(a * 14. - seed, time * 1.6, 7.))) * (.35 + .65 * taper);
   float front = Y + (n3(vec3(a * 6. - seed, time * .9, 1.)) - .5) * .9 + sin(a * 3.14159) * -.25;
   vec3 p = vec3((a - .5) * W, 0., 0.);
   if (b < .62) { float q = b / .62; p.y = front + L * (1. - q); p.z = h * q * q * (3. - 2. * q); }
@@ -71,10 +71,11 @@ function waveMesh(scene, { W, L, Hw, seed }) {
     fragmentShader: `${NOISE} ${WATER}
       varying vec3 nv, ev; varying vec2 st; varying float hz;
       void main(){
-        float lip = smoothstep(.57, .72, st.y) * (.65 + .6 * n3(vec3(st.x * 23., st.y * 6. - time * 2., 5.))), tear = n3(vec3(st.x * 46., st.y * 11. - time * 3.4, time));
-        if (st.y > .84 && tear < (st.y - .84) * 5.2) discard;              // 先端はちぎれて飛ぶ（切り口をそろえない）
+        float lip = smoothstep(.6, .8, st.y) * smoothstep(.36, .72, fbm(vec3(st.x * 17., st.y * 7. - time * 3., 5.))) * 1.5, tear = n3(vec3(st.x * 46., st.y * 11. - time * 3.4, time));
+        if (st.y > .84 && tear < (st.y - .84) * 5.2) discard;
+        if (n3(vec3(st.x * 34. + 4., st.y * 14. - time * 4.2, time * 1.3)) < smoothstep(.3, .95, st.y) * .44) discard;              // 先端はちぎれて飛ぶ（切り口をそろえない）
         float back = n3(vec3(st.x * 9., st.y * 6. + time, 3.));
-        vec4 c = water(nv, ev, st, lip * 1.15 + smoothstep(.8, 1., st.y) * .5 + smoothstep(.16, .0, hz) * .5, hz);
+        vec4 c = water(nv, ev, st, lip + smoothstep(.16, .0, hz) * .35, hz * .8);
         c.a *= smoothstep(0., .09, st.x) * smoothstep(1., .91, st.x) * smoothstep(0., .22 + back * .2, st.y);
         gl_FragColor = c; }` }));
   m.frustumCulled = false; m.renderOrder = 3; m.visible = false; scene.add(m);
@@ -107,10 +108,40 @@ function jetMesh(scene, j, C) {
       void main(){
         float u = st.y, cut = n3(vec3(sin(st.x * 6.28318) * 12., cos(st.x * 6.28318) * 12., u * 24. - time * 13.));
         if (u > grow || cut < smoothstep(.36, 1., u) * .82) discard;       // 先は細かいしぶきにほどける（とがらせない）
-        vec4 c = water(nv, ev, vec2(st.x, u * 1.7), smoothstep(.3, .92, u) * 1.05 + smoothstep(.1, 0., u) * .7, .35 + u * .65);
+        vec4 c = water(nv, ev, vec2(st.x, u * 1.7), smoothstep(.45, .95, u) * .8 + smoothstep(.3, 0., u), .2 + u * .8);
+        c.rgb = mix(c.rgb, vec3(.9, 1.15, 1.4), smoothstep(.34, 0., u) * .8);
         c.a *= smoothstep(grow, grow - .18, u) * (1. - smoothstep(.82, 1., u));
         gl_FragColor = c; }` }));
   m.frustumCulled = false; m.renderOrder = 3.1; m.visible = false; scene.add(m);
+  return { m, u };
+}
+
+/* ---------- 引き寄せの渦：外から中央へ巻き込む太い水の腕（立体の管。水の面で塗る） ---------- */
+function armMesh(scene, { a0, U, C, seed }) {
+  const u = { time: { value: 0 }, k: { value: 0 }, grow: { value: 0 }, a0: { value: a0 }, U: { value: U }, C: { value: new THREE.Vector3(C.x, C.y, 0) }, seed: { value: seed } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, LIGHT ? 64 : 100, LIGHT ? 14 : 22), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `${NOISE}
+      uniform vec3 C; uniform float a0, U, seed, time;
+      varying vec3 nv, ev; varying vec2 st;
+      vec3 path(float q){ float a = a0 + q * 3.9 - time * 1.5, R = (1. - q) * 2.9 * U + .1;
+        return C + vec3(cos(a) * R, sin(a) * R * .9, .1 + q * q * .85 * U + sin(q * 9. - time * 7. + seed) * .07 * U); }
+      vec3 surf(float q, float v){
+        vec3 p = path(q), t = normalize(path(q + .01) - p), s = normalize(cross(t, vec3(.02, .01, 1.)) + vec3(1e-4)), b = cross(s, t);
+        float th = v * 6.28318 + q * 9. - time * 5.;
+        float rough = fbm(vec3(cos(th) * 1.4 + seed, sin(th) * 1.4, q * 9. - time * 5.));
+        float r = .25 * U * pow(sin(3.14159 * clamp(q * .9 + .06, 0., 1.)), .7) * (.25 + 1.6 * rough);
+        return p + (cos(th) * s * 1.35 + sin(th) * b * .8) * r; }
+      void main(){ float q = position.x + .5, v = position.y + .5; vec3 p = surf(q, v), tu = surf(q + .008, v) - p, tv = surf(q, v + .025) - p;
+        vec4 mv = modelViewMatrix * vec4(p, 1.); ev = -mv.xyz; nv = normalize(normalMatrix * cross(tu, tv)); st = vec2(v, q); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `${NOISE} ${WATER}
+      uniform float grow; varying vec3 nv, ev; varying vec2 st;
+      void main(){
+        float q = st.y, cut = n3(vec3(sin(st.x * 6.28318) * 9., cos(st.x * 6.28318) * 9., q * 30. - time * 11.));
+        if (q > grow || cut < (1. - smoothstep(0., .42, q)) * .8) discard;               // 外の端は細かいしぶきにほどける
+        vec4 c = water(nv, ev, vec2(st.x, q * 3.2), smoothstep(.55, 1., q) * .8 + .18, .3 + q * .7);
+        c.a *= smoothstep(0., .12, q) * (1. - smoothstep(.9, 1., q));
+        gl_FragColor = c; }` }));
+  m.frustumCulled = false; m.renderOrder = 3.15; m.visible = false; scene.add(m);
   return { m, u };
 }
 
@@ -155,16 +186,16 @@ function seabed(scene, board) {
         float swirlA = an + whirl * (2.6 / (r + .35));
         vec2 p = mix(d, vec2(cos(swirlA), sin(swirlA)) * length(d), step(.001, whirl)) / sc;
         float deep = fbm(vec3(p * 1.4, time * .12));
-        vec3 col = mix(vec3(.002, .008, .038), vec3(.004, .04, .14), smoothstep(.3, .75, deep));
-        col += vec3(.02, .3, .48) * caustic(p * 1.5, time) * (.8 + burst * .8);
-        col += vec3(.14, .02, .3) * smoothstep(.5, .82, fbm(vec3(p * 1.1 + 3., time * .09))) * .85;   // 紫の光
-        col += vec3(.0, .2, .13) * smoothstep(.54, .84, fbm(vec3(p * 1.25 - 5., time * .11))) * .85;  // 緑の光
-        float rip = pow(.5 + .5 * sin(r * 17. + time * 9. + n3(vec3(p * 3., time)) * 3.), 5.) * exp(-r * 1.15);
-        col += vec3(.08, .55, .75) * rip * pull;                                                        // 中央へ寄せる波
-        float arm = pow(.5 + .5 * sin(swirlA * 3. + r * 6.5 + deep * 4.), 3.);
-        col += vec3(.2, .7, .85) * arm * min(1., whirl * .9) * exp(-r * .75) * (.3 + .7 * fbm(vec3(p * 6., time)));
-        col += vec3(.45, .9, 1.) * exp(-r * r * 9.) * (pull * .5 + burst * 1.1);
-        col *= mix(1., .28, smoothstep(1.6, 4.6, r));
+        vec3 col = mix(vec3(.0001, .0004, .0045), vec3(.0003, .0045, .03), smoothstep(.3, .75, deep));
+        col += vec3(.0, .06, .15) * pow(caustic(p * 1.5, time), 1.4) * (.7 + burst * .9);      // 細い光のゆらぎ
+        col += vec3(.035, .001, .1) * smoothstep(.52, .84, fbm(vec3(p * 1.1 + 3., time * .09)));   // 紫の光
+        col += vec3(.0, .04, .022) * smoothstep(.56, .86, fbm(vec3(p * 1.25 - 5., time * .11)));   // 緑の光
+        float rip = pow(.5 + .5 * sin(r * 17. + time * 9. + n3(vec3(p * 3., time)) * 5.), 5.) * exp(-r * 1.3) * smoothstep(.35, .7, fbm(vec3(p * 5., time)));
+        col += vec3(.0, .14, .24) * rip * pull;                                                   // 中央へ寄せる波
+        float arm = pow(.5 + .5 * sin(swirlA * 3. + r * 6.5 + deep * 4.), 4.);
+        col += vec3(.015, .2, .36) * arm * min(1., whirl * .9) * exp(-r * .8) * (.2 + 1.2 * fbm(vec3(p * 6., time)));
+        col += vec3(.12, .42, .65) * exp(-r * r * 12.) * (pull * .5 + burst * .8);
+        col *= mix(1., .06, smoothstep(.9, 3.4, r));
         gl_FragColor = vec4(col, k); }` }));
   m.position.set(board.x, board.y, -.05); m.renderOrder = -3; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
@@ -191,8 +222,8 @@ function deepFog(scene, board) {
           float fog = smoothstep(.46, .82, fbm(vec3(q * 1.15, z * 2.2 - time * .25))) * exp(-z * 4.2) * 2.3;
           float ray = smoothstep(.6, .84, n3(vec3((p.x + z * .42) * 2.3, p.y * .55 + z * .2, time * .45))) * smoothstep(0., .5, z) * (1. - smoothstep(1.6, 3.1, z)) * .19;
           float side = smoothstep(-hsz.x * .6, hsz.x * .6, p.x + sin(time * .6 + p.y) * .8);
-          vec3 fc = mix(mix(vec3(.2, .05, .45), vec3(.02, .2, .36), smoothstep(.0, .5, side)), vec3(.0, .3, .18), smoothstep(.55, 1., side));
-          vec3 rc = mix(vec3(.3, .75, .95), mix(vec3(.55, .25, .95), vec3(.15, .85, .6), side), .4);
+          vec3 fc = mix(mix(vec3(.02, .002, .065), vec3(.0, .014, .055), smoothstep(.0, .5, side)), vec3(.0, .034, .018), smoothstep(.55, 1., side));
+          vec3 rc = mix(vec3(.01, .11, .2), mix(vec3(.11, .008, .24), vec3(.0, .14, .07), side), .55);
           float dens = (fog + ray * .5) * dt; sum += trans * (fc * fog + rc * ray) * dt * 1.5; trans *= exp(-dens * .9);
           if (trans < .06) break;
         }
@@ -226,87 +257,147 @@ function beads(scene, n, { order = 3.4, body = [.2, .7, .95], rim = [1.1, 1.4, 1
   };
 }
 
-/* ---------- ひび（札の上に重ねる絵）：打たれた点から枝分かれして走る ---------- */
-function crackTexture(seed) {
-  const c = document.createElement('canvas'); c.width = 236; c.height = 344; const g = c.getContext('2d');
-  const ox = 236 * (.35 + H(seed) * .3), oy = 344 * (.35 + H(seed + 1) * .3);
-  const branch = (x, y, a, len, w, n) => {
-    for (let i = 0; i < n; i++) {
-      const nx = x + Math.cos(a) * len, ny = y + Math.sin(a) * len;
-      g.strokeStyle = 'rgba(90,210,255,.55)'; g.lineWidth = w * 3.2; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
-      g.strokeStyle = '#f2fdff'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
-      x = nx; y = ny; a += (H(seed + i * 7.3 + w * 11 + a) - .5) * 1.1; w *= .86;
-      if (n > 3 && (i === 1 || i === 3)) branch(x, y, a + (H(seed + a + i) > .5 ? .9 : -.9), len * .75, w * .7, 3);
+/* ---------- 飛沫：水のかたまりの絵（細かい粒と尾）を、飛ぶ向きに引き伸ばして大量に飛ばす ---------- */
+function splashAtlas() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d');
+  let n = 11; const R = () => H(n++);
+  const blob = (x, y, r, lum, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${lum},${lum},${lum},${a})`); gr.addColorStop(.55, `rgba(${lum},${lum},${lum},${a * .55})`); gr.addColorStop(1, `rgba(${lum},${lum},${lum},0)`); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); };
+  for (let cell = 0; cell < 4; cell++) {
+    const cx = (cell % 2) * S + S / 2, cy = Math.floor(cell / 2) * S + S / 2;
+    for (let i = 0; i < 26; i++) { const a = R() * 6.283, d = R() ** 1.3 * 44; blob(cx + Math.cos(a) * d * .7, cy + Math.sin(a) * d * 1.3, 16 + R() * 30, 70 + (R() * 90 | 0), .5); }
+    for (let i = 0; i < 90; i++) { // ちぎれた尾：上へ細く伸びる
+      const x = cx + (R() - .5) * 108, y = cy + (R() - .35) * 130, len = 8 + R() * 40, w = .8 + R() ** 2 * 4.5, lum = 150 + (R() * 105 | 0);
+      g.strokeStyle = `rgba(${lum},${lum},${lum},${.35 + R() * .5})`; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y);
+      g.quadraticCurveTo(x + (x - cx) * .06, y - len * .5, x + (x - cx) * .2, Math.max(cy - 122, y - len)); g.stroke();
     }
+    for (let i = 0; i < 230; i++) { const a = R() * 6.283, d = R() ** .8 * 112, r = .7 + R() ** 4 * 8; blob(cx + Math.cos(a) * d * .75, cy + Math.sin(a) * d, r * 1.5, 210 + (R() * 45 | 0), .95 * (1 - d / 150)); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
+function splashes(scene, atlas, N, { order = 3.45 } = {}) {
+  const geo = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(1, 1); geo.index = q.index; geo.setAttribute('position', q.attributes.position); geo.setAttribute('uv', q.attributes.uv);
+  const attr = n => new THREE.InstancedBufferAttribute(new Float32Array(N * n), n).setUsage(THREE.DynamicDrawUsage);
+  const at = attr(3), vel = attr(3), col = attr(4), par = attr(3);
+  geo.setAttribute('aP', at); geo.setAttribute('aV', vel); geo.setAttribute('aC', col); geo.setAttribute('aS', par);
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { map: { value: atlas } }, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec3 aP, aV, aS; attribute vec4 aC; varying vec2 st; varying vec4 c; varying float core;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(aP, 1.); vec2 v = (modelViewMatrix * vec4(aV, 0.)).xy; float sp = length(v);
+        vec2 up = sp > .001 ? v / sp : vec2(0., 1.), right = vec2(up.y, -up.x); float stretch = 1. + min(1.3, sp * .22);
+        mv.xy += right * position.x * aS.x / sqrt(stretch) + up * position.y * aS.x * stretch;
+        float cell = aS.y; st = uv * .5 + vec2(mod(cell, 2.), floor(cell / 2.)) * .5; c = aC; core = aS.z;
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D map; varying vec2 st; varying vec4 c; varying float core;
+      void main(){ vec4 t = texture2D(map, st); float a = t.a * c.a; if (a < .02) discard;
+        vec3 col = c.rgb * (.3 + 1.05 * t.r) + vec3(.7, .95, 1.2) * pow(t.r, 6.) * core;
+        gl_FragColor = vec4(col, min(1., a * 1.25)); }` }));
+  m.frustumCulled = false; m.renderOrder = order; scene.add(m);
+  let i = 0;
+  return {
+    mesh: m, begin() { i = 0; },
+    put(x, y, z, size, vx, vy, vz, rgb, a, core = 0, cell = 0) {
+      if (i >= N || a <= .01) return;
+      at.setXYZ(i, x, y, z); vel.setXYZ(i, vx, vy, vz); col.setXYZW(i, rgb[0], rgb[1], rgb[2], a); par.setXYZ(i, size, cell & 3, core); i++;
+    },
+    end() { geo.instanceCount = i; for (const b of [at, vel, col, par]) b.needsUpdate = true; m.visible = i > 0; },
   };
-  g.lineCap = 'round';
-  for (let k = 0; k < 8; k++) branch(ox, oy, k / 8 * 6.283 + H(seed + k) * .6, 30 + H(seed + k + 3) * 18, 3.2, 6);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-/* ---------- ガラスの破片：札を三角に割った厚みのある欠片（1枚の札＝1回の描画。動きは頂点で作る） ---------- */
-function shardGeometry(seed) {
-  const NX = 3, NY = 4, P = [];
-  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-    const inner = i > 0 && i < NX && j > 0 && j < NY;
-    P.push([(i / NX - .5 + (inner ? (H(seed + i * 17 + j * 3) - .5) * .85 / NX : 0)) * CW, (j / NY - .5 + (inner ? (H(seed + i * 5 + j * 29) - .5) * .85 / NY : 0)) * CH]);
-  }
+/* ---------- ガラスの割れ方：打たれた点から放射状の割れ目と、それを横切る割れ目。ひびの線と破片の形は同じもの ---------- */
+function fracture(seed) {
+  const W = CW / 2, Hh = CH / 2, O = [(H(seed + 1) - .5) * CW * .3, (H(seed + 2) - .3) * CH * .28];
+  const B = [[-W, -Hh], [W, -Hh], [W, Hh], [-W, Hh], [(H(seed + 3) - .5) * CW * .5, -Hh], [(H(seed + 4) - .5) * CW * .5, Hh], [-W, (H(seed + 5) - .5) * CH * .6], [W, (H(seed + 6) - .5) * CH * .6], [-W, (H(seed + 7) - .2) * Hh], [W, -(H(seed + 8) - .2) * Hh]];
+  B.sort((p, q) => Math.atan2(p[1] - O[1], p[0] - O[0]) - Math.atan2(q[1] - O[1], q[0] - O[0]));
+  const M = B.map((b, i) => { const f = .34 + H(seed + 20 + i) * .28; return [O[0] + (b[0] - O[0]) * f + (H(seed + 40 + i) - .5) * .05, O[1] + (b[1] - O[1]) * f + (H(seed + 60 + i) - .5) * .05]; });
+  const pieces = [];
+  for (let i = 0; i < B.length; i++) { const j = (i + 1) % B.length; pieces.push([O, M[i], M[j]]); pieces.push([M[i], B[i], B[j], M[j]]); }
+  return { O, pieces };
+}
+function crackPlane({ O, pieces }) {
+  const c = document.createElement('canvas'); c.width = 354; c.height = 516; const g = c.getContext('2d');
+  const X = p => (p[0] / CW + .5) * 354, Y = p => (.5 - p[1] / CH) * 516;
+  g.lineJoin = 'round';
+  const trace = () => { for (const poly of pieces) { g.beginPath(); poly.forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p))); g.closePath(); g.stroke(); } };
+  g.strokeStyle = 'rgba(70,190,255,.28)'; g.lineWidth = 13; trace();
+  g.strokeStyle = 'rgba(0,10,30,.85)'; g.lineWidth = 5.5; trace();
+  g.strokeStyle = '#eafaff'; g.lineWidth = 2.4; trace();
+  { const gr = g.createRadialGradient(X(O), Y(O), 0, X(O), Y(O), 75); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.3, 'rgba(160,225,255,.5)'); gr.addColorStop(1, 'rgba(80,190,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(X(O), Y(O), 75, 0, 6.283); g.fill(); }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  const u = { map: { value: map }, r: { value: 0 }, o: { value: new THREE.Vector2(O[0] / CW + .5, O[1] / CH + .5) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 st; void main(){ st = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform sampler2D map; uniform float r; uniform vec2 o; varying vec2 st; void main(){ vec4 t = texture2D(map, st); float d = distance(st * vec2(.69, 1.), o * vec2(.69, 1.)); gl_FragColor = vec4(t.rgb * 1.3, t.a * (1. - smoothstep(r - .08, r, d))); }' }));
+  m.position.z = .03; m.renderOrder = 1.6; m.visible = false;
+  return { m, u };
+}
+
+/* ---------- ガラスの破片：厚みのある欠片に札の絵が残る（1枚の札＝1回の描画。動きは頂点で作る） ---------- */
+function shardGeometry({ O, pieces }, seed) {
   const pos = [], uv = [], cen = [], rnd = [], face = [], nor = [];
-  const T = .03;
-  let id = 0;
-  const tri = (a, b, c) => {
-    const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, r = [H(seed + id * 3.1), H(seed + id * 5.7), H(seed + id * 7.9), H(seed + id * 11.3)]; id++;
-    const s = q => [cx + (q[0] - cx) * .975, cy + (q[1] - cy) * .975]; // すき間（割れ目が見える）
-    const [A, B, C] = [s(a), s(b), s(c)];
+  const T = .045;
+  pieces.forEach((poly, id) => {
+    const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length, cy = poly.reduce((a, p) => a + p[1], 0) / poly.length;
+    const r = [H(seed + id * 3.1), H(seed + id * 5.7), H(seed + id * 7.9), H(seed + id * 11.3)];
+    const P = poly.map(q => [cx + (q[0] - cx) * .985, cy + (q[1] - cy) * .985]);
+    const area = P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
+    if (area < 0) P.reverse();
     const vert = (p, z, u, f, n) => { pos.push(p[0], p[1], z); uv.push(u[0], u[1]); cen.push(cx, cy, 0); rnd.push(...r); face.push(f); nor.push(...n); };
     const U = p => [p[0] / CW + .5, p[1] / CH + .5], Ub = p => [.5 - p[0] / CW, p[1] / CH + .5];
-    for (const p of [A, B, C]) vert(p, T / 2, U(p), 0, [0, 0, 1]);
-    for (const p of [A, C, B]) vert(p, -T / 2, Ub(p), 1, [0, 0, -1]);
-    for (const [p, q] of [[A, B], [B, C], [C, A]]) {
-      const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, n = [dy / l, -dx / l, 0];
-      for (const [v, z] of [[p, T / 2], [p, -T / 2], [q, -T / 2], [p, T / 2], [q, -T / 2], [q, T / 2]]) vert(v, z, U(v), 2, n);
+    for (let i = 1; i < P.length - 1; i++) {
+      for (const p of [P[0], P[i], P[i + 1]]) vert(p, T / 2, U(p), 0, [0, 0, 1]);
+      for (const p of [P[0], P[i + 1], P[i]]) vert(p, -T / 2, Ub(p), 1, [0, 0, -1]);
     }
-  };
-  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-    const a = P[j * (NX + 1) + i], b = P[j * (NX + 1) + i + 1], c = P[(j + 1) * (NX + 1) + i + 1], d = P[(j + 1) * (NX + 1) + i];
-    if (H(seed + i + j * 9) > .5) { tri(a, b, c); tri(a, c, d); } else { tri(a, b, d); tri(b, c, d); }
-  }
+    P.forEach((p, i) => {
+      const q = P[(i + 1) % P.length], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, n = [dy / l, -dx / l, 0];
+      for (const [v, z] of [[p, T / 2], [p, -T / 2], [q, -T / 2], [p, T / 2], [q, -T / 2], [q, T / 2]]) vert(v, z, U(v), 2, n);
+    });
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('aC', new THREE.Float32BufferAttribute(cen, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(rnd, 4));
   g.setAttribute('aF', new THREE.Float32BufferAttribute(face, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   return g;
 }
-function shards(scene, seed, face, back) {
-  const u = { d: { value: 0 }, gather: { value: 0 }, to: { value: new THREE.Vector3() }, map: { value: face }, mapB: { value: back }, k: { value: 1 }, spin: { value: 1 } };
-  const m = new THREE.Mesh(shardGeometry(seed), new THREE.ShaderMaterial({ uniforms: u, transparent: true, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 aC; attribute vec4 aR; attribute float aF; uniform float d, gather, spin; uniform vec3 to;
-      varying vec2 st; varying vec3 nv, ev; varying float f, flash, rr;
+function shards(scene, frac, seed, face, back) {
+  const u = { d: { value: 0 }, gather: { value: 0 }, to: { value: new THREE.Vector3() }, map: { value: face }, mapB: { value: back }, k: { value: 1 }, spin: { value: 1 }, O: { value: new THREE.Vector2(...frac.O) } };
+  const m = new THREE.Mesh(shardGeometry(frac, seed), new THREE.ShaderMaterial({ uniforms: u, transparent: true, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 aC; attribute vec4 aR; attribute float aF; uniform float d, gather, spin; uniform vec3 to; uniform vec2 O;
+      varying vec2 st; varying vec3 nv, ev; varying float f, rr;
       vec3 rot(vec3 v, vec3 ax, float an){ return v * cos(an) + cross(ax, v) * sin(an) + ax * dot(ax, v) * (1. - cos(an)); }
       void main(){
-        vec3 ax = normalize(aR.xyz - .5 + vec3(.001)); float e = max(0., d - .085 - aR.w * .03), go = (1. - exp(-e * 2.6)) / 2.6, an = go * (1.2 + aR.w * 8.) + e * 1.6 * (aR.y - .5);
+        vec3 ax = normalize(vec3(aR.x - .5, aR.y - .5, (aR.z - .5) * .5) + vec3(.001));
+        float go = (1. - exp(-d * 4.2)) / 4.2;                                            // はじけてから、水の中でゆっくりになる
+        float an = go * (.4 + aR.w * 2.6) + d * (.12 + aR.x * .22) * (aR.y > .5 ? 1. : -1.);
         vec3 local = rot(position - aC, ax, an), nn = rot(normal, ax, an);
-        vec2 outw = normalize(aC.xy + (aR.xy - .5) * .35 + .001);
-        vec3 c = aC + vec3(outw * (1.1 + aR.x * 2.6), 1.2 + aR.z * 3.4) * go + vec3(0., 0., -1.25) * e * e * (1. - gather);
-        float sw = go * 2.4 * spin; c.xy = mat2(cos(sw), sin(sw), -sin(sw), cos(sw)) * c.xy;
-        c.z = max(c.z, .06 + aR.x * .1);                                                   // 盤の下へは落ちない
+        vec2 from = aC.xy - O; float near = exp(-length(from) * 4.);
+        vec3 c = aC + vec3(normalize(from + .001) * (1.9 + aR.x * 3.), 1.2 + near * 4.6 + aR.z * 2.6) * go;
+        float sw = d * d * .28 * spin; c.xy = mat2(cos(sw), sin(sw), -sin(sw), cos(sw)) * c.xy;   // 水に巻かれて流れる
+        c.xy += vec2(sin(d * 2.4 + aR.w * 6.), cos(d * 2. + aR.z * 6.)) * .09 * min(1., d);
+        c.z += d * d * .12;
         float g = clamp(gather * (1.35 + aR.z * .5) - aR.z * .35, 0., 1.); g = g * g * (3. - 2. * g);
         float a2 = (1. - g) * (5. + aR.x * 4.) * g;
         vec3 orbit = vec3(cos(a2 + aR.y * 6.28), sin(a2 + aR.y * 6.28), .35) * sin(g * 3.14159) * (.5 + aR.x * .8);
-        vec3 p = mix(c, to, g) + orbit + local * mix(1., .18, g);
+        vec3 p = mix(c, to, g) + orbit + local * mix(1. + go * 1.6, .2, g);
         vec4 mv = modelViewMatrix * vec4(p, 1.); ev = -mv.xyz; nv = normalize(normalMatrix * nn); st = uv; f = aF; rr = aR.w;
-        flash = exp(-d * 5.); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map, mapB; uniform float k, d, gather; varying vec2 st; varying vec3 nv, ev; varying float f, flash, rr;
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D map, mapB; uniform float k, d, gather; varying vec2 st; varying vec3 nv, ev; varying float f, rr;
       void main(){
         vec3 n = normalize(nv), e = normalize(ev); if (dot(n, e) < 0.) n = -n;
-        float fres = pow(1. - clamp(dot(n, e), 0., 1.), 2.), gl = pow(max(dot(n, normalize(vec3(-.3, .55, .75))), 0.), 24.), gl2 = pow(max(dot(n, normalize(vec3(.6, -.2, .6))), 0.), 18.);
-        vec3 col; float a = 1.;
-        if (f < 1.5) { vec4 t = f < .5 ? texture2D(map, st) : texture2D(mapB, st); col = t.rgb * 1.18;
-          float glass = clamp((d - .25) * 1.4, 0., 1.);                                           // 砕けるほど青く透けるガラスになる
-          col = mix(col, col * vec3(.7, 1.0, 1.2) + vec3(.008, .05, .11), glass); a = mix(1., .86, glass);
-          float rim = pow(max(0., sin(dot(st, vec2(9., 6.)) + rr * 6. + d * 5.)), 18.); col += vec3(.5, .85, 1.1) * rim * glass; }   // 面を走る反射の帯
-        else { col = vec3(.3, .72, 1.0); a = .8; }
-        col += vec3(.45, .8, 1.05) * fres * .45 * clamp(d * 3., 0., 1.) + vec3(.9) * gl + vec3(.45, .18, .8) * gl2 + vec3(.6, .95, 1.2) * flash * .2;
+        float fres = pow(1. - clamp(dot(n, e), 0., 1.), 2.4);
+        vec3 refl = reflect(-e, n);
+        float gl = pow(max(dot(refl, normalize(vec3(-.35, .55, .75))), 0.), 22.), gl2 = pow(max(dot(refl, normalize(vec3(.6, -.15, .7))), 0.), 16.);
+        float flash = exp(-d * 9.);
+        vec3 col; float a;
+        if (f < 1.5) {
+          vec2 off = n.xy * .022 * min(1., d * 8.);                                          // ガラス越しに絵がずれて色がにじむ
+          if (f < .5) col = vec3(texture2D(map, st + off).r, texture2D(map, st).g, texture2D(map, st - off).b);
+          else col = texture2D(mapB, st + off).rgb;
+          col = pow(col, vec3(.8)) * vec3(1.02, 1.1, 1.24);
+          float band = pow(max(0., sin(dot(st, vec2(8., 5.)) - d * 5. + rr * 6.28)), 24.);    // 面を走る反射
+          col += vec3(.06, .3, .6) * band * .28 + vec3(.01, .12, .3) * fres * .7;
+          a = .97;
+        } else { col = vec3(.015, .14, .36) + vec3(.5, .8, 1.) * gl; a = .9; }
+        col += vec3(.9) * gl + vec3(.18, .02, .5) * gl2 * .5 + vec3(.5, .9, 1.3) * flash * .06;
         gl_FragColor = vec4(col, a * k * (1. - smoothstep(.93, 1., gather))); }` }));
   m.frustumCulled = false; m.renderOrder = 1.5; m.visible = false; scene.add(m);
   return { m, u };
@@ -319,16 +410,16 @@ export function build(ctx) {
   const board = at3d(ctx.board) || { x: 0, y: 0, w: 5.6, h: 8 };
   const C = V(board.x, board.y, 0);
   const back = tex(cardBack());
-  const make = face => { const holder = new THREE.Group(), t = tex(face), card = makeCard(t, back); card.traverse(o => { o.renderOrder = 1; }); holder.add(card); scene.add(holder); return { holder, card, t }; };
+  const make = face => { const holder = new THREE.Group(), t = tex(face), card = makeCard(t, back); card.traverse(o => { if (o.isMesh) o.renderOrder = 1; }); holder.add(card); scene.add(holder); return { holder, card, t }; };
   const list = ctx.targets || [];
   let order = 0;
   const cards = list.map((c, i) => {
     const o = { ...c, ...make(c.face), i, k: Math.min(c.at.w, c.at.h) / CW, base: c.at.w > c.at.h ? Math.PI / 2 : 0, r: [0, 1, 2, 3, 4, 5].map(n => H(i * 13 + n + 2)) };
     if (c.destroy) {
       o.crackAt = CRACK + order++ * STEP; o.breakAt = o.crackAt + BREAK;
-      o.crack = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), new THREE.MeshBasicMaterial({ map: crackTexture(i * 31 + 5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-      o.crack.position.z = .03; o.crack.renderOrder = 1.6; o.holder.add(o.crack);
-      o.shard = shards(scene, i * 47 + 3, o.t, back);
+      const frac = fracture(i * 31 + 5);
+      o.crack = crackPlane(frac); o.holder.add(o.crack.m);
+      o.shard = shards(scene, frac, i * 47 + 3, o.t, back);
     }
     return o;
   });
@@ -345,26 +436,28 @@ export function build(ctx) {
   for (const w of waves) { w.m.position.set(C.x, C.y, 0); w.m.rotation.z = w.turn; }
 
   // 水柱：中央の太い1本と、まわりの扇（札の絵の形）
-  const JETS = [{ dx: 0, dy: 1, spread: .3 * U, h: 4.3 * U, r: .6 * U, seed: .5, t: 0 }];
+  const JETS = [{ dx: 0, dy: 1, spread: .3 * U, h: 4.3 * U, r: .4 * U, seed: .5, t: 0 }];
   const NJ = LIGHT ? 8 : 11;
   for (let n = 0; n < NJ; n++) {
     const a = (n + .5) / NJ * 6.283 + (H(n + 3) - .5) * .35, far = n % 2;
     JETS.push({ dx: Math.cos(a), dy: Math.sin(a) * .8, spread: (far ? 3.0 : 1.8) * U * (.85 + H(n + 9) * .3), h: (far ? 2.3 : 3.4) * U * (.85 + H(n + 5) * .3), r: (far ? .27 : .36) * U, seed: n * 2.3 + 1, t: 40 + H(n + 7) * 170 });
   }
   const jets = JETS.map(j => ({ ...j, ...jetMesh(scene, j, C) }));
+  const arms = Array.from({ length: 5 }, (_, i) => armMesh(scene, { a0: i / 5 * 6.283, U, C, seed: i * 1.9 + .4 }));
   const crowns = [
-    { ...crownMesh(scene, { R0: 2.7 * U, R1: .28 * U, Hc: .85 * U, seed: 9.3, inward: 1 }), t0: CHARGE - 100, dur: 1400 },
     { ...crownMesh(scene, { R0: .25 * U, R1: 2.9 * U, Hc: 1.25 * U, seed: 2.2 }), t0: ERUPT - 40, dur: 1250 },
     { ...crownMesh(scene, { R0: .15 * U, R1: 1.35 * U, Hc: 2.0 * U, seed: 5.6 }), t0: ERUPT + 90, dur: 1100 },
-    ...cards.filter(c => c.destroy).map(c => ({ ...crownMesh(scene, { R0: .12 * U, R1: .95 * U, Hc: .6 * U, seed: c.i * 3.7 + 1 }), t0: c.breakAt + 70, dur: 620, card: c })),
   ];
   for (const w of crowns) w.m.position.set(C.x, C.y, 0);
 
   const spray = softMotes(scene, LIGHT ? 1500 : 2600, { order: 3.5, additive: false });
   const glints = softMotes(scene, LIGHT ? 620 : 900, { order: 3.7 });
-  const drops = beads(scene, LIGHT ? 300 : 460);
-  const bubbles = beads(scene, LIGHT ? 60 : 110, { order: -1, hollow: true, rim: [.5, 1.0, 1.25], body: [.1, .5, .8] });
+  const drops = beads(scene, LIGHT ? 300 : 460, { body: [.015, .22, .55], rim: [.45, 1.0, 1.35] });
+  const bubbles = beads(scene, LIGHT ? 60 : 110, { order: -1, hollow: true, rim: [.14, .42, .7], body: [.01, .1, .25] });
   lows.push(bubbles.mesh);
+  const splash = splashes(scene, splashAtlas(), LIGHT ? 1300 : 2000);
+  const WHITE = [1.15, 1.32, 1.5], CYAN = [.05, .46, .8], BLUE = [.004, .1, .36], NAVY = [.0008, .018, .1];
+  const mix3 = (a, b, p) => [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p)];
 
   const gyFor = c => V((c.gy || ctx.cast?.gy || board).x, (c.gy || ctx.cast?.gy || board).y, .12);
   const v = new THREE.Vector3(), inv = new THREE.Matrix4();
@@ -402,7 +495,7 @@ export function build(ctx) {
       j.m.visible = alive; if (!alive) continue;
       j.u.time.value = s; j.u.grow.value = out(seg(a, 0, 430)) * 1.12;
       j.u.pinch.value = (.5 + .5 * out(seg(a, 0, 300))) * (1 - .75 * io(seg(t, WAVE1 + 500, WAVE2 + 500)));
-      j.u.k.value = 1 - io(seg(t, WAVE2 - 200, WAVE2 + 480));
+      j.u.k.value = .46 * io(seg(a, 60, 320)) * (1 - io(seg(t, WAVE2 - 200, WAVE2 + 480)));
     }
     // 大波
     for (const w of waves) {
@@ -422,11 +515,12 @@ export function build(ctx) {
         c.card.opacity(t >= 0 ? 1 : 0); continue;
       }
       const f = pose(c, Math.min(t, c.breakAt));
-      const jitter = seg(t, c.crackAt, c.breakAt); if (jitter > 0 && !broke) { const face = io(seg(t, c.crackAt - 320, c.crackAt + 60)); f.rx *= 1 - .8 * face; f.ry *= 1 - face; f.z += .28 * face; f.x += Math.sin(t / 13) * .035 * jitter; f.y += Math.cos(t / 11) * .03 * jitter; }
+      const jitter = seg(t, c.crackAt, c.crackAt + 130) * (1 - seg(t, c.crackAt + 150, c.crackAt + 260)); const face = io(seg(t, c.crackAt - 380, c.crackAt + 20)); f.rx *= 1 - .8 * face; f.ry *= 1 - face; f.z += .28 * face;
+      if (jitter > 0 && !broke) { f.x += Math.sin(t / 13) * .035 * jitter; f.y += Math.cos(t / 11) * .03 * jitter; }
       place(c, f, c.k);
       c.card.opacity(t >= 0 && !broke ? 1 : 0);
-      c.crack.visible = !broke && t >= c.crackAt; c.crack.material.opacity = out(seg(t, c.crackAt, c.crackAt + 130));
-      c.crack.scale.setScalar(.35 + .65 * out(seg(t, c.crackAt, c.breakAt - 40)));
+      // ひび：打たれた点から一気に走る → 一瞬止まる → 砕ける
+      c.crack.m.visible = !broke && t >= c.crackAt; c.crack.u.r.value = out(seg(t, c.crackAt, c.crackAt + 150)) * 1.3;
       const sh = c.shard; sh.m.visible = broke && t < FLASH + 250;
       if (sh.m.visible) {
         sh.m.position.copy(c.holder.position); sh.m.rotation.copy(c.holder.rotation); sh.m.scale.copy(c.holder.scale); sh.m.updateMatrix();
@@ -448,8 +542,7 @@ export function build(ctx) {
           const u0 = .42 + H(i * 3 + jn) * .55, p = jetPath(j, u0, C), a = H(i * 7 + jn * 13) * 6.283, sp = .25 + H(i + jn * 5) * 1.25, sec = age * life / 1000;
           const x = p.x + (j.dx * j.spread * .9 + Math.cos(a) * sp) * sec, y = p.y + (j.dy * j.spread * .9 + Math.sin(a) * sp) * sec, z = p.z + (1.3 + H(i + jn) * 2.2) * U * sec - 4.6 * sec * sec;
           if (z < 0) continue;
-          const big = i % 9 === 0;
-          spray.put(x, y, z, (big ? .32 + age * .55 : .045 + H(i + 40) * .11) * U, big ? [.5, .8, .95] : [.84, .97, 1.06], (1 - age) * (big ? .2 : .92));
+          spray.put(x, y, z, (.035 + H(i + 40) * .09) * U, [.62, .93, 1.15], (1 - age) * .9);
           if (i % 4 === 0) glints.put(x, y, z, (.025 + H(i + 60) * .03) * U, i % 8 ? ICE : AQUA, (1 - age) * .8);
         }
       });
@@ -459,10 +552,10 @@ export function build(ctx) {
         const Y = w.u.Y.value, h = w.u.Hw.value, W = w.u.W.value, cz = Math.cos(w.turn), sz = Math.sin(w.turn), N = LIGHT ? 170 : 330;
         for (let i = 0; i < N; i++) {
           const age = (s * (1.1 + H(i + 3) * .9) + H(i + 5)) % 1, a = H(i + 11), lx = (a - .5) * W * .92 + (H(i + 12) - .5) * .25;
-          const ly = Y - h * .42 - age * (.5 + H(i + 13) * 1.3) * U, z = h * (.86 + H(i + 14) * .25) + age * (.9 + H(i + 15)) * U - 2.4 * age * age * U;
+          const ly = Y - h * .42 - age * (.5 + H(i + 13) * 1.3) * U, z = h * (.55 + H(i + 14) * .6) + age * (.9 + H(i + 15)) * U - 2.4 * age * age * U;
           if (z < 0) continue;
-          const x = C.x + lx * cz - ly * sz, y = C.y + lx * sz + ly * cz, big = i % 11 === 0;
-          spray.put(x, y, z, (big ? .3 + age * .45 : .04 + H(i + 16) * .11) * U, [.8, .95, 1.05], (1 - age) * w.u.k.value * (big ? .2 : .9));
+          const x = C.x + lx * cz - ly * sz, y = C.y + lx * sz + ly * cz;
+          spray.put(x, y, z, (.03 + H(i + 16) * .09) * U, [.6, .92, 1.12], (1 - age) * w.u.k.value * .9);
           if (i % 3 === 0) glints.put(x, y, z + .03, .03 * U, i % 9 ? ICE : i % 2 ? PURPLE : GREEN, (1 - age) * w.u.k.value);
         }
       }
@@ -471,7 +564,7 @@ export function build(ctx) {
     for (const c of cards) if (c.destroy) {
       const a = (t - c.breakAt) / 700; if (a <= 0 || a >= 1) continue;
       const p = c.holder.position;
-      glints.put(p.x, p.y, p.z + .15, (.3 + out(a) * 1.3) * c.k, ICE, (1 - a) ** 3 * seg(t, c.breakAt + 40, c.breakAt + 130) * .5);
+      glints.put(p.x, p.y, p.z + .15, (.3 + out(a) * 1.1) * c.k, ICE, (1 - a) ** 3 * seg(t, c.breakAt + 40, c.breakAt + 130) * .28);
       for (let n = 0; n < 34; n++) {
         const g = H(n + c.i * 19) * 6.283, el = H(n + c.i * 23 + 1) * 1.5 - .2, sp = (.5 + H(n + c.i + 2) * 1.8) * out(a);
         glints.put(p.x + Math.cos(g) * Math.cos(el) * sp, p.y + Math.sin(g) * Math.cos(el) * sp, p.z + Math.sin(el) * sp - a * a * .6, (.02 + H(n + 9) * .05) * (1 - a), n % 5 === 0 ? PURPLE : ICE, 1 - a);
@@ -483,14 +576,69 @@ export function build(ctx) {
       glints.put(C.x + Math.cos(a) * R, C.y + Math.sin(a) * R * .9, .08 + f * f * .7 * H(i + 5), (.025 + H(i + 6) * .05) * U, i % 7 === 0 ? PURPLE : i % 5 === 0 ? GREEN : AQUA, pull * Math.sin(f * Math.PI));
     }
     if (pull > .01) glints.put(C.x, C.y, .2, (.3 + pull * 1.1) * U, AQUA, pull * .55);
-    {
-      const core = seg(t, ERUPT - 60, ERUPT + 120) * (1 - io(seg(t, ERUPT + 700, WAVE1 + 500)));
-      if (core > 0) for (let i = 0; i < (LIGHT ? 70 : 120); i++) {
-        const f = (s * (1.1 + H(i + 700)) + H(i + 701)) % 1, a = H(i + 702) * 6.283, r = (.08 + H(i + 703) * .34 + f * .35) * U;
-        spray.put(C.x + Math.cos(a) * r, C.y + Math.sin(a) * r * .8, .1 + f * f * 2.7 * U + H(i + 704) * .25, (.16 + H(i + 705) * .34) * U * (1 - f * .6), [1.0, 1.08, 1.15], core * (1 - f) * .42);
+    spray.end(); glints.end();
+
+    // 水のかたまり：噴き上がり（紺の外側→水色→白い芯の順に重ねる）・大波の波頭・砕ける衝撃
+    splash.begin();
+    if (t > ERUPT - 80 && t < WAVE2 + 1200) {
+      const NE = LIGHT ? 780 : 1200;
+      for (let kind = 0; kind < 3; kind++) for (let i = kind; i < NE; i += 3) {
+        const born = ERUPT - 70 + Math.pow(H(i * 3 + 901), 2.1) * 1800, life = 560 + H(i * 3 + 902) * 640, a = (t - born) / life;
+        if (a <= 0 || a >= 1) continue;
+        const sec = a * life / 1000, th = kind === 2 ? H(i + 903) * .34 : kind === 1 ? .1 + H(i + 903) * .62 : .3 + H(i + 903) * .85, ph = H(i + 904) * 6.283;
+        const v0 = (kind === 2 ? 7 + H(i + 905) * 5.5 : kind === 1 ? 5.4 + H(i + 905) * 5 : 4 + H(i + 905) * 5) * U;
+        const dx = Math.sin(th) * Math.cos(ph), dy = Math.sin(th) * Math.sin(ph) * .62, dz = Math.cos(th);
+        const run = v0 * (1 - Math.exp(-2.2 * sec)) / 2.2, now = v0 * Math.exp(-2.2 * sec), r0 = H(i + 906) * .3 * U;
+        const z = .12 + dz * run - 1.9 * sec * sec * U; if (z < 0) continue;
+        let rgb = kind === 2 ? mix3(WHITE, CYAN, a * a) : kind === 1 ? mix3(CYAN, BLUE, a) : mix3(BLUE, NAVY, a);
+        if (kind === 1 && i % 7 === 1) rgb = [.3, .02, .75]; if (kind === 1 && i % 11 === 1) rgb = [.0, .5, .24];
+        splash.put(C.x + Math.cos(ph) * r0 + dx * run, C.y + Math.sin(ph) * r0 * .7 + dy * run, z,
+          (kind === 2 ? .3 + H(i + 907) * .42 : kind === 1 ? .42 + H(i + 907) * .6 : .65 + H(i + 907) * .9) * U * (.55 + a * 1.05),
+          dx * now, dy * now, dz * now - 3.8 * sec * U, rgb, Math.min(1, a * 9) * Math.pow(1 - a, .65) * (kind === 2 ? .62 : .84), kind === 2 ? .55 * (1 - a) : kind === 1 ? .25 : 0, i);
       }
     }
-    spray.end(); glints.end();
+    if (t > CHARGE - 150 && t < ERUPT + 250) {
+      const gk = io(seg(t, CHARGE - 150, CHARGE + 500)) * (1 - io(seg(t, ERUPT - 60, ERUPT + 250)));
+      for (let i = 0; i < (LIGHT ? 220 : 340); i++) {
+        const f = (s * (.6 + H(i + 1001) * .14) + H(i + 1002)) % 1, ff = f * f * .7 + f * .3, a0 = (i % 5) / 5 * 6.283 + (H(i + 1003) - .5) * .8 * (1 - ff) - s * 1.5;
+        const a = a0 + ff * 3.9, R = (1 - ff) * (2.7 + H(i + 1004) * .8) * U + .12, z = .08 + (H(i + 1005) * .22 + ff * ff * 1.1 * H(i + 1006)) * U;
+        const vx = -Math.cos(a) * 2.6 - Math.sin(a) * 2.2, vy = -Math.sin(a) * 2.6 + Math.cos(a) * 2.2;
+        splash.put(C.x + Math.cos(a) * R, C.y + Math.sin(a) * R * .9, z, (.09 + H(i + 1007) * .2) * U * (1.15 - ff * .5), vx * .5, vy * .5, ff,
+          i % 9 === 0 ? [.28, .02, .7] : i % 13 === 0 ? [.0, .45, .22] : i % 3 === 0 ? mix3(CYAN, WHITE, ff) : mix3(BLUE, CYAN, ff), gk * Math.sin(Math.min(1, f * 1.08) * Math.PI) * .95, i % 3 === 0 ? .4 * ff : 0, i);
+      }
+    }
+    for (const [t0, R1, Hc, dur] of [[ERUPT - 40, 2.9, 1.25, 1250], [ERUPT + 90, 1.35, 2.0, 1100]]) {
+      const p = (t - t0) / dur; if (p <= 0 || p >= 1) continue;
+      const grow = 1 - (1 - p) ** 3;
+      for (let i = 0; i < (LIGHT ? 90 : 150); i++) {
+        const th = H(i + 981) * 6.283, v = .35 + H(i + 982) * .75, rr = (lerp(.25, R1, grow) * (.85 + H(i + 983) * .3) + v * v * R1 * .36 * grow) * U;
+        const z = Hc * U * Math.sin(Math.PI * Math.min(1, p * .92 + .05)) * v * (.7 + H(i + 984)), out_ = 3 * (1 - p);
+        splash.put(C.x + Math.cos(th) * rr, C.y + Math.sin(th) * rr * .9, .08 + z, (.2 + H(i + 985) * .4) * U * (.7 + p), Math.cos(th) * out_, Math.sin(th) * out_, 2.5 - 6 * p,
+          i % 4 === 0 ? mix3(WHITE, CYAN, p) : i % 4 === 1 ? mix3(CYAN, BLUE, p) : mix3(BLUE, NAVY, p), (1 - p) ** .8 * .8, i % 4 === 0 ? .4 : 0, i);
+      }
+    }
+    for (const w of waves) {
+      if (!w.m.visible) continue;
+      const Y = w.u.Y.value, h = w.u.Hw.value, W = w.u.W.value, cz = Math.cos(w.turn), sz = Math.sin(w.turn), N = LIGHT ? 140 : 220, k = w.u.k.value;
+      for (let i = 0; i < N; i++) {
+        const age = (s * (1.3 + H(i + 951) * 1.1) + H(i + 952)) % 1, lx = (H(i + 953) - .5) * W * .9, ly = Y - h * .3 - age * .7 * U;
+        const z = h * (.3 + H(i + 954) * .85) + age * .9 * U - 1.9 * age * age * U; if (z < 0) continue;
+        const up = 1.8 - 4.5 * age, fw = -3.2;
+        splash.put(C.x + lx * cz - ly * sz, C.y + lx * sz + ly * cz, z, (.22 + H(i + 955) * .42) * U * (.7 + age * .7), -fw * sz, fw * cz, up,
+          i % 3 === 0 ? mix3(WHITE, CYAN, age) : mix3(CYAN, NAVY, age * .8), k * (1 - age) * Math.min(1, age * 8) * .9, i % 3 === 0 ? .6 : .1, i);
+      }
+    }
+    for (const c of cards) if (c.destroy) {
+      const d = (t - c.breakAt) / 1000; if (d < 0 || d > .7) continue;
+      const p = c.holder.position, f = d / .7;
+      for (let i = 0; i < 44; i++) {
+        const g = H(i + c.i * 61) * 6.283, el = -.15 + H(i + c.i * 67 + 1) * 1.35, v0 = (2.4 + H(i + c.i * 71 + 2) * 5) * U;
+        const dx = Math.cos(el) * Math.cos(g), dy = Math.cos(el) * Math.sin(g), dz = Math.sin(el), run = v0 * (1 - Math.exp(-5 * d)) / 5, now = v0 * Math.exp(-5 * d);
+        splash.put(p.x + dx * (run + .42 * U), p.y + dy * (run + .5 * U), p.z + dz * run, (.2 + H(i + c.i * 73) * .42) * U * (.7 + f), dx * now, dy * now, dz * now,
+          mix3(WHITE, BLUE, Math.min(1, f * 1.2 + (i % 3) * .25)), Math.pow(1 - f, 1.3) * .9, .7 * (1 - f), i);
+      }
+    }
+    splash.end();
 
     // しずく：噴き上がりで大きな玉が飛び、手前（画面の方）へも迫る
     drops.begin();
@@ -514,6 +662,13 @@ export function build(ctx) {
       }
     }
     drops.end();
+
+    // 引き寄せの渦の腕
+    for (const w of arms) {
+      const on = t > CHARGE - 150 && t < ERUPT + 260; w.m.visible = on; if (!on) continue;
+      w.u.time.value = s; w.u.grow.value = out(seg(t, CHARGE - 150, CHARGE + 620)) * 1.05;
+      w.u.k.value = io(seg(t, CHARGE - 150, CHARGE + 300)) * (1 - io(seg(t, ERUPT - 40, ERUPT + 260)));
+    }
 
     // 王冠の水しぶき
     for (const w of crowns) {
@@ -542,7 +697,7 @@ export function build(ctx) {
 
     // 揺れ
     const shake = .03 * pull + .13 * seg(t, ERUPT, ERUPT + 90) * Math.exp(-Math.max(0, t - ERUPT) / 420) + .055 * io(seg(t, WAVE1 + 300, WAVE1 + 800)) * (1 - io(seg(t, GATHER - 300, GATHER + 300)))
-      + cards.reduce((m, c) => m + (c.destroy && t >= c.breakAt && t < c.breakAt + 260 ? .06 * (1 - (t - c.breakAt) / 260) : 0), 0);
+      + cards.reduce((m, c) => m + (c.destroy && t >= c.breakAt && t < c.breakAt + 300 ? .14 * (1 - (t - c.breakAt) / 300) : 0), 0);
     st.render(shake);
   };
 
@@ -551,9 +706,9 @@ export function build(ctx) {
     end: END, layout, draw, low: lows,
     arrive: list.map(c => c.destroy ? FLASH : null),
     /** 盤の明るさ：深海に沈むと暗く、明転で戻る */
-    light: t => 1 - .55 * io(seg(t, 100, 900)) * (1 - io(seg(t, FLASH, FLASH + 900))) + .2 * Math.max(0, 1 - Math.abs(t - FLASH - 350) / 450),
+    light: t => 1 - .8 * io(seg(t, 100, 900)) * (1 - io(seg(t, FLASH, FLASH + 900))) + .2 * Math.max(0, 1 - Math.abs(t - FLASH - 350) / 450),
     /** 画面の白い光：噴き出す瞬間に短く、最後の明転で大きく */
-    white: t => Math.max(.3 * Math.max(0, 1 - Math.abs(t - ERUPT - 60) / 130), t < FLASH ? io(seg(t, FLASH - 260, FLASH)) * .92 : .92 * (1 - io(seg(t, FLASH + 60, FLASH + 800)))),
+    white: t => Math.max(.16 * Math.max(0, 1 - Math.abs(t - ERUPT - 60) / 130), ...cards.filter(c => c.destroy).map(c => t < c.breakAt ? 0 : .11 * Math.max(0, 1 - (t - c.breakAt) / 160)), t < FLASH ? io(seg(t, FLASH - 200, FLASH)) * .66 : .66 * (1 - io(seg(t, FLASH + 40, FLASH + 650)))),
     // 効果音（映像のOKの後に作る）に渡す時刻（秒）
     cues: { charge: CHARGE / 1000, erupt: ERUPT / 1000, waves: [WAVE1 / 1000, WAVE2 / 1000], breaks: order ? Array.from({ length: order }, (_, i) => (CRACK + i * STEP + BREAK) / 1000) : [], gather: GATHER / 1000, flash: FLASH / 1000 },
     warm: [400, 1800, 2600, 3600, 4300, 5300, 6000, 7200, 8200],
