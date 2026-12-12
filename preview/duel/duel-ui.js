@@ -1124,26 +1124,27 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 
 /* チェーンの確認：発動したカードを大きく出して効果を読める窓。「発動する・しない・盤面を確認」を横長のボタンで縦1列（12-12 先輩） */
 .droot .overlay.ask { z-index: 29 }
-.droot .ask-box { width: min(720px, 100%); max-height: 92vh; display: grid; gap: 12px }
+.droot .ask-box { width: min(720px, 100%); max-height: 92vh; max-height: 92dvh; display: flex; flex-direction: column; gap: 12px; overflow: hidden }
+.droot .ask-box > * { flex: none }
 .droot .ask-head { display: flex; align-items: center; gap: 8px }
 .droot .ask-head b { font-family: var(--display); font-size: 15px; font-weight: 900; flex: 1; min-width: 0 }
 .droot .ask-head .ask-tag { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: #fff; background: var(--accent) }
 .droot .ask-head .ask-tag.k-trap { background: #993556 } .droot .ask-head .ask-tag.k-spell { background: #0f6e56 } .droot .ask-head .ask-tag.k-mon { background: #b4561a }
-.droot .ask-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start }
+.droot .ask-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain }
 .droot .ask-face { --cw: clamp(118px, 34vw, 210px); width: var(--cw); font-size: calc(var(--cw) / 8); pointer-events: none; box-shadow: 0 10px 26px rgba(0,0,0,.45); animation: askIn .32s cubic-bezier(.2,.8,.2,1) both }
 @keyframes askIn { from { transform: scale(.7) translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .droot .ask-face { animation: none } }
 .droot .ask-text { display: grid; gap: 4px; min-width: 0 }
 .droot .ask-text > b { font-family: var(--display); font-size: 19px; font-weight: 900; line-height: 1.3 }
 .droot .ask-text > small { font-size: 12px; font-weight: 700; color: var(--sub) }
-.droot .ask-text > p { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.7; max-height: 34vh; overflow: auto; white-space: pre-wrap }
+.droot .ask-text > p { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.7; white-space: pre-wrap }
 .droot .ask-q { margin: 0; font-family: var(--display); font-size: 16.5px; font-weight: 900; line-height: 1.5 }
 .droot .ask-btns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
 .droot .ask-btns .su-deck.k-trap { border-color: #c2307f !important; border-left: 8px solid #c2307f !important }
 .droot .ask-btns .su-deck.k-spell { border-color: #18a585 !important; border-left: 8px solid #18a585 !important }
 .droot .ask-btns .su-deck.k-mon { border-color: #d9741f !important; border-left: 8px solid #d9741f !important }
 .droot .ask-btns .su-deck.ask-sub { min-height: 50px }
-@media (max-width: 520px) { .droot .ask-card { grid-template-columns: minmax(0, 1fr); justify-items: center } .droot .ask-text { justify-self: stretch } .droot .ask-text > p { max-height: 24vh } .droot .ask-face { --cw: clamp(110px, 38vw, 160px) } }
+@media (max-width: 520px) { .droot .ask-box { padding: 14px } .droot .ask-card { gap: 10px } .droot .ask-face { --cw: 112px } .droot .ask-text > b { font-size: 17px } .droot .ask-text > p { font-size: 14.5px; line-height: 1.65 } .droot .ask-q { font-size: 15.5px } .droot .ask-btns .su-deck { min-height: 52px } .droot .ask-btns .su-deck.ask-sub { min-height: 46px } }
 `;
 
 export const MARKUP = `
@@ -1211,7 +1212,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261212-1640</p>
+    <p class="menu-note ver">版：20261212-1715</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
