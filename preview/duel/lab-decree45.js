@@ -6,7 +6,7 @@
 import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
-import { softMotes } from './lab-soft.js?v=20261205230933';
+import { softMotes } from './lab-soft.js';
 
 const smoother = x => x * x * x * (x * (x * 6 - 15) + 10); // 始めも終わりも速さ・加速が0（カクつかない）
 const TAN = Math.tan(10 * Math.PI / 180); // 光の傾き（全部同じ向きに約10度、動かない）

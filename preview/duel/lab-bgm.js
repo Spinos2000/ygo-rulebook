@@ -249,6 +249,7 @@ export function bgmChannel() {
 
 /** 画面の「BGM オン／オフ」。盤面と手札にかからない、「もう一度」と同じ高さの空きに置く */
 export function bgmToggle(ch, { onPress } = {}) {
+  if (window.__fx3d) return; // 対戦の卓（差しこみ口）では出さない：音は卓の音の設定に合わせる
   const style = document.createElement('style');
   style.textContent = '#bgm{position:fixed;left:6px;top:134px;z-index:9;display:flex;padding:3px;border-radius:10px;background:#000d}'
     + '#bgm button{min-height:34px;font-weight:800;white-space:nowrap;touch-action:manipulation}#bgm button[aria-pressed=false]{border-color:#8b8f9c;color:#b9bdc9}'

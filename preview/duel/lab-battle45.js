@@ -1,0 +1,273 @@
+// CPU対戦の卓で、3Dデモ（lab-45.html）と同じ見え方の演出を出す土台（lab-stage.js の部品の形）。12-12 MOMO
+// 演出の部品（lab-○○45.js）は中身を変えずに使う。盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dMount・fx3dHide・fx3dLook・fx3dCard・fx3dBack）だけで知る
+// 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
+import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { release } from './lab-stage.js';
+import * as momo from './lab-momo.js?v=20261205230933';
+import { activation, LEAD } from './lab-activate.js?v=20261207010000';
+import { shakeOf } from './lab-deck.js?v=20261205233405';
+import { SEEDS } from './lab-common.js';
+import { puff3d } from './lab-harpie-solid.js?v=20261205230533';
+
+const P = 900, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+
+/* ---------- 効果音とBGM（3Dデモと同じ組み合わせ）。読み込みは load() で、組み立ては build で ---------- */
+const SOUNDS = {
+  harpie: { files: () => Promise.all([import('./lab-sfx45.js?v=20261209700000'), import('./lab-bgmharpie.js?v=20261212180000')]), make: ([s, b], fx) => { const br = fx.breaks.map(ms => ms / 1000); return b.withBgm(s.cardSound(br), br); }, unlock: null },
+  decree: { files: () => Promise.all([import('./lab-sfxdecree.js?v=20261209600000'), import('./lab-bgmdecree.js?v=20261212180000')]), make: ([s, b], fx) => b.withBgm(s.decreeSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000), unlock: 'unlockDecree' },
+  mirror: { files: () => Promise.all([import('./lab-sfxmirror.js?v=20261209660000'), import('./lab-bgmmirror.js?v=20261212180000')]), make: ([s, b], fx) => b.withBgm(s.mirrorSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000), unlock: 'unlockMirror' },
+  pit: { files: () => Promise.all([import('./lab-sfxpit.js?v=20261209680000'), import('./lab-bgmpit.js?v=20261212180000')]), make: ([s, b], fx) => b.withBgm(s.pitSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000), unlock: 'unlockPit' },
+  hole: { files: () => Promise.all([import('./lab-sfxhole.js?v=20261209690000'), import('./lab-bgmhole.js?v=20261212180000')]), make: ([s, b], fx) => b.withBgm(s.holeSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000), unlock: 'unlockHole' },
+};
+const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'off'; } catch { return false; } };
+
+/* ---------- 描く面は、ページに下・上の1組だけ ---------- */
+let core = null;
+function surfaces() {
+  if (core) return core;
+  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); return { r, post: bloomPipeline(r) }; };
+  const low = make(), high = make();
+  return core = { low, high, env: environment(high.r) };
+}
+
+/* ---------- 画面の四角 → 傾きを外した盤面の四角（3Dデモは、傾ける前の場所を測って使う） ---------- */
+function geometry(view) {
+  const [m11, m21, m41, m12, m22, m42, m14, m24, m44] = view.m, { cx, cy } = view;
+  const project = (u, v) => { const k = m14 * u + m24 * v + m44; return [cx + (m11 * u + m21 * v + m41) / k, cy + (m12 * u + m22 * v + m42) / k]; };
+  const unproject = (X, Y) => {
+    const dx = X - cx, dy = Y - cy, a = m11 - dx * m14, b = m21 - dx * m24, c = m12 - dy * m14, d = m22 - dy * m24, e = dx * m44 - m41, f = dy * m44 - m42, det = a * d - b * c;
+    return [(e * d - b * f) / det, (a * f - e * c) / det];
+  };
+  const rect = (l, t, w, h) => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h });
+  const flat = q => {
+    if (!q) return null;
+    const [u, v] = unproject(q.left + q.width / 2, q.top + q.height / 2), sx = Math.abs(project(u + 1, v)[0] - project(u, v)[0]), sy = Math.abs(project(u, v + 1)[1] - project(u, v - 1)[1]) / 2;
+    const w = q.width / sx, h = q.height / sy;
+    return rect(cx + u - w / 2, cy + v - h / 2, w, h);
+  };
+  return { flat, board: rect(cx - view.w / 2, cy - view.h / 2, view.w, view.h), deg: Math.asin(clamp(-m24 * P, -1, 1)), k: m11, up: m42 / m44 };
+}
+
+/** 描く準備（発動の前）の時の、仮の盤面（45度に傾けた形） */
+function dummyView() {
+  const w = Math.min(innerWidth, 412), h = w * 1.35, d = Math.PI / 4, box = (x, y) => ({ left: x, top: y, width: 46, height: 46, right: x + 46, bottom: y + 46 });
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  return { m: [1, 0, 0, 0, Math.cos(d), 0, 0, -Math.sin(d) / P, 1], w, h, cx, cy, hand0: box(cx - 23, cy + h / 2), hand1: box(cx - 23, cy - h / 2), cards: {},
+    zones: { '0:st:2': box(cx - 23, cy + 90), '0:mz:2': box(cx - 23, cy + 30), '1:mz:2': box(cx - 23, cy - 70), '1:st:2': box(cx - 23, cy - 130) },
+    piles: { '0:gy': box(cx + 120, cy + 40), '1:gy': box(cx - 170, cy - 90), '0:banished': box(cx + 120, cy - 10), '1:banished': box(cx - 170, cy - 40) } };
+}
+
+/**
+ * cfg：{ code（発動する札の番号）, mod（演出の部品）, kind: 'aimed'（壊す相手を持つ）|'harpie', set（伏せ札から発動）, sound（SOUNDS の名前）, mine（自分が使った時だけ出す） }
+ * 返り値：lab-stage.js の部品の { build, load }
+ */
+export function battlePart(cfg) {
+  let sounds = null;
+  const made = new Map(); // 作った音は使い回す（同じ場面なら同じ音）
+  const soundFor = fx => {
+    if (!sounds || muted()) return null;
+    const key = JSON.stringify(cfg.sound === 'harpie' ? fx.breaks : fx.cues);
+    if (!made.has(key)) try { made.set(key, SOUNDS[cfg.sound].make(sounds, fx)); } catch (e) { console.warn('[演出] 音を作れません', e); made.set(key, null); }
+    return made.get(key);
+  };
+  async function load() {
+    await cfg.mod.load?.();
+    const s = SOUNDS[cfg.sound];
+    if (s) try {
+      sounds = await s.files();
+      // 音は画面を一度でも押した後でないと出せない端末がある
+      if (s.unlock) document.addEventListener('pointerdown', () => sounds[0][s.unlock](), { capture: true, once: true });
+    } catch (e) { console.warn('[演出] 音を読めません（絵だけ出します）', e); sounds = null; }
+  }
+
+  function build(ctx) {
+    const host = ctx.host || null, snap = host ? host.fx3dSnapshot() : null;
+    if (snap && cfg.mine && !snap.me) throw new Error('相手が使った時の見え方はまだ無い');
+    const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces();
+    const W = innerWidth, H = innerHeight;
+
+    /* 席：下半分が自分の側 */
+    const rowY = p => { const r = view.zones[`${p}:st:2`] || view.zones[`${p}:mz:2`]; return r ? r.top : 0; };
+    const mineSeat = rowY(0) >= rowY(1) ? 0 : 1, caster = !snap || snap.me ? mineSeat : 1 - mineSeat;
+
+    const partHost = {
+      fx3dBoard: () => ({ board: G.board, hand0: view.hand0, hand1: view.hand1 }),
+      fx3dCard: code => (host ? host.fx3dCard(code) : momo.faceCanvas('カード', '#1d9e74', 200)),
+      fx3dBack: () => (host ? host.fx3dBack() : momo.backCanvas()),
+      fx3dPicked: () => cfg.code,
+    };
+    momo.begin({ host: partHost });
+    const at = r => momo.at3d(r), flatAt = r => at(G.flat(r));
+
+    /* 壊す・打ち消す札（画面の上の場所・絵・行き先） */
+    const self = snap?.self || null, selfView = self ? view.cards[self.uid] : null;
+    const listed = snap ? (snap.dest.length ? snap.dest : snap.target ? [snap.target] : []) : [{ uid: 1, code: cfg.code, faceUp: true }];
+    const targets = listed.map(c => {
+      const v = view.cards[c.uid] || (c.rect && { rect: c.rect, zone: null, back: !c.faceUp });
+      const zone = v?.zone || (!snap ? `${1 - caster}:mz:2` : null);
+      if (!v && snap) return null;
+      const seat = zone ? Number(zone.split(':')[0]) : 1 - caster;
+      return { uid: c.uid, code: c.code, seat, zone, back: !!v?.back, rect: G.flat(v?.rect || view.zones[`${seat}:mz:2`]) };
+    }).filter(Boolean);
+    if (snap && !targets.length && cfg.kind === 'aimed') throw new Error('壊す札が見つからない');
+
+    /* 発動した札：盤面にあればその場所、手札からの発動は空いている魔法・罠の場所 */
+    const used = Object.values(view.cards).map(c => c.zone);
+    const emptySt = [2, 1, 3, 0, 4].map(i => `${caster}:st:${i}`).find(z => view.zones[z] && !used.includes(z)) || `${caster}:st:2`;
+    const slotRect = G.flat(selfView?.zone ? view.zones[selfView.zone] : view.zones[emptySt]);
+    const s = at(slotRect), side = Math.min(s.w, s.h), hand = at((caster === mineSeat ? view.hand0 : view.hand1) || slotRect), g = at(G.flat(view.piles[`${caster}:gy`]));
+    const w = cfg.kind === 'aimed' ? side : s.w;
+    const cast = { face: partHost.fx3dCard(cfg.code), placed: true, from: { x: hand.x, y: hand.y, w }, to: { x: s.x, y: s.y, w: w * .86 }, gy: { x: g.x, y: g.y, w: w * .7 } };
+
+    let aimed = null, guarded;
+    const aim = () => aimed ||= targets.map(t => ({
+      owner: t.seat, to: t.seat, destroy: true,
+      attacker: !!snap?.att && t.uid === snap.att.uid,
+      at: at(t.rect), face: t.back && cfg.code !== '4861' && cfg.code !== '5400' ? partHost.fx3dBack() : partHost.fx3dCard(t.code),
+      gy: at(G.flat(view.piles[`${t.seat}:gy`])), ban: cfg.code === '5400' ? flatAt(view.piles[`${t.seat}:banished`]) : null,
+    }));
+    /* ミラーフォースが守る自分のモンスター */
+    const guard = () => {
+      if (guarded !== undefined) return guarded;
+      const mons = Object.entries(view.cards).filter(([, c]) => c.zone && c.zone.startsWith(`${caster}:mz`)), one = mons[Math.floor(mons.length / 2)];
+      const code = one && snap?.mons.find(m => m.uid === Number(one[0]))?.code;
+      return guarded = one ? { at: flatAt(one[1].rect), face: one[1].back || !code ? partHost.fx3dBack() : partHost.fx3dCard(code) } : { at: flatAt(view.zones[`${caster}:mz:2`]) };
+    };
+
+    /* ハーピィの羽根帚は「卓の状態」から壊す札を読むので、壊れる札だけを写した小さな卓を作って渡す */
+    if (cfg.kind === 'harpie' && snap) {
+      const cards = { 0: { code: cfg.code, zone: 'szone', controller: caster, owner: caster } };
+      const fakes = targets.map(t => {
+        cards[t.uid] = { code: t.code, zone: 'gy', owner: t.seat, controller: t.seat };
+        const zone = { dataset: { zone: `${1 - caster}:st:0` } };
+        return { dataset: { uid: String(t.uid) }, closest: () => zone, classList: { contains: c => c === 'back' && t.back }, querySelector: () => null, getBoundingClientRect: () => t.rect };
+      });
+      const root = { querySelectorAll: () => fakes, querySelector: q => { const m = /data-pile="(\d:gy)"/.exec(q), r = m && G.flat(view.piles[m[1]]); return r ? { getBoundingClientRect: () => r } : null; } };
+      Object.assign(partHost, { __duel: { state: { cards } }, document: { getElementById: () => ({ shadowRoot: root }) } });
+    }
+
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(2 * Math.atan(H / 2 / P) * 180 / Math.PI, W / H, .1, 400);
+    const fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board,
+      get guard() { return guard(); }, get targets() { return cfg.kind === 'aimed' ? aim() : null; } });
+
+    for (const o of fx.low || []) o.layers.set(1);
+    const world = new THREE.Group();
+    for (const o of [...scene.children]) if (!o.isLight) world.add(o);
+    scene.add(world);
+
+    /* 盤の外の舞台（羽根帚だけ） */
+    const puffs = [];
+    if (cfg.kind === 'harpie') {
+      const sky = new THREE.Group(), gem = new THREE.IcosahedronGeometry(.45, 2);
+      for (let i = 0; i < 54; i++) {
+        const [a, b, c, d] = SEEDS[(i * 3 + 7) % 400], glow = i % 3 === 0;
+        const m = glow ? new THREE.Mesh(gem, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })) : puff3d(i);
+        m.traverse(o => o.layers.set(1)); m.renderOrder = -1; sky.add(m); puffs.push({ m, a: a * 6.283, rad: 3.4 + b * 3.2, z: .3 + c * 2.6, glow, size: glow ? .08 + d * .14 : 1.4 + d * 2.4 });
+      }
+      world.add(sky);
+    }
+    const weather = (t, on) => {
+      const dim = clamp(Math.max(0, t) / 500) * clamp((fx.end - t) / 900), k = clamp((t - 3900) / 1500);
+      for (const p of puffs) {
+        const a = p.a + t / 1000 * (.06 + k * .35) * (p.glow ? 1.6 : 1), sz = p.size * (p.glow ? .6 : .8);
+        p.m.position.set(Math.cos(a) * p.rad, Math.sin(a) * p.rad * 1.35, p.z + Math.sin(t / 900 + p.a * 3) * .15);
+        p.m.scale.set(sz, sz * (p.glow ? 1.4 : .62), sz * .8); p.m.rotation.z = p.glow ? a * 3 : 0;
+        p.m.material.color.setRGB(...(p.glow ? (k < .5 ? [.7, 1.5, 1.5] : [1.6, .6, .9]) : [.55 - k * .3, .75 - k * .7, .8 - k * .65]));
+        p.m.material.opacity = on ? dim * (p.glow ? .8 : .36) : 0;
+      }
+    };
+
+    const size = () => {
+      const ratio = Math.min(1.25, devicePixelRatio || 1);
+      for (const x of [low, high]) { x.r.setPixelRatio(ratio); x.r.setSize(W, H, false); const b = x.r.getDrawingBufferSize(new THREE.Vector2()); x.post.size(b.x, b.y); }
+      high.post.target.depthBuffer = false;
+    };
+    size();
+    camera.updateProjectionMatrix();
+    fx.layout(W, H, high.r.getDrawingBufferSize(new THREE.Vector2()));
+    const camHome = camera.position.clone();
+
+    /* 置き場の枠（盤面の枠の代わりの立体の枠。下の面） */
+    const frames = new THREE.Group(); world.add(frames);
+    const frameMat = new THREE.MeshBasicMaterial({ color: 0x5c8c78, transparent: true, opacity: .9, depthWrite: false, depthTest: false });
+    for (const [key, r] of [...Object.entries(view.zones), ...Object.entries(view.piles)]) {
+      if (key.includes(':fz:')) continue;
+      const a = flatAt(r), T = .03; if (!a) continue;
+      for (const [fw, fh, x, y] of [[a.w, T, 0, a.h / 2], [a.w, T, 0, -a.h / 2], [T, a.h, a.w / 2, 0], [T, a.h, -a.w / 2, 0]]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, .05), frameMat); m.position.set(a.x + x, a.y + y, .03); m.renderOrder = -2; m.layers.set(1); frames.add(m);
+      }
+    }
+
+    const prepared = soundFor(fx); // 描く準備（host なし）の時に作っておくと、発動の時に遅れない
+
+    const act = activation(world, { from: cast.from, to: cast.to, face: tex(cast.face), back: tex(partHost.fx3dBack()), set: !!cfg.set, flat: !!cfg.set });
+
+    /* カメラ：傾いた盤面と同じ角度・大きさ・上下の位置 */
+    world.rotation.x = -G.deg;
+    camera.zoom = G.k;
+    camera.setViewOffset(W, H, -(view.cx - W / 2) * (1 - G.k), -((view.cy - H / 2) * (1 - G.k) + G.up), W, H);
+    camera.updateProjectionMatrix();
+
+    const render = on => {
+      const keepVis = on ? null : world.children.map(o => o.visible);
+      if (!on) for (const o of world.children) if (o !== frames && o !== act.group) o.visible = false;
+      scene.environment = null; camera.layers.set(1); low.post.render(scene, camera);
+      scene.environment = env; camera.layers.set(0); high.post.render(scene, camera);
+      // 黒い球の芯（ブラック・ホール）は、光のにじみを足した後に描く
+      if (cfg.core) { const R = high.r, was = R.autoClear; R.autoClear = false; R.setRenderTarget(null); R.clearDepth(); camera.layers.set(2); R.render(scene, camera); camera.layers.set(0); R.autoClear = was; }
+      if (keepVis) world.children.forEach((o, i) => { o.visible = keepVis[i]; });
+    };
+
+    let white = null, sound = null, clock = 0, sounded = false, mounted = false, shown = false, drawn = 0, failed = false;
+    const end = LEAD + fx.end;
+    const frame = at_ => {
+      const t = at_ - LEAD, on = t >= 0 && t <= fx.end;
+      fx.draw(clamp(t, 0, fx.end)); weather(t, on);
+      if (host) {
+        const [sx, sy] = on ? shakeOf(camera, camHome, H) : [0, 0];
+        let light = 1;
+        if (cfg.kind === 'aimed') { light = on ? fx.light(t) : 1; white.style.opacity = on && fx.white ? fx.white(t) : 0; }
+        else if (on) { const dark = clamp((t - 3900) / 900) * (1 - clamp((t - 7750) / 600)), shine = Math.max(0, 1 - Math.abs(t - 8300) / 700); light = 1 - .52 * dark + .28 * shine; }
+        host.fx3dLook(light, sx, sy);
+        if (self) host.fx3dHide(self.uid, true); // 発動した札は、演出の札に入れ替わる
+        if (t >= 0) for (const x of targets) host.fx3dHide(x.uid, false);
+      }
+      act.draw(at_);
+      render(on);
+    };
+
+    return {
+      end,
+      layout() {},
+      draw(at_) {
+        if (failed) return;
+        drawn = at_;
+        try {
+          if (!host) { if (!mounted) { mounted = true; for (const t of [fx.end * .25, fx.end * .5, fx.end * .8]) frame(LEAD + t); } return; } // 描く準備：主な場面を1回ずつ
+          if (!mounted) {
+            mounted = true;
+            host.fx3dMount(low.r.domElement, high.r.domElement);
+            white = document.createElement('div'); white.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:49'; document.body.appendChild(white);
+            sound = prepared; sound?.unlock?.();
+          }
+          clock = at_;
+          if (sound && !sounded && (cfg.kind !== 'harpie' || at_ >= LEAD)) { sounded = true; sound.play(cfg.kind === 'harpie' ? () => clock - LEAD : () => clock); }
+          frame(at_); shown = true;
+        } catch (e) {
+          white?.remove(); sound?.stop();
+          if (!host || !shown) throw e; // 描く準備・最初のコマの失敗は投げる：差しこみ口が今の演出（sig.js）に戻す
+          console.warn('[演出の差しこみ口] 途中で描けない→切り上げ', e && e.message || e); // 途中の失敗：すぐ終わりにして、対戦を続ける
+          failed = true; this.end = 0; low.r.clear(); high.r.clear();
+        }
+      },
+      dispose() {
+        white?.remove();
+        if (host && drawn < end - 200) sound?.stop(); // 途中で閉じた時だけ音を止める（最後まで出た時は余韻を残す）
+        release({ part: fx, scene });
+        for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); }
+      },
+    };
+  }
+  return { build, load };
+}

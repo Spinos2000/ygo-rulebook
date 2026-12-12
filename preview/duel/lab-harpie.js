@@ -211,7 +211,7 @@ function shatterMesh(scene, map, w, h, seed) {
 }
 
 import { labelled } from './lab-harpie-solid.js?v=20261205230533';
-import { softMotes, gust, aura } from './lab-soft.js?v=20261205230933';
+import { softMotes, gust, aura } from './lab-soft.js';
 
 // ctx.stand：卓ごと傾けて見る時。羽・光・風を盤の上に立て（高さ＝盤の法線）、背景は床にする
 export function build(ctx) {

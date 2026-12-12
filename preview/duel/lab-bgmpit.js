@@ -1,7 +1,7 @@
 // 奈落の落とし穴の BGM（lab-45.html?card=pit 用・試作版）。曲の作り方と鳴らし方の土台は lab-bgm.js。
 // 底の見えない闇：ずり下がり続ける低音と低い男声のうめき、間を空けた深い一打 → 吸い込みで何重にも落ちていく高まり → 穴が閉じて低い余韻が沈みながら消える。
 // 刻み・心音・行進・旋律は使わない（ミラーフォースや他の曲と違うように、「下へ沈む」だけで作る）。
-import { scoreBgm } from './lab-bgm.js?v=20261209680000';
+import { scoreBgm } from './lab-bgm.js?v=20261212180000';
 
 /** E＝演出の最初からの秒 { act, crack, open, shake, pull, vanish, close, end }（act＝発動モーションの終わり） */
 export const tune = E => ({

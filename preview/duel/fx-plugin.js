@@ -48,6 +48,67 @@ export function deviceCanPlugin(env = globalThis) {
 }
 
 /**
+ * 盤面の見た目の窓口（12-12・MOMO）：3Dデモと同じ描き方（盤面の下と上に描く・盤面を暗くする・壊れる札を隠す）をする演出のための窓口。
+ * 触るのは見た目だけ（style と、演出が持ちこむ描く面）。対戦の状態には触れない。演出が終わったら・失敗したら restore() で全部もとに戻す
+ */
+export function boardWindow(root, env = globalThis) {
+  const saved = new Map(), added = [];
+  const $ = q => (root && root.querySelector ? root.querySelector(q) : null), all = q => (root && root.querySelectorAll ? [...root.querySelectorAll(q)] : []);
+  const keep = e => { if (e && !saved.has(e)) saved.set(e, e.getAttribute('style')); return e; };
+  const boardEl = () => { const b = $('#board'); if (!b) throw new Error('盤面が無い'); return b; };
+  const box = e => rectOf(e && e.getBoundingClientRect());
+  /** 今の盤面の形：m＝傾きの行列（画面の点＝中心＋透視）、w・h＝傾きを外した大きさ、cx・cy＝中心、cards／zones／piles＝今の画面上の四角 */
+  const view = () => {
+    const b = boardEl(), t = env.getComputedStyle(b).transform, m = new env.DOMMatrix(t && t !== 'none' ? t : undefined), w = b.offsetWidth, h = b.offsetHeight, r = b.getBoundingClientRect();
+    const q = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => { const k = m.m14 * x + m.m24 * y + m.m44; return [(m.m11 * x + m.m21 * y + m.m41) / k, (m.m12 * x + m.m22 * y + m.m42) / k]; });
+    const cards = {}, zones = {}, piles = {};
+    for (const e of all('#board [data-uid], #hand0 [data-uid], #hand1 [data-uid]')) { const z = e.closest('[data-zone]'); cards[e.dataset.uid] = { rect: box(e), zone: z ? z.dataset.zone : null, back: e.classList.contains('back') }; }
+    for (const e of all('#board [data-zone]')) zones[e.dataset.zone] = box(e);
+    for (const e of all('#board [data-pile]')) piles[e.dataset.pile] = box(e);
+    return freeze({ m: [m.m11, m.m21, m.m41, m.m12, m.m22, m.m42, m.m14, m.m24, m.m44], w, h, cx: r.left - Math.min(...q.map(p => p[0])), cy: r.top - Math.min(...q.map(p => p[1])), cards, zones, piles, hand0: box($('#hand0')), hand1: box($('#hand1')) });
+  };
+  /** 盤面の下（low）と上（high）に描く面を差しこむ。盤面の地の色・枠は下の板に移す（下の面が隠れないように） */
+  const mount = (low, high) => {
+    const b = boardEl(), v = view(), cs = env.getComputedStyle(b), doc = b.ownerDocument;
+    const mat = doc.createElement('div');
+    mat.style.cssText = `position:fixed;left:${v.cx - v.w / 2}px;top:${v.cy - v.h / 2}px;width:${v.w}px;height:${v.h}px;z-index:0;pointer-events:none;border-radius:${cs.borderRadius}`;
+    mat.style.backgroundImage = cs.backgroundImage; mat.style.backgroundColor = cs.backgroundColor;
+    mat.style.transform = cs.transform === 'none' ? '' : cs.transform;
+    b.parentNode.insertBefore(mat, b); added.push(mat);
+    const q = mat.getBoundingClientRect(), r = b.getBoundingClientRect(); // 親が変形していると fixed の場所がずれるので合わせ直す
+    if (Math.abs(q.left - r.left) > 1 || Math.abs(q.top - r.top) > 1) { mat.style.left = (parseFloat(mat.style.left) + r.left - q.left) + 'px'; mat.style.top = (parseFloat(mat.style.top) + r.top - q.top) + 'px'; }
+    for (const [c, z] of [[low, 0], [high, 3]]) { c.style.cssText = `position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:${z};opacity:0;transition:opacity .3s ease`; b.parentNode.insertBefore(c, b); added.push(c); env.requestAnimationFrame?.(() => { c.style.opacity = '1'; }); }
+    const bare = doc.createElement('style');
+    bare.textContent = '#board{background:transparent!important;border-color:transparent!important;box-shadow:none!important}#board [data-zone],#board [data-pile]{background:transparent!important;border-color:transparent!important;box-shadow:none!important}';
+    (root.appendChild ? root : b.parentNode).appendChild(bare); added.push(bare);
+    keep(b); if (cs.position === 'static') b.style.position = 'relative'; b.style.zIndex = 1;
+    for (const e of all('header, .top, #side0, #side1, #hand0, #hand1, #dock, #tray, #chain, #handHold')) {
+      keep(e); if (env.getComputedStyle(e).position === 'static') e.style.position = 'relative';
+      if (/^(tray|hand0|handHold|dock|chain)$/.test(e.id)) e.style.zIndex = 30; else e.style.zIndex = 5;
+    }
+    return { mat };
+  };
+  const cardEls = uid => all(`#board [data-uid="${uid}"], #hand0 [data-uid="${uid}"], #hand1 [data-uid="${uid}"]`);
+  const own = new Set(); // 演出の間だけ隠して、終わったら戻す札
+  return {
+    view, mount,
+    /** 札を隠す。back:true は終わったら戻す（発動した札）。false は戻さない（壊れた札：このあと卓が描き直す） */
+    hide(uid, back) { for (const e of cardEls(uid)) { if (back) { keep(e); own.add(e); } if (e.style.visibility !== 'hidden') e.style.visibility = 'hidden'; } },
+    /** 盤面と下の板の明るさ（1＝ふつう）と画面の揺れ */
+    look(light, sx, sy) {
+      const b = keep(boardEl()), mat = added[0];
+      if (mat) { const t = env.getComputedStyle(b).transform, v = t === 'none' ? '' : t; if (mat.style.transform !== v) mat.style.transform = v; } // 盤面が傾いていく間も、地の板をぴったり重ねる
+      for (const e of [b, mat]) { if (!e) continue; const f = Math.abs(light - 1) < .004 ? '' : `brightness(${light})`, m = sx || sy ? `${sx}px ${sy}px` : ''; if (e.style.filter !== f) e.style.filter = f; if (e.style.translate !== m) e.style.translate = m; }
+    },
+    restore() {
+      for (const [e, st] of saved) { try { st == null ? e.removeAttribute('style') : e.setAttribute('style', st); } catch { /* 消えた札 */ } }
+      saved.clear(); own.clear();
+      for (const e of added.splice(0)) { try { e.remove(); } catch { /* 片付けは任意 */ } }
+    },
+  };
+}
+
+/**
  * deps（試験では差しかえる）：
  *   cardImg(d, atk, def)・backImg()：札の絵（fx.js）
  *   importer(url)：import の代わり　　base：この場所の URL　　canPlugin()：端末の判定
@@ -108,6 +169,8 @@ export function createFxPlugin(deps = {}) {
       const got = await loadPart(name, row);
       if (!got) return false;
       const { snap, defs } = snapshotOf({ ...info, name });
+      if (info.d && info.d.code !== undefined && !defs.has(String(info.d.code))) defs.set(String(info.d.code), { d: info.d }); // 手札から発動した札（盤面に無い）の絵
+      const view = boardWindow(root, deps.global || globalThis);
       const chosen = snap.dest[0] || snap.target || null;
       const host = {
         fx3dCard: code => { const x = defs.get(String(code)); if (!x) throw new Error(`札の絵が無い：${code}`); return deps.cardImg(x.d, x.atk, x.def); },
@@ -115,10 +178,11 @@ export function createFxPlugin(deps = {}) {
         fx3dChosen: () => chosen,
         fx3dBoard: () => snap.board,
         fx3dSnapshot: () => snap, // 演出が使えるのはこの写しだけ
+        fx3dView: () => view.view(), fx3dMount: (low, high) => view.mount(low, high), fx3dHide: (uid, back) => view.hide(uid, back), fx3dLook: (light, sx, sy) => view.look(light, sx, sy), // 盤面の見た目の窓口（boardWindow）
       };
       return await new Promise(resolve => {
         let handle = null, done = false;
-        const finish = (ok = true) => { if (done) return; done = true; clearTimeout(guard); clearTimeout(after); try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); } resolve(ok); };
+        const finish = (ok = true) => { if (done) return; done = true; clearTimeout(guard); clearTimeout(after); try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); } try { view.restore(); } catch (e) { log('盤面を戻すのに失敗', e && e.message); } resolve(ok); };
         const guard = setTimeout(() => { log(`${name}：${maxPlayMs}ms 経っても終わらない→切り上げ`); finish(true); }, maxPlayMs);
         let after = 0;
         try {

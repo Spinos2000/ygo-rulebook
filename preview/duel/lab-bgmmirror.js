@@ -1,7 +1,7 @@
 // ミラーフォースの BGM（lab-45.html?card=mirror 用・試作版）。曲の作り方と鳴らし方の土台は lab-bgm.js。
 // 息が詰まる緊迫（速くなる心音・半音で迫る低弦の刻み・上がっていく不協和な震え・金管の警告）→ 壁が立つ重い一打 → 緩めずにはね返す → 大爆発で断ち切る → 低い余韻が消える。
 // 効果音の壁の共鳴が「ホ・ロ」なので、ホ短調。決めの旋律は使わない。
-import { scoreBgm } from './lab-bgm.js?v=20261209660000';
+import { scoreBgm } from './lab-bgm.js?v=20261212180000';
 
 /** E＝演出の最初からの秒 { act, fire, open, hit, ret, final, end }（act＝発動モーションの終わり） */
 export const tune = E => ({

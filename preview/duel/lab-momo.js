@@ -1,6 +1,6 @@
 // MOMOの3Dで共通：舞台（盤面・カメラ・影）、カード、光の粒、にじむ霧。描く場・景色・にじみは土台（lab-stage.js）が持つ
 import { THREE, BOARD, LIGHT } from './lab-3d.js';
-import { glowCloud } from './lab-soft.js?v=20261205230933';
+import { glowCloud } from './lab-soft.js';
 import { boardCanvas, dotCanvas, SEEDS } from './lab-common.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -10,7 +10,8 @@ export const CW = .9, CH = CW * 344 / 236;
 
 /* 本番の卓と同じ札の絵（デュエル卓の fx.js の描き方）。読めない所で開いた時だけ、仮の絵にする */
 let real = null;
-try { const [fx, pool] = await Promise.all([import('./fx.js'), import('./data/cardpool.js')]); real = { fx, pool: pool.CARD_POOL }; } catch (e) { console.warn('本番の札の絵が読めません', e); }
+// 対戦の卓（差しこみ口。window.__fx3d がある）では読まない：札の絵は窓口（host.fx3dCard）だけで作る
+if (!window.__fx3d) try { const [fx, pool] = await Promise.all([import('./fx.js'), import('./data/cardpool.js')]); real = { fx, pool: pool.CARD_POOL }; } catch (e) { console.warn('本番の札の絵が読めません', e); } /* fx-test:standalone-only */
 /** code の札の表の絵 */
 export const cardFace = code => { if (host && host.fx3dCard) return host.fx3dCard(code); const d = real && real.pool[code]; return d ? real.fx.cardImg(d) : faceCanvas('カード', '#1d9e74', 200); };
 /** 札の裏の絵（本番と同じ） */

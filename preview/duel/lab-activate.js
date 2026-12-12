@@ -3,7 +3,7 @@
 import { THREE } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { makeCard, CW } from './lab-momo.js?v=20261205230933';
-import { softMotes } from './lab-soft.js?v=20261205230933';
+import { softMotes } from './lab-soft.js';
 
 export const LEAD = 1550;
 

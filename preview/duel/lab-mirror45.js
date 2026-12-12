@@ -4,7 +4,7 @@
 import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
-import { softMotes } from './lab-soft.js?v=20261205230933';
+import { softMotes } from './lab-soft.js';
 
 const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600, THIN = 3000, FIRST = 3300, STEP = 450;
 const R = .21; // 攻撃と返す光の太さ（同じ）
