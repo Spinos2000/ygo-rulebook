@@ -53,26 +53,6 @@ export function geometry(view) {
 }
 
 /** 描く準備（発動の前）の時の、仮の盤面（45度に傾けた形） */
-/** 画面の上の帯（名前・LP の枠）の下端。無ければ 0 */
-function barsBottom() {
-  const root = document.getElementById('duel-host')?.shadowRoot;
-  if (!root) return 0;
-  return Math.max(0, ...[...root.querySelectorAll('.droot > header.top, .pstrip')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.top < innerHeight / 2).map(r => r.bottom));
-}
-/** 中心に球を浮かべる演出（ブラック・ホール）：球が上の帯に隠れる時は、丸ごと見える所まで下げる。渦も吸い込み先も中心に付いて下がる。見本ページは通らない */
-function keepBelowBars(fx, world, camera, H) {
-  if (!fx.center) return;
-  world.updateMatrixWorld(true); camera.updateMatrixWorld(true);
-  const at = q => { const w = world.localToWorld(q.clone()), n = w.clone().project(camera); return { w, y: (1 - n.y) / 2 * H }; };
-  const top = () => { const c = at(fx.center), edge = c.w.add(new THREE.Vector3(0, fx.radius, 0).applyQuaternion(camera.quaternion)).project(camera); return c.y - Math.abs(c.y - (1 - edge.y) / 2 * H); };
-  const need = barsBottom() + 12; if (need <= 12) return;
-  for (let i = 0; i < 3; i++) { // 傾いているので、少し動かして画面での効き目を測ってから下げる
-    const gap = need - top(); if (gap < 1) break;
-    const here = at(fx.center).y, per = (at(fx.center.clone().add(new THREE.Vector3(0, -.1, 0))).y - here) / .1;
-    if (!(per > 0)) break;
-    fx.center.y -= gap / per;
-  }
-}
 export function dummyView() {
   const w = Math.min(innerWidth, 412), h = w * 1.35, d = Math.PI / 4, box = (x, y) => ({ left: x, top: y, width: 46, height: 46, right: x + 46, bottom: y + 46 });
   const cx = innerWidth / 2, cy = innerHeight / 2;
@@ -267,7 +247,6 @@ export function battlePart(cfg) {
     camera.zoom = G.k;
     camera.setViewOffset(W, H, -(view.cx - W / 2) * (1 - G.k), -((view.cy - H / 2) * (1 - G.k) + G.up), W, H);
     camera.updateProjectionMatrix();
-    keepBelowBars(fx, world, camera, H);
     camera.updateProjectionMatrix();
 
     const render = on => {

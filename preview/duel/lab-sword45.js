@@ -324,7 +324,7 @@ export function build(ctx) {
   ctx.renderer.localClippingEnabled = true;
   const board = at3d(ctx.board) || { x: 0, y: 0, w: 5.6, h: 8 }, bx = board.x, by = board.y;
   const to = cc ? cc.to : { x: bx, y: by - board.h * .28, w: .7 };
-  const K = to.w / .86, kc = to.w / CW, KS = K * 1.3;   // KS＝剣の大きさの単位                                   // K＝置き場の横幅
+  const K = to.w / .86, kc = to.w / CW; let KS = K * 1.3;   // KS＝剣の大きさの単位                                   // K＝置き場の横幅
   const fx = bx, fy = by + (by - to.y) * .5;                              // 相手のモンスターの列の中央（剣が浮かぶ所）
 
   /* 背景（下の描画面）：暗い空・机の面の体積の霧 */
@@ -349,7 +349,7 @@ export function build(ctx) {
   let bolted = '', boltSeed = 0;
   const strikePoint = i => { if (i === 0) return V(to.x, to.y, .07); const th = SLOT[i - 1].th, a = 1.3; return V(((fx / KS) + SLOT[i - 1].x - Math.sin(th) * a) * KS, fy, (ZH - a * Math.cos(th)) * KS); };
   const buildBolts = () => {   // 雷の道は、壊される度・画面の大きさごとに1回だけ作る
-    const key = boltSeed + ':' + innerWidth + 'x' + innerHeight; if (key === bolted) return; bolted = key;
+    const key = boltSeed + ':' + innerWidth + 'x' + innerHeight + ':' + KS.toFixed(3); if (key === bolted) return; bolted = key;
     strikes.forEach((S_, i) => { const tp = strikePoint(i), sx = toScreenX(tp), from = onScreen(Math.min(innerWidth - 20, Math.max(20, sx + (Math.random() - .5) * 110)), 4, 4.6 * unit, V(0, 0, 0)); S_.tp = tp; S_.b.set(stroke(from, tp, 40 + i * 211 + boltSeed * 53, unit)); });
   };
   /* 発動した札（置き場に残る）*/
@@ -364,6 +364,8 @@ export function build(ctx) {
     low: lows,
     mode(m) { mode = m; api.end = ENDS[m]; },
     reset() { api.mode('activate'); },
+    /** 剣の足元の点と、柄の上の端（大きさ 1 の時）。対戦の卓が、上の LP の枠にかからない大きさ（shrink）を決める */
+    tops: () => ({ base: V(fx, fy, 0), top: SLOT.map(s => V(fx + s.x * K * 1.3, fy, (ZH + .25) * K * 1.3)) }),
     gone: t => stateAt(mode, t).card >= 1,   // 札が墓地へ着いた（自分の墓地の枚数が増える）
     light: t => { const r = stateAt(mode, t); return 1 - .82 * r.mood * (1 - .6 * Math.min(1, r.flash)) + r.up; },   // 明転：暗さが戻る時、一瞬だけ通常より明るくして「ぱっと明るくなった」と分かるように
     warm: [300, 1800, 3000, 3700, 4500, 5800],
@@ -372,6 +374,8 @@ export function build(ctx) {
   };
 
   function draw(t) {
+    const ks = K * 1.3 * (api.shrink || 1); // 対戦の卓：上の LP の枠に剣がかからない大きさにする（見本は 1 のまま）
+    if (ks !== KS) { KS = ks; fl.u.K.value = KS; ws.u.K.value = KS; }
     const r = stateAt(mode, t), c = t / 1000;
     // 対戦の卓：もうターンで消えた本数（右→左の順）は、他の演出でうすくなる時・壊れる時にも戻さない。見本ページでは 0 のまま
     if (api.lost && (mode === 'activate' || mode === 'fade' || mode === 'break')) for (let k = 0; k < api.lost; k++) { const i = [2, 0, 1][k]; r.ext[i] = 1; }

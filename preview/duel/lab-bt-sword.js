@@ -5,8 +5,8 @@ import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
-import * as part from './lab-sword45.js';
-import { geometry, dummyView } from './lab-battle45.js?v=20261213010000';
+import * as part from './lab-sword45.js?v=20261213020000';
+import { geometry, dummyView } from './lab-battle45.js?v=20261213020000';
 
 const P = 900, CODE = '4354';
 const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -79,8 +79,23 @@ function makeScene(view, host, zone) {
     camera.updateProjectionMatrix();
   };
   aim(view);
+  /** 剣が上の帯（LP の枠）にかからない大きさ（1＝見本のまま）。bars＝帯の四角。柄の上の端が、重なる帯の下端より下になる割合を探す */
+  const fit = bars => {
+    if (!bars.length) return 1;
+    world.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+    const { base, top } = fx.tops(), at = (t, k) => { const p = world.localToWorld(new THREE.Vector3().lerpVectors(base, t, k)).project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H }; };
+    const xs = top.map(t => at(t, 1).x), l = Math.min(...xs) - 30, r = Math.max(...xs) + 30;
+    const limit = Math.max(0, ...bars.filter(b => b.right > l && b.left < r).map(b => b.bottom)) + 8;
+    let s = 1;
+    for (const t of top) {
+      if (at(t, s).y >= limit) continue;
+      let lo = 0, hi = s; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (at(t, m).y >= limit) lo = m; else hi = m; }
+      s = lo;
+    }
+    return Math.max(.5, s);
+  };
   return {
-    fx, act,
+    fx, act, fit,
     size: `${W}x${H}:${Math.round(view.w)}x${Math.round(view.h)}`,
     aim,
     render(withLow) {
@@ -90,6 +105,9 @@ function makeScene(view, host, zone) {
     dispose() { release({ part: fx, scene }); for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); } },
   };
 }
+
+/** 画面の上の帯（名前・LP の枠）の四角。演出の間は透明になっていても場所は測れる */
+const barRects = root => [...root.querySelectorAll('.pstrip')].map(e => e.getBoundingClientRect()).filter(r => r.height && r.bottom < innerHeight / 2);
 
 /** 発動の前の準備：仮の盤面で主な場面を1回ずつ描く */
 export async function prepare() {
@@ -179,6 +197,9 @@ export function hold(host, { activate = false, zone = '0:st:2', turns = 0, uid =
       scene.fx.mode(m); scene.fx.lost = lost; // 消えた本数は戻さない
       const realCard = uid != null && !!b.querySelector(`[data-uid="${uid}"]`);
       scene.fx.noCard = !ending && !activating && realCard;
+      // 剣が卓に残る間は LP の枠を出すので、かからない大きさにする。発動の最後の1秒で、すっと合わせる（その間は枠が消えている）
+      const settle = activating ? Math.min(1, Math.max(0, (t - (MODE_END.activate - 1000)) / 1000)) : 1;
+      scene.fx.shrink = 1 + (scene.fit(barRects(root)) - 1) * settle * settle * (3 - 2 * settle);
       scene.fx.draw(Math.max(0, t));
       scene.act.draw(activating ? el : LEAD + MODE_END.activate);
       const light = scene.fx.light(Math.max(0, t)), bare = !faint;

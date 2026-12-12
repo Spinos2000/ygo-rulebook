@@ -26,7 +26,8 @@ export function snapshotOf(info) {
   };
   const list = a => (a || []).map(card).filter(Boolean);
   const snap = {
-    key: info.key, name: info.name || null, me: !!info.me, speed: info.speed || 1, board: rectOf(info.board),
+    key: info.key, name: info.name || null, uid: info.uid ?? null, // uid＝発動した札の番号（手札から発動した札は self が無いので、これで分かる）
+    me: !!info.me, speed: info.speed || 1, board: rectOf(info.board),
     self: card(info.self), selfAt: info.selfAt ? String(info.selfAt) : null, dest: list(info.dest), target: card(info.target), att: card(info.att),
     mons: list(info.mons), opp: list(info.opp), traps: list(info.traps),
     dim: info.dim ? { rel: { ...card(info.dim.rel), atk: info.dim.rel.atk, def: info.dim.rel.def, zone: String(info.dim.rel.zone) }, hand: info.dim.hand.map(c => ({ ...card(c), atk: c.atk, def: c.def })),
@@ -129,6 +130,25 @@ export function boardWindow(root, env = globalThis) {
 }
 
 /**
+ * 対戦の3D演出の間だけ、上の LP の枠（.pstrip）をふわっと消す（先輩 12-12）。手札や、押す必要のある窓には触れない。
+ * 返り値の hide(root) は「戻す」関数を返す（何度呼んでもよい。戻したら true）。変えるのは足した <style> 1つだけなので、
+ * 演出が失敗しても画面が作り直されても枠は出る。戻し忘れの保険に、maxMs が過ぎたら自分で戻す
+ */
+export function lpCurtain(maxMs) {
+  const held = new Set(); let style = null;
+  const paint = () => { if (style) style.textContent = '.pstrip{transition:opacity .3s ease}' + (held.size ? '.pstrip{opacity:0!important}' : ''); };
+  return root => {
+    const key = {}; let timer = 0;
+    const back = () => { if (!held.delete(key)) return false; clearTimeout(timer); paint(); return true; };
+    try {
+      if (!style || !style.isConnected) { style = root.ownerDocument.createElement('style'); root.appendChild(style); }
+      held.add(key); paint(); timer = setTimeout(back, maxMs);
+    } catch { /* 枠を消せなくても、演出は出す */ }
+    return back;
+  };
+}
+
+/**
  * deps（試験では差しかえる）：
  *   cardImg(d, atk, def)・backImg()：札の絵（fx.js）
  *   importer(url)：import の代わり　　base：この場所の URL　　canPlugin()：端末の判定
@@ -137,7 +157,10 @@ export function boardWindow(root, env = globalThis) {
 export function createFxPlugin(deps = {}) {
   const importer = deps.importer || (u => import(u));
   const base = deps.base || (typeof import.meta !== 'undefined' ? import.meta.url : 'http://localhost/');
-  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 30000, slowMs = deps.slowMs ?? 2000;
+  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 30000, slowMs = deps.slowMs ?? 2000, barsMs = deps.barsMs ?? 320;
+  const hideBars = lpCurtain(maxPlayMs + 2000);
+  // LP の枠を戻し、出きってから次へ進む（演出の間に変わった LP は、この後の描き直しで数字が動くので、枠が見えてから分かる）
+  const showBars = back => (back && back() ? new Promise(ok => setTimeout(ok, barsMs)) : Promise.resolve());
   const canPlugin = deps.canPlugin || (() => deviceCanPlugin());
   const url = (rel, v) => new URL(rel, base).href + (v ? `?v=${encodeURIComponent(v)}` : ''); // 文字を組み立てるので、build の版の印の書きかえには当たらない
   let table = null, tablePromise = null, stagePromise = null, disabled = false;
@@ -209,7 +232,8 @@ export function createFxPlugin(deps = {}) {
       if (got.hold) return await startHold(root, got.mod, host, snap, name, true);
       return await new Promise(resolve => {
         let handle = null, done = false;
-        const finish = (ok = true) => { if (done) return; done = true; clearTimeout(guard); clearTimeout(after); try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); } try { view.restore(); } catch (e) { log('盤面を戻すのに失敗', e && e.message); } resolve(ok); };
+        const bars = hideBars(root);
+        const finish = (ok = true) => { if (done) return; done = true; clearTimeout(guard); clearTimeout(after); try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); } try { view.restore(); } catch (e) { log('盤面を戻すのに失敗', e && e.message); } if (ok) showBars(bars).then(() => resolve(ok)); else { bars(); resolve(ok); } };
         const guard = setTimeout(() => { log(`${name}：${maxPlayMs}ms 経っても終わらない→切り上げ`); finish(true); }, maxPlayMs);
         let after = 0;
         try {
@@ -222,15 +246,19 @@ export function createFxPlugin(deps = {}) {
 
   /** 卓に残る演出を始める。activate＝発動の再生から（終わるまで待つ）。失敗は false（今の演出へ） */
   async function startHold(root, mod, host, snap, name, activate, card) {
+    let bars = null; // LP の枠を消すのは発動の演出の間だけ（剣が卓に残る3ターンの間は出したまま）
     try {
-      const uid = card ? card.uid : snap.self && snap.self.uid, zone = card ? card.zone : snap.selfAt, turns = card ? card.turns : 0;
+      const uid = card ? card.uid : (snap.self && snap.self.uid) ?? snap.uid, zone = card ? card.zone : snap.selfAt, turns = card ? card.turns : 0;
       if (uid == null || !zone || (snap && !snap.me)) return false; // 自分が使った時だけ
       holds.get(uid)?.handle.close();
+      if (activate) bars = hideBars(root);
       const handle = mod.hold({ ...host, fx3dRoot: () => root }, { activate, zone, turns, uid });
       holds.set(uid, { handle, turns, name });
       await withTimeout(handle.done, maxPlayMs, name);
+      await showBars(bars);
       return true;
     } catch (e) { log(`${name}：始まる前に失敗→今の演出`, e && e.message); return false; }
+    finally { bars?.(); }
   }
 
   /**

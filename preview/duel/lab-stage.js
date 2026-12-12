@@ -96,7 +96,7 @@ export function play(file, mod, host, onDone) {
     if (my !== token) return;
     if (t0 === null) { t0 = now; canvas.style.transition = 'opacity .18s ease'; canvas.style.opacity = '1'; }
     const t = Math.min(p.part.end, now - t0);
-    p.frame(t);
+    try { p.frame(t); } catch (e) { console.warn('[演出] 途中で描けない→終わりにする', e && e.message || e); if (!told) { told = true; onDone?.(); } return; }
     if (!told && t >= p.part.end) { told = true; onDone?.(); }
     raf = requestAnimationFrame(tick);
   };
