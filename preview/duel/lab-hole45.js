@@ -281,6 +281,8 @@ export function build(ctx) {
       };
     })(),
     end: END, breaks: [], layout, draw, low: [bg.m, vortex.mesh, stars.mesh],
+    /** 球の中心と半径（吸い込み先）。対戦の卓は、上の帯に隠れないようにここを下げる */
+    center: C, radius: .64 * 1.1,
     arrive: list.map(c => c.destroy ? FIRST + list.filter(x => x.destroy).indexOf(c) * STEP + SUCK + 800 : null),
     light: t => 1 - .62 * io(seg(t, SLOW, SLOW + 900)) * (1 - io(seg(t, FALL, FALL + 900))),
     /** 盤の枠が中心へ引き伸ばされる強さ（0〜1）と中心 */
