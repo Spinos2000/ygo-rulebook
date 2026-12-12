@@ -9,6 +9,7 @@
 //   読み込んだだけでは何もしない（ページの要素にもさわらない）。後片付けは土台がする（形と絵を捨てる）。部品は material.dispose() をしない＝描く準備（シェーダー）を残すため
 import { THREE, BOARD, LIGHT, environment, bloomPipeline } from './lab-3d.js';
 import { run, fail } from './lab-common.js';
+import { watchSkip } from './lab-skip.js';
 
 const INLINE = !!window.__fx3d; // 卓のページの中で描く
 const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -64,9 +65,9 @@ export function release(p) {
   });
 }
 
-let live = null, raf = 0, hide = 0, token = 0;
+let live = null, raf = 0, hide = 0, token = 0, unwatch = null;
 function clear() {
-  token++; cancelAnimationFrame(raf); clearTimeout(hide);
+  token++; cancelAnimationFrame(raf); clearTimeout(hide); unwatch?.(); unwatch = null;
   if (live) { release(live); live = null; }
 }
 
@@ -91,11 +92,13 @@ export function play(file, mod, host, onDone) {
   p.frame(0);
   canvas.id = 'stage'; canvas.dataset.file = file;
   canvas.style.transition = 'none'; canvas.style.opacity = '0'; canvas.style.visibility = 'visible';
-  let t0 = null, told = false;
+  let t0 = null, told = false, skipped = false;
+  // 対戦の中だけ：ダブルタップで最後のコマまで進める（部品が持つ skip は、音を止めて途中の手順を済ませる）。あとは最後まで見た時と同じ片づけ
+  unwatch = host?.fx3dSnapshot ? watchSkip(() => { if (my !== token) return; skipped = true; p.part.skip?.(); }) : null;
   const tick = now => {
     if (my !== token) return;
     if (t0 === null) { t0 = now; canvas.style.transition = 'opacity .18s ease'; canvas.style.opacity = '1'; }
-    const t = Math.min(p.part.end, now - t0);
+    const t = skipped ? p.part.end : Math.min(p.part.end, now - t0);
     try { p.frame(t); } catch (e) { console.warn('[演出] 途中で描けない→終わりにする', e && e.message || e); if (!told) { told = true; onDone?.(); } return; }
     if (!told && t >= p.part.end) { told = true; onDone?.(); }
     raf = requestAnimationFrame(tick);
@@ -104,6 +107,7 @@ export function play(file, mod, host, onDone) {
   return {
     close() {
       if (my !== token) return;
+      unwatch?.(); unwatch = null;
       canvas.removeAttribute('id'); canvas.style.transition = 'opacity .25s ease'; canvas.style.opacity = '0';
       clearTimeout(hide);
       hide = setTimeout(() => { if (my !== token) return; clear(); canvas.style.visibility = 'hidden'; }, 270);

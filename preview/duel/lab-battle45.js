@@ -260,7 +260,7 @@ export function battlePart(cfg) {
       if (keepVis) world.children.forEach((o, i) => { o.visible = keepVis[i]; });
     };
 
-    let white = null, sound = null, clock = 0, sounded = false, mounted = false, shown = false, drawn = 0, failed = false;
+    let white = null, sound = null, clock = 0, sounded = false, mounted = false, shown = false, drawn = 0, failed = false, quiet = false, skipped = false; // quiet＝飛ばしている途中（描かない）。skipped＝飛ばした（音を出さない）
     /* 蘇生：見本は「選ぶ所」で指を待つ。対戦は卓でもう選んでいるので、同じ指の動きを順に自動で行う（待ちの間は見本と同じ場面で止まる） */
     const steps = R?.steps || [], PUT = steps.length ? steps[steps.length - 1][0] : 0; // [指を待ち始めてからの時間, 操作]。最後の操作で先へ進む
     let putTime = null, step = 0;
@@ -291,7 +291,7 @@ export function battlePart(cfg) {
         if (cfg.stay) stay(at_ - LEAD);
       }
       act.draw(at_);
-      render(on);
+      if (!quiet) render(on);
     };
 
     const api = {
@@ -307,12 +307,12 @@ export function battlePart(cfg) {
             host.fx3dMount(low.r.domElement, high.r.domElement);
             white = document.createElement('div'); white.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:49'; document.body.appendChild(white);
             sound = prepared; sound?.unlock?.();
-            if (timed && sound) { fx.listen?.(k => sound.ui(k)); sounded = true; sound.play(); }
+            if (timed && sound) { fx.listen?.(k => { if (!skipped) sound.ui(k); }); sounded = true; sound.play(); }
           }
           clock = at_;
-          if (sound && !sounded && (cfg.kind !== 'harpie' || at_ >= LEAD)) { sounded = true; sound.play(cfg.kind === 'harpie' ? () => clock - LEAD : () => clock); }
+          if (sound && !skipped && !sounded && (cfg.kind !== 'harpie' || at_ >= LEAD)) { sounded = true; sound.play(cfg.kind === 'harpie' ? () => clock - LEAD : () => clock); }
           frame(at_); shown = true;
-          if (timed) sound?.frame(at_ < LEAD ? at_ : LEAD + partTime(at_), fx.chosen());
+          if (timed && !skipped) sound?.frame(at_ < LEAD ? at_ : LEAD + partTime(at_), fx.chosen());
         } catch (e) {
           white?.remove(); sound?.stop(); R?.box.remove();
           if (!host || !shown) { R?.box.remove(); throw e; } // 描く準備・最初のコマの失敗は投げる：差しこみ口が今の演出（sig.js）に戻す
@@ -320,10 +320,18 @@ export function battlePart(cfg) {
           failed = true; this.end = 0; low.r.clear(); high.r.clear();
         }
       },
+      /** ダブルタップで飛ばす：音を止め、指の手順（蘇生などの自動で押す所）を順に済ませてから、最後のコマを描けるようにする */
+      skip() {
+        if (failed || skipped) return;
+        skipped = quiet = true;
+        sound?.stop();
+        for (let a = drawn + 100, n = 0; a < this.end && n < 600; a += 100, n++) this.draw(a);
+        quiet = false;
+      },
       dispose() {
         white?.remove(); R?.box.remove();
         if (core.fxPost) { core.fxPost.look.source = null; core.fxPost.look.wave = -1; core.fxPost.look.rays = 0; }
-        if (host && drawn < api.end - 200) sound?.stop(); // 途中で閉じた時だけ音を止める（最後まで出た時は余韻を残す）
+        if (host && (skipped || drawn < api.end - 200)) sound?.stop(); // 途中で閉じた時だけ音を止める（最後まで出た時は余韻を残す）
         release({ part: fx, scene });
         R?.done?.(); // 部品を片づけた後に、盤に置いた札も消す
         for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); }

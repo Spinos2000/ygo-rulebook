@@ -7,6 +7,7 @@ import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import * as part from './lab-sword45.js?v=20261213020000';
 import { geometry, dummyView } from './lab-battle45.js?v=20261215010000';
+import { watchSkip } from './lab-skip.js';
 
 const P = 900, CODE = '4354';
 const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -216,6 +217,8 @@ export function hold(host, { activate = false, zone = '0:st:2', turns = 0, uid =
   tick(performance.now());
   if (!alive) throw new Error('始められない');
   current = close;
+  // 発動の通し再生は、ダブルタップで剣が卓に並んだ所まで飛ばす（剣はそのまま残る）
+  if (activate) done.then(watchSkip(() => { if (!alive || ending) return; offset = LEAD + MODE_END.activate; t0 = null; last = 0; }));
 
   return {
     done, close,
