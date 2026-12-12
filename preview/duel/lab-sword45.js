@@ -10,7 +10,7 @@
 import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
-import { softMotes } from './lab-soft.js?v=20261205230933';
+import { softMotes } from './lab-soft.js';
 import { bolts, stroke, glowBall } from './lab-bolt45.js?v=20261211120000';
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
@@ -372,7 +372,10 @@ export function build(ctx) {
   };
 
   function draw(t) {
-    const r = stateAt(mode, t), c = t / 1000, vis = r.vis;
+    const r = stateAt(mode, t), c = t / 1000;
+    // 対戦の卓：もうターンで消えた本数（右→左の順）は、他の演出でうすくなる時・壊れる時にも戻さない。見本ページでは 0 のまま
+    if (api.lost && (mode === 'activate' || mode === 'fade' || mode === 'break')) for (let k = 0; k < api.lost; k++) { const i = [2, 0, 1][k]; r.ext[i] = 1; }
+    const vis = r.vis;
     st.render(0);
     { const par = fl.m.parent; if (par) { par.updateMatrixWorld(); inv.copy(par.matrixWorld).invert(); fog.u.uW.value.copy(inv); ws.u.uW.value.copy(inv); beam.u.uW.value.copy(inv); fl.u.uW.value.copy(inv); } }
     // 背景
@@ -407,7 +410,7 @@ export function build(ctx) {
     // 札（置き場に残る。壊れる時は墓地へ）
     { const go = io(r.card), g = cc.gy || to;
       card.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + .1 * Math.sin(go * Math.PI));
-      card.scale.setScalar(lerp(kc, (g.w || to.w) / CW, go)); card.rotation.set(0, 0, 0); card.opacity(r.card >= 1 ? 0 : 1); }
+      card.scale.setScalar(lerp(kc, (g.w || to.w) / CW, go)); card.rotation.set(0, 0, 0); card.opacity(r.card >= 1 ? 0 : 1); if (api.noCard) card.visible = false; }
     // 粒
     fine.begin(); dust.begin();
     const bI = r.beam * vis;

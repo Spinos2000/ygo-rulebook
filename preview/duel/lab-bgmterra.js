@@ -5,7 +5,7 @@
 //   intro（始まり〜選べるまで）：静かな和音 → 荒れた星で陰る → 蘇りで波紋が昇る → 緑と青が広がる所で曲がふくらんで満ちる（旋律が入る）
 //   loop （選んでいる間）      ：4つの和音を14.4秒でひとめぐり。つなぎ目なし
 //   after（選んだ後）          ：昇る → 完全復活で満ちる → 細く昇る → 散る → 集まる → 札が結ぶ所で戻り、決めの句は置かずに静かに消える
-import { bgmChannel, bgmToggle } from './lab-bgm.js?v=20261209580000';
+import { bgmChannel, bgmToggle } from './lab-bgm.js?v=20261212180000';
 import { RATE, TAU, kit, finish, offline, choir, deep, clamp } from './lab-sfxterra.js?v=20261209770002';
 
 const PEAK = { intro: .68, loop: .34, after: .68 };   // 効果音（.28）と足しても 0.96 を超えない

@@ -20,6 +20,7 @@ const SOUNDS = {
   pit: { files: () => Promise.all([import('./lab-sfxpit.js?v=20261209680000'), import('./lab-bgmpit.js?v=20261212180000')]), make: ([s, b], fx) => b.withBgm(s.pitSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000), unlock: 'unlockPit' },
   reborn: { files: () => Promise.all([import('./lab-sfxreborn.js?v=20261212200000'), import('./lab-bgmreborn.js?v=20261212200000')]), make: ([s, b], fx) => b.withBgm(s.rebornSound(fx.times, LEAD), fx.times, LEAD), unlock: null },
   living: { files: () => Promise.all([import('./lab-sfxliving.js?v=20261212200000'), import('./lab-bgmliving.js?v=20261212200000')]), make: ([s, b], fx) => b.withBgm(s.livingSound(fx.times, LEAD), fx.times, LEAD), unlock: null },
+  terra: { files: () => Promise.all([import('./lab-sfxterra.js?v=20261209770002'), import('./lab-bgmterra.js?v=20261212234000')]), make: ([s, b], fx) => b.withBgm(s.terraSound(fx.times, LEAD), fx.times, LEAD), unlock: null },
   hole: { files: () => Promise.all([import('./lab-sfxhole.js?v=20261209690000'), import('./lab-bgmhole.js?v=20261212180000')]), make: ([s, b], fx) => b.withBgm(s.holeSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000), unlock: 'unlockHole' },
 };
 const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'off'; } catch { return false; } };
@@ -34,7 +35,7 @@ function surfaces() {
 }
 
 /* ---------- 画面の四角 → 傾きを外した盤面の四角（3Dデモは、傾ける前の場所を測って使う） ---------- */
-function geometry(view) {
+export function geometry(view) {
   const [m11, m21, m41, m12, m22, m42, m14, m24, m44] = view.m, { cx, cy } = view;
   const project = (u, v) => { const k = m14 * u + m24 * v + m44; return [cx + (m11 * u + m21 * v + m41) / k, cy + (m12 * u + m22 * v + m42) / k]; };
   const unproject = (X, Y) => {
@@ -52,12 +53,12 @@ function geometry(view) {
 }
 
 /** 描く準備（発動の前）の時の、仮の盤面（45度に傾けた形） */
-function dummyView() {
+export function dummyView() {
   const w = Math.min(innerWidth, 412), h = w * 1.35, d = Math.PI / 4, box = (x, y) => ({ left: x, top: y, width: 46, height: 46, right: x + 46, bottom: y + 46 });
   const cx = innerWidth / 2, cy = innerHeight / 2;
   return { m: [1, 0, 0, 0, Math.cos(d), 0, 0, -Math.sin(d) / P, 1], w, h, cx, cy, size: { w: 50, h: 58 }, hand0: box(cx - 23, cy + h / 2), hand1: box(cx - 23, cy - h / 2), cards: {},
     zones: { '0:st:2': box(cx - 23, cy + 90), '0:mz:2': box(cx - 23, cy + 30), '1:mz:2': box(cx - 23, cy - 70), '1:st:2': box(cx - 23, cy - 130) },
-    piles: { '0:gy': box(cx + 120, cy + 40), '1:gy': box(cx - 170, cy - 90), '0:banished': box(cx + 120, cy - 10), '1:banished': box(cx - 170, cy - 40) } };
+    piles: { '0:gy': box(cx + 120, cy + 40), '1:gy': box(cx - 170, cy - 90), '0:banished': box(cx + 120, cy - 10), '1:banished': box(cx - 170, cy - 40), '0:deck': box(cx + 120, cy + 90), '1:deck': box(cx - 170, cy - 140) } };
 }
 
 /**
@@ -69,12 +70,15 @@ export function battlePart(cfg) {
   const made = new Map(); // 作った音は使い回す（同じ場面なら同じ音）
   const soundFor = fx => {
     if (!cfg.sound || !sounds || muted()) return null;
-    const key = JSON.stringify(cfg.sound === 'harpie' ? fx.breaks : revive ? fx.times : fx.cues || null);
+    const key = JSON.stringify(cfg.sound === 'harpie' ? fx.breaks : timed ? fx.times : fx.cues || null);
     if (!made.has(key)) try { made.set(key, SOUNDS[cfg.sound].make(sounds, fx)); } catch (e) { console.warn('[演出] 音を作れません', e); made.set(key, null); }
     return made.get(key);
   };
   const revive = cfg.kind === 'reborn' || cfg.kind === 'living' || cfg.kind === 'premature'; // 早すぎた埋葬も死者蘇生と同じ「卓」で動く
-  const picking = revive || cfg.kind === 'dimension'; // 見本が指を待つ演出（対戦では選び終わっているので自動で進める）
+  const deckKind = cfg.kind === 'terra' || cfg.kind === 'burial'; // テラ・フォーミング／おろかな埋葬：デッキから選ぶ見本
+  const picking = revive || deckKind || cfg.kind === 'dimension'; // 見本が指を待つ演出（対戦では選び終わっているので自動で進める）
+  const timed = revive || cfg.kind === 'terra'; // 音が時刻表（times）で決まる演出
+  let arms = null; // おろかな埋葬の地面から出る手（見本と同じ模型。読めない時は無しで続ける）
   /* 追加の部品（postprocessing など）は中で 'three' などの名前で読むので、見本（lab-45.html）と同じ対応表を足してから読む */
   const addNames = () => {
     if (document.querySelector('script[data-fx3d-names]')) return;
@@ -85,6 +89,7 @@ export function battlePart(cfg) {
   let ext = null, extWait = null; // 見本の追加の部品（光の筋・ゆがみ・火花と煙・3Dの文字）。遅い時は待たずに、そろった後の発動から使う
   async function load() {
     await cfg.mod.load?.();
+    if (cfg.kind === 'burial') await Promise.race([import('./lab-arm-hand.js?v=20261209810000').then(async kit => { await kit.loadHands(); arms = side => kit.makeHand('dig', side); }).catch(e => console.warn('[演出] 手の模型を使えません', e)), new Promise(ok => setTimeout(ok, 1500))]);
     if (revive) {
       addNames();
       extWait ||= import('./lab-reborn-fx.js?v=20261209400000').then(async mod => { ext = { mod, ...await mod.load() }; }).catch(e => console.warn('[演出] 追加の部品を使えません', e));
@@ -167,7 +172,8 @@ export function battlePart(cfg) {
 
     let built = false;
     const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || (snap?.land?.self && view.zones[snap.land.self] ? snap.land.self : emptySt), self, partHost, cast, isBuilt: () => built })
-      : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, partHost, isBuilt: () => built }) : null;
+      : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, partHost, isBuilt: () => built })
+      : deckKind ? decking({ snap, host, view, G, caster, partHost, isBuilt: () => built }) : null;
 
     let camera, fxPost = null;
     if (revive && ext?.pp) { // 追加の仕上げ（衝撃波・光の筋）は、専用のカメラで1回だけ作る
@@ -178,7 +184,7 @@ export function battlePart(cfg) {
     camera.fov = 2 * Math.atan(H / 2 / P) * 180 / Math.PI; camera.aspect = W / H;
     const scene = new THREE.Scene();
     let fx; // 組み立てに失敗した時は、足した部品を片づけてから今の演出へ
-    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: revive ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
+    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
       get guard() { return guard(); }, get targets() { return cfg.kind === 'aimed' ? aim() : null; } }); } catch (e) { R?.box.remove(); throw e; }
     built = true;
     const highPost = () => fxPost || high.post;
@@ -213,7 +219,7 @@ export function battlePart(cfg) {
     const size = () => {
       const ratio = Math.min(1.25, devicePixelRatio || 1);
       for (const x of [low, high]) { x.r.setPixelRatio(ratio); x.r.setSize(W, H, false); const b = x.r.getDrawingBufferSize(new THREE.Vector2()); (x === high ? highPost() : x.post).size(b.x, b.y); }
-      const deep = cfg.kind === 'living' || cfg.kind === 'premature', t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
+      const deep = cfg.kind === 'living' || cfg.kind === 'premature' || deckKind, t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
       if (t.depthBuffer !== deep) { t.depthBuffer = deep; t.dispose(); }
     };
     size();
@@ -292,12 +298,12 @@ export function battlePart(cfg) {
             host.fx3dMount(low.r.domElement, high.r.domElement);
             white = document.createElement('div'); white.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:49'; document.body.appendChild(white);
             sound = prepared; sound?.unlock?.();
-            if (revive && sound) { fx.listen?.(k => sound.ui(k)); sounded = true; sound.play(); }
+            if (timed && sound) { fx.listen?.(k => sound.ui(k)); sounded = true; sound.play(); }
           }
           clock = at_;
           if (sound && !sounded && (cfg.kind !== 'harpie' || at_ >= LEAD)) { sounded = true; sound.play(cfg.kind === 'harpie' ? () => clock - LEAD : () => clock); }
           frame(at_); shown = true;
-          if (revive) sound?.frame(at_ < LEAD ? at_ : LEAD + partTime(at_), fx.chosen());
+          if (timed) sound?.frame(at_ < LEAD ? at_ : LEAD + partTime(at_), fx.chosen());
         } catch (e) {
           white?.remove(); sound?.stop(); R?.box.remove();
           if (!host || !shown) { R?.box.remove(); throw e; } // 描く準備・最初のコマの失敗は投げる：差しこみ口が今の演出（sig.js）に戻す
@@ -367,6 +373,42 @@ export function battlePart(cfg) {
       clear() { if (placed) { host.fx3dUnplace(placed); placed = null; } },
       live() { if (!trap && host && self) trap = host.fx3dPlace(selfZone, cast.face, false, self.uid); return trap; },
       unlive() { if (trap) { host.fx3dUnplace(trap); trap = null; } },
+    };
+  }
+  /**
+   * テラ・フォーミング（ctx.terra）・おろかな埋葬（ctx.burial）の「卓」。デッキの候補と選んだ札は対戦の写しから。指は選んだ札を自動で押す
+   */
+  function decking({ snap, host, view, G, caster, partHost, isBuilt }) {
+    const d = snap ? snap.deckPick : { list: [{ uid: 1, code: cfg.code, name: '' }], pick: 1, count: 20 };
+    if (!d) throw new Error('選んだ札が無い');
+    const at = d.list.findIndex(c => c.uid === d.pick);
+    if (at < 0) throw new Error('選んだ札が候補に無い');
+    const list = d.list.map(c => ({ code: c.code, name: c.name, face: partHost.fx3dCard(c.code) }));
+    const count = { textContent: String(d.count) };
+    const spot = key => ({ getBoundingClientRect: () => (isBuilt() ? view.piles[key] : G.flat(view.piles[key])), querySelector: q => (q === '.cnt' ? count : null) });
+    if (!view.piles[`${caster}:deck`] || !view.piles[`${caster}:gy`]) throw new Error('デッキか墓地の置き場が見つからない');
+    const box = document.createElement('div');
+    box.className = 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
+    const css = document.createElement('style');
+    css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto p{display:none!important}'; // 自動で進むので、押す案内は出さない
+    box.appendChild(css);
+    if (host) document.body.appendChild(box);
+    const area = view.hand0 || view.hand1 || { left: innerWidth / 2 - 30, top: innerHeight - 110, width: 60, height: 90, right: innerWidth / 2 + 30, bottom: innerHeight - 20 };
+    const hand = { querySelectorAll: () => [{ getBoundingClientRect: () => area }], getBoundingClientRect: () => area };
+    let added = null;
+    const tap = () => box.querySelectorAll('button')[at]?.click();
+    return {
+      box, ui: box, hand, deck: spot(`${caster}:deck`), grave: spot(`${caster}:gy`), arm: arms, fields: list, monsters: list, graves: [[], []],
+      add(i) { // テラ・フォーミング：選んだ札が手札へ降りる先
+        added?.remove();
+        const face = list[i].face, w = Math.min(70, area.height * .7 || 60), h = w * 86 / 59;
+        added = document.createElement('canvas'); added.width = face.width; added.height = face.height; added.getContext('2d').drawImage(face, 0, 0);
+        added.style.cssText = `position:fixed;left:${area.left + area.width / 2 - w / 2}px;top:${Math.min(innerHeight - h - 8, area.top + 4)}px;width:${w}px;height:${h}px;border-radius:5px`;
+        box.appendChild(added); return added;
+      },
+      remove() { added?.remove(); added = null; },
+      counts() {}, // 枚数の表示は、演出の後で卓が描き直す
+      steps: [[500, tap], [560, () => {}]],
     };
   }
   /**
