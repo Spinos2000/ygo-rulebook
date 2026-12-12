@@ -108,7 +108,7 @@ export function play(file, mod, host, onDone, from = 0) {
   canvas.style.transition = 'none'; canvas.style.opacity = '0'; canvas.style.visibility = 'visible';
   let t0 = null, told = false, skipped = false;
   // 対戦の中だけ：ダブルタップで最後のコマまで進める（部品が持つ skip は、音を止めて途中の手順を済ませる）。あとは最後まで見た時と同じ片づけ
-  unwatch = host?.fx3dSnapshot ? watchSkip(() => { if (my !== token) return; skipped = true; p.part.skip?.(); }) : null;
+  unwatch = host?.fx3dSnapshot ? watchSkip(() => { if (my !== token || p.part.waiting?.()) return; skipped = true; p.part.skip?.(); }) : null;
   const tick = now => {
     if (my !== token) return;
     if (t0 === null) { t0 = now; canvas.style.transition = 'opacity .18s ease'; canvas.style.opacity = '1'; }

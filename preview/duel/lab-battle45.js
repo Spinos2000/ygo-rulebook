@@ -21,6 +21,7 @@ const SOUNDS = {
   reborn: { files: () => Promise.all([import('./lab-sfxreborn.js?v=20261212200000'), import('./lab-bgmreborn.js?v=20261212200000')]), make: ([s, b], fx) => b.withBgm(s.rebornSound(fx.times, LEAD), fx.times, LEAD), unlock: null },
   living: { files: () => Promise.all([import('./lab-sfxliving.js?v=20261212200000'), import('./lab-bgmliving.js?v=20261212200000')]), make: ([s, b], fx) => b.withBgm(s.livingSound(fx.times, LEAD), fx.times, LEAD), unlock: null },
   terra: { files: () => Promise.all([import('./lab-sfxterra.js?v=20261209770002'), import('./lab-bgmterra.js?v=20261212234000')]), make: ([s, b], fx) => b.withBgm(s.terraSound(fx.times, LEAD), fx.times, LEAD), unlock: null },
+  cyclone: { files: () => Promise.all([import('./lab-sfxcyclone.js?v=20261209640000'), import('./lab-bgmcyclone.js?v=20261216000000')]), make: ([s, b], fx) => b.withBgm(s.cycloneSound(fx.times, LEAD), fx.times, LEAD), unlock: null },
   hole: { files: () => Promise.all([import('./lab-sfxhole.js?v=20261209690000'), import('./lab-bgmhole.js?v=20261212180000')]), make: ([s, b], fx) => b.withBgm(s.holeSound(fx.cues, LEAD / 1000), fx.cues, LEAD / 1000), unlock: 'unlockHole' },
 };
 const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'off'; } catch { return false; } };
@@ -137,8 +138,9 @@ export function battlePart(cfg) {
   };
   const revive = cfg.kind === 'reborn' || cfg.kind === 'living' || cfg.kind === 'premature'; // 早すぎた埋葬も死者蘇生と同じ「卓」で動く
   const deckKind = cfg.kind === 'terra' || cfg.kind === 'burial'; // テラ・フォーミング／おろかな埋葬：デッキから選ぶ見本
-  const picking = revive || deckKind || cfg.kind === 'dimension' || cfg.kind === 'dealing'; // 見本が指を待つ演出（対戦では選び終わっているので自動で進める）
-  const timed = revive || cfg.kind === 'terra'; // 音が時刻表（times）で決まる演出
+  const storm = cfg.kind === 'cyclone'; // サイクロン（完成版 lab-cyclone45.js）
+  const picking = revive || deckKind || storm || cfg.kind === 'dimension' || cfg.kind === 'dealing'; // 見本が指を待つ演出（対戦では選び終わっているので自動で進める）
+  const timed = revive || storm || cfg.kind === 'terra'; // 音が時刻表（times）で決まる演出
   let arms = null; // おろかな埋葬の地面から出る手（見本と同じ模型。読めない時は無しで続ける）
   /* 追加の部品（postprocessing など）は中で 'three' などの名前で読むので、見本（lab-45.html）と同じ対応表を足してから読む */
   const addNames = () => {
@@ -148,9 +150,20 @@ export function battlePart(cfg) {
     document.head.appendChild(m);
   };
   let ext = null, extWait = null; // 見本の追加の部品（光の筋・ゆがみ・火花と煙・3Dの文字）。遅い時は待たずに、そろった後の発動から使う
+  let physics = null; // サイクロン：砕けた札が跳ねる動きの部品（読めない時や遅い時は、はね返りの無い放物線）
   async function load() {
     await cfg.mod.load?.();
     if (cfg.kind === 'burial') await Promise.race([import('./lab-arm-hand.js?v=20261209810000').then(async kit => { await kit.loadHands(); arms = side => kit.makeHand('dig', side); }).catch(e => console.warn('[演出] 手の模型を使えません', e)), new Promise(ok => setTimeout(ok, 1500))]);
+    if (storm) {
+      addNames();
+      const ph = await import('./lab-physics.js?v=20261209413000');
+      physics ||= { bake: ph.bake, lib: null };
+      extWait ||= Promise.all([
+        ph.load().then(lib => { physics.lib = lib; }),
+        import('./lab-reborn-fx.js?v=20261209400000').then(async mod => { ext = { mod, ...await cfg.mod.loadExt() }; }),
+      ]).catch(e => console.warn('[演出] 追加の部品を使えません', e));
+      await Promise.race([extWait, new Promise(ok => setTimeout(ok, 1500))]);
+    }
     if (revive) {
       addNames();
       extWait ||= import('./lab-reborn-fx.js?v=20261209400000').then(async mod => { ext = { mod, ...await mod.load() }; }).catch(e => console.warn('[演出] 追加の部品を使えません', e));
@@ -235,10 +248,12 @@ export function battlePart(cfg) {
     const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || (snap?.land?.self && view.zones[snap.land.self] ? snap.land.self : emptySt), self, partHost, cast, isBuilt: () => built })
       : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, partHost, isBuilt: () => built })
       : deckKind ? decking({ snap, host, view, G, caster, partHost, isBuilt: () => built })
-      : cfg.kind === 'dealing' ? dealing({ host, partHost }) : null;
+      : cfg.kind === 'dealing' ? dealing({ host, partHost })
+      : storm ? storming({ snap, host, view, G, mineSeat, caster, partHost, isBuilt: () => built }) : null;
+    const manual = !!R?.manual; // 見本：指で選ぶまで待つ（対戦は自動）
 
     let camera, fxPost = null;
-    if (revive && ext?.pp) { // 追加の仕上げ（衝撃波・光の筋）は、専用のカメラで1回だけ作る
+    if ((revive || storm) && ext?.pp) { // 追加の仕上げ（衝撃波・光の筋）は、専用のカメラで1回だけ作る
       core.camera ||= new THREE.PerspectiveCamera(35, 1, .1, 400);
       camera = core.camera; camera.position.set(0, 0, 0); camera.quaternion.identity(); camera.zoom = 1; camera.clearViewOffset();
       try { core.fxPost ||= ext.mod.pipeline(ext.pp, high.r, camera, high.post); fxPost = core.fxPost; } catch (e) { console.warn('[演出] 追加の仕上げを使えません', e); }
@@ -246,8 +261,8 @@ export function battlePart(cfg) {
     camera.fov = 2 * Math.atan(H / 2 / P) * 180 / Math.PI; camera.aspect = W / H;
     const scene = new THREE.Scene();
     let fx; // 組み立てに失敗した時は、足した部品を片づけてから今の演出へ
-    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, dealing: cfg.kind === 'dealing' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
-      get guard() { return guard(); }, get targets() { return cfg.kind === 'aimed' ? aim() : null; } }); } catch (e) { R?.box.remove(); throw e; }
+    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, dealing: cfg.kind === 'dealing' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, cyclone: storm ? R : undefined, physics: storm ? physics : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
+      get guard() { return guard(); }, get targets() { return cfg.kind === 'aimed' ? aim() : null; } }); } catch (e) { R?.box.remove(); R?.done?.(); throw e; }
     built = true;
     const highPost = () => fxPost || high.post;
 
@@ -281,7 +296,7 @@ export function battlePart(cfg) {
     const size = () => {
       const ratio = Math.min(1.25, devicePixelRatio || 1);
       for (const x of [low, high]) { x.r.setPixelRatio(ratio); x.r.setSize(W, H, false); const b = x.r.getDrawingBufferSize(new THREE.Vector2()); (x === high ? highPost() : x.post).size(b.x, b.y); }
-      const deep = cfg.depth || cfg.kind === 'living' || cfg.kind === 'premature' || cfg.kind === 'dealing' || deckKind, t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
+      const deep = cfg.depth || cfg.kind === 'living' || cfg.kind === 'premature' || cfg.kind === 'dealing' || cfg.kind === 'dimension' || deckKind, t = high.post.target; // 墓・札・煙の前後が正しく隠れるように奥行きの記録を持つ（見本と同じ）
       if (t.depthBuffer !== deep) { t.depthBuffer = deep; t.dispose(); }
     };
     size();
@@ -302,7 +317,8 @@ export function battlePart(cfg) {
 
     const prepared = soundFor(fx); // 描く準備（host なし）の時に作っておくと、発動の時に遅れない
 
-    const act = activation(world, { from: cast.from, to: cast.to, face: tex(cast.face), back: tex(partHost.fx3dBack()), set: !!cfg.set, flat: !!cfg.set });
+    const set = !!cfg.set || (storm && !!selfView?.back); // サイクロンは伏せてからも使う：伏せ札ならその場でめくれる
+    const act = activation(world, { from: cast.from, to: cast.to, face: tex(cast.face), back: tex(partHost.fx3dBack()), set, flat: set });
 
     /* カメラ：傾いた盤面と同じ角度・大きさ・上下の位置 */
     world.rotation.x = -G.deg;
@@ -328,6 +344,11 @@ export function battlePart(cfg) {
     const partTime = at_ => { const t = at_ - LEAD; return !picking || t < fx.hold ? t : putTime === null ? fx.hold : fx.hold + (t - putTime); };
     const auto = at_ => {
       const wait = at_ - LEAD - fx.hold; if (!picking || !host || putTime !== null) return;
+      if (manual) { // 指で選ぶまで、この場面で待つ
+        if (wait < 0) return;
+        if (fx.chosen()) { putTime = at_ - LEAD; api.end = LEAD + putTime + fx.end - fx.hold; R.ask(false); } else R.ask(true);
+        return;
+      }
       while (step < steps.length && wait >= steps[step][0]) steps[step++][1]();
       if (step === steps.length) { putTime = at_ - LEAD; api.end = LEAD + putTime + fx.end - fx.hold; }
     };
@@ -356,7 +377,9 @@ export function battlePart(cfg) {
     };
 
     const api = {
-      end: LEAD + fx.end + (picking ? PUT : 0),
+      end: manual ? Infinity : LEAD + fx.end + (picking ? PUT : 0),
+      /** 指で選ぶのを待っている間（この間は2回押しで飛ばさない） */
+      waiting: () => manual && putTime === null,
       layout() {},
       /** 描く前に、シェーダーを裏で用意する（compileBit）。主な場面の本番の描画も1つずつして、間で画面に順番を返す */
       async compile(stopped) {
@@ -417,6 +440,52 @@ export function battlePart(cfg) {
     return api;
   }
 
+  /**
+   * サイクロンの完成版が使う「卓」（ctx.cyclone）を、対戦の写しから作る。
+   * 対戦：壊す札はゲームで決まっているので、その1枚だけを渡し、指の代わりに自動で押す。
+   * 見本（host.fx3dChoose がある時）：場の魔法・罠を全部渡し、指で選ぶまで待つ（選べない札は沈める）
+   */
+  function storming({ snap, host, view, G, mineSeat, caster, partHost, isBuilt }) {
+    const manual = typeof host?.fx3dChoose === 'function';
+    const list = !snap ? [{ uid: 1, code: cfg.code, name: '', faceUp: false }] : manual ? snap.traps : [snap.dest[0] || snap.target].filter(Boolean);
+    if (!list.length) throw new Error('壊す札が無い');
+    /* 傾ける前の場所は、画面の場所から戻して測る（組み立ての間）。組み立てた後は画面の場所 */
+    const spot = now => ({ getBoundingClientRect: () => (isBuilt() ? now() : G.flat(now())) });
+    const root = manual ? host.fx3dRoot?.() : null, copies = [];
+    const targets = list.map(c => {
+      const zone = view.cards[c.uid]?.zone || (!snap ? `${1 - caster}:st:2` : null);
+      if (!zone || !view.zones[zone]) throw new Error('壊す札が盤に無い');
+      const seat = Number(zone.split(':')[0]), face = partHost.fx3dCard(c.code);
+      let el = root?.querySelector(`#board [data-uid="${c.uid}"]`) || null, last = view.cards[c.uid]?.rect || view.zones[zone];
+      /* 対戦：壊れる札は演出の前に卓から隠されているので、当たるまでは同じ絵の写しを同じマスに置いておく */
+      if (!el && host) { el = host.fx3dPlace(zone, c.faceUp ? face : partHost.fx3dBack(), false, c.uid); if (!el) throw new Error('壊す札を置けない'); copies.push(el); }
+      const measure = () => (el?.isConnected ? (last = el.getBoundingClientRect()) : last);
+      const style = { set visibility(v) {
+        if (v !== 'hidden' || !host) return;
+        const i = copies.indexOf(el);
+        if (i >= 0) { copies.splice(i, 1); host.fx3dUnplace(el); }
+        else if (manual) host.fx3dHide(c.uid, false);
+      } };
+      return { el: { ...spot(measure), style }, side: seat === mineSeat ? 0 : 1, owner: seat === mineSeat ? 0 : 1, col: Number(zone.split(':')[2]) || 0, faceUp: !!c.faceUp, name: c.name || 'カード', face };
+    });
+    const others = root ? [...root.querySelectorAll('#board [data-uid]')].filter(e => !list.some(c => String(c.uid) === e.dataset.uid)) : [];
+    const box = document.createElement('div');
+    box.className = 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
+    if (!manual) { const css = document.createElement('style'); css.textContent = '.fx3d-auto *{pointer-events:none!important}'; box.appendChild(css); } // 自動で進むので、指は受けない
+    if (host) document.body.appendChild(box);
+    let asked = false;
+    return {
+      box, ui: box, targets, others, manual,
+      piles: [mineSeat, 1 - mineSeat].map(p => spot(() => view.piles[`${p}:gy`])), counts: [null, null], base: [0, 0],
+      steps: manual ? [] : [[450, () => box.querySelector('button[data-t="0"]')?.click()], [450, () => {}]],
+      ask(on) { if (on === asked) return; asked = on; host.fx3dChoose(on); },
+      done() {
+        for (const el of copies.splice(0)) host.fx3dUnplace(el);
+        for (const e of others) e.style.filter = '';
+        if (asked) host.fx3dChoose(asked = false);
+      },
+    };
+  }
   /**
    * 死者蘇生・リビングデッドの呼び声の見本が使う「卓」（ctx.reborn）を、対戦の写しから作る。
    * 墓地の扇・出せるマス・選んだ札は対戦と同じ。指の操作（札→向き→マス）は tapCard・turn・tapZone で自動で行う

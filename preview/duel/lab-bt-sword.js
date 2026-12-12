@@ -6,7 +6,7 @@ import { release } from './lab-stage.js';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import * as part from './lab-sword45.js?v=20261213020000';
-import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261215020000';
+import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261216000000';
 import { watchSkip } from './lab-skip.js';
 
 const P = 900, CODE = '4354';

@@ -1,15 +1,16 @@
 // 共通の演出（発動 → 効果）の見本ページ。12-13 MOMO。本物の卓を開き、対戦と同じ盤の窓口（fx-plugin の boardWindow）で部品を動かす。
-// 流れ：手札の札を押す → 「発動」→ 発動の演出（lab-cast.js）→ 置いた所で光・霧・粒・札の浮遊が流れ続ける（チェーン待ち）
-//      → 「解決する」→ 卓が26度から45度へ起き、発動の演出に重ねて各札の専用演出が始まる（盤は途中でふだんに戻らない）
+// 流れ：手札の札を押す → 「発動」→ 発動の演出（lab-cast.js）→ 置いた所で光・霧・粒・札の浮遊が流れ続ける（相手が考え中＝チェーン待ち）
+//      → 数秒で自動的に（ボタンは無い・12-13 先輩）卓が26度から45度へ起き、発動の演出に重ねて各札の専用演出が始まる（盤は途中でふだんに戻らない）
 // 札を足す時は CARDS に1行：{ code, name, file（lab-stage.js の約束の部品）, hold（卓に残る演出） } と、info() にその札へ渡す中身
 window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
 
-const V = '20261215030000';
+const V = '20261216000000';
+const THINK = 4000; // 「相手が考え中…」の長さ（ミリ秒）。対戦では、相手がチェーンしないと決まった時に進む
 const CARDS = [
   { code: '4342', name: 'ブラック・ホール', file: 'lab-bt-hole' },
   { code: '4678', name: 'ハーピィの羽根帚', file: 'lab-bt-harpie' },
   { code: '4842', name: '死者蘇生', file: 'lab-bt-reborn' },
-  { code: '4909', name: 'サイクロン', file: 'lab-cyclone' },
+  { code: '4909', name: 'サイクロン', file: 'lab-bt-cyclone' },
   { code: '5537', name: 'テラ・フォーミング', file: 'lab-bt-terra' },
   { code: '5236', name: 'おろかな埋葬', file: 'lab-bt-foolish' },
   { code: '5752', name: 'ディメンション・マジック', file: 'lab-bt-dimension' },
@@ -73,7 +74,7 @@ function info(card, uid) {
   const pickFrom = (codes, at) => ({ list: codes.map((code, i) => { const d = def(code); return { uid: 9001 + i, d, atk: d.atk, def: d.def }; }), pick: 9001 + at, count: S.players[0].deck.length });
   if (card.code === '4342') out.dest = [...mons(0), ...mons(1)];
   if (card.code === '4678') out.dest = sts(1);
-  if (card.code === '4909') out.target = sts(1)[0];
+  if (card.code === '4909') out.traps = [...sts(1), ...sts(0)]; // 指で選べる札（場の魔法・罠ぜんぶ）
   if (card.code === '4842' || card.code === '4966') {
     out.graves = [0, 1].map(p => S.players[p].gy.map(of));
     out.tgtUid = S.players[0].gy.find(u => S.cards[u].code === '4041'); out.landAt = { zone: LAND_ZONE, def: false };
@@ -117,7 +118,7 @@ function putCard(zoneName, code, fit) {
 }
 /* 全部片づけて、最初の盤面に戻す */
 function reset() {
-  run++; busy = false; picked = null; act.hidden = true;
+  run++; busy = false; picked = null; act.hidden = true; say('');
   stopCast(); fx?.handle?.close();
   sword?.close(); sword = null;
   unwind();
@@ -194,6 +195,7 @@ function fadeCast(after) {
 function withBoardBack(fn) { const s = cast?.bare; if (s?.sheet) s.sheet.disabled = true; try { return fn(); } finally { if (s?.sheet) s.sheet.disabled = false; } }
 
 /* ---------- 流れ ---------- */
+function say(text, think = false) { hint.textContent = text; hint.className = think ? 'think' : ''; }
 function choose(uid) {
   if (busy) return;
   const code = window.__duel.state.cards[uid]?.code, card = CARDS.find(c => c.code === code);
@@ -210,7 +212,7 @@ function fail(e) { console.error(e); hint.textContent = '表示できません�
 
 function activate(card, uid) {
   if (busy) return;
-  busy = true; act.hidden = true; hint.textContent = '';
+  busy = true; act.hidden = true; say('');
   const my = run;
   root().querySelector(`#hand0 [data-uid="${uid}"]`)?.classList.remove('lab-pick');
   try {
@@ -218,14 +220,14 @@ function activate(card, uid) {
     cast.onWait = () => {
       cast.onWait = null;
       if (my !== run) return;
-      act.hidden = false; act.disabled = false; act.textContent = '解決する';
-      act.onclick = () => resolve(card, uid);
+      say('相手が考え中…', true);
+      setTimeout(() => { if (my === run) resolve(card, uid); }, THINK);
     };
   } catch (e) { fail(e); }
 }
 
 async function resolve(card, uid) {
-  act.hidden = true;
+  say('');
   const my = run;
   try {
     const mod = await prepare(card);
@@ -245,17 +247,18 @@ async function resolve(card, uid) {
     const { snap } = snapshotOf(info(card, uid));
     const view = boardWindow(root(), window), me = { view, handle: null, dead: false };
     const live = f => (...a) => (me.dead ? undefined : f(...a)); // 盤の見た目を変える窓口は、片づけた後は何もしない
-    let mounted = false;
     const win = {
       fx3dSnapshot: () => snap, fx3dCard: faceOf, fx3dBack: () => backImg(), fx3dChosen: () => snap.dest[0] || snap.target || null, fx3dBoard: () => snap.board,
       fx3dView: () => view.view(), fx3dHide: live((u, back) => view.hide(u, back)), fx3dLook: live((l, x, y) => view.look(l, x, y)), fx3dPlace: live((k, c, d, u) => view.place(k, c, d, u)), fx3dUnplace: el => view.unplace(el),
       fx3dRoot: () => root(), fx3dDealing: () => table,
+      // サイクロンだけが使う：指で選ぶのを待つ間の案内（これがあると、部品は自動で進まない）
+      ...(card.code === '4909' ? { fx3dChoose: on => { if (my === run) say(on ? '壊す魔法・罠を押してください' : ''); } } : {}),
       // 描く面はすぐ出す（ゆっくり出すと、本物の札を隠した直後に一瞬だけ札が消える）。発動の光と霧は、上に重ねたまま消す
-      fx3dMount: live((low, high) => { mounted = true; withBoardBack(() => view.mount(low, high)); for (const e of [low, high]) { e.style.transition = 'none'; e.style.opacity = '1'; } fadeCast(); }),
+      fx3dMount: live((low, high) => { withBoardBack(() => view.mount(low, high)); for (const e of [low, high]) { e.style.transition = 'none'; e.style.opacity = '1'; } fadeCast(); }),
     };
     // 対戦では、壊れる札・リリースする札は演出の前に卓から消えている。見本は本物の札をここで隠す（演出が描く写しと入れ替わる）
     const real = list => { for (const c of list) hide(root().querySelector(`#board [data-uid="${c.uid}"]`)); };
-    const vanish = () => { if (card.code === '4909') real(snap.target ? [snap.target] : []); if (card.code === '5752') real([snap.dim.rel, ...snap.dim.foes]); };
+    const vanish = () => { if (card.code === '5752') real([snap.dim.rel, ...snap.dim.foes]); };
     fx = me;
     if (card.hold) {
       sword = withBoardBack(() => mod.hold(win, { activate: true, zone: SLOT, skipLead: true }));
@@ -263,11 +266,8 @@ async function resolve(card, uid) {
       sword.done.then(() => { if (my === run) settle(card); });
     } else {
       // 発動の演出（lab-battle45.js の部品は先頭に発動の動きを持つ）の分は飛ばして、効果の始まりから
-      const from = card.code === '4909' ? 0 : LEAD;
-      fx.handle = stage.play(`${card.file}.js`, mod, win, () => setTimeout(() => { if (my === run) settle(card); }, 60), from);
+      fx.handle = stage.play(`${card.file}.js`, mod, win, () => setTimeout(() => { if (my === run) settle(card); }, 60), LEAD);
       vanish();
-      // 盤の下と上に描かない演出（サイクロン）：発動した札は卓に置いたまま、発動の光と霧だけを消していく
-      if (!mounted) { putCard(SLOT, card.code, .86); fadeCast(dropCast); }
     }
   } catch (e) { fail(e); }
 }

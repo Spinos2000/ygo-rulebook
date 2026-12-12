@@ -6,7 +6,7 @@
 // ctx.chain（見本の「発動→効果」・12-13）：置いた所で終わらず、札が浮き光・霧・粒が流れ続ける（効果の演出へ移るまで）。
 //   chain＝{ surfaces: 自分の描く面, fit: 置いた札の幅（マスの幅に対する割合） }。返り値の aim(view) で盤の傾きに付いていき、quiet=true で盤の見た目に触らなくなる
 import { THREE } from './lab-3d.js';
-import { geometry, dummyView, surfaces } from './lab-battle45.js?v=20261215020000';
+import { geometry, dummyView, surfaces } from './lab-battle45.js?v=20261216000000';
 import { softMotes } from './lab-soft.js';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
