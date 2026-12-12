@@ -2,7 +2,7 @@
 // 場面を足す時は SCENES に1行：{ name, file, hand（手札の一番左に置く札）, zone（置き場） }。部品は lab-stage.js の約束
 window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
 
-const V = '20261213120000';
+const V = '20261213140000';
 const SCENES = [
   { name: '魔法の発動', file: 'lab-cast', card: '8993', zone: '0:st:2' },
 ];
@@ -11,15 +11,16 @@ const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes')
 // 卓は対戦と同じ角度・大きさ（board-tilt.js：ふだん26度、演出の間45度、遠近900px、大きさと並びは lab-45.js と同じ式）。
 // board-tilt.js は名前が「lab-」で始まるページを対象外にしているので、読みこむ間だけ呼び名を変える（本体は変えない）
 const here = location.href;
-history.replaceState(history.state, '', 'scenes-table.html');
+// ?fx=2d は、対戦用の演出の差しこみ口の「先の準備」を止める合図。卓を開くと裏でいくつもの演出を準備して数秒固まるが、この見本では使わない
+history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow }, stage, { mountHand3d }, { mountTable3d }] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import('./lab-stage.js'), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
 const tilt = tiltUrl ? await import(tiltUrl) : null;
-history.replaceState(history.state, '', here);
 mountDuel(host, { demo: true });
+history.replaceState(history.state, '', here);
 
 /* 見本の盤面：お互いのモンスター・伏せ札・手札がある中盤（置き場の真ん中は空けておく） */
 function board(scene) {
@@ -128,5 +129,5 @@ window.__table3d = mountTable3d({ root: host.shadowRoot });
 /* 先に部品を読んで、描く準備をしておく（発動の瞬間に固まらないように） */
 window.__duel.load(board(SCENES[0]));
 try { const mod = await import(`./${SCENES[0].file}.js?v=${V}`); await stage.prepare(SCENES[0].file, mod); } catch (e) { console.warn('描く準備に失敗', e); }
-wait.hidden = true;
+wait.hidden = true; wait.classList.remove('cover'); // この後の知らせ（表示できない時）は小さい枠で出す
 play(SCENES[0]);

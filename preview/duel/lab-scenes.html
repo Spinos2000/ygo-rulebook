@@ -35,13 +35,15 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 #scenes .counts button { min-width: 44px }
 #scenes small { flex: none; font-size: 12px; font-weight: 700; color: #b9c2da }
 #wait { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 70; max-width: 86vw; padding: 12px 18px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700; line-height: 1.6 }
+/* 準備が済むまでは画面ごと隠す（準備の数秒は描き直しが止まるので、途中の盤を見せない） */
+#wait.cover { inset: 0; transform: none; max-width: none; border-radius: 0; background: var(--d-bg); color: var(--d-ink); display: grid; place-items: center }
 [hidden] { display: none !important }
 </style>
 </head>
 <body>
 <div id="duel-host"></div>
 <nav id="scenes"><b>場面</b></nav>
-<div id="wait">読み込み中…</div>
-<script type="module" src="./lab-scenes.js?v=20261213120000"></script>
+<div id="wait" class="cover">読み込み中…</div>
+<script type="module" src="./lab-scenes.js?v=20261213140000"></script>
 </body>
 </html>
