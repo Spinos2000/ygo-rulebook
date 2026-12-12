@@ -84,7 +84,9 @@ function theCard(face, back) {
     fragmentShader: 'varying vec2 v; uniform float at, k; void main(){ vec2 d = max(abs(v - .5) * vec2(1., 1.4576) - (vec2(.5, .7288) - .068), 0.); if (length(d) > .066) discard; float s = v.x * .75 + v.y * .45; float wide = exp(-pow((s - at) / .2, 2.)), core = exp(-pow((s - at - .03) / .05, 2.)); gl_FragColor = vec4(vec3(.75, 1., .9), (wide * .3 + core * .28) * k); }' }));
   gloss.position.z = THICK / 2 + .005;
   g.add(edge, f, b, gloss);
-  return { g, gloss(at, k) { u.at.value = at; u.k.value = k; gloss.visible = k > .002; }, glow(k) { edge.material.emissiveIntensity = .5 + k * 2.2; } };
+  // 手札の時の絵を重ねる（k=1 で手札の絵、0 で卓の札の絵）
+  const dress = map => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: .02, depthWrite: false })); m.position.z = THICK / 2 + .0035; g.add(m); return k => { m.material.opacity = k; m.visible = k > .02; }; };
+  return { g, dress, gloss(at, k) { u.at.value = at; u.k.value = k; gloss.visible = k > .002; }, glow(k) { edge.material.emissiveIntensity = .5 + k * 2.2; } };
 }
 
 /* 札の下に落ちる、ふちの柔らかい影（高さがあるほど薄く広く） */
@@ -223,6 +225,7 @@ export function build(ctx) {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const face = host ? host.fx3dCard(code) : blank('#1d9e74'), back = host ? host.fx3dBack() : blank('#6b3a14');
   const card = theCard(tex(face), tex(back)); highW.add(card.g);
+  const full = host?.fx3dCardFull?.(code), dressHand = full ? card.dress(tex(full)) : null;
   const shade = softShadow(); highW.add(shade.m);
   const halo = softHalo(); highW.add(halo.m);
   const tail = softMotes(highW, 230, { order: 3.5 }), dust = softMotes(highW, 300, { order: 3.6 }), flakes = shards(150); highW.add(flakes.mesh);
@@ -291,6 +294,7 @@ export function build(ctx) {
   const paint = (t, cx, cy) => {
     const time = t / 1000, o = pose(t);
     card.g.position.copy(o.p); card.g.scale.setScalar(o.s); card.g.rotation.set(o.rx, o.ry, o.rz);
+    dressHand?.(1 - io(seg(t, SHOW + 40, LAND - 60))); // 手札の絵 → 卓の札の絵
     card.gloss(lerp(-.35, 1.55, io(seg(t, LIFT - 140, SHOW - 40))), t < SHOW + 100 ? 1 : 0);
     card.glow(Math.sin(seg(t, LIFT - 200, SHOW) * Math.PI) * .7 + (t >= LAND ? (1 - seg(t, LAND, LAND + 700)) * .8 : 0));
     const height = Math.max(0, o.p.z);

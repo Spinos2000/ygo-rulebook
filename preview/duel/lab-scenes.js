@@ -2,20 +2,22 @@
 // 場面を足す時は SCENES に1行：{ name, file, hand（手札の一番左に置く札）, zone（置き場） }。部品は lab-stage.js の約束
 window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
 
-const V = '20261213030000';
+const V = '20261213050000';
 const SCENES = [
   { name: '魔法の発動', file: 'lab-cast', card: '8993', zone: '0:st:2' },
 ];
 const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes'), host = $('duel-host');
 
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow }, stage] = await Promise.all([
-  import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import('./lab-stage.js'),
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow }, stage, { mountHand3d }] = await Promise.all([
+  import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import('./lab-stage.js'), import(`./lab-hand3d.js?v=${V}`),
 ]);
 mountDuel(host, { demo: true });
 
 /* 見本の盤面：お互いのモンスター・伏せ札・手札がある中盤（置き場の真ん中は空けておく） */
 function board(scene) {
-  const sc = { mons: [['4041', '7094'], ['4041', '5649']], set: [['4887'], ['5114', '4342']], hand: [[scene.card, '6161', '5328', '7389', '4821'], ['4842', '5544', '4861']] };
+  // 手札の枚数は 5・7・10 で切り替える（左端はいつも発動する札。モンスター・魔法・罠が混ざる）
+  const mine = [scene.card, '6161', '5328', '7389', '4821', '7094', '4887', '5649', '5114', '4041'].slice(0, handCount);
+  const sc = { mons: [['4041', '7094'], ['4041', '5649']], set: [['4887'], ['5114', '4342']], hand: [mine, ['4842', '5544', '4861']] };
   const s = createGame({ pool: CARD_POOL, decks: [0, 1].map(p => ({ main: [...Array(20).fill('7094'), ...sc.mons[p], ...sc.set[p], ...sc.hand[p]], extra: [] })), seed: 7, firstPlayer: 0, shuffle: false });
   for (const p of [0, 1]) {
     const P = s.players[p];
@@ -32,7 +34,7 @@ function board(scene) {
 
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const root = () => host.shadowRoot;
-let playing = null, placed = null, hidden = null, run = 0;
+let playing = null, placed = null, hidden = null, run = 0, handCount = 5, shown = SCENES[0];
 /* 手札を開く（スマホの手札トレイの取っ手を押すのと同じ） */
 function openHand() { const r = root().querySelector('.droot'), h = root().getElementById('trayHandle'); if (r && h && r.classList.contains('tray-closed')) h.click(); }
 function reset(scene) {
@@ -43,7 +45,7 @@ function reset(scene) {
 }
 
 async function play(scene) {
-  const my = ++run;
+  const my = ++run; shown = scene;
   for (const b of bar.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.textContent === scene.name));
   try {
     reset(scene);
@@ -53,7 +55,7 @@ async function play(scene) {
     const view = boardWindow(root(), window), face = cardImg(CARD_POOL[scene.card]);
     const snap = Object.freeze({ me: true, uid, selfAt: scene.zone, self: Object.freeze({ uid, code: scene.card }) });
     const win = {
-      fx3dSnapshot: () => snap, fx3dCard: code => cardImg(CARD_POOL[code]), fx3dBack: () => backImg(),
+      fx3dSnapshot: () => snap, fx3dCard: code => cardImg(CARD_POOL[code]), fx3dCardFull: code => cardImg(CARD_POOL[code], undefined, undefined, true), fx3dBack: () => backImg(),
       fx3dView: () => view.view(), fx3dMount: (low, high) => view.mount(low, high), fx3dHide: (u, back) => view.hide(u, back), fx3dLook: (l, x, y) => view.look(l, x, y),
     };
     playing = { view, handle: null };
@@ -76,7 +78,33 @@ function settle(scene, uid, face) {
 }
 
 for (const scene of SCENES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = scene.name; b.onclick = () => play(scene); bar.appendChild(b); }
-bar.insertAdjacentHTML('beforeend', '<small>2回押すと飛ばす・音はまだ</small>');
+/* 手札の枚数：押すと盤を組み直して、手札を開いて見せる（演出は流さない） */
+const counts = document.createElement('span'); counts.className = 'counts'; counts.innerHTML = '<b>手札</b>';
+for (const n of [5, 7, 10]) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = n + '枚'; b.setAttribute('aria-pressed', String(n === handCount));
+  b.onclick = async () => { handCount = n; ++run; for (const x of counts.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b)); reset(shown); await sleep(60); openHand(); };
+  counts.appendChild(b);
+}
+bar.appendChild(counts);
+bar.title = '手札はいつも立体。演出は2回押すと飛ばす・音はまだ';
+
+/* 手札の立体：どの札にどの絵を出すか（本物の札の番号から。閉じた手の絵は並び順から） */
+const backFace = { key: 'back', image: () => backImg() }, faces = new Map();
+function face(el) {
+  if (el.classList.contains('back')) return { ...backFace, back: backFace };
+  let uid = el.dataset.uid;
+  if (!uid) { const hold = el.closest('.hand-hold'); uid = hold?.dataset.key?.split(',')[[...hold.querySelectorAll('.hh-card')].indexOf(el)]; }
+  const code = window.__duel.state.cards[uid]?.code;
+  if (!code) return null;
+  // 攻守は本物の札に出ている今の値を使う（上がり下がりも同じ）
+  const nums = [...el.querySelectorAll('.ad i')].map(i => parseInt(i.textContent.replace(/\D+/g, ''), 10));
+  const [atk, def] = nums.length === 2 && nums.every(Number.isFinite) ? nums : [undefined, undefined];
+  const key = [code, atk, def].join('/');
+  let f = faces.get(key);
+  if (!f) faces.set(key, f = { key, image: () => cardImg(CARD_POOL[code], atk, def, true), back: backFace });
+  return f;
+}
+window.__hand3d = mountHand3d({ root: host.shadowRoot, face });
 
 /* 先に部品を読んで、描く準備をしておく（発動の瞬間に固まらないように） */
 window.__duel.load(board(SCENES[0]));
