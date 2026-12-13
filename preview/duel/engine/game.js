@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261212-2040-254bac6f87';
-import { SCRIPTS } from '../cards/index.js?v=20261212-2040-254bac6f87';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261212-2040-fe9fd6ce36';
+import { SCRIPTS } from '../cards/index.js?v=20261212-2040-fe9fd6ce36';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -2205,6 +2205,76 @@ export function applyAction(prev           , action        )            {
 }
 
 /* ---------- できない理由の説明 ---------- */
+/** ほかのカードの効果で、このカードが今使えない理由（原因のカード名つき）。無ければ空。
+ * 画面で札を選んだ時に、その場で出すためのもの（タイミングに関係なく言えるものだけ） */
+export function cardLocks(s           , uid        )           {
+  const c = s.cards[uid];
+  if (!c || s.winner !== null || c.zone === 'deck' || c.code.startsWith('token:')) return [];
+  const d = defOf(s, uid), sc = scriptOf(s, uid), p = c.controller, effs = sc.effects || [];
+  const out           = [];
+  const nm = (u        ) => nameOf(s, u); // nameOf は「」つき
+  const by = (l                  ) => l.uid !== undefined ? `${nm(l.uid)}の効果で` : 'カードの効果で';
+  const live = activeCards(s);
+  const mine = (type        ) => s.lingering.find(l => l.type === type && l.player === p && l.turn === s.turn);
+  const onFieldNow = isOnField(c);
+  const setST = (c.zone === 'szone' || c.zone === 'fzone') && !c.faceUp;
+  const cardAct = effs.some(e => e.type === 'card') && (c.zone === 'hand' || setST);
+  const usable = effs.filter(e => e.type === 'card' ? cardAct : e.type !== 'trigger' && (e.zones ?? ['mzone', 'emz']).includes(c.zone));
+  if (cardAct && d.kind === 'spell') for (const u of live) if (scriptOf(s, u).blocksSpells?.(s, u, p)) out.push(`${nm(u)}の効果で、魔法カードは発動できません（${s.cards[u].controller === p ? '自分の場に魔法使い族モンスターがいないため' : '相手の場にだけ魔法使い族モンスターがいるため'}）`);
+  if (POOL[c.code]?.kind === 'trap' && (cardAct || (onFieldNow && c.faceUp))) for (const u of live) if (u !== uid && scriptOf(s, u).blocksTraps?.(s, u)) out.push(`${nm(u)}の効果で、罠カードは発動できません（場の罠カードの効果も無効）`);
+  if (cardAct && (d.kind === 'spell' || d.kind === 'trap')) { const l = s.lingering.find(x => x.type === 'noSpellTrap' && x.player === p && x.turn >= s.turn); if (l) out.push(`${by(l)}、今は魔法・罠カードを発動できません`); }
+  if (d.kind === 'monster' && effs.some(e => e.type !== 'card')) {
+    for (const u of live) if (scriptOf(s, u).blocksMonsterEffects?.(s, u, uid)) out.push(`${nm(u)}の効果で、このモンスターの効果は発動できません`);
+    if (isMonsterZone(c) && c.faceUp) for (const u of live) if (u !== uid && scriptOf(s, u).negatesMonster?.(s, u, uid)) out.push(`${nm(u)}の効果で、このモンスターの効果は無効になっています`);
+  }
+  if (effs.length) {
+    const nameLock = s.lingering.find(l => l.type === 'noActivateName' && l.player === p && l.name === d.name && l.turn === s.turn);
+    if (nameLock) out.push(`このターンは${by(nameLock)}、「${d.name}」の効果を発動できません`);
+    const only = mine('onlyThisCard');
+    if (only && only.uid !== uid) out.push(`このターンは${nm(only.uid )}の効果を発動したので、他の効果は発動できません`);
+  }
+  const valleys = live.filter(u => scriptOf(s, u).necroValley);
+  const gyHeld = c.zone === 'gy' && valleys.length > 0 && gyLocked(s, c.owner, uid);
+  if (gyHeld && usable.some(e => e.costBanishGy)) out.push(`${nm(valleys[0])}の効果で、墓地のカードを除外できないため発動できません`);
+  // モンスターを出せない状態（スケープ・ゴート／強欲で謙虚な壺・虚無魔人など／帝王の烈旋）
+  const except = s.lingering.find(l => l.type === 'noSummonExcept' && l.player === p && l.turn === s.turn && l.uid !== uid);
+  const noSp = mine('noSpecial'), spCards = live.filter(u => scriptOf(s, u).blocksSpecialSummon?.(s, u));
+  const spWhy = except ? by(except) : noSp ? by(noSp) : spCards.length ? `${nm(spCards[0])}の効果で` : null;
+  const proc = sc.procSummon;
+  if (proc && proc.zones.includes(c.zone)) {
+    if (spWhy) out.push(`${spWhy}、特殊召喚できません`);
+    else if (c.zone === 'extra' && mine('noExtraSpecial')) out.push(`${by(mine('noExtraSpecial') )}、このターンはEXデッキから特殊召喚できません`);
+    else if (gyHeld) out.push(`${nm(valleys[0])}の効果で、墓地からは特殊召喚できません`);
+  }
+  if (c.zone === 'hand' && d.kind === 'monster') {
+    if (except) out.push(`${by(except)}、召喚できません`);
+    else for (const u of live) if (scriptOf(s, u).blocksSummon?.(s, u, p)) out.push(`${nm(u)}の効果で、召喚はできません（セットはできます）`);
+  }
+  if (c.zone === 'hand' && d.kind !== 'monster') { const l = mine('noSetST'); if (l) out.push(`${by(l)}、このターンは魔法・罠カードをセットできません`); }
+  if (isMonsterZone(c) && c.faceUp) for (const u of live) if (u !== uid && scriptOf(s, u).forbidsPositionChange?.(s, u, uid) && !immuneToCard(s, uid, u)) out.push(`${nm(u)}の効果で、表示形式を変更できません`);
+  // 発動の条件そのものが、ほかのカードの効果で満たせなくなっている場合（死者蘇生と「特殊召喚できない」など）：原因を外した状態の写しで確かめる
+  if (!out.length) for (const eff of usable) {
+    if (!eff.can || canSafely(s, uid, p, eff)) continue;
+    const blockers                                             = [];
+    const drop = (type        ) => (t           ) => { t.lingering = t.lingering.filter(l => !(l.type === type && l.player === p)); };
+    const down = (u        ) => (t           ) => { t.cards[u].faceUp = false; };
+    if (except) blockers.push({ why: `${by(except)}、モンスターを出せないため`, off: drop('noSummonExcept') });
+    if (noSp) blockers.push({ why: `${by(noSp)}、特殊召喚できないため`, off: drop('noSpecial') });
+    for (const u of spCards) blockers.push({ why: `${nm(u)}の効果で、特殊召喚できないため`, off: down(u) });
+    const noEx = mine('noExtraSpecial');
+    if (noEx) blockers.push({ why: `${by(noEx)}、EXデッキから特殊召喚できないため`, off: drop('noExtraSpecial') });
+    for (const u of valleys) if (u !== uid) blockers.push({ why: `${nm(u)}の効果で、墓地のカードを使えないため`, off: down(u) });
+    for (const b of blockers) {
+      const t = cloneState(s); b.off(t);
+      if (canSafely(t, uid, p, eff)) { out.push(`${b.why}、今は発動できません`); break; }
+    }
+    if (out.length) break;
+  }
+  return [...new Set(out)];
+}
+function canSafely(s           , uid        , p          , eff              )          {
+  try { return !eff.can || eff.can(ctxOf(s, uid, p, null)); } catch { return false; }
+}
 /** その行動ができない理由（できるなら null）。画面で、押す前に理由を見せるために使う */
 export function whyIllegal(s           , a        )                {
   if (s.pending || s.winner !== null) return null;
@@ -2223,6 +2293,7 @@ function explainIllegal(s           , a        )         {
       const eff = (scriptOf(s, a.card).effects || []).find(e => e.id === a.effect);
       if (!eff) return 'このカードの効果はまだ組み込まれていません';
       if (actorOf(s) !== c.controller && c.zone !== 'hand') return '自分のカードではありません';
+      if (actorOf(s) === c.controller) { const lock = cardLocks(s, a.card)[0]; if (lock) return lock; }
       const d = defOf(s, a.card);
       if (d.kind === 'trap' && c.zone === 'hand') return '罠カードは手札から発動できません。セットしてください';
       if (d.kind === 'trap' && c.enteredTurn === s.turn) return 'セットしたターンには罠カードを発動できません';
@@ -2241,6 +2312,7 @@ function explainIllegal(s           , a        )         {
       if (a.to === 'battle' && s.turn === 1) return '最初のターンはバトルフェイズを行えません';
       return `${PHASE_LABEL[ph]}から${PHASE_LABEL[a.to]}へは移れません`;
     case 'endTurn': return 'エンドフェイズでのみターンを終了できます';
+    case 'procSummon': return (s.cards[a.card] && cardLocks(s, a.card)[0]) || '今は特殊召喚の条件を満たしていません';
     case 'normalSummon': case 'setMonster': {
       if (!isMain(ph)) return '召喚・セットはメインフェイズにしか行えません';
       const c = s.cards[a.card];
