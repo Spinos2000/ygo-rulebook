@@ -118,7 +118,7 @@ function putCard(zoneName, code, fit) {
 }
 /* 全部片づけて、最初の盤面に戻す */
 function reset() {
-  run++; busy = false; picked = null; act.hidden = true; say('');
+  run++; busy = false; picked = null; act.hidden = true; say(''); peek?.remove(); peek = null;
   stopCast(); fx?.handle?.close();
   sword?.close(); sword = null;
   unwind();
@@ -172,6 +172,7 @@ function startCast(card, uid, { mod = castMod, snap: given } = {}) {
     const t = now - c.t0;
     c.api.aim(view.view()); c.api.draw(t); // 盤が傾く間も付いていく
     if (t >= mod.LAND + 450) c.onWait?.();
+    c.follow?.(); // 立った札の上の「押す所」を、盤に合わせて置き直す
   };
   c.raf = requestAnimationFrame(c.tick);
   return c;
@@ -305,13 +306,28 @@ function scene(kind, mine) {
     cast.onWait = () => {
       cast.onWait = null;
       if (my !== run) return;
-      // 相手の罠は、置き場に立った札の文をここで読めるようにする（札そのものは卓の大きさのまま。大きくして正面には出さない）
       const read = trap && !mine;
-      if (read) { say(`相手の罠が発動\n【${CARD_POOL[code].name}】\n${CARD_POOL[code].text}`); hint.className = 'read'; }
+      if (read) peekCard(cast, `1:st:${S.cards[uid].index}`, CARD_POOL[code]);
       else say(mine ? '相手が考え中…' : '相手の魔法が発動', mine);
       setTimeout(() => { if (my !== run) return; if (!read) say(''); act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => { auto++; scene(kind, mine); }; }, THINK);
     };
   } catch (e) { fail(e); }
+}
+/* 相手の罠：置き場に立った札を押した時だけ、札の全文を下に出す（もう一度押すと閉じる）。札は卓の大きさのまま、正面には大きく出さない（12-14 先輩） */
+let peek = null;
+function peekCard(c, zone, card) {
+  const short = () => say('相手の罠が発動（立っている札を押すと文が出ます）');
+  const b = peek = document.createElement('button'); b.type = 'button'; b.id = 'peek';
+  b.setAttribute('aria-label', `${card.name}の文を読む`); b.setAttribute('aria-expanded', 'false');
+  b.onclick = () => {
+    const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open));
+    if (open) { say(`【${card.name}】\n${card.text}`); hint.className = 'read'; } else short();
+  };
+  c.follow = () => { // 立った札は置き場より少し上へ出るので、その分も押せるようにする
+    const r = c.view.view().zones[zone];
+    if (r && peek === b) Object.assign(b.style, { left: `${r.left}px`, top: `${r.top - r.height * .25}px`, width: `${r.width}px`, height: `${r.height * 1.25}px` });
+  };
+  c.follow(); document.body.appendChild(b); short();
 }
 /* 開いた時は、自分の罠をチェーン1→2→3の順に流す（どれかのボタンを押したら、そこで止める） */
 async function flow() {
