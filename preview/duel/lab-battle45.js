@@ -66,6 +66,7 @@ export function dummyView() {
 
 /**
  * cfg：{ code（発動する札の番号）, mod（演出の部品）, kind: 'aimed'（壊す相手を持つ）|'harpie', set（伏せ札から発動）, sound（SOUNDS の名前）, mine（自分が使った時だけ出す）,
+ *   spin（相手が使った時は、部品の立体を盤の中心で半回転する）,
  *   depth（上の面に奥行きの記録を持つ）, stay（札がめくれて発動する間も、壊れる札を盤に見せておく） }
  * 返り値：lab-stage.js の部品の { build, load }
  */
@@ -222,15 +223,15 @@ export function battlePart(cfg) {
     const aim = () => aimed ||= targets.map(t => ({
       owner: t.seat, to: t.seat, destroy: true,
       attacker: !!snap?.att && t.uid === snap.att.uid,
-      at: at(t.rect), face: t.back && cfg.code !== '4861' && cfg.code !== '5400' ? partHost.fx3dBack() : partHost.fx3dCard(t.code),
-      gy: at(G.flat(view.piles[`${t.seat}:gy`])), ban: cfg.code === '5400' ? flatAt(view.piles[`${t.seat}:banished`]) : null,
+      at: across(at(t.rect)), face: t.back && cfg.code !== '4861' && cfg.code !== '5400' ? partHost.fx3dBack() : partHost.fx3dCard(t.code),
+      gy: across(at(G.flat(view.piles[`${t.seat}:gy`]))), ban: cfg.code === '5400' ? across(flatAt(view.piles[`${t.seat}:banished`])) : null,
     }));
     /* ミラーフォースが守る自分のモンスター */
     const guard = () => {
       if (guarded !== undefined) return guarded;
       const mons = Object.entries(view.cards).filter(([, c]) => c.zone && c.zone.startsWith(`${caster}:mz`)), one = mons[Math.floor(mons.length / 2)];
       const code = one && snap?.mons.find(m => m.uid === Number(one[0]))?.code;
-      return guarded = one ? { at: flatAt(one[1].rect), face: one[1].back || !code ? partHost.fx3dBack() : partHost.fx3dCard(code) } : { at: flatAt(view.zones[`${caster}:mz:2`]) };
+      return guarded = one ? { at: across(flatAt(one[1].rect)), face: one[1].back || !code ? partHost.fx3dBack() : partHost.fx3dCard(code) } : { at: across(flatAt(view.zones[`${caster}:mz:2`])) };
     };
 
     /* ハーピィの羽根帚は「卓の状態」から壊す札を読むので、壊れる札だけを写した小さな卓を作って渡す */
@@ -245,9 +246,9 @@ export function battlePart(cfg) {
       Object.assign(partHost, { __duel: { state: { cards } }, document: { getElementById: () => ({ shadowRoot: root }) } });
     }
 
-    /* 相手（CPU・対戦相手）が使った時（12-13 MOMO）：テラ・フォーミングとおろかな埋葬は、部品の立体を盤の中心で半回転して、相手側からの見え方にする。
+    /* 相手（CPU・対戦相手）が使った時（12-13 MOMO）：テラ・フォーミング・おろかな埋葬と spin の演出は、部品の立体を盤の中心で半回転して、相手側からの見え方にする。
      * 部品には、発動した札の場所を盤の中心で点対称にして渡す（半回転した後で、本当の場所に重なる） */
-    const foe = caster !== mineSeat, spun = foe && (cfg.kind === 'terra' || cfg.kind === 'burial');
+    const foe = caster !== mineSeat, spun = foe && (!!cfg.spin || cfg.kind === 'terra' || cfg.kind === 'burial');
     const mid = at(G.board), across = q => (q ? { ...q, x: 2 * mid.x - q.x, y: 2 * mid.y - q.y } : q);
     const partCast = spun ? { ...cast, from: across(cast.from), to: across(cast.to), gy: across(cast.gy) } : cast;
 
@@ -268,7 +269,7 @@ export function battlePart(cfg) {
     camera.fov = 2 * Math.atan(H / 2 / P) * 180 / Math.PI; camera.aspect = W / H;
     const scene = new THREE.Scene();
     let fx; // 組み立てに失敗した時は、足した部品を片づけてから今の演出へ
-    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast: partCast, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, dealing: cfg.kind === 'dealing' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, cyclone: storm ? R : undefined, physics: storm ? physics : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
+    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast: partCast, foe: spun, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, dealing: cfg.kind === 'dealing' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, cyclone: storm ? R : undefined, physics: storm ? physics : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
       get guard() { return guard(); }, get targets() { return cfg.kind === 'aimed' ? aim() : null; } }); } catch (e) { R?.box.remove(); R?.done?.(); throw e; }
     built = true;
     const highPost = () => fxPost || high.post;

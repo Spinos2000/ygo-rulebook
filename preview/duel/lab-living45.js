@@ -262,9 +262,9 @@ function panel(R, pick, place, back_) {
   const say = doc.createElement('div'); say.className = 'say'; say.setAttribute('role', 'status'); box.appendChild(say);
   const cards = R.monsters.map((m, i) => {
     const b = doc.createElement('button'); b.type = 'button'; b.className = 'c';
-    b.setAttribute('aria-label', `自分の墓地の${m.def.name}　攻撃力${m.def.atk}　守備力${m.def.def}`);
+    b.setAttribute('aria-label', `${R.foe ? '相手' : '自分'}の墓地の${m.def.name}　攻撃力${m.def.atk}　守備力${m.def.def}`);
     const cv = doc.createElement('canvas'); cv.width = m.face.width; cv.height = m.face.height; cv.getContext('2d').drawImage(m.face, 0, 0);
-    const cap = doc.createElement('div'); cap.className = 'cap'; cap.textContent = '自分の墓地';
+    const cap = doc.createElement('div'); cap.className = 'cap'; cap.textContent = R.foe ? '相手の墓地' : '自分の墓地';
     b.append(cv, cap); b.dataset.card = i; box.appendChild(b); return { b, cap };
   });
   const spots = R.zones.map((z, i) => {
@@ -298,14 +298,16 @@ export function build(ctx) {
   ctx.renderer.localClippingEnabled = true;
   const board = at3d(ctx.board) || { x: 0, y: 0, w: 5.6, h: 8 };
   const bx = board.x, by = board.y, bw = board.w, bh = board.h;
+  /* 相手が使った時：土台が部品の立体を盤の中心で半回転するので、盤の場所は点対称にして使う（半回転した後で本当の場所に重なる）。札は自分から読める向きにする */
+  const foe = !!R.foe, across = p => (foe && p ? { ...p, x: 2 * bx - p.x, y: 2 * by - p.y } : p), flip = foe ? Math.PI : 0;
   const back = tex(cardBack());
   const cc = ctx.cast, to = cc ? cc.to : { x: bx, y: by - bh * .28, w: .7 }, kc = to.w / CW;
   const sample = at3d(R.sample.getBoundingClientRect()) || { w: .7 };
-  const ZONES = R.zones.map(z => { const at = at3d(z.el.getBoundingClientRect()); return { ...z, at: { ...at, w: Math.min(at.w, sample.w * 1.18), h: Math.min(at.h, sample.w * 1.5) } }; });
+  const ZONES = R.zones.map(z => { const at = across(at3d(z.el.getBoundingClientRect())); return { ...z, at: { ...at, w: Math.min(at.w, sample.w * 1.18), h: Math.min(at.h, sample.w * 1.5) } }; });
   const w = sample.w, kz = w / CW, hc = CH * kz;   // 召喚する札の大きさ＝場の札と同じ
-  const gyAt = at3d(R.piles[0].getBoundingClientRect());
+  const gyAt = across(at3d(R.piles[0].getBoundingClientRect()));
 
-  const bg = sky(scene);
+  const bg = sky(scene); bg.m.rotation.z = flip;   // 空の明るさの向きは変えない
   const floor = pools(scene, 48, -1.5), dark = pools(scene, 24, -1.56, false), lift = pools(scene, 24, 3.05);
   const beam = shafts(scene, 24, 3.15);
   const fume = smoke(scene, LIGHT ? 150 : 210, 3.2);
@@ -342,6 +344,7 @@ export function build(ctx) {
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); holder.visible = false; return { holder, card }; };
   const castCard = cc ? make(cc.face) : null;
+  if (castCard) castCard.holder.rotation.z = flip;
   const revived = R.monsters.map(m => make(m.face));
   for (const r of revived) for (const m of r.card.children) { m.material.clippingPlanes = [cardClip]; }
 
@@ -584,7 +587,7 @@ export function build(ctx) {
       z = lerp(z, .016, smoother(seg(t, FIT, SWAP)));
       mon.holder.visible = true;
       mon.holder.position.set(zx + Math.sin(t / 24) * w * .02 * strain, zy, z);
-      mon.holder.quaternion.setFromAxisAngle(AZ, Math.PI * (1 - turn) + Math.sin(t / 90) * .05 * strain).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * (1 - fall) + Math.sin(t / 130) * .045 * strain));
+      mon.holder.quaternion.setFromAxisAngle(AZ, (foe ? Math.PI : Math.PI * (1 - turn)) + Math.sin(t / 90) * .05 * strain).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * (1 - fall) + Math.sin(t / 130) * .045 * strain));
       mon.card.scale.setScalar(kz);
       const gone = smoother(seg(t, SWAP, END - 20));
       mon.card.opacity(1 - gone); mon.card.children[0].material.opacity = (1 - gone) ** 3;

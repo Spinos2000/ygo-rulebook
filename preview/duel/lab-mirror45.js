@@ -186,8 +186,12 @@ export function build(ctx) {
   const LASTB = FIRST + Math.max(0, others.length - 1) * STEP, FINAL = RET + 1300, END = FINAL + 2300;
   const brk = list.map((c, i) => i === main ? FINAL : FIRST + others.indexOf(i) * STEP);
 
+  /* 相手が使った時（ctx.foe）：土台が部品の立体を盤の中心で半回転する。渡される場所は点対称にしてあるので流れはそのままで、
+     札の向き・背景の向き・手札の手前に出さない側だけを直す */
+  const flip = ctx.foe ? Math.PI : 0, S = ctx.foe ? -1 : 1;
+  const keep_ = y => (ctx.foe ? Math.min(board.y + board.h * .55, y) : Math.max(board.y - board.h * .55, y));   // 自分の手札の手前には出さない
   const back = tex(cardBack()), dot = SEEDS;
-  const bg = space(scene);
+  const bg = space(scene); bg.m.rotation.z = flip;
   const drift = softMotes(scene, LIGHT ? 40 : 55, { order: -1 });
   const haze = softMotes(scene, 30, { order: -2 });
 
@@ -217,7 +221,7 @@ export function build(ctx) {
   const rain = softMotes(scene, LIGHT ? 120 : 170, { order: 3.3 });
   const flash = glow(scene, [1.7, 1.9, 2.3]), boom = glow(scene, [1.5, 1.8, 2.4]), charge = glow(scene, [2.2, .85, .12], 2.6), seed = glow(scene, [2., .5, .3], 2.7);
 
-  const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card, face }; };
+  const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); holder.rotation.z = flip; scene.add(holder); return { holder, card, face }; };
   // 壊れる札と、その破片（札の絵のまま割れる）
   const NX = 3, NY = 4;
   const foes = list.map((c, i) => {
@@ -262,7 +266,7 @@ export function build(ctx) {
     const time = Math.max(0, t) / 1000;
     const dark = io(seg(t, 250, 1100)) * (1 - io(seg(t, END - 1000, END - 150)));
     bg.u.time.value = time; bg.u.alpha.value = .975 * dark; bg.u.fill.value = io(seg(t, 350, 1900)); bg.m.visible = dark > .002;
-    bg.m.position.set(board.x, board.y, 0); bg.u.center.value.set(dome.c.x - board.x, dome.c.y - board.y);
+    bg.m.position.set(board.x, board.y, 0); bg.u.center.value.set((dome.c.x - board.x) * S, (dome.c.y - board.y) * S);
 
     // 背景エフェクト：ゆっくり流れる光の粒ともや（奥から手前へ）
     drift.begin(); haze.begin();
@@ -302,15 +306,15 @@ export function build(ctx) {
     for (let i = 0; i < 6; i++) {
       const u = (t - LZ[i]) / 560, [dx, dy] = LD[i], nn = Math.hypot(dx, dy), L = (LIGHT ? 2.3 : 2.9) * (.85 + H(i + 310) * .3), ox = (H(i + 301) - .5) * .5, oy = (H(i + 302) - .5) * .35;
       if (u < 0 || u > 1) { lz[i](A, A, 0, 0, time); continue; }
-      const hd = out(seg(u, 0, .38)), tl = io(seg(u, .4, 1)), y0 = board.y - board.h * .55;
-      const p0 = V(impact.x + ox, Math.max(y0, impact.y + oy), impact.z + .05), p1 = V(p0.x + dx / nn * L * tl, Math.max(y0, p0.y + dy / nn * L * tl), p0.z), p2 = V(p0.x + dx / nn * L * hd, Math.max(y0, p0.y + dy / nn * L * hd), p0.z);
+      const hd = out(seg(u, 0, .38)), tl = io(seg(u, .4, 1));
+      const p0 = V(impact.x + ox, keep_(impact.y + oy), impact.z + .05), p1 = V(p0.x + dx / nn * L * tl, keep_(p0.y + dy / nn * L * tl), p0.z), p2 = V(p0.x + dx / nn * L * hd, keep_(p0.y + dy / nn * L * hd), p0.z);
       lz[i](p1, p2, R * .72 * (1 - .35 * u), (1 - u * u * .6) * Math.min(1, u * 14), time, 0, i);
     }
 
     // 弾かれた攻撃＝彗星：明るい頭と長い尾を持つ光の玉が、当たった所から手前・奥・上・横へ放射状に飛び散る。遠いほど小さくなる
     comet.begin();
     const sl = io(seg(t, HIT, HIT + 150)) * (1 - io(seg(t, QUIT, QUIT + 500))), tt = Math.max(0, t - HIT) / 1000;
-    const yMin = board.y - board.h * .55, pos = (D, dist, u, o) => o.set(impact.x + D.x * dist, Math.max(yMin, impact.y + D.y * dist), Math.min(4.2, impact.z + D.z * dist + Math.sin(u * Math.PI) * .6)); // 手札の手前には出さない
+    const pos = (D, dist, u, o) => o.set(impact.x + D.x * dist, keep_(impact.y + D.y * dist), Math.min(4.2, impact.z + D.z * dist + Math.sin(u * Math.PI) * .6)); // 手札の手前には出さない
     if (sl > .01) for (let i = 0; i < NC; i++) {
       const sp = 1.5 + H(i + 301) * 1.2, q = H(i + 302) + tt * sp, cyc = Math.floor(q), u = q - cyc, sd = i * 7 + cyc * 13;
       const az = H(sd) * 6.283, el = .12 + H(sd + 1) * 1.25, ce = Math.cos(el);
@@ -420,9 +424,9 @@ export function build(ctx) {
     sparks.begin();
     for (let i = 0; i < 6; i++) { // 弾かれた所：空気の揺れ（大きくうすい光）と火花の粒
       const u = (t - LZ[i]) / 700; if (u < 0 || u > 1) continue;
-      const ox = impact.x + (H(i + 301) - .5) * .5, oy = Math.max(board.y - board.h * .55, impact.y + (H(i + 302) - .5) * .35);
+      const ox = impact.x + (H(i + 301) - .5) * .5, oy = keep_(impact.y + (H(i + 302) - .5) * .35);
       sparks.put(ox, oy, impact.z + .06, .5 + .6 * out(u), WARM, .16 * (1 - u));
-      for (let n = 0; n < 12; n++) { const g = H(i * 20 + n + 320) * 6.283, r = out(u) * (.2 + H(i * 20 + n + 340) * .7); sparks.put(ox + Math.cos(g) * r, Math.max(board.y - board.h * .55, oy + Math.sin(g) * r), impact.z + .06 + H(n + i) * .3 * u, .05 * (1 - u) + .012, n % 3 ? WARM : WHITE, (1 - u) * .9); }
+      for (let n = 0; n < 12; n++) { const g = H(i * 20 + n + 320) * 6.283, r = out(u) * (.2 + H(i * 20 + n + 340) * .7); sparks.put(ox + Math.cos(g) * r, keep_(oy + Math.sin(g) * r), impact.z + .06 + H(n + i) * .3 * u, .05 * (1 - u) + .012, n % 3 ? WARM : WHITE, (1 - u) * .9); }
     }
     const burn = ret >= 1 ? 1 - off : 0;
     for (let i = 0; i < 90 && burn > 0; i++) { const u = (H(i + 90) + time * (1.4 + H(i + 91))) % 1, g = H(i + 92) * 6.283, r = out(u) * (.25 + H(i + 93) * .8); sparks.put(attacker.x + Math.cos(g) * r, attacker.y + Math.sin(g) * r * .8, .12 + u * (.3 + H(i + 94) * .9), .09 * (1 - u) + .015, i % 3 ? RED : WHITE, burn * (1 - u) * .6); }
@@ -447,8 +451,8 @@ export function build(ctx) {
         h.m.visible = t >= K && crack < 1;
         if (!h.m.visible) return;
         const [a, b, c] = h.s, d = out(crack) * (.7 + a * 1.9), n = Math.hypot(h.cx, h.cy) || 1;
-        h.m.position.set(x + (h.cx + h.cx / n * d) * f.k, y + (h.cy + h.cy / n * d) * f.k - crack * .35, .12 + Math.sin(Math.min(1, crack * 1.1) * Math.PI) * (.4 + c * 1.5));
-        h.m.rotation.set(crack * (a - .5) * 13, crack * (b - .5) * 13, f.base + crack * (c - .5) * 8);
+        h.m.position.set(x + S * (h.cx + h.cx / n * d) * f.k, y + S * ((h.cy + h.cy / n * d) * f.k - crack * .35), .12 + Math.sin(Math.min(1, crack * 1.1) * Math.PI) * (.4 + c * 1.5));
+        h.m.rotation.set(crack * (a - .5) * 13, crack * (b - .5) * 13, flip + f.base + crack * (c - .5) * 8);
         h.m.scale.setScalar(f.k);
       });
       f.skin.opacity = f.side.opacity = 1 - seg(crack, .6, 1);
@@ -478,7 +482,7 @@ export function build(ctx) {
     blast.begin();
     if (bu > 0 && bu < 1) for (let i = 0, NB = LIGHT ? 90 : 140; i < NB; i++) {
       const g = H(i + 1200) * 6.283, el = H(i + 1201) * 1.25, sp = (1.6 + H(i + 1202) * 5) * out(bu), ce = Math.cos(el);
-      blast.put(attacker.x + Math.cos(g) * ce * sp, Math.max(board.y - board.h * .55, attacker.y + Math.sin(g) * ce * sp * .9), Math.min(4, .3 + Math.sin(el) * sp * .9), (.07 + H(i + 1203) ** 2 * .16) * (1 - bu * .6), i % 3 ? WHITE : i % 3 === 0 && i % 2 ? GOLD : RED, (1 - bu) * .95);
+      blast.put(attacker.x + Math.cos(g) * ce * sp, keep_(attacker.y + Math.sin(g) * ce * sp * .9), Math.min(4, .3 + Math.sin(el) * sp * .9), (.07 + H(i + 1203) ** 2 * .16) * (1 - bu * .6), i % 3 ? WHITE : i % 3 === 0 && i % 2 ? GOLD : RED, (1 - bu) * .95);
     }
     blast.end();
 
@@ -494,10 +498,10 @@ export function build(ctx) {
     const hitShake = .24 * Math.max(0, 1 - Math.max(0, t - HIT) / 450) * (t > HIT ? 1 : 0);
     const beamShake = .022 * taking + .028 * burn + .1 * io(seg(t, HIT, HIT + 250)) * (1 - io(seg(t, RET + 200, RET + 1000))) * (.75 + .25 * Math.sin(t / 29)); // 弾いている間は揺れつづけ、跳ね返しの後に収まる
     // 背景へ：攻撃が当たる所（暖色）と跳ね返る所（青白）だけ明るくする
-    bg.u.hitP.value.set(impact.x - board.x, impact.y - board.y); bg.u.retP.value.set(attacker.x - board.x, attacker.y - board.y);
+    bg.u.hitP.value.set((impact.x - board.x) * S, (impact.y - board.y) * S); bg.u.retP.value.set((attacker.x - board.x) * S, (attacker.y - board.y) * S);
     bg.u.hitK.value = Math.max(taking * (.7 + .3 * clash), push) * (1 - io(seg(t, RET - 300, RET + 100)));
     { const w = io(seg(t, HIT, HIT + 400)) * (1 - io(seg(t, FINAL, FINAL + 700))) * (.85 + .15 * Math.sin(t / 61)); bg.u.red.value = w * .9; bg.u.blue.value = w * .85;
-      const ph = t >= RET; bg.u.shock.value = t < HIT ? -1 : (t - (ph ? RET : HIT)) / 1000; bg.u.shockP.value.set((ph ? attacker.x : impact.x) - board.x, (ph ? attacker.y : impact.y) - board.y); bg.u.shk.value = t < HIT || t > RET + 1400 ? 0 : 1; }
+      const ph = t >= RET; bg.u.shock.value = t < HIT ? -1 : (t - (ph ? RET : HIT)) / 1000; bg.u.shockP.value.set(((ph ? attacker.x : impact.x) - board.x) * S, ((ph ? attacker.y : impact.y) - board.y) * S); bg.u.shk.value = t < HIT || t > RET + 1400 ? 0 : 1; }
     bg.u.retK.value = io(seg(t, RET - 50, RET + 250)) * (1 - io(seg(t, FINAL + 200, FINAL + 800))) * (.8 + .2 * Math.sin(t / 45));
     const bangShake = .5 * (t >= FINAL - 20 ? Math.max(0, 1 - (t - FINAL) / 1300) : 0); // 大爆発の揺れは最大、明転から戻る頃に収まる
     st.render(Math.max(shake, hitShake, beamShake, bangShake, .2 * Math.max(0, 1 - Math.max(0, t - RET) / 420) * (t > RET ? 1 : 0)));
