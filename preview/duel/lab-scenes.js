@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, trapMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261217240000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-trapcast45.js?v=20261217240000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261217240000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-trapcast45.js?v=20261217250000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -157,7 +157,7 @@ function startCast(card, uid, { mod = castMod, snap: given } = {}) {
   const snap = Object.freeze({ chain: level, ...(given || { me: true, uid, selfAt: SLOT, self: Object.freeze({ uid, code: card.code }) }) });
   const c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null, tick: null };
   const win = {
-    fx3dSnapshot: () => snap, fx3dCard: faceOf, fx3dCardFull: code => cardImg(CARD_POOL[code], undefined, undefined, true), fx3dCardText: code => `【${CARD_POOL[code].name}】\n${CARD_POOL[code].text}`, fx3dBack: () => backImg(),
+    fx3dSnapshot: () => snap, fx3dCard: faceOf, fx3dCardFull: code => cardImg(CARD_POOL[code], undefined, undefined, true), fx3dBack: () => backImg(),
     fx3dView: () => view.view(), fx3dHide: (u, back) => view.hide(u, back), fx3dLook: (l, x, y) => view.look(l, x, y),
     fx3dMount: (low, high) => {
       const before = new Set(root().querySelectorAll('style'));
@@ -305,8 +305,11 @@ function scene(kind, mine) {
     cast.onWait = () => {
       cast.onWait = null;
       if (my !== run) return;
-      say(mine ? '相手が考え中…' : `相手の${trap ? '罠' : '魔法'}が発動`, mine);
-      setTimeout(() => { if (my !== run) return; say(''); act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => { auto++; scene(kind, mine); }; }, THINK);
+      // 相手の罠は、置き場に立った札の文をここで読めるようにする（札そのものは卓の大きさのまま。大きくして正面には出さない）
+      const read = trap && !mine;
+      if (read) { say(`相手の罠が発動\n【${CARD_POOL[code].name}】\n${CARD_POOL[code].text}`); hint.className = 'read'; }
+      else say(mine ? '相手が考え中…' : '相手の魔法が発動', mine);
+      setTimeout(() => { if (my !== run) return; if (!read) say(''); act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => { auto++; scene(kind, mine); }; }, THINK);
     };
   } catch (e) { fail(e); }
 }

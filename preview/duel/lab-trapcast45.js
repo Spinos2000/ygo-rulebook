@@ -1,5 +1,6 @@
 // 共通の演出「罠の発動（伏せてある札を表にして発動する動き）」。12-13 演出（先輩の依頼）。lab-cast.js（魔法の発動）と同じ形の部品。
-// 流れ：伏せ札が卓から起き上がる → 稲光が走る → 札がめくれて正体を見せる → 置き場の上に下の辺を着けて立つ（札の文が読める） → 立ったまま待ち（霧と光が流れ続ける）
+// 流れ：伏せ札が置き場の上で起き上がる → 稲光が走る → 置き場の枠の中に下の辺を着けて立つ → 立ったまま待ち（霧と光が流れ続ける）
+// 向き：表は相手側へ。使った人の画面では札の裏が見える。相手が使った罠はめくれて、表がこちらを向く（12-14 先輩）。画面の正面へは大きく出さない
 // 6素材：①メイン背景＝置き場の下から卓へにじむ赤紫の魔力の光 ②背景エフェクト＝卓を這う立体の紫の霧 ③メインオブジェクト＝伏せ札そのもの（厚みと光沢）
 //        ④その効果＝札の縁を走る稲光と表面をなでる光 ⑤サブ＝札からはがれて舞う光の欠片 ⑥メインエフェクト＝立った瞬間の衝撃（卓の札も揺れる）
 // チェーンの段（snap.chain）は lab-chainfx.js が足す。卓の角度は変えない。音はまだ
@@ -10,7 +11,7 @@ import { chainFx } from './lab-chainfx.js?v=20261217240000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
 export const LIFT = 480, SNAP = 760, FLIP = 1200, SHOW = 1420, LAND = 1820, END = 3200;
-const STAND = 1.02; // 立った札の起き方（ラジアン。卓から約58度：少し後ろに傾けて正面を向く）
+const STAND = 1.15; // 立った札の起き方（ラジアン。卓から約66度：立って見え、こちらを向く面も潰れない）
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -196,48 +197,44 @@ export function build(ctx) {
   const unit = p => { const a = screen(p), b = screen(new THREE.Vector3(p.x + 1, p.y, p.z)); return Math.hypot(b[0] - a[0], b[1] - a[1]); };
   const sized = (p, px) => px / (CW * unit(p));
 
-  /* 2つの場面：置き場（伏せてある所）／正面で見せる所 */
+  /* 置き場（伏せてある所）→ その少し上 → 同じ置き場の枠の中に立つ */
   // 置いた時の大きさは卓の札に合わせる（本物が盤にあればその幅。無ければ、マスの幅の91%＝卓の札と同じ）
   const C = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), sC = (seen?.zone && seen.rect ? at(G.flat(seen.rect)).w : slot.w * (chain?.fit ?? .91)) / CW;
-  const [, slotY] = screen(C), showY = clamp(slotY - H * .16, H * .34, H * .52), showPx = Math.min(W * .47, H * .25);
-  const B = onTable(W / 2, showY, 1.7), sB = sized(B, showPx);
+  const B = onTable(screen(C)[0], screen(new THREE.Vector3(slot.x, slot.y, .95))[1], .95), sB = sC * 1.08;
   const A = C.clone(), sA = sC; // 罠は伏せてある置き場から起き上がる
+  const FACE = me ? Math.PI : 0; // 自分の罠は裏をこちらへ（表は相手側）。相手の罠は表がこちら
 
-  /* 立つ場所：置き場に下の辺を着ける。画面からはみ出す時は内側へ寄せる */
+  /* 立つ場所：置き場の枠の手前寄りに下の辺を着ける */
   const stand = (() => {
-    const px = Math.min(W * .46, H * .235), s = sized(new THREE.Vector3(slot.x, slot.y, .9), px), hh = s * CH / 2;
-    const p = new THREE.Vector3(slot.x, slot.y - slot.h * .02 + hh * Math.cos(STAND), hh * Math.sin(STAND) + .01);
-    const half = px / 2 + 24, [sx, sy] = screen(p);
-    if (sx < half || sx > W - half) p.x = onTable(clamp(sx, half, W - half), sy, p.z).x;
-    const top = () => screen(new THREE.Vector3(p.x, p.y + hh * Math.cos(STAND), p.z + hh * Math.sin(STAND)))[1];
-    for (let i = 0; i < 40 && top() < H * .32; i++) p.y -= .12; // 上の名札にかぶらない
-    const foot = () => screen(new THREE.Vector3(p.x, p.y - hh * Math.cos(STAND), Math.max(.01, p.z - hh * Math.sin(STAND))))[1];
-    for (let i = 0; i < 60 && foot() > H - 16; i++) p.y += .12; // 画面の下へはみ出さない
-    return { p, s, base: new THREE.Vector3(p.x, p.y - hh * Math.cos(STAND), .01), w: s * CW, h: s * CH };
+    const s = slot.w * .9 / CW, hh = s * CH / 2, foot = slot.y - slot.h * .4;
+    const p = new THREE.Vector3(slot.x, foot + hh * Math.cos(STAND), hh * Math.sin(STAND) + .01);
+    // 高さがある分だけ外側へ広がって見えるので、画面の上で枠の真ん中に来るように戻す（隣の札にかぶらない）
+    p.x = onTable(screen(new THREE.Vector3(slot.x, slot.y, 0))[0], screen(p)[1], p.z).x;
+    return { p, s, base: new THREE.Vector3(p.x, foot, .01), w: s * CW, h: s * CH };
   })();
 
-  /** 時刻 t の札の姿。ry=π は裏向き */
+  /** 時刻 t の札の姿。ry=π は裏が手前 */
   const pose = t => {
-    const o = { p: new THREE.Vector3(), s: 1, rx: deg, ry: Math.PI, rz: 0 };
+    const o = { p: new THREE.Vector3(), s: 1, rx: STAND, ry: Math.PI, rz: 0 };
     if (t < LIFT) {
       const u = out(seg(t, 0, LIFT)), e = io(seg(t, 0, LIFT));
-      o.p.lerpVectors(A, B, e); o.p.z += Math.sin(e * Math.PI) * .35; o.s = lerp(sA, sB, u); o.rx = deg * e; o.rz = Math.sin(e * Math.PI) * .09;
+      o.p.lerpVectors(A, B, e); o.p.z += Math.sin(e * Math.PI) * .2; o.s = lerp(sA, sB, u); o.rx = STAND * e; o.rz = Math.sin(e * Math.PI) * .09;
     } else if (t < SNAP) {
-      const q = seg(t, LIFT, SNAP), shake = q * q * q; // 縛られたまま、だんだん激しくあらがう
+      const q = seg(t, LIFT, SNAP), shake = q * q * q; // 起き上がって、だんだん激しく震える
       o.p.copy(B); o.p.x += Math.sin(t / 17) * .045 * shake; o.p.y += Math.sin(t / 13) * .03 * shake; o.s = sB * (1 - .05 * shake);
       o.ry = Math.PI + Math.sin(t / 29) * .07 * shake; o.rz = Math.sin(t / 23) * .05 * shake;
     } else if (t < FLIP) {
       const q = seg(t, SNAP, FLIP), e = io(q);
-      o.p.copy(B); o.p.z += Math.sin(q * Math.PI) * .42; o.s = sB * (.95 + .05 * out(q) + .1 * Math.sin(q * Math.PI)); o.ry = Math.PI * (1 - e); o.rx = deg - Math.sin(q * Math.PI) * .2;
+      o.p.copy(B); o.p.z += Math.sin(q * Math.PI) * .3; o.s = sB * (.95 + .05 * out(q) + .08 * Math.sin(q * Math.PI)); o.ry = lerp(Math.PI, FACE, e); o.rx = STAND - Math.sin(q * Math.PI) * .2;
     } else if (t < SHOW) {
       const q = seg(t, FLIP, SHOW);
-      o.p.copy(B); o.p.z += Math.sin(q * Math.PI) * .07; o.s = sB * (1 + .03 * Math.sin(q * Math.PI)); o.ry = -Math.sin(q * Math.PI) * .12;
+      o.p.copy(B); o.p.z += Math.sin(q * Math.PI) * .07; o.s = sB * (1 + .03 * Math.sin(q * Math.PI)); o.ry = FACE - Math.sin(q * Math.PI) * .12;
     } else if (t < LAND) {
-      const q = seg(t, SHOW, LAND), v = q * q * (2.2 - 1.2 * q); // 溜めてから一気に場へ突き立つ
-      o.p.lerpVectors(B, stand.p, v); o.p.z += Math.sin(q * Math.PI) * .5; o.s = lerp(sB, stand.s, v); o.rx = lerp(deg, STAND, io(q)) + Math.sin(q * Math.PI) * .25; o.ry = Math.sin(q * Math.PI) * .14;
+      const q = seg(t, SHOW, LAND), v = q * q * (2.2 - 1.2 * q); // 溜めてから一気に枠へ突き立つ
+      o.p.lerpVectors(B, stand.p, v); o.p.z += Math.sin(q * Math.PI) * .45; o.s = lerp(sB, stand.s, v); o.rx = STAND + Math.sin(q * Math.PI) * .25; o.ry = FACE + Math.sin(q * Math.PI) * .14;
     } else {
       const q = seg(t, LAND, LAND + 300), wob = Math.sin(q * Math.PI * 3) * (1 - q);
-      o.ry = 0; o.p.copy(stand.p); o.s = stand.s * (1 + Math.sin(q * Math.PI) * .04); o.rx = STAND + wob * .09;
+      o.ry = FACE; o.p.copy(stand.p); o.s = stand.s * (1 + Math.sin(q * Math.PI) * .04); o.rx = STAND + wob * .09;
     }
     return o;
   };
@@ -274,7 +271,6 @@ export function build(ctx) {
   const face = host ? host.fx3dCard(code) : blank('#b0286f'), back = host ? host.fx3dBack() : blank('#6b3a14');
   const card = theCard(tex(face), tex(back)); highW.add(card.g);
   const bolts = edgeBolts(highW);
-  const full = host?.fx3dCardFull?.(code); if (full) card.dress(tex(withText(full, host.fx3dCardText?.(code))))(1); // 効果の文まで書いた札の絵（相手にも読めるように）
   const level = snap?.chain || 1, labelP = onTable(W / 2, H * .27, 2.2);
   const deco = chainFx({ level, kind: 'trap', low: lowW, high: highW, land: LAND, labelAt: { p: labelP, w: CW * sized(labelP, Math.min(W * .52, H * .32)) } });
   const shade = softShadow(); highW.add(shade.m);
@@ -433,26 +429,6 @@ export function build(ctx) {
     },
   };
   return api;
-}
-
-/* 立った札の絵：下の文の欄を広げて、効果の文を全部書く（札の絵の欄は短く切れて「…」になるため）。長い文は字を小さくして収める */
-function withText(full, text) {
-  if (!text) return full;
-  const W = full.width, H = full.height, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'); x.drawImage(full, 0, 0);
-  const bx = W * .055, bw = W * .89, by = H * .53, bh = H * .435, pad = W * .028, font = s => `700 ${s}px "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif`;
-  x.beginPath(); x.roundRect(bx, by, bw, bh, W * .02); x.fillStyle = '#e2d5c9'; x.fill(); x.lineWidth = Math.max(2, W * .007); x.strokeStyle = '#7a3f63'; x.stroke();
-  let size = Math.round(W * .082), lines;
-  for (;; size--) {
-    x.font = font(size); lines = [];
-    let line = '';
-    for (const ch of String(text)) { if (ch === '\n') { lines.push(line); line = ''; continue; } if (line && x.measureText(line + ch).width > bw - pad * 2 && !'、。）」'.includes(ch)) { lines.push(line); line = ch; } else line += ch; }
-    if (line) lines.push(line);
-    if (lines.length * size * 1.34 <= bh - pad * 2 || size <= W * .045) break;
-  }
-  x.fillStyle = '#1b0f18'; x.textBaseline = 'top'; x.textAlign = 'left';
-  lines.forEach((l, i) => x.fillText(l, bx + pad, by + pad + i * size * 1.34));
-  return c;
 }
 
 /** 描く準備・見本の札（本物の絵が無い時） */
