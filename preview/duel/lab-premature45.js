@@ -334,7 +334,7 @@ function panel(R, pick, place, back_) {
     const b = doc.createElement('button'); b.type = 'button'; b.className = 'c';
     b.setAttribute('aria-label', `自分の墓地の${m.def.name}　攻撃力${m.def.atk}　守備力${m.def.def}`);
     const cv = doc.createElement('canvas'); cv.width = m.face.width; cv.height = m.face.height; cv.getContext('2d').drawImage(m.face, 0, 0);
-    const cap = doc.createElement('div'); cap.className = 'cap'; cap.textContent = '自分の墓地';
+    const cap = doc.createElement('div'); cap.className = 'cap'; cap.textContent = R.foe ? '相手の墓地' : '自分の墓地';
     b.append(cv, cap); b.dataset.card = i; box.appendChild(b); return { b, cap };
   });
   const spots = R.zones.map((z, i) => {
@@ -616,7 +616,7 @@ export function build(ctx) {
       z = lerp(z, .016, smoother(seg(t, FIT, SWAP)));
       monAt.visible = true;
       monAt.position.set(zx + Math.sin(t / 24) * w * .02 * strain, zy, z);
-      monAt.quaternion.setFromAxisAngle(AZ, Math.PI * (1 - turn) + Math.sin(t / 90) * .05 * strain).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * (1 - fall) + Math.sin(t / 130) * .045 * strain));
+      monAt.quaternion.setFromAxisAngle(AZ, (R.foe ? 0 : Math.PI * (1 - turn)) + Math.sin(t / 90) * .05 * strain).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * (1 - fall) + Math.sin(t / 130) * .045 * strain));
       mon.card.scale.setScalar(kz);
       const gone = smoother(seg(t, SWAP, END - 20));
       mon.card.opacity(1 - gone); mon.card.children[0].material.opacity = (1 - gone) ** 3;

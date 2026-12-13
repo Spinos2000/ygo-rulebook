@@ -6,7 +6,7 @@ import { release } from './lab-stage.js';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import * as part from './lab-sword45.js?v=20261213020000';
-import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261217130000';
+import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261217200000';
 import { watchSkip } from './lab-skip.js';
 
 const P = 900, CODE = '4354';
@@ -41,10 +41,10 @@ function build(view, host, caster) {
 }
 
 function makeScene(view, host, zone) {
-  const b = build(view, host), { W, H, G, partHost, low, high } = b;
+  const at0 = Number(String(zone).split(':')[0]), b = build(view, host, at0 === 0 || at0 === 1 ? at0 : undefined), { W, H, G, partHost, low, high } = b;
   const flatAt = r => momo.at3d(G.flat(r));
-  const slot = G.flat(view.zones[zone] || view.zones[`${b.mineSeat}:st:2`]), s = momo.at3d(slot), w = Math.min(s.w, s.h) || s.w;
-  const hand = momo.at3d(view.hand0 || slot), g = flatAt(view.piles[`${b.seat}:gy`]) || s;
+  const slot = G.flat(view.zones[zone] || view.zones[`${b.seat}:st:2`]), s = momo.at3d(slot), w = Math.min(s.w, s.h) || s.w;
+  const hand = momo.at3d((b.seat === b.mineSeat ? view.hand0 : view.hand1) || slot), g = flatAt(view.piles[`${b.seat}:gy`]) || s;
   const cast = { face: partHost.fx3dCard(), placed: true, from: { x: hand.x, y: hand.y, w: s.w }, to: { x: s.x, y: s.y, w: w * .86 }, gy: { x: g.x, y: g.y, w: w * .7 } };
   const camera = new THREE.PerspectiveCamera(35, 1, .1, 400);
   camera.fov = 2 * Math.atan(H / 2 / P) * 180 / Math.PI; camera.aspect = W / H;

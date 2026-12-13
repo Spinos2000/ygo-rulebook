@@ -333,17 +333,17 @@ function grains(scene) {
     else add(-.5 + jx, -tall / 2 + (k - 2 - tall), jz, 1);
   }
   const u = { burst: { value: 0 }, gather: { value: 0 }, alpha: { value: 0 }, time: { value: 0 }, orbPos: { value: V(0, 0, 0) }, orbR: { value: 1 },
-    cardPos: { value: V(0, 0, 0) }, W: { value: 1 }, spread: { value: V(1, 1, 1) } };
+    cardPos: { value: V(0, 0, 0) }, W: { value: 1 }, spread: { value: V(1, 1, 1) }, flip: { value: 1 } };
   const base = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry();
   g.index = base.index; g.setAttribute('position', base.attributes.position);
   for (const [name, key, size] of [['aStart', 'start', 3], ['aWide', 'wide', 3], ['aEnd', 'end', 3], ['aSeed', 'seed', 4]])
     g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(p => p[key])), size));
   g.instanceCount = list.length;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float burst, gather, time, orbR, W; uniform vec3 orbPos, cardPos, spread; attribute vec3 aStart, aWide, aEnd; attribute vec4 aSeed;
+    vertexShader: `uniform float burst, gather, time, orbR, W, flip; uniform vec3 orbPos, cardPos, spread; attribute vec3 aStart, aWide, aEnd; attribute vec4 aSeed;
       varying vec3 vc; varying vec2 vq; varying float va;
-      const mat3 TILT = mat3(1., 0., 0., 0., .70710678, .70710678, 0., -.70710678, .70710678);   // 札の向き（手前へ45度）
       void main(){
+        mat3 TILT = mat3(flip, 0., 0., 0., flip * .70710678, .70710678, 0., -flip * .70710678, .70710678);   // 札の向き（手前へ45度。相手が使った時は半回転を打ち消す）
         float B = clamp((burst - aSeed.x * .2) / .8, 0., 1.); B = 1. - pow(1. - B, 3.);
         float G = clamp((gather - aSeed.y * .34) / .66, 0., 1.); G = G * G * (3. - 2. * G);
         float turn = (burst * .5 + gather * 2.2) * (.5 + aSeed.z) + time * .2;
@@ -444,7 +444,9 @@ export function build(ctx) {
       const half = n * cw * 1.07 / 2 + 8, b = ctx.board;
       mid = Math.min(W - half, Math.max(half, b.left + b.width / 2));
     }
-    return measured = { W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: T.fields.map((_, i) => { const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.07, y: y + k * k * 5, rz: k * 4.5, ry: -k * 7 }; }) };
+    measured = { W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: T.fields.map((_, i) => { const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.07, y: y + k * k * 5, rz: k * 4.5, ry: -k * 7 }; }) };
+    if (T.foe) { measured.y = measured.Hh - measured.y; for (const q of measured.slots) { q.y = measured.Hh - q.y; q.rz = -q.rz; } }
+    return measured;
   };
   const screenOf = v => { const p = v.clone().project(ctx.camera); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; };
 
@@ -593,14 +595,14 @@ export function build(ctx) {
         const d = dots.u;
         dots.show(true);
         d.time.value = clock; d.orbPos.value.copy(centre); d.orbR.value = orbR; d.cardPos.value.copy(centre).lerp(pos, lift);
-        d.W.value = wide; d.spread.value.set(R * 1.85, R * 2.15, R * .95);
+        d.flip.value = T.foe ? -1 : 1; d.W.value = wide; d.spread.value.set(R * 1.85, R * 2.15, R * .95);
         d.burst.value = seg(t, BREAK, GATHER + 100); d.gather.value = seg(t, GATHER, SHAPE);
         d.alpha.value = seg(t, BREAK, BREAK + 80) * (1 - ease(seg(t, SHAPE, FACE + 200)));
       }
       const solid = ease(seg(t, SHAPE - 130, FACE + 60));   // 粒が集まりきるのに合わせて、光の中から絵柄が現れる
       s.holder.visible = solid > 0 && t < LEAVE;
       s.holder.position.set(pos.x, pos.y, pos.z + wide * .03);
-      s.holder.rotation.set(Math.PI / 4, 0, 0); s.card.rotation.y = 0; s.card.scale.setScalar(wide / CW); s.card.opacity(solid);
+      s.holder.rotation.set(Math.PI / 4, 0, T.foe ? Math.PI : 0, 'ZXY'); /* 相手が使った時は部品ごと半回転しているので、札はこちらへ向け直す */ s.card.rotation.y = 0; s.card.scale.setScalar(wide / CW); s.card.opacity(solid);
       // オーブを包むやわらかい光。砕ける瞬間にふくらみ、札が集まる時にもう一度ともる
       const crack = Math.exp(-(((t - BREAK - 60) / 130) ** 2)), meet = Math.exp(-(((t - SHAPE) / 200) ** 2)), at = t < GATHER ? centre : pos;
       heart.set(at.x, at.y, at.z, R * (1.05 + .05 * Math.sin(clock * 9) + crack * .9), t < GATHER ? swap * (1 - seg(t, BREAK + 100, BREAK + 500)) * .26 + crack * .3 : meet * .22);

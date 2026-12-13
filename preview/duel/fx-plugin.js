@@ -309,7 +309,7 @@ export function createFxPlugin(deps = {}) {
     let bars = null; // LP の枠を消すのは発動の演出の間だけ（剣が卓に残る3ターンの間は出したまま）
     try {
       const uid = card ? card.uid : (snap.self && snap.self.uid) ?? snap.uid, zone = card ? card.zone : snap.selfAt, turns = card ? card.turns : 0;
-      if (uid == null || !zone || (snap && !snap.me)) return false; // 自分が使った時だけ
+      if (uid == null || !zone) return false; // 置き場（zone の頭の数字）で、どちらの席の札か分かる
       holds.get(uid)?.handle.close();
       if (activate) { bars = hideBars(root); playing++; counted = true; }
       const handle = mod.hold({ ...host, fx3dRoot: () => root }, { activate, zone, turns, uid, skipLead });
@@ -322,7 +322,7 @@ export function createFxPlugin(deps = {}) {
   }
 
   /**
-   * 卓に残る演出を、今の盤に合わせる。cards＝自分の表の魔法・罠 [{ uid, name, d, zone, turns }]、why(uid)＝無くなった訳（'expire'｜'break'｜'gone'）
+   * 卓に残る演出を、今の盤に合わせる。cards＝表の魔法・罠 [{ uid, name, d, zone, turns }]（自分の分が先）、why(uid)＝無くなった訳（'expire'｜'break'｜'gone'）
    */
   function sustain(root, cards = [], why = () => 'gone') {
     try {

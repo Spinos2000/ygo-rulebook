@@ -517,7 +517,7 @@ export function build(ctx) {
   const domeA = dome(scene, true), domeB = dome(scene, true), domeC = dome(scene, true), glaze = dome(scene, false);
 
   /* 棺2つ（自分のリリースの棺／相手を引きずり込む棺）と、光源 */
-  const R1 = makeRig(scene, clip, env), R2 = makeRig(scene, clip, env, true), AL1 = altar(scene, clip, env), AL2 = altar(scene, clip, env);
+  const R1 = makeRig(scene, clip, env, !!C.away), R2 = makeRig(scene, clip, env, !C.away), /* 相手が使った時は、棺の頭の向きを入れ替える */ AL1 = altar(scene, clip, env), AL2 = altar(scene, clip, env);
   R1.holder.visible = R2.holder.visible = false;
   for (const R of [R1, R2]) { R.rig.scale.setScalar(K); }
   // 異次元の裂け目：棺は祭壇のうしろの空間の裂け目から、地面を割らずにせり出す（裂け目の面で切る）

@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261212-2040-fe9fd6ce36';
-import { fullThink } from './ai/levels.js?v=20261212-2040-fe9fd6ce36';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261212-2040-fe9fd6ce36';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261212-2040-fe9fd6ce36';
-import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261212-2040-fe9fd6ce36';
-import { createFxPlugin } from './fx-plugin.js?v=20261212-2040-fe9fd6ce36';
-import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261212-2040-fe9fd6ce36';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261212-2040-fe9fd6ce36';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261212-2040-fe9fd6ce36';
-import { firstEntrance } from './aces.js?v=20261212-2040-fe9fd6ce36';
-import { RULINGS } from './data/rulings.js?v=20261212-2040-fe9fd6ce36';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261212-2040-fe9fd6ce36';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261212-2040-fe9fd6ce36';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261212-2040-fe9fd6ce36';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261212-2040-3130f5ab21';
+import { fullThink } from './ai/levels.js?v=20261212-2040-3130f5ab21';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261212-2040-3130f5ab21';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261212-2040-3130f5ab21';
+import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261212-2040-3130f5ab21';
+import { createFxPlugin } from './fx-plugin.js?v=20261212-2040-3130f5ab21';
+import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261212-2040-3130f5ab21';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261212-2040-3130f5ab21';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261212-2040-3130f5ab21';
+import { firstEntrance } from './aces.js?v=20261212-2040-3130f5ab21';
+import { RULINGS } from './data/rulings.js?v=20261212-2040-3130f5ab21';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261212-2040-3130f5ab21';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261212-2040-3130f5ab21';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261212-2040-3130f5ab21';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261212-2040-fe9fd6ce36';
+import { joinSiteRoom } from './net/site-room.js?v=20261212-2040-3130f5ab21';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261212-2040-fe9fd6ce36';
-import { CARD_POOL } from './data/cardpool.js?v=20261212-2040-fe9fd6ce36';
-import { DECKS } from './data/decks.js?v=20261212-2040-fe9fd6ce36';
-import { SCRIPTS } from './cards/index.js?v=20261212-2040-fe9fd6ce36';
+} from './engine/game.js?v=20261212-2040-3130f5ab21';
+import { CARD_POOL } from './data/cardpool.js?v=20261212-2040-3130f5ab21';
+import { DECKS } from './data/decks.js?v=20261212-2040-3130f5ab21';
+import { SCRIPTS } from './cards/index.js?v=20261212-2040-3130f5ab21';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -412,19 +412,19 @@ function queueBattleFx(prev, next) {
     }).filter(Boolean);
     j.costs.forEach(c => { sigSkip.add(c.u); costShown.add(c.u); });
   }
-  const dimAt = sigs.findIndex(j => j.sig && j.info.key === 'dimmagic' && j.behind && j.info.seal && j.info.me && typeof fxPlugin !== 'undefined' && fxPlugin.has(j.info.name));
+  const dimAt = sigs.findIndex(j => j.sig && j.info.key === 'dimmagic' && j.behind && j.info.seal && typeof fxPlugin !== 'undefined' && fxPlugin.has(j.info.name));
   if (dimAt >= 0) { // 3Dのディメンション・マジック：ここでは流さず取っておく
     const x = fresh.find(f => f.kind === 'resolve' && f.seq === sigs[dimAt].seq), kept = x && dimKeep(prev, sigs[dimAt], x.uid);
     if (kept) { dimWait = kept; sigs.splice(dimAt, 1); }
   }
   // 3Dのテラ・フォーミング／おろかな埋葬も同じ：デッキから札を選び終わるまで取っておく（自分が使った時だけ）
-  const deckAt = dimWait ? -1 : sigs.findIndex(j => j.sig && (j.info.key === 'terra' || j.info.key === 'foolish') && j.behind && j.info.me && typeof fxPlugin !== 'undefined' && fxPlugin.has(j.info.name));
+  const deckAt = dimWait ? -1 : sigs.findIndex(j => j.sig && (j.info.key === 'terra' || j.info.key === 'foolish') && j.behind && typeof fxPlugin !== 'undefined' && fxPlugin.has(j.info.name));
   if (deckAt >= 0) {
     const x = fresh.find(f => f.kind === 'resolve' && f.seq === sigs[deckAt].seq), p = x && x.player;
     if (x) { dimWait = { job: sigs[deckAt], uid: x.uid, p, deck: [...prev.players[p].deck], kind: sigs[deckAt].info.key }; sigs.splice(deckAt, 1); }
   }
   // 候補が1枚だけの時は、選ぶ画面が出ずにそのまま流れる：選ばれた札をここで渡す
-  for (const j of sigs) if (j.sig && !j.info.deckPick && (j.info.key === 'terra' || j.info.key === 'foolish') && j.info.me) { const x = fresh.find(f => f.kind === 'resolve' && f.seq === j.seq); if (x) deckStart({ job: j, p: x.player, deck: prev.players[x.player].deck, kind: j.info.key }, prev, next); }
+  for (const j of sigs) if (j.sig && !j.info.deckPick && (j.info.key === 'terra' || j.info.key === 'foolish')) { const x = fresh.find(f => f.kind === 'resolve' && f.seq === j.seq); if (x) deckStart({ job: j, p: x.player, deck: prev.players[x.player].deck, kind: j.info.key }, prev, next); }
   const jobs = [...battles, ...sigs, ...picks, ...deals].sort((p, q) => p.seq - q.seq);
   picks.forEach(k => sigSkip.add(k.uid));
   // 召喚：素材のカードの位置は今のうちに覚えておき、召喚されたカードの位置は画面を更新してから調べる
@@ -454,6 +454,7 @@ function queueBattleFx(prev, next) {
       const n = next.cards[u]; if (!n || counted.has(u) || !['gy', 'banished'].includes(n.zone)) return;
       counted.add(u); bumpCnt(`${n.owner}:${n.zone}`, 1);
     });
+    let deckShown = null; // 3Dのテラ・フォーミング／おろかな埋葬を出した（選んだ札の2Dの演出は重ねない）
     let dimShown = false; // 3Dのディメンション・マジックを出した（後の魔力の弾と、呼び出しの演出は重ねない）
     for (const j of jobs) {
       fxStage(true);
@@ -473,6 +474,7 @@ function queueBattleFx(prev, next) {
       const casting = typeof fxPlugin !== 'undefined' && fxPlugin.casting?.();
       if (casting && !(j.sig && j.srcUid === casting.uid)) fxPlugin.castEnd();
       if (dimShown && j.pick === 'dimbolt') continue;
+      if (deckShown && j.pick === deckShown) continue;
       if (j.deal) { // 暗黒界の取引：出せない時は、今までの手札の移動に戻す
         if (typeof oppHold === 'function') await oppHold();
         let ok = false;
@@ -520,6 +522,7 @@ function queueBattleFx(prev, next) {
       const behindT = j.behind ? setTimeout(behindOpen, j.info.key === 'humble' ? 900 : j.info.key === 'terra' ? 4000 : j.info.key === 'foolish' ? 1500 : j.info.key === 'fusion' || j.info.key === 'tomb' ? 2200 : 1300) : null;
       let plugged = false; // 差しこみ口の演出を出したら、今の演出は出さない
       if (j.sig && fxMode() !== 'none') { try { plugged = await fxPlugin.tryPluginFx(ROOT, { ...j.info, castUid: j.srcUid }); } catch (e) { console.error(e); } }
+      if (plugged && j.info.deckPick) deckShown = j.info.key;
       if (j.sig && !plugged && typeof fxPlugin !== 'undefined') fxPlugin.castEnd?.(); // 今の演出に戻る時は、発動の演出を消してから
       if (j.sig && j.info.dim) {
         if (plugged) { dimShown = true; pendingSummons = pendingSummons.filter(s => s.uid !== j.info.dim.pick || s.ace); }
@@ -651,7 +654,8 @@ function dimStart(prev, next, fresh, jobs) {
   const hit = fresh.find(y => y.kind === 'destroy' && y.src === w.uid), h = hit && prev.cards[hit.uid], c = called && next.cards[called.uid];
   const card = (st, u) => ({ uid: u, d: defOf(st, u), atk: currentAtk(st, u), def: currentDef(st, u) });
   if (c && h && h.zone === 'mzone' && h.controller !== w.p && c.index !== null) {
-    w.job.info.dim = { rel: { ...w.relCard, zone: w.relZone }, hand: w.hand.filter(u => u !== w.uid && defOf(next, u).race === '魔法使い族').map(u => card(next, u)),
+    w.job.info.dim = { rel: { ...w.relCard, zone: w.relZone }, // 相手が使った時は、呼び出した札だけ渡す（相手の手札の中身は演出にも見せない）
+      hand: w.p === ME() ? w.hand.filter(u => u !== w.uid && defOf(next, u).race === '魔法使い族').map(u => card(next, u)) : [card(next, called.uid)],
       foes: prev.players[1 - w.p].mzone.filter(u => u !== null).map(u => ({ ...card(prev, u), zone: `${1 - w.p}:mz:${prev.cards[u].index}` })),
       pick: called.uid, zone: `${c.controller}:mz:${c.index}`, def: c.position === 'def', foe: hit.uid };
   }
@@ -662,6 +666,12 @@ function deckStart(w, prev, next) {
   const gone = w.kind === 'terra' ? next.players[w.p].hand : next.players[w.p].gy;
   const pick = gone.find(u => w.deck.includes(u));
   if (pick === undefined) return;
+  if (w.p !== ME()) { // 相手が使った時：相手の山札の中身は渡さない。選んだ札（手札に加える時に見せる・墓地へ行く）と、伏せたままの候補だけ
+    const list = Array.from({ length: Math.min(4, w.deck.length - 1) }, (_, i) => ({ uid: `back${i}`, d: null }));
+    list.splice(pick % (list.length + 1), 0, { uid: pick, d: defOf(next, pick), atk: currentAtk(next, pick), def: currentDef(next, pick) });
+    w.job.info.deckPick = { list, pick, count: w.deck.length };
+    return;
+  }
   const fits = u => w.kind === 'terra' ? defOf(next, u).kind === 'spell' && defOf(next, u).subtype === 'フィールド' : defOf(next, u).kind === 'monster';
   const names = new Set([defOf(next, pick).name]), list = [pick];
   for (const u of w.deck) { const d = defOf(next, u); if (list.length < 5 && fits(u) && !names.has(d.name)) { names.add(d.name); list.push(u); } }
@@ -681,7 +691,7 @@ function holdSync() {
   try {
     if (typeof fxPlugin === 'undefined' || !fxPlugin.sustain) return;
     const on = S && S.winner === null && fxMode() !== 'none';
-    const list = on ? S.players[ME()].szone.filter(u => u !== null && u !== undefined && S.cards[u].faceUp && !(S.chain || []).some(l => l.uid === u)).map(u => { // チェーンに乗っている間（効果が出る前）は、まだ出さない
+    const list = on ? [...S.players[ME()].szone, ...S.players[OPP()].szone].filter(u => u !== null && u !== undefined && S.cards[u].faceUp && !(S.chain || []).some(l => l.uid === u)).map(u => { // チェーンに乗っている間（効果が出る前）は、まだ出さない
       const c = S.cards[u], d = defOf(S, u);
       return { uid: u, name: d.name, d, zone: `${c.controller}:st:${c.index}`, turns: c.counters?.swordTurns ?? 0 };
     }) : [];
@@ -1012,7 +1022,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261212-2040-fe9fd6ce36', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261212-2040-3130f5ab21', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2023,7 +2033,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261212-2040-fe9fd6ce36';
+const DUEL_BUILD = '20261212-2040-3130f5ab21';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');

@@ -386,6 +386,7 @@ export function build(ctx) {
   const picks = B.monsters.map(m => make(m.face));
   for (const c of picks) c.holder.traverse(o => { if (o.isMesh) o.renderOrder = 3.1; });
   const castCard = cc ? make(cc.face) : null;
+  if (B.foe && castCard) castCard.card.rotation.z = Math.PI; // 部品ごと半回転しているので、発動した札はこちらから読める向きに
 
   /* ---- 選ぶ ---- */
   const sel = { card: -1 };
@@ -407,7 +408,7 @@ export function build(ctx) {
       y = top - 62 - ch / 2;
       // 墓と穴は盤の中央の小さな範囲なので、入る高さがあれば札と案内を穴より上に置いて隠さない
       const parent = bg.m.parent;
-      if (parent) {
+      if (parent && !B.foe) {
         parent.updateMatrixWorld(); ctx.camera.updateMatrixWorld();
         const rimTop = (1 - parent.localToWorld(V(O.x, O.y + R * 1.2, 0)).project(ctx.camera).y) / 2 * Hh;
         if (rimTop - 50 - ch >= 40) y = rimTop - 50 - ch / 2;
@@ -415,8 +416,11 @@ export function build(ctx) {
       const half = n * cw * 1.08 / 2 + 8, b = ctx.board;
       mid = Math.min(W - half, Math.max(half, b.left + b.width / 2));
     }
-    if (old && Math.abs(y - old.y) > .5) y = old.y + (y - old.y) * .6;
-    return measured = { at: now(), W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: B.monsters.map((_, i) => { const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.08, y: y + k * k * 4, rz: k * 4, ry: -k * 6 }; }) };
+    const was = old && (B.foe ? old.Hh - old.y : old.y); // 相手が使った時は、上下を入れ替える前の高さと比べる
+    if (old && Math.abs(y - was) > .5) y = was + (y - was) * .6;
+    measured = { at: now(), W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: B.monsters.map((_, i) => { const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.08, y: y + k * k * 4, rz: k * 4, ry: -k * 6 }; }) };
+    if (B.foe) { measured.y = measured.Hh - measured.y; for (const q of measured.slots) { q.y = measured.Hh - q.y; q.rz = -q.rz; } } // 相手が使った時：候補は相手側（上）に並べる
+    return measured;
   };
 
   // 画面で並んでいた札の位置と大きさから、同じ見え方になる3Dの置き方を作る（瞬間移動に見せない）

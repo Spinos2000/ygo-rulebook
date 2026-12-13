@@ -245,10 +245,16 @@ export function battlePart(cfg) {
       Object.assign(partHost, { __duel: { state: { cards } }, document: { getElementById: () => ({ shadowRoot: root }) } });
     }
 
+    /* 相手（CPU・対戦相手）が使った時（12-13 MOMO）：テラ・フォーミングとおろかな埋葬は、部品の立体を盤の中心で半回転して、相手側からの見え方にする。
+     * 部品には、発動した札の場所を盤の中心で点対称にして渡す（半回転した後で、本当の場所に重なる） */
+    const foe = caster !== mineSeat, spun = foe && (cfg.kind === 'terra' || cfg.kind === 'burial');
+    const mid = at(G.board), across = q => (q ? { ...q, x: 2 * mid.x - q.x, y: 2 * mid.y - q.y } : q);
+    const partCast = spun ? { ...cast, from: across(cast.from), to: across(cast.to), gy: across(cast.gy) } : cast;
+
     let built = false;
     const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || (snap?.land?.self && view.zones[snap.land.self] ? snap.land.self : emptySt), self, partHost, cast, isBuilt: () => built })
-      : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, partHost, isBuilt: () => built })
-      : deckKind ? decking({ snap, host, view, G, caster, partHost, isBuilt: () => built })
+      : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, mineSeat, partHost, isBuilt: () => built })
+      : deckKind ? decking({ snap, host, view, G, caster, mineSeat, partHost, isBuilt: () => built })
       : cfg.kind === 'dealing' ? dealing({ snap, host, partHost, mineSeat, caster })
       : storm ? storming({ snap, host, view, G, mineSeat, caster, partHost, isBuilt: () => built }) : null;
     const manual = !!R?.manual; // 見本：指で選ぶまで待つ（対戦は自動）
@@ -262,14 +268,16 @@ export function battlePart(cfg) {
     camera.fov = 2 * Math.atan(H / 2 / P) * 180 / Math.PI; camera.aspect = W / H;
     const scene = new THREE.Scene();
     let fx; // 組み立てに失敗した時は、足した部品を片づけてから今の演出へ
-    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, dealing: cfg.kind === 'dealing' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, cyclone: storm ? R : undefined, physics: storm ? physics : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
+    try { fx = cfg.mod.build({ renderer: high.r, scene, camera, host: partHost, tex, stand: true, wide: true, chain: true, redraw: () => {}, cast: partCast, board: G.board, reborn: revive ? R : undefined, terra: cfg.kind === 'terra' ? R : undefined, dealing: cfg.kind === 'dealing' ? R : undefined, burial: cfg.kind === 'burial' ? R : undefined, dimension: cfg.kind === 'dimension' ? R : undefined, cyclone: storm ? R : undefined, physics: storm ? physics : undefined, ext: fxPost && ext ? Object.assign(ext, { look: fxPost.look }) : ext,
       get guard() { return guard(); }, get targets() { return cfg.kind === 'aimed' ? aim() : null; } }); } catch (e) { R?.box.remove(); R?.done?.(); throw e; }
     built = true;
     const highPost = () => fxPost || high.post;
 
     for (const o of fx.low || []) o.layers.set(1);
     const world = new THREE.Group();
-    for (const o of [...scene.children]) if (!o.isLight) world.add(o);
+    let holder = world;
+    if (spun) { holder = new THREE.Group(); holder.position.set(2 * mid.x, 2 * mid.y, 0); holder.rotation.z = Math.PI; world.add(holder); }
+    for (const o of [...scene.children]) if (!o.isLight) holder.add(o);
     scene.add(world);
 
     /* 盤の外の舞台（羽根帚だけ） */
@@ -529,7 +537,7 @@ export function battlePart(cfg) {
     const tap = q => box.querySelector(q)?.click(); // 部品はキーボードの押下（click）でも同じに動く
     const turn = () => { const pad = box.querySelector('.pad'), o = { bubbles: true, isPrimary: true, pointerId: 7, button: 0, clientY: 200 }; pad?.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 100 })); pad?.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: 170 })); }; // 横に滑らせる＝守備表示
     return {
-      box,
+      box, foe: caster !== mineSeat,
       steps: [[450, () => tap(`[data-card="${chosenIdx}"]`)],
         ...(land.def ? [[900, () => turn()]] : []), [land.def ? 1900 : 1400, () => tap(`[data-zone="${landIdx}"]`)]],
       ui: box, defRatio: 1, monsters, sample, piles,
@@ -544,12 +552,12 @@ export function battlePart(cfg) {
   /**
    * テラ・フォーミング（ctx.terra）・おろかな埋葬（ctx.burial）の「卓」。デッキの候補と選んだ札は対戦の写しから。指は選んだ札を自動で押す
    */
-  function decking({ snap, host, view, G, caster, partHost, isBuilt }) {
+  function decking({ snap, host, view, G, caster, mineSeat, partHost, isBuilt }) {
     const d = snap ? snap.deckPick : { list: [{ uid: 1, code: cfg.code, name: '' }], pick: 1, count: 20 };
     if (!d) throw new Error('選んだ札が無い');
     const at = d.list.findIndex(c => c.uid === d.pick);
     if (at < 0) throw new Error('選んだ札が候補に無い');
-    const list = d.list.map(c => ({ code: c.code, name: c.name, face: partHost.fx3dCard(c.code) }));
+    const list = d.list.map(c => ({ code: c.code, name: c.name || '', face: c.code ? partHost.fx3dCard(c.code) : partHost.fx3dBack() })); // code の無い札＝相手の山札の、伏せたままの候補
     const count = { textContent: String(d.count) };
     const spot = key => ({ getBoundingClientRect: () => (isBuilt() ? view.piles[key] : G.flat(view.piles[key])), querySelector: q => (q === '.cnt' ? count : null) });
     if (!view.piles[`${caster}:deck`] || !view.piles[`${caster}:gy`]) throw new Error('デッキか墓地の置き場が見つからない');
@@ -562,14 +570,15 @@ export function battlePart(cfg) {
     const area = view.hand0 || view.hand1 || { left: innerWidth / 2 - 30, top: innerHeight - 110, width: 60, height: 90, right: innerWidth / 2 + 30, bottom: innerHeight - 20 };
     const hand = { querySelectorAll: () => [{ getBoundingClientRect: () => area }], getBoundingClientRect: () => area };
     let added = null;
+    const to = (caster === mineSeat ? view.hand0 : view.hand1) || area; // 選んだ札が降りる手札
     const tap = () => box.querySelectorAll('button')[at]?.click();
     return {
-      box, ui: box, hand, deck: spot(`${caster}:deck`), grave: spot(`${caster}:gy`), arm: arms, fields: list, monsters: list, graves: [[], []],
+      box, ui: box, foe: caster !== mineSeat, hand, deck: spot(`${caster}:deck`), grave: spot(`${caster}:gy`), arm: arms, fields: list, monsters: list, graves: [[], []],
       add(i) { // テラ・フォーミング：選んだ札が手札へ降りる先
         added?.remove();
-        const face = list[i].face, w = Math.min(70, area.height * .7 || 60), h = w * 86 / 59;
+        const face = list[i].face, w = Math.min(70, to.height * .7 || 60), h = w * 86 / 59;
         added = document.createElement('canvas'); added.width = face.width; added.height = face.height; added.getContext('2d').drawImage(face, 0, 0);
-        added.style.cssText = `position:fixed;left:${area.left + area.width / 2 - w / 2}px;top:${Math.min(innerHeight - h - 8, area.top + 4)}px;width:${w}px;height:${h}px;border-radius:5px`;
+        added.style.cssText = `position:fixed;left:${to.left + to.width / 2 - w / 2}px;top:${Math.max(8, Math.min(innerHeight - h - 8, to.top + 4))}px;width:${w}px;height:${h}px;border-radius:5px`;
         box.appendChild(added); return added;
       },
       remove() { added?.remove(); added = null; },
@@ -606,7 +615,7 @@ export function battlePart(cfg) {
    * リリースする札・手札の魔法使い・壊す札は対戦で選び終わっているので、同じ順に自動で指を動かす。
    * 盤の札は、その場所に置いた札（place）を「選べる札」として渡す（部品が隠したり光らせたりする）
    */
-  function sealing({ snap, host, view, G, caster, partHost, isBuilt }) {
+  function sealing({ snap, host, view, G, caster, mineSeat, partHost, isBuilt }) {
     const d = snap ? snap.dim : { rel: { uid: 1, code: cfg.code, name: '', zone: `${caster}:mz:2` }, hand: [{ uid: 2, code: cfg.code, name: '' }], foes: [{ uid: 3, code: cfg.code, name: '', zone: `${1 - caster}:mz:2` }], pick: 2, zone: `${caster}:mz:2`, def: false, foe: 3 };
     if (!d) throw new Error('この形（壊さない・自分の札を壊す）は見本に無い');
     const hi = d.hand.findIndex(c => c.uid === d.pick), fi = d.foes.findIndex(c => c.uid === d.foe);
@@ -635,8 +644,8 @@ export function battlePart(cfg) {
     box.appendChild(css);
     if (host) document.body.appendChild(box);
     /* 手札の魔法使い：手札の場所に並べる */
-    const area = view.hand0 || view.hand1, cw = Math.min(84, innerWidth / (d.hand.length + 1)), ch = cw * 86 / 59;
-    const cx = area ? area.left + area.width / 2 : innerWidth / 2, top = Math.min(innerHeight - ch - 8, area ? area.top : innerHeight - ch - 8);
+    const away = caster !== mineSeat, area = (away ? view.hand1 : view.hand0) || view.hand0 || view.hand1, cw = Math.min(84, innerWidth / (d.hand.length + 1)), ch = cw * 86 / 59;
+    const cx = area ? area.left + area.width / 2 : innerWidth / 2, top = Math.max(8, Math.min(innerHeight - ch - 8, area ? area.top : innerHeight - ch - 8));
     const hand = d.hand.map((c, i) => {
       const face = partHost.fx3dCard(c.code), el = document.createElement('canvas'); el.width = face.width; el.height = face.height; el.getContext('2d').drawImage(face, 0, 0);
       el.style.cssText = `position:fixed;left:${cx + (i - (d.hand.length - 1) / 2) * cw * 1.08 - cw / 2}px;top:${top}px;width:${cw}px;height:${ch}px;border-radius:5px`;
@@ -647,7 +656,7 @@ export function battlePart(cfg) {
     let landed = null;
     const tap = (row, i) => box.querySelector(`button[data-s="${row}"][data-i="${i}"]`)?.click();
     return {
-      box, ui: box, rel, hand, foes, handBox: null, piles: [gy(caster), gy(1 - caster)], counts: [null, null], base: [0, 0],
+      box, ui: box, away, rel, hand, foes, handBox: null, piles: [gy(caster), gy(1 - caster)], counts: [null, null], base: [0, 0],
       landAt: d.zone === d.rel.zone ? null : { getBoundingClientRect: () => flatCard(d.zone) },
       land(on) {
         if (on && !landed && host) landed = host.fx3dPlace(d.zone, hand[hi].face, d.def, d.pick);
