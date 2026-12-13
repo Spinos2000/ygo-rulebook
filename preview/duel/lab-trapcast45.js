@@ -3,11 +3,10 @@
 // 向き：表は相手側へ。使った人の画面では札の裏が見える。相手が使った罠はめくれて、表がこちらを向く（12-14 先輩）。画面の正面へは大きく出さない
 // 6素材：①メイン背景＝置き場の下から卓へにじむ赤紫の魔力の光 ②背景エフェクト＝卓を這う立体の紫の霧 ③メインオブジェクト＝伏せ札そのもの（厚みと光沢）
 //        ④その効果＝札の縁を走る稲光と表面をなでる光 ⑤サブ＝札からはがれて舞う光の欠片 ⑥メインエフェクト＝立った瞬間の衝撃（卓の札も揺れる）
-// チェーンの段（snap.chain）は lab-chainfx.js が足す。卓の角度は変えない。音はまだ
+// チェーンが重なっても見た目は変えない（12-14 先輩）。卓の角度は変えない。音はまだ
 import { THREE } from './lab-3d.js';
 import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261217210000';
 import { softMotes } from './lab-soft.js';
-import { chainFx } from './lab-chainfx.js?v=20261217240000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
 export const LIFT = 480, SNAP = 760, FLIP = 1200, SHOW = 1420, LAND = 1820, END = 3200;
@@ -271,8 +270,6 @@ export function build(ctx) {
   const face = host ? host.fx3dCard(code) : blank('#b0286f'), back = host ? host.fx3dBack() : blank('#6b3a14');
   const card = theCard(tex(face), tex(back)); highW.add(card.g);
   const bolts = edgeBolts(highW);
-  const level = snap?.chain || 1, labelP = onTable(W / 2, H * .27, 2.2);
-  const deco = chainFx({ level, kind: 'trap', low: lowW, high: highW, land: LAND, labelAt: { p: labelP, w: CW * sized(labelP, Math.min(W * .52, H * .32)) } });
   const shade = softShadow(); highW.add(shade.m);
   const halo = softHalo(); highW.add(halo.m);
   const tail = softMotes(highW, 230, { order: 3.5 }), dust = softMotes(highW, 300, { order: 3.6 }), flakes = shards(150); highW.add(flakes.mesh);
@@ -369,7 +366,6 @@ export function build(ctx) {
     const k = seg(t, 60, 500) * (tt < LAND ? .8 : .78 + .3 * (1 - seg(tt, LAND, LAND + 450))) * (1 - io(seg(tt, LAND + 420, END - 120))) * (1 + amp * .1 * Math.sin(t / 700));
     halo.set(stand.base.x, stand.base.y, stand.w, stand.h * .3, seg(t, LAND, LAND + 120) * (1 - io(seg(tt, END - 420, END - 20))) * (1 - amp * (.18 + .12 * Math.sin(t / 560))));
     light.set(cx, cy, R, k, time);
-    deco?.set(t, stand.base, sC * CW * 1.25, chain ? 1 : 1 - io(seg(t, END - 500, END)));
     const push = out(seg(tt, LAND, LAND + 650)) * 1.1, fk = seg(t, 250, 900) * (1 - io(seg(tt, LAND + 620, END - 40)));
     for (const [i, f] of fogs.entries()) f.set(cx, cy, lerp(.8, 3.4, out(seg(tt, 250, LAND))) + out(seg(tt, LAND, LAND + 800)) * 4.2, push * (i ? 1.3 : 1), fk, time);
   };
@@ -409,8 +405,8 @@ export function build(ctx) {
         render();
         if (api.quiet) return; // 効果の演出へ移った後は、盤の見た目にも重なりの順にも触らない
         if (seen) host.fx3dHide(uid, true); // 伏せ札 // 本物の札（手札または置き場）は、演出の間は隠して終わったら戻す
-        const q = seg(t, LAND, LAND + 420), hit = seg(t, SNAP, SNAP + 300), amp = (t >= LAND && t < LAND + 420 ? 7 * (1 - q) ** 2 : t >= SNAP && t < SNAP + 300 ? 4 * (1 - hit) ** 2 : 0) + (deco?.shake(t) || 0), sx = amp * Math.sin(t / 15), sy = amp * Math.cos(t / 11);
-        host.fx3dLook(lightAt(t) + (deco?.light(t) || 0), sx, sy);
+        const q = seg(t, LAND, LAND + 420), hit = seg(t, SNAP, SNAP + 300), amp = (t >= LAND && t < LAND + 420 ? 7 * (1 - q) ** 2 : t >= SNAP && t < SNAP + 300 ? 4 * (1 - hit) ** 2 : 0), sx = amp * Math.sin(t / 15), sy = amp * Math.cos(t / 11);
+        host.fx3dLook(lightAt(t), sx, sy);
         const m = amp ? `${sx}px ${sy}px` : '';
         if (m !== shook) { shook = m; low.r.domElement.style.translate = high.r.domElement.style.translate = m; } // 札と卓は一緒に揺れる
         // 札が手札の上にある間だけ手札より手前。離れたら手札の後ろ（演出は手札より手前に出さない）

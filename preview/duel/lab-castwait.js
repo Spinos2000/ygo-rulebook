@@ -3,7 +3,7 @@
 // 盤の見た目は自分の <style> と data-fxw の印だけで変える（style の覚え戻しはしない。選ぶマスの光はそのまま見える）。
 // 使うのは対戦の差しこみ口（fx-plugin.js）だけ。盤面は渡された view（boardWindow の view()）と root で知る。長さはこちらで足さない
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
-import * as cast from './lab-cast.js?v=20261217210000';
+import * as cast from './lab-cast.js?v=20261217270000';
 import { LEAD } from './lab-activate.js?v=20261207010000';
 import { watchSkip } from './lab-skip.js';
 

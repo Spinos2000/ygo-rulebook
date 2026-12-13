@@ -8,7 +8,7 @@
 // 表に無いカード・読み込みの失敗・時間切れ・重い端末は、自動で今の演出に戻る。
 export default {
   // 発動の演出 → 置いた所で光と霧が流れ続ける（相手が考え中）の部品。cast:true の札の発動で出る（12-13）
-  __cast: { part: 'lab-castwait.js', v: '20261217210000' },
+  __cast: { part: 'lab-castwait.js', v: '20261217270000' },
   '暗黒界の取引': { part: 'lab-bt-dealing.js', v: '20261217210000', slow: 6000, cast: true },
   'サイクロン': { part: 'lab-bt-cyclone.js', v: '20261217210000', slow: 6000, cast: true },
   'ハーピィの羽根帚': { part: 'lab-bt-harpie.js', v: '20261217210000', cast: true },
