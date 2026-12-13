@@ -306,6 +306,14 @@ if (tilt) {
 bar.appendChild(counts);
 bar.title = '手札の札を押して発動。演出中は2回押すと飛ばす';
 
+/* 演出が始まってから「もう一度」を押すまでは、下の対戦の卓に指を渡さない（盤を押すと手札トレイが閉じて、操作欄が出てしまう・12-13）。
+ * 下の操作欄（エンドへ など）は見本では使わないので、いつも渡さない。見本の自分のボタンとサイクロンの選ぶボタンは卓の外なので、そのまま押せる */
+for (const type of ['pointerdown', 'pointerup', 'click', 'dblclick', 'touchstart', 'touchend', 'contextmenu']) root().addEventListener(type, e => {
+  if (!busy && !e.target.closest?.('#dock')) return;
+  e.stopPropagation();
+  if (type === 'contextmenu') e.preventDefault();
+}, { capture: true, passive: type !== 'contextmenu' });
+
 /* 手札の札を押す：卓のふだんの操作は止めて、この見本の「選ぶ」にする */
 for (const type of ['pointerdown', 'pointerup', 'click', 'dblclick']) root().addEventListener(type, e => {
   const el = e.target.closest?.('#hand0 [data-uid]');
