@@ -182,6 +182,44 @@ export function createFxPlugin(deps = {}) {
     return withTimeout(importer(url(STAGE_FILE)), prepMs, '描く場');
   })();
   const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+  /* ---------- 発動の演出と「相手が考え中」の待ち（表の __cast の部品と、cast:true の行。12-13 MOMO） ----------
+   * castStart（発動した時）→ 置き終わるまで待つ → その後は光と霧が流れ続ける → 効果の演出（tryPluginFx に info.castUid）へ重ねて渡す。
+   * 出せない時は castReady が false（呼び出し側は今までの光と移動のまま） */
+  let castMod = null, castPromise = null, cast = null; // cast＝{ uid, player, h }：いま出ている発動の演出
+  const shown = new Set(); // 発動の演出を見せた札：効果の演出は、部品の「発動の動き」の分を飛ばして始める
+  const loadCast = () => castPromise ||= (async () => {
+    await loadTable();
+    const row = table.__cast;
+    if (!row || row.off || !row.part || table.__off === true) return null;
+    const [, m] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, '発動の演出');
+    await withTimeout(Promise.resolve(m.prepare()), prepMs, '発動の演出の準備');
+    return (castMod = m);
+  })().catch(e => { log('発動の演出を読めない→今の光と移動', e && e.message); return null; });
+  const castReady = name => {
+    try {
+      if (!canPlugin() || !table || table.__off === true || !table[name]?.cast || table[name].off) return false;
+      if (!castMod) { loadCast(); return false; }
+      return true;
+    } catch { return false; }
+  };
+  const castEnd = () => { const c = cast; cast = null; try { c?.h.end(); } catch (e) { log('発動の演出の片付けに失敗', e && e.message); } };
+  const castWait = on => { try { cast?.h.wait(on); } catch { /* 任意 */ } };
+  const castAsk = () => { try { cast?.h.ask?.(); } catch { /* 任意 */ } };
+  const casting = () => (cast && cast.h.alive ? { uid: cast.uid, player: cast.player } : null);
+  /** o：{ uid, player, me, code, d, zone, from, fromSet, speed }。返り値は、置き終わったら解ける Promise */
+  function castStart(root, o) {
+    castEnd();
+    try {
+      const view = boardWindow(root, deps.global || globalThis), bars = hideBars(root);
+      const h = castMod.start(root, { ...o, view: () => view.view(), card: () => deps.cardImg(o.d), cardFull: () => deps.cardImg(o.d, undefined, undefined, true), back: () => deps.backImg() });
+      const landed = Promise.race([h.landed, new Promise(ok => setTimeout(ok, 8000))]); // 描き直しが止まる端末でも、対戦は先へ進む
+      cast = { uid: o.uid, player: o.player, h, landed };
+      shown.add(o.uid);
+      const row = rowOf(o.d?.name); if (row) loadPart(o.d.name, row); // 効果の演出の準備は、置く動きの間に始める（置き終わってから待たせない）
+      return landed.then(() => { bars(); });
+    } catch (e) { log('発動の演出を始められない', e && e.message); castEnd(); return Promise.resolve(); }
+  }
+
   /** 描く準備。シェーダーは裏で作るので時間がかかっても画面は止まらない。演出が始まったら中断して、終わってからやり直す */
   async function prepared(stage, mod, row) {
     if (row.hold) { while (playing) await sleep(200); return mod.prepare(); } // hold:true＝自分で描く面を持つ「残る演出」
@@ -209,9 +247,10 @@ export function createFxPlugin(deps = {}) {
     try {
       if (!canPlugin()) return;
       await loadTable();
-      const list = (names || []).filter(n => rowOf(n) && !parts.has(n));
-      if (!list.length) return;
+      const list = (names || []).filter(n => rowOf(n) && !parts.has(n)), needCast = (names || []).some(n => table[n]?.cast);
+      if (!list.length && !needCast) return;
       await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
+      if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
       for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
   }
@@ -221,25 +260,30 @@ export function createFxPlugin(deps = {}) {
     try {
       if (!info || !canPlugin()) return false;
       await loadTable();
+      const castUid = info.castUid, skipLead = castUid != null && shown.delete(castUid) && !!castMod; // 発動の動きはもう見せた
       const name = info.name || (info.self && info.self.d && info.self.d.name);
       const row = name ? rowOf(name) : null;
       if (!row) return false;
       const got = await withTimeout(loadPart(name, row), loadMs, `準備が間に合わない（${name}）`).catch(e => { log(`${e && e.message}→今回は今の演出`); return null; });
       if (!got) return false;
+      if (cast && cast.uid === castUid) await cast.landed; // 置く途中で返事が決まっても、置き終わってから効果へ
       const { snap, defs } = snapshotOf({ ...info, name });
       if (info.d && info.d.code !== undefined && !defs.has(String(info.d.code))) defs.set(String(info.d.code), { d: info.d }); // 手札から発動した札（盤面に無い）の絵
       const view = boardWindow(root, deps.global || globalThis);
       const chosen = snap.dest[0] || snap.target || null;
+      /* 発動の演出から渡す：盤の見た目を戻して光と霧を一番手前に残し、効果の演出の面はすぐ出して上に重ねる（間があかないように） */
+      const handoff = () => { if (cast && cast.uid === castUid) { castEnd(); return true; } return false; };
+      const mountFx = (low, high) => { const over = handoff(); view.mount(low, high); if (over) for (const c of [low, high]) { c.style.transition = 'none'; c.style.opacity = '1'; } };
       const host = {
         fx3dCard: code => { const x = defs.get(String(code)); if (!x) throw new Error(`札の絵が無い：${code}`); return deps.cardImg(x.d, x.atk, x.def); },
         fx3dBack: () => deps.backImg(),
         fx3dChosen: () => chosen,
         fx3dBoard: () => snap.board,
         fx3dSnapshot: () => snap, // 演出が使えるのはこの写しだけ
-        fx3dView: () => view.view(), fx3dMount: (low, high) => view.mount(low, high), fx3dHide: (uid, back) => view.hide(uid, back), fx3dLook: (light, sx, sy) => view.look(light, sx, sy), // 盤面の見た目の窓口（boardWindow）
+        fx3dView: () => view.view(), fx3dMount: mountFx, fx3dHide: (uid, back) => view.hide(uid, back), fx3dLook: (light, sx, sy) => view.look(light, sx, sy), // 盤面の見た目の窓口（boardWindow）
         fx3dPlace: (key, canvas, def, uid) => view.place(key, canvas, def, uid), fx3dUnplace: el => view.unplace(el),
       };
-      if (got.hold) return await startHold(root, got.mod, host, snap, name, true);
+      if (got.hold) { handoff(); return await startHold(root, got.mod, host, snap, name, true, undefined, skipLead); }
       playing++;
       try {
       return await new Promise(resolve => {
@@ -249,7 +293,7 @@ export function createFxPlugin(deps = {}) {
         const guard = setTimeout(() => { log(`${name}：${maxPlayMs}ms 経っても終わらない→切り上げ`); finish(true); }, maxPlayMs);
         let after = 0;
         try {
-          handle = got.stage.play(got.file, got.mod, host, () => { after = setTimeout(() => finish(true), 60); });
+          handle = got.stage.play(got.file, got.mod, host, () => { after = setTimeout(() => finish(true), 60); }, skipLead ? castMod.LEAD : 0);
           if (!handle) { finish(false); return; }
         } catch (e) { log(`${name}：始まる前に失敗→今の演出`, e && e.message); try { got.stage.clear?.(); } catch { /* 片付けは任意 */ } finish(false); }
       });
@@ -258,7 +302,7 @@ export function createFxPlugin(deps = {}) {
   }
 
   /** 卓に残る演出を始める。activate＝発動の再生から（終わるまで待つ）。失敗は false（今の演出へ） */
-  async function startHold(root, mod, host, snap, name, activate, card) {
+  async function startHold(root, mod, host, snap, name, activate, card, skipLead) {
     let counted = false;
     let bars = null; // LP の枠を消すのは発動の演出の間だけ（剣が卓に残る3ターンの間は出したまま）
     try {
@@ -266,7 +310,7 @@ export function createFxPlugin(deps = {}) {
       if (uid == null || !zone || (snap && !snap.me)) return false; // 自分が使った時だけ
       holds.get(uid)?.handle.close();
       if (activate) { bars = hideBars(root); playing++; counted = true; }
-      const handle = mod.hold({ ...host, fx3dRoot: () => root }, { activate, zone, turns, uid });
+      const handle = mod.hold({ ...host, fx3dRoot: () => root }, { activate, zone, turns, uid, skipLead });
       holds.set(uid, { handle, turns, name });
       await withTimeout(handle.done, maxPlayMs, name);
       await showBars(bars);
@@ -302,5 +346,5 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { tryPluginFx, warm, has, sustain, busy };
+  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting };
 }

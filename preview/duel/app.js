@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261212-2040-c86ca769f1';
-import { fullThink } from './ai/levels.js?v=20261212-2040-c86ca769f1';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261212-2040-c86ca769f1';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261212-2040-c86ca769f1';
-import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261212-2040-c86ca769f1';
-import { createFxPlugin } from './fx-plugin.js?v=20261212-2040-c86ca769f1';
-import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261212-2040-c86ca769f1';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261212-2040-c86ca769f1';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261212-2040-c86ca769f1';
-import { firstEntrance } from './aces.js?v=20261212-2040-c86ca769f1';
-import { RULINGS } from './data/rulings.js?v=20261212-2040-c86ca769f1';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261212-2040-c86ca769f1';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261212-2040-c86ca769f1';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261212-2040-c86ca769f1';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261212-2040-0ba5b0884a';
+import { fullThink } from './ai/levels.js?v=20261212-2040-0ba5b0884a';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261212-2040-0ba5b0884a';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261212-2040-0ba5b0884a';
+import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261212-2040-0ba5b0884a';
+import { createFxPlugin } from './fx-plugin.js?v=20261212-2040-0ba5b0884a';
+import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261212-2040-0ba5b0884a';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261212-2040-0ba5b0884a';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261212-2040-0ba5b0884a';
+import { firstEntrance } from './aces.js?v=20261212-2040-0ba5b0884a';
+import { RULINGS } from './data/rulings.js?v=20261212-2040-0ba5b0884a';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261212-2040-0ba5b0884a';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261212-2040-0ba5b0884a';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261212-2040-0ba5b0884a';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261212-2040-c86ca769f1';
+import { joinSiteRoom } from './net/site-room.js?v=20261212-2040-0ba5b0884a';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal,
-} from './engine/game.js?v=20261212-2040-c86ca769f1';
-import { CARD_POOL } from './data/cardpool.js?v=20261212-2040-c86ca769f1';
-import { DECKS } from './data/decks.js?v=20261212-2040-c86ca769f1';
-import { SCRIPTS } from './cards/index.js?v=20261212-2040-c86ca769f1';
+} from './engine/game.js?v=20261212-2040-0ba5b0884a';
+import { CARD_POOL } from './data/cardpool.js?v=20261212-2040-0ba5b0884a';
+import { DECKS } from './data/decks.js?v=20261212-2040-0ba5b0884a';
+import { SCRIPTS } from './cards/index.js?v=20261212-2040-0ba5b0884a';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -251,6 +251,34 @@ const fxMode = () => ($('#fxMode') && $('#fxMode').value) || 'full';
 const fxPlugin = createFxPlugin({ cardImg, backImg });
 fxPlugin.warm([]); // 一覧表だけ先に読む（待たせる演出を決める時に has() が答えられるように）
 let pendingSummons = [];   // 画面を更新した後に再生する召喚の演出
+let lastActZone = null; // 自分が発動した時に選んだマス（その場で処理まで進むと、次の盤面には残らないので覚えておく）
+let castNowList = [];   // 発動と処理が同じ1回で届いた札の発動の演出（カードの移動の始まりの場所を合わせる）
+/** 発動の演出に渡す中身。出せない時（表に無い・手札や伏せ札からの魔法の発動でない・重い端末・演出なし）は null */
+function castOf(prev, next, x) {
+  if (fxMode() === 'none' || typeof fxPlugin === 'undefined' || !x.card || !prev.cards[x.uid] || !next.cards[x.uid]) return null;
+  const pc = prev.cards[x.uid], nc = next.cards[x.uid], d = defOf(next, x.uid), fromSet = pc.zone === 'szone' && !pc.faceUp;
+  if (d.kind !== 'spell' || !(pc.zone === 'hand' || fromSet) || !fxPlugin.castReady?.(d.name)) return null;
+  let zone = nc.zone === 'szone' && nc.index !== null ? `${nc.controller}:st:${nc.index}` : fromSet ? `${pc.controller}:st:${pc.index}` : null;
+  if (!zone) { // もう墓地へ行った：選んだマス。無ければ、空いているマスの真ん中寄り（専用演出が札を描く所と同じ順）
+    const row = prev.players[x.player].szone, chosen = lastActZone && lastActZone.uid === x.uid && row[lastActZone.zone] === null ? lastActZone.zone : [2, 1, 3, 0, 4].find(k => row[k] === null);
+    zone = `${x.player}:st:${chosen ?? 2}`;
+  }
+  return { uid: x.uid, player: x.player, me: x.player === ME(), code: nc.code, d, zone, from: null, fromSet, speed: fxMode() === 'short' ? 2 : 1 };
+}
+let castHold = null; // 処理まで一度に届いた札の発動の演出 { uid, s }：その盤面の間は、専用演出へ渡すまで消さない
+/** こちらが選ぶ番（対象・マス・チェーンするか）か */
+const castAsked = () => !isRemote(actorOf(S)) && (!!S.pending || (S.chain.length > 0 && (noticeReady() || !shouldAutoPass())));
+/** 発動の演出（3D・置いた所で光と霧が流れ続ける）を今の卓に合わせる：チェーンから外れた・無効になった札は消す。相手の返事を待つ間だけ字を出す（12-13） */
+function castSync() {
+  const c = typeof fxPlugin !== 'undefined' && fxPlugin.casting?.(); if (!c) return;
+  if (!(castHold && castHold.uid === c.uid && castHold.s === S)) {
+    const card = S && S.cards[c.uid], link = S && (S.chain || []).find(l => l.uid === c.uid);
+    const alive = !!card && S.winner === null && card.faceUp && (card.zone === 'szone' || card.zone === 'fzone') && (link ? !link.negated : !!(S.pending || (dimWait && dimWait.uid === c.uid)));
+    if (!alive) { fxPlugin.castEnd(); return; }
+  }
+  fxPlugin.castWait(!isRemote(c.player) && isRemote(actorOf(S)));
+  if (castAsked()) fxPlugin.castAsk?.(); // 選ぶ番の時は、ダブルタップの聞き手が指を受け止めないように
+}
 let heldAnims = [];
 const earlySig = new Set(); // 選ぶ画面の前に専用演出を流したカード
 /** コストの見た目（No.7の続き・CODEの決まり：発動の光 → コストのカードが動く → 効果の処理）。
@@ -261,6 +289,16 @@ function queueBattleFx(prev, next) {
   // t63：選んでいる途中で演出を「なし」に替えた時、待たせていた演出が、あとで「あり」に戻した時に流れないように空にする
   if (fxMode() === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) { heldAnims = []; dimDrop(); earlySig.clear(); glowDone.clear(); return; }
   let fresh = (next.anim || []).filter(x => x.seq > (prev.animSeq ?? 0));
+  // 相手に返せる札が無い時は、発動と処理が同じ1回で届く：先に発動の演出を見せてから、そのまま効果へ（待ちは作らない・12-13）
+  const castNow = [], resolvedHere = new Set(fresh.filter(x => x.kind === 'resolve').map(x => x.uid));
+  for (const x of fresh) {
+    if (x.kind !== 'activate' || glowDone.has(x.uid) || !resolvedHere.has(x.uid)) continue;
+    const c = typeof castOf === 'function' && castOf(prev, next, x); if (!c) continue;
+    const el = ROOT.querySelector(`#board [data-uid="${x.uid}"], #hand0 [data-uid="${x.uid}"], #hand1 [data-uid="${x.uid}"]`);
+    if (el && !c.fromSet) { const r = el.getBoundingClientRect(); c.from = { left: r.left, top: r.top, width: r.width, height: r.height }; }
+    glowDone.add(x.uid); castNow.push(c);
+  }
+  castNowList = castNow;
   // 効果の処理の途中で選ぶこと（死者蘇生の表示形式など）がある間は、カードの演出を待たせ、選び終わってから召喚の演出と続けて流す
   // 待たせるのは、いま処理中で選び待ちになっている最後の1つだけ。それより前に処理が終わったカード（ミラーフォースなど）の演出は、その場で先に流す
   // （No.7：ミラーフォースのあと黒き森のウィッチで選び待ちになり、ミラーフォースの演出が出る前にモンスターが墓地へ飛んでいた）
@@ -309,7 +347,9 @@ function queueBattleFx(prev, next) {
   // 最後に通る奈落の分が、ほかのカードの移動に混ざって何も流れないように見えていた。MASTERの注文 11-25）
   const sigs = fresh.filter(x => x.kind === 'resolve').map(x => {
     const j = sigFizzled(next, x) ? resolveInfo(prev, next, x, fresh, true) : sigInfo(prev, next, x, fresh) || resolveInfo(prev, next, x, fresh, false);
-    if (j) j.skip.forEach(u => sigSkip.add(u));
+    if (j) { j.skip.forEach(u => sigSkip.add(u)); j.srcUid = x.uid; }
+    const cn = castNow.find(c => c.uid === x.uid); // 専用演出の札も、発動の演出が置いた所に描く
+    if (cn && j && j.sig && !j.info.selfAt) j.info.selfAt = cn.zone;
     if (j && j.sig && next.pending && earlySig.has(x.uid)) j.behind = true; // 先輩 12-03：選ぶ画面は、専用演出の後ろで流しながら出す
     return j;
   }).filter(Boolean);
@@ -356,6 +396,7 @@ function queueBattleFx(prev, next) {
     pendingSummons.push({ handOpen: true, p, gone, hand, faces: !isRemote(p), ds: Object.fromEntries(hand.map(u => [u, defOf(next, u)])) });
     gone.forEach(u => sigSkip.add(u));
   }
+  jobs.unshift(...castNow.map(c => ({ castStep: c, seq: -1 })));
   if (!jobs.length) { if (!fxN && typeof tiltTo === 'function') boardPlay(false); return; }
   // 先輩 12-03：選び終わったのに選ぶ画面が残っていると（相手の選択など）、演出が隠れる
   if (!next.pending && typeof fan !== 'undefined' && fan) closeFan();
@@ -372,6 +413,19 @@ function queueBattleFx(prev, next) {
     for (const j of jobs) {
       fxStage(true);
       if (typeof fxPlugin !== 'undefined') fxPlugin.busy?.(!!(j.sig || j.res) && !(j.info && j.info.key === 'swords')); // 卓に残る剣（光の護封剣）は、ほかのカードの演出の間うすくする
+      if (j.castStep) { // 卓の角度は変えずに発動の演出を見せて、置き終わってから専用演出の角度へ
+        const tilt = jobs.some(x => x.sig) && typeof tiltTo === 'function';
+        if (tilt) boardPlay(false);
+        castHold = { uid: j.castStep.uid, s: S };
+        const landed = fxPlugin.castStart(ROOT, j.castStep);
+        castSync();
+        await landed;
+        if (tilt) await boardPlay(true);
+        continue;
+      }
+      // 発動の演出（相手が考え中）が出ている時：同じ札の専用演出へは重ねて渡し、ほかの演出の前には消す
+      const casting = typeof fxPlugin !== 'undefined' && fxPlugin.casting?.();
+      if (casting && !(j.sig && j.srcUid === casting.uid)) fxPlugin.castEnd();
       if (dimShown && j.pick === 'dimbolt') continue;
       if (j.pick) {
         const inHand = ROOT.querySelector(`#hand0 [data-uid="${j.uid}"], #hand1 [data-uid="${j.uid}"]`);
@@ -409,7 +463,8 @@ function queueBattleFx(prev, next) {
       if (j.sig && j.info.key === 'dimmagic' && j.info.seal && !j.info.dim) dimSeal(ROOT, { ...j.info.seal, speed: j.info.speed });
       const behindT = j.behind ? setTimeout(behindOpen, j.info.key === 'humble' ? 900 : j.info.key === 'terra' ? 4000 : j.info.key === 'foolish' ? 1500 : j.info.key === 'fusion' || j.info.key === 'tomb' ? 2200 : 1300) : null;
       let plugged = false; // 差しこみ口の演出を出したら、今の演出は出さない
-      if (j.sig && fxMode() !== 'none') { try { plugged = await fxPlugin.tryPluginFx(ROOT, j.info); } catch (e) { console.error(e); } }
+      if (j.sig && fxMode() !== 'none') { try { plugged = await fxPlugin.tryPluginFx(ROOT, { ...j.info, castUid: j.srcUid }); } catch (e) { console.error(e); } }
+      if (j.sig && !plugged && typeof fxPlugin !== 'undefined') fxPlugin.castEnd?.(); // 今の演出に戻る時は、発動の演出を消してから
       if (j.sig && j.info.dim) {
         if (plugged) { dimShown = true; pendingSummons = pendingSummons.filter(s => s.uid !== j.info.dim.pick || s.ace); }
         else dimSeal(ROOT, { ...j.info.seal, speed: j.info.speed }); // 今の演出（棺）に戻す
@@ -430,6 +485,7 @@ function queueBattleFx(prev, next) {
     hidden.forEach(el => { el.style.visibility = ''; });
     fxStage(false);
     fxN = Math.max(0, fxN - 1); fxBlock();
+    castHold = null;
     render();
   })();
 }
@@ -602,6 +658,7 @@ function summonInfo(prev, next, x) {
 /** 画面を更新した後：召喚されたカードの場所で、召喚の演出を順に再生する */
 function playPendingSummons() {
   if (!pendingSummons.length || (fxN > 0) || dimWait) return false;
+  if (typeof fxPlugin !== 'undefined') fxPlugin.castEnd?.();
   const jobs = pendingSummons; pendingSummons = [];
   fxN++; fxBlock();
   (async () => {
@@ -832,7 +889,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261212-2040-c86ca769f1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261212-2040-0ba5b0884a', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1339,6 +1396,7 @@ function run(action) {
     const next = applyAction(S, action);
     if (netMode()) { if (!net.link || !net.link.send(action)) { toast(`${NAME(OPP())}の番です`); return; } commit(net.link.state); pick = []; peek = false; render(); return; }
     reactToAce(S, next);
+    if (action.type === 'activate') lastActZone = action.zone !== undefined ? { uid: action.card, zone: action.zone } : null;
     history.push(S); commit(next); pick = []; peek = false;
     // スマホでは、操作したらシートを閉じて盤面に戻る
     if (narrow() && sheet === 'detail') { sheet = null; selected = null; }
@@ -1834,7 +1892,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261212-2040-c86ca769f1';
+const DUEL_BUILD = '20261212-2040-0ba5b0884a';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-681af2076e';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2841,6 +2899,17 @@ function queueMoves(prev, next) {
   // 専用演出のあるカードは、専用演出が発動の演出。破壊されて墓地で発動したモンスターの効果は、墓地へ行った後に墓地で光る（acts へ）
   // 発動の手続きを始めた時（コストや対象を選ぶ前）に光らせる。チェーンに乗った時の光（acts）とは二重にしない
   const pre = [], resolvedNow = new Set(fresh.filter(x => x.kind === 'resolve').map(x => x.uid)), lateGlow = new Set();
+  // 発動の演出を差しこみ口で出す魔法（表の cast:true）：元の場所で光らせる・手札から飛ばす代わりに、3Dの発動の動き
+  const casts = [], shownNow = typeof castNowList === 'undefined' ? [] : castNowList; castNowList = [];
+  for (const x of fresh) {
+    if (x.kind !== 'activate' || glowDone.has(x.uid) || resolvedNow.has(x.uid)) continue;
+    const c = typeof castOf === 'function' && castOf(prev, next, x), nc = next.cards[x.uid];
+    if (!c || nc.zone !== 'szone' || !nc.faceUp) continue;
+    glowDone.add(x.uid);
+    casts.push(c);
+    const k = moves.findIndex(m => m.u === x.uid); if (k >= 0) moves.splice(k, 1);
+  }
+  for (const c of shownNow) { const k = moves.findIndex(m => m.u === c.uid && m.to === 'szone'); if (k >= 0) moves.splice(k, 1); } // 発動の演出で置いた札は、もう一度飛ばさない
   for (const x of fresh) {
     if (x.kind !== 'activate' || x.proc || glowDone.has(x.uid) || !prev.cards[x.uid] || !next.cards[x.uid]) continue;
     const d = defOf(next, x.uid);
@@ -2866,10 +2935,11 @@ function queueMoves(prev, next) {
   // コストで動いたカード：結果より先に飛ばす（専用演出の前に飛ばしたものは除く）
   const cost = new Set(fresh.filter(x => ((x.kind === 'discard' && x.cost) || (x.kind === 'cost' && !x.proc)) && !costShown.has(x.uid)).map(x => x.uid));
   fresh.forEach(x => costShown.delete(x.uid));
-  if (!moves.length && !acts.length && !pre.length && turn === null && win === null) return;
+  if (!moves.length && !acts.length && !pre.length && !casts.length && turn === null && win === null) return;
   const snap = snapRects();
+  for (const c of casts) if (!c.fromSet) { const r = (pendingMoves && pendingMoves.from.get(c.uid)) || snap.m.get(c.uid); c.from = r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null; } // 手札の札があった場所
   pre.forEach(a => { if (a.rect === null) return; a.rect = (pendingMoves && pendingMoves.from.get(a.uid)) || snap.m.get(a.uid) || snap.piles[`${a.fromP}:${a.fromZone}`] || null; });
-  if (!pendingMoves) pendingMoves = { from: snap.m, piles: snap.piles, moves: [], acts: [], pre: [], cost: new Set(), turn: null, win: null };
+  if (!pendingMoves) pendingMoves = { from: snap.m, piles: snap.piles, moves: [], acts: [], pre: [], casts: [], cost: new Set(), turn: null, win: null };
   else snap.m.forEach((r, u) => { if (!pendingMoves.from.has(u)) pendingMoves.from.set(u, r); });
   // 同じカードが続けて動いた時は、最初の場所から最後の場所へ
   for (const m of moves) {
@@ -2878,6 +2948,11 @@ function queueMoves(prev, next) {
     else pendingMoves.moves.push(m);
   }
   pendingMoves.acts.push(...acts);
+  pendingMoves.casts.push(...casts);
+  for (const c of shownNow) { // 処理の後の墓地への移動は、手札からではなく置いた所から
+    const z = ROOT.querySelector(`#board [data-zone="${c.zone}"]`), r = z && z.getBoundingClientRect();
+    if (r) pendingMoves.from.set(c.uid, new DOMRect(r.left + r.width * .14, r.top, r.width * .72, r.width * .72 * 86 / 59));
+  }
   pendingMoves.pre.push(...pre);
   cost.forEach(u => pendingMoves.cost.add(u));
   if (turn !== null) pendingMoves.turn = turn;
@@ -3111,6 +3186,12 @@ function playPendingMoves() {
   fxN++; fxBlock();
   (async () => {
     try {
+      // 発動の演出（3D）：置き終わるまで待つ。この後の「相手が考え中」の間も、光と霧は流れ続ける（castSync）
+      for (const c of P.casts || []) {
+        const landed = fxPlugin.castStart(ROOT, c); castSync();
+        if (!c.me && castAsked()) continue; // こちらが聞かれている間は、置き終わりを待たない（演出中は画面全体が指を受け付けないので）
+        await landed;
+      }
       // 置き場（墓地・除外・デッキ・EX）の枚数の数字は、カードが着いた時に増やす（画面はもう次の盤面なので、いったん来る分を引いておく）
       const incoming = {};
       for (const m of P.moves) {
@@ -3446,6 +3527,7 @@ function render() {
   if (fan && !(S.pending && !isRemote(S.pending.request.player) && isDeckPick(S.pending.request))) closeFan();
   canAct = new Set(S.pending ? [] : activatableList(S, actorOf(S)).map(a => a.uid));
   renderBoard(); renderSide(); renderTop(); renderChain(); renderTargets(); tombAuto(); renderZonePick(); renderDetail(); renderLog(); renderDock(); renderSheets(fxSoon()); autoTray(); renderHandHold(); // シャカパチは手札をゆっくりなぞった時だけ（罠が来た時などの自動の演出はしない）
+  castSync();
   // これから召喚の演出をするカードは、演出が始まるまで盤面に出さない（先に置かれてから巻き戻って見えないように）
   if (narrow() && pendingSummons.some(j => j && j.handAdd && j.p === 0)) $('.droot').classList.add('hand-lifted');
   for (const j of pendingSummons) if (j && j.uid != null && !j.search && !j.handOpen && !j.handAdd) { const el = ROOT.querySelector(`#board [data-uid="${j.uid}"]`); if (el) el.style.visibility = 'hidden'; }

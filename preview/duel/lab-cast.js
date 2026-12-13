@@ -6,7 +6,7 @@
 // ctx.chain（見本の「発動→効果」・12-13）：置いた所で終わらず、札が浮き光・霧・粒が流れ続ける（効果の演出へ移るまで）。
 //   chain＝{ surfaces: 自分の描く面, fit: 置いた札の幅（マスの幅に対する割合） }。返り値の aim(view) で盤の傾きに付いていき、quiet=true で盤の見た目に触らなくなる
 import { THREE } from './lab-3d.js';
-import { geometry, dummyView, surfaces } from './lab-battle45.js?v=20261216000000';
+import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261217100000';
 import { softMotes } from './lab-soft.js';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
@@ -144,7 +144,9 @@ export function build(ctx) {
   const zone = seen?.zone && /:(st|fz)/.test(seen.zone) ? seen.zone : (snap?.selfAt && view.zones[snap.selfAt] ? snap.selfAt : empty);
   const slot = at(G.flat(view.zones[zone]));
   const inHand = seen && !seen.zone ? seen.rect : null, hb = seat === mineSeat ? view.hand0 : view.hand1;
-  const handRect = inHand || { left: (hb ? hb.left + hb.width / 2 : W / 2) - 27, top: (hb ? hb.top + hb.height / 2 : H - 90) - 39, width: 54, height: 78 };
+  // 対戦（lab-castwait.js）：発動した時には卓が描き直されていて手札に札が無いので、前の場所（from）をもらう。伏せ札からは、置き場で起き上がって表になる
+  const fromSet = !!snap?.fromSet;
+  const handRect = snap?.from || inHand || { left: (hb ? hb.left + hb.width / 2 : W / 2) - 27, top: (hb ? hb.top + hb.height / 2 : H - 90) - 39, width: 54, height: 78 };
 
   /* カメラ：傾いた盤面と同じ角度・大きさ・上下の位置 */
   const camera = new THREE.PerspectiveCamera(2 * Math.atan(H / 2 / P) * 180 / Math.PI, W / H, .1, 200);
@@ -168,19 +170,19 @@ export function build(ctx) {
   const sized = (p, px) => px / (CW * unit(p));
 
   /* 3つの場面：手札の上／正面で見せる所／置き場 */
-  const A = onTable(handRect.left + handRect.width / 2, handRect.top + handRect.height / 2, .6), sA = sized(A, handRect.width);
+  const A0 = onTable(handRect.left + handRect.width / 2, handRect.top + handRect.height / 2, .6), sA0 = sized(A0, handRect.width);
   // 置いた時の大きさは卓の札に合わせる（本物が盤にあればその幅。無ければ、マスの幅の91%＝卓の札と同じ）
   const C = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), sC = (seen?.zone && seen.rect ? at(G.flat(seen.rect)).w : slot.w * (chain?.fit ?? .91)) / CW;
   const [, slotY] = screen(C), showY = clamp(slotY - H * .16, H * .34, H * .52), showPx = Math.min(W * .47, H * .25);
   const B = onTable(W / 2, showY, 1.7), sB = sized(B, showPx);
-  const up = new THREE.Vector3(0, 1, 0);
+  const A = fromSet ? C.clone() : A0, sA = fromSet ? sC : sA0, up = new THREE.Vector3(0, 1, 0);
 
   /** 時刻 t の札の姿 */
   const pose = t => {
     const o = { p: new THREE.Vector3(), s: 1, rx: deg, ry: 0, rz: 0 };
     if (t < LIFT) {
       const u = out(seg(t, 0, LIFT)), e = io(seg(t, 0, LIFT));
-      o.p.lerpVectors(A, B, e); o.p.z += Math.sin(e * Math.PI) * .35; o.s = lerp(sA, sB, u); o.ry = -Math.sin(u * Math.PI) * .42; o.rz = Math.sin(e * Math.PI) * .05;
+      o.p.lerpVectors(A, B, e); o.p.z += Math.sin(e * Math.PI) * .35; o.s = lerp(sA, sB, u); if (fromSet) o.rx = deg * e; o.ry = fromSet ? Math.PI * (1 - io(seg(t, 80, LIFT))) : -Math.sin(u * Math.PI) * .42; o.rz = Math.sin(e * Math.PI) * .05;
     } else if (t < SHOW) {
       const q = seg(t, LIFT, SHOW);
       o.p.copy(B); o.p.z += Math.sin(q * Math.PI) * .16; o.s = sB * (1 + .035 * Math.sin(q * Math.PI));
@@ -212,7 +214,7 @@ export function build(ctx) {
     }
     return slotTex.get(key);
   };
-  for (const [list, pile] of [[view.zones, false], [view.piles, true]]) {
+  for (const [list, pile] of chain?.frames === false ? [] : [[view.zones, false], [view.piles, true]]) {
     for (const [key, r] of Object.entries(list)) {
       if (!r) continue;
       const a = at(G.flat(r)); if (!(a.w > 0)) continue;
@@ -343,6 +345,12 @@ export function build(ctx) {
     quiet: false,
     aim,
     layout() {},
+    /** 描く前に、シェーダーを裏で用意する（lab-battle45.js の compileBit。対戦の卓だけが使う） */
+    async compile(stopped) {
+      const steps = [LIFT, SHOW - 80, LAND + 150, LAND + 2000].map(x => () => paint(x, C.x, C.y));
+      if (!(await compileBit(lowScene, camera, [[low.r, low.post.target, 0, null]], steps, stopped))) return false;
+      return compileBit(highScene, camera, [[high.r, high.post.target, 0, env]], steps, stopped);
+    },
     draw(t) {
       if (failed || ended) return; // 最後のコマを出した後は、盤の見た目にもう触らない（片づけた後に札を隠し直さないように）
       try {
@@ -368,6 +376,8 @@ export function build(ctx) {
         console.warn('[演出] 途中で描けない→切り上げ', e && e.message || e); failed = true; this.end = 0; low.r.clear(); high.r.clear();
       }
     },
+    /** 札だけ消して描き直す（光と霧は残る）。効果の演出が札を描き始める時に、2枚に見えないように */
+    bare() { if (!mounted || failed) return; card.g.visible = false; render(); },
     dispose() {
       for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); x.r.domElement.style.translate = ''; }
       for (const s of [lowScene, highScene]) s.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); } });
