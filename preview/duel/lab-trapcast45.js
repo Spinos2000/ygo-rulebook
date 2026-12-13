@@ -1,14 +1,16 @@
 // 共通の演出「罠の発動（伏せてある札を表にして発動する動き）」。12-13 演出（先輩の依頼）。lab-cast.js（魔法の発動）と同じ形の部品。
-// 流れ：伏せ札が鎖に縛られたまま卓から起き上がる → 鎖が張って稲光が走る → 鎖が千切れ飛ぶ → 札がめくれて正体を見せる → 置き場に叩きつける → 待ち（霧と光が流れ続ける）
+// 流れ：伏せ札が卓から起き上がる → 稲光が走る → 札がめくれて正体を見せる → 置き場の上に下の辺を着けて立つ（札の文が読める） → 立ったまま待ち（霧と光が流れ続ける）
 // 6素材：①メイン背景＝置き場の下から卓へにじむ赤紫の魔力の光 ②背景エフェクト＝卓を這う立体の紫の霧 ③メインオブジェクト＝伏せ札そのもの（厚みと光沢）
-//        ④その効果＝札の縁を走る稲光と表面をなでる光 ⑤サブ＝札をたすき掛けにした立体の金属の鎖と飛び散る輪 ⑥メインエフェクト＝めくれた瞬間と着地の衝撃（卓の札も揺れる）
-// 卓の角度は変えない。音はまだ
+//        ④その効果＝札の縁を走る稲光と表面をなでる光 ⑤サブ＝札からはがれて舞う光の欠片 ⑥メインエフェクト＝立った瞬間の衝撃（卓の札も揺れる）
+// チェーンの段（snap.chain）は lab-chainfx.js が足す。卓の角度は変えない。音はまだ
 import { THREE } from './lab-3d.js';
 import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261217210000';
 import { softMotes } from './lab-soft.js';
+import { chainFx } from './lab-chainfx.js?v=20261217240000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const LIFT = 520, SNAP = 940, FLIP = 1380, SHOW = 1720, LAND = 2040, END = 3400;
+export const LIFT = 480, SNAP = 760, FLIP = 1200, SHOW = 1420, LAND = 1820, END = 3200;
+const STAND = 1.02; // 立った札の起き方（ラジアン。卓から約58度：少し後ろに傾けて正面を向く）
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -87,53 +89,6 @@ function theCard(face, back) {
   // 手札の時の絵を重ねる（k=1 で手札の絵、0 で卓の札の絵）
   const dress = map => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: .02, depthWrite: false })); m.position.z = THICK / 2 + .0035; g.add(m); return k => { m.material.opacity = k; m.visible = k > .02; }; };
   return { g, dress, gloss(at, k) { u.at.value = at; u.k.value = k; gloss.visible = k > .002; }, glow(k) { edge.material.emissiveIntensity = .5 + k * 2.2; } };
-}
-
-/* ⑤ サブ：札をたすき掛けにした金属の鎖（輪を1つずつ組む）。表裏をひと回りするので、どちらを向いても縛られて見える。SNAP で千切れて輪が飛ぶ */
-function bindChains(scene) {
-  const hw = CW * .53, hh = CH * .52, z = THICK / 2 + .05, path = [];
-  for (const d of [1, -1]) {
-    const pts = [[-hw, hh * d, z], [0, 0, z + .06], [hw, -hh * d, z], [hw, -hh * d, -z], [0, 0, -z - .06], [-hw, hh * d, -z], [-hw, hh * d, z]].map(p => new THREE.Vector3(...p));
-    for (let s = 0; s < pts.length - 1; s++) {
-      const a = pts[s], b = pts[s + 1], len = a.distanceTo(b), n = Math.max(1, Math.round(len / .085)), dir = b.clone().sub(a).normalize();
-      for (let i = 0; i < n; i++) path.push({ p: a.clone().lerp(b, (i + .5) / n), dir });
-    }
-  }
-  const mat = new THREE.MeshStandardMaterial({ color: 0xc9c2d8, metalness: .95, roughness: .28, emissive: 0xff2fb4, emissiveIntensity: .12, transparent: true });
-  const geo = new THREE.TorusGeometry(.043, .0125, 8, 18); geo.scale(1.45, 1, 1);
-  const mesh = new THREE.InstancedMesh(geo, mat, path.length); mesh.frustumCulled = false; mesh.renderOrder = 3; scene.add(mesh);
-  const PIECE = 6, G0 = new THREE.Vector3(), Qg = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), q = new THREE.Quaternion(), roll = new THREE.Quaternion(), M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
-  const links = path.map((l, i) => {
-    q.setFromUnitVectors(X, l.dir); roll.setFromAxisAngle(X, i % 2 ? Math.PI / 2 : 0); // 隣の輪と直角に組む
-    const g = Math.floor(i / PIECE); // 千切れる時は、つながった数個の輪が1本の切れ端のまま飛ぶ（輪がばらばらに散らない）
-    return { m: new THREE.Matrix4().compose(l.p, q.clone().multiply(roll), new THREE.Vector3(1, 1, 1)), mid: Math.min(path.length - 1, g * PIECE + (PIECE >> 1)), a: hash(g + 71) * 6.283, v: .7 + hash(g + 72) * 1.7, up: .5 + hash(g + 73) * 1.7, spin: [(hash(g + 74) - .5) * 9, (hash(g + 75) - .5) * 9, (hash(g + 76) - .5) * 12] };
-  });
-  const host = new THREE.Matrix4(), Ha = new THREE.Quaternion(), E = new THREE.Euler(), Sv = new THREE.Vector3();
-  const at = o => host.compose(o.p, Ha.setFromEuler(E.set(o.rx, o.ry, o.rz)), Sv.set(o.s, o.s, o.s));
-  return {
-    set(t, o, snapPose) {
-      const age = (t - SNAP) / 1000, gone = age > .75;
-      mesh.visible = !gone; if (gone) return;
-      at(age < 0 ? o : snapPose);
-      const grow = out(seg(t, 40, LIFT - 40)), tight = 1 - .06 * seg(t, LIFT, SNAP);
-      mat.emissiveIntensity = .12 + 1.5 * seg(t, LIFT, SNAP) ** 2 * (age > 0 ? Math.max(0, 1 - age * 7) : 1) + (age > 0 ? Math.max(0, 1 - age * 4) * .5 : 0);
-      mat.opacity = age < 0 ? 1 : 1 - seg(age, .4, .75);
-      links.forEach((l, i) => {
-        M.multiplyMatrices(host, l.m).decompose(P, Q, S);
-        if (age < 0) { const k = i / links.length < grow ? tight : 0; P.sub(o.p).multiplyScalar(tight).add(o.p); S.multiplyScalar(k ? 1 : 0); }
-        else {
-          const run = 1 - Math.exp(-age * 3.2);
-          G0.setFromMatrixPosition(links[l.mid].m).applyMatrix4(host);
-          const dx = G0.x - snapPose.p.x, dy = G0.y - snapPose.p.y, d = Math.hypot(dx, dy) || 1;
-          Qg.setFromEuler(E.set(l.spin[0] * age, l.spin[1] * age, l.spin[2] * age));
-          P.sub(G0).applyQuaternion(Qg).add(G0); Q.premultiply(Qg);
-          P.x += (dx / d * .9 + Math.cos(l.a) * .35) * l.v * run; P.y += (dy / d * .9 + Math.sin(l.a) * .35) * l.v * run; P.z += l.up * run - age * age * 2.2;
-        }
-        mesh.setMatrixAt(i, M.compose(P, Q, S));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    },
-  };
 }
 
 /* ④ メインオブジェクトの効果：札の縁を走る稲光。折れ線に幅を持たせた帯で描き、数十msごとに形が変わる */
@@ -248,6 +203,19 @@ export function build(ctx) {
   const B = onTable(W / 2, showY, 1.7), sB = sized(B, showPx);
   const A = C.clone(), sA = sC; // 罠は伏せてある置き場から起き上がる
 
+  /* 立つ場所：置き場に下の辺を着ける。画面からはみ出す時は内側へ寄せる */
+  const stand = (() => {
+    const px = Math.min(W * .46, H * .235), s = sized(new THREE.Vector3(slot.x, slot.y, .9), px), hh = s * CH / 2;
+    const p = new THREE.Vector3(slot.x, slot.y - slot.h * .02 + hh * Math.cos(STAND), hh * Math.sin(STAND) + .01);
+    const half = px / 2 + 24, [sx, sy] = screen(p);
+    if (sx < half || sx > W - half) p.x = onTable(clamp(sx, half, W - half), sy, p.z).x;
+    const top = () => screen(new THREE.Vector3(p.x, p.y + hh * Math.cos(STAND), p.z + hh * Math.sin(STAND)))[1];
+    for (let i = 0; i < 40 && top() < H * .32; i++) p.y -= .12; // 上の名札にかぶらない
+    const foot = () => screen(new THREE.Vector3(p.x, p.y - hh * Math.cos(STAND), Math.max(.01, p.z - hh * Math.sin(STAND))))[1];
+    for (let i = 0; i < 60 && foot() > H - 16; i++) p.y += .12; // 画面の下へはみ出さない
+    return { p, s, base: new THREE.Vector3(p.x, p.y - hh * Math.cos(STAND), .01), w: s * CW, h: s * CH };
+  })();
+
   /** 時刻 t の札の姿。ry=π は裏向き */
   const pose = t => {
     const o = { p: new THREE.Vector3(), s: 1, rx: deg, ry: Math.PI, rz: 0 };
@@ -265,12 +233,11 @@ export function build(ctx) {
       const q = seg(t, FLIP, SHOW);
       o.p.copy(B); o.p.z += Math.sin(q * Math.PI) * .07; o.s = sB * (1 + .03 * Math.sin(q * Math.PI)); o.ry = -Math.sin(q * Math.PI) * .12;
     } else if (t < LAND) {
-      const q = seg(t, SHOW, LAND), e = q * q * (2.2 - 1.2 * q);
-      o.p.lerpVectors(B, C, e); o.p.z += Math.sin(q * Math.PI) * .42 + Math.sin(seg(q, 0, .4) * Math.PI) * .22;
-      o.s = lerp(sB, sC, e); o.rx = deg * (1 - io(q)); o.ry = Math.sin(q * Math.PI) * .16;
+      const q = seg(t, SHOW, LAND), v = q * q * (2.2 - 1.2 * q); // 溜めてから一気に場へ突き立つ
+      o.p.lerpVectors(B, stand.p, v); o.p.z += Math.sin(q * Math.PI) * .5; o.s = lerp(sB, stand.s, v); o.rx = lerp(deg, STAND, io(q)) + Math.sin(q * Math.PI) * .25; o.ry = Math.sin(q * Math.PI) * .14;
     } else {
-      const q = seg(t, LAND, LAND + 190);
-      o.ry = 0; o.p.copy(C); o.p.z += Math.sin(q * Math.PI) * .11 * (1 - q * .4); o.s = sC * (1 + Math.sin(q * Math.PI) * .045); o.rx = Math.sin(q * Math.PI * 2) * .06 * (1 - q);
+      const q = seg(t, LAND, LAND + 300), wob = Math.sin(q * Math.PI * 3) * (1 - q);
+      o.ry = 0; o.p.copy(stand.p); o.s = stand.s * (1 + Math.sin(q * Math.PI) * .04); o.rx = STAND + wob * .09;
     }
     return o;
   };
@@ -306,7 +273,10 @@ export function build(ctx) {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const face = host ? host.fx3dCard(code) : blank('#b0286f'), back = host ? host.fx3dBack() : blank('#6b3a14');
   const card = theCard(tex(face), tex(back)); highW.add(card.g);
-  const chains = bindChains(highW), bolts = edgeBolts(highW);
+  const bolts = edgeBolts(highW);
+  const full = host?.fx3dCardFull?.(code); if (full) card.dress(tex(withText(full, host.fx3dCardText?.(code))))(1); // 効果の文まで書いた札の絵（相手にも読めるように）
+  const level = snap?.chain || 1, labelP = onTable(W / 2, H * .27, 2.2);
+  const deco = chainFx({ level, kind: 'trap', low: lowW, high: highW, land: LAND, labelAt: { p: labelP, w: CW * sized(labelP, Math.min(W * .52, H * .32)) } });
   const shade = softShadow(); highW.add(shade.m);
   const halo = softHalo(); highW.add(halo.m);
   const tail = softMotes(highW, 230, { order: 3.5 }), dust = softMotes(highW, 300, { order: 3.6 }), flakes = shards(150); highW.add(flakes.mesh);
@@ -316,7 +286,7 @@ export function build(ctx) {
     rising.begin();
     if (k > .002) for (let i = 0; i < 90; i++) {
       const life = 1700 + hash(i + 610) * 1500, p = (t / life + hash(i + 620)) % 1, a = hash(i + 630) * 6.283 + p * (hash(i + 640) - .5) * 2.2, r = .28 + hash(i + 650) * .75, big = i % 13 === 0;
-      rising.put(C.x + Math.cos(a) * sC * CW * r, C.y + Math.sin(a) * sC * CH * r * .8, .04 + p * (.5 + hash(i + 660) * .9), big ? .2 + hash(i) * .14 : .022 + hash(i + 670) ** 2 * .07,
+      rising.put(stand.base.x + Math.cos(a) * stand.w * r, stand.base.y + Math.sin(a) * stand.w * r * .6, .04 + p * (.5 + hash(i + 660) * .9), big ? .2 + hash(i) * .14 : .022 + hash(i + 670) ** 2 * .07,
         big ? [.7, .12, .55] : [1.5, .8, 1.45], Math.sin(p * Math.PI) * k * (big ? .15 : .7));
     }
     rising.end();
@@ -346,7 +316,7 @@ export function build(ctx) {
     const dir = new THREE.Vector3(ox, oy, 0).applyEuler(new THREE.Euler(o.rx, o.ry, 0));
     return {
       t0, life: 620 + hash(i + 9) * 620,
-      from: landing ? new THREE.Vector3(C.x + Math.cos(a) * sC * CW * .55, C.y + Math.sin(a) * sC * CH * .55, .08) : o.p.clone().add(dir),
+      from: landing ? new THREE.Vector3(stand.base.x + Math.cos(a) * stand.w * .55, stand.base.y + Math.sin(a) * stand.w * .3, .08) : o.p.clone().add(dir),
       vel: landing ? new THREE.Vector3(Math.cos(a) * (.8 + hash(i + 11) * 1.8), Math.sin(a) * (.8 + hash(i + 12) * 1.8), .5 + hash(i + 13) * 1.6)
         : new THREE.Vector3(dir.x * (1.1 + hash(i + 11)), dir.y * (.7 + hash(i + 12) * .8) + .25, .15 + hash(i + 13) * .7),
       s: (.09 + hash(i + 17) ** 2 * .2) * (landing ? 1 : Math.min(1.3, o.s)), spin: [hash(i + 18) * 9, hash(i + 19) * 9, hash(i + 20) * 6], landing,
@@ -369,7 +339,7 @@ export function build(ctx) {
     const q = (t - LAND) / 720;
     if (q > 0 && q < 1) for (let i = 0; i < 300; i++) {
       const a = hash(i + 100) * 6.283, far = .25 + hash(i + 200) * 2.4, r = sC * CW * .45 + out(clamp(q * (.8 + hash(i + 300) * .6))) * far, big = i % 14 === 0;
-      dust.put(C.x + Math.cos(a) * r, C.y + Math.sin(a) * r * 1.1, .04 + hash(i + 400) * .55 * Math.sin(q * Math.PI) * (big ? .4 : 1), big ? .26 + hash(i) * .2 : .025 + hash(i + 500) ** 2 * .11,
+      dust.put(stand.base.x + Math.cos(a) * r, stand.base.y + Math.sin(a) * r * 1.1, .04 + hash(i + 400) * .55 * Math.sin(q * Math.PI) * (big ? .4 : 1), big ? .26 + hash(i) * .2 : .025 + hash(i + 500) ** 2 * .11,
         big ? [.7, .12, .55] : [1.55, .85, 1.45], (1 - q) * (big ? .16 : .75));
     }
     dust.end();
@@ -388,21 +358,22 @@ export function build(ctx) {
   const paint = (t, cx, cy) => {
     const time = t / 1000, o = pose(t), tt = chain ? Math.min(t, HOLD) : t; // tt＝消えていく流れの時刻（待ちの間は止めて保つ）
     const amp = chain ? io(seg(t, LAND + 200, LAND + 1000)) : 0; // 置いた後、少しずつ浮き始める
-    if (amp) { o.p.z += amp * (.13 + .05 * Math.sin(t / 430)); o.rx += amp * .07 * Math.sin(t / 610); o.ry += amp * .1 * Math.sin(t / 830); o.rz += amp * .02 * Math.sin(t / 990); }
+    if (amp) { o.p.z += amp * (.03 + .02 * Math.sin(t / 430)); o.rx += amp * .02 * Math.sin(t / 610); o.ry += amp * .05 * Math.sin(t / 830); }
     drawRising(t, amp);
     card.g.position.copy(o.p); card.g.scale.setScalar(o.s); card.g.rotation.set(o.rx, o.ry, o.rz);
     card.gloss(lerp(-.35, 1.55, io(seg(t, FLIP - 160, SHOW))), t > FLIP - 160 && t < SHOW + 100 ? 1 : 0);
-    chains.set(t, o, pose(SNAP)); bolts.set(t, o);
+    bolts.set(t, o);
     card.glow(Math.sin(seg(t, LIFT - 200, SHOW) * Math.PI) * .7 + Math.exp(-Math.abs(t - SNAP) / 90) * 1.4 + (t >= LAND ? (1 - seg(t, LAND, LAND + 700)) * .8 : 0) + amp * (.35 + .15 * Math.sin(t / 520)));
     const height = Math.max(0, o.p.z);
-    shade.set(o.p.x + height * .1, o.p.y - height * .18, CW * o.s, CH * o.s * Math.max(.45, Math.cos(o.rx)), (.55 - clamp(height / 3) * .35) * (1 - seg(t, END - 250, END)) * seg(t, 0, 200), clamp(height / 3) * .5);
+    const up = io(seg(t, SHOW, LAND)); shade.set(o.p.x + height * .1 * (1 - up), lerp(o.p.y - height * .18, stand.base.y, up), CW * o.s, CH * o.s * Math.max(.45, Math.cos(o.rx)) * (1 - .6 * up), (.55 - clamp(height / 3) * .35) * (1 - seg(t, END - 250, END)) * seg(t, 0, 200), clamp(height / 3) * .5);
     lamp.position.set(o.p.x, o.p.y, o.p.z + .7); lamp.intensity = Math.max(5 * Math.sin(seg(t, 100, LAND + 500) * Math.PI), amp * (1.8 + .5 * Math.sin(t / 520)));
     drawTail(t); drawFlakes(t); drawDust(t);
     // ① 光：見せている間に置き場から滲み出て、着地で卓いっぱいに広がり、置いた札が分かる間に引いていく
     const R = lerp(0, 2.6, out(seg(tt, 80, SNAP))) + out(seg(tt, SNAP, SNAP + 500)) * 2.2 + out(seg(tt, LAND, LAND + 520)) * 7.5;
     const k = seg(t, 60, 500) * (tt < LAND ? .8 : .78 + .3 * (1 - seg(tt, LAND, LAND + 450))) * (1 - io(seg(tt, LAND + 420, END - 120))) * (1 + amp * .1 * Math.sin(t / 700));
-    halo.set(C.x, C.y, CW * sC, CH * sC, seg(t, LAND, LAND + 120) * (1 - io(seg(tt, END - 420, END - 20))) * (1 - amp * (.18 + .12 * Math.sin(t / 560))));
+    halo.set(stand.base.x, stand.base.y, stand.w, stand.h * .3, seg(t, LAND, LAND + 120) * (1 - io(seg(tt, END - 420, END - 20))) * (1 - amp * (.18 + .12 * Math.sin(t / 560))));
     light.set(cx, cy, R, k, time);
+    deco?.set(t, stand.base, sC * CW * 1.25, chain ? 1 : 1 - io(seg(t, END - 500, END)));
     const push = out(seg(tt, LAND, LAND + 650)) * 1.1, fk = seg(t, 250, 900) * (1 - io(seg(tt, LAND + 620, END - 40)));
     for (const [i, f] of fogs.entries()) f.set(cx, cy, lerp(.8, 3.4, out(seg(tt, 250, LAND))) + out(seg(tt, LAND, LAND + 800)) * 4.2, push * (i ? 1.3 : 1), fk, time);
   };
@@ -442,8 +413,8 @@ export function build(ctx) {
         render();
         if (api.quiet) return; // 効果の演出へ移った後は、盤の見た目にも重なりの順にも触らない
         if (seen) host.fx3dHide(uid, true); // 伏せ札 // 本物の札（手札または置き場）は、演出の間は隠して終わったら戻す
-        const q = seg(t, LAND, LAND + 420), hit = seg(t, SNAP, SNAP + 300), amp = t >= LAND && t < LAND + 420 ? 7 * (1 - q) ** 2 : t >= SNAP && t < SNAP + 300 ? 6 * (1 - hit) ** 2 : 0, sx = amp * Math.sin(t / 15), sy = amp * Math.cos(t / 11);
-        host.fx3dLook(lightAt(t), sx, sy);
+        const q = seg(t, LAND, LAND + 420), hit = seg(t, SNAP, SNAP + 300), amp = (t >= LAND && t < LAND + 420 ? 7 * (1 - q) ** 2 : t >= SNAP && t < SNAP + 300 ? 4 * (1 - hit) ** 2 : 0) + (deco?.shake(t) || 0), sx = amp * Math.sin(t / 15), sy = amp * Math.cos(t / 11);
+        host.fx3dLook(lightAt(t) + (deco?.light(t) || 0), sx, sy);
         const m = amp ? `${sx}px ${sy}px` : '';
         if (m !== shook) { shook = m; low.r.domElement.style.translate = high.r.domElement.style.translate = m; } // 札と卓は一緒に揺れる
         // 札が手札の上にある間だけ手札より手前。離れたら手札の後ろ（演出は手札より手前に出さない）
@@ -462,6 +433,26 @@ export function build(ctx) {
     },
   };
   return api;
+}
+
+/* 立った札の絵：下の文の欄を広げて、効果の文を全部書く（札の絵の欄は短く切れて「…」になるため）。長い文は字を小さくして収める */
+function withText(full, text) {
+  if (!text) return full;
+  const W = full.width, H = full.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.drawImage(full, 0, 0);
+  const bx = W * .055, bw = W * .89, by = H * .53, bh = H * .435, pad = W * .028, font = s => `700 ${s}px "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif`;
+  x.beginPath(); x.roundRect(bx, by, bw, bh, W * .02); x.fillStyle = '#e2d5c9'; x.fill(); x.lineWidth = Math.max(2, W * .007); x.strokeStyle = '#7a3f63'; x.stroke();
+  let size = Math.round(W * .082), lines;
+  for (;; size--) {
+    x.font = font(size); lines = [];
+    let line = '';
+    for (const ch of String(text)) { if (ch === '\n') { lines.push(line); line = ''; continue; } if (line && x.measureText(line + ch).width > bw - pad * 2 && !'、。）」'.includes(ch)) { lines.push(line); line = ch; } else line += ch; }
+    if (line) lines.push(line);
+    if (lines.length * size * 1.34 <= bh - pad * 2 || size <= W * .045) break;
+  }
+  x.fillStyle = '#1b0f18'; x.textBaseline = 'top'; x.textAlign = 'left';
+  lines.forEach((l, i) => x.fillText(l, bx + pad, by + pad + i * size * 1.34));
+  return c;
 }
 
 /** 描く準備・見本の札（本物の絵が無い時） */

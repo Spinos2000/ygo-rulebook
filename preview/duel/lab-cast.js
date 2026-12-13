@@ -8,6 +8,7 @@
 import { THREE } from './lab-3d.js';
 import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261217210000';
 import { softMotes } from './lab-soft.js';
+import { chainFx } from './lab-chainfx.js?v=20261217240000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
 export const LIFT = 620, SHOW = 1220, LAND = 1640, END = 3100;
@@ -246,6 +247,10 @@ export function build(ctx) {
   };
   const HOLD = LAND + 420; // ここから先は、光と霧と札の明るみを消さずに保つ
 
+  // チェーンの段（snap.chain）：2以上で飾りを足す。無い時は何も足さない
+  const labelP = onTable(W / 2, H * .27, 2.2);
+  const deco = chainFx({ level: snap?.chain || 1, kind: 'spell', low: lowW, high: highW, land: LAND, labelAt: { p: labelP, w: CW * sized(labelP, Math.min(W * .52, H * .32)) } });
+
   /* 尾：少し前の時刻の札の場所に粒を残す（札が動いている間だけ濃い） */
   const speed = t => t <= 0 || t >= LAND ? 0 : pose(t).p.distanceTo(pose(Math.max(0, t - 30)).p);
   const drawTail = t => {
@@ -325,6 +330,7 @@ export function build(ctx) {
     const k = seg(t, 200, 700) * (tt < LAND ? .8 : .78 + .3 * (1 - seg(tt, LAND, LAND + 450))) * (1 - io(seg(tt, LAND + 420, END - 120))) * (1 + amp * .1 * Math.sin(t / 700));
     halo.set(C.x, C.y, CW * sC, CH * sC, seg(t, LAND, LAND + 120) * (1 - io(seg(tt, END - 420, END - 20))) * (1 - amp * (.18 + .12 * Math.sin(t / 560))));
     light.set(cx, cy, R, k, time);
+    deco?.set(t, C, sC * CW * 1.25, chain ? 1 : 1 - io(seg(t, END - 500, END)));
     const push = out(seg(tt, LAND, LAND + 650)) * 1.1, fk = seg(t, 250, 900) * (1 - io(seg(tt, LAND + 620, END - 40)));
     for (const [i, f] of fogs.entries()) f.set(cx, cy, lerp(.8, 3.4, out(seg(tt, 250, LAND))) + out(seg(tt, LAND, LAND + 800)) * 4.2, push * (i ? 1.3 : 1), fk, time);
   };
@@ -364,8 +370,8 @@ export function build(ctx) {
         render();
         if (api.quiet) return; // 効果の演出へ移った後は、盤の見た目にも重なりの順にも触らない
         if (seen) host.fx3dHide(uid, true); // 本物の札（手札または置き場）は、演出の間は隠して終わったら戻す
-        const q = seg(t, LAND, LAND + 420), amp = t >= LAND && t < LAND + 420 ? 7 * (1 - q) ** 2 : 0, sx = amp * Math.sin(t / 15), sy = amp * Math.cos(t / 11);
-        host.fx3dLook(lightAt(t), sx, sy);
+        const q = seg(t, LAND, LAND + 420), amp = (t >= LAND && t < LAND + 420 ? 7 * (1 - q) ** 2 : 0) + (deco?.shake(t) || 0), sx = amp * Math.sin(t / 15), sy = amp * Math.cos(t / 11);
+        host.fx3dLook(lightAt(t) + (deco?.light(t) || 0), sx, sy);
         const m = amp ? `${sx}px ${sy}px` : '';
         if (m !== shook) { shook = m; low.r.domElement.style.translate = high.r.domElement.style.translate = m; } // 札と卓は一緒に揺れる
         // 札が手札の上にある間だけ手札より手前。離れたら手札の後ろ（演出は手札より手前に出さない）
