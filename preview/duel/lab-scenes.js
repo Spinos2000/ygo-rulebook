@@ -4,7 +4,7 @@
 // 札を足す時は CARDS に1行：{ code, name, file（lab-stage.js の約束の部品）, hold（卓に残る演出） } と、info() にその札へ渡す中身
 window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
 
-const V = '20261217100000';
+const V = '20261217130000';
 const THINK = 4000; // 「相手が考え中…」の長さ（ミリ秒）。対戦では、相手がチェーンしないと決まった時に進む
 const CARDS = [
   { code: '4342', name: 'ブラック・ホール', file: 'lab-bt-hole' },

@@ -32,6 +32,7 @@ export function snapshotOf(info) {
     mons: list(info.mons), opp: list(info.opp), traps: list(info.traps),
     dim: info.dim ? { rel: { ...card(info.dim.rel), atk: info.dim.rel.atk, def: info.dim.rel.def, zone: String(info.dim.rel.zone) }, hand: info.dim.hand.map(c => ({ ...card(c), atk: c.atk, def: c.def })),
       foes: info.dim.foes.map(c => ({ ...card(c), atk: c.atk, def: c.def, zone: String(c.zone) })), pick: info.dim.pick, zone: String(info.dim.zone), def: !!info.dim.def, foe: info.dim.foe } : null, // ディメンション・マジック：選んだ札
+    deal: info.deal ? { phase: info.deal.phase, hand: list(info.deal.hand), draw: card(info.deal.draw), discard: card(info.deal.discard), oppDraw: !!info.deal.oppDraw, oppDiscard: card(info.deal.oppDiscard) } : null, // 暗黒界の取引：引いた札・捨てた札（相手が引いた札は渡さない）
     deckPick: info.deckPick ? { list: info.deckPick.list.map(c => ({ ...card(c), atk: c.atk, def: c.def })), pick: info.deckPick.pick, count: info.deckPick.count } : null, // テラ・フォーミング／おろかな埋葬：デッキの候補と選んだ札
     graves: info.graves ? info.graves.map(a => a.map(c => ({ ...card(c), kind: c.d.kind, atk: c.atk, def: c.def }))) : null, want: info.tgtUid ?? null, land: info.landAt ? { zone: String(info.landAt.zone), def: !!info.landAt.def, self: info.selfAt ? String(info.selfAt) : null } : null, // 蘇生の演出が使う（両方の墓地の札・降りるマス・発動した札が残るマス）
   };
@@ -280,6 +281,7 @@ export function createFxPlugin(deps = {}) {
         fx3dChosen: () => chosen,
         fx3dBoard: () => snap.board,
         fx3dSnapshot: () => snap, // 演出が使えるのはこの写しだけ
+        fx3dRoot: () => root,
         fx3dView: () => view.view(), fx3dMount: mountFx, fx3dHide: (uid, back) => view.hide(uid, back), fx3dLook: (light, sx, sy) => view.look(light, sx, sy), // 盤面の見た目の窓口（boardWindow）
         fx3dPlace: (key, canvas, def, uid) => view.place(key, canvas, def, uid), fx3dUnplace: el => view.unplace(el),
       };

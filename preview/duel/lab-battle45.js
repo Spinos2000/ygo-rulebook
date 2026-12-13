@@ -3,6 +3,7 @@
 // 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
+import { battleDealTable } from './lab-dealing-battle.js?v=20261217130000';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import { shakeOf } from './lab-deck.js?v=20261205233405';
@@ -248,7 +249,7 @@ export function battlePart(cfg) {
     const R = revive ? revival({ snap, host, view, G, caster, mineSeat, selfZone: selfView?.zone || (snap?.land?.self && view.zones[snap.land.self] ? snap.land.self : emptySt), self, partHost, cast, isBuilt: () => built })
       : cfg.kind === 'dimension' ? sealing({ snap, host, view, G, caster, partHost, isBuilt: () => built })
       : deckKind ? decking({ snap, host, view, G, caster, partHost, isBuilt: () => built })
-      : cfg.kind === 'dealing' ? dealing({ host, partHost })
+      : cfg.kind === 'dealing' ? dealing({ snap, host, partHost, mineSeat, caster })
       : storm ? storming({ snap, host, view, G, mineSeat, caster, partHost, isBuilt: () => built }) : null;
     const manual = !!R?.manual; // 見本：指で選ぶまで待つ（対戦は自動）
 
@@ -341,16 +342,18 @@ export function battlePart(cfg) {
     /* 蘇生：見本は「選ぶ所」で指を待つ。対戦は卓でもう選んでいるので、同じ指の動きを順に自動で行う（待ちの間は見本と同じ場面で止まる） */
     const steps = R?.steps || [], PUT = steps.length ? steps[steps.length - 1][0] : 0; // [指を待ち始めてからの時間, 操作]。最後の操作で先へ進む
     let putTime = null, step = 0;
+    /* 暗黒界の取引（対戦）：引く所（'draw'）は選ぶ手前で終わる。捨てる所（'discard'）は選ぶ場面（hold）から始める */
+    const half = R?.phase, off = half === 'discard' ? LEAD + fx.hold : 0;
     const partTime = at_ => { const t = at_ - LEAD; return !picking || t < fx.hold ? t : putTime === null ? fx.hold : fx.hold + (t - putTime); };
     const auto = at_ => {
-      const wait = at_ - LEAD - fx.hold; if (!picking || !host || putTime !== null) return;
+      const wait = at_ - LEAD - fx.hold; if (!picking || !host || putTime !== null || half === 'draw') return;
       if (manual) { // 指で選ぶまで、この場面で待つ
         if (wait < 0) return;
         if (fx.chosen()) { putTime = at_ - LEAD; api.end = LEAD + putTime + fx.end - fx.hold; R.ask(false); } else R.ask(true);
         return;
       }
       while (step < steps.length && wait >= steps[step][0]) steps[step++][1]();
-      if (step === steps.length) { putTime = at_ - LEAD; api.end = LEAD + putTime + fx.end - fx.hold; }
+      if (step === steps.length) { putTime = at_ - LEAD; api.end = LEAD + putTime + fx.end - fx.hold - off; }
     };
     /* 発動の間（3Dの札はまだ出ない）：壊れる札の写しを盤に置いておき、3Dの札が出る時に下げる */
     let held = null;
@@ -377,7 +380,7 @@ export function battlePart(cfg) {
     };
 
     const api = {
-      end: manual ? Infinity : LEAD + fx.end + (picking ? PUT : 0),
+      end: manual ? Infinity : half === 'draw' ? LEAD + fx.hold - 20 : LEAD + fx.end + (picking ? PUT : 0) - off,
       /** 指で選ぶのを待っている間（この間は2回押しで飛ばさない） */
       waiting: () => manual && putTime === null,
       layout() {},
@@ -411,7 +414,7 @@ export function battlePart(cfg) {
           }
           clock = at_;
           if (sound && !skipped && !sounded && (cfg.kind !== 'harpie' || at_ >= LEAD)) { sounded = true; sound.play(cfg.kind === 'harpie' ? () => clock - LEAD : () => clock); }
-          frame(at_); shown = true;
+          frame(at_ + off); shown = true;
           if (timed && !skipped) sound?.frame(at_ < LEAD ? at_ : LEAD + partTime(at_), fx.chosen());
         } catch (e) {
           white?.remove(); sound?.stop(); R?.box.remove();
@@ -576,22 +579,27 @@ export function battlePart(cfg) {
   }
   /**
    * 暗黒界の取引（ctx.dealing）の「卓」。手札を動かす窓口は host.fx3dDealing()（lab-dealing-table.js の prepare の返り値）。
-   * いまは見本だけが持つ（対戦には、引いた札と捨てた札を渡す配線がまだ無い）。捨てる札は、指の代わりに自動で2回押す（大きくする→決める）
+   * 対戦：写しの deal（引いた札・捨てた札の実際の結果）と本当の手札から作る（lab-dealing-battle.js）。捨てる札は、指の代わりに自動で2回押す（大きくする→決める）
    */
-  function dealing({ host, partHost }) {
-    const table = host?.fx3dDealing?.();
-    if (host && !table) throw new Error('取引の手札の窓口が無い');
+  function dealing({ snap, host, partHost, mineSeat, caster }) {
     const box = document.createElement('div');
     box.className = 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
     const css = document.createElement('style'); // 自動で進むので、押す案内は出さない・指は受けない
     css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto .ask,.fx3d-auto .back,.fx3d-auto .cap{display:none!important}';
     box.appendChild(css);
     if (host) document.body.appendChild(box);
+    let table = host?.fx3dDealing?.();
+    const deal = !table && host ? snap?.deal : null;
+    if (deal) table = battleDealTable({ root: host.fx3dRoot(), ui: box, deal, self: snap.uid, seat: mineSeat, casterIsMe: caster === mineSeat, face: partHost.fx3dCard, back: partHost.fx3dBack });
+    if (host && !table) throw new Error('取引の手札の窓口が無い');
     const spot = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 46, height: 66, right: 46, bottom: 66 }), querySelector: () => null, children: [], style: {} };
-    const stub = { hand: spot, piles: [spot], drawn: { face: partHost.fx3dCard(cfg.code), name: '', def: null }, list: () => [], add: () => null, discard() {}, restore() {}, counts() {} }; // 描く準備（host なし）
+    const none = () => spot.getBoundingClientRect(); // 描く準備（host なし）。相手の分の札も用意しておく
+    const stub = { hand: spot, piles: [spot], drawn: { face: partHost.fx3dCard(cfg.code), name: '', def: null }, list: () => [], add: () => null, discard() {}, restore() {}, counts() {},
+      foe: host ? null : { draw: true, back: partHost.fx3dBack(), discard: { face: partHost.fx3dCard(cfg.code) }, add: () => null, slot: none, from: none, width: () => 30, take() {} } };
     const C = { ...(table || stub), ui: box };
-    const tap = () => { const all = box.querySelectorAll('button[data-i]'), n = C.list(true).length; all[n > 2 ? 1 : 0]?.click(); };
-    return { ...C, box, steps: [[500, tap], [1100, tap], [1180, () => {}]] };
+    const tap = () => { const all = box.querySelectorAll('button[data-i]'), n = C.list(true).length; all[deal ? Math.max(0, C.pickIndex()) : n > 2 ? 1 : 0]?.click(); };
+    const steps = !deal ? [[500, tap], [1100, tap], [1180, () => {}]] : deal.phase === 'draw' ? [] : [[200, tap], [750, tap], [830, () => {}]];
+    return { ...C, box, steps, done: deal ? () => C.restore() : undefined };
   }
   /**
    * ディメンション・マジックの見本が使う「卓」（ctx.dimension）を、対戦の写しから作る。
