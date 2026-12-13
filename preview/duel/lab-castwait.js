@@ -1,14 +1,14 @@
-// CPU対戦の卓で出す「魔法の発動 → 置いた所で光と霧が流れ続ける（相手が考え中）→ 効果の演出へ渡す」。12-13 MOMO（先輩のOK「対戦にもつなぐ」）
-// 絵は見本（lab-scenes.html）と同じ lab-cast.js。待っている間は自分も相手も卓をさわり、卓は何度も描き直されるので、
+// CPU対戦の卓で出す「魔法・罠の発動 → 置いた所で光と霧が流れ続ける（相手が考え中）→ 効果の演出へ渡す」。12-13 MOMO（先輩のOK「対戦にもつなぐ」）
+// 絵は見本（lab-scenes.html）と同じ lab-cast.js（魔法）と lab-trapcast45.js（伏せた罠：置き場の枠の中に立つ。12-14 先輩）。待っている間は自分も相手も卓をさわり、卓は何度も描き直されるので、
 // 盤の見た目は自分の <style> と data-fxw の印だけで変える（style の覚え戻しはしない。選ぶマスの光はそのまま見える）。
 // 使うのは対戦の差しこみ口（fx-plugin.js）だけ。盤面は渡された view（boardWindow の view()）と root で知る。長さはこちらで足さない
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import * as cast from './lab-cast.js?v=20261217270000';
+import * as trapcast from './lab-trapcast45.js?v=20261217270000';
 import { LEAD } from './lab-activate.js?v=20261207010000';
 import { watchSkip } from './lab-skip.js';
 
 export { LEAD };
-const LANDED = cast.LAND + 450; // ここで置き終わり（見本で「相手が考え中…」が出る所と同じ）
 const GAP = 31;                 // 置いた後は1秒に約30回だけ描く（選んでいる間も端末を熱くしない）
 
 let own = null, owner = null;
@@ -22,24 +22,27 @@ const chainOpt = () => ({ surfaces: surfaces(), fit: .91, frames: false }); // �
 
 /** 発動の前に、描く部品（シェーダー）を裏で作っておく */
 export async function prepare() {
-  const api = cast.build({ host: null, chain: chainOpt() });
-  try { await api.compile(() => !!owner); if (!owner) api.draw(0); }
-  finally { api.dispose(); }
+  for (const part of [cast, trapcast]) {
+    const api = part.build({ host: null, chain: chainOpt() });
+    try { await api.compile(() => !!owner); if (!owner) api.draw(0); }
+    finally { api.dispose(); }
+  }
 }
 
 /**
- * 発動の演出を始める。o：{ uid, me, code, zone（置くマス）, from（手札の札の四角）, fromSet（伏せ札から）, speed, view（() => 盤面の写し）, card・cardFull・back（札の絵） }
+ * 発動の演出を始める。o：{ uid, me, code, kind（'trap'＝伏せた罠）, zone（置くマス）, from（手札の札の四角）, fromSet（伏せ札から）, speed, view（() => 盤面の写し）, card・cardFull・back（札の絵） }
  * 返り値：{ landed（置き終わったら・片づけたら解ける）, wait(on)（「相手が考え中…」を出す）, ask()（こちらが選ぶ番：指を受け止めるのをやめる）, end()（盤の見た目を戻して、光と霧を消していく）, alive }
  */
 export function start(root, o) {
   owner?.end();
+  const trap = o.kind === 'trap', part = trap ? trapcast : cast, LANDED = part.LAND + 450; // ここで置き終わり（見本で「相手が考え中…」が出る所と同じ）
   const doc = root.ownerDocument, env = doc.defaultView, $ = q => root.querySelector(q);
   const { low, high } = surfaces(), layers = [low.r.domElement, high.r.domElement];
   const style = doc.createElement('style'), mat = doc.createElement('div'), label = doc.createElement('div');
   const hidden = new Set([o.uid]); // 発動した本物の札は、始めから隠す（置き場に一瞬出ないように）
   const paintStyle = () => {
     style.textContent = '#board{background:transparent!important}[data-fxw~="rel"]{position:relative}[data-fxw~="z1"]{z-index:1}[data-fxw~="z5"]{z-index:5}'
-      + (hidden.size ? [...hidden].map(u => `#board [data-uid="${u}"],#hand0 [data-uid="${u}"],#hand1 [data-uid="${u}"]`).join(',') + '{visibility:hidden!important}' : '')
+      + (hidden.size ? [...hidden].map(u => `#board [data-uid="${u}"],#hand0 [data-uid="${u}"],#hand1 [data-uid="${u}"]`).join(',') + (trap ? '{opacity:0!important}' : '{visibility:hidden!important}') : '') // 罠は透明にするだけ：立っている間も押せて、全文が読める
       + '@keyframes fxwthink{from{opacity:.6}to{opacity:1}}';
   };
   (root.appendChild ? root : doc.body).appendChild(style); paintStyle();
@@ -100,7 +103,7 @@ export function start(root, o) {
   let api = null, size = '', raf = 0, t0 = null, tLand = 0, last = 0, skipped = false, done = false, waiting = false, landedOk = null, unwatch = null, asked = false;
   const landed = new Promise(ok => { landedOk = ok; });
   const sizeOf = v => [env.innerWidth, env.innerHeight, Math.round(v.w), Math.round(v.h)].join();
-  const build = () => { api?.dispose(); api = cast.build({ host, chain: chainOpt() }); size = sizeOf(o.view()); };
+  const build = () => { api?.dispose(); api = part.build({ host, chain: chainOpt() }); size = sizeOf(o.view()); };
 
   label.textContent = '相手が考え中…';
   label.style.cssText = 'position:fixed;z-index:33;transform:translate(-50%,0);padding:8px 18px;border-radius:14px;background:#000c;color:#fff;font-size:15px;font-weight:800;white-space:nowrap;pointer-events:none;animation:fxwthink 1s ease-in-out infinite alternate;display:none';

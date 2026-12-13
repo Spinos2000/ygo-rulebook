@@ -196,9 +196,10 @@ export function createFxPlugin(deps = {}) {
     await withTimeout(Promise.resolve(m.prepare()), prepMs, '発動の演出の準備');
     return (castMod = m);
   })().catch(e => { log('発動の演出を読めない→今の光と移動', e && e.message); return null; });
-  const castReady = name => {
+  const trapOn = () => !!table && !!table.__trap && !table.__trap.off; // 伏せた罠は、カードの行が無くても発動の場面を出す
+  const castReady = (name, kind) => {
     try {
-      if (!canPlugin() || !table || table.__off === true || !table[name]?.cast || table[name].off) return false;
+      if (!canPlugin() || !table || table.__off === true || table[name]?.off || !(kind === 'trap' ? trapOn() : table[name]?.cast)) return false;
       if (!castMod) { loadCast(); return false; }
       return true;
     } catch { return false; }
@@ -207,7 +208,7 @@ export function createFxPlugin(deps = {}) {
   const castWait = on => { try { cast?.h.wait(on); } catch { /* 任意 */ } };
   const castAsk = () => { try { cast?.h.ask?.(); } catch { /* 任意 */ } };
   const casting = () => (cast && cast.h.alive ? { uid: cast.uid, player: cast.player } : null);
-  /** o：{ uid, player, me, code, d, zone, from, fromSet, speed }。返り値は、置き終わったら解ける Promise */
+  /** o：{ uid, player, me, code, d, kind, zone, from, fromSet, speed }。返り値は、置き終わったら解ける Promise */
   function castStart(root, o) {
     castEnd();
     try {
@@ -248,7 +249,7 @@ export function createFxPlugin(deps = {}) {
     try {
       if (!canPlugin()) return;
       await loadTable();
-      const list = (names || []).filter(n => rowOf(n) && !parts.has(n)), needCast = (names || []).some(n => table[n]?.cast);
+      const list = (names || []).filter(n => rowOf(n) && !parts.has(n)), needCast = (names || []).some(n => table[n]?.cast) || (trapOn() && !!names?.length);
       if (!list.length && !needCast) return;
       await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
       if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
