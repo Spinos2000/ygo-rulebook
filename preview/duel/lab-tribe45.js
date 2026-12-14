@@ -15,7 +15,7 @@ import { softMotes } from './lab-soft.js';
 import { card3, fieldFace } from './lab-summon45.js?v=20261218110000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800 };
+export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800, dmech: 1800 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -494,8 +494,8 @@ function arm(parent, U, side, steel, dark, lampMat) {
   return { root, shoulder, elbow, fingers };
 }
 /* 電気：2点の間の折れた細い筒（形を3通り作って、ちらつかせる） */
-function arc(parent, U, from, to, seed) {
-  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 2.4, 3.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+function arc(parent, U, from, to, seed, rgb = [1.3, 2.4, 3.6]) {
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...rgb), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const forms = [0, 1, 2].map(f => {
     const pts = []; for (let i = 0; i <= 9; i++) { const v = i / 9, w = Math.sin(v * Math.PI) * U * .42, s = seed + f * 41 + i * 3; pts.push(new THREE.Vector3(lerp(from.x, to.x, v) + (H(s) - .5) * w, lerp(from.y, to.y, v) + (H(s + 1) - .5) * w, lerp(from.z, to.z, v) + (H(s + 2) - .5) * w)); }
     const path = new THREE.CurvePath(); for (let i = 0; i < 9; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
@@ -1452,7 +1452,149 @@ function earthDino({ here, U, R, SLAM, deg }) {
   };
 }
 
-const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino };
+/* ---------- 闇・機械族：黒鉄の配線が這う暗い実験室・開く培養ポッド・赤い走査線と過負荷の電撃（暗闇から赤い閃光） ----------
+   6素材：メイン背景＝せり上がる黒鉄の床と実験室の奥の壁／背景エフェクト＝薬液の蒸気／メインオブジェクト＝召喚した札
+          ／その横＝開く培養ポッドと太いケーブル／サブ＝赤い走査の枠・緑の液の飛沫・飛ぶ金具／メインエフェクト＝赤い電撃が配線を走り、過負荷の閃光・揺れ */
+function labWall(parent, U) {
+  const u = { k: { value: 0 }, time: { value: 0 }, burst: { value: 0 } };
+  const m = plane(U * 8, U * 3.4, u, UVV, `varying vec2 v; uniform float k, time, burst; ${NOISE}
+    void main(){ vec2 g = vec2(v.x * 14., v.y * 7.); vec2 f = fract(g), id = floor(g);
+      vec3 col = vec3(.022, .024, .034) * (.7 + h2(id) * .7); col *= smoothstep(0., .07, f.x) * smoothstep(0., .07, f.y) * .7 + .3;
+      float tx = fract(v.x * 7. + .5) - .5, tank = 1. - smoothstep(.17, .2, abs(tx)); float inY = smoothstep(.08, .1, v.y) * (1. - smoothstep(.46, .48, v.y));
+      float bub = smoothstep(.72, .9, n2(vec2(v.x * 90., v.y * 34. - time * 5.)));
+      col = mix(col, vec3(.02, .26, .11) * (1.2 - abs(tx) * 3.) + vec3(.2, .8, .35) * bub * .5 + vec3(.1, .45, .2) * exp(-abs(abs(tx) - .15) * 60.), tank * inY * .9);
+      col += vec3(1.3, .06, .03) * step(.9, h2(id * 1.7)) * (1. - smoothstep(.08, .2, length(f - .5))) * step(.35, sin(time * 9. + h2(id) * 30.)) * (1. - tank * inY);
+      col += vec3(.9, .03, .02) * exp(-abs(v.y - .5 - sin(v.x * 9.) * .012) * 120.) * (.4 + burst);
+      col += vec3(.5, .02, .01) * burst * (.4 + n2(v * 30. + time * 20.) * .5);
+      float al = k * (1. - smoothstep(.55, .95, v.y)) * (1. - smoothstep(.62, 1., abs(v.x - .5) * 2.)); if (al < .01) discard;
+      gl_FragColor = vec4(min(col, vec3(1.3)), al); }`, { side: THREE.DoubleSide });
+  m.geometry.translate(0, U * 1.7, 0).rotateX(Math.PI / 2); m.renderOrder = -2.5; parent.add(m);
+  return { m, u };
+}
+/* 太いケーブル：外から札の足元へ這う。節の金具つき。走る赤い光は別の細い管 */
+function cable(parent, U, pts, rubber, metal, seed) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x * U, y * U, z * U)));
+  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, U * .085, 10), rubber);
+  g.add(body);
+  for (let i = 1; i < 6; i++) { const p = curve.getPointAt(i / 6), t = curve.getTangentAt(i / 6), r = new THREE.Mesh(new THREE.TorusGeometry(U * .1, U * .028, 8, 18), metal); r.position.copy(p); r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), t); g.add(r); }
+  const u = { k: { value: 0 }, head: { value: 0 }, time: { value: 0 }, seed: { value: seed } };
+  const line = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, U * .096, 10), new THREE.ShaderMaterial({ uniforms: u, ...ADD, vertexShader: UVV,
+    fragmentShader: `varying vec2 v; uniform float k, head, time, seed; ${NOISE}
+      void main(){ if (v.x > head) discard; float run = pow(fract(v.x * 2.5 - time * 3.2 + seed), 6.), n = n2(vec2(v.x * 60. - time * 30., seed * 9. + v.y * 7.));
+        float al = (run * 1.2 + smoothstep(.72, .92, n) + exp(-(head - v.x) * 14.)) * k; if (al < .03) discard; gl_FragColor = vec4(1.5, .1 + run * .35, .04, min(1., al)); }` }));
+  line.renderOrder = 2; g.add(line); parent.add(g);
+  return { g, u };
+}
+/* 培養ポッド：金属の台と蓋、緑の液が入った筒。蓋が開いて液が噴く */
+function pod(parent, U, metal, dark) {
+  const g = new THREE.Group(), cyl = (r0, r1, h, mat, z, open) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(U * r0, U * r1, U * h, 22, 1, !!open).rotateX(Math.PI / 2), mat); m.position.z = U * z; return m; };
+  const glass = new THREE.MeshStandardMaterial({ color: 0x8fffc0, metalness: .2, roughness: .05, transparent: true, opacity: .3, emissive: 0x0a3a1e, envMapIntensity: 2.4, side: THREE.DoubleSide, depthWrite: false });
+  const liquid = new THREE.MeshStandardMaterial({ color: 0x25c86a, roughness: .35, metalness: .1, transparent: true, opacity: .75, emissive: 0x0d6a30, depthWrite: false });
+  const fill = cyl(.25, .25, .95, liquid, .72), lid = new THREE.Group();
+  lid.add(cyl(.3, .34, .16, metal, 1.38), cyl(.16, .2, .14, dark, 1.52), cyl(.05, .05, .26, metal, 1.7));
+  g.add(cyl(.34, .42, .24, metal, .12), cyl(.38, .38, .07, dark, .27), cyl(.29, .29, 1.02, glass, .8, true), fill, lid);
+  parent.add(g); return { g, lid, fill };
+}
+/* 走査の枠：札を囲む赤い四角の線が、下から上へなめる */
+function scanFrame(parent, U) {
+  const u = { k: { value: 0 } };
+  const m = plane(U * 2.6, U * 2.9, u, UVV, `varying vec2 v; uniform float k;
+    void main(){ vec2 p = abs(v - .5) * 2.; float e = max(p.x, p.y), line = exp(-abs(e - .93) * 55.), corner = step(.62, min(p.x, p.y)) * exp(-abs(e - .93) * 22.);
+      float fill = step(e, .93) * (.05 + .1 * step(.82, fract(v.y * 26.)));
+      float al = (line + corner + fill) * k; if (al < .01) discard; gl_FragColor = vec4(1.5, .08, .04, min(1., al)); }`, { blending: THREE.AdditiveBlending });
+  m.renderOrder = 4.6; parent.add(m); return { m, u };
+}
+
+function darkMachine({ here, U, R, SLAM, deg }) {
+  mask(here, U * 9);
+  const wall = labWall(here, U); wall.m.position.set(0, U * 2.5, 0);
+  const ground = crackGround(here, R * 1.05, { dark: [.008, .008, .014], glow: [.8, .03, .02], hot: [1.4, .4, .2], strength: .84 });
+  const plateTex = steelTex(false);
+  const iron = new THREE.MeshStandardMaterial({ map: plateTex, color: 0x6a6c78, metalness: .85, roughness: .38, emissive: 0x040306, envMapIntensity: 1.2 });
+  const metal = new THREE.MeshStandardMaterial({ map: plateTex, color: 0xc6cad8, metalness: .95, roughness: .24, emissive: 0x0a090c, envMapIntensity: 2 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x17161e, metalness: .45, roughness: .34, envMapIntensity: 1.5 });
+  /* 床の鉄板：中心のまわりに段差つきで組み上がる */
+  const plates = [];
+  for (let ix = -3; ix <= 3; ix++) for (let iy = -3; iy <= 3; iy++) {
+    const d = Math.hypot(ix, iy * 1.1); if (d < 1.3 || d > 3.35) continue;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(U * .58, U * .58, U * .16), iron); m.position.set(ix * U * .61, iy * U * .61, 0); here.add(m);
+    plates.push({ m, top: U * (iy < -1 ? -.07 : -.04 + H(ix * 7 + iy * 13 + 50) * .08), delay: d * 55 + H(ix * 3 + iy + 90) * 70 });
+  }
+  const cables = [[[-2.9, 1.5, .5], [-1.9, 1.35, .14], [-1.35, .45, .12], [-.6, .25, .08], [-.15, 0, .05]], [[2.9, 1.3, .6], [2.0, 1.5, .14], [1.3, .55, .12], [.7, .1, .08], [.15, 0, .05]], [[-2.8, -1.5, .2], [-1.8, -.75, .12], [-1.2, -1.1, .1], [-.45, -.45, .07], [-.1, -.1, .05]], [[2.8, -1.4, .2], [1.85, -.7, .12], [1.1, -1.15, .1], [.5, -.4, .07], [.1, -.1, .05]], [[-.5, 3.0, 1.4], [-.2, 2.1, .2], [.35, 1.4, .1], [0, .6, .07], [0, .15, .05]]].map((p, i) => cable(here, U, p, rubber, metal, i * .37));
+  const pods = [[-1.55, .75, 1.05], [1.55, .75, 1.05], [-.85, 1.75, 1.25], [.85, 1.75, 1.25]].map(([x, y, s], i) => { const p = pod(here, U, metal, rubber); p.g.position.set(x * U, y * U, 0); return { ...p, x: x * U, y: y * U, s, i }; });
+  const scans = [scanFrame(here, U), scanFrame(here, U)];
+  const bolts = [[pods[0], pods[2]], [pods[2], pods[3]], [pods[3], pods[1]]].map(([a, b], i) => arc(here, U, new THREE.Vector3(a.x, a.y, U * 1.75 * a.s), new THREE.Vector3(b.x, b.y, U * 1.75 * b.s), 11 + i * 31, [3.6, .35, .2]));
+  const strikes = pods.map((p, i) => arc(here, U, new THREE.Vector3(p.x, p.y, U * 1.75 * p.s), new THREE.Vector3(0, 0, U * .12), 71 + i * 23, [3.6, .5, .25]));
+  const NR = LIGHT ? 26 : 46, nuts = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, .7, 6), metal, NR), dummy = new THREE.Object3D();
+  nuts.frustumCulled = false; here.add(nuts);
+  const vapor = puffs(here, LIGHT ? 46 : 82, deg);
+  const red = new THREE.PointLight(0xff1c0c, 0, U * 8, 1.4); red.position.set(0, U * .2, U * 1.1); here.add(red);
+  const green = new THREE.PointLight(0x30ff80, 0, U * 7, 1.5); green.position.set(0, U * 1.4, U * .8); here.add(green);
+  const OPEN = 640, ZAP = 960;
+
+  return {
+    rim: [2.2, .25, .18],
+    dust: [[.14, .02, .02], [3.2, .6, .25]],
+    lights: [0x5a5c74, 0xd8dcf0],
+    quakes: [[190, 5, 220], [OPEN, 6, 240], [ZAP, 7, 300]],
+    paint(t, time) {
+      const k = io(seg(t, 0, 240)) * (1 - io(seg(t, 1500, 1790))), fade = 1 - io(seg(t, 1580, 1760));
+      const zap = seg(t, ZAP, ZAP + 60) * (1 - seg(t, SLAM + 200, SLAM + 340)), over = bump(t, SLAM - 30, SLAM + 260);
+      wall.u.k.value = k; wall.u.time.value = time; wall.u.burst.value = Math.max(over, zap * .45); wall.m.visible = k > .004;
+      ground.u.k.value = k; ground.u.cr.value = out(seg(t, ZAP, ZAP + 320)) * (1 - io(seg(t, 1500, 1760))); ground.u.time.value = time; ground.u.burst.value = over; ground.m.visible = k > .004;
+      for (const p of plates) { const up = out(seg(t, p.delay, p.delay + 260)), down = io(seg(t, 1430, 1720)), v = up * (1 - down); p.m.visible = v > .02; p.m.position.z = lerp(-U * .5, p.top, v) - over * U * .05; p.m.rotation.x = (1 - up) * 1.4; }
+      for (const [i, c] of cables.entries()) {
+        const up = out(seg(t, 120 + i * 60, 520 + i * 60)), down = io(seg(t, 1440, 1720)), v = up * (1 - down);
+        c.g.visible = v > .02; c.g.position.z = -U * .9 * (1 - v);
+        c.u.head.value = out(seg(t, 430 + i * 45, 940 + i * 30)); c.u.k.value = (.75 + over * .9) * (1 - io(seg(t, 1440, 1700))); c.u.time.value = time;
+      }
+      for (const p of pods) {
+        const up = out(seg(t, 220 + p.i * 60, 560 + p.i * 60)), down = io(seg(t, 1400, 1720)), v = up * (1 - down), open = out(seg(t, OPEN + p.i * 35, OPEN + 220 + p.i * 35));
+        p.g.visible = v > .015; p.g.scale.setScalar(p.s); p.g.position.z = -U * 2.3 * (1 - v);
+        p.lid.position.z = open * U * .55; p.lid.rotation.x = -open * .25; p.lid.rotation.y = (p.i % 2 ? 1 : -1) * open * .3;
+        p.fill.scale.z = 1 - open * .7; p.fill.position.z = U * (.72 - open * .33);
+      }
+      for (const [i, s] of scans.entries()) {
+        const p = seg(t, 470 + i * 300, 830 + i * 300); s.u.k.value = p > 0 && p < 1 ? Math.min(1, Math.sin(p * Math.PI) * 1.6) : 0; s.m.visible = s.u.k.value > .01;
+        s.m.position.set(0, 0, U * (.1 + p * 2.3)); s.m.scale.setScalar(1.05 - p * .25);
+      }
+      bolts.forEach((a, i) => a.set(Math.max(bump(t, OPEN + 60, OPEN + 380), zap) * (Math.sin(t / 23 + i * 2.1) > -.45 ? 1 : .25), t));
+      strikes.forEach((a, i) => a.set(zap * (Math.sin(t / 19 + i * 1.7) > -.5 ? 1 : .2), t));
+      for (let i = 0; i < NR; i++) {
+        const born = (i % 2 ? SLAM : OPEN) + H(i + 30) * 110, q = seg(t, born, born + 480 + H(i + 31) * 320), a = H(i + 32) * 6.283, r = U * (.7 + H(i + 33) * .7 + out(q) * .9);
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r, U * (.1 + q * (2.2 + H(i + 34) * 3) - q * q * (2.4 + H(i + 34) * 3)));
+        dummy.rotation.set(q * 11 + i, q * 8 + i * 2, i); dummy.scale.setScalar(q > 0 && q < 1 ? U * (.025 + H(i + 35) ** 2 * .07) * fade : 0); dummy.updateMatrix(); nuts.setMatrixAt(i, dummy.matrix);
+      }
+      nuts.instanceMatrix.needsUpdate = true;
+      for (let n = 0; n < vapor.n; n++) {
+        if (n % 3) {                                                             // ポッドから噴き出す薬液の蒸気
+          const p = pods[n % 4], born = OPEN + p.i * 35 + H(n + 510) * 420, q = seg(t, born, born + 460 + H(n + 511) * 260); if (q <= 0 || q >= 1) { vapor.off(n); continue; }
+          const a = H(n + 512) * 6.283, r = U * (.1 + out(q) * (.35 + H(n + 513) * .5));
+          vapor.put(n, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * .7, U * (1.4 * p.s - q * .9 + out(q) * H(n + 514) * .6), U * (.35 + q * .7), Math.sin(q * Math.PI) * .75 * fade, q * .7, [.01, .09, .04], [.22, .75, .42], a);
+        } else {                                                                 // 過負荷で床を走る赤黒い煙
+          const born = SLAM + H(n + 500) * 90, q = seg(t, born, born + 480 + H(n + 501) * 260); if (q <= 0 || q >= 1) { vapor.off(n); continue; }
+          const a = H(n + 502) * 6.283, r = U * (.6 + out(q) * (1.1 + H(n + 503) * 1.2));
+          vapor.put(n, Math.cos(a) * r, Math.sin(a) * r, .08 + out(q) * U * H(n + 504) * .5, U * (.55 + q * .9), Math.min(1, (1 - q) * 1.15) * .8 * fade, q * .8, [.06, .004, .004], [.45, .1, .08], a);
+        }
+      }
+      red.intensity = U * U * (4 * k + 16 * over + 7 * zap * (.6 + .4 * Math.sin(t / 17)));
+      green.intensity = U * U * 6 * k;
+    },
+    motes(t, motes) {
+      for (const p of pods) { const q = seg(t, OPEN + p.i * 35, OPEN + 420 + p.i * 35); if (q <= 0 || q >= 1) continue;       // 緑の液の飛沫
+        for (let n = 0; n < (LIGHT ? 14 : 26); n++) { const a = H(n + p.i * 53) * 6.283, v = U * (.2 + H(n + p.i * 53 + 1) * .9);
+          motes.put(p.x + Math.cos(a) * v * q, p.y + Math.sin(a) * v * q * .7, U * (1.45 * p.s + q * (1 + H(n + p.i) * 1.3) - q * q * 3.2), U * .04, [.4, 2.8, 1.1], 1 - q); } }
+      const k = seg(t, ZAP, ZAP + 80) * (1 - seg(t, 1500, 1760));
+      for (let n = 0; n < (LIGHT ? 60 : 110); n++) {                             // 電撃の火花
+        const born = ZAP + H(n + 60) * 420, q = seg(t, born, born + 260 + H(n + 61) * 260); if (q <= 0 || q >= 1) continue;
+        const a = H(n + 62) * 6.283, rr = U * (.2 + H(n + 63) * 1.6 + q * .5);
+        motes.put(Math.cos(a) * rr, Math.sin(a) * rr, U * (.08 + q * (.4 + H(n + 64) * 1.6) - q * q * 1.4), U * (.012 + H(n + 65) ** 2 * .05), n % 4 ? [3.2, .4, .15] : [3.4, 2.2, 1.4], (1 - q) * k);
+      }
+    },
+  };
+}
+
+const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
