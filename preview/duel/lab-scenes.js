@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20261220000000'), import('./lab-race45.js?v=20261220000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20261221000000'), import('./lab-race45.js?v=20261221000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -522,7 +522,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   say(`${card.seat ? '相手' : '自分'}の${LV5[kind].name}（${ENTRY[entry]}）`);
   try {
     if (my !== run) return;
-    tilt?.tiltTo(boardEl(), true); // 待たない：傾き終わりの形はすぐ決まるので、そのまま置き場を測って流し始める
+    if (!LV5[kind].race) tilt?.tiltTo(boardEl(), true); // 種族別は26度のまま（置き場の周りだけの演出）。待たない：傾き終わりの形はすぐ決まるので、そのまま置き場を測って流し始める
     const view = boardWindow(root(), window), c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null };
     const win = { fx3dCard: faceOf, fx3dBack: () => backImg(), fx3dRoot: () => root(), fx3dView: () => view.view(), fx3dHide: (u, back) => view.hide(u, back), fx3dLook: (l, x, y) => view.look(l, x, y), fx3dOverlay: canvas => { root().appendChild(canvas); gone(); } };
     c.api = LV5[kind].race ? raceMod.build({ host: win, race: LV5[kind].race, attr: LV5[kind].attr, entry, cards: [card] }) : tribeMod.build({ host: win, kind, entry, cards: [card] });

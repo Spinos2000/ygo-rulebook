@@ -2872,7 +2872,7 @@ function earthRock({ here, U, R, SLAM, deg }) {
 const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage, lthunder: lightThunder, ebug: earthBug, bwar: earthBeast, beast: earthFang, erock: earthRock };
 
 /* 種族ごとの演出（lab-race45.js）が借りる部品 */
-export const kit = { H, seg, io, out, inn, lerp, bump, plane, NOISE, UVV: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', ADD: { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, canvasTex: (...a) => canvasTex(...a), rockTex: (...a) => rockTex(...a), mask: (...a) => mask(...a), puffs: (...a) => puffs(...a), shaftLight: (...a) => shaftLight(...a) };
+export const kit = { H, seg, io, out, inn, lerp, bump, plane, NOISE, UVV: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', ADD: { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, canvasTex: (...a) => canvasTex(...a), rockTex: (...a) => rockTex(...a), mask: (...a) => mask(...a), puffs: (...a) => puffs(...a), shaftLight: (...a) => shaftLight(...a), sword: (...a) => sword(...a), heater: (...a) => heater(...a) };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
@@ -2938,6 +2938,8 @@ export function build(ctx) {
 
   const quake = (t, t0, amp, dur) => t < t0 || t > t0 + dur ? 0 : amp * Math.exp(-(t - t0) / dur * 3.4) * Math.sin((t - t0) / 17);
   let shake = 0, light = 1;
+  /* ctx.small：置き場の周りだけの小さな召喚（種族別。先輩 12-15「リビングデッドくらいの規模感」）。札はあまり持ち上げず、卓は暗くしすぎない・揺れは小さく */
+  const S = ctx.small ? { y: .12, z: .7, scale: 1.18, dust: .55, n: .5, quake: 4, dim: .18, glow: .25 } : { y: .95, z: 1.55, scale: 1.7, dust: 1, n: 1, quake: 11, dim: .5, glow: .55 };
 
   const paint = t => {
     const time = t / 1000;
@@ -2946,8 +2948,8 @@ export function build(ctx) {
     motes.begin();
     theme.motes(t, motes);
     const q = seg(t, SLAM, SLAM + 480);
-    if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 80 : 150); n++) { // 叩きつけた土ぼこりと紫の火花
-      const a = H(n + 90) * 6.283, d = out(q) * U * (.35 + H(n + 91) * 1.35), big = n % 6 === 0;
+    if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 80 : 150) * S.n; n++) { // 叩きつけた土ぼこりと紫の火花
+      const a = H(n + 90) * 6.283, d = out(q) * U * (.35 + H(n + 91) * 1.35) * S.dust, big = n % 6 === 0;
       motes.put(Math.cos(a) * (CW * sB * .5 + d), Math.sin(a) * (CH * sB * .45 + d), .04 + Math.sin(q * Math.PI) * H(n + 92) * U * .5, U * (big ? .2 + q * .25 : .02 + H(n + 93) * .05), big ? theme.dust?.[0] || [.35, .08, .5] : theme.dust?.[1] || [2.2, .5, 2.4], (1 - q) * (big ? .3 : 1));
     }
     motes.end();
@@ -2955,9 +2957,9 @@ export function build(ctx) {
     /* 札：出どころから（または置き場から浮いて） → 手前へ立ち上がって大きく見せる → 叩きつける。着地はここの1回だけ */
     const up = io(seg(t, r0 ? 40 : 380, 860)), fall = inn(seg(t, 1120, SLAM)), lift = up * (1 - fall);
     const hover = Math.sin(t / 150) * .02 * lift;
-    const px = lerp(A.x, center.x, up), py = lerp(A.y, center.y + U * .95, up), pz = lerp(A.z, center.z + U * 1.55, up) + (r0 ? Math.sin(up * Math.PI) * U * .25 : .07 * bump(t, 60, 380));
+    const px = lerp(A.x, center.x, up), py = lerp(A.y, center.y + U * S.y, up), pz = lerp(A.z, center.z + U * S.z, up) + (r0 ? Math.sin(up * Math.PI) * U * .25 : .07 * bump(t, 60, 380));
     card.g.position.set(lerp(px, center.x, fall), lerp(py, center.y, fall), lerp(pz, center.z, fall) + hover + .1 * bump(t, 1040, 1180));
-    card.g.scale.setScalar(lerp(lerp(s0, sB * 1.7, up), sB, fall));
+    card.g.scale.setScalar(lerp(lerp(s0, sB * S.scale, up), sB, fall));
     const turn = (faceDown ? Math.PI * (1 - io(seg(t, 180, 560))) : 0) + (entry === 'advance' ? Math.PI * 2 * io(seg(t, 300, 880)) : 0);
     card.g.rotation.set(lerp(lerp(r0 ? deg : 0, deg, up), 0, fall), turn + Math.sin(seg(t, 420, 1100) * Math.PI * 2) * .16 * lift, rz0 * (1 - io(seg(t, 0, 520))));
     card.u.sheen.value = lerp(-.2, 1.2, seg(t, 820, 1120)); card.u.shine.value = bump(t, 820, 1120) * .45;
@@ -2965,8 +2967,8 @@ export function build(ctx) {
     card.u.bend.value = t > SLAM ? .15 * Math.exp(-(t - SLAM) / 80) * Math.sin((t - SLAM) / 25) * (1 - seg(t, 1620, 1760)) : 0;
     shade.position.set(center.x + lift * U * .12, center.y - lift * U * .1, .012); shade.scale.setScalar(sB ? 1 + lift * .4 : 1); shadeU.k.value = .45 * (1 - lift * .6) * (1 - io(seg(t, 1650, 1800)) * .2);
 
-    shake = (theme.quakes.reduce((a, q) => a + quake(t, ...q), 0) + quake(t, SLAM, 11, 420)) * (t < 1700 ? 1 : 0);
-    light = 1 - .5 * io(seg(t, 0, 300)) * (1 - io(seg(t, 1420, 1780))) + .55 * bump(t, SLAM - 20, SLAM + 170);
+    shake = (theme.quakes.reduce((a, q) => a + quake(t, ...q), 0) + quake(t, SLAM, S.quake, 420)) * (t < 1700 ? 1 : 0);
+    light = 1 - S.dim * io(seg(t, 0, 300)) * (1 - io(seg(t, 1420, 1780))) + S.glow * bump(t, SLAM - 20, SLAM + 170);
   };
 
   const canvas = high.r.domElement;
