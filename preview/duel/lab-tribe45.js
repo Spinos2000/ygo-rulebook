@@ -15,7 +15,7 @@ import { softMotes } from './lab-soft.js';
 import { card3, fieldFace } from './lab-summon45.js?v=20261218110000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800 };
+export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -1310,7 +1310,149 @@ function lightDragon({ here, U, R, SLAM, deg }) {
   };
 }
 
-const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon };
+/* ---------- 地・恐竜族：火山とシダの原生の大地・地層から突き出す巨大な肋骨と牙の化石・3歩の地響き（暗い噴煙から赤い火へ） ----------
+   6素材：メイン背景＝火を噴く火山の空と、せり上がる地層の大地・シダ／背景エフェクト＝噴煙と土煙／メインオブジェクト＝召喚した札
+          ／その横＝地面から突き出す肋骨と牙の化石／サブ＝舞う葉と土の塊・3つの足跡／メインエフェクト＝3歩の地響き → 地割れの赤い光・土煙の吹き返し */
+function volcano(parent, U) {
+  const u = { k: { value: 0 }, time: { value: 0 }, burst: { value: 0 } };
+  const m = plane(U * 8, U * 3.6, u, UVV, `varying vec2 v; uniform float k, time, burst; ${NOISE}
+    void main(){ float x = (v.x - .5) * 2.;
+      vec3 col = mix(vec3(.55, .16, .04), vec3(.07, .09, .07), smoothstep(.1, .6, v.y));
+      float cone = .56 - abs(x + .04) * 1.45 + (fb(vec2(v.x * 26., 2.)) - .5) * .045; cone = min(cone, .47 + (fb(vec2(v.x * 40., 8.)) - .5) * .05);
+      vec2 s = vec2((v.x - .48) * 2.6, v.y - .47);
+      float ash = fb(vec2(s.x * 3. + fb(s * 3. + time) * .9, s.y * 5. - time * 2.6)); float plumeM = smoothstep(.0, .12, s.y) * (1. - smoothstep(.12 + s.y * 1.1, .42 + s.y * 1.5, abs(s.x)));
+      col = mix(col, mix(vec3(.05, .035, .03), vec3(.62, .2, .05), smoothstep(.55, .85, ash) * (1. - s.y * 1.6)), plumeM * smoothstep(.3, .6, ash + .1));
+      col += vec3(1.5, .55, .1) * exp(-dot(s * vec2(2.4, 6.), s * vec2(2.4, 6.))) * (.9 + burst);
+      if (v.y < cone) { col = vec3(.045, .028, .022) * (.7 + fb(v * vec2(60., 34.)) * .8);
+        float flow = smoothstep(.6, .82, fb(vec2(x * 16. + fb(v * 9.) * 2.4, v.y * 3.5 + time * .5))) * smoothstep(.12, .46, v.y) * (1. - smoothstep(.1, .34, abs(x + .04)));
+        col = mix(col, vec3(1.35, .42, .04), flow * (.85 + burst * .4)); }
+      float jungle = .09 + abs(sin(v.x * 70. + fb(vec2(v.x * 8., 1.)) * 9.)) * .07 * fb(vec2(v.x * 21., 4.)) + fb(vec2(v.x * 9., 3.)) * .06;
+      if (v.y < jungle) col = vec3(.012, .045, .022) * (.7 + fb(v * vec2(90., 60.)));
+      float al = k * (1. - smoothstep(.55, .98, v.y)) * (1. - smoothstep(.62, 1., abs(x))); if (al < .01) discard;
+      gl_FragColor = vec4(min(col, vec3(1.3)), al); }`, { side: THREE.DoubleSide });
+  m.geometry.translate(0, U * 1.8, 0).rotateX(Math.PI / 2); m.renderOrder = -2.5; parent.add(m);
+  return { m, u };
+}
+/* シダの葉：反った軸に、先へ行くほど小さい小葉を並べる。原点＝根元、+y＝先 */
+function frondGeo(len) {
+  const pos = [], N = 15;
+  const at = v => [0, v * len, Math.sin(v * Math.PI * .62) * len * .55];
+  for (let i = 1; i < N; i++) {
+    const v = i / N, a = at(v), b = at(v + .045), w = len * .24 * Math.sin(Math.min(1, v * .9 + .08) * Math.PI) ** .7;
+    for (const s of [-1, 1]) pos.push(...a, a[0] + s * w, a[1] + len * .09, a[2] - w * .28, ...b);
+  }
+  for (let i = 0; i < 10; i++) { const a = at(i / 10), b = at((i + 1) / 10), w = len * .016 * (1 - i / 12); pos.push(a[0] - w, a[1], a[2], a[0] + w, a[1], a[2], b[0], b[1], b[2]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+/* 3本指の足跡：踏んだ所がくぼみ、ふちが割れて赤く光る */
+function footprint(parent, U) {
+  const u = { k: { value: 0 }, glow: { value: 0 } };
+  const m = plane(U * 1.3, U * 1.3, u, UVV, `varying vec2 v; uniform float k, glow; ${NOISE}
+    float toe(vec2 p, float a, float len){ vec2 d = vec2(sin(a), cos(a)); float t = clamp(dot(p, d), 0., len); return length(p - d * t) - .075 * (1. - t / len * .75); }
+    void main(){ vec2 p = (v - .5) * 1.3 + vec2(0., .1) + (vec2(n2(v * 16.), n2(v * 16. + 5.)) - .5) * .05;
+      float d = min(length(p * vec2(1., 1.15)) - .19, min(toe(p, 0., .52), min(toe(p, -.72, .46), toe(p, .72, .46))));
+      float al = 0.; vec3 col = vec3(0.);
+      if (d < 0.) { col = mix(vec3(.02, .008, .004), vec3(.9, .28, .03) * glow, smoothstep(-.05, 0., d)); al = .95; }
+      else { float g = exp(-d * 22.); col = mix(vec3(.08, .045, .025), vec3(1.2, .45, .05), g * glow); al = g * .9; }
+      al *= k; if (al < .01) discard; gl_FragColor = vec4(col, al); }`);
+  m.position.z = .03; m.renderOrder = -.4; parent.add(m);
+  return { m, u };
+}
+
+function earthDino({ here, U, R, SLAM, deg }) {
+  mask(here, U * 9);
+  const sky = volcano(here, U); sky.m.position.set(0, U * 2.6, 0);
+  const ground = crackGround(here, R * 1.1, { dark: [.028, .016, .006], glow: [.95, .18, .0], hot: [1.3, .62, .08], strength: .76 });
+  const strata = new THREE.MeshStandardMaterial({ map: rockTex('#6a4a30', 'rgba(196,150,100,.5)'), roughness: .92, metalness: .03, emissive: 0x100602, flatShading: true, envMapIntensity: .55 });
+  const heave = slabs(here, U, strata);
+  const bone = new THREE.MeshStandardMaterial({ map: rockTex('#d8c7a0', 'rgba(255,244,214,.55)'), roughness: .62, metalness: .1, color: 0xfff3d6, emissive: 0x4a3a1e, envMapIntensity: 1.5 });
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x3f7a2a, roughness: .6, metalness: .1, emissive: 0x0b1f06, side: THREE.DoubleSide, envMapIntensity: .9 });
+
+  /* 肋骨：左右の地面から内へ反って突き出す。手前は低く（札を隠さない） */
+  const ribs = [];
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+    const y = (1.55 - i * .74) * U, h = U * (2.95 - i * .48), x = U * (1.72 + i * .03), g = new THREE.Group();
+    g.add(taper([[0, 0, -U * .35], [s * U * .24, 0, h * .34], [s * U * .12, 0, h * .72], [-s * U * .34, 0, h * .96], [-s * U * .72, 0, h * .9]], U * .24, U * .03, .2, bone, 34));
+    g.position.set(s * x, y, 0); here.add(g); ribs.push({ g, h, delay: i * 75 });
+  }
+  /* 背骨：奥にうねって出る節 */
+  const spine = new THREE.Group(); here.add(spine);
+  for (let i = 0; i < 11; i++) {
+    const x = (i - 5) * .32 * U, z = U * (1.5 - ((i - 5) / 5.4) ** 2 * 1.2), v = new THREE.Mesh(new THREE.CylinderGeometry(U * .13, U * .13, U * .2, 9).rotateZ(Math.PI / 2), bone); v.position.set(x, 0, z);
+    const thorn = new THREE.Mesh(new THREE.ConeGeometry(U * .12, U * .7, 7).rotateX(Math.PI / 2), bone); thorn.position.set(x, 0, z + U * .42); thorn.rotation.y = (i - 5) * .06;
+    spine.add(v, thorn);
+  }
+  /* 大きな牙：手前の左右から斜めに突き上がる */
+  const tusks = [-1, 1].map(s => { const g = new THREE.Group(); g.add(taper([[0, 0, -U * .3], [s * U * .42, -U * .05, U * .6], [s * U * .4, -U * .1, U * 1.3], [-s * U * .1, -U * .12, U * 1.8]], U * .26, U * .006, .04, bone, 30)); g.position.set(s * U * 1.45, -U * 1.15, 0); here.add(g); return { g, s }; });
+  /* シダ：まわりの地面から開く */
+  const fg = frondGeo(U * .95), ferns = [];
+  [[-2.15, .55], [2.15, .5], [-1.85, 1.55], [1.9, 1.5], [-.95, 2.15], [.95, 2.2], [-2.05, -.75], [2.05, -.8]].forEach(([x, y], i) => {
+    const g = new THREE.Group(); g.position.set(x * U, y * U, 0); here.add(g);
+    const front = y < 0, leaves = Array.from({ length: 6 }, (_, j) => { const p = new THREE.Group(), m = new THREE.Mesh(fg, leaf); p.add(m); p.rotation.z = j / 6 * 6.283 + H(i * 7 + j); m.scale.setScalar(front ? .55 : .8 + H(i + j) * .35); g.add(p); return m; });
+    ferns.push({ g, leaves, delay: H(i + 5) * 180 });
+  });
+  const steps = [[-1.3, -.75, -.18, 430], [1.35, .1, .22, 690], [-.15, 1.15, -.05, 950]].map(([x, y, a, at]) => { const f = footprint(here, U); f.m.position.x = x * U; f.m.position.y = y * U; f.m.rotation.z = a; return { ...f, x: x * U, y: y * U, at }; });
+
+  const NL = LIGHT ? 22 : 40, leaves = new THREE.InstancedMesh(frondGeo(U * .3), leaf, NL), NR = LIGHT ? 28 : 50, clods = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), strata, NR), dummy = new THREE.Object3D();
+  leaves.frustumCulled = clods.frustumCulled = false; here.add(leaves, clods);
+  const dust = puffs(here, LIGHT ? 48 : 86, deg);
+  const lamp = new THREE.PointLight(0xff5a10, 0, U * 8, 1.4); lamp.position.set(0, U * 1.2, U * .9); here.add(lamp);
+  const flash = new THREE.PointLight(0xffb060, 0, U * 12, 1.3); flash.position.set(0, -U * 1.5, U * 1.7); here.add(flash);
+  const ROAR = 990;
+
+  return {
+    rim: [1.7, .7, .1],
+    dust: [[.2, .12, .06], [2.8, 1.3, .3]],
+    lights: [0x7d7458, 0xffd2a0],
+    quakes: [...steps.map(s => [s.at, 11, 250]), [ROAR, 7, 300]],
+    paint(t, time) {
+      const k = io(seg(t, 0, 240)) * (1 - io(seg(t, 1500, 1790))), fade = 1 - io(seg(t, 1580, 1760));
+      const roar = bump(t, ROAR, ROAR + 360), slam = bump(t, SLAM - 20, SLAM + 300), stomp = steps.reduce((a, s) => Math.max(a, bump(t, s.at, s.at + 220)), 0);
+      sky.u.k.value = k; sky.u.time.value = time; sky.u.burst.value = Math.max(roar, stomp * .7); sky.m.visible = k > .004;
+      ground.u.k.value = k; ground.u.cr.value = clamp(steps.reduce((a, s, i) => a + out(seg(t, s.at, s.at + 200)) * (i < 2 ? .34 : .32), 0)) * (1 - io(seg(t, 1500, 1760))); ground.u.time.value = time; ground.u.burst.value = Math.max(stomp * .8, slam); ground.m.visible = k > .004;
+      heave(t, 130, 1420, SLAM);
+      for (const r of ribs) { const up = out(seg(t, 330 + r.delay, 720 + r.delay)), down = io(seg(t, 1400, 1720)), v = up * (1 - down); r.g.visible = v > .015; r.g.position.z = -(r.h + U * .2) * (1 - v) - stomp * U * .07; }
+      { const up = out(seg(t, 250, 620)), down = io(seg(t, 1400, 1710)), v = up * (1 - down); spine.visible = v > .015; spine.position.set(0, U * 2.05, -U * 1.3 * (1 - v) - stomp * U * .06); }
+      for (const tk of tusks) { const up = out(seg(t, 690, 960)), down = io(seg(t, 1400, 1680)), v = up * (1 - down); tk.g.visible = v > .015; tk.g.position.z = -U * 2.2 * (1 - v) + bump(t, ROAR, ROAR + 250) * U * .08; }
+      for (const f of ferns) { const up = out(seg(t, 90 + f.delay, 480 + f.delay)), down = io(seg(t, 1430, 1720)), v = up * (1 - down); f.g.visible = v > .015; f.g.scale.setScalar(v); for (const [j, m] of f.leaves.entries()) m.rotation.x = .85 * (1 - up) + Math.sin(time * 9 + j) * .06 + roar * .35 + stomp * .12; }
+      for (const s of steps) { const on = out(seg(t, s.at - 40, s.at + 40)); s.u.k.value = on * (1 - io(seg(t, 1500, 1740))); s.u.glow.value = .45 + bump(t, s.at, s.at + 380) * 1.1 + slam * .6; s.m.visible = s.u.k.value > .01; }
+      for (let i = 0; i < NL; i++) {                                              // 舞う葉：足音で跳ね、咆哮で外へ吹き飛ぶ
+        const born = 250 + H(i + 20) * 600, q = seg(t, born, born + 750 + H(i + 21) * 300), a = H(i + 22) * 6.283 + q * 1.5, r = U * (.9 + H(i + 23) * 1.2 + out(seg(t, ROAR, ROAR + 450)) * 1.2);
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r * .85 + U * .2, U * (.1 + out(q) * (.6 + H(i + 24) * 2) - inn(q) * 1.1));
+        dummy.rotation.set(time * (3 + H(i) * 5) + i, time * 2 + i * 2, a); dummy.scale.setScalar(q > 0 && q < 1 ? Math.min(1, q * 7, (1 - q) * 5) * fade : 0); dummy.updateMatrix(); leaves.setMatrixAt(i, dummy.matrix);
+      }
+      leaves.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < NR; i++) {                                              // 土の塊：足跡から跳ね上がる
+        const s = steps[i % 3], born = s.at + H(i + 30) * 70, q = seg(t, born, born + 420 + H(i + 31) * 280), a = H(i + 32) * 6.283, r = U * (.2 + out(q) * (.5 + H(i + 33) * .7));
+        dummy.position.set(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, U * (q * (2 + H(i + 34) * 2.6) - q * q * (2.2 + H(i + 34) * 2.6)));
+        dummy.rotation.set(q * 7 + i, q * 5 + i * 2, i); dummy.scale.setScalar(q > 0 && q < 1 ? U * (.045 + H(i + 35) ** 2 * .14) * fade : 0); dummy.updateMatrix(); clods.setMatrixAt(i, dummy.matrix);
+      }
+      clods.instanceMatrix.needsUpdate = true;
+      for (let n = 0; n < dust.n; n++) {
+        if (n % 3) {                                                             // 足跡と咆哮で広がる土煙
+          const wave = n % 4, s = steps[wave % 3], born = (wave === 3 ? ROAR : s.at) + H(n + 510) * 80, q = seg(t, born, born + 480 + H(n + 511) * 260); if (q <= 0 || q >= 1) { dust.off(n); continue; }
+          const a = H(n + 512) * 6.283, cx = wave === 3 ? 0 : s.x, cy = wave === 3 ? 0 : s.y, r = U * (.25 + out(q) * (wave === 3 ? 1.7 + H(n + 513) : .7 + H(n + 513) * .6));
+          dust.put(n, cx + Math.cos(a) * r, cy + Math.sin(a) * r, .08 + out(q) * U * H(n + 514) * .65, U * (.55 + q * .9), Math.min(1, (1 - q) * 1.15) * .8 * fade, q * .8, [.1, .06, .03], [.6, .42, .24], a);
+        } else {                                                                 // 降ってくる噴煙の灰
+          const born = 60 + H(n + 500) * 1000, q = seg(t, born, born + 700 + H(n + 501) * 400); if (q <= 0 || q >= 1) { dust.off(n); continue; }
+          dust.put(n, (H(n + 502) - .5) * U * 4.6, U * (1.7 - q * 1.4 - H(n + 503) * .5), U * (2.2 - q * 1.2) * (.5 + H(n + 504) * .5), U * (.8 + H(n + 505)), Math.sin(q * Math.PI) * .55 * k, q * .6, [.012, .008, .006], [.2, .1, .06], (H(n + 506) - .5));
+        }
+      }
+      lamp.intensity = U * U * (7 * k + 10 * roar + 6 * stomp);
+      flash.intensity = U * U * (10 * roar + 22 * slam);
+    },
+    motes(t, motes) {
+      const k = seg(t, 120, 400) * (1 - seg(t, 1500, 1760));
+      for (let n = 0; n < (LIGHT ? 70 : 130); n++) {                             // 降る火の粉と、割れ目から噴く火
+        const born = 100 + H(n + 60) * 1100, q = seg(t, born, born + 520 + H(n + 61) * 360); if (q <= 0 || q >= 1) continue;
+        const a = H(n + 62) * 6.283, rr = U * (.4 + H(n + 63) * 1.8), fall = n % 2;
+        motes.put(Math.cos(a) * rr, Math.sin(a) * rr, fall ? (1 - q) * U * (1 + H(n + 64) * 2.2) : out(q) * U * (.2 + H(n + 64) * 1.4), U * (.012 + H(n + 65) ** 2 * .055), n % 5 ? [2.9, .85, .1] : [3.2, 2.1, .7], Math.sin(q * Math.PI) * k);
+      }
+    },
+  };
+}
+
+const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
