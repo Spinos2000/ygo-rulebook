@@ -212,6 +212,7 @@ function shatterMesh(scene, map, w, h, seed) {
 
 import { labelled } from './lab-harpie-solid.js?v=20261205230533';
 import { softMotes, gust, aura } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 // ctx.stand：卓ごと傾けて見る時。羽・光・風を盤の上に立て（高さ＝盤の法線）、背景は床にする
 export function build(ctx) {
@@ -398,6 +399,7 @@ export function build(ctx) {
       // 傾ける見せ方では墓地へ飛ばさず、散ったその場で薄れて消える（墓地の枚数は卓側が増やす）
       const gone = stand && !breaks ? io(seg(t, tg.hit + 750, tg.hit + 1850)) : 0;
       glass.m.visible = !whole && (stand && !breaks ? gone < 1 : q < 1); glass.m.position.set(s.x, y, z);
+      glass.m.visible = !whole && (stand && !breaks ? gone < 1 : q < 1); glass.m.position.set(s.x, y, z);
       glass.u.p.value = Math.max(0, p); glass.u.q.value = stand && !breaks ? 0 : q; glass.u.gone.value = gone;
       const since = t - tg.hit;
       if (since > 0 && since < 450) {
@@ -446,7 +448,7 @@ export function build(ctx) {
       }
     }
     if (cast) {
-      const { from, to, gy } = ctx.cast, inK = ctx.cast.placed ? 1 : io(seg(t, 0, 650)), outK = io(seg(t, offAt - 300, endAt - 150));
+      const { from, to, gy } = ctx.cast, inK = ctx.cast.placed ? 1 : io(seg(t, 0, 650)), outK = STAY() ? 0 : io(seg(t, offAt - 300, endAt - 150));
       const a = outK > 0 ? to : from, b = outK > 0 ? gy : to, k = outK > 0 ? outK : inK, hop = Math.sin(k * Math.PI) * (outK > 0 ? 1.4 : 1.8);
       cast.position.set(lerp(a.x, b.x, k), lerp(a.y, b.y, k), .09 + hop); cast.scale.setScalar(lerp(a.w, b.w, k) / CW);
       cast.rotation.set(hop * .18, 0, 0); cast.visible = t >= 0 && outK < 1;

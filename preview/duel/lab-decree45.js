@@ -7,6 +7,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const smoother = x => x * x * x * (x * (x * 6 - 15) + 10); // 始めも終わりも速さ・加速が0（カクつかない）
 const TAN = Math.tan(10 * Math.PI / 180); // 光の傾き（全部同じ向きに約10度、動かない）
@@ -338,13 +339,13 @@ export function build(ctx) {
 
     // メインオブジェクト：神の宣告。表で現れ、ふわふわ浮き上がり、自分へ裏を向けたまま相手の札の方へ向く。終わりに墓地へ
     if (cast) {
-      const up = io(seg(t, RISE, RISE + 1000)), turn = smoother(seg(t, LOCK - 200, LOCK + 1300)), outK = io(seg(t, BACK, END - 120)), p = up * (1 - outK), hop = Math.sin(outK * Math.PI) * 1.2;
+      const up = io(seg(t, RISE, RISE + 1000)), turn = smoother(seg(t, LOCK - 200, LOCK + 1300)), outK = io(seg(t, BACK, END - 120)), p = up * (1 - outK), hop = STAY() ? 0 : Math.sin(outK * Math.PI) * 1.2, home = STAY() ? to : gyMine; // 見本：墓地へ行かず、置き場へ戻る
       const dA = ((toFoe - Math.PI / 2 + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, a = Math.PI / 2 + dA * turn + .22 * Math.sin(t / 360) * (1 - .7 * turn) * up; // 向く間も浮遊のゆれは続く（ゆっくり始まりゆっくり止まる） // 初めは自分と同じ向き（背を向けたまま）、相手の札へ向く
       cast.holder.quaternion.copy(Qz.setFromAxisAngle(AZ, (a - Math.PI / 2) * (1 - outK) + Math.PI * p)).multiply(Qx.setFromAxisAngle(AX, Math.PI / 2 * p)); // 起き上がり→向きを、軸を固定した合成で回す（寝た札→立つ札が真後ろ180°で、球面補間の回り方が反転して飛ぶのを避ける）
       const bob = Math.sin(t / 520) * .12 * p, h = p * (CH * kc * .6 * 1.25 + .5);
       const adv = turn * .3, px = lerp(to.x, foeAt.x, adv), py = lerp(to.y, foeAt.y, adv), sideway = Math.sin(turn * Math.PI) * .25; // 回りながら相手へ少し進む弧
-      cast.holder.position.set(lerp(px - Math.sin(toFoe) * sideway, gyMine.x, outK), lerp(py + Math.cos(toFoe) * sideway, gyMine.y, outK), .09 + h + bob + hop);
-      cast.card.rotation.set(0, 0, 0); cast.card.scale.setScalar(lerp(kc * (1 + .25 * up), gyMine.w / CW, outK));
+      cast.holder.position.set(lerp(px - Math.sin(toFoe) * sideway, home.x, outK), lerp(py + Math.cos(toFoe) * sideway, home.y, outK), .09 + h + bob + hop);
+      cast.card.rotation.set(0, 0, 0); cast.card.scale.setScalar(lerp(kc * (1 + .25 * up), STAY() ? kc : gyMine.w / CW, outK));
       cast.card.opacity(t >= 0 ? 1 : 0); // 墓地に着くまで（終わりまで）同じ札が見え続ける
       // メインオブジェクトエフェクト：宣告そのものが内側から金白に光り始める。向く間も光り続け、相手の札が消えたあと墓地へ行く間に静まる
       const cx = cast.holder.position.x, cy = cast.holder.position.y, cz = cast.holder.position.z; decX = cx; decY = cy; decZ = cz;

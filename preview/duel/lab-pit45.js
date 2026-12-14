@@ -7,6 +7,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const BLUE = [.25, .55, 1.15], NAVY = [.1, .2, .75], RED = [.95, .1, .08], DARKRED = [.5, .03, .05];
@@ -342,10 +343,10 @@ export function build(ctx) {
 
     // 発動した罠：置いた場所で少し浮かんで見守り、穴が閉じたあとに自分の墓地へ弧を描いて入る
     if (cast) {
-      const up = io(seg(t, 200, 1100)), outK = io(seg(t, BACK, END - 120)), hop = Math.sin(outK * Math.PI) * 1.1;
+      const up = io(seg(t, 200, 1100)), outK = io(seg(t, BACK, END - 120)), hop = STAY() ? 0 : Math.sin(outK * Math.PI) * 1.1, home = STAY() ? to : gyMine; // 見本：墓地へ行かず、置き場へ戻る
       cast.holder.quaternion.identity();
-      cast.holder.position.set(lerp(to.x, gyMine.x, outK), lerp(to.y, gyMine.y, outK), .09 + .35 * up * (1 - outK) + Math.sin(t / 520) * .06 * up * (1 - outK) + hop);
-      cast.card.rotation.set(0, 0, 0); cast.card.scale.setScalar(lerp(kc, gyMine.w / CW, outK));
+      cast.holder.position.set(lerp(to.x, home.x, outK), lerp(to.y, home.y, outK), .09 + .35 * up * (1 - outK) + Math.sin(t / 520) * .06 * up * (1 - outK) + hop);
+      cast.card.rotation.set(0, 0, 0); cast.card.scale.setScalar(lerp(kc, STAY() ? kc : gyMine.w / CW, outK));
       cast.card.opacity(t >= 0 ? 1 : 0);
     }
     st.render(shake);

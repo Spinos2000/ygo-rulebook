@@ -2,9 +2,9 @@
 // 流れ：手札の札を押す → 「発動」→ 発動の演出（lab-cast.js）→ 置いた所で光・霧・粒・札の浮遊が流れ続ける（相手が考え中＝チェーン待ち）
 //      → 数秒で自動的に（ボタンは無い・12-13 先輩）卓が26度から45度へ起き、発動の演出に重ねて各札の専用演出が始まる（盤は途中でふだんに戻らない）
 // 札を足す時は CARDS に1行：{ code, name, file（lab-stage.js の約束の部品）, hold（卓に残る演出） } と、info() にその札へ渡す中身
-window.__fx3d = { q: 'sp' }; // 3Dを卓のページの中で描く（透ける面）
+window.__fx3d = { q: 'sp', stay: true }; // 3Dを卓のページの中で描く（透ける面）。stay：各札の演出は、墓地へ運ぶ前で止まる（墓地へ行く演出は共通の lab-grave45.js）
 
-const V = '20261217130000';
+const V = '20261217300000';
 const THINK = 4000; // 「相手が考え中…」の長さ（ミリ秒）。対戦では、相手がチェーンしないと決まった時に進む
 const CARDS = [
   { code: '4342', name: 'ブラック・ホール', file: 'lab-bt-hole' },
@@ -26,9 +26,9 @@ const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes')
 const here = location.href;
 // ?fx=2d は、対戦用の演出の差しこみ口の「先の準備」を止める合図。この見本は、選んだ札の分だけをここで準備する
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }] = await Promise.all([
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261217290000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261217300000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261217300000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -114,7 +114,7 @@ function putCard(zoneName, code, fit) {
   el.width = face.width; el.height = face.height; el.getContext('2d').drawImage(face, 0, 0);
   if (getComputedStyle(zone).position === 'static') zone.style.position = 'relative';
   el.style.cssText = `position:absolute;left:50%;top:50%;width:${w}px;height:${w * 86 / 59}px;transform:translate(-50%,-50%);border-radius:5px;z-index:2;pointer-events:none`;
-  zone.appendChild(el); placed.push(el);
+  zone.appendChild(el); placed.push(el); return el;
 }
 /* 全部片づけて、最初の盤面に戻す */
 function reset() {
@@ -279,11 +279,19 @@ function settle(card) {
   if (!card.hold) fx?.handle?.close();
   unwind();
   table?.restore(); table = null;
-  tilt?.tiltTo(boardEl(), false);
   if (summoned) putCard(summoned[1], summoned[0]);
-  if (card.code === '4966') putCard(SLOT, card.code, .86); // 装備魔法は、蘇ったモンスターと一緒に卓に残る
-  act.hidden = false; act.disabled = false; act.textContent = 'もう一度（最初の盤面に戻す）';
-  act.onclick = () => { reset(); setTimeout(openHand, 60); hint.textContent = '手札の札を押して選んでください'; };
+  const done = () => {
+    tilt?.tiltTo(boardEl(), false);
+    act.hidden = false; act.disabled = false; act.textContent = 'もう一度（最初の盤面に戻す）';
+    act.onclick = () => { reset(); setTimeout(openHand, 60); hint.textContent = '手札の札を押して選んでください'; };
+  };
+  // 卓に残る札（光の護封剣・早すぎた埋葬）は墓地へ行かない
+  if (card.hold || card.code === '4966') { if (!card.hold) putCard(SLOT, card.code, .86); done(); return; }
+  // 発動した札そのものは、効果の処理が済んだら、共通の「使い終わり」で消えて墓地へ
+  const my = run, el = putCard(SLOT, card.code, .86);
+  try {
+    cast = startGrave('spent', [{ uid: null, code: card.code, type: CARD_POOL[card.code].kind, seat: 0, zone: SLOT }], () => { if (my !== run) return; stopCast(); unwind(); done(); }, () => el?.remove());
+  } catch (e) { fail(e); }
 }
 
 /* ---------- ボタンと手札の札 ---------- */
@@ -362,8 +370,77 @@ function face(el) {
 window.__hand3d = mountHand3d({ root: host.shadowRoot, face });
 window.__table3d = mountTable3d({ root: host.shadowRoot });
 
+/* ---------- 墓地へ行く共通の演出（lab-grave45.js）の見本：6場面を、自分側・相手側で ---------- */
+const GRAVE = [['break', '①破壊'], ['release', '②リリース'], ['banish', '③除外'], ['spent', '④使い終わり'], ['discard', '⑤捨てる'], ['mill', '⑥デッキ']];
+let side = 0;
+async function graveScene(kind) {
+  reset(); busy = true; closeHand();
+  const my = run, seat = side, state = () => window.__duel.state, P = () => state().players[seat];
+  const filled = list => list.filter(u => u !== null && u !== undefined);
+  const uids = kind === 'break' ? filled(P().mzone) : kind === 'release' ? filled(P().mzone).slice(0, 1) : kind === 'banish' ? filled(P().mzone).slice(-1)
+    : kind === 'spent' ? filled(P().szone).slice(-1) : kind === 'discard' ? [P().hand.at(-1)] : [P().deck[0]];
+  const cards = uids.map(uid => { const c = state().cards[uid], field = c.zone === 'mzone' || c.zone === 'szone';
+    return { uid, code: c.code, type: CARD_POOL[c.code].kind, seat, zone: field ? `${seat}:${c.zone === 'mzone' ? 'mz' : 'st'}:${c.index}` : null }; });
+  const name = GRAVE.find(g => g[0] === kind)[1];
+  say(`${seat ? '相手' : '自分'}の${name}`);
+  try {
+    if (kind === 'discard') { // 手札の札の場所を測ってから、手札から抜く
+      if (!seat) { openHand(); await sleep(520); if (my !== run) return; }
+      const el = root().querySelector(`#hand${seat} [data-uid="${uids[0]}"]`) || root().querySelector(`#hand${seat}`);
+      const r = el.getBoundingClientRect(), w = seat ? Math.min(r.width, 40) : r.width;
+      cards[0].rect = { left: r.left + (r.width - w) / 2, top: r.top, width: w, height: w * 86 / 59 };
+      const p = P(); p.hand = p.hand.filter(u => u !== uids[0]); p.hand.forEach((u, i) => { state().cards[u].index = i; });
+      window.__duel.load(state()); closeHand();
+    }
+    await (tilt ? tilt.tiltTo(boardEl(), true) : Promise.resolve());
+    await sleep(60);
+    if (my !== run) return;
+    cast = startGrave(kind, cards, () => { if (my === run) graveDone(kind, seat, cards); });
+  } catch (e) { fail(e); }
+}
+function startGrave(kind, cards, done, mounted) {
+  const view = boardWindow(root(), window), c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null };
+  const win = {
+    fx3dCard: faceOf, fx3dCardFull: code => cardImg(CARD_POOL[code], undefined, undefined, true), fx3dBack: () => backImg(),
+    fx3dView: () => view.view(), fx3dHide: (u, back) => view.hide(u, back), fx3dLook: (l, x, y) => view.look(l, x, y),
+    fx3dMount: (low, high) => { view.mount(low, high); c.canvases = [low, high]; mounted?.(); },
+  };
+  c.api = graveMod.build({ host: win, chain: chainOpt(), kind, cards });
+  const tick = now => {
+    c.raf = requestAnimationFrame(tick);
+    if (c.t0 === null) c.t0 = now;
+    const t = now - c.t0;
+    c.api.draw(t);
+    if (t >= c.api.end + 80) { cancelAnimationFrame(c.raf); done(); }
+  };
+  c.raf = requestAnimationFrame(tick);
+  return c;
+}
+/* 終わり：盤の見た目を戻し、札を墓地（除外はゲームから除外）の束へ移した盤にする */
+function graveDone(kind, seat, cards) {
+  stopCast(); unwind();
+  const state = window.__duel.state, p = state.players[seat], to = kind === 'banish' ? 'banished' : 'gy';
+  for (const c of cards) {
+    for (const list of [p.mzone, p.szone]) { const i = list.indexOf(c.uid); if (i >= 0) list[i] = null; }
+    p.deck = p.deck.filter(u => u !== c.uid); p[to].push(c.uid);
+    Object.assign(state.cards[c.uid], { zone: to, index: p[to].length - 1, faceUp: true });
+  }
+  window.__duel.load(state);
+  tilt?.tiltTo(boardEl(), false);
+  say('');
+  act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => graveScene(kind);
+}
+{ const enter = button('墓地へ ▶', () => { reset(); bar.dataset.page = 'grave'; });
+  enter.className = 'enter';
+  const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('gv'); return b; };
+  add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
+  const sides = ['自分', '相手'].map((label, i) => add(label, () => { side = i; sides.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); reset(); }));
+  sides[0].setAttribute('aria-pressed', 'true'); sides[1].setAttribute('aria-pressed', 'false');
+  for (const [kind, label] of GRAVE) add(label, () => setTimeout(() => graveScene(kind), 80));
+}
+
 /* 先に発動の演出の描く部品を作っておく（発動の瞬間に固まらないように） */
 window.__duel.load(board());
-try { for (const trap of [false, true]) { const a = castMod.build({ host: null, chain: chainOpt(), trap }); a.draw(0); a.dispose(); } } catch (e) { console.warn('描く準備に失敗', e); }
+try { for (const trap of [false, true]) { const a = castMod.build({ host: null, chain: chainOpt(), trap }); a.draw(0); a.dispose(); } for (const [kind] of GRAVE) { const a = graveMod.build({ host: null, chain: chainOpt(), kind }); a.draw(0); a.dispose(); } } catch (e) { console.warn('描く準備に失敗', e); }
 wait.hidden = true; wait.classList.remove('cover'); // この後の知らせ（表示できない時）は下の一行に出す
 setTimeout(() => { if (!run) scene('trap', true); }, 300); // 開いた時は、自分の罠を1回流す（先にボタンを押していたら流さない）

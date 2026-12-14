@@ -15,6 +15,7 @@ import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-mo
 import { softMotes } from './lab-soft.js?v=20261205230933';
 import { bolts, stroke } from './lab-bolt45.js';
 import { fogLow } from './lab-dealing45.js?v=20261212205000';   // 暗黒界の取引の雲（3層・うねり・縁のちぎれ・影・目の深さ）をそのまま使う。雷だけ白にする
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const N3 = `float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -446,13 +447,13 @@ export function build(ctx) {
 
     // 発動した札：墓地へ
     if (castCard) {
-      const g = io(seg(t, CAST, CAST + 900));
-      castCard.holder.visible = t >= 0 && t < CAST + 910; castCard.holder.scale.set(1, 1, 1); castCard.holder.quaternion.identity();
+      const g = STAY() ? 0 : io(seg(t, CAST, CAST + 900));
+      castCard.holder.visible = t >= 0 && (STAY() || t < CAST + 910); castCard.holder.scale.set(1, 1, 1); castCard.holder.quaternion.identity();
       castCard.holder.position.set(lerp(to.x, gy.x, g), lerp(to.y, gy.y, g), .09 + Math.sin(g * Math.PI) * .9);
-      castCard.card.scale.setScalar(lerp(to.w / CW, gy.w / CW, g)); castCard.card.opacity(1 - io(seg(t, CAST + 660, CAST + 900)));
+      castCard.card.scale.setScalar(lerp(to.w / CW, gy.w / CW, g)); castCard.card.opacity(STAY() ? 1 : 1 - io(seg(t, CAST + 660, CAST + 900)));
     }
     // 墓地：素材が吸い込まれて消えると＋2、発動した札も届くと＋1。EX：融合モンスターが落ち始めると−1
-    C.counts((t >= S1 - 200 ? 2 : 0) + (t >= CAST + 900 ? 1 : 0), t >= DROP0 && zone3, t >= CAST + 900);
+    C.counts((t >= S1 - 200 ? 2 : 0) + (!STAY() && t >= CAST + 900 ? 1 : 0), t >= DROP0 && zone3, t >= CAST + 900);
     drawPanel(t, clock);
     st.render(t > T0 + 100 && t < T0 + 450 ? .008 * Math.exp(-(t - T0 - 100) / 120) : t > LAND - 30 && t < LAND + 500 ? .022 * Math.exp(-(t - LAND + 30) / 150) : 0);
   };

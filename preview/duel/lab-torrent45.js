@@ -8,6 +8,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -422,7 +423,7 @@ function splashes(scene, atlas, N, { order = 3.45 } = {}) {
 }
 
 /* ---------- ガラスの割れ方：打たれた点から放射状の割れ目と、それを横切る割れ目。ひびの線と破片の形は同じもの ---------- */
-function fracture(seed) {
+export function fracture(seed) {
   const W = CW / 2, Hh = CH / 2, O = [(H(seed + 1) - .5) * CW * .3, (H(seed + 2) - .3) * CH * .28];
   const B = [[-W, -Hh], [W, -Hh], [W, Hh], [-W, Hh], [(H(seed + 3) - .5) * CW * .5, -Hh], [(H(seed + 4) - .5) * CW * .5, Hh], [-W, (H(seed + 5) - .5) * CH * .6], [W, (H(seed + 6) - .5) * CH * .6], [-W, (H(seed + 7) - .2) * Hh], [W, -(H(seed + 8) - .2) * Hh]];
   B.sort((p, q) => Math.atan2(p[1] - O[1], p[0] - O[0]) - Math.atan2(q[1] - O[1], q[0] - O[0]));
@@ -431,7 +432,7 @@ function fracture(seed) {
   for (let i = 0; i < B.length; i++) { const j = (i + 1) % B.length; pieces.push([O, M[i], M[j]]); pieces.push([M[i], B[i], B[j], M[j]]); }
   return { O, pieces };
 }
-function crackPlane({ O, pieces }) {
+export function crackPlane({ O, pieces }) {
   const c = document.createElement('canvas'); c.width = 354; c.height = 516; const g = c.getContext('2d');
   const X = p => (p[0] / CW + .5) * 354, Y = p => (.5 - p[1] / CH) * 516;
   g.lineJoin = 'round';
@@ -476,7 +477,7 @@ function shardGeometry({ O, pieces }, seed) {
   g.setAttribute('aF', new THREE.Float32BufferAttribute(face, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   return g;
 }
-function shards(scene, frac, seed, face, back) {
+export function shards(scene, frac, seed, face, back) {
   const u = { d: { value: 0 }, gather: { value: 0 }, to: { value: new THREE.Vector3() }, map: { value: face }, mapB: { value: back }, k: { value: 1 }, spin: { value: 1 }, O: { value: new THREE.Vector2(...frac.O) } };
   const m = new THREE.Mesh(shardGeometry(frac, seed), new THREE.ShaderMaterial({ uniforms: u, transparent: true, side: THREE.DoubleSide,
     vertexShader: `attribute vec3 aC; attribute vec4 aR; attribute float aF; uniform float d, gather, spin; uniform vec3 to; uniform vec2 O;
@@ -867,10 +868,10 @@ export function build(ctx) {
 
     // 発動した札：置かれた場所で水に浮き、最後に墓地へ
     if (cast) {
-      const { to, gy } = ctx.cast, outK = io(seg(t, FLASH - 100, END - 500)), bob = io(seg(t, ERUPT, ERUPT + 700)) * (1 - io(seg(t, GATHER, FLASH)));
-      const hop = Math.sin(outK * Math.PI) * 1.4;
+      const { to, gy: pile } = ctx.cast, gy = STAY() ? to : pile, outK = io(seg(t, FLASH - 100, END - 500)), bob = io(seg(t, ERUPT, ERUPT + 700)) * (1 - io(seg(t, GATHER, FLASH)));
+      const hop = STAY() ? 0 : Math.sin(outK * Math.PI) * 1.4;
       place(cast, { x: lerp(to.x, gy.x, outK), y: lerp(to.y, gy.y, outK), z: .09 + hop + bob * (.22 + Math.sin(s * 3) * .06), rx: hop * .18 + bob * Math.sin(s * 2.3) * .12, ry: bob * Math.sin(s * 1.7) * .18, rz: 0 }, lerp(to.w, gy.w || to.w, outK) / CW);
-      cast.card.opacity(t >= 0 && t < END - 200 ? 1 : 0);
+      cast.card.opacity(t >= 0 && (STAY() || t < END - 200) ? 1 : 0);
     }
 
     // 揺れ

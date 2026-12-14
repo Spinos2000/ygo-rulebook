@@ -9,6 +9,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -624,12 +625,12 @@ export function build(ctx) {
 
     // テラ・フォーミングの札は、役目を終えて墓地へ
     if (castCard) {
-      const go = ease(seg(t, CAST, CAST + 900)), g = cc.gy;
-      castCard.holder.visible = t >= 0 && t < CAST + 910;
+      const go = STAY() ? 0 : ease(seg(t, CAST, CAST + 900)), g = cc.gy;
+      castCard.holder.visible = t >= 0 && (STAY() || t < CAST + 910);
       castCard.holder.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + Math.sin(go * Math.PI) * 1.2);
       castCard.card.scale.setScalar(lerp(to.w, g.w, go) / CW); castCard.card.opacity(1);
     }
-    T.counts(t >= ARRIVE, t >= CAST + 900);   // 山札と手札の数は、札が手札に加わった時に変える
+    T.counts(t >= ARRIVE, !STAY() && t >= CAST + 900);   // 山札と手札の数は、札が手札に加わった時に変える
 
     const shake = Math.exp(-(((t - BURST - 120) / 170) ** 2)) * .8 + Math.exp(-(((t - FULL - 60) / 180) ** 2)) * .4 + Math.exp(-(((t - BREAK - 90) / 150) ** 2)) * .45;
     st.render(shake);

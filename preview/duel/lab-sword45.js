@@ -12,6 +12,7 @@ import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
 import { bolts, stroke, glowBall } from './lab-bolt45.js?v=20261211120000';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const TAU = Math.PI * 2;
@@ -412,9 +413,9 @@ export function build(ctx) {
     }
     ws.m.visible = mode === 'break' && (r.windA > .01 || r.brk.some(b => b > .001) && t < ENDB);
     // 札（置き場に残る。壊れる時は墓地へ）
-    { const go = io(r.card), g = cc.gy || to;
+    { const go = STAY() ? 0 : io(r.card), g = cc.gy || to;
       card.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + .1 * Math.sin(go * Math.PI));
-      card.scale.setScalar(lerp(kc, (g.w || to.w) / CW, go)); card.rotation.set(0, 0, 0); card.opacity(r.card >= 1 ? 0 : 1); if (api.noCard) card.visible = false; }
+      card.scale.setScalar(lerp(kc, (g.w || to.w) / CW, go)); card.rotation.set(0, 0, 0); card.opacity(r.card >= 1 && !STAY() ? 0 : 1); if (api.noCard) card.visible = false; }
     // 粒
     fine.begin(); dust.begin();
     const bI = r.beam * vis;

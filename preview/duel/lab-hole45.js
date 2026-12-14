@@ -7,6 +7,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const FLOAT = 150, SLOW = 1100, BORN = 2000, PULL = 2900, FIRST = 3100, STEP = 420, SUCK = 1700;
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
@@ -252,7 +253,7 @@ export function build(ctx) {
 
     // 発動した札：手札から魔法・罠の場所へ → 一緒に浮いて落ち、戻ってから墓地へ
     if (cast) {
-      const { from, to, gy } = ctx.cast, inK = ctx.cast.placed ? 1 : io(seg(t, 0, 650)), outK = io(seg(t, END - 650, END - 40));
+      const { from, to, gy } = ctx.cast, inK = ctx.cast.placed ? 1 : io(seg(t, 0, 650)), outK = STAY() ? 0 : io(seg(t, END - 650, END - 40));
       const f = !ctx.cast.placed && t < 650 ? floating(cast, to.x, to.y, 0) : settle(cast, to.x, to.y, Math.max(0, t));
       const k = to.w / CW;
       if (inK < 1) { const hop = Math.sin(inK * Math.PI) * 1.8; place(cast, { x: lerp(from.x, to.x, inK), y: lerp(from.y, to.y, inK), z: .09 + hop, rx: hop * .18, ry: 0, rz: 0 }, lerp(from.w, to.w, inK) / CW, 0); }

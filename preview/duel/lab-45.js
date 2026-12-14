@@ -38,7 +38,7 @@ main().catch(fail);
 
 async function main() {
   window.__started = true;
-  window.__fx3d = { q: 'sp' };
+  window.__fx3d = { q: 'sp', stay: true }; // stay：札は墓地へ運ばず、場に残った所で終わる（墓地へ行く演出は別・12-14）
   // 幅860pxをまたぐと卓が丸ごと作り直され、覚えているマスや見本の墓地が消える（死者蘇生は札も出すマスも選べなくなる）ので、読み込み直す
   if (PICKS) matchMedia('(max-width: 860px)').addEventListener('change', () => location.reload());
   step = '卓を開く';

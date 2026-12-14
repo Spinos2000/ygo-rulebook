@@ -26,7 +26,7 @@ const NOISE = `
   float fbm(vec2 p){ return noise(p) * .55 + noise(p * 2.07 + 7.3) * .3 + noise(p * 4.13 - 3.1) * .15; }`;
 
 /* 色：魔法は緑、罠は赤紫。形と動きは同じ */
-const TONE = {
+export const TONE = {
   spell: { lightA: [.015, .22, .15], lightB: [.1, .8, .52], water: [.45, .75, .6], fogA: [.03, .16, .12], fogB: [.36, .72, .58], edge: 0x14392a, gloss: [.75, 1, .9], halo: [.35, 1.3, .85], flakeA: [.25, 1.25, .7], flakeB: [1.5, 1.9, 1.6], lamp: 0x58ffb0,
     riseBig: [.2, .75, .5], rise: [.8, 1.55, 1.2], tailBig: [.25, .9, .6], tail: [.75, 1.5, 1.15], dustBig: [.2, .75, .5], dust: [.9, 1.6, 1.25], shade: [0, .02, .015], blank: '#1d9e74' },
   trap: { lightA: [.17, .012, .16], lightB: [.78, .1, .55], water: [.8, .45, .75], fogA: [.1, .02, .14], fogB: [.66, .34, .74], edge: 0x3a1238, gloss: [1, .78, .95], halo: [1.3, .3, 1.05], flakeA: [1.2, .22, .9], flakeB: [1.9, 1.4, 1.9], lamp: 0xff4fd0,
@@ -35,7 +35,7 @@ const TONE = {
 const v3 = a => `vec3(${a.map(n => n.toFixed(3)).join(', ')})`;
 
 /* ① メイン背景：置き場から卓全体へ広がる、魔力の光。水面のようにゆらぐ（輪や筋は作らない：前線は雑音でちぎる） */
-function manaLight(half, tone) {
+export function manaLight(half, tone) {
   const u = { c: { value: new THREE.Vector2() }, R: { value: 0 }, k: { value: 0 }, t: { value: 0 }, hm: { value: new THREE.Vector2(...half) } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(half[0] * 2 + 1.4, half[1] * 2 + 1.4), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -57,7 +57,7 @@ function manaLight(half, tone) {
 }
 
 /* ② 背景エフェクト：机を這う立体の霧。雑音の高さで盛り上がる面を2枚重ね、斜面に光を当てる（平らな板にも丸の集まりにもしない） */
-function creepFog(half, tone, { z, scale, height, alpha, seed, order }) {
+export function creepFog(half, tone, { z, scale, height, alpha, seed, order }) {
   const u = { c: { value: new THREE.Vector2() }, R: { value: 0 }, push: { value: 0 }, k: { value: 0 }, t: { value: 0 }, hm: { value: new THREE.Vector2(...half) } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(half[0] * 2 + 1.2, half[1] * 2 + 1.2, 72, 96), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
     vertexShader: `varying float vA, vLit, vH; uniform vec2 c, hm; uniform float R, push, k, t; ${NOISE}
@@ -80,7 +80,7 @@ function creepFog(half, tone, { z, scale, height, alpha, seed, order }) {
 }
 
 /* ③ メインオブジェクト：札そのもの。厚み（縁の金属）・表裏の絵・表面をなでる広い光沢 */
-function theCard(face, back, tone) {
+export function theCard(face, back, tone) {
   const g = new THREE.Group();
   const w = CW * .984, h = CH * .989, r = CW * .068, x = -w / 2, y = -h / 2, round = new THREE.Shape();
   round.moveTo(x + r, y); round.lineTo(x + w - r, y); round.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); round.lineTo(x + w, y + h - r); round.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2);
@@ -102,7 +102,7 @@ function theCard(face, back, tone) {
 }
 
 /* 札の下に落ちる、ふちの柔らかい影（高さがあるほど薄く広く） */
-function softShadow(tone) {
+export function softShadow(tone) {
   const u = { k: { value: 0 }, soft: { value: .1 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 v; void main(){ v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -112,7 +112,7 @@ function softShadow(tone) {
 }
 
 /* 置いた札のまわりの、柔らかい明るみ（置いた札がひと目で分かるように） */
-function softHalo(tone) {
+export function softHalo(tone) {
   const u = { k: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 v; void main(){ v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -122,7 +122,7 @@ function softHalo(tone) {
 }
 
 /* ⑤ サブ：札からはがれて舞う、薄い光の欠片（形はふぞろい。透けて、裏返りながら消える） */
-function shards(n, tone) {
+export function shards(n, tone) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-.62, -.16, 0, .08, -.34, .04, .66, .07, 0, -.62, -.16, 0, .66, .07, 0, -.08, .27, -.05], 3));
   geo.computeVertexNormals();

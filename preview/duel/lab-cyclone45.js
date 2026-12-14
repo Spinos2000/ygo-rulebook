@@ -7,6 +7,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const smoother = x => x * x * x * (x * (x * 6 - 15) + 10);
@@ -653,8 +654,8 @@ export function build(ctx) {
 
     /* 発動した札（サイクロン）：場で青緑に光り、終わりに墓地へ */
     if (castCard) {
-      const go = io(seg(t, CAST, CAST + 950)), g = cc.gy;
-      castCard.holder.visible = t >= 0 && t < CAST + 960;
+      const go = STAY() ? 0 : io(seg(t, CAST, CAST + 950)), g = cc.gy;
+      castCard.holder.visible = t >= 0 && (STAY() || t < CAST + 960);
       castCard.holder.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + Math.sin(go * Math.PI) * 1.1);
       castCard.card.scale.setScalar(lerp(kc, g.w / CW, go)); castCard.card.opacity(1);
       const lit = io(seg(t, 40, 450)) * (1 - io(seg(t, IMPACT + 300, CAST)));
@@ -749,7 +750,7 @@ export function build(ctx) {
 
     /* 墓地の枚数：破片が着くと持ち主の墓地が増え、最後にサイクロンが自分の墓地へ */
     const got = broke && sinceGo > 700;
-    for (const o of [0, 1]) { const n = C.counts[o]; if (n) { const s = String(C.base[o] + (got && T.owner === o ? 1 : 0) + (o === 0 && t >= CAST + 930 ? 1 : 0)); if (n.textContent !== s) n.textContent = s; n.style.scale = String(1 + (T.owner === o ? arrive * .6 : 0)); } }
+    for (const o of [0, 1]) { const n = C.counts[o]; if (n) { const s = String(C.base[o] + (got && T.owner === o ? 1 : 0) + (o === 0 && !STAY() && t >= CAST + 930 ? 1 : 0)); if (n.textContent !== s) n.textContent = s; n.style.scale = String(1 + (T.owner === o ? arrive * .6 : 0)); } }
 
     drawPanel(t, pickK);
     st.render(shake);

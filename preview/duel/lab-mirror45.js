@@ -5,6 +5,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp, SEEDS } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const BAR = 800, CHARGE = 1500, FIRE = 2100, HIT = 2500, QUIT = 4300, RET = 4600, THIN = 3000, FIRST = 3300, STEP = 450;
 const R = .21; // 攻撃と返す光の太さ（同じ）
@@ -488,7 +489,7 @@ export function build(ctx) {
 
     // 発動した札：伏せ札がその場で平らにめくれた後、そのまま見せる → バリアの手前で寝る → 墓地へ
     if (cast) {
-      const { to, gy } = ctx.cast, k = to.w / CW, up = io(seg(t, 0, 380)) * (1 - io(seg(t, BAR + 500, BAR + 1100))), outK = io(seg(t, END - 650, END - 40)), hop = Math.sin(outK * Math.PI) * 1.4;
+      const { to, gy } = ctx.cast, k = to.w / CW, up = io(seg(t, 0, 380)) * (1 - io(seg(t, BAR + 500, BAR + 1100))), outK = STAY() ? 0 : io(seg(t, END - 650, END - 40)), hop = Math.sin(outK * Math.PI) * 1.4;
       const big = 1 + up * .1, rx = 0; // 起き上がらず、平らなまま
       if (outK > 0) place(cast, lerp(to.x, gy.x, outK), lerp(to.y, gy.y, outK), .09 + hop, hop * .18, 0, 0, lerp(to.w, gy.w, outK) / CW);
       else place(cast, to.x, to.y, .09 + Math.sin(rx) * CH * k * big / 2 + up * .1, rx, 0, 0, k * big);

@@ -15,6 +15,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const TAU = Math.PI * 2, CR = CH / CW, PI2 = Math.PI / 2;
@@ -716,8 +717,8 @@ export function build(ctx) {
 
     /* 発動した札（ディメンション・マジック）：場で浮かび、終わりに墓地へ */
     if (castCard) {
-      const go = io(seg(t, T.CASTGO, T.CASTGO_END)), g = cc.gy;
-      castCard.holder.visible = t >= 0 && t < T.CASTGO_END + 10;
+      const go = STAY() ? 0 : io(seg(t, T.CASTGO, T.CASTGO_END)), g = cc.gy;
+      castCard.holder.visible = t >= 0 && (STAY() || t < T.CASTGO_END + 10);
       castCard.holder.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + .08 * Math.sin(t / 420) * (1 - go) + Math.sin(go * Math.PI) * 1.1);
       castCard.card.scale.setScalar(lerp(to.w / CW, g.w / CW, go)); castCard.card.opacity(1);
     }
@@ -1017,7 +1018,7 @@ export function build(ctx) {
 
     /* 墓地の枚数：リリースされた魔法使い（棺が沈む時）・破壊された相手（割れた後）・発動した札（終わり） */
     {
-      const own = (t >= T.SINK1_END ? 1 : 0) + (t >= T.CASTGO_END - 20 ? 1 : 0), opp = t >= T.SHATTER + 1500 ? 1 : 0;
+      const own = (t >= T.SINK1_END ? 1 : 0) + (!STAY() && t >= T.CASTGO_END - 20 ? 1 : 0), opp = t >= T.SHATTER + 1500 ? 1 : 0;
       [own, opp].forEach((add, o) => { const n = C.counts[o]; if (n) { const s = String(C.base[o] + add); if (n.textContent !== s) n.textContent = s; } });
     }
 

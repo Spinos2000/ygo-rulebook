@@ -10,6 +10,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -757,7 +758,7 @@ export function build(ctx) {
 
     // 墓地へ届いた合図：自分の墓地の上に白い煙がひと息たつ
     const pr = at3d(B.grave.getBoundingClientRect());
-    for (const at of [GONE, CAST + 880]) {
+    for (const at of STAY() ? [GONE] : [GONE, CAST + 880]) {
       const u = seg(t, at, at + 620); if (u <= 0 || u >= 1 || !pr || !cc) continue;
       const g = cc.gy;
       for (let n = 0; n < 12; n++) { const a = n * 2.39996, r = g.w * (.2 + u * .55); near.put(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, .06 + u * (.2 + H(n + 191) * .5), g.w * (.6 + u * .5), g.w * .4, a, WHITE, (1 - u) * .6, H(n + 192) * 5); }
@@ -766,15 +767,15 @@ export function build(ctx) {
 
     // おろかな埋葬の札は、役目を終えて墓地へ
     if (castCard) {
-      const go = ease(seg(t, CAST, CAST + 900)), g = cc.gy;
-      castCard.holder.visible = t >= 0 && t < CAST + 910;
+      const go = STAY() ? 0 : ease(seg(t, CAST, CAST + 900)), g = cc.gy;
+      castCard.holder.visible = t >= 0 && (STAY() || t < CAST + 910);
       castCard.holder.position.set(lerp(to.x, g.x, go), lerp(to.y, g.y, go), .09 + Math.sin(go * Math.PI) * 1.2);
-      castCard.card.scale.setScalar(lerp(to.w, g.w, go) / CW); castCard.card.opacity(1 - ease(seg(t, CAST + 660, CAST + 900)));
+      castCard.card.scale.setScalar(lerp(to.w, g.w, go) / CW); castCard.card.opacity(STAY() ? 1 : 1 - ease(seg(t, CAST + 660, CAST + 900)));
     }
     floor.end(); dark.end(); lift.end(); near.end(); thin.end(); motes.end(); soil.end();
 
     // 枚数：札を選ぶと山札が減り、穴に消えたら墓地が増える。最後におろかな埋葬も墓地へ
-    B.counts(t > HOLD + 1, t >= GONE, t >= CAST + 900, chosen);
+    B.counts(t > HOLD + 1, t >= GONE, !STAY() && t >= CAST + 900, chosen);
     st.render(shake);
   };
   st.render(0);

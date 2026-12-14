@@ -15,6 +15,7 @@ import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
 import { bolts, stroke } from './lab-bolt45.js?v=20261212090000';
+const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const smoother = x => x * x * x * (x * (x * 6 - 15) + 10);
@@ -587,14 +588,14 @@ export function build(ctx) {
 
     // 発動した札：墓地へ
     if (castCard) {
-      const go = smoother(seg(t, CAST, CAST + 900));
-      castCard.holder.visible = t >= 0 && t < CAST + 910; castCard.holder.scale.set(1, 1, 1); castCard.holder.quaternion.identity();
+      const go = STAY() ? 0 : smoother(seg(t, CAST, CAST + 900));
+      castCard.holder.visible = t >= 0 && (STAY() || t < CAST + 910); castCard.holder.scale.set(1, 1, 1); castCard.holder.quaternion.identity();
       castCard.holder.position.set(lerp(to.x, gy.x, go), lerp(to.y, gy.y, go), .09 + Math.sin(go * Math.PI) * .9);
-      castCard.card.scale.setScalar(lerp(kc, gy.w / CW, go)); castCard.card.opacity(1 - smoother(seg(t, CAST + 660, CAST + 900)));
+      castCard.card.scale.setScalar(lerp(kc, gy.w / CW, go)); castCard.card.opacity(STAY() ? 1 : 1 - smoother(seg(t, CAST + 660, CAST + 900)));
     }
 
     // 墓地の枚数：捨てた札が穴に消えると＋1、発動した札も届くと＋1。山札は引いた時に−1
-    C.counts(t >= FD0, (t >= DROP ? 1 : 0) + (t >= CAST + 900 ? 1 : 0));
+    C.counts(t >= FD0, (t >= DROP ? 1 : 0) + (!STAY() && t >= CAST + 900 ? 1 : 0));
     drawPanel(t, C.list());
     st.render(t > DROP && t < DROP + 400 ? .012 * Math.exp(-(t - DROP) / 120) : 0);
   };
