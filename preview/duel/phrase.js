@@ -26,6 +26,7 @@ export function phrases(text) {
       || (!closed && KANA.test(s) && !STARTERS.test(s) && (s.length <= 2 || TAILS.test(s)))
       || (KANJI_END.test(prev) && KANJI.test(s) && (s.length === 1 || prev.match(/[一-龠々]*$/)[0].length <= 2))
       || ((KATA_END.test(prev) || /・$/.test(prev) && /[ァ-ヶー]・$/.test(prev)) && KATA.test(s))
+      || (KANJI_END.test(prev) && NUM_HEAD.test(s))
       || (NUM_END.test(prev) && (NUM_HEAD.test(s) || KANJI.test(s) || KATA.test(s)));
     if (glue) out[out.length - 1] += s;
     else out.push(s);
