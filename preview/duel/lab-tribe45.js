@@ -15,7 +15,7 @@ import { softMotes } from './lab-soft.js';
 import { card3, fieldFace } from './lab-summon45.js?v=20261218110000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800, dmech: 1800, lwar: 1800, lmage: 1800, lthunder: 1800, ebug: 1800, bwar: 1800 };
+export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800, dmech: 1800, lwar: 1800, lmage: 1800, lthunder: 1800, ebug: 1800, bwar: 1800, beast: 1800 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -2540,7 +2540,162 @@ function earthBeast({ here, U, R, SLAM, deg }) {
   };
 }
 
-const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage, lthunder: lightThunder, ebug: earthBug, bwar: earthBeast };
+/* ---------- 地・獣族：風の渡る草原が盛り上がる・色鮮やかな飾り羽の渦・草の葉と花びらと綿毛・緑の突風が渦を巻いて開く ----------
+   6素材：メイン背景＝盛り上がる草原の丘と、青い空と遠い山／背景エフェクト＝草の上を渡る風と土煙／メインオブジェクト＝召喚した札
+          ／その横＝飾り羽の渦／サブ＝舞う草の葉・花びら・綿毛／メインエフェクト＝緑の突風が渦を巻き、叩きつけで開いて草原がなびく */
+function meadowSky(parent, U) {
+  const u = { k: { value: 0 }, time: { value: 0 }, burst: { value: 0 } };
+  const m = plane(U * 8, U * 3.6, u, UVV, `varying vec2 v; uniform float k, time, burst; ${NOISE}
+    void main(){ float x = (v.x - .5) * 2.;
+      vec3 col = mix(vec3(.82, .97, .86), vec3(.18, .5, .9), smoothstep(.15, .62, v.y));
+      float cl = smoothstep(.48, .78, fb(vec2(v.x * 5. + time * .5, v.y * 8.)) * .7 + fb(vec2(v.x * 13. + time, v.y * 18.)) * .35); col = mix(col, vec3(1.02, 1.02, .98), cl * smoothstep(.2, .35, v.y));
+      float far = .17 + sin(v.x * 11. + 1.) * .035 + fb(vec2(v.x * 8., 2.)) * .07; if (v.y < far) col = mix(vec3(.2, .46, .46), vec3(.42, .68, .6), smoothstep(far - .1, far, v.y));
+      float near = .09 + sin(v.x * 7. + 4.) * .03 + fb(vec2(v.x * 13. + 5., 6.)) * .045; if (v.y < near) col = vec3(.1, .34, .1) * (.8 + fb(v * vec2(90., 50.)) * .6);
+      col += vec3(.2, .4, .15) * burst;
+      float al = k * (1. - smoothstep(.55, .98, v.y)) * (1. - smoothstep(.6, 1., abs(x))); if (al < .01) discard;
+      gl_FragColor = vec4(min(col, vec3(1.1)), al); }`, { side: THREE.DoubleSide });
+  m.geometry.translate(0, U * 1.8, 0).rotateX(Math.PI / 2); m.renderOrder = -2.5; parent.add(m);
+  return { m, u };
+}
+/* 丘：中心は平らな輪の大地。外側ほど盛り上がる */
+function knoll(parent, U) {
+  const map = canvasTex(512, 512, (x, w, h) => {
+    x.fillStyle = '#3f7a24'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) { const r = x.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, H(i) > .55 ? 'rgba(160,210,70,.5)' : H(i) > .2 ? 'rgba(16,60,16,.5)' : 'rgba(150,110,50,.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); x.save(); x.translate(H(i + 1) * w, H(i + 2) * h); x.scale(3 + H(i + 3) * 22, 3 + H(i + 4) * 22); x.fillStyle = r; x.beginPath(); x.arc(0, 0, 1, 0, 6.3); x.fill(); x.restore(); }
+    x.lineCap = 'round'; for (let i = 0; i < 5000; i++) { x.strokeStyle = H(i + 9) > .5 ? 'rgba(190,235,90,.5)' : 'rgba(20,70,20,.6)'; x.lineWidth = 1.4; const px = H(i + 10) * w, py = H(i + 11) * h; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (H(i + 12) - .5) * 6, py - 4 - H(i + 13) * 8); x.stroke(); }
+    for (let i = 0; i < 170; i++) { x.fillStyle = ['#fff6d8', '#ffd23a', '#ff8fb8', '#ffffff'][i % 4]; x.beginPath(); x.arc(H(i + 300) * w, H(i + 301) * h, 1.6 + H(i + 302) * 2.2, 0, 6.3); x.fill(); }
+    const sh = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .2); sh.addColorStop(0, 'rgba(4,20,6,.82)'); sh.addColorStop(.55, 'rgba(4,20,6,.6)'); sh.addColorStop(1, 'rgba(4,20,6,0)'); x.fillStyle = sh; x.fillRect(0, 0, w, h);   // 札の下は暗く
+    x.globalCompositeOperation = 'destination-in';
+    const e = x.createRadialGradient(w / 2, h / 2, w * .36, w / 2, h / 2, w * .5); e.addColorStop(0, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = e; x.fillRect(0, 0, w, h);
+  });
+  const R0 = 2.5 * U, geo = new THREE.RingGeometry(.001, R0, 80, 26), pos = geo.attributes.position, base = Float32Array.from(pos.array);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: .9, metalness: 0, emissive: 0x081404, envMapIntensity: .5, transparent: true }));
+  m.renderOrder = -3; m.frustumCulled = false; parent.add(m);
+  const height = (x, y, up) => { const r = Math.hypot(x, y) / U; return up * U * (clamp((r - 1.15) / .8) ** 1.5 * (.78 + .3 * Math.sin(Math.atan2(y, x) * 5 + 1)) * (1 - clamp((r - 2.15) / .35))) * (y < -U * .7 ? .35 : 1); };
+  return {
+    height,
+    set(up, show) {
+      m.visible = show > .01; m.material.opacity = show;
+      for (let i = 0; i < pos.count; i++) pos.setZ(i, U * .003 + height(base[i * 3], base[i * 3 + 1], up));
+      pos.needsUpdate = true; geo.computeVertexNormals();
+    },
+  };
+}
+/* 草の一株：先の細い葉を3枚。局所の z＝上 */
+function tuftGeo(U) {
+  const pos = [], col = [], idx = [];
+  [[-.05, 0, -.45, .9], [.01, .03, .1, 1.1], [.06, -.02, .5, .8]].forEach(([ox, oy, lean, len], b) => {
+    const n = pos.length / 3;
+    for (let i = 0; i <= 4; i++) { const v = i / 4, w = .032 * (1 - v) + .002, x = ox + lean * v * v * .22, z = v * len * .3; pos.push((x - w) * U, oy * U, z * U, (x + w) * U, oy * U, z * U); const c = [.07 + v * .55, .24 + v * .66, .04 + v * .1]; col.push(...c, ...c); if (i < 4) idx.push(n + i * 2, n + i * 2 + 1, n + i * 2 + 2, n + i * 2 + 1, n + i * 2 + 3, n + i * 2 + 2); }
+  });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+/* 飾り羽の絵：白地に濃淡の軸と、先の目玉模様（色は株ごとにかける） */
+const plumeTex = () => canvasTex(128, 320, (x, w, h) => {
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(.55, '#e8e8e8'); g.addColorStop(1, '#9a9a9a'); x.fillStyle = g;
+  x.beginPath(); x.moveTo(w / 2, 4); x.bezierCurveTo(w * 1.02, h * .16, w * .9, h * .58, w * .55, h * .88); x.lineTo(w * .45, h * .88); x.bezierCurveTo(w * .1, h * .58, w * -.02, h * .16, w / 2, 4); x.fill();
+  x.globalCompositeOperation = 'source-atop';
+  for (let i = 0; i < 80; i++) { const y = 10 + i * 3.4; x.strokeStyle = i % 3 ? 'rgba(0,0,0,.2)' : 'rgba(255,255,255,.7)'; x.lineWidth = 1.5; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(w / 2, y + 26); x.quadraticCurveTo(w / 2 + s * w * .24, y + 8, w / 2 + s * w * .52, y - 8); x.stroke(); } }
+  for (const [r, c] of [[34, '#ffe9a0'], [25, '#26365a'], [15, '#7fe6ff'], [7, '#10142a']]) { x.fillStyle = c; x.beginPath(); x.ellipse(w / 2, h * .22, r, r * 1.25, 0, 0, 6.3); x.fill(); }
+  x.globalCompositeOperation = 'source-over'; x.strokeStyle = '#fff4d0'; x.lineCap = 'round'; x.lineWidth = 5; x.beginPath(); x.moveTo(w / 2, 70); x.quadraticCurveTo(w * .55, h * .66, w / 2, h - 4); x.stroke();
+});
+/* 緑の突風：渦を巻く帯 */
+function gust(parent, U, i, n) {
+  const N = 90, pos = [], uv = [], idx = [];
+  for (let k = 0; k <= N; k++) {
+    const v = k / N, a = v * 6.6 + i / n * 6.283, r = U * (.95 + v * .75 + .08 * Math.sin(v * 9 + i)), z = U * (.08 + v * 2.2), w = U * .36 * Math.sin(v * Math.PI);
+    pos.push(Math.cos(a) * r, Math.sin(a) * r * .8, z - w, Math.cos(a) * r, Math.sin(a) * r * .8, z + w); uv.push(v, 0, v, 1);
+    if (k < N) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const u = { k: { value: 0 }, head: { value: 0 }, time: { value: 0 }, seed: { value: i * 4.1 } };
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: UVV,
+    fragmentShader: `varying vec2 v; uniform float k, head, time, seed; ${NOISE}
+      void main(){ float back = head - v.x; if (back < 0.) discard;
+        float n = fb(vec2(v.x * 12. - time * 8. + seed, v.y * 3.2)), al = exp(-back * 1.0) * smoothstep(0., .34, .5 - abs(v.y - .5) + (n - .5) * .4) * smoothstep(.22, .62, n + .12) * k * 1.3; if (al < .01) discard;
+        gl_FragColor = vec4(mix(vec3(.14, .66, .24), vec3(.85, 1.15, .7), smoothstep(.45, .85, n)) + vec3(.4) * exp(-back * 16.), min(1., al)); }` }));
+  m.renderOrder = 2.5; m.frustumCulled = false; parent.add(m);
+  return { m, u };
+}
+
+function earthFang({ here, U, R, SLAM, deg }) {
+  mask(here, U * 9);
+  const dim = gloom(here, U * 7.5, '.008, .04, .02', .78);
+  const sky = meadowSky(here, U); sky.m.position.set(0, U * 2.6, 0);
+  const hill = knoll(here, U);
+  const NG = LIGHT ? 520 : 950, grass = new THREE.InstancedMesh(tuftGeo(U), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .8, emissive: 0x0c2004, envMapIntensity: .6 }), NG), dummy = new THREE.Object3D();
+  const blades = Array.from({ length: NG }, (_, i) => { const a = H(i + 11) * 6.283, r = .84 + Math.sqrt(H(i + 12)) * 1.6; return { a, r, x: Math.cos(a) * r * U, y: Math.sin(a) * r * U, s: (.65 + H(i + 13) * .7) * (Math.sin(a) < -.3 ? (r < 1.5 ? .34 : .55) : 1), turn: H(i + 14) * 6.283 }; });
+  const plumeMat = new THREE.MeshStandardMaterial({ map: plumeTex(), alphaTest: .5, side: THREE.DoubleSide, roughness: .45, metalness: .25, envMapIntensity: 1.3, emissive: 0x222222 });
+  const NP = LIGHT ? 33 : 54, plumes = new THREE.InstancedMesh(featherGeo(U), plumeMat, NP), PLUME = [0xff3c3c, 0xff9a1e, 0xffd830, 0x2fd46a, 0x22b8ff, 0x7a5cff, 0xff48b0], color = new THREE.Color();
+  for (let i = 0; i < NP; i++) plumes.setColorAt(i, color.setHex(PLUME[i % PLUME.length]));
+  const petalShape = new THREE.Shape(); petalShape.moveTo(0, -.5); petalShape.bezierCurveTo(.46, -.2, .42, .42, .1, .5); petalShape.lineTo(0, .36); petalShape.lineTo(-.1, .5); petalShape.bezierCurveTo(-.42, .42, -.46, -.2, 0, -.5);
+  const petalGeo = new THREE.ShapeGeometry(petalShape, 8), pp = petalGeo.attributes.position; for (let i = 0; i < pp.count; i++) pp.setZ(i, pp.getX(i) ** 2 * .7 + pp.getY(i) ** 2 * .25); petalGeo.computeVertexNormals(); petalGeo.scale(U * .13, U * .15, U * .13);
+  const NF = LIGHT ? 50 : 90, petals = new THREE.InstancedMesh(petalGeo, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .6, emissive: 0x3a2a2a }), NF);
+  for (let i = 0; i < NF; i++) petals.setColorAt(i, color.setHex([0xffc0d8, 0xffffff, 0xffe060, 0x9ae04a, 0xff7aa8][i % 5]));
+  for (const m of [grass, plumes, petals]) { m.frustumCulled = false; here.add(m); }
+  const NW = LIGHT ? 3 : 4, gusts = Array.from({ length: NW }, (_, i) => gust(here, U, i, NW));
+  const dust = puffs(here, LIGHT ? 30 : 54, deg);
+  const lamp = new THREE.PointLight(0x9cff70, 0, U * 8, 1.4); lamp.position.set(0, U * .2, U * 1.0); here.add(lamp);
+  const flash = new THREE.PointLight(0xfffbe0, 0, U * 12, 1.3); flash.position.set(0, -U * 1.5, U * 1.7); here.add(flash);
+  const OPEN = SLAM - 30;
+
+  return {
+    rim: [.55, 1.35, .45],
+    dust: [[.2, .45, .12], [1.8, 2.8, .9]],
+    lights: [0x7fa878, 0xfff6d8],
+    quakes: [[200, 4, 260], [OPEN, 6, 300]],
+    paint(t, time) {
+      const k = io(seg(t, 0, 240)) * (1 - io(seg(t, 1500, 1790))), fade = 1 - io(seg(t, 1580, 1760));
+      const burst = bump(t, OPEN, OPEN + 440), up = out(seg(t, 80, 520)) * (1 - io(seg(t, 1420, 1720))), show = io(seg(t, 30, 260)) * (1 - io(seg(t, 1500, 1760)));
+      const wave = seg(t, OPEN, OPEN + 380) * 2.9, vortex = io(seg(t, 260, 700));
+      dim(k);
+      sky.u.k.value = k; sky.u.time.value = time; sky.u.burst.value = burst; sky.m.visible = k > .004;
+      hill.set(up, show);
+      blades.forEach((b, i) => {                                                 // 草：風の波になびき、突風で外へ倒れる
+        const grow = out(seg(t, 90 + b.r * 120, 380 + b.r * 120)) * (1 - io(seg(t, 1400 + (2.5 - b.r) * 60, 1680 + (2.5 - b.r) * 40)));
+        const sway = Math.sin(t / 150 - b.x / U * 2.4 - b.y / U) * .22 + Math.sin(t / 67 + i) * .06, blow = Math.exp(-(((b.r - wave) / .28) ** 2)) * (t > OPEN ? 1.15 : 0) + .28 * vortex * (1 - seg(t, OPEN, OPEN + 200));
+        const bx = Math.cos(b.a), by = Math.sin(b.a), swirl = vortex * (1 - seg(t, OPEN, OPEN + 120));
+        dummy.position.set(b.x, b.y, hill.height(b.x, b.y, up));
+        dummy.rotation.set(-(by * (1 - swirl) + bx * swirl) * blow, sway + (bx * (1 - swirl) - by * swirl) * blow, b.turn * .25);
+        dummy.scale.setScalar(grow * b.s); dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
+      });
+      grass.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < NP; i++) {                                             // 飾り羽の渦：2段の輪になって昇り、叩きつけで開く
+        const born = 200 + H(i + 20) * 420, q = seg(t, born, born + 1100), lane = i % 3, open = out(seg(t, OPEN - 60, OPEN + 220));
+        const a = i / NP * 6.283 * 3 + time * (4.2 - lane * .5), r = U * (1.3 + lane * .28 - .25 * Math.sin(seg(t, 700, OPEN) * Math.PI) + open * 2.3);
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r * .78, U * (.15 + out(seg(q, 0, .7)) * (.35 + lane * .7) + Math.sin(a * 2 + i) * .15 + open * (.3 + H(i + 21) * .8)));
+        dummy.rotation.set(Math.PI / 2 - .5, Math.sin(a) * .5 + .9 * Math.cos(a), 0); dummy.rotateZ(Math.sin(time * 7 + i) * .25 + (Math.cos(a) > 0 ? -.5 : .5));
+        const ps = q > 0 ? (1.5 + H(i + 22) * .8) * Math.min(1, q * 6) * (1 - seg(t, OPEN + 120, OPEN + 380)) * (Math.sin(a) < -.35 ? 1 - seg(t, OPEN - 140, OPEN) : 1) : 0;    // 着地の瞬間は手前を空ける dummy.scale.set(ps * 1.3, ps, ps); dummy.updateMatrix(); plumes.setMatrixAt(i, dummy.matrix);
+      }
+      plumes.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < NF; i++) {
+        const born = 150 + H(i + 40) * 950, q = seg(t, born, born + 620 + H(i + 41) * 420), a = H(i + 42) * 6.283 + q * 5.5, r = U * (.95 + H(i + 43) * 1.3 + out(seg(t, OPEN, OPEN + 420)) * 1.2);
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r * .8, U * (.1 + out(q) * (.3 + H(i + 44) * 2)));
+        dummy.rotation.set(time * (5 + H(i) * 6) + i, time * 4 + i * 2, a); dummy.scale.setScalar(q > 0 && q < 1 ? (.7 + H(i + 45) * .7) * Math.min(1, q * 7, (1 - q) * 5) * fade : 0); dummy.updateMatrix(); petals.setMatrixAt(i, dummy.matrix);
+      }
+      petals.instanceMatrix.needsUpdate = true;
+      gusts.forEach(({ m, u }, i) => { const open = out(seg(t, OPEN, OPEN + 420)); u.head.value = lerp(0, 1.45, out(seg(t, 240 + i * 60, 1050 + i * 40))); u.k.value = seg(t, 240, 400) * (1 - io(seg(t, OPEN + 100, OPEN + 420))); u.time.value = time; m.rotation.z = time * 5.2; m.scale.set(1 + open * 1.1, 1 + open * 1.1, 1 - open * .35); m.visible = u.k.value > .01; });
+      for (let n = 0; n < dust.n; n++) {
+        const blast = n % 2 === 0, born = blast ? OPEN + H(n + 510) * 80 : 60 + H(n + 500) * 950, q = seg(t, born, born + 500 + H(n + 501) * 300);
+        if (q <= 0 || q >= 1) { dust.off(n); continue; }
+        const a = H(n + 502) * 6.283 + (blast ? 0 : q * 2.4), r = U * (blast ? .95 + out(q) * (1 + H(n + 513)) : 1.4 + H(n + 503));
+        dust.put(n, Math.cos(a) * r, Math.sin(a) * r, .1 + out(q) * U * H(n + 504) * .6, U * (.6 + q * .9), (blast ? Math.min(1, (1 - q) * 1.15) * .5 : Math.sin(q * Math.PI) * .34) * fade * k, q * .7, [.14, .3, .08], [.78, .92, .56], a);
+      }
+      lamp.intensity = U * U * (3 * k + 7 * burst);
+      flash.intensity = 16 * U * U * burst;
+    },
+    motes(t, motes) {
+      const k = seg(t, 120, 400) * (1 - seg(t, 1500, 1760));
+      for (let n = 0; n < (LIGHT ? 70 : 140); n++) {                             // 綿毛：風に乗ってゆっくり舞う
+        const born = 100 + H(n + 60) * 1100, q = seg(t, born, born + 620 + H(n + 61) * 420); if (q <= 0 || q >= 1) continue;
+        const a = H(n + 62) * 6.283 + q * 3.6, rr = U * (.9 + H(n + 63) * 1.5 + out(seg(t, OPEN, OPEN + 420)) * .8);
+        motes.put(Math.cos(a) * rr, Math.sin(a) * rr * .8, U * (.1 + H(n + 64) * 1.3 + q * 1.1), U * (.014 + H(n + 65) ** 2 * .05), n % 4 ? [2.6, 2.8, 2.2] : [3, 2.7, .8], Math.sin(q * Math.PI) * k);
+      }
+    },
+  };
+}
+
+const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage, lthunder: lightThunder, ebug: earthBug, bwar: earthBeast, beast: earthFang };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
