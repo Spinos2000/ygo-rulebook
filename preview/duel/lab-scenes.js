@@ -4,7 +4,7 @@
 // 札を足す時は CARDS に1行：{ code, name, file（lab-stage.js の約束の部品）, hold（卓に残る演出） } と、info() にその札へ渡す中身
 window.__fx3d = { q: 'sp', stay: true }; // 3Dを卓のページの中で描く（透ける面）。stay：各札の演出は、墓地へ運ぶ前で止まる（墓地へ行く演出は共通の lab-grave45.js）
 
-const V = '20261217310000';
+const V = '20261218020000';
 const THINK = 4000; // 「相手が考え中…」の長さ（ミリ秒）。対戦では、相手がチェーンしないと決まった時に進む
 const CARDS = [
   { code: '4342', name: 'ブラック・ホール', file: 'lab-bt-hole' },
@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261217300000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261217310000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218020000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -385,18 +385,25 @@ async function graveScene(kind) {
   const name = GRAVE.find(g => g[0] === kind)[1];
   say(`${seat ? '相手' : '自分'}の${name}`);
   try {
-    if (kind === 'discard') { // 手札の札の場所を測ってから、手札から抜く
+    let picked = null;
+    if (kind === 'discard') { // 手札を開いて札を選び、その札が手札の場所で消える
       if (!seat) { openHand(); await sleep(520); if (my !== run) return; }
-      const el = root().querySelector(`#hand${seat} [data-uid="${uids[0]}"]`) || root().querySelector(`#hand${seat}`);
-      const r = el.getBoundingClientRect(), w = seat ? Math.min(r.width, 40) : r.width;
-      cards[0].rect = { left: r.left + (r.width - w) / 2, top: r.top, width: w, height: w * 86 / 59 };
-      const p = P(); p.hand = p.hand.filter(u => u !== uids[0]); p.hand.forEach((u, i) => { state().cards[u].index = i; });
-      window.__duel.load(state()); closeHand();
+      picked = root().querySelector(`#hand${seat} [data-uid="${uids[0]}"]`);
+      if (picked && !seat) { picked.classList.add('lab-pick'); await sleep(550); if (my !== run) return; }
+      const el = picked || root().querySelector(`#hand${seat}`), r = el.getBoundingClientRect(), w = Math.min(el.offsetWidth || r.width, seat ? 40 : 200);
+      cards[0].rect = { left: r.left + (r.width - w) / 2, top: r.top + (r.height - w * 86 / 59) / 2, width: w, height: w * 86 / 59 };
+      cards[0].angle = tiltOf(el);
     }
     await sleep(60); // 卓はふだんの26度のまま
     if (my !== run) return;
-    cast = startGrave(kind, cards, () => { if (my === run) graveDone(kind, seat, cards); });
+    cast = startGrave(kind, cards, () => { if (my === run) graveDone(kind, seat, cards); }, () => { if (picked) { picked.classList.remove('lab-pick'); picked.style.visibility = 'hidden'; } });
   } catch (e) { fail(e); }
+}
+/* 手札の札の傾き（扇の形に開いている分） */
+function tiltOf(el) {
+  let a = 0;
+  for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const s = getComputedStyle(e); if (s.transform !== 'none') { const m = new DOMMatrix(s.transform); if (m.is2D) a += Math.atan2(m.b, m.a); } if (s.rotate && s.rotate !== 'none') a += (parseFloat(s.rotate) || 0) * Math.PI / 180; }
+  return a;
 }
 function startGrave(kind, cards, done, shown) {
   const view = boardWindow(root(), window), c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null };
@@ -422,10 +429,11 @@ function graveDone(kind, seat, cards) {
   const state = window.__duel.state, p = state.players[seat], to = kind === 'banish' ? 'banished' : 'gy';
   for (const c of cards) {
     for (const list of [p.mzone, p.szone]) { const i = list.indexOf(c.uid); if (i >= 0) list[i] = null; }
-    p.deck = p.deck.filter(u => u !== c.uid); p[to].push(c.uid);
+    p.deck = p.deck.filter(u => u !== c.uid); if (p.hand.includes(c.uid)) { p.hand = p.hand.filter(u => u !== c.uid); p.hand.forEach((u, i) => { state.cards[u].index = i; }); } p[to].push(c.uid);
     Object.assign(state.cards[c.uid], { zone: to, index: p[to].length - 1, faceUp: true });
   }
   window.__duel.load(state);
+  if (kind === 'discard') closeHand();
   say('');
   act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => graveScene(kind);
 }

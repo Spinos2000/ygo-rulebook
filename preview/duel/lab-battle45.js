@@ -182,6 +182,8 @@ export function battlePart(cfg) {
   function build(ctx) {
     const host = ctx.host || null, snap = host ? host.fx3dSnapshot() : null;
     if (snap && cfg.mine && !snap.me) throw new Error('相手が使った時の見え方はまだ無い');
+    /* 卓が傾いている途中で測ると置き場・マスがずれる（下へ約25px）。傾きの動きを終わらせてから測る（先輩 12-14） */
+    for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
     const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces();
     const W = innerWidth, H = innerHeight;
 
@@ -249,7 +251,7 @@ export function battlePart(cfg) {
     /* 相手（CPU・対戦相手）が使った時（12-13 MOMO）：テラ・フォーミング・おろかな埋葬と spin の演出は、部品の立体を盤の中心で半回転して、相手側からの見え方にする。
      * 部品には、発動した札の場所を盤の中心で点対称にして渡す（半回転した後で、本当の場所に重なる） */
     const foe = caster !== mineSeat, spun = foe && (!!cfg.spin || cfg.kind === 'terra' || cfg.kind === 'burial');
-    const mid = at(G.board), across = q => (q ? { ...q, x: 2 * mid.x - q.x, y: 2 * mid.y - q.y } : q);
+    const mid = at(G.board), across = q => (q && spun ? { ...q, x: 2 * mid.x - q.x, y: 2 * mid.y - q.y } : q); // 点対称は、部品を半回転する時だけ（いつも掛けると、壊す札と墓地・除外の行き先が盤の反対側になる）
     const partCast = spun ? { ...cast, from: across(cast.from), to: across(cast.to), gy: across(cast.gy) } : cast;
 
     let built = false;
