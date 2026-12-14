@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20261218200000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20261218210000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -447,8 +447,8 @@ function graveDone(kind, seat, cards) {
 }
 
 /* ---------- 普通の召喚の共通の演出（lab-summon45.js）の見本：4場面を、自分側・相手側で ---------- */
-const SUMMON = [['normal', '①通常召喚'], ['advance', '②アドバンス'], ['set', '③セット'], ['flip', '④反転召喚'], ['dfiend', '①闇・悪魔族'], ['dmage', '②闇・魔法使い族'], ['lmech', '③光・機械族'], ['dwar', '④闇・戦士族'], ['ddragon', '⑤闇・ドラゴン族'], ['ewar', '⑥地・戦士族'], ['ldragon', '⑦光・ドラゴン族'], ['edino', '⑧地・恐竜族'], ['dmech', '⑨闇・機械族'], ['lwar', '⑩光・戦士族'], ['lmage', '⑪光・魔法使い族'], ['lthunder', '⑫光・雷族']];
-const LV5 = { dfiend: { code: '7516', name: '闇・悪魔族' }, dmage: { code: '4041', name: '闇・魔法使い族' }, lmech: { code: '6484', name: '光・機械族' }, dwar: { code: '6757', name: '闇・戦士族' }, ddragon: { code: '7557', name: '闇・ドラゴン族' }, ewar: { code: '4983', name: '地・戦士族' }, ldragon: { code: '4007', name: '光・ドラゴン族' }, edino: { code: '6777', name: '地・恐竜族' }, dmech: { code: '4758', name: '闇・機械族' }, lwar: { code: '5559', name: '光・戦士族' }, lmage: { code: '6170', name: '光・魔法使い族' }, lthunder: { code: '6176', name: '光・雷族' } };
+const SUMMON = [['normal', '①通常召喚'], ['advance', '②アドバンス'], ['set', '③セット'], ['flip', '④反転召喚'], ['dfiend', '①闇・悪魔族'], ['dmage', '②闇・魔法使い族'], ['lmech', '③光・機械族'], ['dwar', '④闇・戦士族'], ['ddragon', '⑤闇・ドラゴン族'], ['ewar', '⑥地・戦士族'], ['ldragon', '⑦光・ドラゴン族'], ['edino', '⑧地・恐竜族'], ['dmech', '⑨闇・機械族'], ['lwar', '⑩光・戦士族'], ['lmage', '⑪光・魔法使い族'], ['lthunder', '⑫光・雷族'], ['ebug', '⑬地・昆虫族']];
+const LV5 = { dfiend: { code: '7516', name: '闇・悪魔族' }, dmage: { code: '4041', name: '闇・魔法使い族' }, lmech: { code: '6484', name: '光・機械族' }, dwar: { code: '6757', name: '闇・戦士族' }, ddragon: { code: '7557', name: '闇・ドラゴン族' }, ewar: { code: '4983', name: '地・戦士族' }, ldragon: { code: '4007', name: '光・ドラゴン族' }, edino: { code: '6777', name: '地・恐竜族' }, dmech: { code: '4758', name: '闇・機械族' }, lwar: { code: '5559', name: '光・戦士族' }, lmage: { code: '6170', name: '光・魔法使い族' }, lthunder: { code: '6176', name: '光・雷族' }, ebug: { code: '6122', name: '地・昆虫族' } };
 let sumSide = 0, lvEntry = 'advance'; // レベル5以上の入り方（見本の切りかえ）
 const ENTRY = { normal: '通常', advance: 'アドバンス', flip: '反転' };
 /* 盤の窓口。召喚の部品を、今の盤で1回流す */
