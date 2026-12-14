@@ -9,6 +9,7 @@ if (window.__demo3dUrl) history.replaceState(history.state, '', window.__demo3dU
 /* 一覧。file は lab-<名前>.html（?board=1 で卓の上に重ねる）。
  * use があるものは、卓の手札をタップして本物の操作で使う → 2Dの代わりに3Dを重ねる。
  * use = { card: カード番号, on: 'sig'（効果の専用演出の時） | 'pick'（山札などから選んだ後の演出の時）, key: 演出の種類 } */
+window.__demoOwnFx = true; // カードの3Dはこのページが重ねる：卓（app.js）の分は描かない
 const STAMP = Date.now();
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 保存できない環境 */ } };
