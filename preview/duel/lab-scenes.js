@@ -4,7 +4,7 @@
 // 札を足す時は CARDS に1行：{ code, name, file（lab-stage.js の約束の部品）, hold（卓に残る演出） } と、info() にその札へ渡す中身
 window.__fx3d = { q: 'sp', stay: true }; // 3Dを卓のページの中で描く（透ける面）。stay：各札の演出は、墓地へ運ぶ前で止まる（墓地へ行く演出は共通の lab-grave45.js）
 
-const V = '20261218020000';
+const V = '20261218030000';
 const THINK = 4000; // 「相手が考え中…」の長さ（ミリ秒）。対戦では、相手がチェーンしないと決まった時に進む
 const CARDS = [
   { code: '4342', name: 'ブラック・ホール', file: 'lab-bt-hole' },
@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218020000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218030000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
