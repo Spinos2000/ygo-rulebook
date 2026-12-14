@@ -1,5 +1,5 @@
 // 札の絵（手札・盤面・3D演出で使う）と、相棒のひと言の吹き出し
-import { partnerLine } from './lines.js?v=20261214-1623-cc84af6d70';
+import { partnerLine } from './lines.js?v=20261214-1953-bc23b1a808';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */

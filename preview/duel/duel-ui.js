@@ -346,6 +346,9 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* ロマンの台詞：画面の中央に大きく */
 #speech { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 45; pointer-events: none; text-align: center; width: min(92vw, 620px);
   animation: speechIn 2.8s ease forwards }
+/* 演出の間のセリフは、上の端に小さく出す（召喚・発動の場面に重ねない） */
+.droot.fx-busy #speech { top: max(8px, env(safe-area-inset-top)); transform: translate(-50%, 0); animation: none }
+.droot.fx-busy #speech .speech-text { font-size: clamp(.95rem, 4vw, 1.3rem) }
 /* 準備画面・メニュー・一覧・振り返りの窓が開いている間は、セリフを窓の上に重ねない */
 .droot:has(.overlay:not([hidden])) #speech { display: none }
 /* PCだけの説明（キーボードの操作など）は、指で操作する端末では出さない */
@@ -1219,7 +1222,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261214-1623</p>
+    <p class="menu-note ver">版：20261214-1953</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

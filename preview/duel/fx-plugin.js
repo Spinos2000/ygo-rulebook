@@ -423,12 +423,12 @@ export function createFxPlugin(deps = {}) {
       if (graveRow()?.spent && !graveMod) await withTimeout(loadGrave(), loadMs, '墓地の演出が間に合わない').catch(e => log(e && e.message));
       const env = deps.global || globalThis, selfDef = info.self?.d || info.d || null, selfUid = snap.self?.uid ?? snap.uid;
       let spend = null;
-      if (spentOn() && !row.stays && selfDef) {
+      if (spentOn() && !row.stays && !info.stays && selfDef) { // info.stays＝札はまだ場にある（墓地へ行く時に対戦の側が出す）
         const now = view.view(), mineSeat = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
         const zone = now.cards[selfUid]?.zone || snap.selfAt || `${snap.me ? mineSeat : 1 - mineSeat}:st:2`;
         spend = { uid: selfUid, d: selfDef, owner: Number(zone.split(':')[0]), zone };
       }
-      if (env.__fx3d) env.__fx3d.stay = spentOn() && (got.hold || !!spend); // true＝部品は発動した札を墓地へ運ばない
+      if (env.__fx3d) env.__fx3d.stay = spentOn() && (got.hold || !!spend || !!info.stays); // true＝部品は発動した札を墓地へ運ばない
       if (got.hold) { handoff(); return await startHold(root, got.mod, host, snap, name, true, undefined, skipLead); }
       playing++;
       try {
