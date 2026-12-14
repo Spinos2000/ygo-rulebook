@@ -26,9 +26,9 @@ const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes')
 const here = location.href;
 // ?fx=2d は、対戦用の演出の差しこみ口の「先の準備」を止める合図。この見本は、選んだ札の分だけをここで準備する
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod] = await Promise.all([
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20261219000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20261220000000'), import('./lab-race45.js?v=20261220000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -440,7 +440,7 @@ function graveDone(kind, seat, cards) {
 { const enter = button('墓地へ ▶', () => { reset(); bar.dataset.page = 'grave'; });
   enter.className = 'enter';
   const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('gv'); return b; };
-  add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
+  add('◀', () => { reset(); delete bar.dataset.page; }).setAttribute('aria-label', '戻る');
   const sides = ['自分', '相手'].map((label, i) => add(label, () => { side = i; sides.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); reset(); }));
   sides[0].setAttribute('aria-pressed', 'true'); sides[1].setAttribute('aria-pressed', 'false');
   for (const [kind, label] of GRAVE) add(label, () => setTimeout(() => graveScene(kind), 80));
@@ -476,7 +476,7 @@ async function summonScene(kind) {
   state.cards[uid].code = code;
   if (flip) Object.assign(state.cards[uid], { faceUp: false, position: 'def' });
   window.__duel.load(state);
-  say(`${seat ? '相手' : '自分'}の${SUMMON.find(g => g[0] === kind)[1]}${lv5 ? `（${ENTRY[entry]}）` : ''}`);
+  say(`${seat ? '相手' : '自分'}の${lv5?.label || SUMMON.find(g => g[0] === kind)[1]}${lv5 ? `（${ENTRY[entry]}）` : ''}`);
   try {
     const card = { uid, code: seat && kind === 'set' ? null : code, seat, zone: `${seat}:mz:${index}`, atk: CARD_POOL[code].atk, def: CARD_POOL[code].def };
     let picked = null;
@@ -525,7 +525,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
     tilt?.tiltTo(boardEl(), true); // 待たない：傾き終わりの形はすぐ決まるので、そのまま置き場を測って流し始める
     const view = boardWindow(root(), window), c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null };
     const win = { fx3dCard: faceOf, fx3dBack: () => backImg(), fx3dRoot: () => root(), fx3dView: () => view.view(), fx3dHide: (u, back) => view.hide(u, back), fx3dLook: (l, x, y) => view.look(l, x, y), fx3dOverlay: canvas => { root().appendChild(canvas); gone(); } };
-    c.api = tribeMod.build({ host: win, kind, entry, cards: [card] });
+    c.api = LV5[kind].race ? raceMod.build({ host: win, race: LV5[kind].race, attr: LV5[kind].attr, entry, cards: [card] }) : tribeMod.build({ host: win, kind, entry, cards: [card] });
     cast = c;
     const tick = async now => {
       c.raf = requestAnimationFrame(tick);
@@ -557,8 +557,27 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   way.setAttribute('aria-label', `入り方：${ENTRY[lvEntry]}召喚`); way.style.borderStyle = 'dashed'; // 入り方の切りかえ
 }
 
+/* 種族ごとの演出（lab-race45.js）：種族と属性を選ぶと流れる。属性は色だけが変わる */
+{ const enter = button('種族別 ▶', () => { reset(); bar.dataset.page = 'race'; });
+  enter.className = 'enter';
+  const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('rc'); return b; };
+  add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
+  const side = add('自分', () => { sumSide = sumSide ? 0 : 1; side.textContent = sumSide ? '相手' : '自分'; side.setAttribute('aria-label', `出す側：${side.textContent}`); reset(); });
+  side.style.borderStyle = 'dashed'; side.setAttribute('aria-label', '出す側：自分');
+  const pick = (name, list) => { const s = document.createElement('select'); s.className = 'rc'; s.setAttribute('aria-label', name); for (const [value, label] of list) { const o = document.createElement('option'); o.value = value; o.textContent = label; s.appendChild(o); } bar.appendChild(s); return s; };
+  const race = pick('種族', Object.entries(raceMod.RACE).map(([k, v]) => [k, v.label]));
+  const attr = pick('属性', Object.keys(raceMod.ATTR).map(k => [k, `${k}属性`]));
+  /* 見本の札：その属性の札があれば使う（水・炎・風は戦士族のレベル5以上が無いので、地の札を借りる） */
+  const SAMPLE = { warrior: { '闇': '6757', '光': '6454', '地': '4983' } };
+  const play = () => { LV5.race = { race: race.value, attr: attr.value, code: SAMPLE[race.value][attr.value] || SAMPLE[race.value]['地'], name: `${raceMod.RACE[race.value].label}・${attr.value}`, label: `${raceMod.RACE[race.value].label}（${attr.value}）` }; setTimeout(() => summonScene('race'), 80); };
+  race.onchange = play; attr.onchange = play;
+  const way = add(ENTRY[lvEntry], () => { const keys = Object.keys(ENTRY); lvEntry = keys[(keys.indexOf(lvEntry) + 1) % keys.length]; way.textContent = ENTRY[lvEntry]; way.setAttribute('aria-label', `入り方：${ENTRY[lvEntry]}召喚`); reset(); });
+  way.style.borderStyle = 'dashed'; way.setAttribute('aria-label', `入り方：${ENTRY[lvEntry]}召喚`);
+  add('流す', play);
+}
+
 /* 先に発動の演出の描く部品を作っておく（発動の瞬間に固まらないように） */
 window.__duel.load(board());
-try { for (const trap of [false, true]) { const a = castMod.build({ host: null, chain: chainOpt(), trap }); a.draw(0); a.dispose(); } for (const [kind] of SUMMON.filter(g => !LV5[g[0]])) { const a = summonMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const [kind] of GRAVE) { const a = graveMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const kind of Object.keys(LV5)) { const a = tribeMod.build({ host: null, kind }); a.draw(0); a.dispose(); } } catch (e) { console.warn('描く準備に失敗', e); }
+try { for (const trap of [false, true]) { const a = castMod.build({ host: null, chain: chainOpt(), trap }); a.draw(0); a.dispose(); } for (const [kind] of SUMMON.filter(g => !LV5[g[0]])) { const a = summonMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const [kind] of GRAVE) { const a = graveMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const kind of Object.keys(LV5)) { const a = tribeMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const r of Object.keys(raceMod.RACE)) { const a = raceMod.build({ host: null, race: r, attr: '闇' }); a.draw(0); a.dispose(); } } catch (e) { console.warn('描く準備に失敗', e); }
 wait.hidden = true; wait.classList.remove('cover'); // この後の知らせ（表示できない時）は下の一行に出す
 setTimeout(() => { if (!run) scene('trap', true); }, 300); // 開いた時は、自分の罠を1回流す（先にボタンを押していたら流さない）

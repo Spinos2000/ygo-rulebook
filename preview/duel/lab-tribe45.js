@@ -2871,6 +2871,9 @@ function earthRock({ here, U, R, SLAM, deg }) {
 
 const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage, lthunder: lightThunder, ebug: earthBug, bwar: earthBeast, beast: earthFang, erock: earthRock };
 
+/* 種族ごとの演出（lab-race45.js）が借りる部品 */
+export const kit = { H, seg, io, out, inn, lerp, bump, plane, NOISE, UVV: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', ADD: { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, canvasTex: (...a) => canvasTex(...a), rockTex: (...a) => rockTex(...a), mask: (...a) => mask(...a), puffs: (...a) => puffs(...a), shaftLight: (...a) => shaftLight(...a) };
+
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
   for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
@@ -2904,7 +2907,8 @@ export function build(ctx) {
   const center = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), SLAM = 1250;
 
   const here = new THREE.Group(); here.position.set(slot.x, slot.y, 0); table.add(here);
-  const theme = THEME[kind]({ here, table, U, R, D, SLAM, deg, center });
+  const dur = ctx.dur || DUR[kind]; // ctx.theme・ctx.dur：種族ごとの演出（lab-race45.js）が舞台だけ差し替える
+  const theme = (ctx.theme || THEME[kind])({ here, table, U, R, D, SLAM, deg, center });
   if (theme.lights) { ambient.color.setHex(theme.lights[0]); sun.color.setHex(theme.lights[1]); }
   const motes = softMotes(here, LIGHT ? 260 : 440, { order: 3.6 });
 
@@ -2969,18 +2973,18 @@ export function build(ctx) {
   high.r.setPixelRatio(Math.min(LIGHT ? 1.5 : 2, devicePixelRatio || 1)); high.r.setSize(W, Hh, false);
   { const b = high.r.getDrawingBufferSize(new THREE.Vector2()); high.post.size(b.x, b.y); const t = high.post.target; if (!t.depthBuffer) { t.depthBuffer = true; t.dispose(); } }
   const render = () => high.post.render(scene, camera);
-  const SAMPLES = [.2, .4, .55, .72, .9].map(p => DUR[kind] * p);
+  const SAMPLES = [.2, .4, .55, .72, .9].map(p => dur * p);
 
   let mounted = false, failed = false, gone = false;
   const api = {
-    end: DUR[kind],
+    end: dur,
     layout() {},
     async compile(stopped) { return compileBit(scene, camera, [[high.r, high.post.target, 0, env]], SAMPLES.map(x => () => paint(x)), stopped); },
     draw(t) {
       if (failed || gone) return;
       try {
         if (!host) { for (const x of SAMPLES) { paint(x); render(); } return; }
-        paint(Math.min(t, DUR[kind]));
+        paint(Math.min(t, dur));
         render();
         if (!mounted) {
           mounted = true;
