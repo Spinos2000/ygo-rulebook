@@ -1,4 +1,5 @@
 // 共通の演出「魔法の発動（手札から出して発動する動き）」。12-13 MOMO（先輩の依頼）。lab-stage.js の部品の形。
+// 伏せた罠の発動も同じ流れ・長さで、色だけ赤紫（ctx.trap。12-14 先輩）
 // 卓の角度は変えない（発動モーションの決まり）。手札の札が立ち上がる → 正面で厚みと光沢を見せる → 裏返らず読めるまま飛んで置かれる → 置いた札が分かる間。
 // 6素材：①メイン背景＝置き場から卓に広がる緑の魔力の光（水面のようにゆらぐ） ②背景エフェクト＝机を這う立体の霧 ③メインオブジェクト＝札そのもの（厚み・光沢）
 //        ④その横＝軌跡に沿う光の粒の尾 ⑤サブ＝札からはがれて舞う薄い光の欠片 ⑥メインエフェクト＝着地の衝撃（卓の札も揺れる）と短い明るさ
@@ -24,8 +25,17 @@ const NOISE = `
   float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1.,0.)), f.x), mix(hash(i + vec2(0.,1.)), hash(i + vec2(1.,1.)), f.x), f.y); }
   float fbm(vec2 p){ return noise(p) * .55 + noise(p * 2.07 + 7.3) * .3 + noise(p * 4.13 - 3.1) * .15; }`;
 
-/* ① メイン背景：置き場から卓全体へ広がる、緑の魔力の光。水面のようにゆらぐ（輪や筋は作らない：前線は雑音でちぎる） */
-function manaLight(half) {
+/* 色：魔法は緑、罠は赤紫。形と動きは同じ */
+const TONE = {
+  spell: { lightA: [.015, .22, .15], lightB: [.1, .8, .52], water: [.45, .75, .6], fogA: [.03, .16, .12], fogB: [.36, .72, .58], edge: 0x14392a, gloss: [.75, 1, .9], halo: [.35, 1.3, .85], flakeA: [.25, 1.25, .7], flakeB: [1.5, 1.9, 1.6], lamp: 0x58ffb0,
+    riseBig: [.2, .75, .5], rise: [.8, 1.55, 1.2], tailBig: [.25, .9, .6], tail: [.75, 1.5, 1.15], dustBig: [.2, .75, .5], dust: [.9, 1.6, 1.25], shade: [0, .02, .015], blank: '#1d9e74' },
+  trap: { lightA: [.17, .012, .16], lightB: [.78, .1, .55], water: [.8, .45, .75], fogA: [.1, .02, .14], fogB: [.66, .34, .74], edge: 0x3a1238, gloss: [1, .78, .95], halo: [1.3, .3, 1.05], flakeA: [1.2, .22, .9], flakeB: [1.9, 1.4, 1.9], lamp: 0xff4fd0,
+    riseBig: [.7, .12, .55], rise: [1.5, .8, 1.45], tailBig: [.85, .16, .65], tail: [1.5, .7, 1.35], dustBig: [.7, .12, .55], dust: [1.55, .85, 1.45], shade: [.015, 0, .02], blank: '#b0286f' },
+};
+const v3 = a => `vec3(${a.map(n => n.toFixed(3)).join(', ')})`;
+
+/* ① メイン背景：置き場から卓全体へ広がる、魔力の光。水面のようにゆらぐ（輪や筋は作らない：前線は雑音でちぎる） */
+function manaLight(half, tone) {
   const u = { c: { value: new THREE.Vector2() }, R: { value: 0 }, k: { value: 0 }, t: { value: 0 }, hm: { value: new THREE.Vector2(...half) } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(half[0] * 2 + 1.4, half[1] * 2 + 1.4), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -37,8 +47,8 @@ function manaLight(half) {
         float a1 = 1. - abs(fbm(w * 1.7 + vec2(t * .31, -t * .23)) * 2. - 1.), a2 = 1. - abs(fbm(w * 2.6 - vec2(t * .2, t * .27)) * 2. - 1.);
         float water = pow(clamp(a1 * a2, 0., 1.), 2.4);                 // 水面の底に映るような、ゆらぐ明るみ
         float near = exp(-length(p - c) * .62);
-        vec3 col = mix(vec3(.015, .22, .15), vec3(.1, .8, .52), clamp(water * 1.1 + near * .5, 0., 1.));
-        col += vec3(.45, .75, .6) * water * near;
+        vec3 col = mix(${v3(tone.lightA)}, ${v3(tone.lightB)}, clamp(water * 1.1 + near * .5, 0., 1.));
+        col += ${v3(tone.water)} * water * near;
         float feather = smoothstep(hm.x + .12, hm.x - .55, abs(p.x)) * smoothstep(hm.y + .12, hm.y - .55, abs(p.y));
         gl_FragColor = vec4(col, mask * k * feather * clamp(.3 + water * .75 + near * .45, 0., .92));
       }` }));
@@ -47,7 +57,7 @@ function manaLight(half) {
 }
 
 /* ② 背景エフェクト：机を這う立体の霧。雑音の高さで盛り上がる面を2枚重ね、斜面に光を当てる（平らな板にも丸の集まりにもしない） */
-function creepFog(half, { z, scale, height, alpha, seed, order }) {
+function creepFog(half, tone, { z, scale, height, alpha, seed, order }) {
   const u = { c: { value: new THREE.Vector2() }, R: { value: 0 }, push: { value: 0 }, k: { value: 0 }, t: { value: 0 }, hm: { value: new THREE.Vector2(...half) } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(half[0] * 2 + 1.2, half[1] * 2 + 1.2, 72, 96), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false,
     vertexShader: `varying float vA, vLit, vH; uniform vec2 c, hm; uniform float R, push, k, t; ${NOISE}
@@ -64,26 +74,26 @@ function creepFog(half, { z, scale, height, alpha, seed, order }) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, body * mask * ${height.toFixed(2)}, 1.);
       }`,
     fragmentShader: `varying float vA, vLit, vH;
-      void main(){ vec3 col = mix(vec3(.03, .16, .12), vec3(.36, .72, .58), clamp(vLit * vH, 0., 1.)); gl_FragColor = vec4(col, vA * ${alpha.toFixed(2)}); }` }));
+      void main(){ vec3 col = mix(${v3(tone.fogA)}, ${v3(tone.fogB)}, clamp(vLit * vH, 0., 1.)); gl_FragColor = vec4(col, vA * ${alpha.toFixed(2)}); }` }));
   m.position.z = z; m.renderOrder = order; m.frustumCulled = false;
   return { m, set(cx, cy, R, push, k, t) { u.c.value.set(cx, cy); u.R.value = R; u.push.value = push; u.k.value = k; u.t.value = t; m.visible = k > .002; } };
 }
 
 /* ③ メインオブジェクト：札そのもの。厚み（縁の金属）・表裏の絵・表面をなでる広い光沢 */
-function theCard(face, back) {
+function theCard(face, back, tone) {
   const g = new THREE.Group();
   const w = CW * .984, h = CH * .989, r = CW * .068, x = -w / 2, y = -h / 2, round = new THREE.Shape();
   round.moveTo(x + r, y); round.lineTo(x + w - r, y); round.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); round.lineTo(x + w, y + h - r); round.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2);
   round.lineTo(x + r, y + h); round.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI); round.lineTo(x, y + r); round.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
   const slab = new THREE.ExtrudeGeometry(round, { depth: THICK, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -THICK / 2);
-  const edge = new THREE.Mesh(slab, new THREE.MeshStandardMaterial({ color: 0xd9c38c, metalness: .85, roughness: .32, emissive: 0x14392a, emissiveIntensity: .5 }));
+  const edge = new THREE.Mesh(slab, new THREE.MeshStandardMaterial({ color: 0xd9c38c, metalness: .85, roughness: .32, emissive: tone.edge, emissiveIntensity: .5 }));
   const geo = new THREE.PlaneGeometry(CW, CH);
   const f = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: face, transparent: true, alphaTest: .02 })); f.position.z = THICK / 2 + .002;
   const b = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: back, transparent: true, alphaTest: .02 })); b.rotation.y = Math.PI; b.position.z = -THICK / 2 - .002;
   const u = { at: { value: -1 }, k: { value: 0 } };
   const gloss = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 v; uniform float at, k; void main(){ vec2 d = max(abs(v - .5) * vec2(1., 1.4576) - (vec2(.5, .7288) - .068), 0.); if (length(d) > .066) discard; float s = v.x * .75 + v.y * .45; float wide = exp(-pow((s - at) / .2, 2.)), core = exp(-pow((s - at - .03) / .05, 2.)); gl_FragColor = vec4(vec3(.75, 1., .9), (wide * .3 + core * .28) * k); }' }));
+    fragmentShader: `varying vec2 v; uniform float at, k; void main(){ vec2 d = max(abs(v - .5) * vec2(1., 1.4576) - (vec2(.5, .7288) - .068), 0.); if (length(d) > .066) discard; float s = v.x * .75 + v.y * .45; float wide = exp(-pow((s - at) / .2, 2.)), core = exp(-pow((s - at - .03) / .05, 2.)); gl_FragColor = vec4(${v3(tone.gloss)}, (wide * .3 + core * .28) * k); }` }));
   gloss.position.z = THICK / 2 + .005;
   g.add(edge, f, b, gloss);
   // 手札の時の絵を重ねる（k=1 で手札の絵、0 で卓の札の絵）
@@ -92,34 +102,34 @@ function theCard(face, back) {
 }
 
 /* 札の下に落ちる、ふちの柔らかい影（高さがあるほど薄く広く） */
-function softShadow() {
+function softShadow(tone) {
   const u = { k: { value: 0 }, soft: { value: .1 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 v; void main(){ v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 v; uniform float k, soft; void main(){ vec2 d = abs(v) - (.36 - soft * .5); float r = length(max(d, 0.)); gl_FragColor = vec4(0., .02, .015, k * (1. - smoothstep(0., .14 + soft * .5, r))); }' }));
+    fragmentShader: `varying vec2 v; uniform float k, soft; void main(){ vec2 d = abs(v) - (.36 - soft * .5); float r = length(max(d, 0.)); gl_FragColor = vec4(${v3(tone.shade)}, k * (1. - smoothstep(0., .14 + soft * .5, r))); }` }));
   m.renderOrder = -1;
   return { m, set(x, y, w, h, k, soft) { m.position.set(x, y, .006); m.scale.set(w * 1.4, h * 1.4, 1); u.k.value = k; u.soft.value = soft; m.visible = k > .002; } };
 }
 
 /* 置いた札のまわりの、柔らかい明るみ（置いた札がひと目で分かるように） */
-function softHalo() {
+function softHalo(tone) {
   const u = { k: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 v; void main(){ v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 v; uniform float k; void main(){ vec2 d = abs(v) - vec2(.27, .3); float r = length(max(d, 0.)); float g = exp(-r * r / .007); gl_FragColor = vec4(.35, 1.3, .85, g * k * .8); }' }));
+    fragmentShader: `varying vec2 v; uniform float k; void main(){ vec2 d = abs(v) - vec2(.27, .3); float r = length(max(d, 0.)); float g = exp(-r * r / .007); gl_FragColor = vec4(${v3(tone.halo)}, g * k * .8); }` }));
   m.renderOrder = -.5;
   return { m, set(x, y, w, h, k) { m.position.set(x, y, .008); m.scale.set(w * 1.85, h * 1.65, 1); u.k.value = k; m.visible = k > .002; } };
 }
 
 /* ⑤ サブ：札からはがれて舞う、薄い光の欠片（形はふぞろい。透けて、裏返りながら消える） */
-function shards(n) {
+function shards(n, tone) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-.62, -.16, 0, .08, -.34, .04, .66, .07, 0, -.62, -.16, 0, .66, .07, 0, -.08, .27, -.05], 3));
   geo.computeVertexNormals();
   const al = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('al', al);
   const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute float al; varying float a, f; varying vec2 q; void main(){ a = al; q = position.xy; vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.); vec3 nn = normalize(normalMatrix * mat3(instanceMatrix) * normal); f = pow(abs(dot(nn, normalize(-mv.xyz))), 3.); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying float a, f; varying vec2 q; void main(){ float soft = 1. - smoothstep(.12, .6, length(q * vec2(.85, 1.9))); gl_FragColor = vec4(mix(vec3(.25, 1.25, .7), vec3(1.5, 1.9, 1.6), f), a * soft * (.6 + f * .4)); }' }), n);
+    fragmentShader: `varying float a, f; varying vec2 q; void main(){ float soft = 1. - smoothstep(.12, .6, length(q * vec2(.85, 1.9))); gl_FragColor = vec4(mix(${v3(tone.flakeA)}, ${v3(tone.flakeB)}, f), a * soft * (.6 + f * .4)); }` }), n);
   mesh.frustumCulled = false; mesh.renderOrder = 4;
   const o = new THREE.Object3D(); let i = 0;
   return {
@@ -130,6 +140,7 @@ function shards(n) {
 }
 
 export function build(ctx) {
+  const tone = ctx.trap ? TONE.trap : TONE.spell;
   const host = ctx.host || null, snap = host ? host.fx3dSnapshot() : null;
   const view = host ? host.fx3dView() : dummyView(), G = geometry(view), chain = ctx.chain || null, { low, high, env } = chain?.surfaces || surfaces();
   const W = innerWidth, H = innerHeight, deg = G.deg;
@@ -159,7 +170,7 @@ export function build(ctx) {
   lowW.rotation.x = highW.rotation.x = -deg; lowScene.add(lowW); highScene.add(highW); highScene.environment = env;
   highScene.add(new THREE.AmbientLight(0xffffff, .5));
   const sun = new THREE.DirectionalLight(0xfff2da, 1.6); sun.position.set(-2.5, 3, 6); highScene.add(sun);
-  const lamp = new THREE.PointLight(0x58ffb0, 0, 9, 1.4); highW.add(lamp);
+  const lamp = new THREE.PointLight(tone.lamp, 0, 9, 1.4); highW.add(lamp);
   highW.updateMatrixWorld(true);
 
   /* 画面の点 → 卓の上の高さ z の点 ／ そこでの 1 の長さ（px） */
@@ -200,7 +211,7 @@ export function build(ctx) {
 
   /* 下の面：①光 → 盤の枠 → ②霧 */
   const half = [G.board.width / 2 / K, G.board.height / 2 / K];
-  const light = manaLight(half); lowW.add(light.m);
+  const light = manaLight(half, tone); lowW.add(light.m);
   // 置き場の枠は本物の盤と同じ色・破線にする（始めと終わりで見た目が切り替わらないように）
   const slotTex = new Map();
   const slotImg = (w, h, line, solid) => {
@@ -222,17 +233,17 @@ export function build(ctx) {
       m.position.set(a.x, a.y, .004); m.renderOrder = -3; lowW.add(m);
     }
   }
-  const fogs = [creepFog(half, { z: .03, scale: .72, height: .5, alpha: .5, seed: 2.3, order: -2 }), creepFog(half, { z: .06, scale: 1.5, height: .34, alpha: .42, seed: 11.7, order: -1 })];
+  const fogs = [creepFog(half, tone, { z: .03, scale: .72, height: .5, alpha: .5, seed: 2.3, order: -2 }), creepFog(half, tone, { z: .06, scale: 1.5, height: .34, alpha: .42, seed: 11.7, order: -1 })];
   for (const f of fogs) lowW.add(f.m);
 
   /* 上の面：③札と影 ④尾 ⑤欠片 ⑥着地の粒 */
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  const face = host ? host.fx3dCard(code) : blank('#1d9e74'), back = host ? host.fx3dBack() : blank('#6b3a14');
-  const card = theCard(tex(face), tex(back)); highW.add(card.g);
+  const face = host ? host.fx3dCard(code) : blank(tone.blank), back = host ? host.fx3dBack() : blank('#6b3a14');
+  const card = theCard(tex(face), tex(back), tone); highW.add(card.g);
   const full = host?.fx3dCardFull?.(code), dressHand = full ? card.dress(tex(full)) : null;
-  const shade = softShadow(); highW.add(shade.m);
-  const halo = softHalo(); highW.add(halo.m);
-  const tail = softMotes(highW, 230, { order: 3.5 }), dust = softMotes(highW, 300, { order: 3.6 }), flakes = shards(150); highW.add(flakes.mesh);
+  const shade = softShadow(tone); highW.add(shade.m);
+  const halo = softHalo(tone); highW.add(halo.m);
+  const tail = softMotes(highW, 230, { order: 3.5 }), dust = softMotes(highW, 300, { order: 3.6 }), flakes = shards(150, tone); highW.add(flakes.mesh);
   const rising = softMotes(highW, 90, { order: 3.55 });
   /* 待ちの間：置いた札のまわりから光の粒が立ちのぼり続ける（粒ごとに周期がずれ、出る時と消える時は透けるので、継ぎ目が無い） */
   const drawRising = (t, k) => {
@@ -240,7 +251,7 @@ export function build(ctx) {
     if (k > .002) for (let i = 0; i < 90; i++) {
       const life = 1700 + hash(i + 610) * 1500, p = (t / life + hash(i + 620)) % 1, a = hash(i + 630) * 6.283 + p * (hash(i + 640) - .5) * 2.2, r = .28 + hash(i + 650) * .75, big = i % 13 === 0;
       rising.put(C.x + Math.cos(a) * sC * CW * r, C.y + Math.sin(a) * sC * CH * r * .8, .04 + p * (.5 + hash(i + 660) * .9), big ? .2 + hash(i) * .14 : .022 + hash(i + 670) ** 2 * .07,
-        big ? [.2, .75, .5] : [.8, 1.55, 1.2], Math.sin(p * Math.PI) * k * (big ? .15 : .7));
+        big ? tone.riseBig : tone.rise, Math.sin(p * Math.PI) * k * (big ? .15 : .7));
     }
     rising.end();
   };
@@ -258,7 +269,7 @@ export function build(ctx) {
       const o = pose(tau), life = 1 - age / 450, spread = o.s * (1 - age / 900);
       const x = o.p.x + (hash(i + 7) - .5) * CW * spread * .95, y = o.p.y + (hash(i + 13) - .5) * CH * spread * .8, z = o.p.z - .06 - hash(i + 23) * .22 + age / 2600;
       const big = i % 17 === 0;
-      tail.put(x + Math.sin(age / 90 + i) * .05, y, z, (big ? .2 : .035 + hash(i + 31) * .075) * (.5 + life * .5), big ? [.25, .9, .6] : [.75, 1.5, 1.15], sp * life * (big ? .2 : .8));
+      tail.put(x + Math.sin(age / 90 + i) * .05, y, z, (big ? .2 : .035 + hash(i + 31) * .075) * (.5 + life * .5), big ? tone.tailBig : tone.tail, sp * life * (big ? .2 : .8));
     }
     tail.end();
   };
@@ -294,7 +305,7 @@ export function build(ctx) {
     if (q > 0 && q < 1) for (let i = 0; i < 300; i++) {
       const a = hash(i + 100) * 6.283, far = .25 + hash(i + 200) * 2.4, r = sC * CW * .45 + out(clamp(q * (.8 + hash(i + 300) * .6))) * far, big = i % 14 === 0;
       dust.put(C.x + Math.cos(a) * r, C.y + Math.sin(a) * r * 1.1, .04 + hash(i + 400) * .55 * Math.sin(q * Math.PI) * (big ? .4 : 1), big ? .26 + hash(i) * .2 : .025 + hash(i + 500) ** 2 * .11,
-        big ? [.2, .75, .5] : [.9, 1.6, 1.25], (1 - q) * (big ? .16 : .75));
+        big ? tone.dustBig : tone.dust, (1 - q) * (big ? .16 : .75));
     }
     dust.end();
   };

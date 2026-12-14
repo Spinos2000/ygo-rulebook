@@ -8,8 +8,8 @@
 // 表に無いカード・読み込みの失敗・時間切れ・重い端末は、自動で今の演出に戻る。
 export default {
   // 発動の演出 → 置いた所で光と霧が流れ続ける（相手が考え中）の部品。cast:true の札の発動で出る（12-13）
-  __cast: { part: 'lab-castwait.js', v: '20261217280000' },
-  // 伏せた罠の発動（置き場の枠の中に立つ）。下の行に無い罠でも出る。切る時は off:true
+  __cast: { part: 'lab-castwait.js', v: '20261217290000' },
+  // 伏せた罠の発動（魔法の発動の色ちがい）。下の行に無い罠でも出る。切る時は off:true
   __trap: {},
   '暗黒界の取引': { part: 'lab-bt-dealing.js', v: '20261217210000', slow: 6000, cast: true },
   'サイクロン': { part: 'lab-bt-cyclone.js', v: '20261217210000', slow: 6000, cast: true },

@@ -26,9 +26,9 @@ const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes')
 const here = location.href;
 // ?fx=2d は、対戦用の演出の差しこみ口の「先の準備」を止める合図。この見本は、選んだ札の分だけをここで準備する
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, trapMod] = await Promise.all([
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261217270000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-trapcast45.js?v=20261217270000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261217290000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -118,7 +118,7 @@ function putCard(zoneName, code, fit) {
 }
 /* 全部片づけて、最初の盤面に戻す */
 function reset() {
-  run++; busy = false; picked = null; act.hidden = true; say(''); peek?.remove(); peek = null;
+  run++; busy = false; picked = null; act.hidden = true; say(''); 
   stopCast(); fx?.handle?.close();
   sword?.close(); sword = null;
   unwind();
@@ -152,7 +152,7 @@ function castSurfaces() {
 const chainOpt = () => ({ surfaces: castSurfaces(), fit: .86 }); // 置いた札の大きさは、専用演出の札に合わせる
 const faceOf = code => cardImg(CARD_POOL[code]);
 
-function startCast(card, uid, { mod = castMod, snap: given } = {}) {
+function startCast(card, uid, { trap = false, snap: given } = {}) {
   const view = boardWindow(root(), window);
   const snap = Object.freeze({ ...(given || { me: true, uid, selfAt: SLOT, self: Object.freeze({ uid, code: card.code }) }) });
   const c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null, tick: null };
@@ -165,14 +165,13 @@ function startCast(card, uid, { mod = castMod, snap: given } = {}) {
       c.canvases = [low, high]; c.bare = [...root().querySelectorAll('style')].find(s => !before.has(s)); // 盤の地を透かす <style>
     },
   };
-  c.api = mod.build({ host: win, chain: chainOpt() });
+  c.api = castMod.build({ host: win, chain: chainOpt(), trap });
   c.tick = now => {
     c.raf = requestAnimationFrame(c.tick);
     if (c.t0 === null) c.t0 = now;
     const t = now - c.t0;
     c.api.aim(view.view()); c.api.draw(t); // 盤が傾く間も付いていく
-    if (t >= mod.LAND + 450) c.onWait?.();
-    c.follow?.(); // 立った札の上の「押す所」を、盤に合わせて置き直す
+    if (t >= castMod.LAND + 450) c.onWait?.();
   };
   c.raf = requestAnimationFrame(c.tick);
   return c;
@@ -291,7 +290,7 @@ function settle(card) {
 { const b = document.createElement('button'); b.type = 'button'; b.textContent = '手札から';
   b.onclick = () => { reset(); const my = run; setTimeout(() => { if (my !== run) return; openHand(); const u = window.__duel.state.players[0].hand[0]; choose(u); }, 80); };
   bar.appendChild(b); }
-/* 罠の発動（lab-trapcast45.js）と魔法の発動（lab-cast.js）を、自分側・相手側で */
+/* 罠の発動と魔法の発動（どちらも lab-cast.js。色ちがい）を、自分側・相手側で */
 function closeHand() { const r = root().querySelector('.droot'), h = root().getElementById('trayHandle'); if (r && h && !r.classList.contains('tray-closed')) h.click(); } // 手札を開いたままだと、卓の札が隠れる
 function scene(kind, mine) {
   reset(); busy = true; closeHand();
@@ -300,32 +299,14 @@ function scene(kind, mine) {
   const uid = list.find(u => CARD_POOL[S.cards[u].code].kind === (trap ? 'trap' : 'spell')), code = S.cards[uid].code;
   say(`${mine ? '自分' : '相手'}の${trap ? '罠' : '魔法'}`);
   try {
-    cast = startCast({ code }, uid, { mod: trap ? trapMod : castMod, snap: { me: mine, uid, fromSet: trap, selfAt: `${seat}:st:${trap ? S.cards[uid].index : 2}`, self: { uid, code } } });
+    cast = startCast({ code }, uid, { trap, snap: { me: mine, uid, fromSet: trap, selfAt: `${seat}:st:${trap ? S.cards[uid].index : 2}`, self: { uid, code } } });
     cast.onWait = () => {
       cast.onWait = null;
       if (my !== run) return;
-      const read = trap && !mine;
-      if (read) peekCard(cast, `1:st:${S.cards[uid].index}`, CARD_POOL[code]);
-      else say(mine ? '相手が考え中…' : '相手の魔法が発動', mine);
-      setTimeout(() => { if (my !== run) return; if (!read) say(''); act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => scene(kind, mine); }, THINK);
+      say(mine ? '相手が考え中…' : `相手の${trap ? '罠' : '魔法'}が発動`, mine);
+      setTimeout(() => { if (my !== run) return; say(''); act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => scene(kind, mine); }, THINK);
     };
   } catch (e) { fail(e); }
-}
-/* 相手の罠：置き場に立った札を押した時だけ、札の全文を下に出す（もう一度押すと閉じる）。札は卓の大きさのまま、正面には大きく出さない（12-14 先輩） */
-let peek = null;
-function peekCard(c, zone, card) {
-  const short = () => say('相手の罠が発動（立っている札を押すと文が出ます）');
-  const b = peek = document.createElement('button'); b.type = 'button'; b.id = 'peek';
-  b.setAttribute('aria-label', `${card.name}の文を読む`); b.setAttribute('aria-expanded', 'false');
-  b.onclick = () => {
-    const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open));
-    if (open) { say(`【${card.name}】\n${card.text}`); hint.className = 'read'; } else short();
-  };
-  c.follow = () => { // 立った札は置き場より少し上へ出るので、その分も押せるようにする
-    const r = c.view.view().zones[zone];
-    if (r && peek === b) Object.assign(b.style, { left: `${r.left}px`, top: `${r.top - r.height * .25}px`, width: `${r.width}px`, height: `${r.height * 1.25}px` });
-  };
-  c.follow(); document.body.appendChild(b); short();
 }
 const button = (label, onclick) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = onclick; bar.appendChild(b); return b; };
 for (const [label, kind, mine] of [['罠（自分）', 'trap', true], ['罠（相手）', 'trap', false], ['魔法（自分）', 'spell', true], ['魔法（相手）', 'spell', false]]) button(label, () => setTimeout(() => scene(kind, mine), 80));
@@ -383,6 +364,6 @@ window.__table3d = mountTable3d({ root: host.shadowRoot });
 
 /* 先に発動の演出の描く部品を作っておく（発動の瞬間に固まらないように） */
 window.__duel.load(board());
-try { const a = castMod.build({ host: null, chain: chainOpt() }); a.draw(0); a.dispose(); } catch (e) { console.warn('描く準備に失敗', e); }
+try { for (const trap of [false, true]) { const a = castMod.build({ host: null, chain: chainOpt(), trap }); a.draw(0); a.dispose(); } } catch (e) { console.warn('描く準備に失敗', e); }
 wait.hidden = true; wait.classList.remove('cover'); // この後の知らせ（表示できない時）は下の一行に出す
 setTimeout(() => { if (!run) scene('trap', true); }, 300); // 開いた時は、自分の罠を1回流す（先にボタンを押していたら流さない）

@@ -42,9 +42,6 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 /* 下の操作：発動・もう一度（手札の少し上）と、その上の短い案内 */
 #act { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; min-height: 46px; max-width: 92vw; padding: 0 22px; border: 2px solid #f1c95b; border-radius: 14px; background: #1c2742; color: #ffe9a8; font: 700 16px/1.2 "Zen Kaku Gothic New", sans-serif; white-space: nowrap }
 #act:disabled { opacity: .7 }
-#peek { position: fixed; z-index: 55; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer }
-#peek:focus-visible { outline: 3px solid #f1c95b }
-#hint.read { white-space: pre-line; text-align: left; width: max-content; max-width: min(92vw, 420px); font-size: 14px; font-weight: 700; line-height: 1.6; padding: 8px 12px }
 #hint { position: fixed; left: 50%; bottom: calc(202px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; margin: 0; max-width: 92vw; padding: 3px 10px; border-radius: 9px; background: #000c; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none }
 #hint:empty { display: none }
 /* 相手が考え中（ボタンの代わり） */
@@ -59,6 +56,6 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="wait" class="cover">読み込み中…</div>
 <p id="hint" role="status"></p>
 <button id="act" type="button" hidden></button>
-<script type="module" src="./lab-scenes.js?v=20261217270000"></script>
+<script type="module" src="./lab-scenes.js?v=20261217290000"></script>
 </body>
 </html>
