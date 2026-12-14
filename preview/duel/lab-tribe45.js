@@ -15,7 +15,7 @@ import { softMotes } from './lab-soft.js';
 import { card3, fieldFace } from './lab-summon45.js?v=20261218110000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800, dmech: 1800, lwar: 1800, lmage: 1800, lthunder: 1800, ebug: 1800 };
+export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800, dmech: 1800, lwar: 1800, lmage: 1800, lthunder: 1800, ebug: 1800, bwar: 1800 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -2372,7 +2372,175 @@ function earthBug({ here, U, R, SLAM, deg }) {
   };
 }
 
-const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage, lthunder: lightThunder, ebug: earthBug };
+/* ---------- 地・獣戦士族：左右に開く赤土の峡谷・突き立つ大槍と鎖・赤い土煙と岩塊・三叉の爪痕が岩を裂く衝撃波 ----------
+   6素材：メイン背景＝開く赤土の岩壁と、落日の空／背景エフェクト＝赤い土煙／メインオブジェクト＝召喚した札
+          ／その横＝突き立つ大槍と鎖／サブ＝跳ねる岩塊と舞う火の粉／メインエフェクト＝三叉の爪痕が走って岩を裂く → 衝撃波と重い揺れ */
+function redSky(parent, U) {
+  const u = { k: { value: 0 }, time: { value: 0 }, burst: { value: 0 } };
+  const m = plane(U * 8, U * 3.6, u, UVV, `varying vec2 v; uniform float k, time, burst; ${NOISE}
+    void main(){ float x = (v.x - .5) * 2.;
+      vec3 col = mix(vec3(1.15, .55, .14), vec3(.55, .09, .05), smoothstep(.12, .48, v.y)); col = mix(col, vec3(.08, .015, .05), smoothstep(.42, .85, v.y));
+      float sun = length(vec2(x * 2.1, v.y - .3) * vec2(1., 1.9)); col = mix(col, vec3(1.3, .95, .42), 1. - smoothstep(.3, .33, sun)); col += vec3(.8, .3, .05) * exp(-sun * 3.) * (.6 + burst);
+      float cl = smoothstep(.5, .8, fb(vec2(v.x * 4. + time * .35, v.y * 17.))); col *= 1. - cl * .42 * smoothstep(.15, .5, v.y);
+      float far = .12 + floor(fb(vec2(v.x * 8., 4.)) * 6.) * .035; if (v.y < far) col = vec3(.2, .045, .025) * (.8 + fb(v * vec2(60., 40.)) * .5);
+      float al = k * (1. - smoothstep(.5, .98, v.y)) * (1. - smoothstep(.6, 1., abs(x))); if (al < .01) discard;
+      gl_FragColor = vec4(min(col, vec3(1.3)), al); }`, { side: THREE.DoubleSide });
+  m.geometry.translate(0, U * 1.8, 0).rotateX(Math.PI / 2); m.renderOrder = -2.5; parent.add(m);
+  return { m, u };
+}
+const strataTex = () => { const t = canvasTex(256, 512, (x, w, h) => {
+  const COL = ['#8e3a22', '#a9502c', '#6e2a1a', '#bd6a36', '#7d3020', '#99432a'];
+  let y = 0, i = 0; while (y < h) { const d = 14 + H(i) * 46; x.fillStyle = COL[Math.floor(H(i + 1) * COL.length)]; x.beginPath(); x.moveTo(0, y); for (let px = 0; px <= w; px += 32) x.lineTo(px, y + Math.sin(px / 40 + i) * 4); x.lineTo(w, y + d + 8); x.lineTo(0, y + d + 8); x.fill(); y += d; i++; }
+  for (let j = 0; j < 2600; j++) { x.fillStyle = H(j + 50) > .5 ? 'rgba(255,200,150,.16)' : 'rgba(30,5,0,.34)'; x.fillRect(H(j + 51) * w, H(j + 52) * h, 2 + H(j + 53) * 3, 2); }
+  x.strokeStyle = 'rgba(30,6,2,.55)'; for (let j = 0; j < 22; j++) { let px = H(j + 70) * w, py = H(j + 71) * h; x.lineWidth = 1 + H(j + 72) * 2.5; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 6; k++) { px += (H(j * 9 + k) - .5) * 24; py += 10 + H(j * 9 + k + 40) * 30; x.lineTo(px, py); } x.stroke(); }
+}); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+/* 岩壁：角ばった柱を束ねる。局所の z＝高さ */
+function cliff(parent, U, mat, side) {
+  const g = new THREE.Group();
+  [[0, 0, 2.9, .5], [.52, .28, 2.2, .42], [-.46, .34, 2.45, .4], [.1, .62, 3.3, .48], [.86, .02, 1.45, .36], [-.3, -.4, 1.5, .34], [.34, -.55, .85, .3], [-.62, -.7, .55, .26]].forEach(([x, y, h, r], i) => {
+    const geo = new THREE.CylinderGeometry(r * U * .72, r * U, h * U, 7, 6).rotateX(Math.PI / 2).translate(0, 0, h * U / 2), p = geo.attributes.position;
+    for (let k = 0; k < p.count; k++) { const px = p.getX(k), py = p.getY(k), pz = p.getZ(k), f = 1 + (H(Math.round(px * 50) * 3 + Math.round(py * 50) * 7 + Math.round(pz * 9) * 13 + i) - .5) * .34; p.setXY(k, px * f, py * f); }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat); m.position.set(side * x * U, y * U, -U * .05); m.rotation.z = i * 1.3; g.add(m);
+  });
+  parent.add(g); return g;
+}
+/* 爪の刃：三日月の赤い光。3本並べて、左上から右下へ裂く */
+function talon(parent, U, off) {
+  const N = 50, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const v = i / N, s = Math.sin(v * Math.PI), x = U * (lerp(-2.6, 2.5, v) + off * .42), y = U * (lerp(1.5, -1.55, v) + s * .5 + off * .36), z = U * (lerp(2.3, .12, v) + s * .5), w = U * .34 * s ** .7;
+    pos.push(x, y, z, x + w * .5, y + w * .7, z + w * .5); uv.push(v, 0, v, 1);
+    if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const u = { k: { value: 0 }, head: { value: 0 }, time: { value: 0 } };
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: UVV,
+    fragmentShader: `varying vec2 v; uniform float k, head, time; ${NOISE}
+      void main(){ float back = head - v.x; if (back < 0.) discard;
+        float n = fb(vec2(v.x * 9. - time * 12., v.y * 7.)), core = exp(-pow((v.y - .5) * 5., 2.)), al = (core * 1.2 + (1. - abs(v.y - .5) * 2.) * smoothstep(.3, .7, n) * .7) * exp(-back * 1.7) * k; if (al < .01) discard;
+        gl_FragColor = vec4(mix(vec3(1.0, .08, .02), vec3(1.6, 1.1, .6), core * exp(-back * 3.)), min(1., al)); }` }));
+  m.renderOrder = 4.5; m.frustumCulled = false; parent.add(m);
+  return { m, u };
+}
+/* 床に残る爪痕：3本の深い溝と赤い熱 */
+function gouges(parent, U) {
+  const u = { k: { value: 0 }, head: { value: 0 }, time: { value: 0 } };
+  const m = plane(U * 6.4, U * 2.4, u, UVV, `varying vec2 v; uniform float k, head, time; ${NOISE}
+    void main(){ if (v.x > head) discard; float end = sin(clamp(v.x, 0., 1.) * 3.14159), al = 0.; vec3 col = vec3(0.);
+      for (int i = 0; i < 3; i++) { float fi = float(i) - 1.;
+        float y = v.y - .5 - fi * .27 + (n2(vec2(v.x * 24., fi * 7.)) - .5) * .07 + (n2(vec2(v.x * 66., fi)) - .5) * .025;
+        float w = .06 * pow(end, .6) * (.55 + n2(vec2(v.x * 13., fi * 3.))) * step(.02, end), d = abs(y) - w;
+        if (d < 0.) { col = mix(vec3(1.5, .5, .08), vec3(.05, .008, .0), smoothstep(-w * .9, 0., d)); al = 1.; }
+        else { float g = exp(-d * 30.) * end * (.7 + .4 * n2(vec2(v.x * 30. - time * 8., fi))); if (g > al) { al = g; col = vec3(1.1, .2, .02); } } }
+      float mid = smoothstep(.07, .17, abs(v.x - .5));                                   // 札の下は裂け目を見せない
+      al *= k * max(mid, .15); if (al < .01) discard; gl_FragColor = vec4(col, al); }`);
+  m.rotation.z = Math.atan2(-3.05, 5.1); m.position.z = U * .03; m.renderOrder = .5; parent.add(m);
+  return { m, u };
+}
+
+function earthBeast({ here, U, R, SLAM, deg }) {
+  mask(here, U * 9);
+  const dim = gloom(here, U * 7.5, '.05, .012, .006', .84);
+  const sky = redSky(here, U); sky.m.position.set(0, U * 2.55, 0);
+  const ground = crackGround(here, R * 1.08, { dark: [.075, .02, .008], glow: [.7, .12, .02], hot: [1.15, .55, .15], strength: .8 });
+  const red = new THREE.MeshStandardMaterial({ map: strataTex(), roughness: .92, metalness: .03, emissive: 0x1c0602, flatShading: true, envMapIntensity: .55 });
+  const walls = [-1, 1].map(s => ({ s, g: cliff(here, U, red, s) }));
+  const rock = new THREE.MeshStandardMaterial({ map: rockTex('#8c432a', 'rgba(230,150,100,.5)'), roughness: .9, flatShading: true, emissive: 0x180602 });
+  const floorUp = slabs(here, U, rock);
+  const bone = new THREE.MeshStandardMaterial({ color: 0xe6d3ae, roughness: .45, metalness: .2, emissive: 0x241806 });
+  const steel = rimLit(new THREE.MeshStandardMaterial({ color: 0xc9bfb8, metalness: .9, roughness: .3, envMapIntensity: 1.8, emissive: 0x160c08 }), '1.0, .35, .1');
+  const bronze = new THREE.MeshStandardMaterial({ color: 0xc8843a, metalness: .9, roughness: .3, envMapIntensity: 1.7, emissive: 0x1e0c00 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x4a2414, roughness: .7, metalness: .15 });
+  const iron = new THREE.MeshStandardMaterial({ color: 0x6a5c58, metalness: .9, roughness: .38, emissive: 0x100806, envMapIntensity: 1.6 });
+  const spears = [[-1.35, .55, .3, -.06], [1.35, .55, -.3, -.06], [-1.15, -.95, .34, .2], [1.18, -.98, -.34, .2]].map(([x, y, ry, rx], i) => {
+    const s = i < 2 ? 1.55 : .95, g = spear(here, U * s, steel, bronze, wood);
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(U * .1, U * .34, 9, 1, true).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb01818, roughness: .8, side: THREE.DoubleSide, emissive: 0x3a0202, flatShading: true })); tuft.position.z = U * s * .5; g.add(tuft);
+    for (const k of [-1, 1]) { const fang = new THREE.Mesh(new THREE.ConeGeometry(U * .045 * s, U * .3 * s, 8), bone); fang.position.set(k * U * .12 * s, 0, U * s * .38); fang.rotation.set(Math.PI / 2, -k * 2.5, 0); g.add(fang); }
+    return { g, x: x * U, y: y * U, ry, rx, at: 380 + i * 110, s, i };
+  });
+  const NL = LIGHT ? 18 : 26, links = new THREE.InstancedMesh(new THREE.TorusGeometry(U * .072, U * .022, 6, 14), iron, NL * 2), dummy = new THREE.Object3D();
+  const CHAINS = [[spears[0], spears[2]], [spears[1], spears[3]]];                 // 札の前は横切らせない
+  const talons = [-1, 0, 1].map(o => talon(here, U, o)), marks = gouges(here, U);
+  const NR = LIGHT ? 30 : 56, chips = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rock, NR);
+  links.frustumCulled = chips.frustumCulled = false; here.add(links, chips);
+  const dust = puffs(here, LIGHT ? 50 : 90, deg);
+  const lamp = new THREE.PointLight(0xff4a14, 0, U * 8, 1.4); lamp.position.set(0, U * .2, U * .8); here.add(lamp);
+  const flash = new THREE.PointLight(0xffb060, 0, U * 12, 1.3); flash.position.set(0, -U * 1.5, U * 1.7); here.add(flash);
+  const RIP = SLAM - 90;
+  const tip = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+
+  return {
+    rim: [1.7, .7, .18],
+    dust: [[.3, .08, .03], [2.8, 1.1, .3]],
+    lights: [0x9a5a44, 0xffd2a0],
+    quakes: [[150, 6, 320], ...spears.map(s => [s.at, 4, 140]), [RIP + 110, 9, 340]],
+    paint(t, time) {
+      const k = io(seg(t, 0, 240)) * (1 - io(seg(t, 1500, 1790))), fade = 1 - io(seg(t, 1580, 1760));
+      const burst = bump(t, RIP, RIP + 440);
+      dim(k);
+      sky.u.k.value = k; sky.u.time.value = time; sky.u.burst.value = burst; sky.m.visible = k > .004;
+      ground.u.k.value = k; ground.u.cr.value = out(seg(t, 80, 440)) * (1 - io(seg(t, 1500, 1760))); ground.u.time.value = time; ground.u.burst.value = burst; ground.m.visible = k > .004;
+      floorUp(t, 160, 1400, SLAM);
+      for (const w of walls) {                                                  // 閉じていた岩壁が左右へ開く
+        const up = out(seg(t, 40, 330)), open = io(seg(t, 230, 760)), down = io(seg(t, 1400, 1740));
+        w.g.visible = up > .01 && down < .99;
+        w.g.position.set(w.s * U * lerp(.72, 2.3, open), U * 1.55, -U * 3.4 * (1 - up * (1 - down)));
+      }
+      for (const s of spears) {
+        const p = seg(t, s.at - 200, s.at), land = t - s.at, gone = io(seg(t, 1420 + s.i * 15, 1700 + s.i * 15)), wob = land > 0 ? Math.exp(-land / 120) * Math.sin(land / 21) * .11 : 0;
+        s.g.visible = p > 0 && gone < .99;
+        s.g.position.set(s.x * (1 + (1 - inn(p)) * .2), s.y, lerp(U * 4.2, -U * .12, p * p) - gone * U * 3);
+        s.g.rotation.set(s.rx + wob * .6, s.ry + wob, 0); s.g.updateMatrix();
+      }
+      CHAINS.forEach(([p, q], c) => {
+        const on = seg(t, q.at + 20, q.at + 200) * (1 - io(seg(t, 1400, 1600)));
+        a.set(0, 0, U * p.s * 1.7).applyMatrix4(p.g.matrix); b.set(0, 0, U * q.s * 1.7).applyMatrix4(q.g.matrix);
+        for (let i = 0; i < NL; i++) {
+          const v = (i + .5) / NL, sag = Math.sin(v * Math.PI) * (U * .55 + Math.sin(t / 90 + c) * U * .05);
+          tip.lerpVectors(a, b, v); tip.z = Math.max(U * .05, tip.z - sag);
+          dummy.position.copy(tip); dummy.rotation.set(0, 0, Math.atan2(b.y - a.y, b.x - a.x)); dummy.rotateX(i % 2 ? Math.PI / 2 : 0); dummy.rotateY((i % 2) * .2);
+          dummy.scale.set(v < on ? 1.35 : 0, v < on ? 1 : 0, v < on ? 1 : 0); dummy.updateMatrix(); links.setMatrixAt(c * NL + i, dummy.matrix);
+        }
+      });
+      links.instanceMatrix.needsUpdate = true;
+      talons.forEach((c, i) => { const at = RIP + i * 26; c.u.head.value = out(seg(t, at, at + 140)) * 1.25; c.u.k.value = t > at && t < at + 460 ? 1 - seg(t, at + 200, at + 460) : 0; c.u.time.value = time; c.m.visible = c.u.k.value > .01; });
+      marks.u.head.value = out(seg(t, RIP + 50, RIP + 210)); marks.u.k.value = t > RIP + 50 ? 1 - io(seg(t, 1500, 1760)) : 0; marks.u.time.value = time; marks.m.visible = marks.u.k.value > .01;
+      for (let i = 0; i < NR; i++) {
+        const born = (i % 2 ? RIP + 80 : 240) + H(i + 30) * 160, q = seg(t, born, born + 480 + H(i + 31) * 320), an = H(i + 32) * 6.283, r = U * (.9 + H(i + 33) * .8 + out(q) * .9);
+        dummy.position.set(Math.cos(an) * r, Math.sin(an) * r, U * (q * (2.2 + H(i + 34) * 3) - q * q * (2.4 + H(i + 34) * 3)));
+        dummy.rotation.set(q * 7 + i, q * 5 + i * 2, i); dummy.scale.setScalar(q > 0 && q < 1 ? U * (.045 + H(i + 35) ** 2 * .15) * fade : 0); dummy.updateMatrix(); chips.setMatrixAt(i, dummy.matrix);
+      }
+      chips.instanceMatrix.needsUpdate = true;
+      for (let n = 0; n < dust.n; n++) {
+        if (n % 3) {                                                             // 峡谷を吹く赤い土煙
+          const born = 40 + H(n + 500) * 1050, q = seg(t, born, born + 560 + H(n + 501) * 380); if (q <= 0 || q >= 1) { dust.off(n); continue; }
+          const lane = (H(n + 502) - .4) * U * 4.2, x = lerp(-2.7, 2.7, (H(n + 503) * .55 + q * .55) % 1) * U;
+          dust.put(n, x, lane + Math.sin(q * 5 + n) * U * .12, .06 + H(n + 504) ** 2 * U * .6, U * (.8 + H(n + 505) * 1.1), Math.sin(q * Math.PI) * .55 * k, q * .7, [.09, .022, .01], [.66, .24, .1], (H(n + 506) - .5) * .8);
+        } else {                                                                 // 爪痕の衝撃波
+          const born = (n % 2 ? RIP + 100 : 230) + H(n + 510) * 70, q = seg(t, born, born + 480 + H(n + 511) * 260); if (q <= 0 || q >= 1) { dust.off(n); continue; }
+          const an = H(n + 512) * 6.283, r = U * (1.0 + out(q) * (.9 + H(n + 513) * 1.1));
+          dust.put(n, Math.cos(an) * r, Math.sin(an) * r, .08 + out(q) * U * H(n + 514) * .7, U * (.6 + q), Math.min(1, (1 - q) * 1.15) * .75 * fade, q * .8, [.16, .045, .015], [1.0, .45, .2], an);
+        }
+      }
+      lamp.intensity = U * U * (5 * k + 10 * burst);
+      flash.intensity = 18 * U * U * burst;
+    },
+    motes(t, motes) {
+      for (const s of spears) { const q = seg(t, s.at, s.at + 260); if (q <= 0 || q >= 1) continue;
+        for (let n = 0; n < (LIGHT ? 7 : 12); n++) { const an = H(n + s.i * 31) * 6.283, v = U * (.15 + H(n + s.i * 31 + 1) * .6);
+          motes.put(s.x + Math.cos(an) * v * q, s.y + Math.sin(an) * v * q, .03 + U * (q * (1 + H(n + s.i) * 1.2) - q * q * 1.6), U * .045, [3.4, 1.6, .5], 1 - q); } }
+      const k = seg(t, 120, 400) * (1 - seg(t, 1450, 1750));
+      for (let n = 0; n < (LIGHT ? 60 : 110); n++) {                            // 地割れから舞う火の粉
+        const born = 150 + H(n + 60) * 1100, q = seg(t, born, born + 520 + H(n + 61) * 320); if (q <= 0 || q >= 1) continue;
+        const an = H(n + 62) * 6.283, rr = U * (.7 + H(n + 63) * 1.4);
+        motes.put(Math.cos(an) * rr + q * U * .5, Math.sin(an) * rr, out(q) * U * (.3 + H(n + 64) * 1.7), U * (.012 + H(n + 65) ** 2 * .05), n % 3 ? [3, .9, .15] : [3.2, 2.0, .7], Math.sin(q * Math.PI) * k);
+      }
+    },
+  };
+}
+
+const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage, lthunder: lightThunder, ebug: earthBug, bwar: earthBeast };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
