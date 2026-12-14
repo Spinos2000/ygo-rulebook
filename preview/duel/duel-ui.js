@@ -349,6 +349,10 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* 演出の間のセリフは、上の端に小さく出す（召喚・発動の場面に重ねない） */
 .droot.fx-busy #speech { top: max(8px, env(safe-area-inset-top)); transform: translate(-50%, 0); animation: none }
 .droot.fx-busy #speech .speech-text { font-size: clamp(.95rem, 4vw, 1.3rem) }
+.droot.fx-busy #speech .speech-text { display: inline-block; padding: 6px 12px; border-radius: 12px; background: rgba(20,12,8,.84) } /* 明るい背景でも読めるように */
+/* 文章は言葉の途中で折り返さない（web/phrase.js が区切りを入れる） */
+ja-ph { word-break: keep-all; overflow-wrap: break-word }
+.droot { text-wrap: pretty }
 /* 準備画面・メニュー・一覧・振り返りの窓が開いている間は、セリフを窓の上に重ねない */
 .droot:has(.overlay:not([hidden])) #speech { display: none }
 /* PCだけの説明（キーボードの操作など）は、指で操作する端末では出さない */
@@ -1222,7 +1226,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261214-1953</p>
+    <p class="menu-note ver">版：20261214-2016</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

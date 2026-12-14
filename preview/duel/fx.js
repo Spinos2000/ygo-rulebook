@@ -1,42 +1,6 @@
-// 札の絵（手札・盤面・3D演出で使う）と、相棒のひと言の吹き出し
-import { partnerLine } from './lines.js?v=20261214-1953-bc23b1a808';
+// 札の絵（手札・盤面・3D演出で使う）
 const TAU = Math.PI * 2;
 
-/* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */
-/** No.28：デュエル卓（.droot）の背景と文字の色を組で読む。読めない時は明るい組（明るい背景に濃い字） */
-function duelPalette(root) {
-  const dr = root && root.querySelector && root.querySelector('.droot');
-  const cs = dr ? getComputedStyle(dr) : null;
-  const bg = cs && cs.getPropertyValue('--panel').trim(), ink = cs && cs.getPropertyValue('--ink').trim();
-  return bg && ink ? { bg, ink } : { bg: '#fffdf8', ink: '#262b3a' };
-}
-export function partnerSay(root, info, partner) {
-  const r = (info.track && info.track()) || info.rect; if (!r) return;
-  root.querySelectorAll('.partner-say').forEach(x => x.remove()); // 前の吹き出しが残っていたら消す（続けて出た時に重ならないように）
-  const b = document.createElement('div');
-  b.className = 'partner-say';
-  b.setAttribute('role', 'status');
-  // No.28：吹き出しはデュエル卓の色の外（root の直下）に置くので、var(--ink) だとサイトの文字の色（暗い見た目では白）を拾い、背景は明るいまま→白い字が読めなかった。卓の色を読んで、背景と文字を組で使う
-  const pal = duelPalette(root);
-  const vw = innerWidth, w = Math.min(240, vw - 24), cx = r.left + r.width / 2;
-  const left = Math.max(12, Math.min(vw - w - 12, cx - w / 2)), above = r.top > 120;
-  Object.assign(b.style, { position: 'fixed', left: left + 'px', width: w + 'px', zIndex: 60, pointerEvents: 'none', boxSizing: 'border-box',
-    background: pal.bg, color: pal.ink, border: '2px solid #ffb35c', borderRadius: '14px', padding: '6px 10px',
-    boxShadow: '0 6px 18px rgba(0,0,0,.35)', font: '700 13px/1.45 var(--display, sans-serif)', textAlign: 'center' });
-  if (above) b.style.bottom = (innerHeight - r.top + 8) + 'px'; else b.style.top = (r.bottom + 8) + 'px';
-  const who = document.createElement('small');
-  Object.assign(who.style, { display: 'block', font: '700 10.5px/1.3 var(--body, sans-serif)', color: '#c9772b' });
-  who.textContent = `🤝 相棒・${info.d.name}`;
-  const line = document.createElement('span');
-  line.textContent = `「${partnerLine(info.d.name)}」`;
-  b.append(who, line);
-  root.appendChild(b);
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const a = b.animate([{ opacity: 0, transform: `translateY(${above ? 6 : -6}px) scale(.96)` }, { opacity: 1, transform: 'none', offset: .1 }, { opacity: 1, transform: 'none', offset: .85 }, { opacity: 0, transform: 'none' }],
-    { duration: reduce ? 2400 : 2600 / (info.speed || 1), easing: 'ease-out' });
-  a.finished.then(() => b.remove(), () => b.remove());
-  setTimeout(() => b.remove(), 6000); // 動きが止まる環境でも、残り続けないように
-}
 /** 2つの色を混ぜる（t は前の色の割合） */
 function mixHex(a, b, t) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), m = s => Math.round((p >> s & 255) * t + (q >> s & 255) * (1 - t)); return '#' + ((1 << 24) + (m(16) << 16) + (m(8) << 8) + m(0)).toString(16).slice(1); }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
