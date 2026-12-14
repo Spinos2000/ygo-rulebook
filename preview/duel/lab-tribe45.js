@@ -2872,7 +2872,7 @@ function earthRock({ here, U, R, SLAM, deg }) {
 const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage, lthunder: lightThunder, ebug: earthBug, bwar: earthBeast, beast: earthFang, erock: earthRock };
 
 /* 種族ごとの演出（lab-race45.js）が借りる部品 */
-export const kit = { H, seg, io, out, inn, lerp, bump, plane, NOISE, UVV: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', ADD: { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, canvasTex: (...a) => canvasTex(...a), rockTex: (...a) => rockTex(...a), mask: (...a) => mask(...a), puffs: (...a) => puffs(...a), shaftLight: (...a) => shaftLight(...a), sword: (...a) => sword(...a), heater: (...a) => heater(...a) };
+export const kit = { H, seg, io, out, inn, lerp, bump, plane, NOISE, UVV: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', ADD: { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, canvasTex: (...a) => canvasTex(...a), rockTex: (...a) => rockTex(...a), mask: (...a) => mask(...a), puffs: (...a) => puffs(...a), shaftLight: (...a) => shaftLight(...a), sword: (...a) => sword(...a), heater: (...a) => heater(...a), spear: (...a) => spear(...a) };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
