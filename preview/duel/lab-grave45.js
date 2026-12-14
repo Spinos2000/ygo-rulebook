@@ -1,14 +1,14 @@
-// 墓地へ行く（除外はゲームから除外する）共通の演出。12-14 演出（先輩の依頼：全部のカードで一律）。lab-cast.js と同じ形の部品。
-// 6場面：break＝破壊（ガラスが割れる）／release＝リリース・コスト（揺らめいて消える）／banish＝除外（次元の裂け目）
-//        spent＝効果処理の後（使い終わった札が燃え尽きて消える）／discard＝手札から捨てる／mill＝デッキから墓地へ
-// 6素材の順：①メイン背景＝卓ににじむ場面の色の光 ②背景エフェクト＝卓を這う立体の霧 ③メインオブジェクト＝札そのもの（厚み・絵）
-//   ④その効果＝ひび・揺らぎ・ねじれ・焼け・尾 ⑤サブ＝墓の裂け目／光の柱と帯／次元の裂け目／灰／土と石／墓標 ⑥メインエフェクト＝砕ける・昇る・閉じる・突き刺さる衝撃
-// ctx：{ host（fx-plugin の卓の窓口と同じ形）, chain: { surfaces }, kind, cards: [{ uid, code, type:'monster'|'spell'|'trap', seat, zone?, rect?（手札の四角） }] }
-// 卓の角度（45度）は呼ぶ側が起こしてから build する。音はまだ
-import { THREE } from './lab-3d.js';
-import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261217210000';
+// 墓地へ行く（除外はゲームから除外する）共通の演出。12-14 演出。
+// 何度も流れて、ほかの演出とも重なる物なので「その札だけ」を動かす（先輩 12-14）：背景・画面の揺れ・暗くする・画面の歪みは入れない。卓の角度はそのまま（26度）。6素材の決まりの例外。
+// 動くのは、札・札から出る欠片と光と煙・墓地／除外の置き場の小さな光だけ
+// 6場面：break＝破壊（ガラスが割れる）／release＝リリース・コスト（揺らめいて消える）／banish＝除外（札の下の次元の裂け目）
+//        spent＝効果処理の後（使い終わった札が燃え尽きて消える）／discard＝手札から捨てる（黒紫の炎）／mill＝デッキから墓地へ（青白い光）
+// ctx：{ host: { fx3dView, fx3dCard, fx3dCardFull, fx3dBack, fx3dHide, fx3dOverlay(canvas) } | null, kind, cards: [{ uid, code, type:'monster'|'spell'|'trap', seat, zone?, rect?（手札の四角） }] }
+// 盤の見た目は一切さわらない。描く面は1回の演出に1枚ずつ借りるので、ほかの演出と同時に流せる。音はまだ
+import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261217210000';
 import { softMotes } from './lab-soft.js';
-import { manaLight, creepFog, shards as flakeKit, TONE } from './lab-cast.js?v=20261217300000';
+import { shards as flakeKit, TONE } from './lab-cast.js?v=20261217300000';
 import { fracture, crackPlane, shards as glassShards } from './lab-torrent45.js?v=20261215010000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065, STAG = 150;
@@ -23,16 +23,17 @@ const lerp = (a, b, p) => a + (b - a) * p;
 const bump = (t, a, b) => Math.sin(seg(t, a, b) * Math.PI);
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/* 場面の色（①②） */
-const AIR = {
-  break: { lightA: [.2, .015, .01], lightB: [.82, .2, .04], water: [.9, .5, .2], fogA: [.035, .012, .012], fogB: [.3, .19, .17] },
-  release: { lightA: [.015, .03, .14], lightB: [.46, .31, .07], water: [.75, .62, .3], fogA: [.08, .055, .02], fogB: [.64, .5, .22] },
-  banish: { lightA: [.05, 0, .15], lightB: [.36, .07, .8], water: [.55, .35, .9], fogA: [.03, 0, .09], fogB: [.4, .2, .74] },
-  discard: { lightA: [.045, 0, .075], lightB: [.3, .06, .46], water: [.5, .25, .65], fogA: [.015, 0, .028], fogB: [.27, .14, .4] },
-  mill: { lightA: [.008, .025, .11], lightB: [.14, .34, .8], water: [.65, .8, 1], fogA: [.05, .08, .16], fogB: [.34, .46, .72] },
-  spell: TONE.spell, trap: TONE.trap,
-  monster: { lightA: [.1, .06, .02], lightB: [.6, .4, .14], water: [.8, .65, .35], fogA: [.08, .06, .04], fogB: [.62, .52, .36] },
-};
+/* 置き場が灯る色 */
+const GLOW = { break: [1.5, .45, .1], release: [1.6, 1.2, .5], banish: [1, .4, 1.8], discard: [1, .35, 1.7], mill: [.5, 1.1, 2], spell: [.35, 1.5, .85], trap: [1.5, .4, 1.1], monster: [1.5, 1, .4] };
+
+/* 描く面は借りて返す（ほかの演出と同時でも、面を取り合わない） */
+const pool = [];
+function borrow() {
+  if (pool.length) return pool.pop();
+  const r = new THREE.WebGLRenderer({ alpha: true, antialias: false });
+  r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false;
+  return { r, post: bloomPipeline(r), env: environment(r) };
+}
 
 const NOISE = `
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -106,70 +107,48 @@ function smoke(scene, N, order = 3.2) {
   };
 }
 
-/* 土と石のかけら（角ばった立体。光が当たる） */
-function rocks(scene, N) {
-  const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x6d5a48, roughness: .95, flatShading: true }), N);
-  mesh.frustumCulled = false; mesh.count = 0; scene.add(mesh);
-  const o = new THREE.Object3D(); let n = 0;
-  return {
-    begin() { n = 0; },
-    put(x, y, z, s, a, b) { if (n >= N || s <= .002) return; o.position.set(x, y, z); o.rotation.set(a, b, a + b); o.scale.set(s, s * .72, s * .6); o.updateMatrix(); mesh.setMatrixAt(n++, o.matrix); },
-    end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.visible = n > 0; },
-  };
+/* 札を包む炎：札の形のまわりから、ちぎれた舌が上へ伸びる（札の子にして、一緒に動く） */
+function aura(dark, lit) {
+  const u = { k: { value: 0 }, t: { value: 0 }, dark: { value: new THREE.Vector3(...dark) }, lit: { value: new THREE.Vector3(...lit) } };
+  const W = CW * 1.9, H = CH * 1.8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat(u, `varying vec2 v; uniform float k, t; uniform vec3 dark, lit; ${NOISE}
+    void main(){
+      vec2 p = (v - .5) * vec2(${W.toFixed(4)}, ${H.toFixed(4)});
+      float n = fbm(vec2(p.x * 6., p.y * 4. - t * 4.2)), m = fbm(vec2(p.x * 13. + 5., p.y * 9. - t * 7.));
+      vec2 q = p - vec2((n - .5) * .16, max(0., p.y) * .28);
+      vec2 b = abs(q) - vec2(${(CW / 2 - .06).toFixed(4)}, ${(CH / 2 - .06).toFixed(4)});
+      float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.);
+      float reach = .1 + .2 * smoothstep(-.4, .8, p.y);
+      float body = smoothstep(reach, 0., d - (n - .45) * .34) * smoothstep(-.09, -.01, d);
+      float tongue = body * smoothstep(.22, .72, m + (1. - clamp(d / reach, 0., 1.)) * .32);
+      gl_FragColor = vec4(mix(dark, lit, smoothstep(.35, .85, m) * (1. - clamp(d / reach, 0., 1.) * .6)), k * tongue); }`));
+  m.position.z = -THICK; m.renderOrder = -.5;
+  return { m, set(k, t) { u.k.value = k; u.t.value = t; m.visible = k > .004; } };
 }
 
-/* 地割れ：中心から外へ、ぎざぎざに走る割れ目。奥は黒く、ふちが熱や冷たい光を持つ */
-function cracks(rgb, size) {
-  const u = { grow: { value: 0 }, k: { value: 0 }, rgb: { value: new THREE.Vector3(...rgb) } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat(u, `varying vec2 v; uniform float grow, k; uniform vec3 rgb; ${NOISE}
-    void main(){
-      vec2 p = (v - .5) * 2.; float r = length(p), a = atan(p.y, p.x);
-      float w = a + (fbm(p * 4.) - .5) * 1.1 + (noise(p * 13.) - .5) * .35;
-      float arm = abs(fract(w * 1.114) - .5) / 1.114 * r;                      // 7本の割れ目までの距離
-      float wid = .03 * (1. - r / max(.05, grow)) + .004;
-      float inside = step(r, grow) * smoothstep(1., .6, r);
-      float line = smoothstep(wid, wid * .25, arm) * inside, rim = smoothstep(wid * 4.5, wid, arm) * inside;
-      vec3 col = mix(rgb * (.6 + 1.2 * noise(p * 9.)), vec3(0.), line);
-      gl_FragColor = vec4(col, k * max(line, rim * rim * .85)); }`));
-  return { m, set(grow, k) { u.grow.value = grow; u.k.value = k; m.visible = k > .004 && grow > .02; } };
-}
-
-/* 墓の口（破壊）：地面に開く黒い裂け目。奥へ沈む層と、赤く焼けたふち、せり上がる岩 */
-function graveMouth(size) {
-  const g = new THREE.Group(), u = { open: { value: 0 }, t: { value: 0 } };
-  const hole = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat(u, `varying vec2 v; uniform float open, t; ${NOISE}
-    void main(){
-      vec2 p = (v - .5) * 2.; float a = atan(p.y, p.x), r = length(p * vec2(1., 1.16));
-      float jag = (fbm(vec2(a * 3.2, 1.7)) - .5) * .34 + (noise(vec2(a * 11., 4.)) - .5) * .11;
-      float R = open * (.66 + jag), d = r - R;
-      if (d > .3) discard;
-      float deep = clamp(r / max(R, .01), 0., 1.);
-      float wall = fbm(vec2(a * 5. + 9., deep * 7. - t * .6));
-      vec3 inner = mix(vec3(0.), vec3(.42, .06, .01) * wall * 1.7, pow(deep, 3.2));
-      vec3 lip = vec3(1.9, .45, .08) * exp(-abs(d) * 26.) * (.6 + noise(vec2(a * 9., t * 3.)));
-      float al = d < 0. ? 1. : exp(-d * 13.) * .8;
-      gl_FragColor = vec4((d < 0. ? inner : vec3(.05, .01, .005)) + lip, al * smoothstep(0., .12, open)); }`, { depthTest: false }));
-  hole.renderOrder = .5; g.add(hole);
-  const stone = new THREE.MeshStandardMaterial({ color: 0x2a1c1a, roughness: .9, flatShading: true, emissive: 0x4a1003, emissiveIntensity: .7 });
-  const rim = Array.from({ length: 15 }, (_, i) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), stone); g.add(m); return { m, a: i / 15 * 6.283 + hash(i) * .3, s: .05 + hash(i + 3) * .07 }; });
-  return { g, set(open, t) {
-    u.open.value = open; u.t.value = t; g.visible = open > .01;
-    for (const r of rim) { const R = size * .5 * open * .7; r.m.position.set(Math.cos(r.a) * R, Math.sin(r.a) * R / 1.16, .02 + r.s * .5 * open); r.m.scale.set(r.s * open, r.s * .7 * open, r.s * 1.3 * open); r.m.rotation.set(r.a, r.a * 2, r.a * 3); }
-  } };
+/* 墓地／除外の置き場が小さく灯る：札の形のふちの光（置き場の上だけ） */
+function pileGlow(rgb, w) {
+  const u = { k: { value: 0 }, rgb: { value: new THREE.Vector3(...rgb) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.7, w * 2.1), mat(u, `varying vec2 v; uniform float k; uniform vec3 rgb;
+    void main(){ vec2 p = (v - .5) * vec2(1.7, 2.1); vec2 b = abs(p) - vec2(.42, .62); float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - .06;
+      float line = exp(-abs(d) * 22.), inside = d < 0. ? .22 * (1. + d) : 0.;
+      gl_FragColor = vec4(rgb, k * clamp(line + inside, 0., 1.)); }`, { depthTest: false }));
+  m.renderOrder = -2;
+  return { m, set(k) { u.k.value = k; m.visible = k > .004; } };
 }
 
 /* 光の柱（リリース）：中が透ける筒に、縦の光の筋が昇る */
 function pillar() {
   const u = { k: { value: 0 }, t: { value: 0 } };
   const make = (r, gain) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r * .8, r, 3.6, 40, 1, true), new THREE.ShaderMaterial({ uniforms: { ...u, gain: { value: gain } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r * .8, r, 2, 40, 1, true), new THREE.ShaderMaterial({ uniforms: { ...u, gain: { value: gain } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec2 v; varying float f; void main(){ v = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); f = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
       fragmentShader: `varying vec2 v; varying float f; uniform float k, t, gain; ${NOISE}
         void main(){ float ray = fbm(vec2(v.x * 26., v.y * 2.2 - t * 3.4)); float fade = smoothstep(0., .12, v.y) * (1. - smoothstep(.45, 1., v.y));
           gl_FragColor = vec4(mix(vec3(1., .72, .28), vec3(1.3, 1.2, .9), ray), k * gain * fade * pow(f, 1.6) * (.25 + ray * ray * 1.5)); }` }));
-    m.rotation.x = Math.PI / 2; m.position.z = 1.8; return m;
+    m.rotation.x = Math.PI / 2; m.position.z = 1; return m;
   };
-  const g = new THREE.Group(); g.add(make(.52, .42), make(.3, .55));
+  const g = new THREE.Group(); g.add(make(.5, .42), make(.28, .55));
   return { g, set(k, t) { u.k.value = k; u.t.value = t; g.visible = k > .004; } };
 }
 
@@ -206,7 +185,7 @@ function rift() {
       }`, { side: THREE.DoubleSide, depthTest: false }));
     m.position.z = depth; m.renderOrder = order; g.add(m);
   };
-  layer(-.16, 0, 1.05); layer(0, 1, 1.1); layer(.2, 0, 3.7);
+  layer(0, 1, -1.5); layer(.01, 0, -1.4);
   return { g, set(open, t) { u.open.value = open; u.t.value = t; g.visible = open > .004; } };
 }
 
@@ -252,7 +231,7 @@ function tombstone(plane) {
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
-  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), chain = ctx.chain || null, { low, high, env } = chain?.surfaces || surfaces();
+  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(), env = high.env;
   const W = innerWidth, H = innerHeight, deg = G.deg;
   const K = Math.min(G.board.width / 5.8, G.board.height / 7.6);
   const at = r => ({ x: (r.left + r.width / 2 - view.cx) / K, y: -(r.top + r.height / 2 - view.cy) / K, w: r.width / K, h: r.height / K });
@@ -263,8 +242,8 @@ export function build(ctx) {
   camera.setViewOffset(W, H, -(view.cx - W / 2) * (1 - G.k), -((view.cy - H / 2) * (1 - G.k) + G.up), W, H);
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 
-  const lowScene = new THREE.Scene(), highScene = new THREE.Scene(), lowW = new THREE.Group(), highW = new THREE.Group();
-  lowW.rotation.x = highW.rotation.x = -deg; lowScene.add(lowW); highScene.add(highW); highScene.environment = env;
+  const highScene = new THREE.Scene(), highW = new THREE.Group();
+  highW.rotation.x = -deg; highScene.add(highW); highScene.environment = env;
   highScene.add(new THREE.AmbientLight(0xffffff, .55));
   const sun = new THREE.DirectionalLight(0xfff2da, 1.6); sun.position.set(-2.5, 3, 6); highScene.add(sun);
   const lamp = new THREE.PointLight(0xffffff, 0, 9, 1.4); highW.add(lamp);
@@ -289,19 +268,12 @@ export function build(ctx) {
     return { x: q.x, y: q.y, w: Math.min(s.w, s.h) };
   };
 
-  const half = [G.board.width / 2 / K, G.board.height / 2 / K];
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const backCanvas = host ? host.fx3dBack() : blank('#6b3a14'), back = tex(backCanvas);
   const list = ctx.cards?.length ? ctx.cards : [{ uid: 0, code: null, type: kind === 'spent' ? 'trap' : 'monster', seat: 0 }];
   const END = DUR[kind] + (list.length - 1) * STAG;
 
-  /* ①② 場面の色の光と、這う霧 */
-  const air = AIR[kind] || AIR[list[0].type] || AIR.monster;
-  const light = manaLight(half, air); lowW.add(light.m);
-  const fogs = [creepFog(half, air, { z: .03, scale: .72, height: .5, alpha: .45, seed: 2.3, order: -2 }), creepFog(half, air, { z: .06, scale: 1.5, height: .34, alpha: .34, seed: 11.7, order: -1 })];
-  for (const f of fogs) lowW.add(f.m);
-
-  const motes = softMotes(highW, 700, { order: 3.6 }), puffs = smoke(highW, 260), stones = rocks(highW, 120);
+  const motes = softMotes(highW, 700, { order: 3.6 }), puffs = smoke(highW, 260);
   const flakes = flakeKit(150, kind === 'banish' ? { flakeA: [.6, .18, 1.3], flakeB: [1.6, 1.3, 2] } : list[0].type === 'spell' ? TONE.spell : list[0].type === 'trap' ? TONE.trap : { flakeA: [1.2, .8, .25], flakeB: [1.9, 1.7, 1.2] });
   highW.add(flakes.mesh);
 
@@ -323,37 +295,27 @@ export function build(ctx) {
     }
     const o = { ...c, i, seat, delay: i * STAG, A, s0, gy, ban, face: tex(faceCanvas) };
     const card = o.card = fxCard(o.face, back, { o0: { value: o0 }, nz: { value: nz }, floor, set() {} }); highW.add(card.g);
+    o.pile = pileGlow(GLOW[kind] || GLOW[c.type] || GLOW.monster, (kind === 'banish' ? ban : gy).w);
+    o.pile.m.position.set((kind === 'banish' ? ban : gy).x, (kind === 'banish' ? ban : gy).y, .02); highW.add(o.pile.m);
     if (kind === 'break') {
       const frac = fracture(i * 31 + 5);
       o.crack = crackPlane(frac); o.crack.m.position.z = THICK / 2 + .008; card.g.add(o.crack.m);
       o.shard = glassShards(highW, frac, i * 47 + 3, o.face, back);
-      o.mouth = graveMouth(gy.w * 2.1); o.mouth.g.position.set(gy.x, gy.y, .02); highW.add(o.mouth.g);
-      o.split = cracks([1.3, .3, .05], s0 * 2.6); o.split.m.position.set(A.x, A.y, .012); lowW.add(o.split.m);
     }
     if (kind === 'release') {
       o.pillar = pillar(); highW.add(o.pillar.g);
       o.bands = [band(0, s0 * .66), band(Math.PI, s0 * .66)]; for (const b of o.bands) highW.add(b.m);
     }
     if (kind === 'banish') {
-      const riftAt = new THREE.Vector3(ban.x, ban.y, 1.05), [sx, sy] = screen(riftAt), room = 96;
-      o.C = sx < room || sx > W - room ? onTable(clamp(sx, room, W - room), sy, 1.05) : riftAt;
-      o.rift = rift(); o.rift.g.position.copy(o.C); o.rift.g.rotation.x = deg; o.rift.g.scale.setScalar(.82); highW.add(o.rift.g);
+      o.C = new THREE.Vector3(A.x, A.y, .03);
+      o.rift = rift(); o.rift.g.position.copy(o.C); o.rift.g.scale.setScalar(s0 * .62); highW.add(o.rift.g);
       o.bolts = bolts(); o.rift.g.add(o.bolts.m);
-      o.split = cracks([.6, .12, 1.3], gy.w * 4); o.split.m.position.set(o.C.x, o.C.y, .012); lowW.add(o.split.m);
     }
-    if (kind === 'discard' || kind === 'mill') {
-      o.split = cracks(kind === 'discard' ? [.55, .12, .8] : [.25, .55, 1.3], gy.w * 4.2); o.split.m.position.set(gy.x, gy.y, .012); lowW.add(o.split.m);
-      o.mouth = null;
-    }
-    if (kind === 'mill') { o.tomb = tombstone(floor); o.tomb.g.position.set(gy.x, gy.y + gy.w * .42, 0); o.tomb.g.scale.setScalar(gy.w * 1.6); highW.add(o.tomb.g); }
+    if (kind === 'discard') { o.aura = aura([.035, 0, .07], [.95, .3, 1.7]); card.g.add(o.aura.m); }
+    if (kind === 'mill') { o.aura = aura([.03, .12, .42], [1.2, 1.8, 2.3]); card.g.add(o.aura.m); }
     return o;
   });
-  const mid = items.reduce((p, o) => ({ x: p.x + o.A.x / items.length, y: p.y + o.A.y / items.length }), { x: 0, y: 0 });
-  if (kind === 'discard') Object.assign(mid, { x: items[0].gy.x * .5, y: items[0].gy.y });
-
   const rgbAt = (a, b, p) => [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p)];
-  let shake = 0, flash = 0;
-  const quake = (t, at_, amp, ms) => { if (t >= at_ && t < at_ + ms) shake = Math.max(shake, amp * (1 - (t - at_) / ms) ** 2); };
   const set = (card, p, s, rx, ry, rz) => { card.g.position.copy(p); card.g.scale.setScalar(s); card.g.rotation.set(rx, ry, rz); };
   const P0 = new THREE.Vector3(), P1 = new THREE.Vector3();
 
@@ -372,20 +334,16 @@ export function build(ctx) {
         sh.u.d.value = (t - BREAK) / 1000; sh.u.gather.value = gather; sh.u.spin.value = o.i % 2 ? 1 : -1;
         sh.u.to.value.set(o.gy.x, o.gy.y, .06).applyMatrix4(P1m.copy(sh.m.matrix).invert());
       }
-      o.mouth.set(out(seg(t, 620, 950)) * (1 - io(seg(t, 1620, 1800))), clock);
-      o.split.set(out(seg(t, BREAK - 60, BREAK + 220)), seg(t, BREAK - 60, BREAK) * (1 - seg(t, 900, 1400)));
       // 砕けた瞬間の白熱の光と黒煙・火の粉
-      const b = seg(t, BREAK, BREAK + 260); if (b > 0 && b < 1) motes.put(o.A.x, o.A.y, .5, o.s0 * (1 + b * 2.6), [2.6, 1.5, .7], (1 - b) * .75);
-      for (let n = 0; n < 34 && broke; n++) { const q = (t - BREAK - hash(n) * 160) / (800 + hash(n + 5) * 500); if (q <= 0 || q >= 1) continue;
-        const a = hash(n + 9 + o.i) * 6.283, r = out(q) * (.25 + hash(n + 2) * 1.2); puffs.put(o.A.x + Math.cos(a) * r, o.A.y + Math.sin(a) * r, .12 + q * hash(n + 3) * .9, .35 + q * .75, [.07, .04, .045], (1 - q) * .72); }
+      const b = seg(t, BREAK, BREAK + 260); if (b > 0 && b < 1) motes.put(o.A.x, o.A.y, .5, o.s0 * (.7 + b * .8), [2.6, 1.5, .7], (1 - b) * .6);
+      for (let n = 0; n < 14 && broke; n++) { const q = (t - BREAK - hash(n) * 160) / (800 + hash(n + 5) * 500); if (q <= 0 || q >= 1) continue;
+        const a = hash(n + 9 + o.i) * 6.283, r = out(q) * (.15 + hash(n + 2) * .55); puffs.put(o.A.x + Math.cos(a) * r, o.A.y + Math.sin(a) * r, .12 + q * hash(n + 3) * .5, .22 + q * .34, [.07, .04, .045], (1 - q) * .6); }
       for (let n = 0; n < 60 && broke; n++) { const q = (t - BREAK) / (600 + hash(n + 41) * 700); if (q >= 1) continue;
-        const a = hash(n + 61 + o.i) * 6.283, r = out(q) * (.4 + hash(n + 71) * 1.9); motes.put(o.A.x + Math.cos(a) * r, o.A.y + Math.sin(a) * r, .1 + Math.sin(q * Math.PI) * hash(n + 81) * 1.4, .02 + hash(n + 91) ** 2 * .08, [2.3, .8 + hash(n) * .8, .15], 1 - q); }
+        const a = hash(n + 61 + o.i) * 6.283, r = out(q) * (.25 + hash(n + 71) * 1.1); motes.put(o.A.x + Math.cos(a) * r, o.A.y + Math.sin(a) * r, .1 + Math.sin(q * Math.PI) * hash(n + 81) * 1.4, .02 + hash(n + 91) ** 2 * .08, [2.3, .8 + hash(n) * .8, .15], 1 - q); }
       // 墓地へ届く尾と、口からの火の粉
       for (let n = 0; n < 26; n++) { const q = seg(t, 950 + n * 18, 1500 + n * 14); if (q <= 0 || q >= 1) continue; const e = io(q);
         motes.put(lerp(o.A.x, o.gy.x, e) + (hash(n + 7) - .5) * .5 * (1 - e), lerp(o.A.y, o.gy.y, e) + (hash(n + 8) - .5) * .5 * (1 - e), .25 + Math.sin(e * Math.PI) * (.8 + hash(n) * .5), .05 + hash(n + 4) * .09, [2, .7, .2], Math.sin(q * Math.PI)); }
-      const gulp = seg(t, 1500, 1800); if (gulp > 0) for (let n = 0; n < 14; n++) puffs.put(o.gy.x + (hash(n + 3) - .5) * .5, o.gy.y + (hash(n + 4) - .5) * .4, .1 + gulp * (.3 + hash(n) * .5), .25 + gulp * .35, [.12, .06, .05], Math.sin(gulp * Math.PI) * .5);
-      quake(t, BREAK, .17, 420); quake(t, 1600, .06, 200);
-      if (t >= BREAK && t < BREAK + 180) flash = Math.max(flash, 1 - (t - BREAK) / 180);
+      o.pile.set(bump(t, 1450, 1800));
       lamp.color.setRGB(1, .45, .15); lamp.position.set(o.A.x, o.A.y, 1); lamp.intensity = 7 * bump(t, 200, 900) + 4 * bump(t, 800, 1750);
     },
     release(o, t, clock) {
@@ -406,34 +364,25 @@ export function build(ctx) {
         const q = (t - 850 - hash(n + 200) * 220) / 420; if (q <= 0 || q >= 1) continue;
         motes.put(o.gy.x + (hash(n + 201) - .5) * o.gy.w * 1.1, o.gy.y + (hash(n + 202) - .5) * o.gy.w * 1.3, lerp(1.4, .05, q), .03 + hash(n + 203) * .07, [2.1, 1.7, .8], Math.sin(q * Math.PI));
       }
+      o.pile.set(bump(t, 950, 1400));
       lamp.color.setRGB(1, .8, .4); lamp.position.set(o.A.x, o.A.y, 1.6); lamp.intensity = 6 * bump(t, 100, 1350);
     },
     banish(o, t, clock) {
-      const c = o.card, C = o.C, open = out(seg(t, 150, 620)) * (1 - inn(seg(t, 1520, 1740)));
-      o.rift.set(open, clock); o.bolts.set(t, open, open * (.55 + .45 * Math.sin(t / 31) ** 2) * seg(t, 250, 500));
-      const up = out(seg(t, 0, 420)), pull = inn(seg(t, 560, 1480));
-      const spin = pull * 7, rad = (1 - pull) * pull * 1.4;
-      P0.copy(o.A); P0.z += .5 * up; P0.lerp(C, pull); P0.x += Math.cos(spin) * rad; P0.z += Math.sin(spin) * rad * .5;
-      set(c, P0, o.s0 * (1 + .1 * up) * (1 - .86 * pull), deg * pull, 0, -pull * 4.2 * (o.seat ? -1 : 1));
-      c.u.twist.value = io(seg(t, 620, 1420)); c.u.time.value = clock; c.u.ember.value.setRGB(.7, .3, 1); c.u.glow.value = seg(t, 300, 900);
-      c.u.diss.value = seg(t, 1250, 1500) * .9; c.edge(1 - seg(t, 700, 1000)); c.g.visible = t < 1500;
-      o.split.set(out(seg(t, 200, 700)), seg(t, 200, 400) * (1 - seg(t, 1650, 1950)));
-      flakes.begin();
-      for (let n = 0; n < 90; n++) { // 空間の欠片が渦を巻いて吸い込まれる
-        const life = 520 + hash(n) * 420, q = ((t - 250 + hash(n + 1) * life) % life) / life; if (t < 250 || t > 1600) continue;
-        const a = hash(n + 2) * 6.283 + q * 4.5, r = (1 - q) * (.5 + hash(n + 3) * 1.5);
-        flakes.put(C.x + Math.cos(a) * r, C.y + (hash(n + 4) - .5) * (1 - q) * 1.2, C.z + Math.sin(a) * r * .8, .05 + hash(n + 5) * .14, a, q * 8, a * 2, Math.sin(q * Math.PI) * open);
+      const c = o.card, C = o.C, open = out(seg(t, 80, 520)) * (1 - inn(seg(t, 1480, 1700)));
+      o.rift.set(open, clock); o.bolts.set(t, open, open * (.55 + .45 * Math.sin(t / 31) ** 2) * seg(t, 180, 420));
+      const up = out(seg(t, 0, 420)), pull = inn(seg(t, 620, 1420));
+      P0.copy(o.A); P0.z += .75 * up; P0.lerp(C, pull); P0.x += Math.sin(pull * 9) * pull * (1 - pull) * .6;
+      set(c, P0, o.s0 * (1 + .08 * up) * (1 - .9 * pull), 0, 0, -pull * 5.2 * (o.seat ? -1 : 1));
+      c.u.twist.value = io(seg(t, 700, 1380)); c.u.time.value = clock; c.u.ember.value.setRGB(.7, .3, 1); c.u.glow.value = seg(t, 300, 900);
+      c.u.diss.value = seg(t, 1200, 1430) * .9; c.edge(1 - seg(t, 750, 1000)); c.g.visible = t < 1430;
+      for (let n = 0; n < 44; n++) { // 裂け目へ吸い込まれる紫の欠片
+        const life = 420 + hash(n) * 380, q = ((t + hash(n + 1) * life) % life) / life; if (t < 250 || t > 1500) continue;
+        const a = hash(n + 2) * 6.283 + q * 3.5, r = (1 - q) * o.s0 * (.35 + hash(n + 3) * .55);
+        flakes.put(C.x + Math.cos(a) * r, C.y + Math.sin(a) * r, C.z + (1 - q) * (.1 + hash(n + 4) * .6), .03 + hash(n + 5) * .08, a, q * 8, a * 2, Math.sin(q * Math.PI) * open);
       }
-      flakes.end();
-      for (let n = 0; n < 40; n++) { const q = seg(t, 620 + n * 17, 1100 + n * 17); if (q <= 0 || q >= 1) continue;
-        motes.put(lerp(o.A.x, C.x, inn(q)) + (hash(n + 7) - .5) * .8 * (1 - q), lerp(o.A.y, C.y, inn(q)) + (hash(n + 8) - .5) * .8 * (1 - q), lerp(.3, C.z, q), .03 + hash(n + 4) * .08, [1.3, .6, 2.2], Math.sin(q * Math.PI)); }
-      const snap = seg(t, 1700, 1960); if (snap > 0 && snap < 1) { // 閉じた衝撃
-        motes.put(C.x, C.y, C.z, .4 + out(snap) * 2.4, [1.2, .55, 2], (1 - snap) ** 2 * .7);
-        for (let n = 0; n < 70; n++) { const a = hash(n + 90) * 6.283, b = hash(n + 91) * 2 - 1, r = out(snap) * (.3 + hash(n + 92) * 1.7); motes.put(C.x + Math.cos(a) * r, C.y + b * r * .5, C.z + Math.sin(a) * r * .8, .02 + hash(n + 93) ** 2 * .09, [1.6, 1, 2.4], 1 - snap); }
-      }
-      quake(t, 620, .04, 800); quake(t, 1720, .16, 300);
-      if (t >= 1700 && t < 1860) flash = Math.max(flash, 1 - (t - 1700) / 160);
-      lamp.color.setRGB(.6, .25, 1); lamp.position.set(C.x, C.y, C.z + .4); lamp.intensity = 9 * open;
+      const snap = seg(t, 1660, 1960); if (snap > 0 && snap < 1) for (let n = 0; n < 26; n++) { const a = hash(n + 90) * 6.283, r = out(snap) * o.s0 * (.2 + hash(n + 92) * .5); motes.put(C.x + Math.cos(a) * r, C.y + Math.sin(a) * r, .1 + out(snap) * hash(n + 91) * .6, .02 + hash(n + 93) ** 2 * .07, [1.6, 1, 2.4], 1 - snap); }
+      o.pile.set(bump(t, 1600, 2000));
+      lamp.color.setRGB(.6, .25, 1); lamp.position.set(C.x, C.y, .7); lamp.intensity = 6 * open;
     },
     spent(o, t, clock) {
       const c = o.card, up = out(seg(t, 0, 260)), burn = io(seg(t, 260, 800));
@@ -449,11 +398,12 @@ export function build(ctx) {
         if (n % 2) puffs.put(x, y, z, .12 + hash(n + 4) * .2, [.34, .32, .33], Math.sin(q * Math.PI) * .6);
         motes.put(x + (hash(n + 5) - .5) * .12, y, z + .03, .02 + hash(n + 6) ** 2 * .07, rgbAt(col, [1.8, 1.8, 1.8], hash(n + 7) * .5).map(v => v * 1.6), Math.sin(q * Math.PI));
       }
-      const got = seg(t, 760, 1000); if (got > 0 && got < 1) motes.put(o.gy.x, o.gy.y, .12, o.gy.w * (1 + got), col.map(v => v * 1.6), Math.sin(got * Math.PI) * .55);
+      o.pile.set(bump(t, 700, 1000));
       lamp.color.setRGB(...col); lamp.position.set(o.A.x, o.A.y, .8); lamp.intensity = 3.5 * bump(t, 150, 950);
     },
     discard(o, t, clock) {
       const c = o.card, HIT = 760;
+      // 札は置き場の上で止まってから沈む（置き場の小さな光と一緒に消える）
       const top = P1.set(lerp(o.A.x, o.gy.x, .42), lerp(o.A.y, o.gy.y, .5), 1.8);
       const sEnd = o.gy.w * .92 / CW;
       const pose = tau => {
@@ -472,17 +422,11 @@ export function build(ctx) {
         puffs.put(q.p.x + (hash(n) - .5) * .25, q.p.y + (hash(n + 1) - .5) * .25, q.p.z - .05, (.3 + hash(n + 2) * .35) * (1.3 - a * .5), [.09, .01, .15], a * .6 * (1 - seg(t, HIT, HIT + 200)));
         if (n % 2 === 0) motes.put(q.p.x + (hash(n + 3) - .5) * .45, q.p.y + (hash(n + 4) - .5) * .45, q.p.z + (hash(n + 5) - .5) * .25, .02 + hash(n + 6) * .06, [1.2, .4, 1.9], a * (1 - seg(t, HIT, HIT + 200)));
       }
-      o.split.set(out(seg(t, HIT, HIT + 180)), seg(t, HIT - 10, HIT) * (1 - seg(t, 1100, 1300)));
+      o.aura.set(seg(t, 40, 260) * (1 - seg(t, HIT + 40, HIT + 300)), clock);
       const h = t - HIT;
-      if (h >= 0) {
-        stones.begin();
-        for (let n = 0; n < 34; n++) { const s = h / 1000, a = hash(n + 11) * 6.283, v = .5 + hash(n + 12) * 1.9, z = .05 + (1.6 + hash(n + 13) * 2.8) * s - 7 * s * s; if (z < .02 && s > .15) continue;
-          stones.put(o.gy.x + Math.cos(a) * (o.gy.w * .4 + v * s), o.gy.y + Math.sin(a) * (o.gy.w * .4 + v * s), Math.max(.02, z), (.03 + hash(n + 14) * .07) * (1 - seg(h, 350, 540)), s * 9 + n, s * 7); }
-        stones.end();
-        const q = h / 540; for (let n = 0; n < 30 && q < 1; n++) { const a = hash(n + 31) * 6.283, r = o.gy.w * .35 + out(q) * (.2 + hash(n + 32) * .9); puffs.put(o.gy.x + Math.cos(a) * r, o.gy.y + Math.sin(a) * r, .1 + q * hash(n + 33) * .55, .3 + q * .6, n % 3 ? [.26, .2, .2] : [.12, .04, .18], (1 - q) * .75); }
-        const fl = seg(h, 0, 220); if (fl > 0 && fl < 1) motes.put(o.gy.x, o.gy.y, .2, o.gy.w * (1.4 + fl * 2), [1.5, .6, 2.1], (1 - fl) * .75);
-      }
-      quake(t, HIT, .15, 320);
+      if (h >= 0) for (let n = 0; n < 30; n++) { const q = h / (300 + hash(n + 11) * 240); if (q >= 1) continue; // 当たった瞬間の小さな火花
+        const a = hash(n + 31) * 6.283, r = o.gy.w * (.25 + out(q) * (.4 + hash(n + 32) * .7)); motes.put(o.gy.x + Math.cos(a) * r, o.gy.y + Math.sin(a) * r, .08 + Math.sin(q * Math.PI) * hash(n + 33) * .6, .02 + hash(n + 34) ** 2 * .08, [1.6, .6, 2.2], 1 - q); }
+      o.pile.set(seg(t, HIT - 30, HIT) * (1 - seg(t, 1000, 1300)));
       lamp.color.setRGB(.6, .25, .95); lamp.position.set(now.p.x, now.p.y, now.p.z + .7); lamp.intensity = 5 * bump(t, 80, 1150);
     },
     mill(o, t, clock) {
@@ -492,92 +436,68 @@ export function build(ctx) {
       const pose = tau => {
         const p = new THREE.Vector3();
         if (tau < 330) { const q = io(seg(tau, 0, 330)); p.set(o.A.x, o.A.y - q * .25 * (o.seat ? -1 : 1), lerp(o.A.z, .85, q)); return { p, s: lerp(o.s0, big, q), ry: Math.PI * (1 - io(seg(tau, 80, 330))), rx: deg * q }; }
-        const q = io(seg(tau, 330, 900)); p.set(o.A.x, o.A.y - .25 * (o.seat ? -1 : 1), .85).lerp(above, q); p.z += Math.sin(q * Math.PI) * .5; return { p, s: lerp(big, sEnd, q), ry: Math.sin(q * Math.PI) * .5, rx: deg };
+        const q = io(seg(tau, 330, 900)); p.set(o.A.x, o.A.y - .25 * (o.seat ? -1 : 1), .85).lerp(above, q); p.z += Math.sin(q * Math.PI) * .5; p.x -= Math.sign(o.A.x || 1) * Math.sin(q * Math.PI) * o.gy.w * 1.2; return { p, s: lerp(big, sEnd, q), ry: Math.sin(q * Math.PI) * .5, rx: deg };
       };
-      const stand = io(seg(t, 820, 980)), sink = seg(t, 980, 1300), now = pose(Math.min(t, 900));
-      now.p.z -= io(sink) * (now.p.z + sEnd * CH * .7);
-      set(c, now.p, now.s, lerp(now.rx, Math.PI / 2, stand), now.ry, 0);
-      c.cut(t > 900 ? .03 : -99); c.u.ember.value.setRGB(.45, .7, 1.2); c.u.glow.value = bump(t, 200, 1200) * .6; c.u.time.value = clock;
-      c.edge(sink > .5 ? 0 : 1); c.g.visible = t < 1300;
+      const sink = seg(t, 980, 1350), now = pose(Math.min(t, 900));
+      now.p.z = lerp(now.p.z, .05, io(sink));
+      set(c, now.p, now.s * (1 - .25 * io(sink)), now.rx * (1 - io(seg(t, 700, 950))), now.ry, 0);
+      c.u.ember.value.setRGB(.45, .7, 1.2); c.u.glow.value = bump(t, 200, 1350) * .6; c.u.time.value = clock; c.u.mode.value = 0; c.u.diss.value = io(seg(t, 1100, 1380));
+      c.edge(1 - seg(t, 1100, 1250)); c.g.visible = t < 1380;
+      o.aura.set(seg(t, 120, 360) * (1 - seg(t, 1000, 1300)) * .8, clock);
       for (let n = 0; n < 90; n++) { const tau = t - (n % 30) * 11; if (tau <= 100 || tau > 1000) continue; const q = pose(Math.min(tau, 900)), a = 1 - (n % 30) / 30; // 青白い尾
         motes.put(q.p.x + (hash(n + 7) - .5) * CW * q.s * .8, q.p.y + (hash(n + 8) - .5) * CH * q.s * .5, q.p.z - .05 - (hash(n + 9)) * .15, (.02 + hash(n + 10) ** 2 * .09) * (.4 + a), n % 3 ? [.9, 1.5, 2.3] : [2, 2.2, 2.4], a * .85 * (1 - seg(t, 900, 1100))); }
-      const rise = out(seg(t, 330, 800)), fall = io(seg(t, 1350, 1600)), size = o.gy.w * 1.6;
-      o.tomb.g.position.z = -size * 1.15 * (1 - rise * (1 - fall)); o.tomb.g.visible = t > 320 && fall < 1; o.tomb.glow(.4 + bump(t, 700, 1400) * 1.6);
-      o.split.set(out(seg(t, 380, 900)), seg(t, 380, 600) * (1 - seg(t, 1350, 1600)));
-      for (const [from, n0] of [[360, 0], [1180, 40]]) { // 墓標がせり上がる土ぼこりと、札が沈んで盛り上がる土
-        const h = t - from; if (h < 0 || h > 460) continue;
-        const q = h / 460; for (let n = 0; n < 22; n++) { const a = hash(n + n0 + 31) * 6.283, r = o.gy.w * .3 + out(q) * (.1 + hash(n + 32) * .65); puffs.put(o.gy.x + Math.cos(a) * r, o.gy.y + Math.sin(a) * r * .8, .08 + q * hash(n + 33) * .45, .25 + q * .5, n % 2 ? [.46, .5, .6] : [.26, .22, .2], (1 - q) * .55); }
-      }
-      const h = t - 1150;
-      if (h >= 0) {
-        stones.begin();
-        for (let n = 0; n < 40; n++) { const q = out(seg(h, hash(n) * 80, 260 + hash(n + 1) * 80)), a = hash(n + 41) * 6.283, r = hash(n + 42) * o.gy.w * .55; // 土が盛り上がる
-          stones.put(o.gy.x + Math.cos(a) * r, o.gy.y - o.gy.w * .18 + Math.sin(a) * r * .6, .02 + q * (.22 - r * .22 / o.gy.w) * o.gy.w + Math.sin(q * Math.PI) * .25, (.035 + hash(n + 43) * .06) * q * (1 - seg(t, 1420, 1600)), n + q * 3, n * 2); }
-        stones.end();
-      }
-      quake(t, 420, .035, 380); quake(t, 1180, .07, 240);
+      o.pile.set(seg(t, 880, 1100) * (1 - seg(t, 1300, 1600)));
       lamp.color.setRGB(.45, .65, 1); lamp.position.set(now.p.x, now.p.y - .3, Math.max(.5, now.p.z) + .6); lamp.intensity = 5 * bump(t, 100, 1500);
     },
   };
   const P1m = new THREE.Matrix4();
 
-  const dimTo = { break: .56, release: .66, banish: .46, spent: .84, discard: .66, mill: .58 }[kind];
   const paint = t => {
-    const clock = t / 1000, dur = DUR[kind];
-    shake = 0; flash = 0;
-    motes.begin(); puffs.begin(); stones.begin(); stones.end(); flakes.begin(); flakes.end();
+    const clock = t / 1000;
+    motes.begin(); puffs.begin(); flakes.begin();
     for (const o of items) SCENE[kind](o, Math.max(0, t - o.delay), clock);
-    motes.end(); puffs.end();
-    const k = seg(t, 0, dur * .2) * (1 - io(seg(t, END - dur * .26, END - 30)));
-    light.set(mid.x, mid.y, lerp(.3, 4.2, out(seg(t, 0, dur * .55))), k * (kind === 'spent' ? .5 : .82), clock);
-    for (const [i, f] of fogs.entries()) f.set(mid.x, mid.y, lerp(.8, 4.4, out(seg(t, 0, dur * .6))), out(seg(t, dur * .5, dur)) * (i ? .9 : .6), k * (kind === 'spent' ? .45 : 1), clock);
+    motes.end(); puffs.end(); flakes.end();
   };
-  const lightAt = t => lerp(1, dimTo, seg(t, 0, 220) * (1 - io(seg(t, END - 260, END - 20)))) + flash * .5;
 
+  const canvas = high.r.domElement;
   const size = () => {
-    for (const [x, ratio] of [[low, Math.min(1.25, devicePixelRatio || 1)], [high, Math.min(2, devicePixelRatio || 1)]]) { x.r.setPixelRatio(ratio); x.r.setSize(W, H, false); const b = x.r.getDrawingBufferSize(new THREE.Vector2()); x.post.size(b.x, b.y); }
+    high.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); high.r.setSize(W, H, false);
+    const b = high.r.getDrawingBufferSize(new THREE.Vector2()); high.post.size(b.x, b.y);
     const t = high.post.target; if (!t.depthBuffer) { t.depthBuffer = true; t.dispose(); }
   };
   size();
-  const render = () => { low.post.render(lowScene, camera); high.post.render(highScene, camera); };
+  const render = () => high.post.render(highScene, camera);
   const SAMPLES = [.15, .35, .55, .75, .9].map(p => DUR[kind] * p);
 
-  let mounted = false, failed = false, ended = false, shook = '';
+  let mounted = false, failed = false, ended = false, gone = false;
   const api = {
     end: END,
     layout() {},
-    async compile(stopped) {
-      const steps = SAMPLES.map(x => () => paint(x));
-      if (!(await compileBit(lowScene, camera, [[low.r, low.post.target, 0, null]], steps, stopped))) return false;
-      return compileBit(highScene, camera, [[high.r, high.post.target, 0, env]], steps, stopped);
-    },
+    async compile(stopped) { return compileBit(highScene, camera, [[high.r, high.post.target, 0, env]], SAMPLES.map(x => () => paint(x)), stopped); },
     draw(t) {
-      if (failed || ended) return;
+      if (failed || ended || gone) return;
       try {
         if (!host) { for (const x of SAMPLES) { paint(x); render(); } return; }
         paint(Math.min(t, END));
+        render();
         if (!mounted) {
           mounted = true;
-          host.fx3dMount(low.r.domElement, high.r.domElement);
-          for (const c of [low.r.domElement, high.r.domElement]) { c.style.transition = 'none'; c.style.opacity = '1'; }
-          high.r.domElement.style.zIndex = '3';
+          canvas.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:40';
+          host.fx3dOverlay(canvas);
         }
-        render();
-        if (kind !== 'discard' && kind !== 'mill') for (const o of items) if (view.cards[o.uid]) host.fx3dHide(o.uid, true); // 場の本物の札は、演出が描く写しと入れ替える
-        const amp = shake * 40, sx = amp * Math.sin(t / 15), sy = amp * Math.cos(t / 11);
-        host.fx3dLook(lightAt(t), sx, sy);
-        const m = amp > .2 ? `${sx}px ${sy}px` : '';
-        if (m !== shook) { shook = m; low.r.domElement.style.translate = high.r.domElement.style.translate = m; }
+        if (kind !== 'discard' && kind !== 'mill') for (const o of items) if (view.cards[o.uid]) host.fx3dHide(o.uid, false); // 場の本物の札は、演出が描く写しと入れ替える
         if (t >= END) ended = true;
       } catch (e) {
         if (!host || !mounted) throw e;
-        console.warn('[演出] 途中で描けない→切り上げ', e && e.message || e); failed = true; this.end = 0; low.r.clear(); high.r.clear();
+        console.warn('[演出] 途中で描けない→切り上げ', e && e.message || e); failed = true; this.end = 0; high.r.clear();
       }
     },
     dispose() {
-      high.r.localClippingEnabled = false;
-      for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); x.r.domElement.style.translate = ''; }
-      for (const s of [lowScene, highScene]) s.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); } });
+      if (gone) return;
+      gone = true;
+      high.r.localClippingEnabled = false; high.r.setRenderTarget(null); high.r.clear(); canvas.remove();
+      highScene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); } });
+      pool.push(high);
     },
   };
   return api;
