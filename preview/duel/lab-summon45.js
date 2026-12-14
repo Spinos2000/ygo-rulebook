@@ -63,13 +63,13 @@ export function card3(face, back) {
 const PLAIN = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 /* 置き場の上の薄い板：札の形の光の輪（grow で外へ広がる。head>=0 の時は、縁を一周する光の頭） */
 function ring(scene, w, rgb) {
-  const h = w * 86 / 59, u = { k: { value: 0 }, grow: { value: 0 }, head: { value: -1 }, rgb: { value: new THREE.Vector3(...rgb) }, half: { value: new THREE.Vector2(w / 2, h / 2) } };
+  const h = w * 86 / 59, u = { k: { value: 0 }, grow: { value: 0 }, head: { value: -1 }, rgb: { value: new THREE.Vector3(...rgb) }, hw: { value: new THREE.Vector2(w / 2, h / 2) } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 2.2, h * 1.9), new THREE.ShaderMaterial({ uniforms: u, vertexShader: PLAIN, transparent: true, depthWrite: false,
-    fragmentShader: `uniform float k, grow, head; uniform vec3 rgb; uniform vec2 half; varying vec2 v;
-      void main(){ vec2 p = (v - .5) * vec2(half.x * 4.4, half.y * 3.8); float r = half.x * .14, g = grow * half.x * .55;
-        vec2 q = abs(p) - (half + g - r); float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
-        float a = exp(-abs(d) / (half.x * .045)) + exp(-abs(d) / (half.x * .2)) * .35;
-        if (head >= 0.) { float ang = fract(atan(p.x / half.x, p.y / half.y) / 6.28318 + 1.); float back = fract(head - ang); a *= exp(-back * 5.) * 1.5 + .06; a += exp(-length(vec2(min(back, 1. - back) * 9., d / (half.x * .09)))) * 1.2; }
+    fragmentShader: `uniform float k, grow, head; uniform vec3 rgb; uniform vec2 hw; varying vec2 v;
+      void main(){ vec2 p = (v - .5) * vec2(hw.x * 4.4, hw.y * 3.8); float r = hw.x * .14, g = grow * hw.x * .55;
+        vec2 q = abs(p) - (hw + g - r); float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
+        float a = exp(-abs(d) / (hw.x * .045)) + exp(-abs(d) / (hw.x * .2)) * .35;
+        if (head >= 0.) { float ang = fract(atan(p.x / hw.x, p.y / hw.y) / 6.28318 + 1.); float back = fract(head - ang); a *= exp(-back * 5.) * 1.5 + .06; a += exp(-length(vec2(min(back, 1. - back) * 9., d / (hw.x * .09)))) * 1.2; }
         gl_FragColor = vec4(rgb, clamp(a, 0., 1.) * k); }` }));
   m.renderOrder = -1; scene.add(m);
   return { m, set(k, grow = 0, head = -1) { u.k.value = k; u.grow.value = grow; u.head.value = head; m.visible = k > .004; } };

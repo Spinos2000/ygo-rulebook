@@ -1,15 +1,18 @@
 // レベル5以上の召喚の演出（属性×種族ごと）。12-14 演出。まず 'dfiend'＝闇・悪魔族。
-// 普通の召喚（lab-summon45.js）の着地の後に続けて流す。卓は呼ぶ側が45度に起こしてから呼ぶ。約1.8秒。音はまだ
+// レベル5以上の召喚は、普通の召喚（lab-summon45.js）の動きを流さず、この部品が札を出どころから受け取って、浮かせて、着地を1回だけする（先輩 12-14「2回フィールドにカードが付くのを修正」）。約1.8秒。音はまだ
+// どの召喚からでも同じ組に入れる：出どころは cards[0].rect（手札・墓地・デッキなどの画面の四角。angle＝傾き）。rect が無ければ置き場から浮き上がる。
+//   ctx.entry＝'normal'通常｜'advance'アドバンス（上がる途中で一回転。リリースの演出は呼ぶ側が先に流す）｜'flip'反転（伏せた横向きから起き上がりながら表に）｜'special'特殊召喚
+// 卓は呼ぶ側が tiltTo(盤, true) を始めた直後（同じコマの中）に build() を呼ぶと、傾くのと同時に札が動き出す。組を足す時は、札の動きは書かなくてよい（ここが共通で持つ）
 // 流れ：札の下から亀裂が走る → 盤が裂けて赤紫の深い谷が開く → 大きな爪の手が両側の縁をつかみ、黒い炎が吹き上がる中を札が手前へ立ち上がる
 //      → 札が叩きつけられて紫の閃光・揺れ・土ぼこり → 谷が閉じて爪と炎が沈み、明るさが戻る
 // 6素材：メイン背景＝裂けて開く赤紫の谷（段のある岩の壁）／背景エフェクト＝盤の面を這う紫黒の霧／メインオブジェクト＝召喚した札
 //        ／その横＝吹き上がる黒い炎／サブ＝縁をつかむ爪の手と舞う岩のかけら／メインエフェクト＝盤の暗転・紫の閃光・揺れ
-// ctx：{ host: { fx3dRoot?, fx3dView, fx3dCard, fx3dBack, fx3dHide, fx3dLook?, fx3dOverlay(canvas) } | null, kind, cards: [{ uid, code, seat, zone, atk?, def? }] }（最初の1枚だけ）
+// ctx：{ host: { fx3dRoot?, fx3dView, fx3dCard, fx3dBack, fx3dHide, fx3dLook?, fx3dOverlay(canvas) } | null, kind, entry?, cards: [{ uid, code, seat, zone, atk?, def?, rect?, angle? }] }（最初の1枚だけ）
 // 最後のコマは、札だけが置き場にある（卓の札とぴったり同じ）。終わったら呼び出し側が本物に替える
 import { THREE, environment, bloomPipeline, LIGHT } from './lab-3d.js';
 import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
-import { card3, fieldFace } from './lab-summon45.js?v=20261218070000';
+import { card3, fieldFace } from './lab-summon45.js?v=20261218110000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
 export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800 };
@@ -1007,6 +1010,20 @@ export function build(ctx) {
   card.u.rimC.value.set(...theme.rim || [.9, .16, 1.2]);
   card.g.traverse(o => { o.renderOrder = 4; }); // 札は炎と霧より手前に描く（絵を隠さない）
 
+  /* 札の出どころ（共通の受け渡し）：画面の四角があればそこから、無ければ置き場の上から */
+  table.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(), inv = new THREE.Matrix4().copy(table.matrixWorld).invert(), v3 = new THREE.Vector3();
+  const onTable = (X, Y, z) => { ray.setFromCamera({ x: X / W * 2 - 1, y: 1 - Y / Hh * 2 }, camera); const r = ray.ray.clone().applyMatrix4(inv); return r.at((z - r.origin.z) / r.direction.z, new THREE.Vector3()); };
+  const screen = p => { v3.copy(p).applyMatrix4(table.matrixWorld).project(camera); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * Hh]; };
+  const entry = ctx.entry || 'normal', flip = entry === 'flip', r0 = c.rect || null;
+  let A = center.clone(), s0 = sB * (flip ? .88 : 1), rz0 = flip ? -Math.PI / 2 : 0;
+  if (r0) {
+    A = onTable(r0.left + r0.width / 2, r0.top + r0.height / 2, .6);
+    const a = screen(A), b = screen(new THREE.Vector3(A.x + 1, A.y, A.z));
+    s0 = Math.min(r0.width, 110) / (CW * Math.hypot(b[0] - a[0], b[1] - a[1])); rz0 = -(c.angle || 0);
+  }
+  const faceDown = flip || (!!r0 && (c.seat ?? 0) === 1);                        // 裏から表へめくる（反転召喚・相手の手札）
+
   const shadeU = { k: { value: 0 } };
   const shade = plane(CW * sB * 1.6, CH * sB * 1.45, shadeU, 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', 'uniform float k; varying vec2 v; void main(){ vec2 p = (v - .5) * vec2(1.6, 1.45); float d = length(max(abs(p) - vec2(.36), 0.)); gl_FragColor = vec4(0., 0., .02, k * exp(-d * d * 30.)); }');
   shade.renderOrder = -.5; table.add(shade);
@@ -1027,12 +1044,14 @@ export function build(ctx) {
     }
     motes.end();
 
-    /* 札：浮く → 手前へ立ち上がって大きく見せる → 叩きつける */
-    const up = io(seg(t, 380, 860)), fall = inn(seg(t, 1120, SLAM)), lift = up * (1 - fall);
+    /* 札：出どころから（または置き場から浮いて） → 手前へ立ち上がって大きく見せる → 叩きつける。着地はここの1回だけ */
+    const up = io(seg(t, r0 ? 40 : 380, 860)), fall = inn(seg(t, 1120, SLAM)), lift = up * (1 - fall);
     const hover = Math.sin(t / 150) * .02 * lift;
-    card.g.position.set(center.x, center.y + U * .95 * lift, center.z + .07 * bump(t, 60, 380) + (U * 1.55 + hover) * lift + .1 * bump(t, 1040, 1180));
-    card.g.scale.setScalar(sB * (1 + .7 * lift));
-    card.g.rotation.set(deg * lift, Math.sin(seg(t, 420, 1100) * Math.PI * 2) * .16 * lift, 0);
+    const px = lerp(A.x, center.x, up), py = lerp(A.y, center.y + U * .95, up), pz = lerp(A.z, center.z + U * 1.55, up) + (r0 ? Math.sin(up * Math.PI) * U * .25 : .07 * bump(t, 60, 380));
+    card.g.position.set(lerp(px, center.x, fall), lerp(py, center.y, fall), lerp(pz, center.z, fall) + hover + .1 * bump(t, 1040, 1180));
+    card.g.scale.setScalar(lerp(lerp(s0, sB * 1.7, up), sB, fall));
+    const turn = (faceDown ? Math.PI * (1 - io(seg(t, 180, 560))) : 0) + (entry === 'advance' ? Math.PI * 2 * io(seg(t, 300, 880)) : 0);
+    card.g.rotation.set(lerp(lerp(r0 ? deg : 0, deg, up), 0, fall), turn + Math.sin(seg(t, 420, 1100) * Math.PI * 2) * .16 * lift, rz0 * (1 - io(seg(t, 0, 520))));
     card.u.sheen.value = lerp(-.2, 1.2, seg(t, 820, 1120)); card.u.shine.value = bump(t, 820, 1120) * .45;
     card.u.rim.value = Math.max(bump(t, 300, 1180) * .95, bump(t, SLAM, SLAM + 320) * .8);
     card.u.bend.value = t > SLAM ? .15 * Math.exp(-(t - SLAM) / 80) * Math.sin((t - SLAM) / 25) * (1 - seg(t, 1620, 1760)) : 0;
