@@ -2,12 +2,14 @@
 // 立体の中身は lab-table3d.js・lab-hand3d.js（演出の部品）。ここは対戦につなぐだけ。
 // ・描く面は最初に1回だけ作って使い回す（卓1・手札2）。
 // ・WebGL が使えない・重い端末・動きを減らす設定・読み込みの失敗・描くのが遅い時は、今の平らな札のまま（戻る）。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261214-2119-d51935b2ae';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261214-2133-c57f4e77d5';
 
 /* スマホでは手札の「発動できる」の光を部品が描かないので、本物の札の光を残す（情報を減らさない） */
 const KEEP_GLOW = `
 /* 相手の手札の面は、上の名札（z-index 5）より下に。平らな札と同じく、名札の後ろにかくれる */
 #hand1 + canvas.hand3d { z-index: 4 !important; }
+/* PC：自分の手札の面は、下の操作欄（z-index 7）と名札（5）より下に（文字とボタンを隠さない） */
+@media (min-width: 861px) { #tray + canvas.hand3d { z-index: 4 !important; } }
 @media (max-width: 860px) {
   #hand0 .card.can, .hand-hold .hh-card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) !important; }
   #hand0 .card.newtrap { box-shadow: 0 0 0 2px var(--trap, #c2558f), 0 0 14px var(--trap, #c2558f) !important; }
@@ -46,7 +48,7 @@ export async function mountSolid(root, face) {
   try {
     if (globalThis.__demoOwnFx || !deviceCanPlugin()) return null;
     globalThis.__fx3d ||= { q: 'sp' }; // 立体の部品を読む前に置く（卓のページの中で描く合図。fx-plugin.js と同じ）
-    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261214-2119-d51935b2ae'), import('./lab-hand3d.js?v=20261214-2119-d51935b2ae')]);
+    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261214-2133-c57f4e77d5'), import('./lab-hand3d.js?v=20261214-2133-c57f4e77d5')]);
     if (globalThis.__demoOwnFx) return null;
     const parts = [t.mountTable3d({ root }), h.mountHand3d({ root, face })].filter(Boolean);
     if (!parts.length) return null;
