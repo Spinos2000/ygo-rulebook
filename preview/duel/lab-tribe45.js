@@ -15,7 +15,7 @@ import { softMotes } from './lab-soft.js';
 import { card3, fieldFace } from './lab-summon45.js?v=20261218110000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800, dmech: 1800, lwar: 1800, lmage: 1800 };
+export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800, edino: 1800, dmech: 1800, lwar: 1800, lmage: 1800, lthunder: 1800 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -2061,7 +2061,152 @@ function lightMage({ here, U, R, SLAM, deg }) {
   };
 }
 
-const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage };
+/* ---------- 光・雷族：雷雲が金色に割れる天の台座・枝分かれする稲妻の柱・浮く石板と雨粒・太い落雷と卓の端まで走る放電 ----------
+   6素材：メイン背景＝金色に割れる雷雲の天と、せり上がる天の台座／背景エフェクト＝渦まく雷雲／メインオブジェクト＝召喚した札
+          ／その横＝枝分かれする稲妻の柱／サブ＝浮く石板と雨粒／メインエフェクト＝太い落雷 → 放電が卓の端まで・白い閃光と重い揺れ */
+function stormSky(parent, U) {
+  const u = { k: { value: 0 }, time: { value: 0 }, rift: { value: 0 }, burst: { value: 0 } };
+  const m = plane(U * 8.4, U * 3.9, u, UVV, `varying vec2 v; uniform float k, time, rift, burst; ${NOISE}
+    void main(){ vec2 q = vec2((v.x - .5) * 2.15, v.y);
+      float cl = fb(q * vec2(3., 5.) + vec2(time * .25, 0.)) * .65 + fb(q * vec2(7., 11.) - vec2(time * .5, time * .2)) * .45;
+      vec3 col = mix(vec3(.018, .022, .06), vec3(.2, .22, .34), smoothstep(.4, .85, cl));
+      float cut = abs(q.x + (fb(vec2(v.y * 5., 2.)) - .5) * .7) - rift * (.06 + .5 * v.y * v.y) - (cl - .55) * .22;
+      float inside = smoothstep(.02, -.05, cut) * rift, edge = exp(-max(cut, 0.) * 9.) * rift;
+      col = mix(col, vec3(1.1, .78, .25) + vec3(.2, .3, .4) * smoothstep(.5, .9, fb(q * 6. + time)), inside);
+      col += vec3(1., .68, .18) * edge * (.55 + .5 * burst) * (.5 + cl);
+      col += vec3(.25, .28, .4) * burst * smoothstep(.45, .8, cl);
+      float al = k * (1. - smoothstep(.6, .99, v.y)) * (1. - smoothstep(.55, 1., abs(q.x) / 1.075)) * smoothstep(0., .06, v.y); if (al < .01) discard;
+      gl_FragColor = vec4(min(col, vec3(1.25)), al); }`, { side: THREE.DoubleSide });
+  m.geometry.translate(0, U * 1.95, 0).rotateX(Math.PI / 2); m.renderOrder = -2.5; parent.add(m);
+  return { m, u };
+}
+/* 稲妻の形を作る：折れながら進む筒と枝。3通りを切りかえてちらつかせる */
+function forked(parent, U, from, to, seed, radius, branches, color, halo) {
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...color), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const soft = new THREE.MeshBasicMaterial({ color: new THREE.Color(...halo), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const forms = [0, 1, 2].map(f => {
+    const g = new THREE.Group(); parent.add(g);
+    const path = (a, b, n, jit, r, glow, s) => {
+      const pts = []; for (let i = 0; i <= n; i++) { const v = i / n, w = i && i < n ? jit : 0; pts.push(new THREE.Vector3(lerp(a.x, b.x, v) + (H(s + i * 3) - .5) * w, lerp(a.y, b.y, v) + (H(s + i * 3 + 1) - .5) * w, lerp(a.z, b.z, v) + (H(s + i * 3 + 2) - .5) * w * .4)); }
+      const c = new THREE.CurvePath(); for (let i = 0; i < n; i++) c.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(c, n * 4, r, 5), mat)); if (glow) g.add(new THREE.Mesh(new THREE.TubeGeometry(c, n * 4, r * glow, 8), soft));
+      return pts;
+    };
+    const s = seed + f * 97, len = from.distanceTo(to), pts = path(from, to, 12, len * .16, radius, 3.6, s);
+    for (let b = 0; b < branches; b++) {
+      const at = pts[2 + Math.floor(H(s + b + 50) * 8)], dir = new THREE.Vector3((H(s + b + 60) - .5) * 2, (H(s + b + 61) - .5) * 1.2, (H(s + b + 62) - .2) * .9).normalize().multiplyScalar(len * (.18 + H(s + b + 63) * .2));
+      const end = at.clone().add(dir); end.z = Math.max(.02, end.z); path(at, end, 5, len * .08, radius * .45, 2.6, s + b * 31 + 7);
+    }
+    g.traverse(o => { o.renderOrder = 2.6; o.frustumCulled = false; });
+    return g;
+  });
+  return { set(a, t) { const f = Math.floor(t / 60 + seed) % 3; forms.forEach((g, i) => { g.visible = a > .02 && i === f; }); mat.opacity = Math.min(1, a); soft.opacity = Math.min(1, a) * .18; } };
+}
+/* 天の台座：札の下の石の盤と、まわりに浮かぶ弧の段（金の縁）。低く保つ */
+function skySeat(parent, U, stone, gold) {
+  const list = [], add = (m, top, delay) => { parent.add(m); list.push({ m, top: U * top, delay }); };
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(U * .84, U * .7, U * .22, 8).rotateX(Math.PI / 2).translate(0, 0, -U * .11), stone); disc.rotation.z = Math.PI / 8; add(disc, .004, 0);
+  [[6, .92, 1.45, .012], [8, 1.55, 2.05, .03], [10, 2.16, 2.5, .05]].forEach(([n, r0, r1, top], ring) => {
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * 6.283 + .05 + ring * .33, a1 = (i + 1) / n * 6.283 - .05 + ring * .33, s = new THREE.Shape(); s.absarc(0, 0, r1 * U, a0, a1, false); s.absarc(0, 0, r0 * U, a1, a0, true);
+      const g = new THREE.Group(), slab = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: U * .2, bevelEnabled: true, bevelThickness: U * .025, bevelSize: U * .02, bevelSegments: 1, curveSegments: 6 }).translate(0, 0, -U * .2), stone);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(U * (r1 - .02), U * .022, 6, 20, a1 - a0), gold); rim.rotation.z = a0; rim.position.z = U * .012;
+      g.add(slab, rim); add(g, top, 80 + ring * 110 + H(i + ring * 23) * 90);
+    }
+  });
+  return (t, SLAM) => {
+    for (const s of list) {
+      const up = out(seg(t, 40 + s.delay, 320 + s.delay)), down = io(seg(t, 1440 + (340 - s.delay) * .2, 1710 + (340 - s.delay) * .2)), v = up * (1 - down);
+      s.m.visible = v > .02; s.m.position.z = lerp(-U * .6, s.top, v) - (s.delay > 100 ? bump(t, SLAM + s.delay * .2, SLAM + 220 + s.delay * .2) * U * .1 : 0);
+    }
+  };
+}
+
+function lightThunder({ here, U, R, SLAM, deg }) {
+  mask(here, U * 9);
+  const dim = gloom(here, U * 7.5, '.01, .012, .035', .9);
+  const sky = stormSky(here, U); sky.m.position.set(0, U * 2.8, 0);
+  const stone = rimLit(new THREE.MeshStandardMaterial({ map: rockTex('#6c7390', 'rgba(210,215,240,.5)'), roughness: .55, metalness: .25, emissive: 0x0a0c1c, flatShading: true, envMapIntensity: .9 }), '.25, .22, .08');
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe8b84c, metalness: .93, roughness: .24, emissive: 0x2a1800, envMapIntensity: 1.9 });
+  const seat = skySeat(here, U, stone, gold);
+  const glow = new THREE.MeshStandardMaterial({ color: 0xffd56a, metalness: .6, roughness: .25, emissive: 0xa86a08, envMapIntensity: 1.6 });
+  const tablets = [[-1.55, .55, 1.0], [1.55, .5, 1.15], [-1.95, 1.3, 2.0], [1.95, 1.35, 1.85], [-1.6, -.75, .55], [1.62, -.8, .65], [-.9, 1.95, 2.55], [.95, 2.0, 2.65]].map(([x, y, z], i) => {
+    const g = new THREE.Group(), w = (.3 + H(i + 5) * .12) * U;                // 欠けた石板に、浮き彫りの金の雷
+    const poly = new THREE.Shape([[-.55, -.7], [.3, -.86], [.62, -.35], [.5, .5], [.12, .88], [-.3, .62], [-.6, .75]].map(([px, py], j) => new THREE.Vector2((px + (H(i * 7 + j) - .5) * .25) * w, (py + (H(i * 7 + j + 3) - .5) * .25) * w)));
+    const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(poly, { depth: U * .09, bevelEnabled: true, bevelThickness: U * .03, bevelSize: U * .025, bevelSegments: 1 }).rotateX(Math.PI / 2), stone);
+    const sign = new THREE.Shape([[.14, .6], [-.3, -.04], [-.02, -.04], [-.14, -.6], [.3, .1], [.02, .1]].map(([px, py]) => new THREE.Vector2(px * w, py * w)));
+    const mark = new THREE.Mesh(new THREE.ExtrudeGeometry(sign, { depth: U * .03, bevelEnabled: true, bevelThickness: U * .012, bevelSize: U * .01, bevelSegments: 1 }).rotateX(Math.PI / 2), glow); mark.position.y = -U * .12;
+    g.add(slab, mark); here.add(g); return { g, x: x * U, y: y * U, z: z * U, i };
+  });
+  const P3 = (x, y, z) => new THREE.Vector3(x * U, y * U, z * U);
+  const pillars = [[-1.85, .1, 1], [1.85, .1, 2], [-1.25, 1.7, 3], [1.25, 1.7, 4]].map(([x, y, i]) => ({ at: 300 + i * 90, ...forked(here, U, P3(x * .9, y + .2, 3.7), P3(x, y, .02), i * 41, U * .024, 4, [2.6, 2.3, 1.5], [1.4, .9, .2]) }));
+  const strike = forked(here, U, P3(.5, 1.6, 5.2), P3(0, .62, .02), 211, U * .085, 6, [3.2, 3.0, 2.2], [1.6, 1.05, .25]);
+  const crawl = Array.from({ length: 10 }, (_, i) => {
+    const a = i / 10 * 6.283 + .31, mid = U * (1.7 + H(i + 9) * .2), end = U * (2.7 + H(i + 10) * .5);
+    const from = P3(Math.cos(a) * .72, Math.sin(a) * .85, .08), m = new THREE.Vector3(Math.cos(a + .14) * mid, Math.sin(a + .14) * mid, U * .09), to = new THREE.Vector3(Math.cos(a - .05) * end, Math.sin(a - .05) * end, U * .08);
+    return [arc(here, U, from, m, 300 + i * 7, [2.8, 2.3, .9]), arc(here, U, m, to, 303 + i * 7, [2.2, 2.0, 1.4])];
+  });
+  const NRAIN = LIGHT ? 90 : 170, rain = new THREE.InstancedMesh(new THREE.CylinderGeometry(U * .006, U * .006, U * .26, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(.7, .85, 1.3), transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }), NRAIN);
+  const NR = LIGHT ? 18 : 32, chips = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), stone, NR), dummy = new THREE.Object3D();
+  rain.frustumCulled = chips.frustumCulled = false; rain.renderOrder = 2.2; here.add(rain, chips);
+  const cloud = puffs(here, LIGHT ? 42 : 76, deg);
+  const lamp = new THREE.PointLight(0xffc44a, 0, U * 8, 1.4); lamp.position.set(0, U * .5, U * 1.0); here.add(lamp);
+  const flash = new THREE.PointLight(0xfff2cc, 0, U * 12, 1.3); flash.position.set(0, -U * 1.5, U * 1.7); here.add(flash);
+  const HIT = SLAM - 30, beats = [420, 620, 850];
+
+  return {
+    rim: [1.6, 1.15, .35],
+    dust: [[.4, .34, .2], [3.0, 2.4, 1.0]],
+    lights: [0x6d74a0, 0xfff0cc],
+    quakes: [[200, 4, 220], ...beats.map(b => [b, 3, 130]), [HIT, 9, 380]],
+    paint(t, time) {
+      const k = io(seg(t, 0, 240)) * (1 - io(seg(t, 1510, 1790))), fade = 1 - io(seg(t, 1580, 1760));
+      const beat = beats.reduce((a, b) => Math.max(a, bump(t, b, b + 130)), 0), burst = t < HIT ? 0 : (1 - seg(t, HIT, HIT + 420)) * (Math.sin(t / 17) > -.55 ? 1 : .35);
+      dim(k);
+      sky.u.k.value = k; sky.u.time.value = time; sky.u.rift.value = out(seg(t, 160, 620)) * (1 + .5 * bump(t, HIT, HIT + 380)); sky.u.burst.value = Math.max(beat * .6, burst); sky.m.visible = k > .004;
+      seat(t, SLAM);
+      for (const h of tablets) {
+        const up = out(seg(t, 180 + h.i * 45, 640 + h.i * 45)), down = io(seg(t, 1410, 1730)), away = out(seg(t, HIT, HIT + 360));
+        h.g.visible = up > .01 && down < .99;
+        h.g.position.set(h.x * (1 + away * .16), h.y * (1 + away * .1), lerp(-U * .9, h.z, up) + Math.sin(t / 210 + h.i * 1.7) * U * .09 - down * (h.z + U));
+        h.g.rotation.set(-.3 + Math.sin(time * 2 + h.i) * .18 + away * .3 * (h.i % 2 ? 1 : -1), Math.sin(time * 1.6 + h.i * 2) * .22, (h.x < 0 ? .35 : -.35) + Math.sin(time + h.i) * .2);
+      }
+      for (const p of pillars) p.set(t < p.at ? 0 : (t < p.at + 110 ? 1 : .5 + .35 * (Math.sin(t / 23 + p.at) > 0 ? 1 : 0)) * (1 - io(seg(t, 1330, 1600))) + burst * .4, t);
+      strike.set(t < HIT ? 0 : (1 - io(seg(t, HIT + 150, HIT + 420))) * (Math.sin(t / 19) > -.6 ? 1 : .3), t);
+      for (const [i, [a, b]] of crawl.entries()) { const on = seg(t, HIT + 20 + i % 3 * 12, HIT + 50 + i % 3 * 12) * (1 - io(seg(t, 1470, 1700))); a.set(on, t); b.set(on * seg(t, HIT + 80, HIT + 130), t); }
+      for (let i = 0; i < NRAIN; i++) {
+        const q = ((t / (330 + H(i + 4) * 160)) + H(i + 5)) % 1, x = (H(i + 6) - .5) * U * 5.6, y = (H(i + 7) - .45) * U * 5;
+        dummy.position.set(x + q * U * .25, y, U * (3.4 * (1 - q) + .08)); dummy.rotation.set(0, -.08, 0);
+        dummy.scale.setScalar(k > .05 && Math.hypot(x, y) > U * .8 ? k * fade : 0); dummy.updateMatrix(); rain.setMatrixAt(i, dummy.matrix);
+      }
+      rain.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < NR; i++) {
+        const born = HIT + H(i + 30) * 90, q = seg(t, born, born + 460 + H(i + 31) * 280), a = H(i + 32) * 6.283, r = U * (.85 + H(i + 33) * .7 + out(q) * 1.1);
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r, U * (q * (2.2 + H(i + 34) * 2.6) - q * q * (2.4 + H(i + 34) * 2.6)));
+        dummy.rotation.set(q * 7 + i, q * 5 + i * 2, i); dummy.scale.setScalar(q > 0 && q < 1 ? U * (.035 + H(i + 35) ** 2 * .1) * fade : 0); dummy.updateMatrix(); chips.setMatrixAt(i, dummy.matrix);
+      }
+      chips.instanceMatrix.needsUpdate = true;
+      for (let n = 0; n < cloud.n; n++) {
+        const blast = n % 3 === 0, born = blast ? HIT + H(n + 510) * 90 : 30 + H(n + 500) * 1000, q = seg(t, born, born + (blast ? 480 : 700) + H(n + 501) * 320);
+        if (q <= 0 || q >= 1) { cloud.off(n); continue; }
+        const a = H(n + 502) * 6.283 + (blast ? 0 : q * 1.4), r = U * (blast ? .8 + out(q) * (1.2 + H(n + 513)) : 1.7 + H(n + 503) * 1.1), front = Math.sin(a) < -.3;
+        cloud.put(n, Math.cos(a) * r, Math.sin(a) * r, U * (blast ? .1 + out(q) * .3 : front ? .15 : .15 + H(n + 504) * 1.1), U * (.7 + q), (blast ? Math.min(1, (1 - q) * 1.15) * .5 : Math.sin(q * Math.PI) * .62) * fade * k, q * .7, [.025, .028, .07], blast ? [.9, .72, .36] : [.32 + beat * .5, .34 + beat * .4, .5], a);
+      }
+      lamp.intensity = U * U * (2.4 * k + 5 * beat + 5 * burst);
+      flash.intensity = U * U * (3 * beat + 7 * burst);
+    },
+    motes(t, motes) {
+      const k = seg(t, 120, 400) * (1 - seg(t, 1500, 1760));
+      for (let n = 0; n < (LIGHT ? 60 : 120); n++) {                             // 台座から昇る電気の粒
+        const born = 150 + H(n + 60) * 1150, q = seg(t, born, born + 380 + H(n + 61) * 300); if (q <= 0 || q >= 1) continue;
+        const a = H(n + 62) * 6.283 + Math.sin(q * 9 + n) * .2, rr = U * (.7 + H(n + 63) * 1.7);
+        motes.put(Math.cos(a) * rr, Math.sin(a) * rr, q * U * (.4 + H(n + 64) * 1.8), U * (.012 + H(n + 65) ** 2 * .042), n % 4 ? [3.2, 2.4, .7] : [2.4, 2.8, 3.4], Math.sin(q * Math.PI) * k);
+      }
+    },
+  };
+}
+
+const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon, edino: earthDino, dmech: darkMachine, lwar: lightWarrior, lmage: lightMage, lthunder: lightThunder };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
