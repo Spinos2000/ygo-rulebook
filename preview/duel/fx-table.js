@@ -11,7 +11,7 @@ export default {
   // 差しこみ口（fx-plugin.js）が grave() を持つ版になって初めて効く（古い版はこの行を読まない）
   __grave: { part: 'lab-grave45.js', v: '20261218040000', spent: true },
   // 普通の召喚の演出（差しこみ口の summon()。通常・アドバンス・裏向きセット・反転召喚。12-14 演出）
-  __summon: { part: 'lab-summon45.js', v: '20261218060000' },
+  __summon: { part: 'lab-summon45.js', v: '20261218070000' },
   // 発動の演出 → 置いた所で光と霧が流れ続ける（相手が考え中）の部品。cast:true の札の発動で出る（12-13）
   __cast: { part: 'lab-castwait.js', v: '20261218010000' },
   // 伏せた罠の発動（魔法の発動の色ちがい）。下の行に無い罠でも出る。切る時は off:true

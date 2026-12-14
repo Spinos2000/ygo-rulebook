@@ -32,7 +32,7 @@ function borrow() {
 }
 
 /* 札：厚みの縁と、しなる表と裏。sheen＝表面をなでる光の筋（位置）、shine＝その強さ、rim＝縁の光 */
-function card3(face, back) {
+export function card3(face, back) {
   const g = new THREE.Group();
   const w = CW * .984, h = CH * .989, r = CW * .068, x = -w / 2, y = -h / 2, round = new THREE.Shape();
   round.moveTo(x + r, y); round.lineTo(x + w - r, y); round.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); round.lineTo(x + w, y + h - r); round.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2);
@@ -270,7 +270,7 @@ export function play(ctx) {
 }
 
 /* 卓の札は下が黒い数字欄。飛んでいる札も同じ形にして、着いた所で見た目が変わらないようにする */
-function fieldFace(src, atk, def) {
+export function fieldFace(src, atk, def) {
   if (atk === undefined || def === undefined) return src;
   const c = document.createElement('canvas'), W = c.width = src.width, H = c.height = src.height, x = c.getContext('2d');
   x.drawImage(src, 0, 0);
