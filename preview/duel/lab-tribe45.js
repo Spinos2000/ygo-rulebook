@@ -12,7 +12,7 @@ import { softMotes } from './lab-soft.js';
 import { card3, fieldFace } from './lab-summon45.js?v=20261218070000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { dfiend: 1800, dmage: 1800 };
+export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -408,7 +408,234 @@ function mage({ here, U, SLAM, deg }) {
   };
 }
 
-const THEME = { dfiend: fiend, dmage: mage };
+/* ---------- 光・機械族：組み上がる鋼の床・開く発進口（深い縦穴）・白い蒸気・噛み合う歯車と作業アーム・青白い電気と火花 ----------
+   6素材：メイン背景＝鋼の床と発進口の縦穴／背景エフェクト＝白い蒸気／メインオブジェクト＝召喚した札／その横＝青白い電気と火花
+          ／サブ＝噛み合う歯車と作業アーム／メインエフェクト＝盤の暗転・白い閃光・重い揺れ */
+const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const steelTex = (hazard) => canvasTex(256, 256, (x, w, h) => {
+  const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#aab6c8'); g.addColorStop(.5, '#77849a'); g.addColorStop(1, '#939fb4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { x.fillStyle = H(i + 5) > .5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,10,.09)'; x.fillRect(H(i) * w - 30, H(i + 1) * h, 20 + H(i + 2) * 70, 1); }  // 削り目
+  x.strokeStyle = 'rgba(15,20,32,.75)'; x.lineWidth = 6; x.strokeRect(6, 6, w - 12, h - 12);
+  x.strokeStyle = 'rgba(230,240,255,.35)'; x.lineWidth = 2; x.strokeRect(11, 11, w - 22, h - 22);
+  x.strokeStyle = 'rgba(20,26,40,.55)'; x.lineWidth = 4; x.beginPath(); x.moveTo(12, h * .62); x.lineTo(w * .34, h * .62); x.lineTo(w * .46, h * .38); x.lineTo(w - 12, h * .38); x.stroke();
+  for (const [bx, by] of [[24, 24], [w - 24, 24], [24, h - 24], [w - 24, h - 24]]) { const r = x.createRadialGradient(bx - 3, by - 3, 1, bx, by, 9); r.addColorStop(0, '#eef4ff'); r.addColorStop(1, '#2a3346'); x.fillStyle = r; x.beginPath(); x.arc(bx, by, 8, 0, Math.PI * 2); x.fill(); }
+  if (hazard) { x.save(); x.beginPath(); x.rect(0, h * .72, w, h * .18); x.clip(); x.fillStyle = '#c9a23a'; x.fillRect(0, 0, w, h); x.fillStyle = '#1b1d24'; for (let i = -6; i < 12; i++) { x.beginPath(); x.moveTo(i * 44, h); x.lineTo(i * 44 + 22, h); x.lineTo(i * 44 + 82, h * .6); x.lineTo(i * 44 + 60, h * .6); x.fill(); } x.restore(); }
+});
+/* 盤の面より下の物は見せない（色は出さず奥行きだけ）。hole の内側（四角い口）は抜く */
+function mask(scene, size, hole = { value: new THREE.Vector2() }) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ uniforms: { hole }, colorWrite: false,
+    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec2 p; uniform vec2 hole; void main(){ if (abs(p.x) < hole.x && abs(p.y) < hole.y) discard; gl_FragColor = vec4(0.); }' }));
+  m.position.z = -.004; m.renderOrder = -10; scene.add(m);
+}
+/* 足元の暗がり */
+function gloom(scene, size, rgb, strength) {
+  const u = { k: { value: 0 }, R: { value: size * .45 }, c: { value: new THREE.Vector2() } };
+  const m = plane(size, size, u, WORLD, `varying vec2 p; uniform float k; void main(){ float al = (1. - smoothstep(.3, 1.1, length(p))) * ${strength.toFixed(2)} * k; if (al < .01) discard; gl_FragColor = vec4(${rgb}, al); }`);
+  m.renderOrder = -3.5; scene.add(m);
+  return k => { u.k.value = k; m.visible = k > .004; };
+}
+/* 煙・蒸気・砂ぼこり：ちぎれた形の薄い雲を、高さを変えて何枚も重ねる（目の方を向く） */
+function puffs(parent, n, deg, order = 3.2) {
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const list = Array.from({ length: n }, (_, i) => {
+    const u = { k: { value: 0 }, age: { value: 0 }, seed: { value: H(i + 900) * 40 }, c0: { value: new THREE.Vector3() }, c1: { value: new THREE.Vector3() } };
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+      vertexShader: 'varying vec2 v; void main(){ v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 v; uniform float k, age, seed; uniform vec3 c0, c1; ${NOISE}
+        void main(){ vec2 w = v + (vec2(fb(v * 3.1 + seed), fb(v * 3.1 + seed + 7.3)) - .5) * .34;   // ゆがめて、ちぎれた形にする
+          float n = fb(w * 5.2 + vec2(seed, -age * 2.2)), body = 1. - smoothstep(.12, .5, length(w * vec2(1., 1.18)));
+          float al = body * smoothstep(.24 + age * .24, .82, n) * k; if (al < .008) discard;
+          gl_FragColor = vec4(mix(c0, c1, clamp(v.y * 1.3 + .5 + (n - .5) * .9, 0., 1.)), min(1., al)); }` }));
+    m.rotation.x = deg; m.renderOrder = order; m.visible = false; parent.add(m);
+    return { m, u };
+  });
+  return {
+    n,
+    /* i番目を置く。size＝直径、k＝濃さ、age＝0→1でほどけていく、lo・hi＝下側と上側の色 */
+    put(i, x, y, z, size, k, age, lo, hi, spin = 0) {
+      const p = list[i]; p.m.visible = k > .006; if (!p.m.visible) return;
+      p.m.position.set(x, y, z); p.m.scale.set(size * 1.2, size, 1); p.m.rotation.set(deg, 0, spin);
+      p.u.k.value = k; p.u.age.value = age; p.u.c0.value.set(...lo); p.u.c1.value.set(...hi);
+    },
+    off(i) { list[i].m.visible = false; },
+  };
+}
+/* 歯車：歯のある厚い金属の輪と、軽め穴 */
+function gear(parent, r, teeth, thick, mat) {
+  const s = new THREE.Shape(), step = Math.PI * 2 / teeth, tooth = Math.min(r * .17, .12 * r + .02);
+  for (let i = 0; i < teeth; i++) [[0, r - tooth], [.2, r - tooth], [.32, r], [.66, r], [.78, r - tooth]].forEach(([f, rr], j) => { const a = (i + f) * step; (i || j) ? s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); });
+  const holeAt = (x, y, rr) => { const h = new THREE.Path(); h.absarc(x, y, rr, 0, Math.PI * 2, true); s.holes.push(h); };
+  holeAt(0, 0, r * .17); for (let i = 0; i < 5; i++) holeAt(Math.cos(i * 1.2566) * r * .48, Math.sin(i * 1.2566) * r * .48, r * .16);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: thick * .18, bevelSize: thick * .14, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, -thick / 2);
+  const g = new THREE.Group(), body = new THREE.Mesh(geo, mat), hub = new THREE.Mesh(new THREE.CylinderGeometry(r * .24, r * .24, thick * 1.9, 18).rotateX(Math.PI / 2), mat);
+  g.add(body, hub); parent.add(g); return g;
+}
+/* 作業アーム：肩・上腕・肘・前腕・2本の爪。先に小さな灯り */
+function arm(parent, U, side, steel, dark, lampMat) {
+  const root = new THREE.Group(), shoulder = new THREE.Group(), elbow = new THREE.Group(), wrist = new THREE.Group();
+  const cyl = (r, len, mat, at = len / 2) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 14).rotateX(Math.PI / 2), mat); m.position.z = at; return m; };
+  const joint = r => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, r * 2.4, 18), dark); return m; };
+  const L1 = U * 1.2, L2 = U * .95;
+  shoulder.add(joint(U * .13), cyl(U * .1, L1, steel), cyl(U * .044, L1 * .62, dark, L1 * .48)); shoulder.children[2].position.x = -side * U * .135;
+  elbow.position.z = L1; elbow.add(joint(U * .13), cyl(U * .078, L2, steel));
+  const collar = cyl(U * .11, U * .18, dark, L2 * .7); elbow.add(collar);
+  wrist.position.z = L2; wrist.add(joint(U * .075));
+  const fingers = [-1, 1].map(s => { const f = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(U * .06, U * .09, U * .22), steel), b = new THREE.Mesh(new THREE.BoxGeometry(U * .06, U * .08, U * .16), steel);
+    a.position.set(0, 0, U * .12); b.position.set(-s * U * .04, 0, U * .28); b.rotation.y = -s * .6; f.add(a, b); f.position.x = s * U * .06; wrist.add(f); return f; });
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(U * .04, 10, 8), lampMat); lamp.position.z = U * .1; wrist.add(lamp);
+  elbow.add(wrist); shoulder.add(elbow); root.add(shoulder); parent.add(root);
+  wrist.scale.setScalar(1.45);
+  return { root, shoulder, elbow, fingers };
+}
+/* 電気：2点の間の折れた細い筒（形を3通り作って、ちらつかせる） */
+function arc(parent, U, from, to, seed) {
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 2.4, 3.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const forms = [0, 1, 2].map(f => {
+    const pts = []; for (let i = 0; i <= 9; i++) { const v = i / 9, w = Math.sin(v * Math.PI) * U * .42, s = seed + f * 41 + i * 3; pts.push(new THREE.Vector3(lerp(from.x, to.x, v) + (H(s) - .5) * w, lerp(from.y, to.y, v) + (H(s + 1) - .5) * w, lerp(from.z, to.z, v) + (H(s + 2) - .5) * w)); }
+    const path = new THREE.CurvePath(); for (let i = 0; i < 9; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+    const m = new THREE.Mesh(new THREE.TubeGeometry(path, 36, U * .013, 5), mat); m.renderOrder = 4.5; parent.add(m); return m;
+  });
+  return { set(on, t) { const f = Math.floor(t / 55 + seed) % 3; forms.forEach((m, i) => { m.visible = on > .02 && i === f; }); mat.opacity = on; } };
+}
+
+function machine({ here, U, SLAM, deg }) {
+  const A = U * .86, B = U * 1.08, D = U * 1.7;                         // 発進口の半幅・半奥行き・深さ
+  const hole = { value: new THREE.Vector2() };
+  mask(here, U * 9, hole);
+  const dim = gloom(here, U * 6.4, '.006, .012, .035', .78);
+  const metalMap = steelTex(false), hazardMap = steelTex(true);
+  const steel = new THREE.MeshStandardMaterial({ color: 0xb9c6da, metalness: .82, roughness: .34, envMapIntensity: 1.5 });
+  const plateMat = new THREE.MeshStandardMaterial({ map: metalMap, color: 0x8d9ab0, metalness: .7, roughness: .42, emissive: 0x070b16, envMapIntensity: 1.3 });
+  const doorMat = new THREE.MeshStandardMaterial({ map: hazardMap, color: 0xb8c3d6, metalness: .65, roughness: .4, emissive: 0x0a0e1a, envMapIntensity: 1.4 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x333b4e, metalness: .8, roughness: .45, envMapIntensity: 1.2 });
+  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, 2.3, 3.4) });
+  const gearBack = new THREE.MeshStandardMaterial({ color: 0x66748e, metalness: .65, roughness: .58, envMapIntensity: .7 });   // 札の後ろの大歯車は照り返しを抑える
+
+  /* 床：鋼の板が組み上がる */
+  const cell = U * .66, plates = [];
+  const plateGeo = new THREE.BoxGeometry(cell * .95, cell * .95, U * .09);
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const x = i * cell, y = j * cell * 1.02, d = Math.hypot(i, j * 1.02);
+    if (d > 3.25 || (Math.abs(x) < A + cell * .4 && Math.abs(y) < B + cell * .4)) continue;
+    const m = new THREE.Mesh(plateGeo, plateMat); here.add(m); plates.push({ m, x, y, d, delay: d * 55 + H(i * 7 + j) * 70 });
+  }
+
+  /* 縦穴：横梁と灯りの帯のある壁 */
+  const wallU = { time: { value: 0 }, k: { value: 0 } };
+  const wallMat = new THREE.ShaderMaterial({ uniforms: wallU, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 v; uniform float time, k; ${NOISE}
+      void main(){ float dep = 1. - v.y, rib = fract(dep * 5.), col_ = fract(v.x * 4.);
+        vec3 c = vec3(.045, .065, .11) * (.7 + .5 * n2(v * vec2(60., 6.)));
+        c += vec3(.19, .24, .34) * smoothstep(.0, .05, rib) * (1. - smoothstep(.18, .24, rib));       // 横梁の上面
+        c *= .55 + .45 * smoothstep(.02, .1, col_) * (1. - smoothstep(.9, .98, col_));                  // 柱の継ぎ目
+        float strip = exp(-pow((col_ - .5) * 22., 2.)) * smoothstep(.55, .95, fract(dep * 3.2 - time * 2.6));
+        c += vec3(.3, .85, 1.4) * strip * 1.2 + vec3(.1, .45, .9) * exp(-(1. - dep) * 3.2) * .9;
+        c *= 1. - dep * .35;
+        gl_FragColor = vec4(min(c, vec3(1.)), 1.); }` });
+  const shaft = new THREE.Group();
+  for (const [w, x, y, rz] of [[A * 2, 0, B, 0], [A * 2, 0, -B, Math.PI], [B * 2, -A, 0, Math.PI / 2], [B * 2, A, 0, -Math.PI / 2]]) {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, D).rotateX(Math.PI / 2).translate(0, 0, -D / 2), wallMat);
+    wall.position.set(x, y, 0); wall.rotation.z = rz; shaft.add(wall);
+  }
+  const bottom = new THREE.Mesh(new THREE.PlaneGeometry(A * 2, B * 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(.1, .5, 1.1) })); bottom.position.z = -D; shaft.add(bottom);
+  shaft.renderOrder = -4; here.add(shaft);
+
+  /* 発進口の枠と、角の柱 */
+  const frame = new THREE.Group(); here.add(frame);
+  for (const [w, h, x, y] of [[A * 2 + U * .34, U * .17, 0, B + U * .085], [A * 2 + U * .34, U * .17, 0, -B - U * .085], [U * .17, B * 2, -A - U * .085, 0], [U * .17, B * 2, A + U * .085, 0]]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, U * .13), steel); bar.position.set(x, y, 0); frame.add(bar);
+    const n = Math.round(Math.max(w, h) / (U * .3));
+    for (let i = 0; i < n; i++) { const lamp = new THREE.Mesh(new THREE.BoxGeometry(U * .075, U * .035, U * .02), glow), v = (i + .5) / n - .5; lamp.position.set(x + (w > h ? v * w * .94 : 0), y + (w > h ? 0 : v * h * .94), U * .072); if (w <= h) lamp.rotation.z = Math.PI / 2; frame.add(lamp); }
+  }
+  const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => new THREE.Vector3(sx * (A + U * .1), sy * (B + U * .1), U * .46));
+  const pylons = corners.map(p => { const g = new THREE.Group(), post = new THREE.Mesh(new THREE.CylinderGeometry(U * .06, U * .11, U * .46, 14).rotateX(Math.PI / 2), dark), coil = [0, 1, 2].map(i => { const d = new THREE.Mesh(new THREE.CylinderGeometry(U * (.13 - i * .016), U * (.13 - i * .016), U * .035, 16).rotateX(Math.PI / 2), steel); d.position.z = U * (-.06 + i * .09); return d; }), tip = new THREE.Mesh(new THREE.SphereGeometry(U * .07, 14, 10), glow); post.position.z = -U * .23; tip.position.z = U * .02; g.add(post, tip, ...coil); g.position.copy(p); here.add(g); return g; });
+
+  /* 左右に割れて開く扉 */
+  const doors = [-1, 1].map(s => { const m = new THREE.Mesh(new THREE.BoxGeometry(A, B * 2, U * .11), doorMat); here.add(m); return { m, s }; });
+
+  /* 歯車：床の左右で寝て回る組と、札の後ろに立つ大きな組 */
+  const gears = [
+    [U * .6, 16, -U * 1.62, U * .62, U * .12, false, 1], [U * .36, 10, -U * 1.62 + U * .9, U * .62 + U * .84, U * .11, false, -1.6],
+    [U * .52, 14, U * 1.6, -U * .48, U * .12, false, -1.1], [U * .3, 9, U * 2.02, U * .26, U * .11, false, 1.75],
+    [U * .72, 20, -U * .86, U * 1.72, U * .78, true, .8], [U * .5, 14, U * .5, U * 1.74, U * 1.12, true, -1.15], [U * .34, 10, U * 1.24, U * 1.76, U * .58, true, 1.6],
+  ].map(([r, n, x, y, z, up, spin], i) => { const g = gear(here, r, n, U * .11, up ? (i % 2 ? gearBack : dark) : i % 2 ? steel : dark); g.position.set(x, y, up ? z : U * .12); return { g, x, y, z: up ? z : U * .12, up, spin, i }; });
+
+  const arms = [-1, 1].map(s => ({ s, ...arm(here, U, -s, steel, dark, glow) }));
+  const cardAt = (sx, sy) => new THREE.Vector3(sx * U * .6, U * .95 + sy * U * .62, U * 1.55);
+  const arcs = [
+    ...corners.map((p, i) => arc(here, U, p, cardAt(p.x < 0 ? -1 : 1, p.y > 0 ? 1 : -1), 7 + i * 29)),
+    arc(here, U, corners[0], corners[2], 151), arc(here, U, corners[1], corners[3], 191),
+  ];
+  const steam = puffs(here, LIGHT ? 54 : 96, deg);
+  const lamp = new THREE.PointLight(0x58c8ff, 0, U * 8, 1.4); lamp.position.set(0, 0, U * .25); here.add(lamp);
+  const flash = new THREE.PointLight(0xeaf6ff, 0, U * 12, 1.3); flash.position.set(0, -U * 1.6, U * 1.6); here.add(flash);
+
+  return {
+    rim: [.45, 1.0, 1.7],
+    dust: [[.45, .55, .72], [1.5, 2.3, 3.2]],
+    lights: [0x7f97c4, 0xe8f4ff],
+    quakes: [[250, 4, 180], [520, 6, 230], [1130, 3, 150]],
+    paint(t, time) {
+      const k = io(seg(t, 0, 220)) * (1 - io(seg(t, 1500, 1780)));
+      const open = io(seg(t, 250, 520)) * (1 - io(seg(t, 1100, 1240)));        // 札が下りる前に閉じる
+      const gone = io(seg(t, 1470, 1740));
+      dim(k);
+      hole.value.set(open > .005 ? A * open : 0, open > .005 ? B : 0);
+      shaft.visible = open > .005; wallU.time.value = time;
+      for (const p of plates) {
+        const a = out(seg(t, p.delay * .8, p.delay * .8 + 230)), z = io(seg(t, 1420 + (260 - p.delay) * .5, 1640 + (260 - p.delay) * .5));
+        const v = a * (1 - z);
+        p.m.position.set(p.x, p.y, lerp(-U * .9, U * .012 - U * .045, v)); p.m.rotation.x = (1 - v) * 1.7; p.m.visible = v > .02;
+      }
+      const up = out(seg(t, 60, 300)) * (1 - gone);
+      frame.position.z = lerp(-U * .3, U * .03, up); frame.visible = up > .02;
+      pylons.forEach((g, i) => { const v = out(seg(t, 200 + i * 35, 470 + i * 35)) * (1 - io(seg(t, 1350, 1620))); g.position.z = lerp(-U * .2, corners[i].z, v); g.visible = v > .02; });
+      for (const { m, s } of doors) { m.position.set(s * (A / 2 + A * open * 1.04), 0, lerp(-U * .3, U * .022 - U * .055, up) + U * .06 * open); m.visible = up > .02; }
+      for (const g of gears) {
+        const a = out(seg(t, 230 + g.i * 45, 560 + g.i * 45)), leave = io(seg(t, 1300 + g.i * 20, 1660 + g.i * 20)), v = a * (1 - leave);
+        g.g.visible = v > .02; g.g.scale.setScalar(.4 + .6 * v);
+        g.g.position.set(g.x * (1 + (1 - v) * .35), g.y, lerp(-U * (g.up ? .9 : .4), g.z, v));
+        g.g.rotation.set(g.up ? Math.PI / 2 - deg * .35 : 0, 0, 0); g.g.rotateZ(time * 3.2 * g.spin + g.i);
+      }
+      const rise = out(seg(t, 330, 660)), reach = io(seg(t, 560, 860)), back = io(seg(t, 1000, 1220));
+      for (const r of arms) {
+        r.root.position.set(r.s * (A * 1.02 + U * .25 * back), U * .2, lerp(-U * 2.4, -U * .12, rise) - back * U * 2.4);
+        r.root.rotation.x = -.34 * reach;
+        r.shoulder.rotation.y = -r.s * (.2 - .62 * rise);        // 肩は外へ開き、肘で内へ折れて札をはさむ
+        r.elbow.rotation.y = -r.s * (-.15 + 1.2 * reach);
+        r.fingers.forEach((f, i) => { f.rotation.y = (i ? 1 : -1) * (.5 - .42 * io(seg(t, 800, 930))); });
+        r.root.visible = t > 330 && back < .98;
+      }
+      const zap = seg(t, 640, 720) * (1 - seg(t, 1060, 1130)), crack = bump(t, SLAM, SLAM + 260);
+      arcs.forEach((a, i) => a.set(i < 4 ? zap * (Math.sin(t / 23 + i * 2.1) > -.45 ? 1 : .2) : Math.max(seg(t, 470, 540) * (1 - seg(t, 1180, 1260)), crack) * (Math.sin(t / 31 + i) > -.2 ? 1 : 0), t));
+      glow.color.setRGB(.9, 2.3, 3.4).multiplyScalar(.75 + .25 * Math.sin(t / 45) + .5 * crack);
+      lamp.intensity = U * U * (8 * k + 22 * open + 16 * zap * (.6 + .4 * Math.sin(t / 19)));
+      flash.intensity = 20 * U * U * bump(t, SLAM - 30, SLAM + 260);
+
+      for (let n = 0; n < steam.n; n++) {                                        // 白い蒸気：口の縁と角から噴き、床を這って広がる
+        const burst = n % 3 === 0 ? SLAM : n % 3 === 1 ? 270 : 480, born = burst + H(n + 400) * (n % 3 === 0 ? 60 : 420), q = seg(t, born, born + 540 + H(n + 401) * 420);
+        if (q <= 0 || q >= 1) { steam.off(n); continue; }
+        const side = H(n + 402) < .5 ? -1 : 1, along = H(n + 403) * 2 - 1, ends = n % 5 === 0;
+        const x0 = ends ? along * A : side * A, y0 = ends ? side * B : along * B, go = out(q) * U * (.25 + H(n + 404) * 1.3);
+        steam.put(n, x0 + (ends ? along * go * .4 : side * go), y0 + (ends ? side * go * .7 : along * go * .35), .05 + out(q) * U * (.2 + H(n + 405) ** 2 * 1.1),
+          U * (.4 + out(q) * (.7 + H(n + 406) * .8)), Math.sin(Math.min(1, q * 1.15) * Math.PI) * .7 * (1 - gone), q, [.42, .5, .68], [.95, .97, 1], (H(n + 407) - .5) * 2 + q * side);
+      }
+    },
+    motes(t, motes) {
+      for (let n = 0; n < (LIGHT ? 90 : 160); n++) {                            // 火花：角の柱と爪の先から散って落ちる
+        const born = 520 + H(n + 60) * 620, q = seg(t, born, born + 260 + H(n + 61) * 260); if (q <= 0 || q >= 1) continue;
+        const c = corners[n % 4], a = H(n + 62) * 6.283, v = U * (.3 + H(n + 63) * .85);
+        for (let j = 0; j < 3; j++) { const p = Math.max(0, q - j * .06); motes.put(c.x + Math.cos(a) * v * p, c.y + Math.sin(a) * v * p, Math.max(.02, c.z + U * (p * (1 + H(n + 64) * 1.6) - p * p * 2.4)), U * (.05 - j * .012), n % 4 ? [2.2, 3, 3.6] : [3.2, 2.4, 1.2], (1 - q) * (1 - j * .28)); }
+      }
+      const up = seg(t, 300, 640) * (1 - seg(t, 1000, 1220));                  // 縦穴から吹き上がる光の粒
+      for (let n = 0; n < (LIGHT ? 40 : 70); n++) { const f = (H(n + 700) + t / 620) % 1; motes.put((H(n + 701) - .5) * A * 1.7, (H(n + 702) - .5) * B * 1.7, -D * .8 + f * (D * .8 + U * 1.3), U * (.018 + H(n + 703) ** 2 * .06), [.7, 1.9, 3], up * Math.sin(f * Math.PI)); }
+    },
+  };
+}
+
+const THEME = { dfiend: fiend, dmage: mage, lmech: machine };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
@@ -428,6 +655,7 @@ export function build(ctx) {
   table.rotation.x = -deg; scene.add(table); scene.environment = env;
   scene.add(new THREE.AmbientLight(0x8a70b0, .45));
   const sun = new THREE.DirectionalLight(0xe8dcff, 1.5); sun.position.set(-2.5, 3, 6); scene.add(sun);
+  const ambient = scene.children.find(o => o.isAmbientLight);
 
   const c = ctx.cards?.[0] || { uid: 0, code: null, seat: 0, zone: '0:mz:2' };
   const zr = view.zones[c.zone] || view.zones[`${c.seat ?? 0}:mz:2`] || view.zones['0:mz:2'], slot = at(G.flat(zr));
@@ -443,6 +671,7 @@ export function build(ctx) {
 
   const here = new THREE.Group(); here.position.set(slot.x, slot.y, 0); table.add(here);
   const theme = THEME[kind]({ here, table, U, R, D, SLAM, deg, center });
+  if (theme.lights) { ambient.color.setHex(theme.lights[0]); sun.color.setHex(theme.lights[1]); }
   const motes = softMotes(here, LIGHT ? 260 : 440, { order: 3.6 });
 
   const tex = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
