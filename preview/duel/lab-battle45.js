@@ -30,7 +30,9 @@ const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'of
 /* ---------- 描く面は、ページに下・上の1組だけ ---------- */
 let core = null;
 export function surfaces() {
-  if (core) return core;
+  // 端末が描く面を消した時（面の数の上限など）は、作り直す。消えた面のままだと、演出の時間だけ過ぎて何も映らない
+  if (core && !core.low.r.getContext().isContextLost() && !core.high.r.getContext().isContextLost()) return core;
+  if (core) for (const s of [core.low, core.high]) { s.r.dispose(); s.r.domElement.remove(); }
   // checkShaderErrors を切る：誤りの確認の問い合わせは、裏で作っているシェーダーが終わるまで画面を待たせる
   const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
   const low = make(), high = make();

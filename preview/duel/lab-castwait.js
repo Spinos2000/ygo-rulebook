@@ -10,9 +10,12 @@ import { watchSkip } from './lab-skip.js';
 export { LEAD };
 const GAP = 31;                 // 置いた後は1秒に約30回だけ描く（選んでいる間も端末を熱くしない）
 
+/** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
+const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
 let own = null, owner = null;
 function surfaces() {
-  if (own) return own;
+  if (own && !own.low.r.getContext().isContextLost() && !own.high.r.getContext().isContextLost()) return own; // 端末に消された面は作り直す
+  if (own) for (const s of [own.low, own.high]) { s.r.dispose(); s.r.domElement.remove(); }
   const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
   const low = make(), high = make();
   return own = { low, high, env: environment(high.r) };
@@ -26,6 +29,7 @@ export async function prepare() {
     try { await api.compile(() => !!owner); if (!owner) api.draw(0); }
     finally { api.dispose(); }
   }
+  if (!owner && own) park([own.low, own.high]);
 }
 
 /**
@@ -136,6 +140,7 @@ export function start(root, o) {
       if (owner !== my) return; // 次の発動がもう同じ描く面を使っている
       owner = null; api?.dispose(); api = null;
       for (const c of layers) c.remove();
+      park([low, high]);
     }, 700);
     landedOk();
   };

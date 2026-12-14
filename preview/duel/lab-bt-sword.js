@@ -17,9 +17,12 @@ const STILL_GAP = 41;   // 浮いているだけの間は1秒に約24回だけ�
 
 export const load = () => part.load?.();
 
+/** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
+const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
 let core = null, current = null; // 描く面は1組を使い回すので、残す演出も1つだけ
 function surfaces() {
-  if (core) return core;
+  if (core && !core.low.r.getContext().isContextLost() && !core.high.r.getContext().isContextLost()) return core; // 端末に消された面は作り直す
+  if (core) for (const s of [core.low, core.high]) { s.r.dispose(); s.r.domElement.remove(); }
   const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
   const low = make(), high = make();
   return core = { low, high, env: environment(high.r) };
@@ -119,6 +122,7 @@ export async function prepare() {
   await compileBit(s.scene, s.camera, [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env]], steps);
   s.render(true); await tick();
   s.dispose();
+  if (!current) park([low, high]);
 }
 
 /**
@@ -171,7 +175,7 @@ export function hold(host, { activate = false, zone = '0:st:2', turns = 0, uid =
     if (!alive) return; alive = false; cancelAnimationFrame(raf); if (current === close) current = null;
     for (const e of [mat, lowEl, highEl, style]) e.remove();
     for (const e of root.querySelectorAll('.fx3h-up')) e.classList.remove('fx3h-up', 'fx3h-rel', 'fx3h-z5', 'fx3h-z30');
-    scene.dispose(); resolveDone();
+    scene.dispose(); park([low, high]); resolveDone();
   };
 
   const tick = now => {

@@ -33,9 +33,11 @@ const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 
 const HOLE = `uniform float open;
   float holeD(vec2 p){ float a = atan(p.y, p.x); float rb = open * (.78 + .12 * sin(a * 3. + 1.3) + .08 * sin(a * 7. + .4) + .05 * sin(a * 13. + 2.1)) + (n2(p * 7.) - .5) * .07 * open; return length(p * vec2(1.06, .9)) - rb; }`;
 
-const pool = [];
+/** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
+const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
+const pool = globalThis.__fxSurfPool ||= []; // 墓地・召喚の演出で、同じ描く面を回して使う（端末の面の数の上限を超えない）
 function borrow() {
-  if (pool.length) return pool.pop();
+  while (pool.length) { const s = pool.pop(); if (!s.r.getContext().isContextLost()) return s; s.r.dispose(); }
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: false });
   r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false;
   return { r, post: bloomPipeline(r), env: environment(r) };
@@ -1096,7 +1098,7 @@ export function build(ctx) {
       gone = true;
       high.r.setRenderTarget(null); high.r.clear(); canvas.style.translate = ''; canvas.remove();
       scene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.uniforms?.map?.value?.dispose(); } });
-      pool.push(high);
+      park([high]); pool.push(high);
     },
   };
   return api;

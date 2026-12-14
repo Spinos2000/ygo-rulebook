@@ -39,6 +39,16 @@ export function snapshotOf(info) {
   return { snap: freeze(snap), defs };
 }
 
+/* WebGL が使えるかは、1回だけ調べる（調べた描く面はすぐ捨てる）。毎回作ると描く面がたまり、上限を超えて演出の面が古い順に消され、何も映らなくなる（12-14） */
+const glOk = new WeakSet();
+function webglOk(doc) {
+  if (glOk.has(doc)) return true;
+  const c = doc.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl');
+  if (!g) return false;
+  glOk.add(doc); g.getExtension?.('WEBGL_lose_context')?.loseContext();
+  return true;
+}
+
 /** 端末が重い・動きを減らす設定・WebGLが無い時は、差しこみ口を使わない（今の演出のまま） */
 export function deviceCanPlugin(env = globalThis) {
   try {
@@ -48,7 +58,7 @@ export function deviceCanPlugin(env = globalThis) {
     const off = (() => { try { return env.localStorage && env.localStorage.getItem('ygo-fx-plugin'); } catch { return null; } })();
     if (off === 'off') return false;
     if (/[?&]fx=2d(&|$)/.test(String((env.location && env.location.search) || ''))) return false;
-    if (env.document && !(() => { const c = env.document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); })()) return false;
+    if (env.document && !webglOk(env.document)) return false;
     return true;
   } catch { return false; }
 }

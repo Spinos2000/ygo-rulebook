@@ -23,9 +23,11 @@ const bump = (t, a, b) => Math.sin(seg(t, a, b) * Math.PI);
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /* 描く面は借りて返す（ほかの演出と同時でも、面を取り合わない） */
-const pool = [];
+/** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
+const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
+const pool = globalThis.__fxSurfPool ||= []; // 墓地・召喚の演出で、同じ描く面を回して使う（端末の面の数の上限を超えない）
 function borrow() {
-  if (pool.length) return pool.pop();
+  while (pool.length) { const s = pool.pop(); if (!s.r.getContext().isContextLost()) return s; s.r.dispose(); }
   const r = new THREE.WebGLRenderer({ alpha: true, antialias: false });
   r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false;
   return { r, post: bloomPipeline(r), env: environment(r) };
@@ -242,7 +244,7 @@ export function build(ctx) {
       gone = true;
       high.r.setRenderTarget(null); high.r.clear(); canvas.remove();
       scene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.uniforms?.map?.value?.dispose(); } });
-      pool.push(high);
+      park([high]); pool.push(high);
     },
   };
   return api;

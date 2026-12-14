@@ -17,7 +17,8 @@ let core = null;
 
 /** 描く場・景色・にじみは、ページに1組だけ */
 function stageCore() {
-  if (core) return core;
+  if (core && !core.renderer.getContext().isContextLost()) return core;
+  if (core) { core.renderer.dispose(); core.canvas.remove(); } // 端末に消された面は作り直す
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
   if (BOARD) { renderer.setClearColor(0x000000, 0); renderer.debug.checkShaderErrors = false; } // 対戦：誤りの確認の問い合わせは、裏の作業が終わるまで画面を待たせる
   const canvas = renderer.domElement;
@@ -36,8 +37,11 @@ function make(mod, host) {
   // 卓の中のスマホ用は 1.1。ほかは端末の細かさ（単体の枠のスマホ用は lab-3d.js が devicePixelRatio を直している）
   const ratio = Math.min(part.ratio || 1.75, INLINE && LIGHT ? 1.1 : devicePixelRatio || 1);
   let W = 0, H = 0;
+  // 自分の描く面を持つ部品（lab-battle45.js）は、この場の面には何も描かない。面は小さくしておく（iPhone の面の記憶を使わない）
+  const own = !!part.compile;
   const layout = () => {
     W = innerWidth; H = innerHeight;
+    if (own) { renderer.setPixelRatio(1); renderer.setSize(1, 1, false); post.size(1, 1); part.layout?.(W, H, new THREE.Vector2(1, 1)); camera.updateProjectionMatrix(); return; }
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(W, H, false); camera.aspect = W / H;
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y);
