@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261214-0830-90127fe581';
-import { fullThink } from './ai/levels.js?v=20261214-0830-90127fe581';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261214-0830-90127fe581';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261214-0830-90127fe581';
-import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261214-0830-90127fe581';
-import { createFxPlugin } from './fx-plugin.js?v=20261214-0830-90127fe581';
-import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261214-0830-90127fe581';
-import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261214-0830-90127fe581';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261214-0830-90127fe581';
-import { firstEntrance } from './aces.js?v=20261214-0830-90127fe581';
-import { RULINGS } from './data/rulings.js?v=20261214-0830-90127fe581';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261214-0830-90127fe581';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261214-0830-90127fe581';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261214-0830-90127fe581';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261214-0830-e0733f7b96';
+import { fullThink } from './ai/levels.js?v=20261214-0830-e0733f7b96';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261214-0830-e0733f7b96';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261214-0830-e0733f7b96';
+import { playBattle, playSummon, rarityOf, cardImg, backImg } from './fx.js?v=20261214-0830-e0733f7b96';
+import { createFxPlugin } from './fx-plugin.js?v=20261214-0830-e0733f7b96';
+import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261214-0830-e0733f7b96';
+import { playSignature, sigKey, startSwirl, stopSwirl, playPickLanding, startTerra, startHold, endHold, playRitual, startFieldAmbient, playTombSummon, setFieldBlue, dimSeal, dimOpen, dimSealed, dimClear } from './sig.js?v=20261214-0830-e0733f7b96';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261214-0830-e0733f7b96';
+import { firstEntrance } from './aces.js?v=20261214-0830-e0733f7b96';
+import { RULINGS } from './data/rulings.js?v=20261214-0830-e0733f7b96';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261214-0830-e0733f7b96';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261214-0830-e0733f7b96';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261214-0830-e0733f7b96';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261214-0830-90127fe581';
+import { joinSiteRoom } from './net/site-room.js?v=20261214-0830-e0733f7b96';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261214-0830-90127fe581';
-import { CARD_POOL } from './data/cardpool.js?v=20261214-0830-90127fe581';
-import { DECKS } from './data/decks.js?v=20261214-0830-90127fe581';
-import { SCRIPTS } from './cards/index.js?v=20261214-0830-90127fe581';
+} from './engine/game.js?v=20261214-0830-e0733f7b96';
+import { CARD_POOL } from './data/cardpool.js?v=20261214-0830-e0733f7b96';
+import { DECKS } from './data/decks.js?v=20261214-0830-e0733f7b96';
+import { SCRIPTS } from './cards/index.js?v=20261214-0830-e0733f7b96';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1024,7 +1024,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261214-0830-90127fe581', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261214-0830-e0733f7b96', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1044,6 +1044,7 @@ const deckNames = () => deckCodes().map(c => DECKS[c]?.name ?? '');
 /** 今の状態で CPU の考えを出す（Worker が使えなければこの画面の中で） */
 function think(state) {
   if (state.askZone) state = { ...state, askZone: undefined };
+  if (OPTS.test) return Promise.resolve({ ok: true, thought: { action: OPTS.test.decide(state) } }); // 試し対戦：決まった手を指す
   const local = () => new Promise(res => setTimeout(() => {
     try { res({ ok: true, thought: fullThink(state, { deckCodes: deckCodes() }, deckNames()) }); /* CPUはいつも全力（考える場所が使えない時の予備も同じ） */ } catch (e) { res({ ok: false, error: e.message }); }
   }, 30));
@@ -1518,8 +1519,8 @@ function newDuel(quiet = false) {
   const first = Object.values(DECKS)[0];
   const d0 = DECKS[$('#deck0').value] ?? first, d1 = DECKS[$('#deck1').value] ?? first;
   const f = $('#first').value;
-  S = createGame({ pool: CARD_POOL, decks: [d0, d1], firstPlayer: f === 'r' ? undefined : Number(f) });
-  try { fxPlugin.warm([...new Set([...d0.main, ...d1.main, ...d0.extra, ...d1.extra].map(c => CARD_POOL[c] && CARD_POOL[c].name).filter(Boolean))]); } catch { /* 先の準備は任意 */ } // 差しこみ口の演出を、デッキのカードの分だけ先に準備
+  S = OPTS.test ? OPTS.test.state() : createGame({ pool: CARD_POOL, decks: [d0, d1], firstPlayer: f === 'r' ? undefined : Number(f) }); // 試し対戦（test.html）は決まった盤面から
+  try { fxPlugin.warm([...new Set((OPTS.test ? Object.values(S.cards).map(c => c.code) : [...d0.main, ...d1.main, ...d0.extra, ...d1.extra]).map(c => CARD_POOL[c] && CARD_POOL[c].name).filter(Boolean))]); } catch { /* 先の準備は任意 */ } // 差しこみ口の演出を、デッキのカードの分だけ先に準備
   S.askZone = netMode() ? [0, 1] : cpuMode() ? [0] : [0, 1]; // オンライン：2台とも同じ [0, 1]（席ごとにちがうと、マスの答えの数がずれて「ずれ」になる。MIMIの確かめ）
   history = []; selected = null; pick = []; sheet = null; peek = false; lastLp = [S.players[0].lp, S.players[1].lp]; glowDone.clear(); costShown.clear(); askNotes = []; heldAnims = []; dimDrop(); earlySig.clear(); trace = []; thinking = null; oppWait = null; aceSeen = new Set();
   closeMenu();
@@ -2035,7 +2036,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261214-0830-90127fe581';
+const DUEL_BUILD = '20261214-0830-e0733f7b96';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -4443,7 +4444,7 @@ document.addEventListener('keydown', e => {
 });
 $('#undo').onclick = undo;
 $('#homeBtn').onclick = () => { suReturn = false; placeholder = true; openSetup('home'); };
-$('#newDuel').onclick = () => { if (cpuMode()) { suReturn = false; openSetup(); } else newDuel(); };
+$('#newDuel').onclick = () => { if (cpuMode() && !OPTS.test) { suReturn = false; openSetup(); } else newDuel(); };
 // 効果音：ブラウザは操作の後でないと音を出せないので、最初に触った時に準備する
 root.addEventListener('pointerdown', unlock, { passive: true });
 $('#soundBtn').onclick = () => { setSoundEnabled(!soundEnabled()); renderSoundBtn(); if (soundEnabled()) play(['spell']); };
@@ -4506,6 +4507,8 @@ export function boot(root, opts = {}) {
       if (ONLINE && vs && /^\d{4}$/.test(String(vs))) { if (setupOpen()) closeSetup(); openNet(); netUi.key = String(vs); netConnect(false); return; }
       if (opts.entry === 'net') openNetEntry(); // サイトの［オンライン対戦］から来た時は、そのままオンラインの準備（キー・招待）へ
     };
+    // 試し対戦（test.html）：opts.test = { state(), decide(state) }。保存・戦績・ガイドなし。演出は必ず「あり」（端末の設定は書きかえない）
+    if (opts.test) { $('#mode').value = 'cpu'; $('#hideOppRow').hidden = true; $('#chainMode').value = 'auto'; $('#fxMode').value = 'full'; cpuLevel = CPU_LEVEL; newDuel(true); return; }
     if (opts.demo) { $('#mode').value = 'hot'; $('#hideOppRow').hidden = false; newDuel(true); joinVs(); return; }
     // 全力のCPUとすぐ対戦する DEMO（cpu-demo.html）：opts.quick = [あなたのデッキ, CPUのデッキ]。先攻・後攻はランダム
     if (opts.quick) { $('#mode').value = 'cpu'; $('#hideOppRow').hidden = true; for (const i of [0, 1]) if (DECKS[opts.quick[i]]) $(`#deck${i}`).value = opts.quick[i]; $('#first').value = 'r'; cpuLevel = CPU_LEVEL; showDeckFmt(); newDuel(); joinVs(); return; }

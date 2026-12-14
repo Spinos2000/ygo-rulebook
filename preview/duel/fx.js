@@ -1,7 +1,7 @@
 // 攻撃の演出（キャンバスに描く）。種族ごとの攻撃・命中・カードの壊れ方と、神（幻神獣族・創造神族）の特別な演出。
 // playBattle() は演出が終わったら解決する Promise を返す。カードの位置は画面上の四角（getBoundingClientRect）で受け取る
-import { partnerLine } from './lines.js?v=20261214-0830-90127fe581';
-import { boardPath } from './board-tilt.js?v=20261214-0830-90127fe581';
+import { partnerLine } from './lines.js?v=20261214-0830-e0733f7b96';
+import { boardPath } from './board-tilt.js?v=20261214-0830-e0733f7b96';
 const TAU = Math.PI * 2;
 
 /* ---------- 相棒のひと言：着地したカードのそばに、短い吹き出しを2.4秒ほど出す ---------- */

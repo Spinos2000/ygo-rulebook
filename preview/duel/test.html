@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>試し対戦：チェーン3</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap"></noscript>
+<style>
+/* 対戦画面そのものは duel-ui.js（Shadow DOM の中）。このページは色を --d-* で渡すだけ */
+:root {
+  /* ルールブックのサイト（デザイン v5・3寮カラー）と同じ色 */
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
+  --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+}
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 500 }
+#intro { max-width: 480px; margin: 0 auto; padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 14px }
+#intro h1 { font-size: 22px; font-weight: 900; margin: 0 }
+#intro p { margin: 0; font-size: 16px; line-height: 1.7 }
+#intro ol { margin: 0; padding: 14px 14px 14px 36px; display: grid; gap: 10px; line-height: 1.7; background: var(--d-panel); border: 1px solid var(--d-line); border-radius: 6px }
+#go { font-family: inherit; font-weight: 700; font-size: 18px; min-height: 52px; border: 0; border-radius: 4px; background: var(--d-accent); color: #fff; cursor: pointer }
+[hidden] { display: none !important }
+</style>
+<section id="intro">
+  <h1>試し対戦：チェーン3</h1>
+  <p>決まった盤面から始まります。戦績には記録せず、ふだんの対戦の続きも変わりません。</p>
+  <ol>
+    <li>手札の「死者蘇生」を発動し、「ブラック・マジシャン」を選ぶ（CPUが「神の宣告」でチェーン2）</li>
+    <li>伏せてある「神の宣告」を発動（チェーン3）。蘇生のあと、CPUの「奈落の落とし穴」</li>
+    <li>続き：「リビングデッドの呼び声」→ 直接攻撃（ミラーフォース）→ メインフェイズ2で「X－ヘッド・キャノン」を召喚（激流葬）</li>
+  </ol>
+  <p>やり直す時は、メニューの「新しいデュエル」を押してください。</p>
+  <button type="button" id="go">始める</button>
+</section>
+<div id="duel-host"></div>
+<script type="module">
+import { mountDuel } from './embed.js?v=20261214-0830-e0733f7b96';
+import { chain3State, chain3Decide } from './ai/try-duel.js?v=20261214-0830-e0733f7b96';
+// 入口は test.html?test=chain3（今はこの1つだけ）
+document.getElementById('go').onclick = () => {
+  document.getElementById('intro').hidden = true;
+  // 保存の名前（storageKey）と戦績の受け取り（onResult）を渡さない＝何も残さない
+  mountDuel(document.getElementById('duel-host'), { test: { state: chain3State, decide: chain3Decide } });
+};
+</script>
