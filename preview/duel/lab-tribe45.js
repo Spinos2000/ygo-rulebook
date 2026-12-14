@@ -15,7 +15,7 @@ import { softMotes } from './lab-soft.js';
 import { card3, fieldFace } from './lab-summon45.js?v=20261218110000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800 };
+export const DUR = { dfiend: 1800, dmage: 1800, lmech: 1800, dwar: 1800, ddragon: 1800, ewar: 1800, ldragon: 1800 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -967,7 +967,350 @@ function dragon({ here, U, R, SLAM, deg }) {
   };
 }
 
-const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon };
+/* ---------- 地・戦士族：夕日の荒野にせり上がる石の闘技場・琥珀の砂煙・抜き上がる大剣と盾・斜めの一閃（暗い夕暮れから黄金へ） ----------
+   6素材：メイン背景＝夕焼けの荒野と、せり上がる石の闘技場（段の石床・折れた石柱）／背景エフェクト＝琥珀の砂煙の風／メインオブジェクト＝召喚した札
+          ／その横＝地面から抜き上がる1本の大剣／サブ＝立ち上がる盾と跳ねる石片／メインエフェクト＝斜めに斬る一閃 → 地割れと黄土の衝撃波・揺れ */
+/* 夕焼けの荒野：札の奥に立つ幕。地平の赤い光・たなびく雲・遠い台地の影 */
+function duskSky(parent, U) {
+  const u = { k: { value: 0 }, time: { value: 0 }, burst: { value: 0 } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(U * 8, U * 3.2).translate(0, U * 1.6, 0).rotateX(Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 v; uniform float k, time, burst; ${NOISE}
+      void main(){ float x = (v.x - .5) * 2.;
+        vec3 col = mix(vec3(1.05, .5, .12), vec3(.42, .08, .06), smoothstep(.1, .45, v.y)); col = mix(col, vec3(.07, .025, .09), smoothstep(.4, .85, v.y));
+        float cl = fb(vec2(v.x * 5. + time * .5, v.y * 16.)); col = mix(col, vec3(1.15, .62, .24), smoothstep(.55, .8, cl) * (1. - v.y) * .7); col *= 1. - smoothstep(.62, .85, fb(vec2(v.x * 3. - time * .3, v.y * 9. + 4.))) * .35;
+        float glow = exp(-pow((v.x - .5) * 3.2, 2.) - pow((v.y - .14) * 6., 2.)); col += vec3(1.3, .8, .3) * glow;
+        float far = .13 + floor(fb(vec2(v.x * 9., 2.)) * 6.) * .028; float near = .06 + fb(vec2(v.x * 6. + 8., 5.)) * .1;
+        if (v.y < far) col = vec3(.16, .045, .035) * (.8 + fb(v * vec2(60., 40.)) * .5) + vec3(.5, .2, .05) * smoothstep(far - .012, far, v.y);
+        if (v.y < near) col = vec3(.045, .016, .014) * (.8 + fb(v * vec2(80., 50.)) * .6);
+        col += vec3(.5, .32, .1) * burst;
+        float al = k * (1. - smoothstep(.42, .98, v.y)) * (1. - smoothstep(.6, 1., abs(x))); if (al < .01) discard;
+        gl_FragColor = vec4(min(col, vec3(1.3)), al); }` }));
+  m.renderOrder = -2.5; parent.add(m);
+  return { m, u };
+}
+/* 闘技場の床：扇形の石を2重に並べた段。下からせり上がる */
+function arena(parent, U, mat) {
+  const list = [];
+  [[12, 1.02, 1.52, .26, .03], [18, 1.58, 2.18, .34, .15]].forEach(([n, r0, r1, depth, top], ring) => {
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * Math.PI * 2 + .014 + ring * .12, a1 = (i + 1) / n * Math.PI * 2 - .014 + ring * .12, s = new THREE.Shape();
+      s.absarc(0, 0, r1 * U, a0, a1, false); s.absarc(0, 0, r0 * U, a1, a0, true);
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: depth * U, bevelEnabled: true, bevelThickness: U * .025, bevelSize: U * .02, bevelSegments: 1, curveSegments: 4 }).translate(0, 0, -depth * U), mat);
+      const front = Math.sin((a0 + a1) / 2) < -.45;                                  // 手前は低く（札を隠さない）
+      parent.add(m); list.push({ m, top: U * (front ? .02 : top + H(i + ring * 40) * .05), deep: depth * U, delay: ring * 90 + H(i + ring * 17) * 140 });
+    }
+  });
+  return (t, SLAM) => {
+    for (const s of list) {
+      const up = out(seg(t, 60 + s.delay, 330 + s.delay)), down = io(seg(t, 1430 + (230 - s.delay) * .3, 1710 + (230 - s.delay) * .3)), v = up * (1 - down);
+      s.m.visible = v > .02; s.m.position.z = lerp(-s.deep, s.top, v) - bump(t, SLAM + s.delay * .25, SLAM + 200 + s.delay * .25) * U * .08;
+    }
+  };
+}
+/* 丸盾：ふくらんだ面・金の縁と鋲・帯の紋 */
+function shield(parent, U, face, gold) {
+  const g = new THREE.Group(), prof = [[0, .2], [.18, .18], [.36, .12], [.5, .04], [.56, 0]].map(([x, y]) => new THREE.Vector2(x * U, y * U));
+  const dome = new THREE.Mesh(new THREE.LatheGeometry(prof, 36).rotateX(Math.PI / 2), face);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(U * .56, U * .045, 10, 40), gold);
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(U * .12, 16, 10), gold); boss.position.z = U * .2; boss.scale.z = .7;
+  const bars = [0, Math.PI / 2].map(a => { const b = new THREE.Mesh(new THREE.BoxGeometry(U * .98, U * .07, U * .03), gold); b.rotation.z = a; b.position.z = U * .1; return b; });
+  g.add(dome, rim, boss, ...bars);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, s = new THREE.Mesh(new THREE.SphereGeometry(U * .03, 8, 6), gold); s.position.set(Math.cos(a) * U * .47, Math.sin(a) * U * .47, U * .08); g.add(s); }
+  parent.add(g); return g;
+}
+/* 一閃：左奥の高い所から右手前の地面へ走る、三日月の光の刃 */
+function slash(parent, U) {
+  const N = 60, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const v = i / N, x = U * lerp(-3, 2.9, v), y = U * (lerp(1.5, -1.5, v) + Math.sin(v * Math.PI) * .55), z = U * (lerp(2.9, .1, v) + Math.sin(v * Math.PI) * .35), w = U * .62 * Math.sin(v * Math.PI) ** .8;
+    pos.push(x, y, z, x - w * .45, y - w * .8, z - w * .35); uv.push(v, 1, v, 0);
+    if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const u = { k: { value: 0 }, head: { value: 0 }, time: { value: 0 } };
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 v; uniform float k, head, time; ${NOISE}
+      void main(){ float back = head - v.x; if (back < 0.) discard;
+        float n = fb(vec2(v.x * 9. - time * 12., v.y * 9.)), edge = exp(-(1. - v.y) * 9.), body = pow(v.y, 2.2) * smoothstep(.25, .75, n + v.y * .35);
+        float al = (edge * 1.3 + body * .8) * exp(-back * 1.5) * k; if (al < .01) discard;
+        vec3 col = mix(vec3(.9, .32, .04), vec3(1.5, 1.2, .7), edge) + vec3(.6, .5, .3) * exp(-back * 14.);
+        gl_FragColor = vec4(col, min(1., al)); }` }));
+  m.renderOrder = 4.5; m.frustumCulled = false; parent.add(m);
+  return { m, u };
+}
+/* 一閃の地割れ：盤を斜めに走る、ぎざぎざの深い裂け目と黄金の光 */
+function fissure(parent, U) {
+  const u = { k: { value: 0 }, head: { value: 0 }, wide: { value: 0 }, time: { value: 0 } };
+  const m = plane(U * 7, U * 1.2, u, 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    `varying vec2 v; uniform float k, head, wide, time; ${NOISE}
+      void main(){ if (v.x > head) discard; float end = sin(clamp(v.x, 0., 1.) * 3.14159);
+        float y = v.y - .5 + (n2(vec2(v.x * 26., 1.)) - .5) * .22 + (n2(vec2(v.x * 70., 4.)) - .5) * .07;
+        float w = wide * .085 * end * (.5 + n2(vec2(v.x * 15., 9.))); float d = abs(y) - w;
+        float al = 0.; vec3 col = vec3(0.);
+        if (d < 0.) { col = mix(vec3(1.6, 1.15, .45), vec3(.06, .02, .0), smoothstep(-w * .9, 0., d)); al = 1.; }
+        else { float g = exp(-d * 17.) * end; col = vec3(1.1, .55, .08); al = g * .85; }
+        al *= k; if (al < .01) discard; gl_FragColor = vec4(col, al); }`);
+  m.rotation.z = Math.atan2(-3, 5.9); m.position.z = .2 * U; m.renderOrder = .5; parent.add(m);
+  return { m, u };
+}
+
+function earthWarrior({ here, U, R, SLAM, deg }) {
+  mask(here, U * 9);
+  const sky = duskSky(here, U); sky.m.position.set(0, U * 2.3, 0);
+  const ground = crackGround(here, R * 1.08, { dark: [.05, .022, .006], glow: [.85, .34, .03], hot: [1.2, .85, .35], strength: .72 });
+  const sandstone = new THREE.MeshStandardMaterial({ map: rockTex('#8a6a45', 'rgba(230,196,140,.5)'), roughness: .9, metalness: .04, emissive: 0x1a0d04, flatShading: true, envMapIntensity: .6 });
+  const floorUp = arena(here, U, sandstone);
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd9d4c8, metalness: .95, roughness: .22, envMapIntensity: 2, emissive: 0x141008 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd59a3c, metalness: .88, roughness: .3, envMapIntensity: 1.6, emissive: 0x1c0d00 });
+  const leather = new THREE.MeshStandardMaterial({ color: 0x57301c, roughness: .7, metalness: .2 });
+  const bronze = new THREE.MeshStandardMaterial({ color: 0x8b4a22, metalness: .75, roughness: .38, emissive: 0x160800, side: THREE.DoubleSide, envMapIntensity: 1.5 });
+
+  /* 折れた石柱：闘技場の奥に立つ */
+  const pillars = [[-2.05, 1.05, 1.5], [2.05, 1.05, 1.9], [-1.3, 1.9, 2.0], [1.3, 1.9, 1.35]].map(([x, y, h], i) => {
+    const g = new THREE.Group(); here.add(g);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(U * .17, U * .2, U * h, 10, 3).rotateX(Math.PI / 2).translate(0, 0, U * h / 2), sandstone);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(U * .5, U * .5, U * .14), sandstone); foot.position.z = U * .07;
+    const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(U * .2, 0), sandstone); cap.position.z = U * h; cap.scale.z = .45; cap.rotation.set(.3 * (i % 2 ? 1 : -1), .25, i);
+    g.add(body, foot, cap); g.position.set(x * U, y * U, 0);
+    return { g, h, i };
+  });
+
+  const great = sword(here, U * 2.7, steel, gold, leather);                        // 大剣：札の後ろから抜き上がる
+  const shields = [-1, 1].map(s => ({ s, g: shield(here, U * 1.15, bronze, gold) }));
+  const cut = slash(here, U), rift = fissure(here, U);
+  const NR = LIGHT ? 26 : 46, chips = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), sandstone, NR), dummy = new THREE.Object3D();
+  chips.frustumCulled = false; here.add(chips);
+  const sand = puffs(here, LIGHT ? 48 : 86, deg);
+  const lamp = new THREE.PointLight(0xff9a2a, 0, U * 8, 1.4); lamp.position.set(0, U * .6, U * .9); here.add(lamp);
+  const flash = new THREE.PointLight(0xffd58a, 0, U * 12, 1.3); flash.position.set(0, -U * 1.5, U * 1.7); here.add(flash);
+  const CUT = SLAM - 90;
+
+  return {
+    rim: [1.6, .95, .25],
+    dust: [[.3, .18, .07], [2.8, 1.8, .6]],
+    lights: [0x9a7450, 0xffd9a8],
+    quakes: [[200, 6, 260], [600, 4, 200], [CUT + 120, 7, 260]],
+    paint(t, time) {
+      const k = io(seg(t, 0, 240)) * (1 - io(seg(t, 1500, 1790))), fade = 1 - io(seg(t, 1580, 1760));
+      const burst = bump(t, CUT, CUT + 420);
+      sky.u.k.value = k; sky.u.time.value = time; sky.u.burst.value = burst; sky.m.visible = k > .004;
+      ground.u.k.value = k; ground.u.cr.value = out(seg(t, 0, 380)) * (1 - io(seg(t, 1500, 1760))); ground.u.time.value = time; ground.u.burst.value = burst; ground.m.visible = k > .004;
+      floorUp(t, SLAM);
+      for (const p of pillars) { const up = out(seg(t, 160 + p.i * 60, 480 + p.i * 60)), down = io(seg(t, 1420, 1720)); p.g.position.z = -U * (p.h + .3) * (1 - up * (1 - down)); p.g.visible = up > .01 && down < .99; }
+      { const up = out(seg(t, 260, 760)), down = io(seg(t, 1440, 1740)), jolt = t > 600 ? Math.exp(-(t - 600) / 90) * Math.sin((t - 600) / 18) * .05 : 0;
+        great.visible = up > .01 && down < .99;
+        great.position.set(0, U * 1.45, lerp(-U * 3.3, -U * .12, up) + bump(t, 620, 1000) * U * .18 - down * U * 3.3);
+        great.rotation.set(-.06, jolt, Math.sin(seg(t, 300, 760) * Math.PI) * .25); }
+      for (const h of shields) {
+        const up = out(seg(t, 420 + (h.s > 0 ? 70 : 0), 800 + (h.s > 0 ? 70 : 0))), down = io(seg(t, 1400, 1700));
+        h.g.visible = up > .01 && down < .99;
+        h.g.position.set(h.s * U * (1.42 + bump(t, SLAM, SLAM + 260) * .12), U * .55, lerp(-U * 1.1, U * .82, up) - down * U * 2);
+        h.g.rotation.set(Math.PI / 2 - .35, h.s * (-.42 + (1 - up) * 3.4), 0);
+      }
+      cut.u.head.value = out(seg(t, CUT, CUT + 150)) * 1.25; cut.u.k.value = t > CUT && t < CUT + 480 ? 1 - seg(t, CUT + 190, CUT + 480) : 0; cut.u.time.value = time; cut.m.visible = cut.u.k.value > .01;
+      rift.u.head.value = out(seg(t, CUT + 70, CUT + 210)); rift.u.wide.value = out(seg(t, CUT + 90, CUT + 260)) * (1 - .5 * io(seg(t, 1500, 1700))); rift.u.k.value = t > CUT + 70 ? 1 - io(seg(t, 1500, 1760)) : 0; rift.u.time.value = time; rift.m.visible = rift.u.k.value > .01;
+      for (let i = 0; i < NR; i++) {
+        const born = (i % 2 ? CUT + 90 : 130) + H(i + 30) * 110, q = seg(t, born, born + 480 + H(i + 31) * 320), a = H(i + 32) * 6.283, r = U * (.85 + H(i + 33) * .7 + out(q) * .8);
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r, U * (q * (2.2 + H(i + 34) * 3) - q * q * (2.4 + H(i + 34) * 3)));
+        dummy.rotation.set(q * 7 + i, q * 5 + i * 2, i); dummy.scale.setScalar(q > 0 && q < 1 ? U * (.045 + H(i + 35) ** 2 * .14) * fade : 0); dummy.updateMatrix(); chips.setMatrixAt(i, dummy.matrix);
+      }
+      chips.instanceMatrix.needsUpdate = true;
+      for (let n = 0; n < sand.n; n++) {
+        if (n % 3) {                                                             // 荒野を吹き抜ける琥珀の砂煙
+          const born = 40 + H(n + 500) * 1050, q = seg(t, born, born + 560 + H(n + 501) * 380); if (q <= 0 || q >= 1) { sand.off(n); continue; }
+          const lane = (H(n + 502) - .45) * U * 4.4, x = lerp(2.7, -2.7, (H(n + 503) * .55 + q * .55) % 1) * U;
+          sand.put(n, x, lane + Math.sin(q * 5 + n) * U * .12, .06 + H(n + 504) ** 2 * U * .7, U * (.8 + H(n + 505) * 1.2), Math.sin(q * Math.PI) * .7 * k, q * .7, [.09, .045, .012], [.72, .45, .17], (H(n + 506) - .5) * .8);
+        } else {                                                                 // 一閃の衝撃波：黄土の壁が外へ
+          const born = (n % 2 ? CUT + 100 : 180) + H(n + 510) * 70, q = seg(t, born, born + 500 + H(n + 511) * 260); if (q <= 0 || q >= 1) { sand.off(n); continue; }
+          const a = H(n + 512) * 6.283, r = U * (.55 + out(q) * (.9 + H(n + 513) * 1.1));
+          sand.put(n, Math.cos(a) * r, Math.sin(a) * r, .08 + out(q) * U * H(n + 514) * .8, U * (.6 + q), Math.min(1, (1 - q) * 1.15) * fade, q * .8, [.16, .08, .02], [1.0, .68, .3], a);
+        }
+      }
+      lamp.intensity = U * U * (8 * k + 14 * burst);
+      flash.intensity = 26 * U * U * burst;
+    },
+    motes(t, motes) {
+      { const q = seg(t, 300, 800); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 26 : 48); n++) {   // 大剣が抜ける時の火花
+        const a = H(n + 40) * 6.283, v = U * (.1 + H(n + 41) * .8), p = (q * 1.6 + H(n + 42)) % 1;
+        motes.put(Math.cos(a) * v * p * .9, U * 1.45 + Math.sin(a) * v * p * .4, U * (p * (1 + H(n + 43)) - p * p * 1.4) + .05, U * .035, [3.2, 2.1, .8], (1 - p) * (1 - q * .4)); } }
+      const k = seg(t, 120, 400) * (1 - seg(t, 1450, 1750));
+      for (let n = 0; n < (LIGHT ? 60 : 110); n++) {                            // 舞い上がる金の砂粒
+        const born = 150 + H(n + 60) * 1100, q = seg(t, born, born + 520 + H(n + 61) * 320); if (q <= 0 || q >= 1) continue;
+        const a = H(n + 62) * 6.283, rr = U * (.5 + H(n + 63) * 1.5);
+        motes.put(Math.cos(a) * rr - q * U * .7, Math.sin(a) * rr, out(q) * U * (.2 + H(n + 64) * 1.5), U * (.012 + H(n + 65) ** 2 * .05), n % 3 ? [2.6, 1.5, .4] : [3.2, 2.5, 1.2], Math.sin(q * Math.PI) * k);
+      }
+      { const q = seg(t, CUT + 80, CUT + 420); if (q > 0 && q < 1) { const d = [5.9, -3].map(v => v / 6.62);   // 裂け目から噴き上がる光の粒
+        for (let n = 0; n < (LIGHT ? 50 : 90); n++) { const s = (H(n + 700) - .5) * 5.4, side = (H(n + 701) - .5) * q * 1.2;
+          motes.put(U * (d[0] * s - d[1] * side), U * (d[1] * s + d[0] * side), U * (.15 + out(q) * H(n + 702) * 1.6), U * (.02 + H(n + 703) * .045), [3.4, 2.4, .9], (1 - q)); } } }
+    },
+  };
+}
+
+/* ---------- 光・ドラゴン族：割れる雲海と白い水晶の峰・天へ立つ青白い光の奔流（暗い夜明けから白へ） ----------
+   6素材：メイン背景＝割れる雲海と、せり上がる白い水晶の峰／背景エフェクト＝流れる雲と天の光の筋／メインオブジェクト＝召喚した札
+          ／その横＝天へ立つ光の奔流とらせんの翼風／サブ＝舞う光の鱗と水晶の破片／メインエフェクト＝夜明けの閃光・雲海が円く吹き飛ぶ・揺れ */
+const ADD = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending };
+const UVV = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+/* 雲海：盤の面に広がる白い雲。まん中が割れて口が開き、叩きつけで円く吹き飛ぶ */
+function cloudSea(parent, U) {
+  const u = { k: { value: 0 }, time: { value: 0 }, hole: { value: 0 }, blow: { value: 0 } };
+  const list = [0, 1, 2].map(lay => {
+    const m = plane(U * 6.4, U * 6.4, { ...u, lay: { value: lay } }, 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      `varying vec2 p; uniform float k, time, hole, blow, lay; ${NOISE}
+        void main(){ vec2 q = p / ${(U).toFixed(4)}; float r = length(q), a = atan(q.y, q.x) + r * .5;
+          float n = fb(q * (1.4 + lay * .5) + vec2(time * (.5 + lay * .3), lay * 5.)) * .65 + fb(vec2(cos(a), sin(a)) * 2.4 + vec2(r * 1.5 - time * 1.4, lay)) * .45;
+          float inner = smoothstep(hole + blow * 2.3 - .25, hole + blow * 2.3 + .35, r + (n - .5) * .7), outer = 1. - smoothstep(1.9 + blow, 3. + blow * .4, r);
+          float al = smoothstep(.42, .82, n) * inner * outer * k * (.85 - lay * .2); if (al < .01) discard;
+          vec3 col = mix(vec3(.2, .3, .55), vec3(1.02, 1.04, 1.12), smoothstep(.5, .86, n + lay * .06));
+          col += vec3(.45, .6, 1.) * exp(-abs(r - hole - blow * 2.3 - .15) * 4.) * (.5 + blow);
+          gl_FragColor = vec4(col, al); }`);
+    m.position.z = U * (.02 + lay * .11); m.renderOrder = -1 + lay * .1; parent.add(m); return m;
+  });
+  return { u, show: v => list.forEach(m => { m.visible = v; }) };
+}
+/* 天の光の筋：奥に立つ夜明けの幕 */
+function dawn(parent, U) {
+  const u = { k: { value: 0 }, time: { value: 0 }, burst: { value: 0 } };
+  const m = plane(U * 8, U * 3.6, u, UVV, `varying vec2 v; uniform float k, time, burst; ${NOISE}
+    void main(){ vec2 d = vec2((v.x - .5) * 2.2, v.y - .02); float a = atan(d.x, d.y), r = length(d);
+      vec3 col = mix(vec3(.55, .72, 1.05), vec3(.05, .09, .26), smoothstep(.08, .75, v.y));
+      float ray = smoothstep(.45, .85, fb(vec2(a * 9. + time * .35, 3.))) * exp(-r * 1.3); col += vec3(1., .95, .75) * ray * (.9 + burst);
+      col += vec3(1.1, 1., .8) * exp(-r * r * 14.) * (.7 + burst);
+      float star = step(.985, h2(floor(v * vec2(150., 70.)))) * smoothstep(.45, .8, v.y); col += vec3(.9) * star;
+      float ridge = .05 + fb(vec2(v.x * 11., 7.)) * .09; if (v.y < ridge) col = mix(vec3(.2, .3, .52), vec3(.75, .85, 1.05), smoothstep(ridge - .03, ridge, v.y));
+      float al = k * (1. - smoothstep(.45, .98, v.y)) * (1. - smoothstep(.6, 1., abs(v.x - .5) * 2.)); if (al < .01) discard;
+      gl_FragColor = vec4(min(col, vec3(1.3)), al); }`, { side: THREE.DoubleSide });
+  m.geometry.translate(0, U * 1.8, 0).rotateX(Math.PI / 2); m.renderOrder = -2.5; parent.add(m);
+  return { m, u };
+}
+/* 白い水晶の峰：六角の柱と尖った先を束にして、下からせり上げる */
+function crystals(parent, U, mat) {
+  const list = [];
+  [[-1.75, .2, 1.5], [1.78, .15, 1.75], [-1.45, 1.15, 2.3], [1.4, 1.2, 2.05], [-.72, 1.95, 2.6], [.75, 2.0, 2.9], [0, 2.3, 2.1], [-1.9, -.75, .8], [1.9, -.8, .72], [-1.05, -1.45, .42], [1.1, -1.5, .46]].forEach(([x, y, h], i) => {
+    const g = new THREE.Group(); parent.add(g);
+    for (let j = 0; j < 3; j++) {
+      const s = j ? .45 + H(i * 5 + j) * .25 : 1, r = U * .19 * (j ? .7 : 1), tall = U * h * s;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(r * .82, r, tall, 6).rotateX(Math.PI / 2).translate(0, 0, tall / 2), mat);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(r * .82, r * 2.6, 6).rotateX(Math.PI / 2).translate(0, 0, tall + r * 1.3), mat);
+      const one = new THREE.Group(); one.add(body, tip);
+      if (j) { const a = H(i * 9 + j) * 6.283; one.position.set(Math.cos(a) * U * .2, Math.sin(a) * U * .16, 0); one.rotation.set(-Math.sin(a) * .4, Math.cos(a) * .4, a); }
+      g.add(one);
+    }
+    g.position.set(x * U, y * U, 0); g.rotation.set(0, x * .07, i);
+    list.push({ g, deep: U * (h + .8), delay: H(i + 21) * 170 });
+  });
+  return t => {
+    for (const c of list) {
+      const up = out(seg(t, 130 + c.delay, 520 + c.delay)), down = io(seg(t, 1420 + (170 - c.delay) * .4, 1740 + (170 - c.delay) * .2));
+      c.g.visible = up > .01 && down < .99; c.g.position.z = -c.deep * (1 - up * (1 - down));
+    }
+  };
+}
+/* 光の奔流：天へ立つ筒を重ねる。中を光がかけ上がる */
+function torrent(parent, U, r, seed, col) {
+  const u = { k: { value: 0 }, grow: { value: 0 }, time: { value: 0 }, seed: { value: seed }, col: { value: new THREE.Vector3(...col) } };
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.25, r, U * 4.4, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, U * 2.2), new THREE.ShaderMaterial({ uniforms: u, ...ADD, vertexShader: UVV,
+    fragmentShader: `varying vec2 v; uniform float k, grow, time, seed; uniform vec3 col; ${NOISE}
+      void main(){ if (v.y > grow) discard;
+        float n = fb(vec2(v.x * 22. + seed + sin(v.x * 6.283) * 2., v.y * 3. - time * 5.)), line = smoothstep(.52, .86, n);
+        float al = (line * .85 + exp(-v.y * 7.) * .45 + .07) * (1. - smoothstep(.55, 1., v.y)) * (1. - smoothstep(grow - .08, grow, v.y) * .6) * k; if (al < .01) discard;
+        gl_FragColor = vec4(col + vec3(.8) * pow(line, 3.), min(1., al)); }` }));
+  m.renderOrder = 1.6; m.frustumCulled = false; parent.add(m);
+  return { m, u };
+}
+/* らせんの翼風：奔流に巻きつきながら昇る光の帯 */
+function helix(parent, U, i) {
+  const N = 90, pos = [], uv = [], idx = [], p0 = i / 3 * Math.PI * 2;
+  for (let n = 0; n <= N; n++) {
+    const v = n / N, a = p0 + v * Math.PI * 3.2, r = U * (.75 + v * .85), z = U * (.1 + v * 3.1), w = U * .2 * Math.sin(Math.min(1, v * .94 + .03) * Math.PI);
+    pos.push(Math.cos(a) * r, Math.sin(a) * r * .75, z - w, Math.cos(a) * r, Math.sin(a) * r * .75, z + w); uv.push(v, 0, v, 1);
+    if (n < N) idx.push(n * 2, n * 2 + 1, n * 2 + 2, n * 2 + 1, n * 2 + 3, n * 2 + 2);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const u = { k: { value: 0 }, head: { value: 0 }, time: { value: 0 }, seed: { value: i * 7.7 } };
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, ...ADD, vertexShader: UVV,
+    fragmentShader: `varying vec2 v; uniform float k, head, time, seed; ${NOISE}
+      void main(){ float back = head - v.x; if (back < 0.) discard;
+        float n = fb(vec2(v.x * 10. - time * 8. + seed, v.y * 4.)), al = exp(-back * 2.6) * smoothstep(0., .42, .5 - abs(v.y - .5) + (n - .5) * .3) * smoothstep(.25, .7, n + .1) * k; if (al < .01) discard;
+        gl_FragColor = vec4(mix(vec3(.3, .55, 1.2), vec3(1.2, 1.15, 1.), exp(-back * 9.)), al); }` }));
+  m.renderOrder = 2.4; m.frustumCulled = false; parent.add(m);
+  return { m, u };
+}
+
+function lightDragon({ here, U, R, SLAM, deg }) {
+  mask(here, U * 9);
+  const sky = dawn(here, U); sky.m.position.set(0, U * 2.5, 0);
+  const sea = cloudSea(here, U);
+  const ground = crackGround(here, R * 1.05, { dark: [.012, .03, .085], glow: [.2, .5, 1.1], hot: [1.1, 1.15, 1.25], strength: .7 });
+  const ice = rimLit(new THREE.MeshStandardMaterial({ color: 0xbfd4f4, metalness: .55, roughness: .12, flatShading: true, emissive: 0x1a2c58, envMapIntensity: 2.2 }), '.45, .75, 1.35');
+  const heave = crystals(here, U, ice);
+  const pearl = rimLit(new THREE.MeshStandardMaterial({ color: 0xf2f5ff, metalness: .75, roughness: .2, emissive: 0x24365e, envMapIntensity: 2 }), '.6, .9, 1.4');
+  const NS = LIGHT ? 30 : 52, scales = new THREE.InstancedMesh(scaleGeo(U * .26), pearl, NS), NR = LIGHT ? 22 : 38, shards = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), ice, NR), dummy = new THREE.Object3D();
+  scales.frustumCulled = shards.frustumCulled = false; here.add(scales, shards);
+  const beams = [torrent(here, U, U * .46, 1, [.8, .95, 1.3]), torrent(here, U, U * .84, 9, [.08, .3, 1.15])];
+  for (const b of beams) b.m.position.set(0, U * .95, 0);
+  beams[1].m.material.blending = THREE.NormalBlending;                          // 外側は濃い青（白い雲の上でも柱に見える）
+  const ribbons = [0, 1, 2].map(i => helix(here, U, i)); for (const r of ribbons) r.m.position.y = U * .5;
+  const mist = puffs(here, LIGHT ? 40 : 72, deg);
+  const under = new THREE.PointLight(0x6fa8ff, 0, U * 8, 1.5); under.position.set(0, U * .8, U * .6); here.add(under);
+  const flash = new THREE.PointLight(0xfff2d0, 0, U * 12, 1.3); flash.position.set(0, -U * 1.5, U * 1.7); here.add(flash);
+  const RISE = 560;
+
+  return {
+    rim: [.7, 1.25, 2.2],
+    dust: [[.3, .45, .8], [1.9, 2.3, 3.2]],
+    lights: [0x7d93c8, 0xf4f7ff],
+    quakes: [[200, 4, 220], [RISE, 8, 340]],
+    paint(t, time) {
+      const k = io(seg(t, 0, 240)) * (1 - io(seg(t, 1500, 1790))), fade = 1 - io(seg(t, 1580, 1760));
+      const roar = bump(t, RISE, RISE + 420), slam = bump(t, SLAM - 20, SLAM + 300);
+      sky.u.k.value = k; sky.u.time.value = time; sky.u.burst.value = Math.max(roar * .6, slam); sky.m.visible = k > .004;
+      sea.u.k.value = k; sea.u.time.value = time; sea.u.hole.value = out(seg(t, 90, 520)) * 1.15; sea.u.blow.value = out(seg(t, SLAM, SLAM + 420)); sea.show(k > .004);
+      ground.u.k.value = k; ground.u.cr.value = out(seg(t, 120, 480)) * (1 - io(seg(t, 1500, 1760))); ground.u.time.value = time; ground.u.burst.value = Math.max(roar, slam); ground.m.visible = k > .004;
+      heave(t);
+      for (const [i, b] of beams.entries()) {
+        const g = out(seg(t, RISE - 40 + i * 50, RISE + 240 + i * 50)), away = io(seg(t, 1320, 1640));
+        b.u.grow.value = g; b.u.k.value = g * (1 - away) * (i ? 1.25 : 1) * (1 + slam * .3); b.u.time.value = time; b.m.scale.set(1 + slam * .5 - away * .6, 1 + slam * .5 - away * .6, 1); b.m.visible = b.u.k.value > .01;
+      }
+      for (const [i, r] of ribbons.entries()) {
+        const p = seg(t, RISE + i * 70, RISE + 700 + i * 70);
+        r.u.head.value = out(p) * 1.5; r.u.k.value = p > 0 && p < 1 ? 1 - seg(p, .65, 1) : 0; r.u.time.value = time; r.m.rotation.z = time * 1.6; r.m.visible = r.u.k.value > .01;
+      }
+      for (let i = 0; i < NS; i++) {                                              // 光の鱗：奔流のまわりを昇り、叩きつけで外へ
+        const born = RISE - 120 + H(i + 20) * 520, q = seg(t, born, born + 760 + H(i + 21) * 300), a = H(i + 22) * 6.283 + q * 4.6, away = out(seg(t, SLAM, SLAM + 420)), r = U * (.55 + H(i + 23) * 1.1 + away * .9);
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r * .8 + U * .5, U * (.1 + out(q) * (1 + H(i + 24) * 2.2) - inn(q) * .5));
+        dummy.rotation.set(time * (4 + H(i) * 5) + i, time * 3 + i * 2, a); dummy.scale.setScalar(q > 0 && q < 1 ? (.5 + H(i + 25) * .85) * Math.min(1, q * 7, (1 - q) * 5) * fade : 0); dummy.updateMatrix(); scales.setMatrixAt(i, dummy.matrix);
+      }
+      scales.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < NR; i++) {                                              // 水晶の破片：峰が出る時と叩きつけで跳ねる
+        const born = (i % 2 ? SLAM : 170) + H(i + 30) * 110, q = seg(t, born, born + 480 + H(i + 31) * 320), a = H(i + 32) * 6.283, r = U * (.8 + H(i + 33) * .7 + out(q) * .8);
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r, U * (q * (2.2 + H(i + 34) * 3) - q * q * (2.4 + H(i + 34) * 3)));
+        dummy.rotation.set(q * 7 + i, q * 5 + i * 2, i); dummy.scale.set(1, 1, 2.6); dummy.scale.multiplyScalar(q > 0 && q < 1 ? U * (.025 + H(i + 35) ** 2 * .08) * fade : 0); dummy.updateMatrix(); shards.setMatrixAt(i, dummy.matrix);
+      }
+      shards.instanceMatrix.needsUpdate = true;
+      for (let n = 0; n < mist.n; n++) {
+        const blast = n % 2 === 0, born = blast ? (n % 4 ? SLAM : RISE) + H(n + 510) * 70 : 60 + H(n + 500) * 1000, q = seg(t, born, born + 560 + H(n + 501) * 340);
+        if (q <= 0 || q >= 1) { mist.off(n); continue; }
+        const a = H(n + 502) * 6.283 + (blast ? 0 : q * 1.2), r = U * (blast ? .55 + out(q) * (1.2 + H(n + 513) * 1.2) : 1.2 + H(n + 503) * 1.2);
+        mist.put(n, Math.cos(a) * r, Math.sin(a) * r, .08 + out(q) * U * H(n + 504) * (blast ? .7 : .5), U * (.65 + q), (blast ? Math.min(1, (1 - q) * 1.15) * .6 : Math.sin(q * Math.PI) * .45) * fade * k, q * .7, [.3, .42, .7], [1.0, 1.04, 1.15], a);
+      }
+      under.intensity = U * U * (7 * k + 12 * roar);
+      flash.intensity = U * U * (8 * roar + 20 * slam);
+    },
+    motes(t, motes) {
+      const k = seg(t, 120, 400) * (1 - seg(t, 1500, 1760));
+      for (let n = 0; n < (LIGHT ? 70 : 130); n++) {                             // 奔流の中をかけ上がる光の粒
+        const born = 250 + H(n + 60) * 900, q = seg(t, born, born + 480 + H(n + 61) * 360); if (q <= 0 || q >= 1) continue;
+        const a = H(n + 62) * 6.283 + q * 2.4, rr = U * (.15 + H(n + 63) * (n % 3 ? .8 : 1.8));
+        motes.put(Math.cos(a) * rr, U * .7 + Math.sin(a) * rr * .8, q * U * (1.2 + H(n + 64) * 2.6), U * (.013 + H(n + 65) ** 2 * .055), n % 4 ? [1.4, 2, 3.2] : [3, 2.7, 1.8], Math.sin(q * Math.PI) * k);
+      }
+    },
+  };
+}
+
+const THEME = { dfiend: fiend, dmage: mage, lmech: machine, dwar: warrior, ddragon: dragon, ewar: earthWarrior, ldragon: lightDragon };
 
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;

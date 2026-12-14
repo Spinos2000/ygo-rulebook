@@ -34,6 +34,7 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 #scenes[data-page="summon"] > .sm { display: inline-block }
   #scenes[data-page="lv5"] > :not(.lv) { display: none }
   #scenes[data-page="lv5"] > .lv { display: inline-block }
+  #scenes[data-page="lv5"] { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: max-content; justify-content: start; overflow-x: auto }   /* 組は横にスライドして選ぶ（2段） */
   #scenes[data-page="lv5"] > button.lv { min-height: 40px; padding: 0 4px; font-size: 13px; border-radius: 10px }   /* 組が増えても2段で収める */
 #scenes[data-page="grave"] > :not(.gv) { display: none }
 #scenes[data-page="grave"] > .gv { display: inline-block }
@@ -64,6 +65,6 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="wait" class="cover">読み込み中…</div>
 <p id="hint" role="status"></p>
 <button id="act" type="button" hidden></button>
-<script type="module" src="./lab-scenes.js?v=20261218120000"></script>
+<script type="module" src="./lab-scenes.js?v=20261218150000"></script>
 </body>
 </html>
