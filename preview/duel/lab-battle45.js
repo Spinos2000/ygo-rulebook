@@ -3,7 +3,7 @@
 // 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
-import { battleDealTable } from './lab-dealing-battle.js?v=20261217130000';
+import { battleDealTable } from './lab-dealing-battle.js?v=20261218130000';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import { shakeOf } from './lab-deck.js?v=20261205233405';
@@ -609,7 +609,7 @@ export function battlePart(cfg) {
     const stub = { hand: spot, piles: [spot], drawn: { face: partHost.fx3dCard(cfg.code), name: '', def: null }, list: () => [], add: () => null, discard() {}, restore() {}, counts() {},
       foe: host ? null : { draw: true, back: partHost.fx3dBack(), discard: { face: partHost.fx3dCard(cfg.code) }, add: () => null, slot: none, from: none, width: () => 30, take() {} } };
     const C = { ...(table || stub), ui: box };
-    const tap = () => { const all = box.querySelectorAll('button[data-i]'), n = C.list(true).length; all[deal ? Math.max(0, C.pickIndex()) : n > 2 ? 1 : 0]?.click(); };
+    const tap = () => { const n = C.list(true).length; (deal ? box.querySelector(`button[data-i="${Math.max(0, C.pickIndex())}"]`) : box.querySelectorAll('button[data-i]')[n > 2 ? 1 : 0])?.click(); };   // 対戦は番号で押す（「選び直す」も data-i を持つので、並びで押すと1つ左になる）
     const steps = !deal ? [[500, tap], [1100, tap], [1180, () => {}]] : deal.phase === 'draw' ? [] : [[200, tap], [750, tap], [830, () => {}]];
     return { ...C, box, steps, done: deal ? () => C.restore() : undefined };
   }

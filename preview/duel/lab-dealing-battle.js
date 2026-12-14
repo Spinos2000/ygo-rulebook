@@ -1,10 +1,9 @@
-// 暗黒界の取引の「対戦の卓」：自分の手札は同じ札を画面の下に並べ、相手の手札は卓の欄の場所を使う。中身（引いた札・捨てた札）は対戦の実際の結果（写しの deal）。
+// 暗黒界の取引の「対戦の卓」：見ている人の手札と同じ札を画面の下に並べる。引いた札・捨てた札は対戦の実際の結果（写しの deal）で、見ている人の分だけ（相手の札は出さない・12-14）。
 // 変えるのは見た目だけ（style と、足した仮の札）。restore() で全部もとに戻る。見本の卓は lab-dealing-table.js
 // phase：'draw'＝引く所だけ（選ぶ前）／'discard'＝捨てる所だけ（決まった後）／'full'＝通し（選ぶことが無かった時）
 export function battleDealTable({ root, ui, deal, self, seat, casterIsMe, face, back }) {
   const doc = root.ownerDocument, undo = [];
   const keep = e => { const st = e.getAttribute('style'); undo.push(() => { st == null ? e.removeAttribute('style') : e.setAttribute('style', st); }); };
-  const num = (e, k) => parseFloat(e.style.getPropertyValue(k)) || 0;
 
   /* ---------- 自分の手札 ----------
    * 卓の手札の欄は演出の間は隠れる（閉じていることもある）ので、同じ札を画面の下に並べて使う。足す・抜くたびに詰め直す */
@@ -38,47 +37,8 @@ export function battleDealTable({ root, ui, deal, self, seat, casterIsMe, face, 
   const isDrawn = e => (drawsHere ? e === extra : Number(e.dataset.uid) === deal.draw?.uid);
   const isPicked = e => Number(e.dataset.uid) === deal.discard?.uid;
 
-  /** 相手の手札の扇（卓の欄の場所へ出し入れする）。足す・抜くたびに左右の端はそのままで詰め直す */
-  const fan = (box, make) => {
-    const els = box ? [...box.querySelectorAll(':scope > [data-uid]')] : [];
-    els.forEach(keep);
-    for (const e of els) if (Number(e.dataset.uid) === self) e.style.visibility = 'hidden';
-    const cards = els.filter(e => Number(e.dataset.uid) !== self);
-    const f = cards.length ? { x0: num(cards[0], '--tx'), x1: num(cards[cards.length - 1], '--tx'), r0: num(cards[0], '--rot'), r1: num(cards[cards.length - 1], '--rot'),
-      lo: Math.min(...cards.map(e => num(e, '--ty'))), hi: Math.max(...cards.map(e => num(e, '--ty'))) } : null;
-    if (f && cards.length === 1) { const w = cards[0].offsetWidth || 30; f.x0 -= w * .3; f.x1 += w * .3; f.r0 -= 4; f.r1 += 4; }   // 1枚だけの時は、足す札と重ならないように左右に開く
-    let extra = null, gone = null;
-    const list = all => [...cards, ...(extra ? [extra] : [])].filter(e => all || e !== gone);
-    const fit = () => {
-      if (!f) return;
-      const l = list(), m = l.length;
-      l.forEach((e, k) => {
-        const u = m > 1 ? k / (m - 1) : .5;
-        e.style.setProperty('--tx', (f.x0 + (f.x1 - f.x0) * u).toFixed(1) + 'px'); e.style.setProperty('--rot', (f.r0 + (f.r1 - f.r0) * u).toFixed(1) + 'deg');
-        e.style.setProperty('--ty', (f.lo + (f.hi - f.lo) * (u * 2 - 1) ** 2).toFixed(1) + 'px'); e.style.setProperty('--z', String(k + 1));
-      });
-    };
-    return {
-      box, list, cards: () => cards,
-      extra: () => extra,
-      add(on) {
-        if (on && !extra && box) { extra = make(cards[cards.length - 1]); extra.removeAttribute('data-uid'); box.appendChild(extra); fit(); }
-        else if (!on && extra) { extra.remove(); extra = null; fit(); }
-        return extra;
-      },
-      take(e) { if (gone && gone !== e) gone.style.visibility = ''; const was = gone; gone = e; if (gone) gone.style.visibility = 'hidden'; if (was !== gone) fit(); },
-      clear() { if (extra) { extra.remove(); extra = null; } gone = null; },
-    };
-  };
-
-  /* ---------- 相手の側（引いた札は伏せたまま。捨てた札は表） ---------- */
-  const theirs = fan(root.querySelector('#hand1'), last => {
-    const el = last ? last.cloneNode(true) : doc.createElement('span');
-    if (!last) el.className = 'card back';
-    return el;
-  });
-  const oppGone = () => theirs.cards().find(e => Number(e.dataset.uid) === deal.oppDiscard?.uid) || theirs.list(true).slice(-1)[0] || null;
-  const rectNear = el => (el || theirs.list(true).slice(-1)[0] || theirs.box)?.getBoundingClientRect();
+  /* ---------- 相手の側：引いた札・捨てた札は、演出に出さない（出すのは見ている人の札だけ・先輩 12-14）。相手の手札から使った発動の札だけ隠す ---------- */
+  for (const e of root.querySelectorAll(`#hand1 > [data-uid="${self}"]`)) { keep(e); e.style.visibility = 'hidden'; }
 
   /* ---------- 山札・墓地の枚数 ---------- */
   const cnt = key => root.querySelector(`[data-pile="${key}"] .cnt`);
@@ -110,15 +70,7 @@ export function battleDealTable({ root, ui, deal, self, seat, casterIsMe, face, 
     },
     /** 捨てる札は、左から何番目か */
     pickIndex: () => list(true).findIndex(isPicked),
-    foe: {
-      draw: !!deal.oppDraw && drawsHere, back: back(), discard: deal.oppDiscard?.code ? { face: face(deal.oppDiscard.code) } : null,
-      add: on => theirs.add(on),
-      slot: () => rectNear(theirs.extra()),
-      from: () => rectNear(oppGone()),
-      width: () => (theirs.extra() || oppGone() || theirs.list(true)[0])?.offsetWidth || 30,
-      take(on) { theirs.take(on ? oppGone() : null); },
-    },
     counts,
-    restore() { row.remove(); theirs.clear(); for (const f of undo.splice(0).reverse()) { try { f(); } catch { /* 消えた札 */ } } },
+    restore() { row.remove(); for (const f of undo.splice(0).reverse()) { try { f(); } catch { /* 消えた札 */ } } },
   };
 }
