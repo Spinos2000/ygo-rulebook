@@ -7,6 +7,9 @@
 //   off:true：そのカードだけ今の演出（sig.js）に戻す　　表の中の __off:true：全部を今の演出に戻す（緊急用）
 // 表に無いカード・読み込みの失敗・時間切れ・重い端末は、自動で今の演出に戻る。
 export default {
+  // 墓地へ行く共通の演出（対戦の差しこみ口の grave()。12-14 演出）。spent:true＝3D演出の「発動した札が墓地へ行く所」を共通の「使用後」に入れ替える。
+  // 差しこみ口（fx-plugin.js）が grave() を持つ版になって初めて効く（古い版はこの行を読まない）
+  __grave: { part: 'lab-grave45.js', v: '20261218040000', spent: true },
   // 発動の演出 → 置いた所で光と霧が流れ続ける（相手が考え中）の部品。cast:true の札の発動で出る（12-13）
   __cast: { part: 'lab-castwait.js', v: '20261218010000' },
   // 伏せた罠の発動（魔法の発動の色ちがい）。下の行に無い罠でも出る。切る時は off:true
@@ -19,8 +22,8 @@ export default {
   '奈落の落とし穴': { part: 'lab-bt-pit.js', v: '20261218010000' },
   'ディメンション・マジック': { part: 'lab-bt-dimension.js', v: '20261218010000', cast: true },
   '死者蘇生': { part: 'lab-bt-reborn.js', v: '20261218010000', cast: true },
-  'リビングデッドの呼び声': { part: 'lab-bt-living.js', v: '20261218010000' },
-  '早すぎた埋葬': { part: 'lab-bt-premature.js', v: '20261218010000', cast: true },
+  'リビングデッドの呼び声': { stays: true, part: 'lab-bt-living.js', v: '20261218010000' },
+  '早すぎた埋葬': { stays: true, part: 'lab-bt-premature.js', v: '20261218010000', cast: true },
   'テラ・フォーミング': { part: 'lab-bt-terra.js', v: '20261218010000', slow: 6000, cast: true },
   'おろかな埋葬': { part: 'lab-bt-foolish.js', v: '20261218010000', slow: 6000, cast: true },
   '光の護封剣': { part: 'lab-bt-sword.js', v: '20261218010000', hold: true, slow: 8000, cast: true },

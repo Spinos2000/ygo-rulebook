@@ -334,7 +334,7 @@ export function build(ctx) {
     const gy = spot(`${seat}:gy`, '0:gy'), ban = spot(`${seat}:banished`, `${seat}:gy`);
     let A, s0;
     if (fromHand) {
-      const r = c.rect || view.hand0 || view.cards[c.uid]?.rect || { left: W / 2 - 27, top: H - 90, width: 54, height: 78 };
+      const r = c.rect || view.cards[c.uid]?.rect || view.hand0 || { left: W / 2 - 27, top: H - 90, width: 54, height: 78 };
       A = onTable(r.left + r.width / 2, r.top + r.height / 2, .6); s0 = r.width / (CW * unit(A));
     } else if (fromDeck) {
       const d = at(G.flat(view.piles[`${seat}:deck`] || view.piles['0:deck'])); A = new THREE.Vector3(d.x, d.y, .08); s0 = Math.min(d.w, d.h) * .9 / CW;
@@ -537,6 +537,27 @@ export function build(ctx) {
     },
   };
   return api;
+}
+
+/** 描く準備（対戦の差しこみ口が、デュエルの始めに1回呼ぶ。発動の時に固まらないように） */
+export async function prepare() {
+  for (const kind of Object.keys(DUR)) { const a = build({ host: null, kind }); await a.compile(() => false); a.draw(0); a.dispose(); }
+}
+/** 流す（組み立て→最初のコマはすぐ描く→終わったら片づける）。返り値 done は終わったら解ける */
+export function play(ctx) {
+  const api = build(ctx);
+  let raf = 0, t0 = null, over = false, ok, ng;
+  const done = new Promise((a, b) => { ok = a; ng = b; });
+  const stop = () => { if (over) return; over = true; cancelAnimationFrame(raf); api.dispose(); ok(); };
+  const tick = now => {
+    if (over) return;
+    raf = requestAnimationFrame(tick);
+    if (t0 === null) t0 = now;
+    try { api.draw(now - t0); if (now - t0 >= api.end + 30) stop(); } catch (e) { over = true; cancelAnimationFrame(raf); api.dispose(); ng(e); }
+  };
+  try { api.draw(0); } catch (e) { api.dispose(); throw e; }
+  raf = requestAnimationFrame(tick);
+  return { done, stop };
 }
 
 function blank(color) { const c = document.createElement('canvas'); c.width = 236; c.height = 344; const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 236, 344); return c; }

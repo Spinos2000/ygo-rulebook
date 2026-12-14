@@ -196,6 +196,66 @@ export function createFxPlugin(deps = {}) {
     await withTimeout(Promise.resolve(m.prepare()), prepMs, '発動の演出の準備');
     return (castMod = m);
   })().catch(e => { log('発動の演出を読めない→今の光と移動', e && e.message); return null; });
+  /* ---------- 墓地へ行く共通の演出（表の __grave の部品。12-14 演出） ----------
+   * grave(root, { kind, cards })：kind＝'break'破壊｜'release'リリース｜'banish'除外｜'spent'使用後｜'discard'手札から捨てる｜'mill'デッキから墓地へ
+   * cards＝[{ uid, d（札の定義）, owner（持ち主の番号 0|1）, zone?（'0:mz:2' など。省くと今の盤から探す） }]。何枚でも・ほかの演出と重ねて呼べる。
+   * 盤を描き直す前に呼ぶ（札の場所を呼んだ瞬間に測る）。返り値は Promise<boolean>（false＝出していない）
+   * 表の __grave.spent が true の間は、3D演出の「発動した札が墓地へ行く所」も止めて、この「使用後」に入れ替える */
+  const GRAVE = ['break', 'release', 'banish', 'spent', 'discard', 'mill'];
+  let graveMod = null, gravePromise = null;
+  const graveRow = () => { const r = table?.__grave; return r && !r.off && r.part && table.__off !== true ? r : null; };
+  const loadGrave = () => gravePromise ||= (async () => {
+    await loadTable();
+    const row = graveRow();
+    if (!row) return null;
+    const [, m] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, '墓地の演出');
+    await withTimeout(Promise.resolve(m.prepare()), prepMs, '墓地の演出の準備');
+    return (graveMod = m);
+  })().catch(e => { log('墓地の演出を読めない→出さない', e && e.message); return null; });
+  const spentOn = () => !!graveMod && !!graveRow()?.spent;
+  /* 手札の札の傾き（扇の形に開いている分） */
+  const tiltOf = (el, env) => {
+    let a = 0;
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const s = env.getComputedStyle(e);
+      if (s.transform && s.transform !== 'none') { const m = new env.DOMMatrix(s.transform); if (m.is2D) a += Math.atan2(m.b, m.a); }
+      if (s.rotate && s.rotate !== 'none') a += (parseFloat(s.rotate) || 0) * Math.PI / 180;
+    }
+    return a;
+  };
+  function grave(root, o) {
+    try {
+      if (!o || !GRAVE.includes(o.kind) || !o.cards?.length || !canPlugin()) return Promise.resolve(false);
+      if (!graveMod) { loadGrave(); return Promise.resolve(false); }
+      const env = deps.global || globalThis;
+      for (const a of root.querySelector?.('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } } // 傾きの途中で測ると場所がずれる
+      const view = boardWindow(root, env), now = view.view(), defs = new Map();
+      const cards = o.cards.map(c => {
+        const d = c.d || null, owner = c.owner ?? 0, code = d ? String(d.code ?? d.name) : null;
+        if (code) defs.set(code, d);
+        const x = { uid: c.uid, code, type: d?.kind || 'monster', seat: owner, zone: c.zone || now.cards[c.uid]?.zone || null };
+        if (o.kind === 'spent' && !x.zone) x.zone = `${owner}:st:2`;
+        if (o.kind === 'discard') { // 手札の札の場所と傾き。見えない札（相手の伏せた手札）は手札の真ん中
+          const el = c.uid != null ? root.querySelector?.(`#hand0 [data-uid="${c.uid}"], #hand1 [data-uid="${c.uid}"]`) : null;
+          const gy = now.piles[`${owner}:gy`], other = now.piles[`${1 - owner}:gy`];
+          const area = !gy || !other || gy.top >= other.top ? now.hand0 : now.hand1;
+          const r = el ? el.getBoundingClientRect() : area;
+          if (r) { const w = el ? Math.min(el.offsetWidth || r.width, 200) : Math.min(40, r.width); x.rect = { left: r.left + (r.width - w) / 2, top: r.top + (r.height - w * 86 / 59) / 2, width: w, height: w * 86 / 59 }; }
+          if (el) x.angle = tiltOf(el, env);
+        }
+        return x;
+      });
+      const hideAll = () => { for (const c of cards) if (c.uid != null) view.hide(c.uid, false); }; // 本物の札は、演出が描く写しと入れ替える（このあと対戦が描き直す）
+      const host = {
+        fx3dRoot: () => root, fx3dView: () => now, fx3dBack: () => deps.backImg(),
+        fx3dCard: code => deps.cardImg(defs.get(String(code))), fx3dCardFull: code => deps.cardImg(defs.get(String(code)), undefined, undefined, true),
+        fx3dHide: (uid, back) => view.hide(uid, back), fx3dOverlay: canvas => { root.appendChild(canvas); if (o.kind !== 'mill') hideAll(); },
+      };
+      const run = graveMod.play({ host, kind: o.kind, cards });
+      playing++;
+      return withTimeout(run.done, maxPlayMs, '墓地の演出').then(() => true, e => { log('墓地の演出の途中で失敗', e && e.message); return true; }).finally(() => { playing--; run.stop(); });
+    } catch (e) { log('墓地の演出を出せない', e && e.message); return Promise.resolve(false); }
+  }
   const trapOn = () => !!table && !!table.__trap && !table.__trap.off; // 伏せた罠は、カードの行が無くても発動の場面を出す
   const castReady = (name, kind) => {
     try {
@@ -250,9 +310,11 @@ export function createFxPlugin(deps = {}) {
       if (!canPlugin()) return;
       await loadTable();
       const list = (names || []).filter(n => rowOf(n) && !parts.has(n)), needCast = (names || []).some(n => table[n]?.cast) || (trapOn() && !!names?.length);
-      if (!list.length && !needCast) return;
+      const needGrave = !!graveRow() && !!names?.length && !graveMod;
+      if (!list.length && !needCast && !needGrave) return;
       await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
       if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
+      if (needGrave) { await loadGrave(); await sleep(warmGapMs); } // 墓地へ行く演出はどの対戦でも使う
       for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
   }
@@ -286,13 +348,30 @@ export function createFxPlugin(deps = {}) {
         fx3dView: () => view.view(), fx3dMount: mountFx, fx3dHide: (uid, back) => view.hide(uid, back), fx3dLook: (light, sx, sy) => view.look(light, sx, sy), // 盤面の見た目の窓口（boardWindow）
         fx3dPlace: (key, canvas, def, uid) => view.place(key, canvas, def, uid), fx3dUnplace: el => view.unplace(el),
       };
+      /* 発動した札が墓地へ行く所を、共通の「使用後」に入れ替える（卓に残る札＝stays の行は、入れ替えない） */
+      if (graveRow()?.spent && !graveMod) await withTimeout(loadGrave(), loadMs, '墓地の演出が間に合わない').catch(e => log(e && e.message));
+      const env = deps.global || globalThis, selfDef = info.self?.d || info.d || null, selfUid = snap.self?.uid ?? snap.uid;
+      let spend = null;
+      if (spentOn() && !row.stays && selfDef) {
+        const now = view.view(), mineSeat = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
+        const zone = now.cards[selfUid]?.zone || snap.selfAt || `${snap.me ? mineSeat : 1 - mineSeat}:st:2`;
+        spend = { uid: selfUid, d: selfDef, owner: Number(zone.split(':')[0]), zone };
+      }
+      if (env.__fx3d) env.__fx3d.stay = spentOn() && (got.hold || !!spend); // true＝部品は発動した札を墓地へ運ばない
       if (got.hold) { handoff(); return await startHold(root, got.mod, host, snap, name, true, undefined, skipLead); }
       playing++;
       try {
       return await new Promise(resolve => {
         let handle = null, done = false;
         const bars = hideBars(root);
-        const finish = (ok = true) => { if (done) return; done = true; clearTimeout(guard); clearTimeout(after); try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); } try { view.restore(); } catch (e) { log('盤面を戻すのに失敗', e && e.message); } if (ok) showBars(bars).then(() => resolve(ok)); else { bars(); resolve(ok); } };
+        const finish = (ok = true) => {
+          if (done) return;
+          done = true; clearTimeout(guard); clearTimeout(after);
+          try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); }
+          try { view.restore(); } catch (e) { log('盤面を戻すのに失敗', e && e.message); }
+          const used = ok && spend ? grave(root, { kind: 'spent', cards: [spend] }) : null; // 同じコマの中で続けて描く（間があかない）
+          if (ok) Promise.resolve(used).then(() => showBars(bars)).then(() => resolve(ok)); else { bars(); resolve(ok); }
+        };
         const guard = setTimeout(() => { log(`${name}：${maxPlayMs}ms 経っても終わらない→切り上げ`); finish(true); }, maxPlayMs);
         let after = 0;
         try {
@@ -329,7 +408,16 @@ export function createFxPlugin(deps = {}) {
     try {
       for (const [uid, h] of holds) {
         const c = cards.find(x => x.uid === uid);
-        if (!c) { holds.delete(uid); h.handle.end(why(uid)); continue; }
+        if (!c) {
+          const reason = why(uid);
+          holds.delete(uid); h.handle.end(reason);
+          if (reason === 'expire' && spentOn() && h.d && h.zone) { // 役目を終えた剣：消えきってから「使用後」
+            const after = () => (h.handle.alive ? setTimeout(after, 30) : grave(root, { kind: 'spent', cards: [{ uid: null, d: h.d, owner: Number(h.zone.split(':')[0]), zone: h.zone }] }));
+            after();
+          }
+          continue;
+        }
+        h.d = c.d; h.zone = c.zone;
         if (c.turns !== h.turns) { h.turns = c.turns; h.handle.turns(c.turns); }
         if (!h.handle.alive) holds.delete(uid);
       }
@@ -349,5 +437,5 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting };
+  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave };
 }

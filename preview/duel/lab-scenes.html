@@ -29,7 +29,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 #scenes { position: fixed; left: 0; right: 0; top: 0; z-index: 60; display: flex; gap: 6px; align-items: center; overflow-x: auto; padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px; background: rgba(12, 18, 34, .96); color: #fff }
 #scenes { flex-wrap: wrap; overflow: visible; gap: 4px; padding-left: 4px; padding-right: 4px }
 #scenes button, #scenes .counts button { min-height: 40px; min-width: 40px; padding: 0 7px; font-size: 13px; border-radius: 10px }
-#scenes > .gv { display: none }
+#scenes > .gv, #scenes > .sm { display: none }
+#scenes[data-page="summon"] > :not(.sm) { display: none }
+#scenes[data-page="summon"] > .sm { display: inline-block }
 #scenes[data-page="grave"] > :not(.gv) { display: none }
 #scenes[data-page="grave"] > .gv { display: inline-block }
 #scenes b { flex: none; font-size: 13px; font-weight: 700 }
@@ -59,6 +61,6 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="wait" class="cover">読み込み中…</div>
 <p id="hint" role="status"></p>
 <button id="act" type="button" hidden></button>
-<script type="module" src="./lab-scenes.js?v=20261218030000"></script>
+<script type="module" src="./lab-scenes.js?v=20261218050000"></script>
 </body>
 </html>
