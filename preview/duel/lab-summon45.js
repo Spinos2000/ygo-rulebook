@@ -253,6 +253,22 @@ export async function prepare() {
   for (const kind of Object.keys(DUR)) { const a = build({ host: null, kind }); await a.compile(() => false); a.draw(0); a.dispose(); }
 }
 
+/** 流す（組み立て→最初のコマはすぐ描く）。done は動きが終わったら解けて、最後のコマは残る。片づけは stop()。ctx.onFrame＝1コマごとに呼ぶ（本物の札を隠し直すため） */
+export function play(ctx) {
+  const api = build(ctx);
+  let raf = 0, t0 = null, ok, ng;
+  const done = new Promise((a, b) => { ok = a; ng = b; });
+  const stop = () => { cancelAnimationFrame(raf); api.dispose(); ok(); };
+  const tick = now => {
+    raf = requestAnimationFrame(tick);
+    if (t0 === null) t0 = now;
+    try { ctx.onFrame?.(); api.draw(now - t0); if (now - t0 >= api.end + 30) { cancelAnimationFrame(raf); ok(); } } catch (e) { cancelAnimationFrame(raf); ng(e); }
+  };
+  try { api.draw(0); } catch (e) { api.dispose(); throw e; }
+  raf = requestAnimationFrame(tick);
+  return { done, stop };
+}
+
 /* 卓の札は下が黒い数字欄。飛んでいる札も同じ形にして、着いた所で見た目が変わらないようにする */
 function fieldFace(src, atk, def) {
   if (atk === undefined || def === undefined) return src;

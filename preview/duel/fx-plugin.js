@@ -256,6 +256,75 @@ export function createFxPlugin(deps = {}) {
       return withTimeout(run.done, maxPlayMs, '墓地の演出').then(() => true, e => { log('墓地の演出の途中で失敗', e && e.message); return true; }).finally(() => { playing--; run.stop(); });
     } catch (e) { log('墓地の演出を出せない', e && e.message); return Promise.resolve(false); }
   }
+  /* ---------- 普通の召喚の演出（表の __summon の部品。12-14 演出） ----------
+   * summon(root, { kind, cards })：kind＝'normal'通常召喚｜'advance'アドバンス召喚｜'set'裏向きセット｜'flip'反転召喚
+   * cards＝[{ uid, d（札の定義）, owner（持ち主の番号 0|1）, zone（'0:mz:2'）, atk?, def?, rect?（出発点の四角。省くと今の手札の札）, angle? }]
+   * 盤を描き直す前に呼んで await する（描き直した後でも呼べる）。返り値は Promise<boolean>（false＝出していない）。
+   * アドバンスは grave(release) を await してから呼ぶ。相手のセットは表の絵を読まない */
+  const SUMMON = ['normal', 'advance', 'set', 'flip'];
+  let summonMod = null, summonPromise = null;
+  const summonRow = () => { const r = table?.__summon; return r && !r.off && r.part && table.__off !== true ? r : null; };
+  const loadSummon = () => summonPromise ||= (async () => {
+    await loadTable();
+    const row = summonRow();
+    if (!row) return null;
+    const [, m] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, '召喚の演出');
+    await withTimeout(Promise.resolve(m.prepare()), prepMs, '召喚の演出の準備');
+    return (summonMod = m);
+  })().catch(e => { log('召喚の演出を読めない→出さない', e && e.message); return null; });
+  async function summon(root, o) {
+    try {
+      if (!o || !SUMMON.includes(o.kind) || !o.cards?.length || !canPlugin()) return false;
+      if (!summonMod) { loadSummon(); return false; }
+      const env = deps.global || globalThis;
+      for (const a of root.querySelector?.('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
+      const view = boardWindow(root, env), now = view.view(), defs = new Map();
+      const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1; // 画面の下側の席
+      const els = uid => [...(root.querySelectorAll?.(`#board [data-uid="${uid}"], #hand0 [data-uid="${uid}"], #hand1 [data-uid="${uid}"]`) || [])];
+      const onBoard = uid => root.querySelector?.(`#board [data-uid="${uid}"]`) || null;
+      const jobs = [], cards = [];
+      for (const c of o.cards) {
+        const side = (c.owner ?? 0) === bottom ? 0 : 1, zone = c.zone || now.cards[c.uid]?.zone;
+        if (!zone || c.uid == null) continue;
+        const b = onBoard(c.uid), hand = root.querySelector?.(`#hand0 [data-uid="${c.uid}"], #hand1 [data-uid="${c.uid}"]`) || null;
+        const after = !!b && !(o.kind === 'flip' && b.classList.contains('back')); // 盤を描き直した後で呼ばれた
+        const secret = o.kind === 'set' && (side === 1 || !!hand?.classList.contains('back')); // 中身を見せないセット
+        const code = c.d && !secret ? String(c.d.code ?? c.d.name) : null;
+        if (code) defs.set(code, c.d);
+        const x = { uid: c.uid, code, seat: side, zone, atk: c.atk ?? c.d?.atk, def: c.def ?? c.d?.def, rect: c.rect, angle: c.angle };
+        if (!x.rect && o.kind !== 'flip') {
+          const r = (hand || (side ? root.querySelector?.('#hand1') : root.querySelector?.('#hand0')))?.getBoundingClientRect();
+          if (r) { const w = hand ? Math.min(hand.offsetWidth || r.width, 200) : Math.min(40, r.width); x.rect = { left: r.left + (r.width - w) / 2, top: r.top + (r.height - w * 86 / 59) / 2, width: w, height: w * 86 / 59 }; }
+          if (hand && x.angle === undefined) x.angle = tiltOf(hand, env);
+        }
+        cards.push(x); jobs.push({ uid: c.uid, after, old: new Set(els(c.uid)) });
+      }
+      if (!cards.length) return false;
+      /* 本物の札は、流れている間ずっと隠す（途中で盤が描き直されて新しい札が出ても隠し直す） */
+      const hidden = new Map();
+      const hide = () => { for (const j of jobs) for (const e of els(j.uid)) { if (!hidden.has(e)) hidden.set(e, { j, style: e.style.visibility }); if (e.style.visibility !== 'hidden') e.style.visibility = 'hidden'; } };
+      /* 戻すのは「後から出た本物の札」だけ。呼んだ時の手札・伏せ札は、描き直しで消えるまで隠したまま */
+      const show = all => { for (const [e, h] of hidden) if (all || h.j.after || !h.j.old.has(e)) e.style.visibility = h.style; };
+      const host = {
+        fx3dRoot: () => root, fx3dView: () => now, fx3dBack: () => deps.backImg(),
+        fx3dCard: code => deps.cardImg(defs.get(String(code))), fx3dHide: () => {},
+        fx3dOverlay: canvas => { root.appendChild(canvas); hide(); },
+      };
+      const run = summonMod.play({ host, kind: o.kind, cards, onFrame: hide });
+      playing++;
+      const ok = await withTimeout(run.done, maxPlayMs, '召喚の演出').then(() => true, e => { log('召喚の演出の途中で失敗', e && e.message); return false; });
+      playing--;
+      const arrived = () => jobs.every(j => j.after || [...root.querySelectorAll(`#board [data-uid="${j.uid}"]`)].some(e => !j.old.has(e)));
+      const end = all => { show(all); run.stop(); };
+      if (!ok || arrived()) end(!ok);
+      else { // 呼んだ側が盤を描き直すまで、最後のコマを残す（すき間を作らない）。描き直されなければ元に戻す
+        const until = Date.now() + 6000;
+        const wait = () => { hide(); if (arrived()) end(false); else if (Date.now() > until) end(true); else (env.requestAnimationFrame || (f => setTimeout(f, 16)))(wait); };
+        wait();
+      }
+      return ok;
+    } catch (e) { log('召喚の演出を出せない', e && e.message); return false; }
+  }
   const trapOn = () => !!table && !!table.__trap && !table.__trap.off; // 伏せた罠は、カードの行が無くても発動の場面を出す
   const castReady = (name, kind) => {
     try {
@@ -311,10 +380,12 @@ export function createFxPlugin(deps = {}) {
       await loadTable();
       const list = (names || []).filter(n => rowOf(n) && !parts.has(n)), needCast = (names || []).some(n => table[n]?.cast) || (trapOn() && !!names?.length);
       const needGrave = !!graveRow() && !!names?.length && !graveMod;
-      if (!list.length && !needCast && !needGrave) return;
+      const needSummon = !!summonRow() && !!names?.length && !summonMod;
+      if (!list.length && !needCast && !needGrave && !needSummon) return;
       await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
       if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
       if (needGrave) { await loadGrave(); await sleep(warmGapMs); } // 墓地へ行く演出はどの対戦でも使う
+      if (needSummon) { await loadSummon(); await sleep(warmGapMs); } // 召喚もどの対戦でも使う
       for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
   }
@@ -437,5 +508,5 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave };
+  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon };
 }
