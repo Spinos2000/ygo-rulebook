@@ -12,7 +12,7 @@ if (window.__demo3dUrl) history.replaceState(history.state, '', window.__demo3dU
 const STAMP = Date.now();
 const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 保存できない環境 */ } };
-let FXMODE = pref('fx3d-mode', '3d'), QUALITY = pref('fx3d-quality', 'sp');
+let FXMODE = pref('fx3d-mode', '3d') === 'none' ? 'none' : '3d', QUALITY = pref('fx3d-quality', 'sp');
 const USE = {
   'lab-bm': { card: '4041', on: 'appear', act: 'normalSummon', hand0: ['4041', '8993', '6161'], mons0: ['7094', '5649'] },
   'lab-skilled': { card: '5649', on: 'resolve', mons0: ['5649', '7094'], counters: { magic: 3 }, hand0: ['4041', '8993', '6161'] },
@@ -107,12 +107,6 @@ const stageCss = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index
 function overlay(file) {
   stop();
   if (FXMODE === 'none') return; // 演出なし：卓の動きだけ
-  if (FXMODE === '2d') { // 2D：作り直した札だけ。無い札は卓の動きだけ
-    const two = ready2d.get(file); if (!two) return;
-    frame = two.play({ host: window, root: host.shadowRoot, onDone: () => { timer = setTimeout(stop, 60); } });
-    $('shield').hidden = false; guard = setTimeout(stop, 15000);
-    return;
-  }
   if (TABLE[file] && ready45.has(file)) {
     frame = table45.play(ready45.get(file), window, () => { timer = setTimeout(stop, 60); });
     $('shield').hidden = false; guard = setTimeout(stop, 20000);
@@ -205,17 +199,10 @@ const PARTS = new Set(['lab-sever', 'lab-erase', 'lab-prison', 'lab-tomb', 'lab-
 const ready3d = new Map();
 // 傾く卓に乗せる札（MOMOの名簿）。名簿に無い札は今までどおり
 const TABLE = (await import(`./lab-table45-list.js?v=${STAMP}`).catch(() => ({ default: {} }))).default;
-const ready45 = new Map(), ready2d = new Map();
+const ready45 = new Map();
 let table45 = null;
 addEventListener('resize', () => table45?.measure());
 async function warm(file) {
-  if (FXMODE === '2d') {
-    const two = TABLE[file]?.two; if (!two) return;
-    warming = true;
-    try { const mod = await import(`${two}?v=${STAMP}`); await mod.load?.(); ready2d.set(file, mod); } catch (e) { console.error(e); }
-    warming = null; since = performance.now();
-    return;
-  }
   if (TABLE[file]) {
     warming = true;
     try {
