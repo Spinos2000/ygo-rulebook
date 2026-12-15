@@ -109,3 +109,50 @@ html body:not(#_) .ach:not(#_)>*{grid-column:2}
 html body:not(#_) .ach:not(#_)>.ic{grid-column:1;grid-row:1/span 3}
 html body:not(#_) .ow-themes:not(#_){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
 html body:not(#_) .ow-t:not(#_){width:100%;min-height:44px;text-align:left;padding:8px 16px!important;border-radius:8px!important;font-size:15.5px}
+
+/* ---------- サイト点検の直し（12-16） ---------- */
+/* 電卓の「相手」の行：切らずに、入らない時は2行に */
+html body:not(#_) .dv-play .lpc-op .lpc-who{flex-wrap:wrap;gap:0 8px}
+html body:not(#_) .dv-play .lpc-op .lpc-who :is(b,#opp-theme){max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+/* 自分の札：名前の下の行も切らずに折り返す */
+html body:not(#_) .me-card .me-nm small{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.45}
+/* 検索欄の薄い文字：スマホの幅に収める（入力する文字は16pxのまま） */
+html body:not(#_) .srch-box input::placeholder{font-size:clamp(12px,3.6vw,16px);font-weight:700}
+/* 見出しの橙の棒：見出しの高さだけ（説明文にかぶらない） */
+html body:not(#_) .sec-h::before{top:3px!important;bottom:auto!important;height:24px!important}
+/* 指で押しやすい大きさ */
+html body:not(#_) .news-head .news-dots{justify-content:center}
+html body:not(#_) .news-dot{flex:1 1 24px;max-width:44px;height:44px}
+html body:not(#_) .news-dot::before{left:calc(50% - 3.5px);top:calc(50% - 3.5px)}
+html body:not(#_) .theme-tag > button:not(.kind-btn):not(.ctr-tb){flex:none;width:44px;height:44px;font-size:18px;font-weight:900}
+html body:not(#_) .theme-tag :is(.kind-btn,.ctr-tb){min-width:44px!important;min-height:44px!important;display:inline-flex;align-items:center;justify-content:center;font-size:13px!important}
+/* 再開の札は、題の下の行に */
+html body:not(#_) .tile-st:not(:empty){display:block;width:fit-content;margin:4px 0 2px}
+html body:not(#_) #home-hub .play3 .tile.big[aria-busy="true"]:not(#_):not(#_) small{font-weight:900;opacity:1!important}
+/* 戦績 */
+html body:not(#_) .tstats th.th2{white-space:pre-line;line-height:1.3}
+html body:not(#_) .rl-fmt button{padding:8px 4px;line-height:1.35;white-space:normal}
+.rl-fmt .ib{display:inline-block}
+/* 更新履歴：1文ずつ */
+.log-s{display:block}
+.log-s + .log-s{margin-top:6px}
+/* カード盤：何も置いていない時は、置くボタンを大きく */
+html body:not(#_) .bd-addt.empty:not(#_){flex-direction:column;gap:8px;min-height:clamp(180px,36vh,300px)!important;padding:20px 16px;border:2px solid var(--obelisk)!important;background:var(--surface)!important}
+html body:not(#_) .bd-addt.empty b{font-size:48px}
+html body:not(#_) .bd-addt.empty span{font-size:20px}
+html body:not(#_) .bd-addt.empty small{font-size:14px;line-height:1.6;color:var(--muted)}
+/* 言葉の説明を添える */
+html body:not(#_) .toc-b:not(#_) .toc-t{flex:1;min-width:0}
+html body:not(#_) .toc-b:not(#_):not(#_) .toc-t b{display:block}
+html body:not(#_) .toc-b:not(#_) .toc-t small{display:block;font-size:13px;font-weight:700;line-height:1.4;color:var(--muted)}
+html body:not(#_) .pf-words{margin:4px 0 10px;display:grid;gap:4px;font-size:13px;font-weight:700;line-height:1.5}
+html body:not(#_) .pf-words div{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px}
+html body:not(#_) .pf-words :is(dt,dd){margin:0}
+html body:not(#_) .pf-words dt{font-weight:900;color:var(--ink)}
+html body:not(#_) .pf-words dd{font-weight:700;color:var(--muted)}
+/* ログインしていない時の案内：1行まるごと使って全部読める（ボタンは下の行） */
+html body:not(#_) .me-card .acct:has(.acct-l:not(.in)){flex-wrap:wrap!important}
+html body:not(#_) .me-card .acct-l:not(.in){flex:1 0 100%;white-space:normal;overflow:visible;line-height:1.6}
+/* 細い文字の残り */
+html body:not(#_) .chip:not(#_){font-size:14px;font-weight:700!important}
+html body:not(#_) .ach-sum span{font-weight:700!important}
