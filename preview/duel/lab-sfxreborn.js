@@ -304,7 +304,7 @@ async function makeUi(src, seed) {
 async function build(T, lead, seed) {
   const ctx = offline(1), src = {};
   await Promise.all(Object.entries(FILES).map(async ([key, f]) => {
-    const res = await fetch('sfx/' + f); if (!res.ok) throw new Error('音が読めません ' + f);
+    const res = await fetch(new URL('sfx/' + f, import.meta.url)); if (!res.ok) throw new Error('音が読めません ' + f);
     src[key] = await ctx.decodeAudioData(await res.arrayBuffer());
   }));
   const [a, ui] = await Promise.all([partA(src, T, lead, seed), makeUi(src, seed)]);
