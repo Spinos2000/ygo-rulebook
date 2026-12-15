@@ -1,7 +1,7 @@
 // 種族ごとのレベル5以上の召喚の演出。属性は色だけを引数で変える。12-15 演出。まず 'warrior'＝戦士族。
 // build({ host, race, attr, entry, cards })：札の動き・暗転・揺れは lab-tribe45.js の build() をそのまま使い、置き場の周りの物（theme）だけをここで作る。約1.8秒。音はまだ
 // 大きさはリビングデッドの呼び声くらい（先輩 12-15）：召喚した札の置き場とその周りだけ。背景・舞台は出さない。卓は26度のまま
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20261228000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20261229000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, inn, lerp, bump, plane, NOISE, rockTex, mask, puffs, sword, spear } = kit;
@@ -373,69 +373,107 @@ function spellcircle({ here, U, SLAM, deg, center }, p) {
   };
 }
 
-/* ---------- 悪魔族：魔界から浮かび上がる ----------
-   置き場の周りだけが白黒の魔界に変わり（灰の地面・底の見えない裂け目・せり出す岩の牙・灰の霧）、裂け目の奥の闇から札がゆっくり浮かび上がって、そのまま置き場へ収まる（着地は1回）。
-   色：世界は白黒。札の周りのオーラと光の粒（と裂け目の底のかすかな光）だけが属性の色。
-   6素材：メイン背景＝魔界の地面と裂け目／背景エフェクト＝灰の霧・舞う灰／メインオブジェクト＝札／その横＝属性のオーラ／サブ＝岩の牙・浮かぶ岩片／メインエフェクト＝裂け目から噴く霧と着地の衝撃
-   大きさ：横 約2.8w・画面の縦 約1.9w（w＝場の札の幅。リビングデッドのお墓＝横3.4w以上より小さく） */
+/* ---------- 悪魔族：悪魔の儀式 ----------
+   置き場の周りが焼け焦げ、逆さの五芒星と悪魔の文字が順に焼き付くように灯る。立体のろうそくに火がともり、札の浮上に合わせて炎が伸びる。
+   印の中心の闇から札がゆっくり浮かび上がって、そのまま置き場へ収まる（着地は1回）。印からは黒い煙と属性色の火の粉が立ちのぼる。
+   色：世界は白黒。印の火・炎・火の粉・札のオーラだけが属性の色。
+   6素材：メイン背景＝焼け焦げた地面と中心の闇／背景エフェクト＝黒い煙／メインオブジェクト＝札／その横＝属性のオーラ／サブ＝ろうそく10本と炎／メインエフェクト＝焼き付く儀式の印と火の粉
+   大きさ：横 約3w・画面の縦 約2w以内（w＝場の札の幅。リビングデッドのお墓＝横3.4w以上より小さく） */
 
-function underworld({ here, U, SLAM, deg, center }, p) {
-  const w = U * .74, ch = w * 344 / 236, RX = w * 1.38, RY = w * .9, Z = .066, TAU = Math.PI * 2, BZ = .056;
+/* 儀式の印の絵。緑の値＝灯る順番（0〜1）、透明度＝線の形。上が奥、逆さ五芒星の先は手前 */
+function ritualSeal() {
+  const N = SIZE, K = N / 2.4, TAU = Math.PI * 2;
+  const paint = glow => { const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+    x.translate(N / 2, N / 2); x.lineCap = x.lineJoin = 'round';
+    const ink = order => { const col = 'rgb(255,' + Math.round(order * 255) + ',0)'; x.strokeStyle = x.fillStyle = col; x.shadowColor = col; x.shadowBlur = glow ? N / 22 : 0; };
+    const wide = q => { x.lineWidth = q * K * (glow ? 1.5 : 1); };
+    const P = (a, r) => [Math.cos(a) * r * K, Math.sin(a) * r * K];
+    for (const [r, w, o] of [[1.14, .045, .02], [.9, .032, .1]]) for (let i = 0; i < 40; i++) {       // 二重の輪（一周しながら灯る）
+      ink(o + i / 40 * .2); wide(w); x.beginPath(); x.arc(0, 0, r * K, Math.PI / 2 + i / 40 * TAU, Math.PI / 2 + (i + 1.15) / 40 * TAU); x.stroke(); }
+    for (let i = 0; i < 20; i++) { const a = Math.PI / 2 + i / 20 * TAU; ink(.05 + i / 20 * .25);      // 外向きの棘
+      x.beginPath(); x.moveTo(...P(a - .055, 1.15)); x.lineTo(...P(a, i % 2 ? 1.19 : 1.26)); x.lineTo(...P(a + .055, 1.15)); x.fill(); }
+    const tip = k => P(Math.PI / 2 + k * TAU / 5, .9);
+    [0, 2, 4, 1, 3].forEach((k, n) => { const a = tip(k), b = tip(k + 2);                               // 逆さ五芒星（一筆書きで1辺ずつ）
+      for (let i = 0; i < 14; i++) { ink(.3 + (n + i / 14) * .08); wide(.075); x.beginPath();
+        x.moveTo(a[0] + (b[0] - a[0]) * i / 14, a[1] + (b[1] - a[1]) * i / 14); x.lineTo(a[0] + (b[0] - a[0]) * (i + 1) / 14, a[1] + (b[1] - a[1]) * (i + 1) / 14); x.stroke(); } });
+    for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i + .5) / 10 * TAU; ink(.28 + i * .055);    // 悪魔の文字
+      x.save(); x.translate(...P(a, 1.02)); x.rotate(a - Math.PI / 2); wide(.036); glyph(x, .23 * K, 41 + i * 3); x.restore(); }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; };
+  return { line: paint(false), halo: paint(true) };
+}
+/* ろうそくの炎（下端が芯。高さは伸び縮みする） */
+function ritualFlame(p, seed) {
+  const u = { k: { value: 0 }, time: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(1.15)) }, c1: { value: new THREE.Vector3(...p.l(1.2)) } };
+  const g = new THREE.PlaneGeometry(1, 1, 1, 1); g.translate(0, .42, 0);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 v; uniform float k, time; uniform vec3 c0, c1; ${NOISE}
+      void main(){ float y = v.y, n = fb(vec2(v.x * 4. + ${seed.toFixed(1)}, y * 3. - time * 5.));
+        float x = (v.x - .5) * 2. + (fb(vec2(y * 2.5 - time * 3.4, ${seed.toFixed(1)})) - .5) * 1.1 * y;
+        float wid = .92 * sqrt(clamp(y * 3.4, 0., 1.)) * clamp(1. - y, 0., 1.) + .04;
+        float body = 1. - smoothstep(wid * .45, wid, abs(x) + (n - .5) * .42 * y);
+        float core = 1. - smoothstep(.0, .42, length(vec2(x * 1.6, (y - .2) * 2.2)));
+        float al = (body * (.75 + .5 * n) + core) * smoothstep(0., .07, y) * k; if (al < .01) discard;
+        gl_FragColor = vec4(mix(mix(c0, c1, smoothstep(.3, .8, body * n)), vec3(1.6), core * .7), min(1., al)); }` }));
+  m.frustumCulled = false; return { m, u };
+}
+
+function demonRite({ here, U, SLAM, deg, center }, p) {
+  const w = U * .74, ch = w * 344 / 236, RX = w * 1.3, RY = w * .7, Z = .066, TAU = Math.PI * 2, BZ = .056;
   mask(here, w * 8);
   const base = new THREE.Group(); base.position.z = BZ; here.add(base);       // 卓の面は z≈.05。立体はその上
 
-  /* 死後の地面：色の抜けた灰の土が中心から広がる。中ほどは底の見えない裂け目 */
+  /* 焼け焦げた地面：黒い煤が中心から広がり、燃え広がる縁だけがかすかに属性の色。中心は底のない闇 */
   const floor = new THREE.Group(); floor.scale.set(RX, RY, 1); base.add(floor);
-  const fu = { show: { value: 0 }, time: { value: 0 }, gape: { value: 0 }, flash: { value: 0 }, glow: { value: new THREE.Vector3(...p.m(.5)) } };
-  const fm = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.ShaderMaterial({ uniforms: fu,
+  const fu = { show: { value: 0 }, time: { value: 0 }, flash: { value: 0 }, glow: { value: new THREE.Vector3(...p.m(.8)) } };
+  const fm = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), new THREE.ShaderMaterial({ uniforms: fu,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 v; uniform float show, time, gape, flash; uniform vec3 glow; ${NOISE}
+    fragmentShader: `varying vec2 v; uniform float show, time, flash; uniform vec3 glow; ${NOISE}
       float sq(float x){ return x * x; }
-      void main(){ vec2 q = (v - .5) * 2.4; float r = length(q), a = atan(q.y, q.x), n = fb(q * 3.3), edge = r + (n - .5) * .55;
-        if (edge > show * 1.12 || show < .01) discard;
-        float soil = fb(q * 7.) * .6 + fb(q * 19.) * .4;
-        float crack = 1. - smoothstep(0., .035, abs(fb(q * 2.4 + 3.) - .5));
-        float ray = 1. - smoothstep(0., .09 + .1 * r, abs(sin(a * 4.5 + fb(q * 2.) * 5.)));                    // 裂け目から走るひび
-        float g = .035 + .2 * soil * soil * step(0., soil) + .05 * smoothstep(.55, .8, fb(q * 1.4 - time * .12));
-        g *= 1. - .8 * max(crack, ray * (1. - smoothstep(.35, 1.05, r)));
-        float hole = 1. - smoothstep(-.02, .02, r - gape * (.56 + (fb(q * 3.1 + 11.) - .5) * .34));
-        float lip = exp(-sq((r - gape * .56) / .07)) * (.5 + soil);
-        g += lip * .2 + flash * .12 * soil;
-        g += .22 * exp(-sq((edge - show * 1.08) / .04));                                                     // 色が抜けていく境目
-        vec3 col = vec3(g);
-        if (hole > .001) {
-          float wall = 0., hit = 0., d = 0.;
-          for (int i = 1; i <= 9; i++) {                                                                     // 見下ろす角度ぶん、深いほど奥へずれる
-            float f = float(i) / 9.; vec2 s = q + vec2(0., f * .62);
-            float rr = length(s), lim = gape * (.56 + (fb(s * 3.1 + 11.) - .5) * .34) * (1. - .2 * f);
-            if (rr > lim) { float aa = atan(s.y, s.x); float rock = fb(vec2(aa * 7., f * 9.)) * .7 + fb(vec2(aa * 19., f * 23.)) * .3;
-              wall = (.015 + .3 * sq(rock)) * sq(1. - f * .92) * (.75 + .25 * step(.5, fract(f * 4.5 + rock))); d = f; hit = 1.; break; }
-          }
-          float mist = fb(q * 3.2 + vec2(time * .5, -time * .8));
-          vec3 pit = hit > .5 ? vec3(wall) + glow * sq(d) * .35 : vec3(.002) + glow * sq(mist) * (1. - smoothstep(0., .42, length(q + vec2(0., .12))));
-          col = mix(col, pit, hole);
-        }
+      void main(){ vec2 q = (v - .5) * 2.7; float r = length(q), a = atan(q.y, q.x), edge = r + (fb(q * 4.) - .5) * .34;
+        float lim = show * 1.23; if (edge > lim || show < .01) discard;
+        float swirl = fb(vec2(a * 2.2 + r * 4. - time * 1.6, r * 5. + time * .7));
+        float g = .012 + .075 * sq(fb(q * 9.)) * smoothstep(.2, .9, r) + .04 * smoothstep(.55, .8, fb(q * 2.2 - time * .1));
+        g = mix(.002 + .07 * sq(sq(swirl)), g, smoothstep(.28, .72, r));
+        vec3 col = vec3(g) + glow * (sq(clamp(1. - (lim - edge) / .1, 0., 1.)) * (.25 + .9 * (1. - smoothstep(.9, 1., show))) + flash * .1);
         gl_FragColor = vec4(col, 1.); }` }));
   fm.position.z = .004; fm.renderOrder = -1.4; floor.add(fm);
 
-  const dummy = new THREE.Object3D();
-  /* ふちの砕けた岩（灰色） */
-  const stone = new THREE.MeshStandardMaterial({ map: rockTex('#6c6c6c', 'rgba(215,215,215,.55)'), roughness: .9, metalness: .03, flatShading: true });
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), stone, LIGHT ? 34 : 54); rocks.frustumCulled = false; base.add(rocks);
-  /* 地面を割ってせり出す岩の牙（奥と左右。手前は札を隠さないよう低く） */
-  const fangGeo = seed => { const g = new THREE.ConeGeometry(1, 1, 7, 6); g.translate(0, .5, 0); g.rotateX(Math.PI / 2);
-    const v = g.attributes.position;
-    for (let i = 0; i < v.count; i++) { const x = v.getX(i), y = v.getY(i), z = v.getZ(i), k = Math.round((Math.atan2(y, x) + 4) * 7) + Math.round(z * 6) * 31 + seed, rr = Math.hypot(x, y) < .001 ? 0 : .62 + H(k) * .7;
-      v.setXYZ(i, x * rr + z * z * .55, y * rr, z + (H(k + 7) - .5) * .09 * (z > .01 && z < .99 ? 1 : 0)); }
-    g.computeVertexNormals(); return g; };
-  const fangStone = new THREE.MeshStandardMaterial({ map: rockTex('#4a4a4a', 'rgba(205,205,205,.5)'), roughness: .85, metalness: .06, flatShading: true });
-  const fangs = [[95, 1.05, .2], [62, .82, .17], [128, .9, .18], [28, .7, .16], [158, .66, .16], [355, .56, .15], [188, .6, .15], [325, .28, .12], [215, .3, .12], [78, .5, .12], [112, .46, .11]].map(([ang, h, r], i) => {
-    const a = ang * Math.PI / 180, m = new THREE.Mesh(fangGeo(i * 101), fangStone); base.add(m);
-    m.rotation.order = 'ZYX'; m.rotation.z = a; m.rotation.y = .3;                                                   // 外へ反る
-    return { m, x: Math.cos(a) * RX * .84, y: Math.sin(a) * RY * .84, h: w * h, r: w * r, born: 70 + H(i + 930) * 260 };
+  /* 儀式の印：順番に焼き付くように灯る */
+  const seal = ritualSeal();
+  const su = { line: { value: seal.line }, halo: { value: seal.halo }, draw: { value: 0 }, fade: { value: 1 }, flash: { value: 0 }, time: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(.42)) }, c1: { value: new THREE.Vector3(...p.m(1.02)) } };
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.ShaderMaterial({ uniforms: su, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 v; uniform sampler2D line, halo; uniform float draw, fade, flash, time; uniform vec3 c0, c1; ${NOISE}
+      void main(){ vec4 l = texture2D(line, v), h = texture2D(halo, v);
+        float on = smoothstep(-.012, .012, draw - l.g), oh = smoothstep(-.02, .02, draw - h.g);
+        float fresh = 1. - smoothstep(0., .12, draw - l.g), n = fb(v * 26. + vec2(0., -time * 2.));
+        float core = l.a * on, soft = h.a * oh * (.55 + .7 * n);
+        float al = max(core, soft * .42) * fade; if (al < .01) discard;
+        vec3 col = mix(c0, mix(c1, vec3(1.5), fresh * .55 + flash * .45), core);
+        gl_FragColor = vec4(col * (1. + flash * .4), min(1., al)); }` }));
+  sm.position.z = .007; sm.renderOrder = -1.3; floor.add(sm);
+
+  /* ろうそく：五芒星の先に太い5本、間に細めの5本。奥へ少し寝かせて高さが見えるように */
+  const wax = new THREE.MeshStandardMaterial({ color: 0xb4b4b4, emissive: 0x2a2a2a, roughness: .55, metalness: .02 });
+  const wick = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  const fire = new THREE.Group(); fire.renderOrder = 4.6; base.add(fire);
+  const candles = Array.from({ length: 10 }, (_, i) => {
+    const big = i < 5, a = -Math.PI / 2 + i % 5 * TAU / 5 + (big ? 0 : TAU / 10), front = Math.sin(a) < -.7;
+    const r = w * (big ? .115 : .08), h = w * (front ? .28 : big ? .5 : .3) * (.92 + H(i + 970) * .16), rr = big ? .93 : 1.04, lean = -.34;
+    const g = new THREE.Group(); base.add(g); g.position.set(Math.cos(a) * RX * rr, Math.sin(a) * RY * rr, 0); g.rotation.x = lean;
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+    add(new THREE.CylinderGeometry(r * .9, r, h, 16).rotateX(Math.PI / 2), wax, 0, 0, h / 2);
+    add(new THREE.TorusGeometry(r * .78, r * .2, 8, 18), wax, 0, 0, h);                                    // 溶けた縁
+    add(new THREE.SphereGeometry(r * 1.5, 14, 8), wax, 0, 0, 0).scale.z = .22;                             // 足元のろうだまり
+    for (let k = 0; k < 5; k++) { const b = H(i * 7 + k) * TAU, len = h * (.18 + H(i * 7 + k + 40) * .42);   // 垂れたろう
+      add(new THREE.CapsuleGeometry(r * .17, len, 3, 8).rotateX(Math.PI / 2), wax, Math.cos(b) * r * .93, Math.sin(b) * r * .93, h - len / 2 - r * .1); }
+    add(new THREE.CylinderGeometry(r * .07, r * .07, r * .7, 6).rotateX(Math.PI / 2), wick, 0, 0, h + r * .3);
+    const f = ritualFlame(p, 3.1 + i * 1.7); fire.add(f.m); f.m.rotation.x = deg;
+    f.m.position.set(g.position.x, g.position.y - Math.sin(lean) * (h + r * .35), Math.cos(lean) * (h + r * .35));
+    return { g, f, r, h, lit: 180 + [0, 3, 1, 4, 2][i % 5] * 75 + (big ? 0 : 190) };
   });
-  /* 札と一緒に浮かぶ岩片 */
-  const shards = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1, 0), stone, LIGHT ? 16 : 26); shards.frustumCulled = false; base.add(shards);
+
   /* 裂け目から立ちのぼる属性のオーラ（札を囲む立体のゆらめき） */
   const wu = { k: { value: 0 }, time: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(1.1)) }, c1: { value: new THREE.Vector3(...p.l(1.2)) } };
   const wispGeo = new THREE.CylinderGeometry(1.12, .8, 1, 48, 1, true); wispGeo.rotateX(Math.PI / 2); wispGeo.translate(0, 0, .5);
@@ -471,49 +509,39 @@ function underworld({ here, U, SLAM, deg, center }, p) {
     rim: p.m(2.2),
     dust: [gray(.25), p.m(2.2)],
     lights: [0x8c8c8c, 0xededed],
-    quakes: [[40, 2.4, 380], [360, 1.6, 420], [SLAM, 3, 220]],
+    quakes: [[60, 1.4, 320], [360, 1.6, 420], [SLAM, 3, 220]],
     paint(t, time) {
-      const gone = io(seg(t, 1450, 1795)), burst = bump(t, SLAM - 10, SLAM + 380);
-      fu.show.value = out(seg(t, 0, 330)) * (1 - gone); fu.time.value = time; fu.gape.value = out(seg(t, 90, 420)) * (1 - io(seg(t, 1400, 1650))); fu.flash.value = burst; fm.visible = fu.show.value > .01;
-            fangs.forEach((f, i) => {
-        const k = out(seg(t, f.born, f.born + 320)) * (1 - inn(seg(t, 1380 + H(i + 931) * 150, 1700)));
-        f.m.visible = k > .01; f.m.position.set(f.x, f.y, 0); f.m.scale.set(f.r, f.r, f.h * k * (1 + bump(t, SLAM, SLAM + 220) * .12));
+      const gone = io(seg(t, 1450, 1795)), burst = bump(t, SLAM - 10, SLAM + 380), rise = io(seg(t, 330, 1100));
+      fu.show.value = out(seg(t, 0, 300)) * (1 - gone); fu.time.value = time; fu.flash.value = burst; fm.visible = fu.show.value > .01;
+      su.draw.value = seg(t, 90, 900) * 1.02; su.fade.value = 1 - io(seg(t, 1430, 1720)); su.flash.value = burst; su.time.value = time; sm.visible = su.fade.value > .01;
+      candles.forEach((c, i) => {
+        const up = out(seg(t, 20 + i % 5 * 30, 300 + i % 5 * 30)), down = inn(seg(t, 1500, 1760));
+        c.g.visible = up > .01 && down < .99; c.g.scale.set(1, 1, Math.max(.001, up * (1 - down)));
+        const lit = out(seg(t, c.lit, c.lit + 160)) * (1 - seg(t, 1400 + H(i + 971) * 100, 1580)), flick = 1 + .1 * Math.sin(time * 23 + i * 2.1) + .07 * Math.sin(time * 41 + i);
+        const tall = c.r * 3.2 * (1 + .7 * rise * (1 - seg(t, 1150, SLAM)) + 1.1 * burst) * flick;
+        c.f.u.k.value = lit; c.f.u.time.value = time; c.f.m.visible = lit > .01; c.f.m.scale.set(c.r * 2.9 * (1 + .25 * burst), tall * (.4 + .6 * lit), 1);
       });
-      for (let n = 0; n < shards.count; n++) {
-        const born = 300 + H(n + 940) * 500, q = seg(t, born, born + 750), a = H(n + 941) * TAU + q * 1.3, r = .7 + H(n + 942) * .45;
-        const s = w * (.025 + H(n + 943) * .045) * Math.sin(q * Math.PI);
-        dummy.position.set(Math.cos(a) * w * r, Math.sin(a) * w * r * .62, out(q) * w * (.4 + H(n + 944) * .8)); dummy.quaternion.setFromEuler(dummy.rotation.set(n + q * 4, n * 2 + q * 3, n)); dummy.scale.set(s, s, s * 1.5); dummy.updateMatrix(); shards.setMatrixAt(n, dummy.matrix);
+      for (let n = 0; n < dust.n; n++) {                                  // 黒い煙：印の輪から立ちのぼる。着地で噴き出す
+        const boom = n % 4 === 0, born = boom ? SLAM - 30 + H(n + 820) * 80 : 180 + H(n + 820) * 950, q = seg(t, born, born + (boom ? 500 : 650 + H(n + 821) * 300)); if (q <= 0 || q >= 1) { dust.off(n); continue; }
+        const a = H(n + 822) * TAU + q * .8, r = boom ? .75 + out(q) * .42 : .82 + H(n + 823) * .26;
+        dust.put(n, Math.cos(a) * RX * r + Math.sin(q * 5 + n) * w * .08, Math.sin(a) * RY * r, Z + q * w * (boom ? .22 : .5), w * (.2 + H(n + 824) * .24) * (.6 + q * .8), Math.sin(q * Math.PI) * (boom ? .6 : .5) * (1 - gone), q * .9, G0, n % 3 ? G2 : G1, a);
       }
-      shards.instanceMatrix.needsUpdate = true;
       wu.k.value = seg(t, 260, 560) * (1 - seg(t, 1120, 1420)) + burst * .7; wu.time.value = time; wisp.visible = wu.k.value > .01;
-      for (let n = 0; n < rocks.count; n++) {
-        const born = 20 + H(n + 800) * 280, q = seg(t, born, born + 340), a = n / rocks.count * TAU + H(n + 801) * .2, hop = Math.sin(q * Math.PI) * w * .28 + bump(t, SLAM, SLAM + 260) * w * .08 * H(n + 802);
-        const r = .97 + H(n + 803) * .18, s = w * (.03 + H(n + 804) * .06) * Math.min(1, q * 2) * (1 - gone);
-        dummy.position.set(Math.cos(a) * RX * r, Math.sin(a) * RY * r, s * .5 + hop); dummy.quaternion.setFromEuler(dummy.rotation.set(n + q * 3, n * 2.3, n * 1.1)); dummy.scale.set(s, s, s * (.6 + H(n + 805) * .9)); dummy.updateMatrix(); rocks.setMatrixAt(n, dummy.matrix);
-      }
-      rocks.instanceMatrix.needsUpdate = true;
-      for (let n = 0; n < dust.n; n++) {                                  // 灰の霧：裂け目から湧き、地面を流れる。着地で噴き出す
-        const boom = n % 4 === 0, born = boom ? SLAM - 30 + H(n + 820) * 80 : 40 + H(n + 820) * 1100, q = seg(t, born, born + (boom ? 500 : 650 + H(n + 821) * 300)); if (q <= 0 || q >= 1) { dust.off(n); continue; }
-        const a = H(n + 822) * TAU + q * .7, r = boom ? .5 + out(q) * .72 : .66 + H(n + 823) * .34 + q * .26;   // 裂け目の上は霧をかけない（奥の闇を見せる）
-        dust.put(n, Math.cos(a) * RX * r, Math.sin(a) * RY * r, Z + q * w * (boom ? .14 : .2), w * (.24 + H(n + 824) * .28) * (.7 + q * .6), Math.sin(q * Math.PI) * (boom ? .45 : .2) * (1 - gone), q * .7, G1, n % 3 ? G2 : G0, a);
-      }
       au.k.value = seg(t, 520, 820) * (1 - seg(t, 1300, 1600)) * (1 + .4 * bump(t, 900, 1150)); au.time.value = time; aura.visible = au.k.value > .01;
       key.intensity = w * w * 3 * seg(t, 0, 200) * (1 - gone);
-      lamp.intensity = w * w * (2.5 * seg(t, 500, 900) + 4 * burst) * (1 - gone);
+      lamp.intensity = w * w * (2.5 * seg(t, 300, 800) + 4 * burst) * (1 - gone);
     },
     motes(t, motes) {
-      const k = seg(t, 150, 420) * (1 - seg(t, 1500, 1760)), ash = [1.1, 1.1, 1.1];
-      for (let n = 0; n < (LIGHT ? 44 : 80); n++) {                       // 舞う灰（白黒）
-        const born = 120 + H(n + 840) * 1150, q = seg(t, born, born + 500 + H(n + 841) * 300); if (q <= 0 || q >= 1) continue;
-        const a = H(n + 842) * TAU, r = .15 + H(n + 843) * .9;
-        motes.put(Math.cos(a) * RX * r + Math.sin(q * 6 + n) * w * .07, Math.sin(a) * RY * r, Z + q * w * (.3 + H(n + 844) * .5), w * (.012 + H(n + 845) * .022), ash, Math.sin(q * Math.PI) * k * .8);
+      const k = seg(t, 150, 420) * (1 - seg(t, 1500, 1760));
+      for (let n = 0; n < (LIGHT ? 60 : 110); n++) {                      // 印の線から昇る属性色の火の粉
+        const born = 200 + H(n + 840) * 1100, q = seg(t, born, born + 420 + H(n + 841) * 300); if (q <= 0 || q >= 1) continue;
+        const j = n % 5, a0 = -Math.PI / 2 + j * TAU / 5, a1 = a0 + TAU * 2 / 5, f = H(n + 842), ring = n % 3 === 0, a = H(n + 843) * TAU;
+        const x = ring ? Math.cos(a) * 1.13 : lerp(Math.cos(a0), Math.cos(a1), f) * .9, y = ring ? Math.sin(a) * 1.13 : lerp(Math.sin(a0), Math.sin(a1), f) * .9;
+        motes.put(x * RX + Math.sin(q * 7 + n) * w * .06, y * RY, Z + q * w * (.25 + H(n + 844) * .7), w * (.014 + H(n + 845) * .028) * (1 - q * .5), n % 4 ? p.m(3) : p.l(2.6), Math.sin(q * Math.PI) * k);
       }
-      { const q = seg(t, 360, 1150); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 26 : 46); n++) {   // 札の周りを昇る属性の光
-        const f = (q * 2.2 + H(n + 861)) % 1, s = H(n + 860) * 2 - 1, side = n % 2 ? 1 : -1;
-        motes.put(n % 3 ? side * w * (.55 + H(n + 862) * .12) : s * w * .55, -ch * .2 + (n % 3 ? s * ch * .35 : -ch * .2) + f * w * .25, Z + f * w * .7, w * (.018 + H(n + 863) * .032), n % 2 ? p.l(2.6) : p.m(3), (1 - f) * Math.sin(q * Math.PI)); } }
       { const q = seg(t, SLAM, SLAM + 430); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 36 : 70); n++) {
         const a = H(n + 870) * TAU, v = w * (.1 + H(n + 871) * .4) * out(q);
-        motes.put(Math.cos(a) * (v + w * .5), Math.sin(a) * (v * .6 + ch * .4), Z + Math.sin(q * Math.PI) * H(n + 872) * w * .4, w * (.02 + H(n + 873) * .03), n % 3 ? p.m(3) : ash, 1 - q); } }
+        motes.put(Math.cos(a) * (v + w * .5), Math.sin(a) * (v * .6 + ch * .4), Z + Math.sin(q * Math.PI) * H(n + 872) * w * .4, w * (.02 + H(n + 873) * .03), n % 3 ? p.m(3) : p.l(2.6), 1 - q); } }
     },
     /* 札：裂け目の奥の闇からゆっくり浮かび上がり、そのまま置き場へ（着地はこの1回） */
     card(t, { card, shadeU, sB, ch: hc, entry }) {
@@ -538,7 +566,7 @@ function underworld({ here, U, SLAM, deg, center }, p) {
   };
 }
 
-export const RACE = { warrior: { label: '戦士族', theme: battlefield }, mage: { label: '魔法使い族', theme: spellcircle }, fiend: { label: '悪魔族', theme: underworld } };
+export const RACE = { warrior: { label: '戦士族', theme: battlefield }, mage: { label: '魔法使い族', theme: spellcircle }, fiend: { label: '悪魔族', theme: demonRite } };
 
 export function build(ctx) {
   const race = RACE[ctx.race] || RACE.warrior, p = palette(ctx.attr);
