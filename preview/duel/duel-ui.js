@@ -98,6 +98,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* さらに狭い時（360px以下）は、今のフェイズと次のフェイズだけ */
 @media (max-width: 360px) { #phases li:last-child:not(li.cur + li) { display: none } }
 #phases li button { color: var(--ink); border-color: var(--accent); border-style: dashed }
+@media (max-width: 440px) { #phases li button { min-width: 44px; min-height: 36px; font-size: 13px } } /* 先輩 12-16：スマホでも指で押せる大きさ（点検12：EPが21x24） */
 #phases li button:hover { background: var(--accent-soft) }
 .topbtns { margin-left: auto; display: flex; gap: 6px }
 
@@ -143,14 +144,14 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .zone { position: relative; aspect-ratio: 1; border: 1px dashed var(--mat-line); border-radius: 7px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--mat-2) 70%, #000 30%); min-width: 0 }
 .zone.void { border: none; background: none }
 .zone.emz { border-style: solid }
-.zone .zl, .pile .pl { font-size: 9px; color: var(--mat-ink); opacity: .55; text-align: center; line-height: 1.2 }
+.zone .zl, .pile .pl { font-size: 10px; color: var(--mat-ink); opacity: .55; text-align: center; line-height: 1.2 }
 .pile { border-style: solid; padding: 0; cursor: pointer }
 /* 長押し：スマホの長押しメニューや文字選択を出さず、押している間はリングが満ちていく */
 .pile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation }
 .pile.pressing::after { content: ""; position: absolute; inset: -3px; border-radius: 9px; border: 3px solid var(--accent); clip-path: inset(0 100% 0 0); animation: pressFill .3s linear forwards; pointer-events: none }
 @keyframes pressFill { to { clip-path: inset(0 0 0 0) } }
 .pile .pl { position: absolute; bottom: 2px; left: 0; right: 0 }
-.pile .cnt { position: absolute; top: -6px; right: -4px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; font-size: 10px; padding: 0 5px; font-variant-numeric: tabular-nums }
+.pile .cnt { position: absolute; top: -6px; right: -4px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; font-size: 12px; padding: 0 5px; font-variant-numeric: tabular-nums }
 .r0 .zone:not(.void), .r1 .zone:not(.void) { border-color: color-mix(in srgb, var(--mat-line) 60%, var(--opp) 40%) }
 
 /* ---------- カード ---------- */
@@ -347,7 +348,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 #speech { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 45; pointer-events: none; text-align: center; width: min(92vw, 620px);
   animation: speechIn 2.8s ease forwards }
 /* 演出の間のセリフは、上の端に小さく出す（召喚・発動の場面に重ねない） */
-.droot.fx-busy #speech { top: max(8px, env(safe-area-inset-top)); transform: translate(-50%, 0); animation: none }
+.droot.fx-busy #speech { top: calc(max(8px, env(safe-area-inset-top)) + 58px); transform: translate(-50%, 0); animation: none }
 .droot.fx-busy #speech .speech-text { font-size: clamp(.95rem, 4vw, 1.3rem) }
 .droot.fx-busy #speech .speech-text { display: inline-block; padding: 6px 12px; border-radius: 12px; background: rgba(20,12,8,.84) } /* 明るい背景でも読めるように */
 /* 文章は言葉の途中で折り返さない（web/phrase.js が区切りを入れる） */
@@ -414,6 +415,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .net-lb b { font-size: 15px } .net-lb span { font-size: 12px; color: var(--sub); flex: 1 }
 .net-lb i { font-style: normal; font-weight: 900; color: #fff; background: var(--opp); border: 2px solid var(--edge); border-radius: 4px; padding: 3px 8px; font-size: 12px; white-space: nowrap }
 .net-none { font-size: 12px; color: var(--sub); margin: 0 }
+.net-hint { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 4px 0 0; text-align: center }
 .net-note { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 56px); transform: translateX(-50%); z-index: 40; width: min(92vw, 520px); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: center; background: var(--panel); color: var(--ink); border: 2px solid var(--edge); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); font-size: 13px; text-align: center }
 .net-note[hidden] { display: none }
 /* 先攻・後攻を決める人のルーレット（No.16） */
@@ -427,6 +429,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.fx-busy::after { content: ""; position: fixed; inset: 0; z-index: 90; touch-action: none; cursor: default }
 /* 準備画面の間は、後ろの盤面と手札（前の対戦のカード）をぼかして、読めないようにする */
 .droot:has(#setup:not([hidden])) :is(#board, #hand0, #hand1, .tray) { filter: blur(6px); transition: filter .2s }
+/* 先輩 12-16（点検4）：オンライン対戦の準備を開いている間は、後ろに別の対戦（保存中のCPU対戦）の盤面を見せない */
+.droot:has(#netDlg:not([hidden])) :is(header.top, .table, .tray, .dock, canvas) { visibility: hidden }
 #speech .speech-who { display: inline-block; font-size: .8rem; font-weight: 700; letter-spacing: .08em; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--edge); border-radius: 999px; padding: 2px 12px; margin-bottom: 8px }
 #speech .speech-text { font-family: var(--display); font-weight: 900; font-size: clamp(1.5rem, 6.5vw, 2.6rem); line-height: 1.25; color: #fff; text-wrap: balance;
   text-shadow: 0 0 2px var(--edge), 0 3px 0 var(--edge), 0 0 18px color-mix(in srgb, var(--opp) 70%, transparent), 0 0 36px color-mix(in srgb, var(--accent) 50%, transparent) }
@@ -530,8 +534,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
   .pstrip .who::before { width: 9px; height: 9px }
   .pstrip .lp { font-size: 20px; min-width: 0 }
   .pstrip .lp::before { font-size: 9px; margin-right: 2px }
-  .pstrip .tag { font-size: 9px; padding: 0 5px }
-  .pstrip .meta { width: 100%; margin-left: 0; text-align: left; font-size: 10px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .pstrip .tag { font-size: 11px; padding: 0 5px }
+  .pstrip .meta { width: 100%; margin-left: 0; text-align: left; font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   /* No.11（ボスの注文）：上の2つの欄は、中身が変わっても高さを変えない（「ターン中」「考え中…」が出たり消えたりして欄が伸び縮みし、盤面と手札が押されて動いていた）。
      3段（名前とLP／ターン中と考え中／手札・デッキ）の決まった形にして、出ていない時も場所を空けておく */
   .pstrip { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 17px auto; grid-template-areas: 'who lp' 'tag think' 'meta meta'; align-items: center; align-content: center; row-gap: 1px }
@@ -1228,7 +1232,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261216-0017</p>
+    <p class="menu-note ver">版：20261216-0729</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

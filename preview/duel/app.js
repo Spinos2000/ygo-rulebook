@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261216-0017-2a213b7378';
-import { fullThink } from './ai/levels.js?v=20261216-0017-2a213b7378';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261216-0017-2a213b7378';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261216-0017-2a213b7378';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261216-0017-2a213b7378';
-import { createFxPlugin } from './fx-plugin.js?v=20261216-0017-2a213b7378';
-import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261216-0017-2a213b7378';
-import { sigKey } from './sig.js?v=20261216-0017-2a213b7378';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261216-0017-2a213b7378';
-import { firstEntrance } from './aces.js?v=20261216-0017-2a213b7378';
-import { RULINGS } from './data/rulings.js?v=20261216-0017-2a213b7378';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261216-0017-2a213b7378';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261216-0017-2a213b7378';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261216-0017-2a213b7378';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261216-0729-39d8e089db';
+import { fullThink } from './ai/levels.js?v=20261216-0729-39d8e089db';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261216-0729-39d8e089db';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261216-0729-39d8e089db';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261216-0729-39d8e089db';
+import { createFxPlugin } from './fx-plugin.js?v=20261216-0729-39d8e089db';
+import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261216-0729-39d8e089db';
+import { sigKey } from './sig.js?v=20261216-0729-39d8e089db';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261216-0729-39d8e089db';
+import { firstEntrance } from './aces.js?v=20261216-0729-39d8e089db';
+import { RULINGS } from './data/rulings.js?v=20261216-0729-39d8e089db';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261216-0729-39d8e089db';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261216-0729-39d8e089db';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261216-0729-39d8e089db';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261216-0017-2a213b7378';
+import { joinSiteRoom } from './net/site-room.js?v=20261216-0729-39d8e089db';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261216-0017-2a213b7378';
-import { CARD_POOL } from './data/cardpool.js?v=20261216-0017-2a213b7378';
-import { DECKS } from './data/decks.js?v=20261216-0017-2a213b7378';
-import { SCRIPTS } from './cards/index.js?v=20261216-0017-2a213b7378';
+} from './engine/game.js?v=20261216-0729-39d8e089db';
+import { CARD_POOL } from './data/cardpool.js?v=20261216-0729-39d8e089db';
+import { DECKS } from './data/decks.js?v=20261216-0729-39d8e089db';
+import { SCRIPTS } from './cards/index.js?v=20261216-0729-39d8e089db';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1063,7 +1063,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261216-0017-2a213b7378', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261216-0729-39d8e089db', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1888,7 +1888,7 @@ const humanActing = () => S.winner === null && !isRemote(actorOf(S));
 
 let shownPhase = null; // 告知を順番に出している間、上のフェイズ表示もその告知に合わせる
 function renderTop() {
-  const cur = PHASES.indexOf(shownPhase ?? (pendingMoves && pendingMoves.turn !== null ? 'end' : cueQ.length ? cueQ[0] : S.phase));
+  const cur = PHASES.indexOf(shownPhase ?? (pendingMoves && pendingMoves.turn !== null ? 'draw' : cueQ.length ? cueQ[0] : S.phase));
   const legal = humanActing() && !S.pending ? legalActions(S) : [];
   // 移れるフェイズは押せるボタンにする
   $('#phases').innerHTML = PHASES.map((ph, i) => {
@@ -2096,7 +2096,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261216-0017-2a213b7378';
+const DUEL_BUILD = '20261216-0729-39d8e089db';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2231,11 +2231,11 @@ function renderNet() {
   let body = '';
   if (u.step === 'key') {
     body = `<label class="net-row">あなたのデッキ<select data-net="deck">${deckOpts}</select></label>`
-      + `<div class="net-key"><small>あなたのキー</small><b>${u.myKey}</b><small>相手にこの番号を入れてもらうと、あなたが<strong>親</strong>（試合を設定する人）になります</small></div>`
+      + `<div class="net-key"><small>あなたのキー</small><b>${u.myKey}</b><small>相手にこの番号を入れてもらうと、あなたが<strong>親</strong>（キーを作って待つ人。試合を設定します）になります</small></div>`
       + `<p class="net-q">どんな試合？</p><div class="net-modes"><button type="button" class="btn${u.mode === 'official' ? ' primary' : ''}" data-net="mode:official">🏆 公式試合<small>戦績・実績に残る</small></button><button type="button" class="btn${u.mode === 'practice' ? ' primary' : ''}" data-net="mode:practice">📝 練習<small>記録しない</small></button></div>`
-      + `<button type="button" class="btn primary net-wide" data-net="host">⏳ このキーで相手を待つ（親）</button>`
+      + `<button type="button" class="btn primary net-wide" data-net="host">⏳ このキーで相手を待つ（親）</button><small class="net-hint">親＝キーを作って待つ人</small>`
       + `<p class="net-q">📡 いま待っている人（タップでつなぐ）</p>` + (lobby && lobby.peers.length ? `<div class="net-lobby">${lobby.peers.map(p => `<button type="button" class="net-lb" data-net="lb:${esc(p.key)}"><b>${esc(p.name)}</b><span>が待っています・${p.mode === 'practice' ? '📝練習' : '🏆公式'}</span><i>対戦する ▶</i></button>`).join('')}</div>` : '<p class="net-none">いま待っている人はいません</p>')
-      + `<p class="net-q">相手のキーを入れる（入れた人は<strong>子</strong>）</p><div class="net-join"><input type="text" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="相手のキー番号" data-net-key value="${esc(u.key)}"><button type="button" class="btn primary" data-net="join">つなぐ</button></div>`;
+      + `<p class="net-q">相手のキーを入れる（入れた人は<strong>子</strong>＝キーを入れて入る人）</p><div class="net-join"><input type="text" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="相手のキー番号" data-net-key value="${esc(u.key)}"><button type="button" class="btn primary" data-net="join">つなぐ</button></div>`;
   } else if (u.step === 'choose' && u.choose) {
     // 先攻・後攻を決める人：2人の名前を交互に光らせ、止まった人が選ぶ（No.16）
     const c = u.choose, opp = esc(u.peerName || '相手');
@@ -2248,12 +2248,12 @@ function renderNet() {
   } else if (u.step === 'inv') {
     // 👥 招待する：だれを招待しますか？（電卓と同じ言葉。招待した人が親）
     const ms = (OPTS.inviteApi && OPTS.inviteApi.members()) || [];
-    body = `<p class="net-q">だれを招待しますか？</p><p class="net-none">招待した人が<strong>親</strong>になります。相手がこのサイトを開いていると、画面に通知が出ます。</p>`
+    body = `<p class="net-q">だれを招待しますか？</p><p class="net-none">招待した人が<strong>親</strong>（キーを作って待つ人）になります。相手がこのサイトを開いていると、画面に通知が出ます。</p>`
       + (ms.length ? `<div class="net-lobby">${ms.map(m => `<button type="button" class="net-lb" data-net="inv:${esc(m.uid)}"><b>${esc(m.name)}</b><span></span><i>招待する ▶</i></button>`).join('')}</div>` : '<p class="net-none">まだほかのメンバーがいません。</p>')
       + `<button type="button" class="btn ghost net-wide" data-net="invback">← 戻る</button>`;
   } else if (u.step === 'resumeAsk' && u.saved) {
     // 閉じて開き直した時（サイト）：対戦の続きがある
-    body = `<p class="net-q">📡 さっきの対戦の続きがあります（キー ${esc(String(u.saved.host ? u.saved.myKey : u.saved.key))}・あなたは${u.saved.host ? '親' : '子'}）。戻りますか？</p>`
+    body = `<p class="net-q">📡 さっきの対戦の続きがあります（キー ${esc(String(u.saved.host ? u.saved.myKey : u.saved.key))}・あなたは${u.saved.host ? '親（キーを作って待つ人）' : '子（キーを入れて入る人）'}）。戻りますか？</p>`
       + `<button type="button" class="btn primary net-wide" data-net="resumeGo">📡 さっきの対戦に戻る</button>`
       + `<button type="button" class="btn ghost net-wide" data-net="resumeQuit">やめてCPU戦へ</button>`;
   } else if (u.step === 'wait' && u.resuming && !u.stopped) {
