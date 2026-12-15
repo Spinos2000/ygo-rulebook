@@ -2904,7 +2904,7 @@ export function build(ctx) {
     return .72;
   })();
   const U = slot.w, R = U * 1.3, D = U * 1.5, sB = U * fit / CW;
-  const center = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), SLAM = 1250;
+  const center = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), SLAM = ctx.slam || 1250, late = SLAM - 1250;   // ctx.slam：「ため」を作る演出は着地を遅らせる
 
   const here = new THREE.Group(); here.position.set(slot.x, slot.y, 0); table.add(here);
   const dur = ctx.dur || DUR[kind]; // ctx.theme・ctx.dur：種族ごとの演出（lab-race45.js）が舞台だけ差し替える
@@ -2955,7 +2955,7 @@ export function build(ctx) {
     motes.end();
 
     /* 札：出どころから（または置き場から浮いて） → 手前へ立ち上がって大きく見せる → 叩きつける。着地はここの1回だけ */
-    const up = io(seg(t, r0 ? 40 : 380, 860)), fall = inn(seg(t, 1120, SLAM)), lift = up * (1 - fall);
+    const up = io(seg(t, r0 ? 40 : 380, 860)), fall = inn(seg(t, SLAM - 130, SLAM)), lift = up * (1 - fall);
     const hover = Math.sin(t / 150) * .02 * lift;
     const px = lerp(A.x, center.x, up), py = lerp(A.y, center.y + U * S.y, up), pz = lerp(A.z, center.z + U * S.z, up) + (r0 ? Math.sin(up * Math.PI) * U * .25 : .07 * bump(t, 60, 380));
     card.g.position.set(lerp(px, center.x, fall), lerp(py, center.y, fall), lerp(pz, center.z, fall) + hover + .1 * bump(t, 1040, 1180));
@@ -2964,13 +2964,13 @@ export function build(ctx) {
     card.g.rotation.set(lerp(lerp(r0 ? deg : 0, deg, up), 0, fall), turn + Math.sin(seg(t, 420, 1100) * Math.PI * 2) * .16 * lift, rz0 * (1 - io(seg(t, 0, 520))));
     card.u.sheen.value = lerp(-.2, 1.2, seg(t, 820, 1120)); card.u.shine.value = bump(t, 820, 1120) * .45;
     card.u.rim.value = Math.max(bump(t, 300, 1180) * .95, bump(t, SLAM, SLAM + 320) * .8);
-    card.u.bend.value = t > SLAM ? .15 * Math.exp(-(t - SLAM) / 80) * Math.sin((t - SLAM) / 25) * (1 - seg(t, 1620, 1760)) : 0;
-    shade.position.set(center.x + lift * U * .12, center.y - lift * U * .1, .012); shade.scale.setScalar(sB ? 1 + lift * .4 : 1); shadeU.k.value = .45 * (1 - lift * .6) * (1 - io(seg(t, 1650, 1800)) * .2);
+    card.u.bend.value = t > SLAM ? .15 * Math.exp(-(t - SLAM) / 80) * Math.sin((t - SLAM) / 25) * (1 - seg(t, 1620 + late, 1760 + late)) : 0;
+    shade.position.set(center.x + lift * U * .12, center.y - lift * U * .1, .012); shade.scale.setScalar(sB ? 1 + lift * .4 : 1); shadeU.k.value = .45 * (1 - lift * .6) * (1 - io(seg(t, 1650 + late, 1800 + late)) * .2);
 
     theme.card?.(t, { card, shadeU, center, sB, cw: CW * sB, ch: CH * sB, deg, entry }); // 札の出方を演出が決める（種族別）
 
-    shake = (theme.quakes.reduce((a, q) => a + quake(t, ...q), 0) + quake(t, SLAM, S.quake, 420)) * (t < 1700 ? 1 : 0);
-    light = 1 - S.dim * io(seg(t, 0, 300)) * (1 - io(seg(t, 1420, 1780))) + S.glow * bump(t, SLAM - 20, SLAM + 170);
+    shake = (theme.quakes.reduce((a, q) => a + quake(t, ...q), 0) + quake(t, SLAM, S.quake, 420)) * (t < 1700 + late ? 1 : 0);
+    light = 1 - S.dim * io(seg(t, 0, 300)) * (1 - io(seg(t, 1420 + late, 1780 + late))) + S.glow * bump(t, SLAM - 20, SLAM + 170);
   };
 
   const canvas = high.r.domElement;
