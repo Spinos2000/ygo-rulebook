@@ -26,9 +26,9 @@ const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes')
 const here = location.href;
 // ?fx=2d は、対戦用の演出の差しこみ口の「先の準備」を止める合図。この見本は、選んだ札の分だけをここで準備する
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod] = await Promise.all([
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20270101000000'), import('./lab-race45.js?v=20270101000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20270102000000'), import('./lab-race45.js?v=20270102000000'), import('./lab-activate-glow.js?v=20270102000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -447,7 +447,7 @@ function graveDone(kind, seat, cards) {
 }
 
 /* ---------- 普通の召喚の共通の演出（lab-summon45.js）の見本：4場面を、自分側・相手側で ---------- */
-const SUMMON = [['normal', '①通常召喚'], ['advance', '②アドバンス'], ['set', '③セット'], ['flip', '④反転召喚'], ['dfiend', '①闇・悪魔族'], ['dmage', '②闇・魔法使い族'], ['lmech', '③光・機械族'], ['dwar', '④闇・戦士族'], ['ddragon', '⑤闇・ドラゴン族'], ['ewar', '⑥地・戦士族'], ['ldragon', '⑦光・ドラゴン族'], ['edino', '⑧地・恐竜族'], ['dmech', '⑨闇・機械族'], ['lwar', '⑩光・戦士族'], ['lmage', '⑪光・魔法使い族'], ['lthunder', '⑫光・雷族'], ['ebug', '⑬地・昆虫族'], ['bwar', '⑭地・獣戦士族'], ['beast', '⑮地・獣族'], ['erock', '⑯地・岩石族']];
+const SUMMON = [['normal', '①通常召喚'], ['advance', '②アドバンス'], ['set', '③セット'], ['flip', '④反転召喚'], ['high', '⑤レベル5以上'], ['highgy', '⑥レベル5以上（墓地から）'], ['dfiend', '①闇・悪魔族'], ['dmage', '②闇・魔法使い族'], ['lmech', '③光・機械族'], ['dwar', '④闇・戦士族'], ['ddragon', '⑤闇・ドラゴン族'], ['ewar', '⑥地・戦士族'], ['ldragon', '⑦光・ドラゴン族'], ['edino', '⑧地・恐竜族'], ['dmech', '⑨闇・機械族'], ['lwar', '⑩光・戦士族'], ['lmage', '⑪光・魔法使い族'], ['lthunder', '⑫光・雷族'], ['ebug', '⑬地・昆虫族'], ['bwar', '⑭地・獣戦士族'], ['beast', '⑮地・獣族'], ['erock', '⑯地・岩石族']];
 const LV5 = { dfiend: { code: '7516', name: '闇・悪魔族' }, dmage: { code: '4041', name: '闇・魔法使い族' }, lmech: { code: '6484', name: '光・機械族' }, dwar: { code: '6757', name: '闇・戦士族' }, ddragon: { code: '7557', name: '闇・ドラゴン族' }, ewar: { code: '4983', name: '地・戦士族' }, ldragon: { code: '4007', name: '光・ドラゴン族' }, edino: { code: '6777', name: '地・恐竜族' }, dmech: { code: '4758', name: '闇・機械族' }, lwar: { code: '5559', name: '光・戦士族' }, lmage: { code: '6170', name: '光・魔法使い族' }, lthunder: { code: '6176', name: '光・雷族' }, ebug: { code: '6122', name: '地・昆虫族' }, bwar: { code: '7346', name: '地・獣戦士族' }, beast: { code: '6124', name: '地・獣族' }, erock: { code: '5422', name: '地・岩石族' } };
 let sumSide = 0, lvEntry = 'advance'; // レベル5以上の入り方（見本の切りかえ）
 const ENTRY = { normal: '通常', advance: 'アドバンス', flip: '反転' };
@@ -471,7 +471,7 @@ async function summonScene(kind) {
   const my = run, seat = sumSide, state = window.__duel.state, P = state.players[seat];
   const lv5 = LV5[kind]; // レベル5以上：普通の召喚の着地は流さず、属性×種族の演出が札を受け取る（着地は1回）
   const entry = lv5 ? lvEntry : kind, flip = entry === 'flip';
-  const code = lv5 ? lv5.code : kind === 'advance' ? '4041' : seat ? '5649' : '7094';
+  const code = lv5 ? lv5.code : kind === 'advance' || kind.startsWith('high') ? '4041' : seat ? '5649' : '7094';
   const uid = flip ? P.mzone[1] : P.hand.at(-1), index = entry === 'advance' || flip ? 1 : 2, released = entry === 'advance' ? P.mzone[1] : null;
   state.cards[uid].code = code;
   if (flip) Object.assign(state.cards[uid], { faceUp: false, position: 'def' });
@@ -480,7 +480,8 @@ async function summonScene(kind) {
   try {
     const card = { uid, code: seat && kind === 'set' ? null : code, seat, zone: `${seat}:mz:${index}`, atk: CARD_POOL[code].atk, def: CARD_POOL[code].def };
     let picked = null;
-    if (!flip) { // 手札の札が出発点
+    if (kind === 'highgy') card.from = 'grave'; else if (kind === 'high') card.from = 'hand'; // レベル5以上の共通の動き（12-16 CODE）：墓地からは置き場の真上に現れる
+    if (!flip && kind !== 'highgy') { // 手札の札が出発点
       if (!seat) { openHand(); await sleep(520); if (my !== run) return; }
       picked = root().querySelector(`#hand${seat} [data-uid="${uid}"]`);
       if (picked && !seat) { picked.classList.add('lab-pick'); await sleep(450); if (my !== run) return; }
@@ -493,7 +494,7 @@ async function summonScene(kind) {
     const gone = () => { if (picked) { picked.classList.remove('lab-pick'); picked.style.visibility = 'hidden'; } };
     const summon = () => {
       if (lv5) { bar.classList.remove('playing'); void bar.offsetWidth; bar.classList.add('playing'); return tribeScene(kind, card, my, entry, index, gone); } // 流れる間はボタンを薄くする（相手側の召喚が隠れないように）
-      cast = startSummon(kind, [card], () => { if (my === run) summonDone(kind, seat, uid, index, null, kind); }, gone);
+      cast = startSummon(kind === 'highgy' ? 'high' : kind, [card], () => { if (my === run) summonDone(kind, seat, uid, index, null, kind); }, gone);
     };
     if (entry !== 'advance') return summon();
     // 先にリリースの演出。終わりぎわに、続けて召喚
@@ -576,8 +577,46 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   add('流す', play);
 }
 
+/* 効果発動の光（lab-activate-glow.js・全部の札に共通）：札は動かさず、そのまわりだけを立体の光で縁どる。魔法＝緑・罠＝赤紫・モンスター効果＝橙 */
+{ const enter = button('発動の光 ▶', () => { reset(); bar.dataset.page = 'glow'; });
+  enter.className = 'enter';
+  const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('gl'); return b; };
+  add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
+  const PLACE = { field: '場', hand: '手札', grave: '墓地' }; let place = 'field', gSide = 0;
+  const CODE = { spell: CARDS[0].code, trap: '4887', monster: '4041' };
+  const glowScene = async kind => {
+    reset(); busy = true; if (place === 'hand') openHand(); else closeHand();
+    const my = run, seat = gSide, zone = place === 'grave' ? `${seat}:gy` : place === 'hand' ? `${seat}:mz:2` : kind === 'monster' ? `${seat}:mz:${seat ? 3 : 1}` : `${seat}:st:2`;
+    if (place === 'field' && kind !== 'monster') putCard(zone, CODE[kind]);
+    say(`${seat ? '相手' : '自分'}の${glowMod.KIND[kind].label}（${PLACE[place]}）`);
+    try {
+      if (place === 'hand') await sleep(500);
+      if (my !== run) return;
+      const el = place === 'hand' ? [...root().querySelectorAll(`#hand${seat} [data-uid]`)].filter(x => x.offsetWidth)[2] : null, rect = el ? el.getBoundingClientRect() : null;
+      const view = boardWindow(root(), window), c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null };
+      const win = { fx3dCard: faceOf, fx3dBack: () => backImg(), fx3dRoot: () => root(), fx3dView: () => view.view(), fx3dHide: () => {}, fx3dLook: () => {}, fx3dOverlay: canvas => { if (place === 'hand') { canvas.style.zIndex = '9999'; document.body.appendChild(canvas); } else root().appendChild(canvas); } };
+      const m = el ? new DOMMatrixReadOnly(getComputedStyle(el).transform) : null, angle = m ? Math.atan2(m.b, m.a) : 0;
+      c.api = glowMod.build({ host: win, kind, cards: [{ uid: 0, code: CODE[kind], seat, zone, rect, angle }] });
+      cast = c;
+      const tick = now => {
+        c.raf = requestAnimationFrame(tick);
+        if (c.t0 === null) c.t0 = now;
+        const t = now - c.t0;
+        c.api.draw(t);
+        if (t >= c.api.end + 60) { cancelAnimationFrame(c.raf); if (my !== run) return; stopCast(); unwind(); busy = false; act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => glowScene(kind); }
+      };
+      c.raf = requestAnimationFrame(tick);
+    } catch (e) { fail(e); }
+  };
+  for (const [kind, label] of [['spell', '魔法'], ['trap', '罠'], ['monster', 'モンスター効果']]) add(label, () => setTimeout(() => glowScene(kind), 80));
+  const where = add('場', () => { const keys = Object.keys(PLACE); place = keys[(keys.indexOf(place) + 1) % keys.length]; where.textContent = PLACE[place]; where.setAttribute('aria-label', `光る札の場所：${PLACE[place]}`); reset(); });
+  where.style.borderStyle = 'dashed'; where.setAttribute('aria-label', '光る札の場所：場');
+  const side = add('自分', () => { gSide = gSide ? 0 : 1; side.textContent = gSide ? '相手' : '自分'; reset(); });
+  side.style.borderStyle = 'dashed';
+}
+
 /* 先に発動の演出の描く部品を作っておく（発動の瞬間に固まらないように） */
 window.__duel.load(board());
-try { for (const trap of [false, true]) { const a = castMod.build({ host: null, chain: chainOpt(), trap }); a.draw(0); a.dispose(); } for (const [kind] of SUMMON.filter(g => !LV5[g[0]])) { const a = summonMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const [kind] of GRAVE) { const a = graveMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const kind of Object.keys(LV5)) { const a = tribeMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const r of Object.keys(raceMod.RACE)) { const a = raceMod.build({ host: null, race: r, attr: '闇' }); a.draw(0); a.dispose(); } } catch (e) { console.warn('描く準備に失敗', e); }
+try { for (const trap of [false, true]) { const a = castMod.build({ host: null, chain: chainOpt(), trap }); a.draw(0); a.dispose(); } for (const [kind] of SUMMON.filter(g => !LV5[g[0]] && g[0] !== 'highgy')) { const a = summonMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const [kind] of GRAVE) { const a = graveMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const kind of Object.keys(LV5)) { const a = tribeMod.build({ host: null, kind }); a.draw(0); a.dispose(); } for (const r of Object.keys(raceMod.RACE)) { const a = raceMod.build({ host: null, race: r, attr: '闇' }); a.draw(0); a.dispose(); } } catch (e) { console.warn('描く準備に失敗', e); }
 wait.hidden = true; wait.classList.remove('cover'); // この後の知らせ（表示できない時）は下の一行に出す
 setTimeout(() => { if (!run) scene('trap', true); }, 300); // 開いた時は、自分の罠を1回流す（先にボタンを押していたら流さない）

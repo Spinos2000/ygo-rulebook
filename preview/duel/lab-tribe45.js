@@ -2895,7 +2895,7 @@ export function build(ctx) {
   const ambient = scene.children.find(o => o.isAmbientLight);
 
   const c = ctx.cards?.[0] || { uid: 0, code: null, seat: 0, zone: '0:mz:2' };
-  const zr = view.zones[c.zone] || view.zones[`${c.seat ?? 0}:mz:2`] || view.zones['0:mz:2'], slot = at(G.flat(zr));
+  const zr = view.zones[c.zone] || view.piles?.[c.zone] || view.zones[`${c.seat ?? 0}:mz:2`] || view.zones['0:mz:2'], slot = at(G.flat(zr));
   const fit = (() => {
     for (const x of Object.values(view.cards)) {
       if (!x.zone?.includes(':mz:') || !view.zones[x.zone] || x.rect.width >= x.rect.height) continue;
@@ -2930,16 +2930,22 @@ export function build(ctx) {
     const a = screen(A), b = screen(new THREE.Vector3(A.x + 1, A.y, A.z));
     s0 = Math.min(r0.width, 110) / (CW * Math.hypot(b[0] - a[0], b[1] - a[1])); rz0 = -(c.angle || 0);
   }
+  /* ctx.glow：札は動かさず、置き場（または手札の札の位置）のまわりだけを光らせる（効果発動の光・lab-activate-glow.js）。本物の札は隠さない */
+  if (ctx.glow) {
+    card.g.visible = false;
+    if (r0) { const k = s0 / sB, P0 = onTable(r0.left + r0.width / 2, r0.top + r0.height / 2, .06); here.position.set(P0.x, P0.y, 0); here.rotation.set(deg, 0, rz0);   // 手札の札：画面に向けて立てる（卓の傾きを打ち消す）
+     here.scale.setScalar(k); }
+  }
   const faceDown = flip || (!!r0 && (c.seat ?? 0) === 1);                        // 裏から表へめくる（反転召喚・相手の手札）
 
   const shadeU = { k: { value: 0 } };
   const shade = plane(CW * sB * 1.6, CH * sB * 1.45, shadeU, 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', 'uniform float k; varying vec2 v; void main(){ vec2 p = (v - .5) * vec2(1.6, 1.45); float d = length(max(abs(p) - vec2(.36), 0.)); gl_FragColor = vec4(0., 0., .02, k * exp(-d * d * 30.)); }');
-  shade.renderOrder = -.5; table.add(shade);
+  shade.renderOrder = -.5; shade.visible = !ctx.glow; table.add(shade);
 
   const quake = (t, t0, amp, dur) => t < t0 || t > t0 + dur ? 0 : amp * Math.exp(-(t - t0) / dur * 3.4) * Math.sin((t - t0) / 17);
   let shake = 0, light = 1;
   /* ctx.small：置き場の周りだけの小さな召喚（種族別。先輩 12-15「リビングデッドくらいの規模感」）。札はあまり持ち上げず、卓は暗くしすぎない・揺れは小さく */
-  const S = ctx.small ? { y: .12, z: .7, scale: 1.18, dust: .55, n: .5, quake: 4, dim: .18, glow: .25 } : { y: .95, z: 1.55, scale: 1.7, dust: 1, n: 1, quake: 11, dim: .5, glow: .55 };
+  const S = ctx.glow ? { y: 0, z: 0, scale: 1, dust: 0, n: 0, quake: 0, dim: 0, glow: 0 } : ctx.small ? { y: .12, z: .7, scale: 1.18, dust: .55, n: .5, quake: 4, dim: .18, glow: .25 } : { y: .95, z: 1.55, scale: 1.7, dust: 1, n: 1, quake: 11, dim: .5, glow: .55 };
 
   const paint = t => {
     const time = t / 1000;
@@ -2997,7 +3003,7 @@ export function build(ctx) {
         }
         canvas.style.translate = shake ? `${shake}px ${shake * .6}px` : '';
         host.fx3dLook?.(light, shake, shake * .6);
-        host.fx3dHide(c.uid, true); // 本物の札は隠して、演出が描く札にする（終わったら戻る）
+        if (!ctx.glow) host.fx3dHide(c.uid, true); // 本物の札は隠して、演出が描く札にする（終わったら戻る）
       } catch (e) {
         if (!mounted) throw e;
         console.warn('[演出] 途中で描けない→切り上げ', e && e.message || e); failed = true; this.end = 0; high.r.clear();
