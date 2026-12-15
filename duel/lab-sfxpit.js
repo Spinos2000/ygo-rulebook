@@ -20,7 +20,7 @@ async function mix(c, lead) {
   const SEC = lead + c.end + 1.6;
   const ctx = new OfflineAudioContext(2, Math.ceil(SEC * RATE), RATE), src = {};
   await Promise.all(Object.entries(FILES).map(async ([k, f]) => {
-    const res = await fetch('sfx/' + f); if (!res.ok) throw new Error('音が読めません ' + f);
+    const res = await fetch(new URL('sfx/' + f, import.meta.url)); if (!res.ok) throw new Error('音が読めません ' + f);
     src[k] = await ctx.decodeAudioData(await res.arrayBuffer());
   }));
   const bus = ctx.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = 9000; bus.connect(ctx.destination); // 耳に痛い高音を削る

@@ -80,7 +80,7 @@ async function render(rate, buf, heavy) {
 
 export function breakSound(rate = 44100) {
   if (!made.has(rate)) made.set(rate, (async () => {
-    const res = await fetch(FILE); if (!res.ok) throw new Error('壊れる音が読めません');
+    const res = await fetch(new URL(FILE, import.meta.url)); if (!res.ok) throw new Error('壊れる音が読めません');
     const buf = await new OfflineAudioContext(2, 1, rate).decodeAudioData(await res.arrayBuffer());
     const [full, light] = await Promise.all([render(rate, buf, true), render(rate, buf, false)]);
     return {
