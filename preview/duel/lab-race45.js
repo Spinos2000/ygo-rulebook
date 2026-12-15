@@ -1,7 +1,7 @@
 // 種族ごとのレベル5以上の召喚の演出。属性は色だけを引数で変える。12-15 演出。まず 'warrior'＝戦士族。
 // build({ host, race, attr, entry, cards })：札の動き・暗転・揺れは lab-tribe45.js の build() をそのまま使い、置き場の周りの物（theme）だけをここで作る。約1.8秒。音はまだ
 // 大きさはリビングデッドの呼び声くらい（先輩 12-15）：召喚した札の置き場とその周りだけ。背景・舞台は出さない。卓は26度のまま
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20261227000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20261228000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, inn, lerp, bump, plane, NOISE, rockTex, mask, puffs, sword, spear } = kit;
@@ -373,57 +373,11 @@ function spellcircle({ here, U, SLAM, deg, center }, p) {
   };
 }
 
-/* ---------- 悪魔族：モノクロの死後の世界から、無数の手と一緒に出てくる ----------
-   置き場の周りだけが色の抜けた死後の世界になり（灰の地面・ひび・底の見えない裂け目・灰の霧）、そこから無数の手が伸び上がる。
-   札は裂け目の中から手に押し上げられてせり上がり、手を離れて置き場へ収まる（着地は1回）。
-   色：世界と手は白黒。手の縁と指先の光・札の周りのオーラだけが属性の色。
-   6素材：メイン背景＝死後の地面と裂け目／背景エフェクト＝灰の霧・舞う灰／メインオブジェクト＝札／その横＝属性のオーラ／サブ＝無数の手・砕けた岩／メインエフェクト＝裂け目から噴く霧と着地の衝撃
-   大きさ：横 約2.6w・画面の縦 約1.9w（w＝場の札の幅。リビングデッドのお墓＝横3.4w以上より小さく） */
-
-/* 手の形（長さ約1、上が+z、手のひらは手前-y）。curl＝指の曲がり、spread＝指の開き。tip＝指先ほど1（光らせる） */
-function handGeo(curl, spread) {
-  const pos = [], nor = [], tip = [], idx = [];
-  const add = (g, m, tv) => { g.applyMatrix4(m); const base = pos.length / 3, p = g.attributes.position, n = g.attributes.normal;
-    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); tip.push(tv); }
-    for (const k of g.index.array) idx.push(base + k); g.dispose(); };
-  const M = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const bone = (a, b, r0, r1, tv) => { const d = b.clone().sub(a), L = d.length(); q.setFromUnitVectors(Y, d.normalize());
-    add(new THREE.CylinderGeometry(r1, r0, L, 9, 1, true), M.compose(a.clone().lerp(b, .5), q, one), tv);
-    add(new THREE.SphereGeometry(r1 * 1.08, 9, 7), M.compose(b, q, one), tv); };
-  bone(V(0, 0, -.08), V(0, .01, .3), .13, .082, 0);                       // 腕（手首でくびれる）
-  bone(V(0, .01, .3), V(0, 0, .54), .082, .075, 0);
-  add(new THREE.SphereGeometry(1, 14, 10), M.compose(V(0, 0, .66), q.identity(), V(.175, .08, .17)), 0);   // 手のひら
-  [[-.13, .78, .9], [-.044, .82, 1.04], [.044, .81, .98], [.128, .76, .8]].forEach(([x, z, len]) => {
-    let p = V(x, 0, z - .06), a = 0; const sx = x * spread * 1.25;
-    [[.17, .054, .048, 0], [.15, .048, .04, .35], [.13, .04, .018, 1]].forEach(([l, r0, r1, tv], i) => {
-      a += curl * [.5, 1, 1.15][i];
-      const e = p.clone().add(V(sx * l * 4, -Math.sin(a) * l * len, Math.cos(a) * l * len)); bone(p, e, r0, r1, tv); p = e; });
-  });
-  let p = V(-.11, -.01, .6); const t1 = V(-.24, -.05 - curl * .1, .72), t2 = V(-.29 - spread * .04, -.09 - curl * .2, .84);
-  bone(p, t1, .07, .054, .2); bone(t1, t2, .054, .022, 1);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1)); g.setIndex(idx);
-  return g;
-}
-/* 手の肌：灰色の陰影。色が付くのは縁と指先だけ */
-function handMat(p) {
-  const u = { time: { value: 0 }, glow: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(.5)) }, c1: { value: new THREE.Vector3(...p.m(1.05)) } };
-  return { u, m: new THREE.ShaderMaterial({ uniforms: u,
-    vertexShader: `attribute float tip; varying float vt; varying vec3 vn, vv, vp;
-      void main(){ vec4 q = vec4(position, 1.); vec3 n = normal;
-        #ifdef USE_INSTANCING
-          q = instanceMatrix * q; n = mat3(instanceMatrix) * n;
-        #endif
-        vt = tip; vp = position; vec4 mv = modelViewMatrix * q; vv = -mv.xyz; vn = normalize(normalMatrix * n); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying float vt; varying vec3 vn, vv, vp; uniform float time, glow; uniform vec3 c0, c1; ${NOISE}
-      void main(){ vec3 n = normalize(vn), v = normalize(vv);
-        float lit = max(dot(n, normalize(vec3(-.45, .65, .6))), 0.), back = max(dot(n, normalize(vec3(.7, -.2, .35))), 0.);
-        float skin = fb(vp.xz * 22. + vp.y * 17.), root = smoothstep(-.05, .6, vp.z);
-        float g = (.02 + .52 * lit * lit + .1 * back) * (.62 + .76 * skin) * (.22 + .78 * root);
-        float rim = pow(clamp(1. - abs(dot(n, v)), 0., 1.), 3.);
-        vec3 col = vec3(g) + c0 * rim * (.25 + .75 * root) * (.85 + .5 * glow) + c1 * vt * vt * (.42 + .5 * glow + .12 * sin(time * 9. + vp.x * 30.));
-        gl_FragColor = vec4(col, 1.); }` }) };
-}
+/* ---------- 悪魔族：魔界から浮かび上がる ----------
+   置き場の周りだけが白黒の魔界に変わり（灰の地面・底の見えない裂け目・せり出す岩の牙・灰の霧）、裂け目の奥の闇から札がゆっくり浮かび上がって、そのまま置き場へ収まる（着地は1回）。
+   色：世界は白黒。札の周りのオーラと光の粒（と裂け目の底のかすかな光）だけが属性の色。
+   6素材：メイン背景＝魔界の地面と裂け目／背景エフェクト＝灰の霧・舞う灰／メインオブジェクト＝札／その横＝属性のオーラ／サブ＝岩の牙・浮かぶ岩片／メインエフェクト＝裂け目から噴く霧と着地の衝撃
+   大きさ：横 約2.8w・画面の縦 約1.9w（w＝場の札の幅。リビングデッドのお墓＝横3.4w以上より小さく） */
 
 function underworld({ here, U, SLAM, deg, center }, p) {
   const w = U * .74, ch = w * 344 / 236, RX = w * 1.38, RY = w * .9, Z = .066, TAU = Math.PI * 2, BZ = .056;
@@ -432,10 +386,10 @@ function underworld({ here, U, SLAM, deg, center }, p) {
 
   /* 死後の地面：色の抜けた灰の土が中心から広がる。中ほどは底の見えない裂け目 */
   const floor = new THREE.Group(); floor.scale.set(RX, RY, 1); base.add(floor);
-  const fu = { show: { value: 0 }, time: { value: 0 }, gape: { value: 0 }, flash: { value: 0 } };
+  const fu = { show: { value: 0 }, time: { value: 0 }, gape: { value: 0 }, flash: { value: 0 }, glow: { value: new THREE.Vector3(...p.m(.5)) } };
   const fm = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.ShaderMaterial({ uniforms: fu,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 v; uniform float show, time, gape, flash; ${NOISE}
+    fragmentShader: `varying vec2 v; uniform float show, time, gape, flash; uniform vec3 glow; ${NOISE}
       float sq(float x){ return x * x; }
       void main(){ vec2 q = (v - .5) * 2.4; float r = length(q), a = atan(q.y, q.x), n = fb(q * 3.3), edge = r + (n - .5) * .55;
         if (edge > show * 1.12 || show < .01) discard;
@@ -444,39 +398,61 @@ function underworld({ here, U, SLAM, deg, center }, p) {
         float ray = 1. - smoothstep(0., .09 + .1 * r, abs(sin(a * 4.5 + fb(q * 2.) * 5.)));                    // 裂け目から走るひび
         float g = .035 + .2 * soil * soil * step(0., soil) + .05 * smoothstep(.55, .8, fb(q * 1.4 - time * .12));
         g *= 1. - .8 * max(crack, ray * (1. - smoothstep(.35, 1.05, r)));
-        float hole = 1. - smoothstep(-.04, .04, r - gape * (.52 + (fb(q * 3.1 + 11.) - .5) * .34));
+        float hole = 1. - smoothstep(-.02, .02, r - gape * (.56 + (fb(q * 3.1 + 11.) - .5) * .34));
         float lip = exp(-sq((r - gape * .56) / .07)) * (.5 + soil);
-        float depth = fb(vec2(a * 3. + time * .7, log(r + .25) * 2.4 + time * 1.1));
-        g = mix(g + lip * .2 + flash * .12 * soil, .001 + .05 * sq(depth) * smoothstep(.05, .5, r), hole);
+        g += lip * .2 + flash * .12 * soil;
         g += .22 * exp(-sq((edge - show * 1.08) / .04));                                                     // 色が抜けていく境目
-        gl_FragColor = vec4(vec3(g), 1.); }` }));
+        vec3 col = vec3(g);
+        if (hole > .001) {
+          float wall = 0., hit = 0., d = 0.;
+          for (int i = 1; i <= 9; i++) {                                                                     // 見下ろす角度ぶん、深いほど奥へずれる
+            float f = float(i) / 9.; vec2 s = q + vec2(0., f * .62);
+            float rr = length(s), lim = gape * (.56 + (fb(s * 3.1 + 11.) - .5) * .34) * (1. - .2 * f);
+            if (rr > lim) { float aa = atan(s.y, s.x); float rock = fb(vec2(aa * 7., f * 9.)) * .7 + fb(vec2(aa * 19., f * 23.)) * .3;
+              wall = (.015 + .3 * sq(rock)) * sq(1. - f * .92) * (.75 + .25 * step(.5, fract(f * 4.5 + rock))); d = f; hit = 1.; break; }
+          }
+          float mist = fb(q * 3.2 + vec2(time * .5, -time * .8));
+          vec3 pit = hit > .5 ? vec3(wall) + glow * sq(d) * .35 : vec3(.002) + glow * sq(mist) * (1. - smoothstep(0., .42, length(q + vec2(0., .12))));
+          col = mix(col, pit, hole);
+        }
+        gl_FragColor = vec4(col, 1.); }` }));
   fm.position.z = .004; fm.renderOrder = -1.4; floor.add(fm);
 
-  /* 無数の手：3つの形を使い分ける。奥から手前の順に並べる */
-  const skin = handMat(p);
-  const geos = [handGeo(.1, 1), handGeo(.34, .7), handGeo(.62, .35)];
-  const N = LIGHT ? 17 : 20, seats = [];
-  for (let i = 0; i < N; i++) {
-    const ring = i % 3, a = (i * .618034 % 1) * TAU + ring * .4, rr = [1, .76, .6][ring] + (H(i + 900) - .5) * .12;
-    let x = Math.cos(a) * RX * rr, y = Math.sin(a) * RY * rr;
-    if (Math.abs(x) < w * .58 && y > -w * .62 && y < w * .35) x = Math.sign(x || 1) * (w * .58 + H(i + 901) * w * .14);   // 札の通り道は空ける
-    const low = y < -w * .1; if (low && Math.abs(x) < w * .85) { x = Math.sign(x || 1) * (w * .62 + H(i + 906) * w * .4); y = -RY * (.72 + H(i + 907) * .3); }   // 手前の手は札の左右へ寄せる
-    seats.push({ x, y, s: w * (ring === 0 ? .74 : .94) * (.82 + H(i + 902) * .36) * (low ? .6 : 1), front: low, born: 180 + H(i + 903) * 420 + (ring === 0 ? 0 : 90), v: i % 7 % 3, roll: (H(i + 904) - .5) * 1.5, ph: H(i + 905) * TAU });
-  }
-  seats.sort((m, n) => n.y - m.y);
-  const herd = geos.map((g, v) => { const list = seats.filter(s => s.v === v), m = new THREE.InstancedMesh(g, skin.m, list.length); m.frustumCulled = false; base.add(m); return { m, list }; });
-  /* 札を押し上げる手（左右と下） */
-  const holders = [[-.54, -.14, -.6, 1], [.54, -.14, .6, 1], [-.4, -.64, -.34, 0], [.4, -.64, .34, 0]].map(([fx, fy, lean, v], i) => {
-    const m = new THREE.Mesh(geos[v], skin.m); if (fx > 0) m.scale.x = -1; base.add(m); return { m, fx, fy, lean, s: w * (i < 2 ? .86 : .7), i }; });
-  const dummy = new THREE.Object3D(), up = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3(), turn = new THREE.Quaternion();
-  const aim = (o, dx, dy, dz, roll) => { o.quaternion.setFromUnitVectors(up, dir.set(dx, dy, dz).normalize()); o.quaternion.multiply(turn.setFromAxisAngle(up, roll)); };
-
+  const dummy = new THREE.Object3D();
   /* ふちの砕けた岩（灰色） */
   const stone = new THREE.MeshStandardMaterial({ map: rockTex('#6c6c6c', 'rgba(215,215,215,.55)'), roughness: .9, metalness: .03, flatShading: true });
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), stone, LIGHT ? 34 : 54); rocks.frustumCulled = false; base.add(rocks);
+  /* 地面を割ってせり出す岩の牙（奥と左右。手前は札を隠さないよう低く） */
+  const fangGeo = seed => { const g = new THREE.ConeGeometry(1, 1, 7, 6); g.translate(0, .5, 0); g.rotateX(Math.PI / 2);
+    const v = g.attributes.position;
+    for (let i = 0; i < v.count; i++) { const x = v.getX(i), y = v.getY(i), z = v.getZ(i), k = Math.round((Math.atan2(y, x) + 4) * 7) + Math.round(z * 6) * 31 + seed, rr = Math.hypot(x, y) < .001 ? 0 : .62 + H(k) * .7;
+      v.setXYZ(i, x * rr + z * z * .55, y * rr, z + (H(k + 7) - .5) * .09 * (z > .01 && z < .99 ? 1 : 0)); }
+    g.computeVertexNormals(); return g; };
+  const fangStone = new THREE.MeshStandardMaterial({ map: rockTex('#4a4a4a', 'rgba(205,205,205,.5)'), roughness: .85, metalness: .06, flatShading: true });
+  const fangs = [[95, 1.05, .2], [62, .82, .17], [128, .9, .18], [28, .7, .16], [158, .66, .16], [355, .56, .15], [188, .6, .15], [325, .28, .12], [215, .3, .12], [78, .5, .12], [112, .46, .11]].map(([ang, h, r], i) => {
+    const a = ang * Math.PI / 180, m = new THREE.Mesh(fangGeo(i * 101), fangStone); base.add(m);
+    m.rotation.order = 'ZYX'; m.rotation.z = a; m.rotation.y = .3;                                                   // 外へ反る
+    return { m, x: Math.cos(a) * RX * .84, y: Math.sin(a) * RY * .84, h: w * h, r: w * r, born: 70 + H(i + 930) * 260 };
+  });
+  /* 札と一緒に浮かぶ岩片 */
+  const shards = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1, 0), stone, LIGHT ? 16 : 26); shards.frustumCulled = false; base.add(shards);
+  /* 裂け目から立ちのぼる属性のオーラ（札を囲む立体のゆらめき） */
+  const wu = { k: { value: 0 }, time: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(1.1)) }, c1: { value: new THREE.Vector3(...p.l(1.2)) } };
+  const wispGeo = new THREE.CylinderGeometry(1.12, .8, 1, 48, 1, true); wispGeo.rotateX(Math.PI / 2); wispGeo.translate(0, 0, .5);
+  const wisp = new THREE.Mesh(wispGeo, new THREE.ShaderMaterial({ uniforms: wu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 v; uniform float k, time; uniform vec3 c0, c1; ${NOISE}
+      void main(){ float a = v.x * 6.2832; vec2 s = vec2(cos(a), sin(a)) * 2.6;
+        float n = fb(s + vec2(v.y * 1.4, v.y * 3.2 - time * 3.)), al = smoothstep(.44 + v.y * .24, .8, n) * (1. - v.y * v.y) * smoothstep(0., .08, v.y) * k * 1.8;
+        if (al < .008) discard; gl_FragColor = vec4(mix(c0, c1, smoothstep(.66, .9, n)), min(1., al)); }` }));
+  wisp.scale.set(w * .76, w * .52, w * 1.15); wisp.renderOrder = 3.4; base.add(wisp);
+  /* 闇の膜：浮かび始めの札は魔界の闇に沈んでいて、上がるにつれて姿が現れる */
+  const vu = { k: { value: 0 } };
+  const veil = plane(w * 1.02, ch * 1.02, vu, 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', 'uniform float k; varying vec2 v; void main(){ gl_FragColor = vec4(.004, .004, .005, k); }');
+  veil.material.depthWrite = false; const veilTop = new THREE.Group(); veilTop.renderOrder = 4.2; veilTop.add(veil); here.add(veilTop);
 
   /* 属性のオーラ：札の周りだけ */
-  const au = { k: { value: 0 }, time: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(1.3)) }, c1: { value: new THREE.Vector3(...p.l(1.1)) } };
+  const au = { k: { value: 0 }, time: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(1.1)) }, c1: { value: new THREE.Vector3(...p.l(.85)) } };
   const aura = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.75, ch * 1.55), new THREE.ShaderMaterial({ uniforms: au, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 v; uniform float k, time; uniform vec3 c0, c1; ${NOISE}
@@ -495,26 +471,21 @@ function underworld({ here, U, SLAM, deg, center }, p) {
     rim: p.m(2.2),
     dust: [gray(.25), p.m(2.2)],
     lights: [0x8c8c8c, 0xededed],
-    quakes: [[40, 2.4, 380], [520, 2, 300], [SLAM, 3, 220]],
+    quakes: [[40, 2.4, 380], [360, 1.6, 420], [SLAM, 3, 220]],
     paint(t, time) {
       const gone = io(seg(t, 1450, 1795)), burst = bump(t, SLAM - 10, SLAM + 380);
       fu.show.value = out(seg(t, 0, 330)) * (1 - gone); fu.time.value = time; fu.gape.value = out(seg(t, 90, 420)) * (1 - io(seg(t, 1400, 1650))); fu.flash.value = burst; fm.visible = fu.show.value > .01;
-      skin.u.time.value = time; skin.u.glow.value = bump(t, 700, 1150) * .7 + burst;
-      for (const h of herd) { h.list.forEach((s, i) => {
-        const rise = out(seg(t, s.born, s.born + 300)), over = bump(t, s.born + 230, s.born + 440) * .09, sink = s.front ? io(seg(t, 1060 + H(i + 60) * 80, 1300)) * .92 + inn(seg(t, 1500, 1720)) * .08 : inn(seg(t, 1250 + H(i + 60) * 150, 1640));
-        const grab = Math.sin(time * 5.5 + s.ph) * .14, flinch = burst * .45;
-        dummy.position.set(s.x * (1 + burst * .07), s.y * (1 + burst * .07), -s.s * 1.15 * (1 - rise + sink) + s.s * over);
-        aim(dummy, s.x / RX * .34 + grab + s.x / RX * flinch, (s.front ? -.12 : .34 - s.y / RY * .1) + Math.cos(time * 4.3 + s.ph) * .1 + s.y / RY * flinch, .9, s.roll * .6 + Math.sin(time * 3 + s.ph) * .25);
-        dummy.scale.setScalar(rise > .001 && sink < .999 ? s.s : 0); dummy.updateMatrix(); h.m.setMatrixAt(i, dummy.matrix);
-      }); h.m.instanceMatrix.needsUpdate = true; }
-      const g = io(seg(t, 520, 1040)), let_ = io(seg(t, 1120, 1330)), sink = inn(seg(t, 1380, 1720));
-      for (const h of holders) {
-        const rise = out(seg(t, 400 + h.i * 30, 640 + h.i * 30)), lift = g * w * (h.i < 2 ? .42 : .3);
-        h.m.visible = rise > .01 && sink < .99;
-        h.m.position.set(h.fx * w * (1.1 + let_ * (h.i < 2 ? .5 : 1.1)), h.fy * ch * .62 - w * .02 + lift * .25 - let_ * w * .1, -h.s * 1.05 * (1 - rise + sink) + lift * (1 - let_) - let_ * h.s * (h.i < 2 ? .55 : 1.1));
-        aim(h.m, -h.lean * (.75 - let_ * 1.2), .42, .82, -h.lean * .7);
-        h.m.scale.set(h.fx > 0 ? -h.s : h.s, h.s, h.s);
+            fangs.forEach((f, i) => {
+        const k = out(seg(t, f.born, f.born + 320)) * (1 - inn(seg(t, 1380 + H(i + 931) * 150, 1700)));
+        f.m.visible = k > .01; f.m.position.set(f.x, f.y, 0); f.m.scale.set(f.r, f.r, f.h * k * (1 + bump(t, SLAM, SLAM + 220) * .12));
+      });
+      for (let n = 0; n < shards.count; n++) {
+        const born = 300 + H(n + 940) * 500, q = seg(t, born, born + 750), a = H(n + 941) * TAU + q * 1.3, r = .7 + H(n + 942) * .45;
+        const s = w * (.025 + H(n + 943) * .045) * Math.sin(q * Math.PI);
+        dummy.position.set(Math.cos(a) * w * r, Math.sin(a) * w * r * .62, out(q) * w * (.4 + H(n + 944) * .8)); dummy.quaternion.setFromEuler(dummy.rotation.set(n + q * 4, n * 2 + q * 3, n)); dummy.scale.set(s, s, s * 1.5); dummy.updateMatrix(); shards.setMatrixAt(n, dummy.matrix);
       }
+      shards.instanceMatrix.needsUpdate = true;
+      wu.k.value = seg(t, 260, 560) * (1 - seg(t, 1120, 1420)) + burst * .7; wu.time.value = time; wisp.visible = wu.k.value > .01;
       for (let n = 0; n < rocks.count; n++) {
         const born = 20 + H(n + 800) * 280, q = seg(t, born, born + 340), a = n / rocks.count * TAU + H(n + 801) * .2, hop = Math.sin(q * Math.PI) * w * .28 + bump(t, SLAM, SLAM + 260) * w * .08 * H(n + 802);
         const r = .97 + H(n + 803) * .18, s = w * (.03 + H(n + 804) * .06) * Math.min(1, q * 2) * (1 - gone);
@@ -523,10 +494,10 @@ function underworld({ here, U, SLAM, deg, center }, p) {
       rocks.instanceMatrix.needsUpdate = true;
       for (let n = 0; n < dust.n; n++) {                                  // 灰の霧：裂け目から湧き、地面を流れる。着地で噴き出す
         const boom = n % 4 === 0, born = boom ? SLAM - 30 + H(n + 820) * 80 : 40 + H(n + 820) * 1100, q = seg(t, born, born + (boom ? 500 : 650 + H(n + 821) * 300)); if (q <= 0 || q >= 1) { dust.off(n); continue; }
-        const a = H(n + 822) * TAU + q * .7, r = boom ? .45 + out(q) * .75 : .25 + H(n + 823) * .6 + q * .4;
-        dust.put(n, Math.cos(a) * RX * r, Math.sin(a) * RY * r, Z + q * w * (boom ? .14 : .2), w * (.3 + H(n + 824) * .34) * (.7 + q * .7), Math.sin(q * Math.PI) * (boom ? .45 : .24) * (1 - gone), q * .7, G1, n % 3 ? G2 : G0, a);
+        const a = H(n + 822) * TAU + q * .7, r = boom ? .5 + out(q) * .72 : .66 + H(n + 823) * .34 + q * .26;   // 裂け目の上は霧をかけない（奥の闇を見せる）
+        dust.put(n, Math.cos(a) * RX * r, Math.sin(a) * RY * r, Z + q * w * (boom ? .14 : .2), w * (.24 + H(n + 824) * .28) * (.7 + q * .6), Math.sin(q * Math.PI) * (boom ? .45 : .2) * (1 - gone), q * .7, G1, n % 3 ? G2 : G0, a);
       }
-      au.k.value = seg(t, 560, 800) * (1 - seg(t, 1300, 1600)) * (1 + .4 * bump(t, 900, 1150)); au.time.value = time; aura.visible = au.k.value > .01;
+      au.k.value = seg(t, 520, 820) * (1 - seg(t, 1300, 1600)) * (1 + .4 * bump(t, 900, 1150)); au.time.value = time; aura.visible = au.k.value > .01;
       key.intensity = w * w * 3 * seg(t, 0, 200) * (1 - gone);
       lamp.intensity = w * w * (2.5 * seg(t, 500, 900) + 4 * burst) * (1 - gone);
     },
@@ -537,26 +508,32 @@ function underworld({ here, U, SLAM, deg, center }, p) {
         const a = H(n + 842) * TAU, r = .15 + H(n + 843) * .9;
         motes.put(Math.cos(a) * RX * r + Math.sin(q * 6 + n) * w * .07, Math.sin(a) * RY * r, Z + q * w * (.3 + H(n + 844) * .5), w * (.012 + H(n + 845) * .022), ash, Math.sin(q * Math.PI) * k * .8);
       }
-      { const q = seg(t, 560, 1150); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 26 : 46); n++) {   // 札の周りを昇る属性の光
+      { const q = seg(t, 360, 1150); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 26 : 46); n++) {   // 札の周りを昇る属性の光
         const f = (q * 2.2 + H(n + 861)) % 1, s = H(n + 860) * 2 - 1, side = n % 2 ? 1 : -1;
         motes.put(n % 3 ? side * w * (.55 + H(n + 862) * .12) : s * w * .55, -ch * .2 + (n % 3 ? s * ch * .35 : -ch * .2) + f * w * .25, Z + f * w * .7, w * (.018 + H(n + 863) * .032), n % 2 ? p.l(2.6) : p.m(3), (1 - f) * Math.sin(q * Math.PI)); } }
       { const q = seg(t, SLAM, SLAM + 430); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 36 : 70); n++) {
         const a = H(n + 870) * TAU, v = w * (.1 + H(n + 871) * .4) * out(q);
         motes.put(Math.cos(a) * (v + w * .5), Math.sin(a) * (v * .6 + ch * .4), Z + Math.sin(q * Math.PI) * H(n + 872) * w * .4, w * (.02 + H(n + 873) * .03), n % 3 ? p.m(3) : ash, 1 - q); } }
     },
-    /* 札：裂け目の中から手に押し上げられてせり上がり、手を離れて置き場へ（着地はこの1回） */
+    /* 札：裂け目の奥の闇からゆっくり浮かび上がり、そのまま置き場へ（着地はこの1回） */
     card(t, { card, shadeU, sB, ch: hc, entry }) {
-      card.g.visible = t >= 520;
+      const g = io(seg(t, 330, 1130)), fall = inn(seg(t, 1130, SLAM)), th = .74 * io(seg(t, 420, 1000));
+      const size = lerp(.3, 1.14, g), float = Math.sin(t / 130) * hc * .025 * g;
+      card.g.visible = t >= 330;
+      if (t < SLAM) {
+        card.g.position.set(center.x, center.y - hc * .08 * (1 - g) * (1 - fall), lerp(Z + .006 + g * hc * .68 + float, center.z, fall));
+        card.g.scale.setScalar(sB * lerp(size, 1, fall));
+        card.g.rotation.set(lerp(th, 0, fall), entry === 'advance' ? Math.PI * 2 * io(seg(t, 420, 1060)) : Math.sin(t / 170) * .16 * g * (1 - fall), Math.sin(t / 210) * .09 * (1 - g));
+        card.u.rim.value = Math.max(card.u.rim.value * g, bump(t, 620, 1330));
+        card.u.sheen.value = lerp(-.2, 1.2, seg(t, 860, 1110)); card.u.shine.value = bump(t, 860, 1110) * .4;
+        shadeU.k.value = .4 * fall;
+      }
       aura.position.set(card.g.position.x - center.x, card.g.position.y - center.y, card.g.position.z - .012); aura.rotation.x = card.g.rotation.x;
-      if (t >= SLAM) return;
-      const g = io(seg(t, 520, 1040)), fall = inn(seg(t, 1120, SLAM)), th = 1.0, root = -hc * .24;
-      const along = (g - .5) * hc * 1.04 + bump(t, 1000, 1140) * hc * .09, y = root + Math.cos(th) * along, z = Z + Math.sin(th) * along;
-      card.g.position.set(center.x + Math.sin(t / 23) * w * .016 * (1 - g), lerp(center.y + y, center.y, fall), lerp(z, center.z, fall));
-      card.g.scale.setScalar(sB * (1 + .08 * bump(t, 900, 1220)));
-      card.g.rotation.set(lerp(th, 0, fall), entry === 'advance' ? Math.PI * 2 * io(seg(t, 560, 1060)) : 0, Math.sin(t / 61) * .05 * (1 - g));
-      card.u.rim.value = Math.max(card.u.rim.value, bump(t, 620, 1330));
-      shadeU.k.value = .4 * fall;
-      aura.position.set(card.g.position.x - center.x, card.g.position.y - center.y, card.g.position.z - .012); aura.rotation.x = card.g.rotation.x;
+      aura.scale.setScalar(card.g.scale.x / sB);
+      const a = card.g.rotation.x;
+      vu.k.value = 1 - io(seg(t, 480, 1010)); veil.visible = card.g.visible && vu.k.value > .01;
+      veil.position.set(card.g.position.x - center.x, card.g.position.y - center.y - Math.sin(a) * .008, card.g.position.z + Math.cos(a) * .008);
+      veil.rotation.copy(card.g.rotation); veil.scale.setScalar(card.g.scale.x / sB);
     },
   };
 }
