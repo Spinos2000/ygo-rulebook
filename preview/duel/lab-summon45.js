@@ -3,6 +3,7 @@
 // 4場面：normal＝通常召喚（手札から浮いて弧を描き、水平になって落ちる。着地で札がしなり、縁の光が一度広がる）
 //        advance＝アドバンス召喚（リリースの演出のあと。置き場に光が集まる中を高く上がって一回転し、重く着地して金の光が縁を一周）
 //        set＝裏向きでセット（裏返りながら横向きになり、低くすべり込んで静かに伏せる。相手側は最初から裏だけ＝表の絵は読まない）
+//        high＝レベル5以上（どの召喚方法でも。ctx.cards[].from＝hand|mzone|grave など。手札・伏せ札以外は置き場の真上に現れる。12-16 CODE）
 //        flip＝反転召喚（伏せ札の端が持ち上がり、縦に向きを変えながらめくれて表になり、下りる時に光が一筋なでる）
 // ctx：{ host: { fx3dRoot?, fx3dView, fx3dCard, fx3dBack, fx3dHide, fx3dOverlay(canvas) } | null, kind, cards: [{ uid, code, seat, zone:'0:mz:2', atk?, def?（卓の札の数字欄の形にする）, rect?（手札の四角）, angle?（手札の傾き） }] }
 // 最後のコマは、卓の札とぴったり同じ場所・大きさ。終わったら呼び出し側が卓を描き直して本物に替える。音はまだ
@@ -11,7 +12,7 @@ import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261218010
 import { softMotes } from './lab-soft.js';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { normal: 1000, advance: 1400, set: 800, flip: 900 };
+export const DUR = { normal: 1000, advance: 1400, set: 800, flip: 900, high: 1850 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -76,6 +77,16 @@ function ring(scene, w, rgb) {
   m.renderOrder = -1; scene.add(m);
   return { m, set(k, grow = 0, head = -1) { u.k.value = k; u.grow.value = grow; u.head.value = head; m.visible = k > .004; } };
 }
+/* 置き場の暗がり（中まで塗った、ぼけた札の形。grow で外へ広がる）。明るい光との差を作る */
+function darkPool(scene, w) {
+  const h = w * 86 / 59, u = { k: { value: 0 }, grow: { value: 0 }, hw: { value: new THREE.Vector2(w / 2, h / 2) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 2.6, h * 2.2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: PLAIN, transparent: true, depthWrite: false,
+    fragmentShader: `uniform float k, grow; uniform vec2 hw; varying vec2 v;
+      void main(){ vec2 p = (v - .5) * vec2(hw.x * 5.2, hw.y * 4.4); vec2 q = abs(p) - hw * (.55 + grow * .5); float d = length(max(q, 0.));
+        float a = exp(-d * d / (hw.x * hw.x * .09)); gl_FragColor = vec4(.0, .0, .02, min(a * k * 1.1, .92)); }` }));
+  m.renderOrder = -3; scene.add(m);
+  return { m, set(k, grow = 0) { u.k.value = k; u.grow.value = grow; m.visible = k > .004; } };
+}
 /* 札の下の薄い影（高いほど広く薄い） */
 function shadow(scene, w) {
   const u = { k: { value: 0 } };
@@ -137,8 +148,17 @@ export function build(ctx) {
     }
     const face = c.code && host ? tex(fieldFace(host.fx3dCard(c.code), c.atk, c.def)) : kind === 'set' && c.seat ? back : tex(blank('#3f7d9e')); // 相手のセットは表の絵を持たない
     const card = card3(face, back); table.add(card.g);
-    const o = { ...c, i, seat, A, B, s0, sB, angle, card, shadow: shadow(table, CW * sB), ring: ring(table, CW * sB, kind === 'advance' ? [2.4, 1.7, .55] : kind === 'flip' ? [1.5, 1.8, 2.3] : [2, 1.85, 1.35]) };
+    const o = { ...c, i, seat, A, B, s0, sB, angle, card, shadow: shadow(table, CW * sB), ring: ring(table, CW * sB, kind === 'advance' || kind === 'high' ? [2.4, 1.7, .55] : kind === 'flip' ? [1.5, 1.8, 2.3] : [2, 1.85, 1.35]) };
     o.ring.m.position.set(B.x, B.y, .014);
+    if (kind === 'high') {
+      o.dark = darkPool(table, CW * sB); o.dark.m.position.set(B.x, B.y, .01);
+      o.dust = ring(table, CW * sB, [2.3, 1.55, .6]); o.dust.m.position.set(B.x, B.y, .012);
+      o.fromAbove = !c.rect && c.from !== 'hand' && c.from !== 'mzone'; // 墓地・デッキ・除外・EXから：置き場の真上に現れる
+      if (c.from === 'mzone') { o.A = B.clone(); o.s0 = slot.w * fitDef / CW; } // 伏せ札がめくれて出る
+      if (o.fromAbove) o.s0 = sB;
+      o.startBack = c.from === 'mzone' || (!o.fromAbove && !!seat);
+      o.startTurn = c.from === 'mzone' ? SIDE : -o.angle;
+    }
     return o;
   });
 
@@ -178,6 +198,43 @@ export function build(ctx) {
       o.ring.set(seg(t, 1075, 1110) * (1 - seg(t, 1310, 1400)), 0, out(seg(t, 1080, 1360)) % 1);
       const q = seg(t, 1080, 1360);
       if (q > 0 && q < 1) for (let n = 0; n < 40; n++) { const a = hash(n + 40) * 6.283, d = out(q) * (.15 + hash(n + 41) * .45); motes.put(o.B.x + Math.cos(a) * (CW * o.sB * .5 + d), o.B.y + Math.sin(a) * (CH * o.sB * .5 + d), .05 + Math.sin(q * Math.PI) * hash(n + 42) * .35, .01 + hash(n + 43) * .03, [2.3, 1.75, .65], 1 - q); }
+    },
+    /* レベル5以上（どの召喚方法でも同じ）：置き場が暗く沈み、金の光が渦を巻いて集まる（ため）→ 札が高い所で一度止まり、表を光がなでる（間）
+       → 一気に落ちて重く着地（強いしなり・低い土ぼこりの輪・金の火花）→ 縁を金の光が一周。置き場とそのすぐ外だけで収める */
+    high(o, t) {
+      const u = o.card.u, B = o.B, w = CW * o.sB;
+      const lift = out(seg(t, 0, 260)), e = io(seg(t, 120, 700)), hang = seg(t, 700, 1080), fall = inn(seg(t, 1080, 1220)), land = t >= 1220;
+      // ため：置き場の暗がりと、渦を巻いて集まる光
+      o.dark.set(Math.min(1, seg(t, 0, 420)) * (1 - seg(t, 1500, 1900)) * .85, .25 + .35 * out(seg(t, 0, 900)));
+      for (let n = 0; n < 120; n++) {
+        const q = seg(t, hash(n) * 520, 640 + hash(n + 1) * 520); if (q <= 0 || q >= 1) continue;
+        const a = hash(n + 2) * 6.283 + q * 4.2, d = (1 - io(q)) * (.45 + hash(n + 3) * .6) * o.sB, z = .05 + q * q * (.3 + hash(n + 4) * .9);
+        motes.put(B.x + Math.cos(a) * d * 1.1, B.y + Math.sin(a) * d * 1.3, z, .02 + hash(n + 5) ** 2 * .07, n % 5 ? [2.5, 1.75, .55] : [2.4, 2.2, 1.7], Math.sin(q * Math.PI));
+      }
+      // 札：出発点から高い所へ（手札・墓地などの四角がある時はそこから。無い時は置き場の真上に現れる）
+      const top = 1.25, hover = Math.sin(hang * Math.PI * 2) * .05;
+      if (o.fromAbove) P0.set(B.x, B.y + .1, lerp(top + .6, top, out(seg(t, 0, 700))));
+      else { P0.set(lerp(o.A.x, B.x, e), lerp(o.A.y, B.y + .1, e) + .2 * lift * (1 - e), lerp(o.A.z, top, e)); }
+      P0.z += hover * (1 - fall); P0.y = lerp(P0.y, B.y, fall); P0.z = lerp(P0.z, B.z, fall);
+      const grow = o.fromAbove ? out(seg(t, 0, 600)) : 1;
+      let s = lerp(lerp(o.s0, o.sB * 1.12, e), o.sB, fall) * (o.fromAbove ? lerp(.25, 1, grow) : 1);
+      if (land) s = o.sB * (1 + .035 * Math.exp(-(t - 1220) / 90) * Math.sin((t - 1220) / 30)); // 着地の反動で一瞬ふくらむ
+      const flipIn = o.startBack ? Math.PI * (1 - io(seg(t, 150, 650))) : 0;
+      const tiltBack = G.deg * (1 - io(seg(t, 100, 700))) + .18 * Math.sin(hang * Math.PI) * (1 - fall); // 止まる間、少しこちらへ起き上がる
+      set(o, P0, s, tiltBack, flipIn, lerp(o.startTurn, 0, io(seg(t, 100, 650))), seg(t, 120, 360));
+      // 止まる間：表を光がなでる。縁は金に
+      u.sheen.value = lerp(-.25, 1.25, seg(t, 760, 1060)); u.shine.value = bump(t, 760, 1060) * 1.1;
+      u.rimC.value.set(1.15, .78, .25); u.rim.value = Math.max(bump(t, 700, 1100) * .55, bump(t, 1220, 1800) * .95);
+      u.bend.value = (land ? spring(t - 1220, .24, 95) : -.05 * fall) * (1 - seg(t, 1650, 1800));
+      // 着地：土ぼこりの低い輪と、縁を一周する金の光
+      o.ring.set(seg(t, 1215, 1245) * (1 - seg(t, 1650, 1800)), 0, out(seg(t, 1220, 1650)) % 1);
+      o.dust.set((1 - seg(t, 1230, 1750)) * seg(t, 1215, 1235), .05 + out(seg(t, 1220, 1750)) * .85);
+      const q = seg(t, 1220, 1700);
+      if (q > 0 && q < 1) for (let n = 0; n < 70; n++) {
+        const a = hash(n + 60) * 6.283, d = out(q) * (.1 + hash(n + 61) * .55), up = n % 3 === 0;
+        motes.put(B.x + Math.cos(a) * (w * .5 + d), B.y + Math.sin(a) * (w * .73 + d), up ? .05 + Math.sin(q * Math.PI) * hash(n + 62) * .6 : .02 + hash(n + 62) * .07,
+          up ? .015 + hash(n + 63) * .04 : .03 + hash(n + 63) * .05, up ? [2.8, 1.9, .6] : [1.1, .85, .55], (1 - q) * (up ? 1 : .7));
+      }
     },
     set(o, t) {
       const u = o.card.u, lift = out(seg(t, 0, 160)), e = io(seg(t, 120, 520)), slide = out(seg(t, 520, 720));
