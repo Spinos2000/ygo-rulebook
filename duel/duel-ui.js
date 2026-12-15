@@ -83,7 +83,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 
 /* ---------- 上の帯：ターンとフェイズ ---------- */
 .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 8; background: var(--bg); display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding-block: 10px 8px; border-bottom: 1px solid var(--line); margin-bottom: 12px }
-.top h1 { font-family: var(--display); font-weight: 400; font-size: 18px; margin: 0; letter-spacing: .02em; white-space: nowrap }
+.top h1 { font-family: var(--display); font-weight: 700; font-size: 18px; margin: 0; letter-spacing: .02em; white-space: nowrap }
 .turn { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0 }
 #turnInfo { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap }
 #phases { display: flex; gap: 3px; list-style: none; margin: 0; padding: 0 }
@@ -304,12 +304,11 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* 先輩 12-03：専用演出の後ろで流し続けたまま選ぶ時は、まわりを透かして背景を見せる（カードと文字は読みやすいまま） */
 .droot.fx-behind::after { display: none }
 .fan-layer.behind { background: rgba(6,20,14,.16); transition: background .5s }
-.fan-layer.topreveal.behind { background: transparent }
 .fan-layer.behind .fan-head { background: rgba(0,0,0,.55); border-radius: 10px; padding: 6px 12px; text-shadow: 0 1px 3px #000 }
 .fan-layer.hand-add { background: rgba(6,20,14,.55) }
 .fan-area .card.new { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px 6px rgba(255,224,138,.65) }
 .fan-head { color: #fff; text-align: center; display: flex; flex-direction: column; gap: 2px; margin: 6px 0 4px; max-width: 640px }
-.fan-head b { font-family: var(--display); font-weight: 400; font-size: 16px; line-height: 1.4 }
+.fan-head b { font-family: var(--display); font-weight: 700; font-size: 16px; line-height: 1.4 }
 .fan-head span { font-size: 12px; opacity: .8 }
 .fan-area { position: relative; width: min(980px, 100%); flex: none }
 .fan-area .card { position: absolute; font-size: 10px; cursor: pointer; transform: rotate(var(--rot, 0deg)); transition: transform .18s ease-out, filter .2s, box-shadow .18s }
@@ -329,7 +328,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fx-ring { position: fixed; width: 90px; height: 90px; border-radius: 50%; border: 4px solid; box-shadow: 0 0 18px currentColor; pointer-events: none }
 .fx-banner { position: fixed; left: 50%; top: 42%; transform: translate(-50%,-50%); padding: 14px 60px; color: #fff; text-align: center; white-space: nowrap;
   background: linear-gradient(90deg, transparent, rgba(10,14,20,.85) 18%, rgba(10,14,20,.85) 82%, transparent); border-block: 2px solid var(--accent) }
-.fx-banner b { font-family: var(--display); font-weight: 400; font-size: clamp(22px, 5vw, 34px); letter-spacing: .08em }
+.fx-banner b { font-family: var(--display); font-weight: 700; font-size: clamp(22px, 5vw, 34px); letter-spacing: .08em }
 .fx-banner.opp { border-color: var(--opp) }
 .fx-banner.win b { color: #ffe08a; font-size: clamp(30px, 8vw, 52px) }
 .fx-banner.lose b { color: #b9c3d6; font-size: clamp(30px, 8vw, 52px) }
@@ -347,6 +346,13 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* ロマンの台詞：画面の中央に大きく */
 #speech { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 45; pointer-events: none; text-align: center; width: min(92vw, 620px);
   animation: speechIn 2.8s ease forwards }
+/* 演出の間のセリフは、上の端に小さく出す（召喚・発動の場面に重ねない） */
+.droot.fx-busy #speech { top: max(8px, env(safe-area-inset-top)); transform: translate(-50%, 0); animation: none }
+.droot.fx-busy #speech .speech-text { font-size: clamp(.95rem, 4vw, 1.3rem) }
+.droot.fx-busy #speech .speech-text { display: inline-block; padding: 6px 12px; border-radius: 12px; background: rgba(20,12,8,.84) } /* 明るい背景でも読めるように */
+/* 文章は言葉の途中で折り返さない（web/phrase.js が区切りを入れる） */
+ja-ph { word-break: keep-all; overflow-wrap: break-word }
+.droot { text-wrap: pretty }
 /* 準備画面・メニュー・一覧・振り返りの窓が開いている間は、セリフを窓の上に重ねない */
 .droot:has(.overlay:not([hidden])) #speech { display: none }
 /* PCだけの説明（キーボードの操作など）は、指で操作する端末では出さない */
@@ -357,7 +363,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* スマホを横にした時（指で触る画面で、横向き・高さ500以下）：盤面と下の欄が収まらず重なるので、卓の上に「縦にしてください」を全面に出す（先輩の決定C 11-26）。
    見た目だけ。対戦・タイマー・オンラインの接続はそのまま動き続け、縦に戻せば続きから遊べる。PC・タブレット・縦は変えない */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .droot::after { content: "📱\\A スマホを縦にしてください\\A\\A 縦に戻すと、そのまま続きから遊べます"; white-space: pre-wrap; position: fixed; inset: 0; z-index: 2147483000;
+  .droot::after { content: "\\A スマホを縦にしてください\\A\\A 縦に戻すと、そのまま続きから遊べます"; white-space: pre-wrap; position: fixed; inset: 0; z-index: 2147483000;
     display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px));
     background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; font-weight: 700; line-height: 1.6; pointer-events: auto; touch-action: none }
 }
@@ -761,6 +767,19 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 :is(#board, .fly-layer) > .zone > .card.def { width: min(64cqw, 92cqh); font-size: calc(min(64cqw, 92cqh) / 8) }
 :is(#board, .fly-layer) > .zone > .card:not(.back) { font-size: calc(min(92cqw, 94cqh * 59 / 86) / 8 * .9) }
 :is(#board, .fly-layer) > .zone > .card.def:not(.back) { font-size: calc(min(64cqw, 92cqh) / 8 * .9) }
+/* 斜めの盤面（web/board-tilt.js）：マスの並びと枠を3Dデモと同じに */
+.droot:has(#board[data-tilt]) { overflow-x: clip }
+#board[data-tilt] > .zone { --c: 0; background: transparent; border-style: solid; border-color: rgba(92, 140, 120, .9) !important; border-radius: 0; box-shadow: inset 0 0 0 1px rgba(92, 140, 120, .9); translate: calc(var(--c) * var(--tx, 0px)) var(--ry, 0px) }
+#board[data-tilt] > :is(.mz, .st):not(.opp) { --ry: var(--ty, 0px) }
+#board[data-tilt] > :is(.mz, .st).opp { --ry: calc(-1 * var(--ty, 0px)) }
+#board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":0"], .opp[data-zone$=":4"]) { --c: -2 }
+#board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":1"], .opp[data-zone$=":3"]) { --c: -1 }
+#board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":3"], .opp[data-zone$=":1"]) { --c: 1 }
+#board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":4"], .opp[data-zone$=":0"]) { --c: 2 }
+#board[data-tilt] > :is(.pile.opp:not([data-pile$=":extra"]), .pile:not(.opp)[data-pile$=":extra"], .fz:not(.opp)) { translate: calc(-1 * var(--tp, 0px)) 0 }
+#board[data-tilt] > :is(.pile:not(.opp):not([data-pile$=":extra"]), .pile.opp[data-pile$=":extra"], .fz.opp) { translate: var(--tp, 0px) 0 }
+/* フィールド魔法の枠：デモと同じく、何も置いていない時は見せない（置く時・選ぶ時は出す） */
+#board[data-tilt] > [data-zone*=":fz:"]:not(:has(.card)):not(.aim-ok):not(.aim-hover):not(.zone-pick) { opacity: 0 }
 #board > .zone.opp:not(.pile) { border-color: color-mix(in srgb, var(--mat-line) 60%, var(--opp) 40%) }
 @media (max-width: 860px) {
   /* スマホ：盤面は手札の開け閉めに関係なく、画面の端から端まで、上のLPから下のボタンまで（手札は盤面の下の方に重ねて出す） */
@@ -817,9 +836,9 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .tg-line.opp, .tg-ring.opp { stroke: #ff6b6b } .tg-head.opp { fill: #ff6b6b }
 .tg-line.me, .tg-ring.me { stroke: var(--accent) } .tg-head.me { fill: var(--accent) }
 .tg-ring { fill: none; stroke-width: 3; stroke-dasharray: 6 4; animation: aimDash .6s linear infinite }
-/* 背景は、壺の渦（sig.js の startSwirl）。選ぶ画面は透明で、その上に重なる */
-.hb-vortex { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 25; pointer-events: none }
-.fan-layer.topreveal { background: transparent; justify-content: center; overflow: hidden }
+/* ダメージの数字（動かさずに少しの間だけ出す） */
+.dmg-num { position: fixed; transform: translate(-50%, -50%); z-index: 34; pointer-events: none; color: #ff6b6b; font: 700 34px/1 Oswald, var(--display, sans-serif); -webkit-text-stroke: 4px #1a0a0a; paint-order: stroke fill }
+.fan-layer.topreveal { justify-content: center; overflow: hidden }
 .topreveal .fan-head { background: rgba(0,0,0,.6); border-radius: 10px; padding: 6px 12px }
 .fan-layer.topreveal > .fan-head { margin-top: auto }
 .fan-layer.topreveal > .fan-btns { margin-bottom: auto }
@@ -1008,14 +1027,14 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
   .droot .dock-extra { gap: 5px }
   .droot .dock-extra .btn { min-height: 36px; padding: 1px 10px; font-size: 12.5px; box-shadow: 1px 1px 0 var(--edge) } /* 押しやすい高さ（点検④。前は30px） */
   .droot #stopBtn { font-size: 0; padding: 1px 8px }
-  .droot #stopBtn::before { content: "✋"; font-size: 15px }
+  .droot #stopBtn::before { content: ""; width: 17px; height: 17px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V5.5a1.5%201.5%200%200%201%203%200V11%22%2F%3E%3Cpath%20d%3D%22M11%2010.5v-6a1.5%201.5%200%200%201%203%200V11%22%2F%3E%3Cpath%20d%3D%22M14%2010.5V6a1.5%201.5%200%200%201%203%200v7.5%22%2F%3E%3Cpath%20d%3D%22M8%2012.5a1.5%201.5%200%200%200-3%200V15a6%206%200%200%200%206%206h1a6%206%200%200%200%206-6v-2%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V5.5a1.5%201.5%200%200%201%203%200V11%22%2F%3E%3Cpath%20d%3D%22M11%2010.5v-6a1.5%201.5%200%200%201%203%200V11%22%2F%3E%3Cpath%20d%3D%22M14%2010.5V6a1.5%201.5%200%200%201%203%200v7.5%22%2F%3E%3Cpath%20d%3D%22M8%2012.5a1.5%201.5%200%200%200-3%200V15a6%206%200%200%200%206%206h1a6%206%200%200%200%206-6v-2%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat }
   /* No.30（決着のあと［記録］［🏠 ホームへ］［↶ ひとつ戻す］が右にはみ出して3つ目が切れた）：下の欄は2段にしない（No.13）ので、ボタンを詰める。↶ は ✋ と同じく記号だけ（上の帯にも ↶ がある）、ホームは「🏠ホーム」 */
   .droot .dock-extra { gap: 4px }
   .droot .dock-extra .btn { padding: 1px 7px }
   .droot #undoMini { font-size: 0; padding: 1px 9px }
   .droot #undoMini::before { content: "↶"; font-size: 16px }
   .droot #homeBtn { font-size: 0 }
-  .droot #homeBtn::before { content: "🏠ホーム"; font-size: 12.5px }
+  .droot #homeBtn::before { content: "ホーム"; font-size: 12.5px }
   .droot #goBtn { min-height: 40px; font-size: 14px; padding: 2px 8px }
   .droot #goBtn small { display: none }
   .end-btn { background: color-mix(in srgb, var(--opp) 20%, var(--panel)); width: 5.6em; justify-content: center; flex: none } /* 2回押しの間に幅が変わってボタンの並びがずれないように固定 */
@@ -1046,6 +1065,100 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .dfx-card > .dfx-back { transform: rotateY(180deg) }
 .dfx-card.new > .dfx-face { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px 6px rgba(255,224,138,.6) }
 .draw-fx .fan-head { position: fixed; left: 50%; top: 23%; transform: translateX(-50%); z-index: 3; margin: 0; width: max-content; max-width: calc(100vw - 24px); text-shadow: 0 2px 6px rgba(0,0,0,.6) }
+/* ===== デザイン v6（MASTER RULE CLASSIC。決まりは docs/DESIGN.md）：どのページで開いても同じ見た目にする（先輩 12-08）。
+   色は置き場所のページの --d-* より優先。カードの絵と3Dの演出は3D室が自由に作るので、ここでは触らない ===== */
+.droot {
+  --bg: #F4F5F7; --panel: #FFFFFF; --panel-2: #EEF0F3; --ink: #0F1B33; --sub: #5D667A; --line: #DDE0E6; --edge: #DDE0E6;
+  --me: #D2440E; --opp: #2F6BD8; --accent: #D2440E; --accent-ink: #FFFFFF; --bad: #D8423B;
+  --mat: #13223F; --mat-2: #0F1B33; --mat-line: #4A5A7C; --mat-ink: #D5DCEA;
+  --sig: #FF5A1F; --band: #0F1B33;
+  --shadow: 0 20px 50px -20px rgba(15, 27, 51, .5);
+  --display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --num: "Oswald", "Zen Kaku Gothic New", sans-serif;
+  font-weight: 500;
+}
+@media (prefers-color-scheme: dark) { :host(:not([data-theme="light"])) .droot {
+  --bg: #0C1426; --panel: #132038; --panel-2: #1A2A48; --ink: #F2F4F8; --sub: #93A0BC; --line: #25375A; --edge: #25375A;
+  --me: #FF7A40; --opp: #4C8DFF; --accent: #D2440E; --bad: #FF5A52; --mat: #0F1B33; --mat-2: #0A1426; --mat-line: #3A4C70; --band: #1A2A48;
+  --shadow: 0 20px 50px -20px rgba(0, 0, 0, .7); color-scheme: dark } }
+:host([data-theme="dark"]) .droot {
+  --bg: #0C1426; --panel: #132038; --panel-2: #1A2A48; --ink: #F2F4F8; --sub: #93A0BC; --line: #25375A; --edge: #25375A;
+  --me: #FF7A40; --opp: #4C8DFF; --accent: #D2440E; --bad: #FF5A52; --mat: #0F1B33; --mat-2: #0A1426; --mat-line: #3A4C70; --band: #1A2A48;
+  --shadow: 0 20px 50px -20px rgba(0, 0, 0, .7); color-scheme: dark }
+/* 細い文字は使わない：本文500以上、小さい文字と数字は700 */
+.droot small, .droot .cnt { font-weight: 700 }
+.droot .lp { font-family: var(--num) !important; font-weight: 700 !important; letter-spacing: .01em }
+/* ボタン：角丸12px・濃いめの影、押すと沈む。主はオレンジ地に白文字 */
+.droot .btn, .droot .su-deck, .droot .box, .droot .pstrip { border-width: 1px !important; font-family: var(--body) }
+.droot .btn { border-radius: 12px !important; border-color: var(--line); box-shadow: 0 2px 0 rgba(15,27,51,.18), 0 6px 14px -3px rgba(15,27,51,.45) !important }
+.droot .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 3px rgba(15,27,51,.35) !important }
+.droot .btn:hover:not(:disabled) { border-color: var(--sig) }
+.droot .btn.primary { background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important }
+.droot .btn.ghost { box-shadow: none !important }
+.droot .su-deck { border: 1px solid var(--line) !important; border-radius: 6px !important; background: var(--panel) !important; box-shadow: none !important }
+.droot .su-deck.on { border: 2px solid var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, var(--panel)) !important }
+.droot .box { border: 1px solid var(--line) !important; border-radius: 8px !important; box-shadow: var(--shadow) !important }
+.droot .pstrip { border: 1px solid var(--line) !important; border-radius: 6px !important; box-shadow: none !important }
+.droot .pstrip.me { border-left: 4px solid var(--accent) !important } .droot .pstrip.opp { border-left: 4px solid var(--opp) !important }
+.droot :focus-visible { outline-color: var(--sig) }
+/* 線の記号（絵文字の代わり） */
+.droot svg.ci { width: 1.1em; height: 1.1em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: inline-block; vertical-align: -.16em; flex: none }
+/* 名札と帯：紺の帯に白文字・左にオレンジの棒。細い文字はやめる */
+.droot .top h1 { background: var(--band) !important; color: #fff !important; border: 0 !important; border-left: 4px solid var(--sig) !important; border-radius: 4px; box-shadow: none !important; transform: none !important; font-weight: 900 !important; padding: 2px 12px }
+.droot .fx-banner b, .fx-banner b { font-weight: 900 !important }
+
+/* 公開前の仕上げ（12-11）：残っていた細い文字と小さい文字・前のデザインの青いボタンと影 */
+.droot :is(.meta, .pl, .tl, .log li, li, .tag, .turn span, .net-row, .net-none, .su-note, .end-k, .end-why, dt, #setup p, #setup summary) { font-weight: 700 }
+.droot .net-row select { font-weight: 500 }
+.droot .end-btn:not(.armed) { background: var(--panel); color: var(--ink) }
+#endDlg .end-card { border: 1px solid var(--line) !important; box-shadow: var(--shadow) !important } #endDlg :is(.end-k, .end-why, dt, dd, .end-btns button small) { font-weight: 700 !important }
+.droot .su-big svg.ci, .droot .su-opts svg.ci { width: 1em; height: 1em }
+
+/* 演出中はUIを薄く消す：手札・ボタン・記録・フェイズの帯・チェーンの欄。名前とライフ（.pstrip）は残す（先輩 12-11・版をそろえて出し直し） */
+.droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: opacity .3s ease .12s, visibility 0s linear 0s }
+.droot.fx-stage .top, .droot.fx-stage .hand, .droot.fx-stage .tray, .droot.fx-stage .dock, .droot.fx-stage #chain, .droot.fx-stage .sidecol { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s linear .25s }
+@media (prefers-reduced-motion: reduce) { .droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: none !important } }
+
+/* 選ぶボタンは、全部横長の長方形を縦に1列（12-11 先輩） */
+.droot .su-grid, .droot .net-modes { grid-template-columns: minmax(0, 1fr) }
+.droot .su-deck { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-content: center; align-items: center; min-height: 58px; padding: 8px 16px }
+.droot .su-deck b { grid-column: 1; font-size: 16.5px }
+.droot .su-deck small { grid-column: 1; font-size: 12px; font-weight: 700 }
+.droot .su-deck::after { content: "›"; grid-column: 2; grid-row: 1 / span 2; font-size: 22px; line-height: 1; font-weight: 900; color: var(--accent) }
+.droot .menu-row .btn { flex: 1 1 100% }
+
+/* チェーンの確認：発動したカードを大きく出して効果を読める窓。「発動する・しない・盤面を確認」を横長のボタンで縦1列（12-12 先輩） */
+.droot .overlay.ask { z-index: 29 }
+.droot .ask-box { width: min(720px, 100%); max-height: 92vh; max-height: 92dvh; display: flex; flex-direction: column; gap: 12px; overflow: hidden }
+.droot .ask-box > * { flex: none }
+.droot .ask-head { display: flex; align-items: center; gap: 8px }
+.droot .ask-head b { font-family: var(--display); font-size: 15px; font-weight: 900; flex: 1; min-width: 0 }
+.droot .ask-head .ask-tag { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: #fff; background: var(--accent) }
+.droot .ask-head .ask-tag.k-trap { background: #993556 } .droot .ask-head .ask-tag.k-spell { background: #0f6e56 } .droot .ask-head .ask-tag.k-mon { background: #b4561a }
+.droot .ask-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.droot .ask-face { --cw: clamp(118px, 34vw, 210px); width: var(--cw); font-size: calc(var(--cw) / 8); pointer-events: none; box-shadow: 0 10px 26px rgba(0,0,0,.45); animation: askIn .32s cubic-bezier(.2,.8,.2,1) both }
+@keyframes askIn { from { transform: scale(.7) translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .droot .ask-face { animation: none } }
+.droot .ask-text { display: grid; gap: 4px; min-width: 0 }
+.droot .ask-text > b { font-family: var(--display); font-size: 19px; font-weight: 900; line-height: 1.3 }
+.droot .ask-text > small { font-size: 12px; font-weight: 700; color: var(--sub) }
+.droot .ask-text > p { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.7; white-space: pre-wrap }
+.droot .ask-q { margin: 0; font-family: var(--display); font-size: 16.5px; font-weight: 900; line-height: 1.5 }
+.droot .ask-btns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
+.droot .ask-btns .su-deck.k-trap { border-color: #c2307f !important; border-left: 8px solid #c2307f !important }
+.droot .ask-btns .su-deck.k-spell { border-color: #18a585 !important; border-left: 8px solid #18a585 !important }
+.droot .ask-btns .su-deck.k-mon { border-color: #d9741f !important; border-left: 8px solid #d9741f !important }
+.droot .ask-btns .su-deck.ask-sub { min-height: 50px }
+@media (max-width: 520px) { .droot .ask-box { padding: 14px } .droot .ask-card { gap: 10px } .droot .ask-face { --cw: 112px } .droot .ask-text > b { font-size: 17px } .droot .ask-text > p { font-size: 14.5px; line-height: 1.65 } .droot .ask-q { font-size: 15.5px } .droot .ask-btns .su-deck { min-height: 52px } .droot .ask-btns .su-deck.ask-sub { min-height: 46px } }
+
+/* 対戦画面の字をそろえる（12-12 先輩「対戦画面の字全部」）：日本語は Zen Kaku Gothic New、数字は Oswald。細い字は使わない（本文500以上、小さい字と数字は700） */
+.fx-layer { z-index: 31 }
+.droot :is(small, #actorHint, #oppInfo, .menu-note, .pc-only, .zl, .pstrip .think, .rul-id, .deck-fmt, .zone-tip small, .opt.cardopt small.wh, #goBtn small, .net-modes small, .rul-box h3 small, .pile .lbl, .pile-lbl) { font-weight: 700 !important }
+.droot :is(.pstrip .lp, .pile .cnt, .ctr b, .deck-n, #chain li > b, .ts) { font-family: var(--num) !important; font-weight: 700 !important }
+.droot #speech .speech-text, .droot #speech .speech-who { font-family: var(--display) !important }
+#endDlg .end-stats dd { font-family: "Oswald", "Zen Kaku Gothic New", sans-serif !important; font-weight: 700 !important }
+#endDlg .end-btns button small, #endDlg .end-stats dt { font-weight: 700 !important }
 `;
 
 export const MARKUP = `
@@ -1072,7 +1185,7 @@ export const MARKUP = `
     <div class="pstrip me" id="side0"><span class="who"></span><span class="lp" title="LP（ライフポイント）：0になると負け"></span><span class="tag" hidden></span><span class="meta"></span></div>
     <div class="dock" id="dock">
       <div class="dock-status"><span id="actor"></span><span id="actorHint"></span><span id="oppInfo"></span></div>
-      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">✋ 次は聞いて</button><button class="btn small" id="reviewBtn" hidden>📈 勝率の振り返り</button><button class="btn small" id="logBtn">記録</button><button class="btn small" id="homeBtn" type="button" hidden>🏠 ホームへ</button><button class="btn small mini-only" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small mini-only end-btn" id="endBtn" type="button" hidden>エンド</button></div>
+      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">次は聞いて</button><button class="btn small" id="reviewBtn" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg> 勝率の振り返り</button><button class="btn small" id="logBtn">記録</button><button class="btn small" id="homeBtn" type="button" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg> ホームへ</button><button class="btn small mini-only" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small mini-only end-btn" id="endBtn" type="button" hidden>エンド</button></div>
       <div class="dock-acts"><div id="phaseBtns"></div><button class="btn primary go" id="goBtn"></button></div>
     </div>
   </main>
@@ -1106,19 +1219,19 @@ export const MARKUP = `
     <p class="menu-note" id="menuLevel" hidden></p>
     <div class="menu-row">
       <button class="btn primary" id="newDuel">新しいデュエル</button>
-      <button class="btn ghost" id="guideOpen">📖 操作ガイド</button>
-      <button class="btn ghost mini-only" id="menuLog" type="button">📜 記録</button>
+      <button class="btn ghost" id="guideOpen"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg> 操作ガイド</button>
+      <button class="btn ghost mini-only" id="menuLog" type="button"><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg> 記録</button>
     </div>
     <div class="menu-row">
-      <button class="btn danger" id="surrender">🏳 降参する</button>
+      <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261204-1326</p>
+    <p class="menu-note ver">版：20261214-2133</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
   <div class="box su-box">
-    <div class="su-head"><button type="button" class="su-x" id="suBack" aria-label="戻る" hidden>‹</button><b id="suTitle">⚔️ デュエルの準備</b><span class="su-dots" id="suDots" aria-hidden="true"></span><button type="button" class="su-x" id="suClose" aria-label="閉じる">✕</button></div>
+    <div class="su-head"><button type="button" class="su-x" id="suBack" aria-label="戻る" hidden>‹</button><b id="suTitle">デュエルの準備</b><span class="su-dots" id="suDots" aria-hidden="true"></span><button type="button" class="su-x" id="suClose" aria-label="閉じる">✕</button></div>
     <div class="su-body"></div>
   </div>
 </div>
@@ -1129,6 +1242,7 @@ export const MARKUP = `
 <div class="overlay" id="rulingDlg" hidden role="dialog" aria-modal="true" aria-label="公式Q&amp;A"><div class="box rul-box" id="rulingBox"></div></div>
 <div id="toast" role="status" hidden></div>
 <div id="speech" hidden aria-live="polite"><div class="speech-who"></div><div class="speech-text"></div></div>
+<div class="overlay ask" id="askDlg" hidden role="dialog" aria-modal="true" aria-labelledby="askTitle"><div class="box ask-box" id="askBox"></div></div>
 <div class="overlay" id="reviewDlg" hidden role="dialog" aria-modal="true" aria-labelledby="reviewTitle"><div class="box" id="reviewBox"></div></div>
 </div>
 `;

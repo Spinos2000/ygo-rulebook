@@ -1,0 +1,101 @@
+// 斜めの盤面（先輩 12-11「3Dアニメーションのデモと全くおんなじにして欲しい。サイズも角度も」）：ふだん26度・カードの専用演出の間は45度。
+// 大きさ・マスの並び・遠近は 3Dデモ（rules-page/repo/preview/duel/lab-45.js の tilt・roomy・fitK・置き場の間）と同じ式。デモを変えたらここも合わせる
+// 盤面（#board）を CSS で傾けるだけ。演出の場所は画面上の四角（getBoundingClientRect）で測るので、傾けた後の場所に出る
+const P = 900, MS = 350, REST = 26, PLAY = 45, OUT = .62;
+let deg = REST, anim = null, fit = null;
+/** 3Dデモ・見本の画面は、その画面の側で傾けるので何もしない */
+const OFF = typeof location === 'undefined' || /\/(demo3d|lab-)[^/]*$/.test(location.pathname) || /[?&]tilt=0(&|$)/.test(location.search);
+
+/** マスの並び（デモと同じ）：列の間は57px・左右の置き場は中心から164.5px・自分と相手の間を離す。大きい画面では盤面の幅に合わせて広げる */
+function layCells(b) {
+  const w = b.offsetWidth, u = w <= 430 ? 1 : w / 412, $ = s => b.querySelector(s);
+  const z0 = $('.mz:not(.opp)[data-zone$=":0"]'), z4 = $('.mz:not(.opp)[data-zone$=":4"]'), pile = $('.pile:not(.opp)[data-pile$=":deck"]'); if (!z0 || !z4 || !pile) return;
+  const mid = e => e.offsetLeft + e.offsetWidth / 2, pitch = (mid(z4) - mid(z0)) / 4;
+  b.style.setProperty('--tx', (57 * u - pitch).toFixed(2) + 'px');
+  b.style.setProperty('--tp', (164.5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px');
+  b.style.setProperty('--ty', (20 * u).toFixed(1) + 'px');
+}
+/** 傾けた盤面の形。k＝大きさ、up＝縦のずらし、dy＝画面の真ん中との差（遠近の中心は画面の真ん中） */
+const pose = (d, k, up, dy) => `translateY(${up.toFixed(1)}px) scale(${k.toFixed(4)}) translateY(${dy.toFixed(1)}px) perspective(${P}px) translateY(${(-dy).toFixed(1)}px) rotateX(${d}deg)`;
+/** 傾けた時の大きさ：左右の列は決まった割合まで画面の外へはみ出してよいが、中央の5列は切らない */
+function fitOf(b, d, dy) {
+  b.style.transform = pose(d, 1, 0, dy);
+  const half = innerWidth / 2, o = b.getBoundingClientRect(), cx = o.left + o.width / 2, rc = s => [...b.querySelectorAll(s)].map(e => e.getBoundingClientRect());
+  const far = Math.max(...rc('[data-pile]').map(q => Math.abs(q.left + q.width / 2 - cx) + q.width * (.5 - OUT)));
+  const main = Math.max(...rc('[data-zone]:not([data-zone*=":fz:"])').map(q => Math.max(cx - q.left, q.right - cx)));
+  const k = Math.min(1.35, half / far, (half - 1) / main);
+  return Number.isFinite(k) && k > 0 ? k : 1;
+}
+/** 画面からはみ出す置き場の枚数と名前を、画面の内側へ寄せる */
+function keepTags(b) {
+  const k = fit ? (deg === PLAY ? fit.play : fit.rest) : 1;
+  for (const n of b.querySelectorAll('[data-pile] .cnt, [data-pile] .pl')) {
+    n.style.translate = '';
+    if (getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
+    const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
+    if (move) n.style.translate = `${(move / k).toFixed(1)}px 0`;
+  }
+}
+/** 今の角度に合わせる（画面や盤面の大きさが変わった時も呼ぶ） */
+export function layTilt(b) {
+  if (OFF || !b) return;
+  const w = b.offsetWidth, h = b.offsetHeight, r = b.closest('.droot'); if (!w || !h || !r || !b.querySelector('[data-pile]')) return;
+  if (!b.dataset.tilt) {
+    b.dataset.tilt = '1';
+    new MutationObserver(() => keepTags(b)).observe(b, { childList: true, subtree: true });
+  }
+  const cy = r.getBoundingClientRect().top + flatTop(b, r) + h / 2, dy = innerHeight / 2 - cy, key = [w, h, innerWidth, innerHeight].join();
+  if (!fit || fit.key !== key || fit.b !== b) {
+    if (anim) { anim.cancel(); anim = null; }
+    layCells(b);
+    fit = { key, b, rest: fitOf(b, REST, dy), play: fitOf(b, PLAY, dy) };
+  }
+  // 演出の間は、盤面の真ん中を少し上へ（デモと同じ392px。低い画面・PCでは画面の高さに合わせる）
+  const on = deg === PLAY, at = innerWidth <= 860 ? Math.min(392, innerHeight * .4645) : innerHeight * .4645;
+  const t = pose(deg, on ? fit.play : fit.rest, on ? at - cy : 0, dy);
+  if (b.style.transform !== t) b.style.transform = t;
+  keepTags(b);
+}
+/** 角度を変える。場所を測れるように、形はすぐ変えて、見た目だけ次の描画から動かす。動き終わったら解決する */
+export function tiltTo(b, play) {
+  const next = play ? PLAY : REST;
+  if (OFF || !b || deg === next) return Promise.resolve();
+  const from = getComputedStyle(b).transform, was = b.style.transform;
+  if (anim) { anim.cancel(); anim = null; }
+  deg = next; layTilt(b);
+  if (!was || from === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  return new Promise(ok => {
+    const done = () => { if (anim === a) anim = null; ok(); };
+    let a = null;
+    requestAnimationFrame(() => {
+      if (deg !== next) { ok(); return; }
+      a = anim = b.animate([{ transform: was }, { transform: b.style.transform }], { duration: MS, easing: 'ease-in-out' });
+      a.onfinish = a.oncancel = done;
+    });
+    setTimeout(done, MS + 120);
+  });
+}
+export const tilting = () => !!anim;
+/** 傾けていない時の、盤面の上端の位置（r から測る） */
+export function flatTop(b, r) {
+  const sum = e => { let y = 0; for (let n = e; n; n = n.offsetParent) y += n.offsetTop; return y; };
+  return OFF ? b.getBoundingClientRect().top - r.getBoundingClientRect().top : sum(b) - sum(r);
+}
+
+/** 盤面の、画面上の四隅（左上・右上・右下・左下）。傾いている時は台形になる */
+export function boardQuad(b) {
+  const r = b.getBoundingClientRect(), t = OFF ? 'none' : getComputedStyle(b).transform;
+  const flat = [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]];
+  if (!t || t === 'none' || typeof DOMMatrix === 'undefined') return flat;
+  const m = new DOMMatrix(t), w = b.offsetWidth / 2, h = b.offsetHeight / 2;
+  const q = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => { const k = m.m14 * x + m.m24 * y + m.m44; return [(m.m11 * x + m.m21 * y + m.m41) / k, (m.m12 * x + m.m22 * y + m.m42) / k]; });
+  const dx = r.left - Math.min(...q.map(p => p[0])), dy = r.top - Math.min(...q.map(p => p[1]));
+  return q.map(p => [p[0] + dx, p[1] + dy]);
+}
+/** 盤面の形（角を丸めた四角・台形）の道すじを足す */
+export function boardPath(c, b, r = 14) {
+  const q = boardQuad(b), n = q.length, mid = (a, z) => [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2], s = mid(q[3], q[0]);
+  c.moveTo(s[0], s[1]);
+  for (let i = 0; i < n; i++) { const p = q[i], z = mid(p, q[(i + 1) % n]); c.arcTo(p[0], p[1], z[0], z[1], r); }
+  c.closePath();
+}

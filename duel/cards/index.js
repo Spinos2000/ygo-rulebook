@@ -7,12 +7,12 @@ import {
   negateActivation, negateSummon, targetValid, addLingering, newStep, log, pl, currentAtk, FIELD_ZONES, sameCard,
   placeCounters, scriptOf, removeCounters, counterHolders, counterRoom, addStatMod, drawCards, gainLp, effectDamage, negateAttack,
   banish, isOnField, isImmune, emit, millTop, randomOf, freeMZones, moveCard, currentDef, targetable, swapControl, advanceSummonNow, pushAnim, pickMZone, releasable, paysCost, normalSummonNow, createTokens, takeControl, setFaceDown, changePositionByEffect, isToken, summonedThisTurn, shuffleDeck, specialSummonedThisTurn, tributesFor, freeSZones, advanceTributeSets, extraSummonedThisTurn,
-} from '../engine/game.js?v=20261204-1326-15f1a036a7';
+} from '../engine/game.js?v=20261214-2133-c57f4e77d5';
                                                               
 import {
   target, countDragons, ritualCan, ritualSummon, fusionCan, fusionSummon, isNormal, isRitualMonster, level, deckOf, handOf, gyOf, oppMonsters,
   deckMaterialSet, sendDeckMaterials,
-} from './common.js?v=20261204-1326-15f1a036a7';
+} from './common.js?v=20261214-2133-c57f4e77d5';
                                               
 
 /* ---------- サクリファイス系：相手モンスターを装備する ---------- */
@@ -107,7 +107,7 @@ export const SCRIPTS                             = {
         if (u === null) return;
         addToHand(s, [u]);
         // このターン、この効果で手札に加えたカード及びその同名カードの効果を発動できない
-        addLingering(s, { type: 'noActivateName', player: x.player, name: defOf(s, u).name, turn: s.turn });
+        addLingering(s, { type: 'noActivateName', uid: x.self, player: x.player, name: defOf(s, u).name, turn: s.turn });
       },
     }],
   },
@@ -1873,7 +1873,7 @@ export const SCRIPTS                             = {
       can: x => gyEquips(x).some(e => equipTargets(x.s, e).length > 0),
       activate: x => {
         // このカードを発動したターン、自分はモンスターを特殊召喚できない
-        addLingering(x.s, { type: 'noSpecial', player: x.player, turn: x.s.turn });
+        addLingering(x.s, { type: 'noSpecial', uid: x.self, player: x.player, turn: x.s.turn });
         const e = target(x, '装備する墓地の装備魔法カードを選んでください', gyEquips(x).filter(e => equipTargets(x.s, e).length > 0));
         target(x, '装備するモンスターを選んでください', equipTargets(x.s, e));
       },
@@ -1907,7 +1907,7 @@ export const SCRIPTS                             = {
       id: 'e1', label: 'デッキの上から3枚をめくり、1枚を手札に加える', type: 'card', ss: 1, hardOpt: true,
       // モンスターを特殊召喚したターンには発動できない。発動したターンは特殊召喚できない
       can: x => x.s.players[x.player].deck.length >= 3 && !specialSummonedThisTurn(x.s, x.player),
-      activate: x => { if (paysCost(x)) addLingering(x.s, { type: 'noSpecial', player: x.player, turn: x.s.turn }); },
+      activate: x => { if (paysCost(x)) addLingering(x.s, { type: 'noSpecial', uid: x.self, player: x.player, turn: x.s.turn }); },
       resolve: x => {
         const s = x.s, deck = s.players[x.player].deck, top = deck.slice(-3).reverse();
         if (!top.length) return;
@@ -2095,7 +2095,7 @@ export const SCRIPTS                             = {
         const u = chooseOne(x, '手札に加える攻撃力1500以下のモンスターを選んでください', deckOf(s, x.player).filter(u => defOf(s, u).kind === 'monster' && !defOf(s, u).atkUnknown && (defOf(s, u).atk ?? 0) <= 1500));
         if (u === null) return;
         addToHand(s, [u]);
-        addLingering(s, { type: 'noActivateName', player: x.player, name: defOf(s, u).name, turn: s.turn });
+        addLingering(s, { type: 'noActivateName', uid: x.self, player: x.player, name: defOf(s, u).name, turn: s.turn });
       },
     }],
   },
@@ -2416,7 +2416,7 @@ export const SCRIPTS                             = {
           if (a !== null && b !== null) specialSummon(x, [a, b]);
         }
         // このカードの発動後、ターン終了時まで自分はモンスターを特殊召喚できない
-        addLingering(s, { type: 'noSpecial', player: x.player, turn: s.turn });
+        addLingering(s, { type: 'noSpecial', uid: x.self, player: x.player, turn: s.turn });
       },
     }],
   },
@@ -2432,7 +2432,7 @@ export const SCRIPTS                             = {
       can: x => x.s.opt[`${x.player}:setST`] !== x.s.turn && handOf(x.s, x.player).filter(u => u !== x.self).length >= 2 && deckOf(x.s, x.player).some(u => defOf(x.s, u).kind === 'spell'),
       activate: x => {
         if (!paysCost(x)) return;
-        addLingering(x.s, { type: 'noSetST', player: x.player, turn: x.s.turn });
+        addLingering(x.s, { type: 'noSetST', uid: x.self, player: x.player, turn: x.s.turn });
         const h = handOf(x.s, x.player).filter(u => u !== x.self);
         log(x.s, `${pl(x.player)}：手札を全て除外（${h.length}枚）`);
         banish(x.s, h, 'cost');
@@ -2569,7 +2569,7 @@ export const SCRIPTS                             = {
         const s = x.s, o = opp(x.player);
         // 相手ターンで数えて2ターン：自分のターンなら次とその次の相手ターンまで、相手ターンならそのターン・次の自分のターン・次の相手ターンまで
         const until = s.turnPlayer === o ? s.turn + 2 : s.turn + 3;
-        addLingering(s, { type: 'noSpellTrap', player: o, turn: until });
+        addLingering(s, { type: 'noSpellTrap', uid: x.self, player: o, turn: until });
         log(s, `${pl(o)}は相手ターンで数えて2ターンの間、魔法・罠カードを発動できない`);
       },
     }],
@@ -2698,7 +2698,7 @@ export const SCRIPTS                             = {
       id: 'e1', label: 'このターン1度だけ、アドバンス召喚で相手のモンスター1体をリリースできる', type: 'card', ss: 2, hardOpt: true,
       // このカードを発動するターン、自分はEXデッキからモンスターを特殊召喚できない（既に特殊召喚したターンには発動できない。公式Q&A [10972]）
       can: x => !extraSummonedThisTurn(x.s, x.player),
-      activate: x => { if (paysCost(x)) addLingering(x.s, { type: 'noExtraSpecial', player: x.player, turn: x.s.turn }); },
+      activate: x => { if (paysCost(x)) addLingering(x.s, { type: 'noExtraSpecial', uid: x.self, player: x.player, turn: x.s.turn }); },
       resolve: x => { addLingering(x.s, { type: 'tributeOpp', player: x.player, turn: x.s.turn }); log(x.s, `${pl(x.player)}：このターン1度だけ、アドバンス召喚で相手のモンスター1体をリリースできる`); },
     }],
   },

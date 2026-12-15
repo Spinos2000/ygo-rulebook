@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261204-1326-15f1a036a7';
-import { SCRIPTS } from '../cards/index.js?v=20261204-1326-15f1a036a7';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261214-2133-c57f4e77d5';
+import { SCRIPTS } from '../cards/index.js?v=20261214-2133-c57f4e77d5';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -1005,6 +1005,7 @@ export function advanceSummonNow(x     , uid        , tributes          )       
   const s = x.s, p = x.player;
   if (s.cards[uid].zone !== 'hand') return false;
   newStep(s);
+  useStorm(s, p, tributes);
   release(s, tributes, 'release');
   const z = freeMZones(s, p);
   if (!z.length) return false;
@@ -1749,6 +1750,7 @@ function performMain(s           , a        )       {
       const zone = a.zone ?? zones[0];
       if (!zones.includes(zone)) throw new RuleError('そのモンスターゾーンには出せません');
       newStep(s);
+      useStorm(s, p, a.tributes);
       if (a.tributes.length) release(s, a.tributes, 'release');
       s.animMats = [...a.tributes];
       const setting = a.type === 'setMonster';
@@ -1758,7 +1760,6 @@ function performMain(s           , a        )       {
       s.lingering = s.lingering.filter(l => l.type !== 'tributeFreeSummon' || l.player !== p);
       s.cards[a.card].counters.tributes = a.tributes.length; // 召喚に使ったリリースの数（神獣王バルバロス）
       s.cards[a.card].tributedWith = [...a.tributes];
-      if (s.animMats?.some(u => s.cards[u].owner !== p)) s.lingering = s.lingering.filter(l => !(l.type === 'tributeOpp' && l.player === p));
       if (setting) {
         log(s, `${pl(p)}：モンスターをセット`);
         emit(s, { type: 'set', uid: a.card, player: p });
@@ -1981,6 +1982,26 @@ function battleProc(s           , step            )       {
 /* =====================================================================
  * 行える行動
  * ===================================================================== */
+/** 帝王の烈旋が、このターンそのプレイヤーに適用されているか */
+const stormOn = (s           , p          )          => s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn);
+/** 帝王の烈旋の「1度だけ」：相手の場のモンスターをリリースに使ったら終わり（持ち主でなく、今の場の側で見る。release の前に呼ぶ） */
+function useStorm(s           , p          , tributes          ) {
+  if (tributes.some(u => s.cards[u].controller !== p)) s.lingering = s.lingering.filter(l => !(l.type === 'tributeOpp' && l.player === p));
+}
+/**
+ * アドバンス・フォースなど（tributeAid）で使えるリリースの組み合わせ。帝王の烈旋があれば、そのうち1体を相手のモンスターにできる。
+ * 相手の裏側守備表示はレベルを確かめられないので選べない
+ */
+function aidTributes(s           , p          , uid        )             {
+  const out             = [];
+  for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) {
+    const ok = (u        ) => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute;
+    const mine = monstersOf(s, p).filter(ok);
+    out.push(...combos(mine, aid .count));
+    if (stormOn(s, p)) for (const o of monstersOf(s, opp(p)).filter(u => s.cards[u].faceUp && ok(u))) for (const tr of combos(mine, aid .count - 1)) out.push([...tr, o]);
+  }
+  return out;
+}
 /**
  * アドバンス召喚（リリースが1体以上）で使えるリリースの組み合わせを全部返す。
  * 普通のリリース数・リリースの数を選べるモンスター（神獣王バルバロス）・別のリリース（墓守の審神者・竜脚獣ブラキオン）・
@@ -1996,7 +2017,7 @@ export function advanceTributeSets(s           , p          , uid        )      
   if (s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {
     for (const n of counts) for (const o of monstersOf(s, opp(p)).filter(u => releasable(s, u))) for (const tr of combos(rel, n - 1)) out.push([...tr, o]);
   }
-  for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) out.push(...combos(myMons.filter(u => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), aid .count));
+  out.push(...aidTributes(s, p, uid));
   for (const alt of [sc.altTribute ?? []].flat()) out.push(...combos(myMons.filter(u => alt.ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), alt.count));
   const seen = new Set        ();
   return out.filter(tr => { const k = [...tr].sort((a, b) => a - b).join(','); if (seen.has(k) || !freeMZones(s, p, tr).length) return false; seen.add(k); return true; });
@@ -2041,11 +2062,9 @@ function mainActions(s           )           {
             if (!scriptOf(s, uid).cannotSet && n < 3) acts.push({ type: 'setMonster', card: uid, tributes: tr }); // 3体リリースの方法は表側表示の召喚のみ（神獣王バルバロス）
           }
           // アドバンス・フォース：レベル5以上のモンスター1体のリリースで、リリース2体の召喚として行える
-          for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) {
-            for (const tr of combos(myMons.filter(u => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), aid .count)) if (freeMZones(s, p, tr).length) {
-              if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
-              if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
-            }
+          for (const tr of aidTributes(s, p, uid)) if (freeMZones(s, p, tr).length) {
+            if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
+            if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
           }
           // 帝王の烈旋：リリースのうち1体を相手のモンスターにできる（例：バルバロスを自分2体＋相手1体の3体リリースで召喚）
           if (s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {
@@ -2057,11 +2076,9 @@ function mainActions(s           )           {
           }
           continue;
         }
-        for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) {
-          for (const tr of combos(myMons.filter(u => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), aid .count)) if (freeMZones(s, p, tr).length) {
-            if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
-            if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
-          }
+        for (const tr of aidTributes(s, p, uid)) if (freeMZones(s, p, tr).length) {
+          if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
+          if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
         }
         // 帝王の烈旋：1度だけ、自分のモンスター1体の代わりに相手のモンスター1体をリリースできる
         if (tributesFor(s, uid) > 0 && s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {
@@ -2188,6 +2205,76 @@ export function applyAction(prev           , action        )            {
 }
 
 /* ---------- できない理由の説明 ---------- */
+/** ほかのカードの効果で、このカードが今使えない理由（原因のカード名つき）。無ければ空。
+ * 画面で札を選んだ時に、その場で出すためのもの（タイミングに関係なく言えるものだけ） */
+export function cardLocks(s           , uid        )           {
+  const c = s.cards[uid];
+  if (!c || s.winner !== null || c.zone === 'deck' || c.code.startsWith('token:')) return [];
+  const d = defOf(s, uid), sc = scriptOf(s, uid), p = c.controller, effs = sc.effects || [];
+  const out           = [];
+  const nm = (u        ) => nameOf(s, u); // nameOf は「」つき
+  const by = (l                  ) => l.uid !== undefined ? `${nm(l.uid)}の効果で` : 'カードの効果で';
+  const live = activeCards(s);
+  const mine = (type        ) => s.lingering.find(l => l.type === type && l.player === p && l.turn === s.turn);
+  const onFieldNow = isOnField(c);
+  const setST = (c.zone === 'szone' || c.zone === 'fzone') && !c.faceUp;
+  const cardAct = effs.some(e => e.type === 'card') && (c.zone === 'hand' || setST);
+  const usable = effs.filter(e => e.type === 'card' ? cardAct : e.type !== 'trigger' && (e.zones ?? ['mzone', 'emz']).includes(c.zone));
+  if (cardAct && d.kind === 'spell') for (const u of live) if (scriptOf(s, u).blocksSpells?.(s, u, p)) out.push(`${nm(u)}の効果で、魔法カードは発動できません（${s.cards[u].controller === p ? '自分の場に魔法使い族モンスターがいないため' : '相手の場にだけ魔法使い族モンスターがいるため'}）`);
+  if (POOL[c.code]?.kind === 'trap' && (cardAct || (onFieldNow && c.faceUp))) for (const u of live) if (u !== uid && scriptOf(s, u).blocksTraps?.(s, u)) out.push(`${nm(u)}の効果で、罠カードは発動できません（場の罠カードの効果も無効）`);
+  if (cardAct && (d.kind === 'spell' || d.kind === 'trap')) { const l = s.lingering.find(x => x.type === 'noSpellTrap' && x.player === p && x.turn >= s.turn); if (l) out.push(`${by(l)}、今は魔法・罠カードを発動できません`); }
+  if (d.kind === 'monster' && effs.some(e => e.type !== 'card')) {
+    for (const u of live) if (scriptOf(s, u).blocksMonsterEffects?.(s, u, uid)) out.push(`${nm(u)}の効果で、このモンスターの効果は発動できません`);
+    if (isMonsterZone(c) && c.faceUp) for (const u of live) if (u !== uid && scriptOf(s, u).negatesMonster?.(s, u, uid)) out.push(`${nm(u)}の効果で、このモンスターの効果は無効になっています`);
+  }
+  if (effs.length) {
+    const nameLock = s.lingering.find(l => l.type === 'noActivateName' && l.player === p && l.name === d.name && l.turn === s.turn);
+    if (nameLock) out.push(`このターンは${by(nameLock)}、「${d.name}」の効果を発動できません`);
+    const only = mine('onlyThisCard');
+    if (only && only.uid !== uid) out.push(`このターンは${nm(only.uid )}の効果を発動したので、他の効果は発動できません`);
+  }
+  const valleys = live.filter(u => scriptOf(s, u).necroValley);
+  const gyHeld = c.zone === 'gy' && valleys.length > 0 && gyLocked(s, c.owner, uid);
+  if (gyHeld && usable.some(e => e.costBanishGy)) out.push(`${nm(valleys[0])}の効果で、墓地のカードを除外できないため発動できません`);
+  // モンスターを出せない状態（スケープ・ゴート／強欲で謙虚な壺・虚無魔人など／帝王の烈旋）
+  const except = s.lingering.find(l => l.type === 'noSummonExcept' && l.player === p && l.turn === s.turn && l.uid !== uid);
+  const noSp = mine('noSpecial'), spCards = live.filter(u => scriptOf(s, u).blocksSpecialSummon?.(s, u));
+  const spWhy = except ? by(except) : noSp ? by(noSp) : spCards.length ? `${nm(spCards[0])}の効果で` : null;
+  const proc = sc.procSummon;
+  if (proc && proc.zones.includes(c.zone)) {
+    if (spWhy) out.push(`${spWhy}、特殊召喚できません`);
+    else if (c.zone === 'extra' && mine('noExtraSpecial')) out.push(`${by(mine('noExtraSpecial') )}、このターンはEXデッキから特殊召喚できません`);
+    else if (gyHeld) out.push(`${nm(valleys[0])}の効果で、墓地からは特殊召喚できません`);
+  }
+  if (c.zone === 'hand' && d.kind === 'monster') {
+    if (except) out.push(`${by(except)}、召喚できません`);
+    else for (const u of live) if (scriptOf(s, u).blocksSummon?.(s, u, p)) out.push(`${nm(u)}の効果で、召喚はできません（セットはできます）`);
+  }
+  if (c.zone === 'hand' && d.kind !== 'monster') { const l = mine('noSetST'); if (l) out.push(`${by(l)}、このターンは魔法・罠カードをセットできません`); }
+  if (isMonsterZone(c) && c.faceUp) for (const u of live) if (u !== uid && scriptOf(s, u).forbidsPositionChange?.(s, u, uid) && !immuneToCard(s, uid, u)) out.push(`${nm(u)}の効果で、表示形式を変更できません`);
+  // 発動の条件そのものが、ほかのカードの効果で満たせなくなっている場合（死者蘇生と「特殊召喚できない」など）：原因を外した状態の写しで確かめる
+  if (!out.length) for (const eff of usable) {
+    if (!eff.can || canSafely(s, uid, p, eff)) continue;
+    const blockers                                             = [];
+    const drop = (type        ) => (t           ) => { t.lingering = t.lingering.filter(l => !(l.type === type && l.player === p)); };
+    const down = (u        ) => (t           ) => { t.cards[u].faceUp = false; };
+    if (except) blockers.push({ why: `${by(except)}、モンスターを出せないため`, off: drop('noSummonExcept') });
+    if (noSp) blockers.push({ why: `${by(noSp)}、特殊召喚できないため`, off: drop('noSpecial') });
+    for (const u of spCards) blockers.push({ why: `${nm(u)}の効果で、特殊召喚できないため`, off: down(u) });
+    const noEx = mine('noExtraSpecial');
+    if (noEx) blockers.push({ why: `${by(noEx)}、EXデッキから特殊召喚できないため`, off: drop('noExtraSpecial') });
+    for (const u of valleys) if (u !== uid) blockers.push({ why: `${nm(u)}の効果で、墓地のカードを使えないため`, off: down(u) });
+    for (const b of blockers) {
+      const t = cloneState(s); b.off(t);
+      if (canSafely(t, uid, p, eff)) { out.push(`${b.why}、今は発動できません`); break; }
+    }
+    if (out.length) break;
+  }
+  return [...new Set(out)];
+}
+function canSafely(s           , uid        , p          , eff              )          {
+  try { return !eff.can || eff.can(ctxOf(s, uid, p, null)); } catch { return false; }
+}
 /** その行動ができない理由（できるなら null）。画面で、押す前に理由を見せるために使う */
 export function whyIllegal(s           , a        )                {
   if (s.pending || s.winner !== null) return null;
@@ -2206,6 +2293,7 @@ function explainIllegal(s           , a        )         {
       const eff = (scriptOf(s, a.card).effects || []).find(e => e.id === a.effect);
       if (!eff) return 'このカードの効果はまだ組み込まれていません';
       if (actorOf(s) !== c.controller && c.zone !== 'hand') return '自分のカードではありません';
+      if (actorOf(s) === c.controller) { const lock = cardLocks(s, a.card)[0]; if (lock) return lock; }
       const d = defOf(s, a.card);
       if (d.kind === 'trap' && c.zone === 'hand') return '罠カードは手札から発動できません。セットしてください';
       if (d.kind === 'trap' && c.enteredTurn === s.turn) return 'セットしたターンには罠カードを発動できません';
@@ -2224,6 +2312,7 @@ function explainIllegal(s           , a        )         {
       if (a.to === 'battle' && s.turn === 1) return '最初のターンはバトルフェイズを行えません';
       return `${PHASE_LABEL[ph]}から${PHASE_LABEL[a.to]}へは移れません`;
     case 'endTurn': return 'エンドフェイズでのみターンを終了できます';
+    case 'procSummon': return (s.cards[a.card] && cardLocks(s, a.card)[0]) || '今は特殊召喚の条件を満たしていません';
     case 'normalSummon': case 'setMonster': {
       if (!isMain(ph)) return '召喚・セットはメインフェイズにしか行えません';
       const c = s.cards[a.card];
