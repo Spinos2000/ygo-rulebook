@@ -320,8 +320,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fan-btns:empty { display: none }
 @media (max-width: 860px) { .fan-area .card { font-size: 8.5px } }
 /* カードの移動・発動・ターン・勝敗の演出（押した操作は下の画面に通す） */
-.fly-layer { position: fixed; inset: 0; pointer-events: none; z-index: 27 }
-.fly-layer .card { box-shadow: 0 8px 18px rgba(0,0,0,.45) }
+.fly-layer, .late-layer { position: fixed; inset: 0; pointer-events: none; z-index: 27 }
+.fly-layer .card, .late-layer .card { box-shadow: 0 8px 18px rgba(0,0,0,.45) }
 .fx-cross { position: fixed; pointer-events: none }
 .fx-cross::before, .fx-cross::after { content: ""; position: absolute; left: -10%; top: 46%; width: 120%; height: 9%; border-radius: 4px; background: #ff4a3d; box-shadow: 0 0 12px #ff4a3d }
 .fx-cross::before { transform: rotate(45deg) } .fx-cross::after { transform: rotate(-45deg) }
@@ -700,7 +700,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 /* ===== 盤面のカード（案A4）：実物風・色を濃く・攻守の数字を大きく。1em ＝ カードの幅の1/8（マスの幅から計算） ===== */
 #board .zone { container-type: inline-size }
 /* No.37：演出の写し（盤面にあったカード）は、マスと同じ大きさの枠ごと作る（盤面のマスと同じ container-type: size）。枠そのものは見せない */
-.fly-layer > .zone.fly-zone { border-color: transparent; background: none; outline: none; box-shadow: none; aspect-ratio: auto; container-type: size; pointer-events: none }
+.late-layer > .zone.fly-zone, .fly-layer > .zone.fly-zone { border-color: transparent; background: none; outline: none; box-shadow: none; aspect-ratio: auto; container-type: size; pointer-events: none }
 :is(#board, .fly-layer) .zone > .card:not(.back) { font-size: 9cqi; padding: 0; border-radius: .09em; border: .035em solid #0d0b09; overflow: hidden;
   box-shadow: 0 .08em .22em rgba(0,0,0,.7), inset 0 0 0 .05em rgba(255,255,255,.22), inset 0 0 .3em rgba(0,0,0,.6) }
 :is(#board, .fly-layer) .zone > .card:not(.back)::before { background: repeating-linear-gradient(115deg, rgba(255,255,255,.06) 0 .03em, transparent .03em .09em), repeating-linear-gradient(25deg, rgba(0,0,0,.1) 0 .025em, transparent .025em .11em), linear-gradient(160deg, rgba(255,255,255,.18), transparent 40%, rgba(0,0,0,.3)) }
@@ -1144,6 +1144,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot .ask-text > b { font-family: var(--display); font-size: 19px; font-weight: 900; line-height: 1.3 }
 .droot .ask-text > small { font-size: 12px; font-weight: 700; color: var(--sub) }
 .droot .ask-text > p { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.7; white-space: pre-wrap }
+.droot .ask-where { padding: 7px 10px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 13%, transparent); font-size: 14px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere }
+.droot .ask-where b { font-weight: 700 }
 .droot .ask-q { margin: 0; font-family: var(--display); font-size: 16.5px; font-weight: 900; line-height: 1.5 }
 .droot .ask-btns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px }
 .droot .ask-btns .su-deck.k-trap { border-color: #c2307f !important; border-left: 8px solid #c2307f !important }
@@ -1226,7 +1228,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261214-2304</p>
+    <p class="menu-note ver">版：20261216-0017</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
