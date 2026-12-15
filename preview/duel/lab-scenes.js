@@ -548,7 +548,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
 }
 /* レベル5以上の演出は、別のページ（組み合わせが増えても、LPや手札にボタンがかからないように） */
 { const enter = button('レベル5以上 ▶', () => { reset(); bar.dataset.page = 'lv5'; });
-  enter.className = 'enter';
+  enter.className = 'enter'; enter.remove(); // 先輩 12-16「属性種族ごとのやつ消して」：入口だけ消す（作った物は残す）
   const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('lv'); return b; };
   add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
   const sides = ['自分', '相手'].map((label, i) => add(label, () => { sumSide = i; sides.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); reset(); }));
@@ -560,7 +560,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
 
 /* 種族ごとの演出（lab-race45.js）：種族と属性を選ぶと流れる。属性は色だけが変わる */
 { const enter = button('種族別 ▶', () => { reset(); bar.dataset.page = 'race'; });
-  enter.className = 'enter';
+  enter.className = 'enter'; enter.remove(); // 先輩 12-16「属性種族ごとのやつ消して」：入口だけ消す（作った物は残す）
   const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('rc'); return b; };
   add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
   const side = add('自分', () => { sumSide = sumSide ? 0 : 1; side.textContent = sumSide ? '相手' : '自分'; side.setAttribute('aria-label', `出す側：${side.textContent}`); reset(); });
