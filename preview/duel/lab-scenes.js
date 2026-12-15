@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20261223000000'), import('./lab-race45.js?v=20261223000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20261218040000'), import('./lab-summon45.js?v=20261218110000'), import('./lab-tribe45.js?v=20261224000000'), import('./lab-race45.js?v=20261224000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -568,7 +568,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   const race = pick('種族', Object.entries(raceMod.RACE).map(([k, v]) => [k, v.label]));
   const attr = pick('属性', Object.keys(raceMod.ATTR).map(k => [k, `${k}属性`]));
   /* 見本の札：その属性の札があれば使う（水・炎・風は戦士族のレベル5以上が無いので、地の札を借りる） */
-  const SAMPLE = { warrior: { '闇': '6757', '光': '6454', '地': '4983' } };
+  const SAMPLE = { warrior: { '闇': '6757', '光': '6454', '地': '4983' }, mage: { '闇': '4041', '光': '6170', '地': '4041' } };
   const play = () => { LV5.race = { race: race.value, attr: attr.value, code: SAMPLE[race.value][attr.value] || SAMPLE[race.value]['地'], name: `${raceMod.RACE[race.value].label}・${attr.value}`, label: `${raceMod.RACE[race.value].label}（${attr.value}）` }; setTimeout(() => summonScene('race'), 80); };
   race.onchange = play; attr.onchange = play;
   const way = add(ENTRY[lvEntry], () => { const keys = Object.keys(ENTRY); lvEntry = keys[(keys.indexOf(lvEntry) + 1) % keys.length]; way.textContent = ENTRY[lvEntry]; way.setAttribute('aria-label', `入り方：${ENTRY[lvEntry]}召喚`); reset(); });

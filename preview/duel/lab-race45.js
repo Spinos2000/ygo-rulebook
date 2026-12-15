@@ -1,7 +1,7 @@
 // 種族ごとのレベル5以上の召喚の演出。属性は色だけを引数で変える。12-15 演出。まず 'warrior'＝戦士族。
 // build({ host, race, attr, entry, cards })：札の動き・暗転・揺れは lab-tribe45.js の build() をそのまま使い、置き場の周りの物（theme）だけをここで作る。約1.8秒。音はまだ
 // 大きさはリビングデッドの呼び声くらい（先輩 12-15）：召喚した札の置き場とその周りだけ。背景・舞台は出さない。卓は26度のまま
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20261223000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20261224000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, inn, lerp, bump, plane, NOISE, rockTex, mask, puffs, sword, spear } = kit;
@@ -225,7 +225,154 @@ function battlefield({ here, U, SLAM, deg }, p) {
   };
 }
 
-export const RACE = { warrior: { label: '戦士族', theme: battlefield } };
+/* ---------- 魔法使い族：幾重もの魔法陣から札が生える ----------
+   置き場に、何重もの輪・文字・星形の線が順に描かれて回る。陣の中から札が立ったまませり上がって生え、最後に倒れて置き場へ収まる（着地は1回）。
+   大きさ：陣は横 約2.4w・画面の縦 約1.8w（w＝場の札の幅。リビングデッドのお墓＝横3.4w以上・縦1.9w より小さく） */
+
+/* 架空の文字（線・弧・点の組み合わせ） */
+function glyph(x, s, seed) {
+  const g = i => [(Math.floor(H(seed * 7.3 + i) * 3) - 1) * s * .34, (Math.floor(H(seed * 3.1 + i * 5) * 4) - 1.5) * s * .3];
+  x.beginPath(); for (let i = 0; i < 3; i++) { const a = g(i * 2 + 1), b = g(i * 2 + 2); x.moveTo(...a); x.lineTo(...b); }
+  if (H(seed + 40) > .45) { const c = g(9); x.moveTo(c[0] + s * .2, c[1]); x.arc(c[0], c[1], s * .2, 0, Math.PI * (1 + H(seed + 41))); }
+  x.stroke();
+  if (H(seed + 42) > .6) { const d = g(11); x.beginPath(); x.arc(d[0], d[1], s * .07, 0, 6.3); x.fill(); }
+}
+/* 魔法陣の絵（4枚を重ねて、別々の速さで回す）。白い線で描き、色は描く時に属性で付ける */
+const SIZE = LIGHT ? 768 : 1280;
+function sigil(layer) {
+  const c = document.createElement('canvas'); c.width = c.height = SIZE;
+  const x = c.getContext('2d'), R = SIZE / 2.1, TAU = Math.PI * 2;
+  x.translate(SIZE / 2, SIZE / 2); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = x.lineJoin = 'round'; x.shadowColor = '#fff'; x.shadowBlur = SIZE / 220;
+  const ring = (r, w, dash) => { x.lineWidth = w * R * 1.7; x.setLineDash(dash ? dash.map(v => v * R) : []); x.beginPath(); x.arc(0, 0, r * R, 0, TAU); x.stroke(); x.setLineDash([]); };
+  const at = (a, r) => [Math.cos(a) * r * R, Math.sin(a) * r * R];
+  const star = (n, step, r, w, turn = 0) => { x.lineWidth = w * R * 1.7; x.beginPath(); for (let i = 0; i < n; i++) { x.moveTo(...at(turn + i / n * TAU, r)); x.lineTo(...at(turn + (i + step) / n * TAU, r)); } x.stroke(); };
+  const runes = (n, r, s, seed) => { for (let i = 0; i < n; i++) { const a = i / n * TAU; x.save(); x.translate(...at(a, r)); x.rotate(a + Math.PI / 2); x.lineWidth = s * R * .18; glyph(x, s * R, seed + i); x.restore(); } };
+  if (layer === 0) {                                   // いちばん外：二重の輪・目盛り・文字の帯
+    ring(.99, .016); ring(.955, .006); ring(.845, .007); ring(.82, .004, [.02, .016]);
+    for (let i = 0; i < 120; i++) { const a = i / 120 * TAU; x.lineWidth = R * (i % 5 ? .008 : .016); x.beginPath(); x.moveTo(...at(a, .955)); x.lineTo(...at(a, i % 5 ? .975 : .988)); x.stroke(); }
+    runes(34, .9, .08, 3);
+    for (let i = 0; i < 4; i++) { const [px, py] = at(i / 4 * TAU + .4, .9); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(px, py, R * .075, 0, TAU); x.fill(); x.globalCompositeOperation = 'source-over'; x.lineWidth = R * .008; x.beginPath(); x.arc(px, py, R * .068, 0, TAU); x.stroke(); x.beginPath(); x.arc(px, py, R * .045, 0, TAU); x.stroke(); x.save(); x.translate(px, py); x.lineWidth = R * .008; glyph(x, R * .07, 90 + i); x.restore(); }
+  } else if (layer === 1) {                            // 星形：二つの六芒星と、頂点の小さな陣
+    ring(.8, .008); star(6, 2, .8, .009); star(6, 2, .8, .006, TAU / 12); star(12, 5, .8, .0025);
+    for (let i = 0; i < 6; i++) { const [px, py] = at(i / 6 * TAU, .7); x.save(); x.translate(px, py); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(0, 0, R * .1, 0, TAU); x.fill(); x.globalCompositeOperation = 'source-over';
+      for (const [r, w] of [[.098, .007], [.078, .003]]) { x.lineWidth = w * R; x.beginPath(); x.arc(0, 0, r * R, 0, TAU); x.stroke(); }
+      x.lineWidth = R * .004; x.beginPath(); for (let k = 0; k < 5; k++) { const a = k * TAU * 2 / 5 + i; x[k ? 'lineTo' : 'moveTo'](Math.cos(a) * R * .078, Math.sin(a) * R * .078); } x.closePath(); x.stroke();
+      x.lineWidth = R * .008; glyph(x, R * .06, 120 + i); x.restore(); }
+  } else if (layer === 2) {                            // 中の文字の帯と八芒星
+    ring(.565, .009); ring(.545, .003); ring(.455, .006); ring(.43, .003, [.008, .012]);
+    runes(26, .505, .062, 57); star(8, 3, .43, .006); star(4, 1, .43, .004, TAU / 8);
+    for (let i = 0; i < 16; i++) { x.beginPath(); x.arc(...at(i / 16 * TAU, .595), R * (i % 2 ? .008 : .015), 0, TAU); x.fill(); }
+  } else {                                             // 中心
+    ring(.3, .008); ring(.27, .003); ring(.13, .006); star(3, 1, .27, .006, -TAU / 4); star(3, 1, .27, .006, TAU / 4); runes(10, .2, .05, 200);
+    for (let i = 0; i < 36; i++) { const a = i / 36 * TAU; x.lineWidth = R * .003; x.beginPath(); x.moveTo(...at(a, .3)); x.lineTo(...at(a, i % 3 ? .34 : .37)); x.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+}
+let SIGILS = null;
+const runeStrip = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = 1024; c.height = 96; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = 'round'; x.shadowColor = '#fff'; x.shadowBlur = 8;
+  x.lineWidth = 3; for (const y of [8, 88]) { x.beginPath(); x.moveTo(0, y); x.lineTo(1024, y); x.stroke(); }
+  for (let i = 0; i < 16; i++) { x.save(); x.translate(32 + i * 64, 48); x.lineWidth = 5; glyph(x, 50, 300 + i); x.restore(); }
+  t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t; }; })();
+
+/* 1枚の陣：角度の順に一筆で描かれ、描き先が明るく走る */
+function disc(parent, tex, p, size, order) {
+  const u = { map: { value: tex }, k: { value: 0 }, draw: { value: 0 }, flash: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(1.25)) }, c1: { value: new THREE.Vector3(...p.l(.95)) } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 v; uniform sampler2D map; uniform float k, draw, flash; uniform vec3 c0, c1;
+      void main(){ vec2 q = v - .5; float a = fract(atan(q.y, q.x) / 6.28318 + .25), d = draw * 1.08 - a; float shown = smoothstep(0., .03, d), head = exp(-pow(d / .05, 2.)) * (1. - step(1., draw));
+        float l = clamp(pow(texture2D(map, v).a, 1.5) * 1.35, 0., 1.); float al = l * (shown + head * 1.5) * k; if (al < .008) discard;
+        gl_FragColor = vec4(mix(c0, c1, clamp(head + flash * .5, 0., 1.)) * (1. + flash * .3), min(1., al)); }` }));
+  m.renderOrder = order; parent.add(m);
+  return { m, u };
+}
+/* 立つ帯・光の柱：上下のふちが消える筒 */
+function tube(parent, r, h, p, tex, order) {
+  const u = { map: { value: tex }, k: { value: 0 }, turn: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(1.2)) }, c1: { value: new THREE.Vector3(...p.l(1.1)) } };
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true).translate(0, h / 2, 0).rotateX(Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: tex ? 'varying vec2 v; uniform sampler2D map; uniform float k, turn; uniform vec3 c0, c1; void main(){ float l = texture2D(map, vec2(v.x * 2. + turn, v.y)).a, al = l * k; if (al < .008) discard; gl_FragColor = vec4(mix(c0, c1, l * .5), al); }'
+      : `varying vec2 v; uniform float k, turn; uniform vec3 c0, c1; ${NOISE} void main(){ float n = fb(vec2(v.x * 22., v.y * 2. - turn * 6.)), al = pow(1. - v.y, 1.6) * (.25 + .9 * smoothstep(.45, .85, n)) * k; if (al < .008) discard; gl_FragColor = vec4(mix(c0, c1, n * .4), al); }` }));
+  m.renderOrder = order; parent.add(m);
+  return { m, u };
+}
+
+function spellcircle({ here, U, SLAM, deg, center }, p) {
+  const w = U * .74, hc = w * 344 / 236, RX = w * 1.34, RY = w * 1.02, Z = .066;
+  mask(here, w * 8);                                                          // 陣より下にある札は見せない（生えてくる）
+  SIGILS ||= [0, 1, 2, 3].map(sigil);
+  const floor = new THREE.Group(); floor.scale.set(RX, RY, 1); here.add(floor);
+  const layers = SIGILS.map((t, i) => { const d = disc(floor, t, p, 2.1, -1.4 + i * .05); d.m.position.z = Z + i * .002; return d; });
+  const hover = [[0, .3, .9], [2, .55, 1.25]].map(([i, z, s]) => { const g = new THREE.Group(); g.scale.set(RX, RY, 1); here.add(g); const d = disc(g, SIGILS[i], p, 2.1 * s * .86, 3.2); return { ...d, z: z * w }; });   // 浮いて回る陣
+  const bandG = new THREE.Group(); bandG.scale.set(1, RY / RX, 1); here.add(bandG);
+  const band = tube(bandG, RX * .9, w * .2, p, runeStrip(), 3.3), pillar = tube(bandG, RX * .5, w * 1.15, p, null, 3.1);
+  /* 陣のまわりを回りながら昇る文字の札 */
+  const runesGeo = new THREE.PlaneGeometry(w * .17, w * .2);
+  const flying = Array.from({ length: LIGHT ? 10 : 16 }, (_, i) => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.translate(32, 32); x.strokeStyle = x.fillStyle = '#fff'; x.lineWidth = 5; x.lineCap = 'round'; x.shadowColor = '#fff'; x.shadowBlur = 6; glyph(x, 46, 500 + i);
+    const m = new THREE.Mesh(runesGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: p.col(p.a.light, 1.3), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    m.renderOrder = 3.4; here.add(m); return m;
+  });
+  const dust = puffs(here, LIGHT ? 12 : 20, deg);
+  const lamp = new THREE.PointLight(p.mainC, 0, w * 7, 1.5); lamp.position.set(0, -hc * .4, w * .8); here.add(lamp);
+
+  return {
+    rim: p.m(2),
+    dust: [p.d(.8), p.m(2.2)],
+    lights: [0x8d8890, 0xf3ece2],
+    quakes: [],
+    paint(t, time) {
+      const gone = io(seg(t, 1470, 1790)), burst = bump(t, SLAM - 10, SLAM + 380), rise = seg(t, 520, 1040);
+      layers.forEach((d, i) => {
+        const at = [0, 110, 220, 330][i];
+        d.u.draw.value = io(seg(t, at, at + 420)) * 1.01; d.u.k.value = (1 - gone) * (.92 + .08 * Math.sin(time * 8 + i)); d.u.flash.value = burst * .7 + bump(t, 480, 700) * .25;
+        d.m.rotation.z = (i % 2 ? -1 : 1) * (time * [.5, .7, 1, 1.5][i] + out(seg(t, at, at + 600)) * 1.2);
+        d.m.scale.setScalar(lerp(.55, 1, out(seg(t, at, at + 300))) + burst * (i ? .02 : .06)); d.m.visible = d.u.k.value > .01 && t > at;
+      });
+      hover.forEach((h, i) => { const on = out(seg(t, 450 + i * 130, 800 + i * 130)) * (1 - io(seg(t, 1180 + i * 40, 1450 + i * 40)));
+        h.m.position.z = Z + h.z * out(seg(t, 450 + i * 130, 950 + i * 100)) * (1 - inn(seg(t, 1100, SLAM)) * .85); h.u.draw.value = 1.01; h.u.k.value = on * (i ? .22 : .3); h.u.flash.value = burst; h.m.rotation.z = (i ? 1 : -1) * time * 2.1; h.m.visible = on > .01; });
+      const up = out(seg(t, 380, 760)) * (1 - io(seg(t, 1150, 1500)));
+      band.m.position.z = Z + w * .08 * up; band.m.scale.set(1 + burst * .06, 1 + burst * .06, Math.max(.01, up)); band.u.k.value = up * .6; band.u.turn.value = time * .45; band.m.visible = up > .01;
+      pillar.m.position.z = Z; pillar.m.scale.z = Math.max(.01, up + burst * .25); pillar.u.k.value = (up * .2 + burst * .14); pillar.u.turn.value = time; pillar.m.visible = pillar.u.k.value > .01;
+      flying.forEach((m, i) => { const born = 320 + H(i + 610) * 560, q = seg(t, born, born + 620 + H(i + 611) * 280), a = i / flying.length * 6.283 + time * (i % 2 ? 2.2 : -1.8), r = .82 + H(i + 612) * .2;
+        m.visible = q > 0 && q < 1; m.position.set(Math.cos(a) * RX * r, Math.sin(a) * RY * r, Z + out(q) * w * (.3 + H(i + 613) * .55)); m.rotation.set(deg * .8, Math.sin(time * 4 + i) * .5, 0); m.scale.setScalar(.7 + H(i + 614) * .7); m.material.opacity = Math.sin(q * Math.PI) * (1 - gone); });
+      for (let n = 0; n < dust.n; n++) {                                        // 陣から立つ属性の色のもや
+        const born = 150 + H(n + 620) * 1000, q = seg(t, born, born + 560 + H(n + 621) * 280); if (q <= 0 || q >= 1) { dust.off(n); continue; }
+        const a = H(n + 622) * 6.283, r = .55 + H(n + 623) * .4;
+        dust.put(n, Math.cos(a) * RX * r, Math.sin(a) * RY * r, Z + q * w * .28, w * (.34 + H(n + 624) * .34), Math.sin(q * Math.PI) * .42 * (1 - gone), q * .7, p.d(.9), p.m(1.4), a);
+      }
+      lamp.intensity = w * w * (3 * out(seg(t, 0, 300)) + 5 * bump(t, 500, 1100) + 7 * burst) * (1 - gone);
+    },
+    motes(t, motes) {
+      const k = seg(t, 150, 420) * (1 - seg(t, 1500, 1760));
+      for (let n = 0; n < (LIGHT ? 54 : 96); n++) {                             // 線の上から昇る光の粒
+        const born = 160 + H(n + 640) * 1100, q = seg(t, born, born + 420 + H(n + 641) * 300); if (q <= 0 || q >= 1) continue;
+        const r = [.97, .8, .55, .3][n % 4], a = H(n + 642) * 6.283 + q * 1.5;
+        motes.put(Math.cos(a) * RX * r, Math.sin(a) * RY * r, Z + out(q) * w * (.25 + H(n + 643) * .6), w * (.018 + H(n + 644) * .032), n % 3 ? p.m(2.8) : p.l(2.2), Math.sin(q * Math.PI) * k);
+      }
+      { const q = seg(t, 520, 1060); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 24 : 44); n++) {   // 生え際の光：札が抜けてくる所
+        const s = H(n + 660) * 2 - 1, f = (q * 2.4 + H(n + 661)) % 1;
+        motes.put(s * w * .56 + Math.sin(f * 6 + n) * w * .04, -hc * .28 + (H(n + 662) - .5) * w * .14, Z + f * w * .45, w * (.02 + H(n + 663) * .035), n % 2 ? p.l(3) : p.m(3.2), (1 - f) * Math.sin(q * Math.PI)); } }
+      { const q = seg(t, SLAM, SLAM + 430); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 36 : 70); n++) {   // 着地：札のふちから弾ける光
+        const a = H(n + 700) * 6.283, v = w * (.1 + H(n + 701) * .4) * out(q);
+        motes.put(Math.cos(a) * (v + w * .5), Math.sin(a) * (v * .6 + hc * .4), Z + Math.sin(q * Math.PI) * H(n + 702) * w * .4, w * (.02 + H(n + 703) * .03), n % 4 ? p.l(2.4) : p.m(3), 1 - q); } }
+    },
+    /* 札：陣の中から立ったまませり上がって生え、倒れて置き場へ（着地はこの1回） */
+    card(t, { card, shadeU, sB, ch, entry }) {
+      card.g.visible = t >= 520;
+      if (t >= SLAM) return;                                                    // 着地の後は共通の動き
+      const g = io(seg(t, 520, 1040)), fall = inn(seg(t, 1100, SLAM)), th = 1.0, base = -ch * .28;
+      const along = (g - .5) * ch * 1.01 + bump(t, 1000, 1130) * ch * .07, y = base + Math.cos(th) * along, z = Z + Math.sin(th) * along;
+      card.g.position.set(center.x, lerp(center.y + y, center.y, fall), lerp(z, center.z, fall));
+      card.g.scale.setScalar(sB * (1 + .06 * bump(t, 900, 1200)));
+      card.g.rotation.set(lerp(th, 0, fall), entry === 'advance' ? Math.PI * 2 * io(seg(t, 560, 1060)) : 0, 0);
+      card.u.rim.value = Math.max(card.u.rim.value, 1 - seg(t, 1000, 1200));
+      shadeU.k.value = .4 * fall;
+    },
+  };
+}
+
+export const RACE = { warrior: { label: '戦士族', theme: battlefield }, mage: { label: '魔法使い族', theme: spellcircle } };
 
 export function build(ctx) {
   const race = RACE[ctx.race] || RACE.warrior, p = palette(ctx.attr);

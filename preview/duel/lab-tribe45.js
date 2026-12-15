@@ -2967,6 +2967,8 @@ export function build(ctx) {
     card.u.bend.value = t > SLAM ? .15 * Math.exp(-(t - SLAM) / 80) * Math.sin((t - SLAM) / 25) * (1 - seg(t, 1620, 1760)) : 0;
     shade.position.set(center.x + lift * U * .12, center.y - lift * U * .1, .012); shade.scale.setScalar(sB ? 1 + lift * .4 : 1); shadeU.k.value = .45 * (1 - lift * .6) * (1 - io(seg(t, 1650, 1800)) * .2);
 
+    theme.card?.(t, { card, shadeU, center, sB, cw: CW * sB, ch: CH * sB, deg, entry }); // 札の出方を演出が決める（種族別）
+
     shake = (theme.quakes.reduce((a, q) => a + quake(t, ...q), 0) + quake(t, SLAM, S.quake, 420)) * (t < 1700 ? 1 : 0);
     light = 1 - S.dim * io(seg(t, 0, 300)) * (1 - io(seg(t, 1420, 1780))) + S.glow * bump(t, SLAM - 20, SLAM + 170);
   };
