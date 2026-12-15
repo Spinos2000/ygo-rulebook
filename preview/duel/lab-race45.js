@@ -1,7 +1,7 @@
 // 種族ごとのレベル5以上の召喚の演出。属性は色だけを引数で変える。12-15 演出。まず 'warrior'＝戦士族。
 // build({ host, race, attr, entry, cards })：札の動き・暗転・揺れは lab-tribe45.js の build() をそのまま使い、置き場の周りの物（theme）だけをここで作る。約1.8秒。音はまだ
 // 大きさはリビングデッドの呼び声くらい（先輩 12-15）：召喚した札の置き場とその周りだけ。背景・舞台は出さない。卓は26度のまま
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20261231000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270101000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, inn, lerp, bump, plane, NOISE, rockTex, mask, puffs, sword, spear } = kit;
@@ -157,6 +157,7 @@ function battlefield({ here, U, SLAM, deg }, p) {
   const SAND = [.27, .17, .09], SAND_HI = [.62, .44, .25], mix = (a, b, q) => a.map((v, i) => v + (b[i] - v) * q);
 
   return {
+    weapons, M,
     rim: p.m(1.9),
     dust: [[.34, .24, .14], p.l(2.2)],
     lights: [0x948a80, 0xfff0da],
@@ -221,6 +222,126 @@ function battlefield({ here, U, SLAM, deg }, p) {
       { const q = seg(t, SLAM, SLAM + 430); if (q > 0 && q < 1) for (let n = 0; n < (LIGHT ? 36 : 70); n++) {   // 着地：足元から外へ弾ける光
         const a = H(n + 700) * 6.283, v = w * (.1 + H(n + 701) * .35) * out(q);
         motes.put(Math.cos(a) * (v + w * .45), Math.sin(a) * (v * .5 + hc * .36), w * (.04 + Math.sin(q * Math.PI) * H(n + 702) * .6), w * (.02 + H(n + 703) * .035), n % 4 ? p.l(2.4) : p.m(3), 1 - q); } }
+    },
+  };
+}
+
+/* 戦士族の重厚版：荒野に小さな武器が刺さる → 太い大剣・槍・戦斧が順に落ちて地面を割る → 暗転してためる → 衝撃波と一緒に札が飛び出し、置き場へ叩きつける（着地は1回）。
+   土台の荒野と小さな武器は battlefield をそのまま使い、時間だけゆっくりにする。盾は使わない */
+function warfield(ctx, p) {
+  const base = battlefield(ctx, p), { here, U, SLAM, deg, center } = ctx, w = U * .74, TAU = Math.PI * 2, IGN = 1000, M = base.M;
+  base.weapons.forEach((q, i) => { if (![3, 4, 6, 9, 10, 15].includes(i)) q.holder.scale.setScalar(0); });      // 小さな武器は少しだけ残す
+  const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+  const dk = shadeMat0(VS), dim = new THREE.Mesh(new THREE.PlaneGeometry(w * 4.2, w * 3.8), dk); dim.position.z = .056; dim.renderOrder = -1.55; here.add(dim);
+
+  /* 太い武器：奥に大剣、左に槍、右に戦斧 */
+  const giants = [['great', 0, .86, 1.55, -.72, 0, 330], ['spear', -1.12, -.05, 1.3, -.26, -.46, 520], ['axe', 1.14, -.12, 1.55, -.26, .46, 720]].map(([kind, x, y, s, lx, ly, at], i) => {
+    const holder = new THREE.Group(); here.add(holder);
+    const sk = w * s, g = KINDS[kind](holder, sk, M); glowSheath(holder, sk, KINDS_LEN[kind], p, 30 + i); g.scale.set(1.55, 1.55, 1);
+    return { holder, x: x * w, y: y * w, s: sk, lx, ly, at, i };
+  });
+
+  /* 武器が刺さった所から地面が割れる。割れ目の奥は属性の色 */
+  const EW = w * 4, cu = { hit: { value: giants.map(g => new THREE.Vector3(g.x / w, g.y / w, 0)) }, glow: { value: new THREE.Vector3(...p.m(1.3)) }, ember: { value: 0 }, core: { value: 0 }, k: { value: 0 }, time: { value: 0 } };
+  const cm = new THREE.Mesh(new THREE.PlaneGeometry(EW, EW), new THREE.ShaderMaterial({ uniforms: cu, transparent: true, depthWrite: false, vertexShader: VS,
+    fragmentShader: `varying vec2 v; uniform vec3 hit[3]; uniform vec3 glow; uniform float ember, core, k, time; ${NOISE}
+      float cracks(vec2 q){ float c = 0.;
+        for (int i = 0; i < 3; i++) { vec2 s = q - hit[i].xy; float d = length(s), reach = hit[i].z; if (reach < .01 || d > reach) continue;
+          float a = atan(s.y, s.x), ray = 1. - smoothstep(.02, .2 - d * .08, abs(sin(a * 3.5 + float(i) * 2.1 + fb(q * 2.6) * 3.6)));
+          float net = 1. - smoothstep(0., .03, abs(fb(q * 2.4 + float(i) * 7.) - .5));
+          c = max(c, max(ray * (1. - smoothstep(reach * .5, reach, d)), net * (1. - smoothstep(reach * .2, reach * .7, d)))); }
+        return clamp(c, 0., 1.); }
+      void main(){ vec2 q = (v - .5) * 4.; float r = length(q), c = cracks(q), lip = clamp(cracks(q + vec2(.03, -.03)) - c, 0., 1.);
+        float spot = exp(-r * r * 4.) * core, al = max(max(c, lip * .7), min(1., spot)) * k; if (al < .01) discard;
+        vec3 col = mix(vec3(.3, .26, .22), vec3(0.), c);
+        col = mix(col, glow * (.45 + .8 * fb(q * 6. - time * 1.5)), c * ember * (1. - smoothstep(.4, 1.9, r)));
+        col = mix(col, glow * 1.1 + vec3(.5) * exp(-r * r * 22.), min(1., spot));
+        gl_FragColor = vec4(col, al); }` }));
+  cm.position.z = .069; cm.renderOrder = -1.2; here.add(cm);
+
+  /* 衝撃波：地面から立ち上がる輪の壁 */
+  const su = { k: { value: 0 }, time: { value: 0 }, c0: { value: new THREE.Vector3(...p.m(1.2)) }, c1: { value: new THREE.Vector3(...p.l(1.2)) } };
+  const wallGeo = new THREE.CylinderGeometry(1.14, 1, 1, 64, 1, true).rotateX(Math.PI / 2); wallGeo.translate(0, 0, .5);
+  const wall = new THREE.Mesh(wallGeo, new THREE.ShaderMaterial({ uniforms: su, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: VS,
+    fragmentShader: `varying vec2 v; uniform float k, time; uniform vec3 c0, c1; ${NOISE}
+      void main(){ float a = v.x * 6.2832; float n = fb(vec2(cos(a), sin(a)) * 4. + vec2(0., v.y * 2. - time * 4.)), al = smoothstep(.3 + v.y * .35, .85, n) * (1. - v.y) * k * 1.7;
+        if (al < .01) discard; gl_FragColor = vec4(mix(c0, c1, smoothstep(.6, .9, n)), min(1., al)); }` }));
+  wall.position.z = .066; wall.renderOrder = 3.3; here.add(wall);
+
+  /* 衝撃で飛ぶ岩 */
+  const NR = LIGHT ? 26 : 40, debris = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), M.stone, NR), dummy = new THREE.Object3D(); debris.frustumCulled = false; here.add(debris);
+  const dust = puffs(here, LIGHT ? 48 : 64, deg);
+  const lamp = new THREE.PointLight(p.mainC, 0, w * 7, 1.4); lamp.position.set(0, -w * .2, w * .7); here.add(lamp);
+  const SAND = [.16, .11, .07], SAND_HI = [.55, .4, .25];
+  const slow = t => t < 1150 ? t : t < 2150 ? 1150 + (t - 1150) * .32 : 1470 + (t - 2150) * 1.12;           // ため：時が止まったように
+
+  return {
+    rim: p.m(2.2),
+    dust: [[.34, .24, .14], p.l(2.2)],
+    lights: [0x6c6660, 0xfff0da],
+    quakes: [[330, 4, 260], [520, 3.8, 240], [720, 4.6, 280], [IGN, 5, 380], [SLAM, 4, 280]],
+    paint(t, time) {
+      base.paint(slow(t), time);
+      const gone = io(seg(t, 2150, 2440)), burst = bump(t, IGN - 10, IGN + 400), hush = seg(t, 790, 900) * (1 - seg(t, IGN - 15, IGN + 30)), boom = bump(t, SLAM - 10, SLAM + 380), ign = seg(t, IGN, IGN + 120);
+      dk.uniforms.k.value = (.62 * seg(t, 150, 450) + .25 * hush) * (1 - io(seg(t, 1950, 2400)));
+      giants.forEach((g, i) => {
+        const fall = inn(seg(t, g.at - 170, g.at)), since = t - g.at, shiver = since > 0 ? Math.exp(-since / 110) * Math.sin(since / 17) : 0, sink = inn(seg(t, 2140 + i * 40, 2420 + i * 10));
+        const jolt = bump(t, IGN, IGN + 220) + bump(t, SLAM, SLAM + 200);
+        g.holder.visible = t > g.at - 170 && sink < .98;
+        g.holder.position.set(g.x, g.y, (i === 0 ? g.s * .12 : -g.s * .04) + (1 - fall) * w * 3.2 - sink * g.s * 1.7 + jolt * w * .07);
+        g.holder.rotation.set(g.lx + shiver * .09, g.ly + shiver * .14 + jolt * .05 * (i - 1), 0);
+        cu.hit.value[i].z = out(seg(t, g.at, g.at + 150)) * 1.25 + out(ign) * .55;
+        for (const c of g.holder.children) { const u = c.userData.glow; if (u) { u.k.value = seg(t, g.at - 80, g.at + 80) * (1 - hush * .7) * (1 - io(seg(t, 2050, 2300))) * (.8 + .2 * Math.sin(time * 11 + i)) + burst * .5 + boom * .4; u.time.value = time; } }
+      });
+      cu.k.value = 1 - gone; cu.time.value = time; cm.visible = cu.k.value > .01 && t > 300;
+      cu.ember.value = seg(t, 330, 500) * (.45 - hush * .25) + ign * .75 * (1 - seg(t, 1900, 2250)) + boom * .4;
+      cu.core.value = (.35 * hush + bump(t, IGN - 20, IGN + 420) * .9 + .25 * ign * (1 - seg(t, 1500, 1900)) + boom * .5) * (1 - gone);
+      const q = seg(t, IGN, IGN + 520), q2 = seg(t, SLAM, SLAM + 420), on = q > 0 && q < 1, on2 = q2 > 0 && q2 < 1;
+      wall.visible = on || on2; const R = on ? lerp(.25, 1.75, out(q)) : lerp(.5, 1.5, out(q2));
+      wall.scale.set(w * R, w * R * .85, w * (on ? .75 - q * .4 : .35 - q2 * .2)); su.k.value = on ? (1 - q * q) : (1 - q2) * .8; su.time.value = time;
+      for (let i = 0; i < NR; i++) {
+        const born = IGN + H(i + 900) * 60, v = seg(t, born, born + 520 + H(i + 901) * 300), a = H(i + 902) * TAU, r = (.35 + out(v) * (.6 + H(i + 903) * .8)) * w;
+        const s = v > 0 && v < 1 ? w * (.035 + H(i + 904) * .07) * (1 - v * v) : 0;
+        dummy.position.set(Math.cos(a) * r, Math.sin(a) * r * .8, .08 + Math.sin(v * Math.PI) * w * (.25 + H(i + 905) * .8)); dummy.rotation.set(v * 8 + i, v * 6, i); dummy.scale.setScalar(s); dummy.updateMatrix(); debris.setMatrixAt(i, dummy.matrix);
+      }
+      debris.instanceMatrix.needsUpdate = true;
+      let n = 0;
+      const PN = LIGHT ? 7 : 10;
+      for (const g of giants) for (let k = 0; k < PN; k++, n++) {                        // 太い武器が刺さる土煙
+        const v = seg(t, g.at, g.at + 500); if (v <= 0 || v >= 1) { dust.off(n); continue; }
+        const a = k / PN * TAU + g.i, d = w * (.12 + out(v) * .65);
+        dust.put(n, g.x + Math.cos(a) * d, g.y + Math.sin(a) * d * .75, .08 + v * w * .2, w * (.25 + H(n + 910) * .28) * (.6 + v), (1 - v) * .8, v * .8, SAND, SAND_HI, a);
+      }
+      for (let k = 0; n < dust.n; n++, k++) {                                            // 衝撃波の砂煙（属性の色まじり）
+        const born = (k % 3 === 2 ? SLAM : IGN) + H(k + 920) * 80, v = seg(t, born, born + 560); if (v <= 0 || v >= 1) { dust.off(n); continue; }
+        const a = H(k + 921) * TAU, r = (.3 + out(v) * 1.35) * w;
+        dust.put(n, Math.cos(a) * r, Math.sin(a) * r * .82, .08 + v * w * .2, w * (.32 + H(k + 922) * .36), Math.sin(v * Math.PI) * .62 * (1 - gone), v * .8, k % 2 ? p.d(.8) : SAND, k % 2 ? p.m(1.3) : SAND_HI, a);
+      }
+      lamp.intensity = w * w * (.8 * hush + 3 * burst + 1.2 * ign * (1 - seg(t, 1900, 2200)) + 1.5 * boom);
+    },
+    motes(t, motes) {
+      base.motes(slow(t), motes);
+      for (let n = 0; n < (LIGHT ? 16 : 26); n++) {                                      // ため：光が中心へ集まる
+        const born = 790 + H(n + 940) * 90, v = seg(t, born, IGN); if (v <= 0 || v >= 1) continue;
+        const a = H(n + 941) * TAU + v * 1.4, r = (1.5 - H(n + 942) * .4) * (1 - inn(v)) * w;
+        motes.put(Math.cos(a) * r, Math.sin(a) * r * .8, .15 + Math.sin(v * Math.PI) * w * .2, w * (.032 + H(n + 943) * .025), n % 3 ? p.m(3) : p.l(2.6), Math.min(1, v * 3));
+      }
+      for (let n = 0; n < (LIGHT ? 30 : 50); n++) {                                      // 解放：太い火花
+        const born = IGN + H(n + 950) * 70, v = seg(t, born, born + 450 + H(n + 951) * 350); if (v <= 0 || v >= 1) continue;
+        const a = H(n + 952) * TAU, r = (.3 + out(v) * (.7 + H(n + 953) * .7)) * w;
+        motes.put(Math.cos(a) * r, Math.sin(a) * r * .8, .1 + Math.sin(v * Math.PI) * w * H(n + 954), w * (.03 + H(n + 955) * .035), n % 3 ? p.m(3) : p.l(2.6), 1 - v * v);
+      }
+    },
+    /* 札：衝撃波と一緒に地面から飛び出し、置き場へ叩きつける（着地はこの1回） */
+    card(t, { card, shadeU, sB, entry }) {
+      card.g.visible = t >= IGN;
+      if (t >= SLAM) return;
+      const g = out(seg(t, IGN, IGN + 380)), fall = inn(seg(t, SLAM - 140, SLAM)), float = Math.sin(t / 130) * w * .025 * g;
+      card.g.position.set(center.x, center.y + U * .08 * g * (1 - fall), lerp(.08 + g * U * .72 + float, center.z, fall));
+      card.g.scale.setScalar(sB * lerp(lerp(.45, 1.12, g), 1, fall));
+      card.g.rotation.set(deg * g * (1 - fall), entry === 'advance' ? Math.PI * 2 * io(seg(t, IGN + 60, IGN + 540)) : 0, 0);
+      card.u.rim.value = bump(t, IGN - 100, SLAM + 100); card.u.sheen.value = lerp(-.2, 1.2, seg(t, IGN + 250, IGN + 560)); card.u.shine.value = bump(t, IGN + 250, IGN + 560) * .4;
+      shadeU.k.value = .45 * fall;
     },
   };
 }
@@ -682,7 +803,7 @@ function demonRite({ here, U, SLAM, deg, center }, p) {
   };
 }
 
-export const RACE = { warrior: { label: '戦士族', theme: battlefield }, mage: { label: '魔法使い族', theme: spellcircle, slam: RITE.SLAM, dur: RITE.DUR }, fiend: { label: '悪魔族', theme: demonRite, slam: RITE.SLAM, dur: RITE.DUR } };
+export const RACE = { warrior: { label: '戦士族', theme: warfield, slam: RITE.SLAM, dur: RITE.DUR }, mage: { label: '魔法使い族', theme: spellcircle, slam: RITE.SLAM, dur: RITE.DUR }, fiend: { label: '悪魔族', theme: demonRite, slam: RITE.SLAM, dur: RITE.DUR } };
 
 export function build(ctx) {
   const race = RACE[ctx.race] || RACE.warrior, p = palette(ctx.attr);
