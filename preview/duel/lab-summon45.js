@@ -12,7 +12,7 @@ import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261218010
 import { softMotes } from './lab-soft.js';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
-export const DUR = { normal: 1000, advance: 1400, set: 800, flip: 900, high: 1850 };
+export const DUR = { normal: 1000, advance: 1400, set: 800, flip: 900, high: 1950 };
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
@@ -199,41 +199,50 @@ export function build(ctx) {
       const q = seg(t, 1080, 1360);
       if (q > 0 && q < 1) for (let n = 0; n < 40; n++) { const a = hash(n + 40) * 6.283, d = out(q) * (.15 + hash(n + 41) * .45); motes.put(o.B.x + Math.cos(a) * (CW * o.sB * .5 + d), o.B.y + Math.sin(a) * (CH * o.sB * .5 + d), .05 + Math.sin(q * Math.PI) * hash(n + 42) * .35, .01 + hash(n + 43) * .03, [2.3, 1.75, .65], 1 - q); }
     },
-    /* レベル5以上（どの召喚方法でも同じ）：置き場が暗く沈み、金の光が渦を巻いて集まる（ため）→ 札が高い所で一度止まり、表を光がなでる（間）
-       → 一気に落ちて重く着地（強いしなり・低い土ぼこりの輪・金の火花）→ 縁を金の光が一周。置き場とそのすぐ外だけで収める */
+    /* レベル5以上（どの召喚方法でも同じ。先輩 12-16「くるくる回って強くドン！！」）：置き場が暗く沈み、金の光が渦を巻いて集まる（ため）
+       → 札が上がりながら、金の火花の尾を引いてくるくる回る → 回り終わりに一瞬ためて → 真下へたたきつける（強いしなり・二重の衝撃の輪・飛び散る火花・表の閃光）
+       → 縁を金の光が一周。置き場とそのすぐ外だけで収める */
     high(o, t) {
-      const u = o.card.u, B = o.B, w = CW * o.sB;
-      const lift = out(seg(t, 0, 260)), e = io(seg(t, 120, 700)), hang = seg(t, 700, 1080), fall = inn(seg(t, 1080, 1220)), land = t >= 1220;
+      const u = o.card.u, B = o.B, w = CW * o.sB, HIT = 1200;
+      const lift = out(seg(t, 0, 260)), e = io(seg(t, 120, 700)), wind = io(seg(t, 1040, 1120)), fall = inn(seg(t, 1120, HIT)), land = t >= HIT;
       // ため：置き場の暗がりと、渦を巻いて集まる光
-      o.dark.set(Math.min(1, seg(t, 0, 420)) * (1 - seg(t, 1500, 1900)) * .85, .25 + .35 * out(seg(t, 0, 900)));
+      o.dark.set(Math.min(1, seg(t, 0, 420)) * (1 - seg(t, 1550, 1900)) * (.85 + .15 * bump(t, HIT - 20, HIT + 260)), .25 + .35 * out(seg(t, 0, 900)) + .25 * out(seg(t, HIT, HIT + 300)));
       for (let n = 0; n < 120; n++) {
         const q = seg(t, hash(n) * 520, 640 + hash(n + 1) * 520); if (q <= 0 || q >= 1) continue;
         const a = hash(n + 2) * 6.283 + q * 4.2, d = (1 - io(q)) * (.45 + hash(n + 3) * .6) * o.sB, z = .05 + q * q * (.3 + hash(n + 4) * .9);
         motes.put(B.x + Math.cos(a) * d * 1.1, B.y + Math.sin(a) * d * 1.3, z, .02 + hash(n + 5) ** 2 * .07, n % 5 ? [2.5, 1.75, .55] : [2.4, 2.2, 1.7], Math.sin(q * Math.PI));
       }
-      // 札：出発点から高い所へ（手札・墓地などの四角がある時はそこから。無い時は置き場の真上に現れる）
-      const top = 1.25, hover = Math.sin(hang * Math.PI * 2) * .05;
+      // 札：出発点から置き場の上へ（手札・墓地などの四角がある時はそこから。無い時は置き場の真上に現れる）。回り終わりに少し上へためてから、真下へ
+      const top = 1.25;
       if (o.fromAbove) P0.set(B.x, B.y + .1, lerp(top + .6, top, out(seg(t, 0, 700))));
       else { P0.set(lerp(o.A.x, B.x, e), lerp(o.A.y, B.y + .1, e) + .2 * lift * (1 - e), lerp(o.A.z, top, e)); }
-      P0.z += hover * (1 - fall); P0.y = lerp(P0.y, B.y, fall); P0.z = lerp(P0.z, B.z, fall);
+      P0.z += .28 * wind * (1 - fall); P0.y = lerp(P0.y, B.y, fall); P0.z = lerp(P0.z, B.z, fall);
       const grow = o.fromAbove ? out(seg(t, 0, 600)) : 1;
-      let s = lerp(lerp(o.s0, o.sB * 1.12, e), o.sB, fall) * (o.fromAbove ? lerp(.25, 1, grow) : 1);
-      if (land) s = o.sB * (1 + .035 * Math.exp(-(t - 1220) / 90) * Math.sin((t - 1220) / 30)); // 着地の反動で一瞬ふくらむ
+      let s = lerp(lerp(o.s0, o.sB * 1.15, e), o.sB, fall) * (o.fromAbove ? lerp(.25, 1, grow) : 1);
+      if (land) s = o.sB * (1 - .05 * Math.exp(-(t - HIT) / 60) * Math.cos((t - HIT) / 22)); // たたきつけた反動
+      // くるくる：縦の軸で3回まわる（速く回り、回り終わりで表がこちらを向いて止まる）
+      const spin = io(seg(t, 150, 1060)) * Math.PI * 6;
       const flipIn = o.startBack ? Math.PI * (1 - io(seg(t, 150, 650))) : 0;
-      const tiltBack = G.deg * (1 - io(seg(t, 100, 700))) + .18 * Math.sin(hang * Math.PI) * (1 - fall); // 止まる間、少しこちらへ起き上がる
-      set(o, P0, s, tiltBack, flipIn, lerp(o.startTurn, 0, io(seg(t, 100, 650))), seg(t, 120, 360));
-      // 止まる間：表を光がなでる。縁は金に
-      u.sheen.value = lerp(-.25, 1.25, seg(t, 760, 1060)); u.shine.value = bump(t, 760, 1060) * 1.1;
-      u.rimC.value.set(1.15, .78, .25); u.rim.value = Math.max(bump(t, 700, 1100) * .55, bump(t, 1220, 1800) * .95);
-      u.bend.value = (land ? spring(t - 1220, .24, 95) : -.05 * fall) * (1 - seg(t, 1650, 1800));
-      // 着地：土ぼこりの低い輪と、縁を一周する金の光
-      o.ring.set(seg(t, 1215, 1245) * (1 - seg(t, 1650, 1800)), 0, out(seg(t, 1220, 1650)) % 1);
-      o.dust.set((1 - seg(t, 1230, 1750)) * seg(t, 1215, 1235), .05 + out(seg(t, 1220, 1750)) * .85);
-      const q = seg(t, 1220, 1700);
-      if (q > 0 && q < 1) for (let n = 0; n < 70; n++) {
-        const a = hash(n + 60) * 6.283, d = out(q) * (.1 + hash(n + 61) * .55), up = n % 3 === 0;
-        motes.put(B.x + Math.cos(a) * (w * .5 + d), B.y + Math.sin(a) * (w * .73 + d), up ? .05 + Math.sin(q * Math.PI) * hash(n + 62) * .6 : .02 + hash(n + 62) * .07,
-          up ? .015 + hash(n + 63) * .04 : .03 + hash(n + 63) * .05, up ? [2.8, 1.9, .6] : [1.1, .85, .55], (1 - q) * (up ? 1 : .7));
+      const tiltBack = G.deg * (1 - io(seg(t, 100, 700))) + .22 * wind * (1 - fall); // ためる間、少しこちらへ起き上がる
+      set(o, P0, s, tiltBack, flipIn + spin, lerp(o.startTurn, 0, io(seg(t, 100, 650))), seg(t, 120, 360));
+      // 回る間：札のまわりに金の火花の尾
+      const sp = seg(t, 200, 1080);
+      if (sp > 0 && sp < 1) for (let n = 0; n < 36; n++) {
+        const a = spin - hash(n + 90) * 1.6, r = w * .62 * s / o.sB, h = (hash(n + 91) - .5) * CH * s * .9;
+        motes.put(P0.x + Math.cos(a) * r, P0.y + h * Math.cos(G.deg), P0.z + Math.sin(a) * r * .5 + h * Math.sin(G.deg), .012 + hash(n + 92) * .03, n % 4 ? [2.7, 1.85, .55] : [2.4, 2.3, 1.9], Math.sin(sp * Math.PI) * (1 - hash(n + 93) * .5));
+      }
+      // ため：表を光がなでる。着地：表に閃光
+      u.sheen.value = lerp(-.25, 1.25, seg(t, 1000, 1180)); u.shine.value = Math.max(bump(t, 1000, 1180) * .9, bump(t, HIT - 10, HIT + 220) * 1.6);
+      u.rimC.value.set(1.15, .78, .25); u.rim.value = Math.max(bump(t, 900, 1150) * .6, bump(t, HIT, 1850) * 1.1);
+      u.bend.value = (land ? spring(t - HIT, .34, 100) : -.08 * fall) * (1 - seg(t, 1700, 1850));
+      // 着地：二重の衝撃の輪と、縁を一周する金の光
+      o.ring.set(seg(t, HIT - 5, HIT + 25) * (1 - seg(t, 1650, 1850)), .1 * out(seg(t, HIT, HIT + 200)), out(seg(t, HIT, 1650)) % 1);
+      o.dust.set((1 - seg(t, HIT + 20, 1800)) * seg(t, HIT - 5, HIT + 15) * 1.2, .05 + out(seg(t, HIT, 1800)) * 1.05);
+      const q = seg(t, HIT, 1750);
+      if (q > 0 && q < 1) for (let n = 0; n < 110; n++) {
+        const a = hash(n + 60) * 6.283, d = out(q) * (.12 + hash(n + 61) * .7), up = n % 3 === 0;
+        motes.put(B.x + Math.cos(a) * (w * .5 + d), B.y + Math.sin(a) * (w * .73 + d), up ? .05 + Math.sin(q * Math.PI) * hash(n + 62) * .8 : .02 + hash(n + 62) * .07,
+          up ? .018 + hash(n + 63) * .045 : .03 + hash(n + 63) * .06, up ? [3, 2, .65] : [1.3, 1, .6], (1 - q) * (up ? 1 : .75));
       }
     },
     set(o, t) {
