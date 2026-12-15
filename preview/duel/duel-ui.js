@@ -649,6 +649,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 #phases li button, #phases li span { border-radius: 8px; border: 1.5px solid var(--line); font-family: var(--num); letter-spacing: .04em }
 #phases li.cur span { background: var(--accent); border: 2px solid var(--edge); color: var(--accent-ink); box-shadow: 2px 2px 0 var(--edge) }
 #phases li button { border: 1.5px dashed var(--edge) }
+@media (max-width: 440px) { .droot #phases li button { min-width: 44px; min-height: 36px; padding: 3px 6px; font-size: 13px } } /* 上の古い指定（min-width:0）に負けないよう、あとに置く */
 /* プレイヤーの帯：左端に寮の色 */
 .pstrip { border: 2px solid var(--edge); border-left-width: 8px; border-left-color: var(--me); box-shadow: none; border-radius: 12px }
 .pstrip.opp { border-left-color: var(--opp) }
@@ -1232,7 +1233,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261216-0738</p>
+    <p class="menu-note ver">版：20261216-0746</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
