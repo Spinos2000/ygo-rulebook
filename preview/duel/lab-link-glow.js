@@ -6,8 +6,8 @@
 //   色は組ごと：水色・青紫・黄・白（発動の光の緑・赤紫・橙とまぎれない）。音はまだ
 // 6素材：メイン背景＝札の縁のすぐ外の床にしみる光・メインオブジェクト＝札の縁に沿う細い発光する金属の縁取り・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁を回る明るい光の点と、線の先頭の光の玉・メインエフェクト＝札から札へ卓の上を走る光の線（先頭が明るく尾を引く）・背景エフェクト＝線と縁から立ちのぼる光の粒
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270139000000';
-import { rrPoint } from './lab-activate-glow.js?v=20270139000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270142000000';
+import { rrPoint } from './lab-activate-glow.js?v=20270142000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, bump, NOISE } = kit;

@@ -1,11 +1,13 @@
 // 効果発動の光（全部の札に共通・12-16 演出／12-16 作り直し：縁にぴったり沿う薄い膜が光り続け、縁から小さな波紋がくり返し広がる）。
 // build({ host, kind:'spell'|'trap'|'monster', cards:[{ zone, seat, uid, rect?, angle? }] }) → api（draw(t)・end・dispose に加えて stop()）
+//   手札・墓地の札も同じ口：zone:'hand'＋uid（＋seat。0＝画面の下の手札・1＝上）→ 手札の傾いた札そのものの形に合わせる（host.fx3dRoot() の #hand0／#hand1 の中の [data-uid] を測る。
+//   見つからなければ host.fx3dView().cards[uid].rect）。相手の手札でも札の面は出さない（光るのは縁だけ）。zone:'grave'（＋seat、持ち主の番号が違う時は owner）→ 墓地の札の束（view.piles の「持ち主:gy」）の一番上に合わせる。'0:gy' と直接書いてもよい
 //   光らせ始める＝build して draw(t) を回す。止めるまで光り続ける（api.end はとても大きい）。stop() を呼ぶと0.3秒で消えて api.end がその時刻＋0.3秒になる
 //   （対戦では、チェーンの窓が閉じて処理が始まる時に stop() を呼ぶ）。札は動かさない・本物の札も隠さない・札の面は覆わない・背景は出さない・卓は26度のまま
 //   種類で色が分かれる：魔法＝緑、罠＝赤紫、モンスター効果＝橙。音はまだ
 // 6素材：メイン背景＝縁のすぐ外の床に広がる光と小さな輪・メインオブジェクト＝縁にぴったり沿う発光する薄い金属の縁取り（と小さな波紋の縁）・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁の上を走る明るい光の点・メインエフェクト＝縁から少しだけ広がってくり返す波紋・背景エフェクト＝膜から立ちのぼる光の粒と低い霧
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270139000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270142000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, NOISE, puffs } = kit;
@@ -18,6 +20,27 @@ export const KIND = {
   monster: { label: 'モンスター効果', main: [1, .52, .1], light: [1, .9, .6], hex: 0xff8a1c },
 };
 export const FADE = 320, BIG = 1e9;
+
+/* 手札・墓地で発動した札の「場所」を、いまの画面の札の四角に直す（毎回測り直す。手札は傾いた札そのものの大きさと中心・傾き、墓地は札の束のマス） */
+const HAND = /^(hand|手札)$/, GRAVE = /^(grave|gy|墓地)$/;
+export function placeOf(ctx) {
+  const c = ctx.cards && ctx.cards[0];
+  if (!c || c.rect) return ctx;
+  const z = String(c.zone || ''), seat = c.seat ?? 0, host = ctx.host;
+  if (GRAVE.test(z)) return { ...ctx, cards: [{ ...c, zone: `${c.owner ?? seat}:gy` }, ...ctx.cards.slice(1)] };
+  if (!HAND.test(z)) return ctx;
+  let rect = null, angle = 0;
+  try {
+    const root = host && host.fx3dRoot && host.fx3dRoot(), els = root ? [...root.querySelectorAll(`#hand${seat} [data-uid]`)].filter(x => x.offsetWidth) : [];
+    const el = els.find(x => String(x.dataset.uid) === String(c.uid));
+    if (el) {
+      const bb = el.getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(el).transform), sc = Math.hypot(m.a, m.b) || 1, w0 = el.offsetWidth * sc, h0 = el.offsetHeight * sc, cx = bb.left + bb.width / 2, cy = bb.top + bb.height / 2;
+      angle = Math.atan2(m.b, m.a); rect = { left: cx - w0 / 2, top: cy - h0 / 2, width: w0, height: h0 };
+    }
+  } catch { /* 測れなければ下へ */ }
+  if (!rect) { const r = host && host.fx3dView && host.fx3dView().cards[c.uid]?.rect; if (r) { const w0 = Math.min(r.width, 110), h0 = w0 * 344 / 236; rect = { left: r.left + (r.width - w0) / 2, top: r.top + (r.height - h0) / 2, width: w0, height: h0 }; } }
+  return rect ? { ...ctx, cards: [{ ...c, zone: `${seat}:mz:2`, rect, angle }, ...ctx.cards.slice(1)] } : ctx;
+}
 const CYCLE = 1000, RIPPLES = 2;
 
 /* 角丸の四角の外周を、0〜1で一周する点（枠の形） */
@@ -128,7 +151,7 @@ export function build(ctx) {
   /* 画面の大きさ（向き）が変わったら、卓の位置が変わるので、札の位置を測り直して作り直す。
      host.fx3dView() が「その時の」画面の位置を返す物なら、そのまま測り直せる（古い写しを返す物だと直らない） */
   const kind = ctx.kind in KIND ? ctx.kind : 'spell', ctl = { stopT: null };
-  const make = () => tribeBuild({ ...ctx, kind: 'glow', glow: true, dur: BIG, slam: 99999, small: true, theme: e => glowTheme(e, kind, ctl) });
+  const make = () => tribeBuild({ ...placeOf(ctx), kind: 'glow', glow: true, dur: BIG, slam: 99999, small: true, theme: e => glowTheme(e, kind, ctl) });
   const size = () => (globalThis.innerWidth || 0) + 'x' + (globalThis.innerHeight || 0);
   let cur = make(), key = size(), changeAt = null, last = 0, end = BIG, dead = false;
   const api = {

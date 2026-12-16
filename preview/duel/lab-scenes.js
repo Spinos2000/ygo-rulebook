@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod, chainMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270139000000'), import('./lab-race45.js?v=20270139000000'), import('./lab-activate-glow.js?v=20270139000000'), import('./lab-link-glow.js?v=20270139000000'), import('./lab-chain45.js?v=20270139000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270142000000'), import('./lab-race45.js?v=20270142000000'), import('./lab-activate-glow.js?v=20270142000000'), import('./lab-link-glow.js?v=20270142000000'), import('./lab-chain45.js?v=20270142000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -599,14 +599,14 @@ async function tribeScene(kind, card, my, entry, index, gone) {
         const els = [...root().querySelectorAll(`#hand${seat} [data-uid]`)].filter(x => x.offsetWidth), a = els[0]?.getBoundingClientRect(), b = els[2]?.getBoundingClientRect(), k = b ? JSON.stringify(b) : '';
         if (k && k === last && Math.abs(a.left - b.left) > 20) break; last = k; await sleep(80); } }
       if (my !== run) return;
-      const el = place === 'hand' ? [...root().querySelectorAll(`#hand${seat} [data-uid]`)].filter(x => x.offsetWidth)[2] : null, bb = el ? el.getBoundingClientRect() : null;   // 手札の札：傾いた札の四角の外枠ではなく、札そのものの大きさ（傾ける前の幅・高さ）と中心で渡す
+      const el = place === 'hand' ? [...root().querySelectorAll(`#hand${seat} [data-uid]`)].filter(x => x.offsetWidth)[2] : null;   // 手札の札：傾いた札の四角の外枠ではなく、札そのものの大きさ（傾ける前の幅・高さ）と中心で渡す
       const view = boardWindow(root(), window), c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null };
       const win = { fx3dCard: faceOf, fx3dBack: () => backImg(), fx3dRoot: () => root(), fx3dView: () => view.view(), fx3dHide: () => {}, fx3dLook: () => {}, fx3dOverlay: canvas => { if (place === 'hand') { canvas.style.zIndex = '9999'; document.body.appendChild(canvas); } else root().appendChild(canvas); } };
       const fe = place === 'field' && kind !== 'monster' ? root().querySelector(`#board [data-zone="${zone}"] canvas`) : null, ze = fe ? fe.parentElement : null, zv = view.view().zones[zone];   // 見本で置いた札（本物の対戦では view.cards の四角が使われる）。置き場の四角（傾きを外して測ったもの）を、札と置き場の大きさの比で小さくする
       const fieldRect = fe && zv && ze.offsetWidth ? (() => { const w0 = zv.width * fe.offsetWidth / ze.offsetWidth, h0 = zv.height * fe.offsetHeight / ze.offsetHeight, cx = zv.left + zv.width / 2, cy = zv.top + zv.height / 2; return { left: cx - w0 / 2, top: cy - h0 / 2, width: w0, height: h0, right: cx + w0 / 2, bottom: cy + h0 / 2 }; })() : null;
-      const m = el ? new DOMMatrixReadOnly(getComputedStyle(el).transform) : null, angle = m ? Math.atan2(m.b, m.a) : 0, sc = m ? Math.hypot(m.a, m.b) || 1 : 1;
-      const rect = bb ? (() => { const w0 = el.offsetWidth * sc, h0 = el.offsetHeight * sc, cx = bb.left + bb.width / 2, cy = bb.top + bb.height / 2; return { left: cx - w0 / 2, top: cy - h0 / 2, width: w0, height: h0 }; })() : null;
-      c.api = glowMod.build({ host: win, kind, cards: [{ uid: 0, code: CODE[kind], seat, zone, rect, angle, fieldRect }] });
+      // 手札・墓地は部品へ「zone:'hand'＋uid」「zone:'grave'」だけを渡す（傾きと大きさは部品が測る）
+      const card = place === 'hand' ? { uid: el.dataset.uid, code: CODE[kind], seat, zone: 'hand' } : place === 'grave' ? { uid: 0, code: CODE[kind], seat, zone: 'grave' } : { uid: 0, code: CODE[kind], seat, zone, fieldRect };
+      c.api = glowMod.build({ host: win, kind, cards: [card] });
       cast = c; glowC = c;
       const tick = now => {
         c.raf = requestAnimationFrame(tick);
