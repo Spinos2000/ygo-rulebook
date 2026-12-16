@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270113000000'), import('./lab-race45.js?v=20270113000000'), import('./lab-activate-glow.js?v=20270113000000'), import('./lab-link-glow.js?v=20270113000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270114000000'), import('./lab-race45.js?v=20270114000000'), import('./lab-activate-glow.js?v=20270114000000'), import('./lab-link-glow.js?v=20270114000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -633,10 +633,11 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
   let linkC = null;
   const SPEC = {
-    equip: { label: '装備魔法（自分のモンスターへ）', put: [['0:st:1', CARDS[0].code]], pairs: [['0:st:1', '0:mz:1']] },
-    union: { label: 'ユニオン（自分のモンスターへ）', put: [], pairs: [['0:mz:3', '0:mz:1']] },
-    trap: { label: '対象をとる罠（相手のモンスターへ・卓を横切る）', put: [['0:st:3', '4887']], pairs: [['0:st:3', '1:mz:3']] },
-    three: { label: '3組いっしょ', put: [['0:st:1', CARDS[0].code], ['0:st:3', '4887']], pairs: [['0:st:1', '0:mz:1'], ['0:mz:3', '1:mz:1'], ['0:st:3', '1:mz:3']] },
+    equip: { label: '装備魔法（バフ・自分のモンスターへ）', put: [['0:st:1', CARDS[0].code]], pairs: [['0:st:1', '0:mz:1', 1]] },
+    weak: { label: '弱くする装備（デバフ・自分のモンスターへ）', put: [['0:st:1', CARDS[0].code]], pairs: [['0:st:1', '0:mz:1', 0]] },
+    union: { label: 'ユニオン（バフ・自分のモンスターへ）', put: [], pairs: [['0:mz:3', '0:mz:1', 1]] },
+    trap: { label: '対象をとる罠（デバフ・相手のモンスターへ・卓を横切る）', put: [['0:st:3', '4887']], pairs: [['0:st:3', '1:mz:3', 0]] },
+    three: { label: '3組いっしょ', put: [['0:st:1', CARDS[0].code], ['0:st:3', '4887']], pairs: [['0:st:1', '0:mz:1', 1], ['0:mz:3', '1:mz:1', 0], ['0:st:3', '1:mz:3', 0]] },
   };
   const linkScene = async key => {
     const spec = SPEC[key]; lastKey = key; reset(); busy = true; closeHand(); say(spec.label);
@@ -653,7 +654,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
         const w0 = zv.width * fe.offsetWidth / ze.offsetWidth, h0 = zv.height * fe.offsetHeight / ze.offsetHeight, cx = zv.left + zv.width / 2, cy = zv.top + zv.height / 2;
         return { left: cx - w0 / 2, top: cy - h0 / 2, width: w0, height: h0, right: cx + w0 / 2, bottom: cy + h0 / 2 };
       };
-      const pairs = spec.pairs.map(([a, b]) => ({ from: { zone: a, seat: +a[0], uid: -1, rect: rectOf(a) }, to: { zone: b, seat: +b[0], uid: -1, rect: rectOf(b) } }));
+      const pairs = spec.pairs.map(([a, b, bf]) => ({ buff: bf !== 0, from: { zone: a, seat: +a[0], uid: -1, rect: rectOf(a) }, to: { zone: b, seat: +b[0], uid: -1, rect: rectOf(b) } }));
       c.api = linkMod.build({ host: win, pairs });
       cast = c; linkC = c;
       const tick = now => {
@@ -669,7 +670,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   // 画面の大きさ・向きが変わったら、卓の位置が変わるので、つながりの光は測り直して始めからやり直す（対戦につなぐ時も同じ：サイズが変わったら作り直す）
   let lastKey = null, rzT = 0; const linkSize = () => innerWidth + 'x' + innerHeight;
   addEventListener('resize', () => { if (!linkC || bar.dataset.page !== 'link' || !lastKey) return; clearTimeout(rzT); rzT = setTimeout(() => linkScene(lastKey), 900); });
-  for (const [key, label] of [['equip', '装備'], ['union', 'ユニオン'], ['trap', '罠'], ['three', '3組']]) add(label, () => setTimeout(() => linkScene(key), 80));
+  for (const [key, label] of [['equip', '装備(バフ)'], ['weak', '弱装備(デバフ)'], ['union', 'ユニオン'], ['trap', '罠(デバフ)'], ['three', '3組まぜ']]) add(label, () => setTimeout(() => linkScene(key), 80));
   add('押す', () => { linkC?.api?.pulse?.(); });
   add('外す', () => { linkC?.api?.stop?.(); });
 }

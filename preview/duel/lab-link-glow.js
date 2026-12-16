@@ -1,13 +1,13 @@
 // つながりの光（12-16 演出）。装備魔法・ユニオン・対象をとる罠などで「付けた札」と「モンスター」を結ぶ。
-// build({ host, pairs:[{ from:{ zone, seat, uid, rect? }, to:{ zone, seat, uid, rect? } }] }) → api（draw(t)・end・dispose・pulse()・stop()）
+// build({ host, pairs:[{ from:{ zone, seat, uid, rect? }, to:{ zone, seat, uid, rect? }, buff?:true|false（または kind:'buff'|'debuff'。既定はバフ） }] }) → api（draw(t)・end・dispose・pulse()・stop()）
 //   付いた瞬間：付けた札からモンスターへ、光の線が1本走って消える／場にある間：両方の札の縁を、組ごとに同じ色の細い光で囲み続ける／
 //   pulse()＝札を押した時などに線をもう一度走らせる／stop()＝0.3秒で消えて api.end が止めた時刻＋0.3秒になる（発動の光と同じ形。呼び出し側は draw(t) を回し、t >= api.end で dispose）
 //   rect＝札の画面の四角（無ければ view の札→置き場の順に探す）。札は動かさない・本物の札も隠さない・背景は出さない・卓は26度のまま
 //   色は組ごと：水色・青紫・黄・白（発動の光の緑・赤紫・橙とまぎれない）。音はまだ
 // 6素材：メイン背景＝札の縁のすぐ外の床にしみる光・メインオブジェクト＝札の縁に沿う細い発光する金属の縁取り・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁を回る明るい光の点と、線の先頭の光の玉・メインエフェクト＝札から札へ卓の上を走る光の線（先頭が明るく尾を引く）・背景エフェクト＝線と縁から立ちのぼる光の粒
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270113000000';
-import { rrPoint } from './lab-activate-glow.js?v=20270113000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270114000000';
+import { rrPoint } from './lab-activate-glow.js?v=20270114000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, bump, NOISE } = kit;
@@ -36,7 +36,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
   };
   const items = pairs.map((p, i) => {
     const a = spot(p.from), b = spot(p.to), K = COLORS[i % COLORS.length];
-    return a && b ? { i, K, a, b, c0: new THREE.Vector3(...K.main), c1: new THREE.Vector3(...K.light), mainC: new THREE.Color(...K.main) } : null;
+    return a && b ? { i, K, buff: p.kind ? p.kind !== 'debuff' : p.buff !== false, a, b, c0: new THREE.Vector3(...K.main), c1: new THREE.Vector3(...K.light), mainC: new THREE.Color(...K.main) } : null;
   }).filter(Boolean);
 
   /* 札ひとつぶんの縁取り（細い金属の縁・床にしみる光・薄い膜）*/
@@ -70,23 +70,32 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
           float run = exp(-sq(fract(v.x - sweep + .5) - .5) * 50.); float a = (body * (.4 + run * .9) + exp(-v.y * 12.) * .55) * k; if (a < .01) discard;
           gl_FragColor = vec4(mix(c0, c1, clamp(exp(-v.y * 6.) * .5 + run * .5, 0., 1.)) * a, min(1., a)); }` }));
     wall.position.z = .058; wall.renderOrder = 3.3; g.add(wall);
-    /* 付けられたモンスター（to）だけ：縁から上へ、ゆらゆら立ちのぼる光のオーラ（立体の炎のような霧。奥と横は濃く、手前の下の縁は薄く＝攻撃力・守備力の数字をふさがない） */
+    /* 付けられたモンスター（to）だけ：枠の4辺全体から、卓に近い低い波がくり返す。バフ＝金・白の波が外へ広がる／デバフ＝暗い紫の波が外から枠へしぼむように寄り、札が少し暗くなる（札の絵と数字は読める） */
     const auras = [];
-    if (s === it.b) for (let L = 0; L < 2; L++) {
-      const sc = 1 + L * .05, H2 = s.ch * (.95 - L * .18), ag = new THREE.BufferGeometry(), ap = [], au = [], ai = [];
-      for (let n = 0; n <= N; n++) { const p = rrPoint(n / N, hw * sc, hh * sc, rc); ap.push(p[0], p[1], 0, p[0], p[1] + H2 * .85, H2 * .42); au.push(n / N, 0, n / N, 1); if (n < N) { const q = n * 2; ai.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
-      ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); ag.setAttribute('uv', new THREE.Float32BufferAttribute(au, 2)); ag.setIndex(ai);
-      const uu = { k: { value: 0 }, time: { value: 0 }, c0: { value: it.c0 }, c1: { value: it.c1 }, seed: { value: it.i * 7.1 + L * 3.7 }, spd: { value: 1 + L * .45 }, hh: { value: hh } };
-      const am = new THREE.Mesh(ag, new THREE.ShaderMaterial({
-        uniforms: uu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-        vertexShader: 'varying vec2 v; varying float ly; void main(){ v = uv; ly = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `varying vec2 v; varying float ly; uniform float k, time, seed, spd, hh; uniform vec3 c0, c1; float sq(float x){ return x * x; } ${NOISE}
-          void main(){ float u = v.y; float t = time * spd;
-            float n = fb(vec2(v.x * 26. + seed, u * 3.4 - t * 1.7)), m = fb(vec2(v.x * 10. - seed, u * 1.7 - t * 1.05 + 3.1));
-            float e = n * .62 + m * .5 - u * 1.08 + .5; float a = pow(clamp(e * 1.5, 0., 1.), 1.25) * (1. - u * .55);
-            float side = smoothstep(-hh * .25, hh * .75, ly) * .85 + .0; a *= side * k; if (a < .01) discard;
-            gl_FragColor = vec4(mix(c0, c1, clamp(pow(1. - u, 2.2) * .8 + n * .2, 0., 1.)) * a, min(1., a * .9)); }` }));
-      am.position.z = .06; am.renderOrder = 3.1 + L * .05; g.add(am); auras.push(uu);
+    if (s === it.b) {
+      const bf = it.buff, D = w * .72, FW2 = s.cw + D * 2 + w * .3, FH2 = s.ch + D * 2 + w * .3, hw0 = s.cw / 2, hh0 = s.ch / 2;
+      const wu = { k: { value: 0 }, time: { value: 0 }, seed: { value: it.i * 3.3 } };
+      const FRAG = `varying vec2 v; uniform float k, time, seed; float sq(float x){ return x * x; } ${NOISE}
+        float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+        void main(){ vec2 p = (v - .5) * vec2(${FW2.toFixed(4)}, ${FH2.toFixed(4)}); float d = box(p, vec2(${hw0.toFixed(4)}, ${hh0.toFixed(4)}), ${rc.toFixed(4)});
+          float nz = .75 + .25 * fb(p * ${(5 / w).toFixed(3)} + seed + time * .3);`;
+      const mk = (frag, blend, z, ro) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(FW2, FH2), new THREE.ShaderMaterial({ uniforms: wu, transparent: true, depthWrite: false, blending: blend, vertexShader: VS, fragmentShader: FRAG + frag })); m.position.z = z; m.renderOrder = ro; g.add(m); return m; };
+      if (bf) {   // 外へ広がる光の波（金→白）。波の山は縁で明るく、遠くへ行くほど薄く低くなる
+        mk(`float so = clamp(d / ${D.toFixed(4)}, 0., 1.); if (d < 0. || so > 1.) discard;
+            float ph = so - time * .5, wv = pow(max(0., sin(6.2832 * ph * 1.25)), 2.4), wv2 = pow(max(0., sin(6.2832 * (ph * 1.25 + .5))), 6.);
+            float a = (wv * 1.3 + wv2 * .4) * pow(1. - so, 1.1) * nz * k; if (a < .01) discard;
+            vec3 c = mix(vec3(1., .72, .2), vec3(1., .94, .7), clamp(wv * (1. - so) * .8, 0., 1.)); gl_FragColor = vec4(c * a, min(1., a));}`, THREE.AdditiveBlending, .06, 3.0);
+      } else {    // 外から枠へしぼむ暗い紫の波（光らず、卓を暗くする）＋札をほんの少し暗く
+        mk(`float so = clamp(d / ${D.toFixed(4)}, 0., 1.); if (so > 1.) discard;
+            float ph = so + time * .5, wv = pow(max(0., sin(6.2832 * ph * 1.25)), 2.0);
+            float out0 = d >= 0. ? 1. : 0.; float a = out0 * (wv * 1.3 * pow(1. - so, .8) + .3 * exp(-so * 4.)) * nz * k;
+            float inner = d < 0. ? (.3 + .12 * wv) * k : 0.; a += inner; if (a < .01) discard;
+            vec3 c = mix(vec3(.2, .03, .34), vec3(.07, .0, .13), inner > 0. ? 1. : clamp(1. - wv, 0., 1.)); gl_FragColor = vec4(c, min(.9, a));}`, THREE.NormalBlending, .07, 3.05);
+        mk(`float so = clamp(d / ${D.toFixed(4)}, 0., 1.); if (d < 0. || so > .62) discard;
+            float ph = so + time * .5, wv = pow(max(0., sin(6.2832 * ph * 1.25)), 4.); float a = wv * (1. - so * 1.6) * 1.1 * nz * k; if (a < .01) discard;
+            gl_FragColor = vec4(vec3(.62, .2, 1.) * a, min(1., a));}`, THREE.AdditiveBlending, .066, 3.06);
+      }
+      auras.push(wu);
     }
     frames.push({ it, g, fu, mat, wu, tube, wall, hw, hh, rc, w, s, auras });
   }
@@ -127,7 +136,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
         f.mat.opacity = Math.min(1, a * 1.3); f.mat.emissiveIntensity = (1.6 + boost * 1.6 + .4 * Math.sin(time * 4 + f.it.i)) * a;
         f.wu.k.value = a * (.8 + boost * .8); f.wu.sweep.value = (t / 1000 * .45 + f.it.i * .25) % 1; f.wu.time.value = time % 50;
         f.tube.scale.setScalar(1);
-        for (const u of f.auras) { u.k.value = a * (.95 + boost * .5 + .08 * Math.sin(time * 2.3 + f.it.i)); u.time.value = time % 50; }
+        for (const u of f.auras) { u.k.value = a * (.9 + boost * .5); u.time.value = time % 50; }
       }
       let lampI = 0, lampAt = null;
       lines.forEach((l, n) => {
@@ -145,9 +154,9 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
           const per = 1100 + H(n + 61 + f.it.i * 7) * 700, q = ((t + H(n + 60) * per) % per) / per, p = rrPoint(H(n + 62 + f.it.i), f.hw, f.hh, f.rc);
           motes.put(f.g.position.x + p[0] - hx(), f.g.position.y + p[1] - hy(), .07 + out(q) * f.w * (.08 + H(n + 63) * .16), f.w * (.012 + H(n + 64) * .014), f.it.K.main.map(x => x * 2.4), Math.sin(q * Math.PI) * tail * intro * (.7 + boost));
         }
-        if (f.auras.length) for (let n = 0; n < (LIGHT ? 4 : 8); n++) {                    // オーラに混じる、上へ昇る柔らかい光の霧
-          const per = 1500 + H(n + 81 + f.it.i * 5) * 900, q = ((t + H(n + 80) * per) % per) / per, p = rrPoint(H(n + 82 + f.it.i), f.hw, f.hh, f.rc);
-          motes.put(f.g.position.x + p[0] - hx(), f.g.position.y + p[1] - hy(), .07 + out(q) * f.s.ch * (.3 + H(n + 83) * .3), f.w * (.045 + H(n + 84) * .035), f.it.K.main.map(x => x * 1.3), Math.sin(q * Math.PI) * tail * intro * .55);
+        if (f.auras.length && f.it.buff) for (let n = 0; n < (LIGHT ? 3 : 6); n++) {            // バフ：波に乗って外へ流れる低い金の光の粒
+          const per = 1300 + H(n + 81 + f.it.i * 5) * 600, q = ((t + H(n + 80) * per) % per) / per, p = rrPoint(H(n + 82 + f.it.i), f.hw, f.hh, f.rc), px = p[0] / f.hw, py = p[1] / f.hh, o = 1 + q * .5;
+          motes.put(f.g.position.x + p[0] * o - hx(), f.g.position.y + p[1] * o - hy(), .075 + q * .05, f.w * (.012 + H(n + 84) * .012), [2.6, 2, .8], Math.sin(q * Math.PI) * tail * intro);
         }
         const r = onFrame(f, (t / 2400 + f.it.i * .31 + (f.s === f.it.b ? .5 : 0)) % 1);   // 縁を回る明るい光の点（サブオブジェクト）
         motes.put(r[0] - hx(), r[1] - hy(), .075 + f.w * .01, f.w * .042, f.it.K.light.map(x => x * 3), tail * intro);
