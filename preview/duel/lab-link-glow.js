@@ -6,8 +6,8 @@
 //   色は組ごと：水色・青紫・黄・白（発動の光の緑・赤紫・橙とまぎれない）。音はまだ
 // 6素材：メイン背景＝札の縁のすぐ外の床にしみる光・メインオブジェクト＝札の縁に沿う細い発光する金属の縁取り・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁を回る明るい光の点と、線の先頭の光の玉・メインエフェクト＝札から札へ卓の上を走る光の線（先頭が明るく尾を引く）・背景エフェクト＝線と縁から立ちのぼる光の粒
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270116000000';
-import { rrPoint } from './lab-activate-glow.js?v=20270116000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270117000000';
+import { rrPoint } from './lab-activate-glow.js?v=20270117000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, bump, NOISE } = kit;
@@ -77,24 +77,24 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
       const bf = it.buff;
       for (let Ly = 0; Ly < 2; Ly++) {
         const sc = 1 + Ly * .04, H2 = s.ch * (bf ? .55 - Ly * .1 : .7 - Ly * .14), ag = new THREE.BufferGeometry(), ap = [], au = [], ai = [];
-        for (let n = 0; n <= N; n++) { const p = rrPoint(n / N, hw * sc, hh * sc, rc); ap.push(p[0], p[1], 0, p[0] * (bf ? 1 : .9), p[1] + H2 * .85, H2 * .42); au.push(n / N, 0, n / N, 1); if (n < N) { const q = n * 2; ai.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+        for (let n = 0; n <= N; n++) { const p = rrPoint(n / N, hw * sc, hh * sc, rc); { const nx = p[0] / hw, ny = p[1] / hh, nl = Math.hypot(nx, ny) || 1; ap.push(p[0], p[1], 0, p[0] + nx / nl * H2 * .2, p[1] + ny / nl * H2 * .2 + H2 * .55, H2 * .75); } au.push(n / N, 0, n / N, 1); if (n < N) { const q = n * 2; ai.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
         ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); ag.setAttribute('uv', new THREE.Float32BufferAttribute(au, 2)); ag.setIndex(ai);
-        const uu = { k: { value: 0 }, time: { value: 0 }, c0: { value: it.c0 }, c1: { value: it.c1 }, seed: { value: it.i * 7.1 + Ly * 3.7 }, spd: { value: 1 + Ly * .4 }, hh: { value: hh } };
-        const COMMON = 'varying vec2 v; varying float ly; uniform float k, time, seed, spd, hh; uniform vec3 c0, c1; float sq(float x){ return x * x; } ' + NOISE + ' ';
+        const uu = { k: { value: 0 }, time: { value: 0 }, c0: { value: it.c0 }, c1: { value: it.c1 }, seed: { value: it.i * 7.1 + Ly * 3.7 }, spd: { value: 1 + Ly * .4 }, hh: { value: hh }, cs: { value: new THREE.Vector2(s.cw / 2, s.ch / 2) } };
+        const COMMON = 'varying vec2 v; varying vec2 lp; uniform vec2 cs; uniform float k, time, seed, spd, hh; uniform vec3 c0, c1; float sq(float x){ return x * x; } ' + NOISE + ' ';
         const buffFrag = `void main(){ float u = v.y, t = time * spd * 2.6;
             float n = fb(vec2(v.x * 24. + seed, u * 3.2 - t * 2.1)), m = fb(vec2(v.x * 9. - seed, u * 1.6 - t * 1.3 + 3.1));
             float e = n * .62 + m * .55 - u * .95 + .62; float a = pow(clamp(e * 1.6, 0., 1.), 1.15) * pow(1. - u, 1.25) * smoothstep(1., .55, u + (n - .5) * .35);
-            a *= smoothstep(-hh * .25, hh * .7, ly) * k; if (a < .01) discard;
+            a *= mix(.12, 1., smoothstep(-hh * .12, hh * .14, max(abs(lp.x) - cs.x, abs(lp.y) - cs.y))) * k; if (a < .01) discard;
             vec3 c = mix(vec3(1., .66, .12), vec3(1., .88, .5), clamp(pow(1. - u, 1.6) * .6 + n * .2, 0., 1.)); gl_FragColor = vec4(c * a * 1.1, min(1., a)); }`;
         const debFrag = `void main(){ float u = v.y, t = time * spd * .9;
             float n = fb(vec2(v.x * 11. + seed, u * 2.6 + t * 1.5)), m = fb(vec2(v.x * 4.5 - seed + t * .15, u * 1.3 + t * .9 + 1.7)), r = fb(vec2(v.x * 26. + seed * 2., u * 5. + t * 2.2));
             float e = n * .55 + m * .55 + r * .25 + u * .3 - .22; float a = pow(clamp(e * 1.35, 0., 1.), 1.7);
             a *= smoothstep(1., .35, u + (r - .5) * .55 + (m - .5) * .4);          // 上の縁は揺れてほどけ、まっすぐな板の縁にならない
-            a *= smoothstep(-hh * .25, hh * .7, ly) * (.6 + .4 * m) * k; if (a < .01) discard;
+            a *= mix(.12, 1., smoothstep(-hh * .12, hh * .14, max(abs(lp.x) - cs.x, abs(lp.y) - cs.y))) * (.6 + .4 * m) * k; if (a < .01) discard;
             vec3 c = mix(vec3(.22, .03, .38), vec3(.06, 0., .12), clamp(n * 1.1, 0., 1.)); gl_FragColor = vec4(c, min(.85, a * .95)); }`;
         const am = new THREE.Mesh(ag, new THREE.ShaderMaterial({
           uniforms: uu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: bf ? THREE.AdditiveBlending : THREE.NormalBlending,
-          vertexShader: 'varying vec2 v; varying float ly; void main(){ v = uv; ly = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+          vertexShader: 'varying vec2 v; varying vec2 lp; void main(){ v = uv; lp = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
           fragmentShader: COMMON + (bf ? buffFrag : debFrag) }));
         am.position.z = .06; am.renderOrder = 3.1 + Ly * .05; g.add(am); auras.push(uu);
       }
