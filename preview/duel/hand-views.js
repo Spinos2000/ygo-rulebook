@@ -66,7 +66,7 @@ export const HV_CSS = `
 .droot.hv-ops #homeBtn, .droot.hv-look #homeBtn { font-size: 13px } .droot.hv-ops #homeBtn::before, .droot.hv-look #homeBtn::before { content: none }
 /* 親指のボタン：巻き戻し・エンド（2度押し）・進む。いちばん下・いちばん外側が押しやすい */
 .droot.hv-ops #endBtn, .droot.hv-look #endBtn { white-space: normal !important; line-height: 1.2; text-align: center }
-.droot.hv-ops #endBtn.armed, .droot.hv-look #endBtn.armed { font-size: 14px }
+.droot.hv-ops #endBtn.armed, .droot.hv-look #endBtn.armed { font-size: 14px; font-weight: 800; background: #b3261e !important; color: #fff !important; border-color: #7f1912 !important; text-shadow: none }
 .droot.hv-ops :is(#undoMini, #endBtn):not([hidden]), .droot.hv-look :is(#undoMini, #endBtn):not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: var(--hv-btn-h); width: auto; flex: none; font-size: 16px; font-weight: 800; padding: 2px 10px; white-space: nowrap }
 .droot.hv-ops #undoMini::before, .droot.hv-look #undoMini::before { content: none }
 .droot.hv-ops #undoMini, .droot.hv-look #undoMini { order: 5 } .droot.hv-ops #endBtn, .droot.hv-look #endBtn { order: 6 }
