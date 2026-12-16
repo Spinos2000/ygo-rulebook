@@ -1,5 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261216-1735-85324b85fb';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1166,7 +1167,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot #speech .speech-text, .droot #speech .speech-who { font-family: var(--display) !important }
 #endDlg .end-stats dd { font-family: "Oswald", "Zen Kaku Gothic New", sans-serif !important; font-weight: 700 !important }
 #endDlg .end-btns button small, #endDlg .end-stats dt { font-weight: 700 !important }
-`;
+${HV_CSS}`;
 
 export const MARKUP = `
 <div class="droot">
@@ -1208,6 +1209,7 @@ export const MARKUP = `
   </aside>
 </div>
 <button type="button" id="handHold" class="hand-hold"></button>
+${HV_MARKUP}
 <div id="scrim" hidden></div>
 
 <div class="overlay" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="menuTitle">
@@ -1217,6 +1219,7 @@ export const MARKUP = `
       <label for="deck0">あなたのデッキ<select id="deck0"></select><span class="deck-fmt" id="deckFmt0"></span></label>
       <label for="deck1">相手のデッキ<select id="deck1"></select><span class="deck-fmt" id="deckFmt1"></span></label>
       <label for="mode">対戦相手<select id="mode"><option value="cpu">CPU</option><option value="hot">2人で交互に操作</option></select></label>
+      <label class="check" id="leftHandRow"><input type="checkbox" id="leftHand"> 左手で持つ（手札の束とボタンの左右を入れかえる）</label>
       <label class="check" id="hideOppRow"><input type="checkbox" id="hideOpp"> 2人対戦で、自分の番でない人の手札を隠す</label>
       <label for="first">先攻<select id="first"><option value="0">あなた</option><option value="1">相手</option><option value="r">ランダム</option></select></label>
       <label for="chainMode">発動するか聞くタイミング<select id="chainMode"><option value="auto">相手が動いた時だけ（おすすめ）</option><option value="always">自分が発動できる時はいつも</option><option value="never">聞かない（✋を押した時だけ）</option></select></label>
@@ -1233,7 +1236,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261216-1638</p>
+    <p class="menu-note ver">版：20261216-1735</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

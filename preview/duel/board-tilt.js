@@ -2,6 +2,10 @@
 // 大きさ・マスの並び・遠近は 3Dデモ（rules-page/repo/preview/duel/lab-45.js の tilt・roomy・fitK・置き場の間）と同じ式。デモを変えたらここも合わせる
 // 盤面（#board）を CSS で傾けるだけ。演出の場所は画面上の四角（getBoundingClientRect）で測るので、傾けた後の場所に出る
 const P = 900, MS = 350, REST = 26, PLAY = 45, OUT = .62;
+// 手札の3つの見え方（先輩 12-16）：ふだん＝26度／操作の形＝40度（上へずらして縮め、下に空きを作る）／卓を見る形＝ほぼ真上（7度）。演出の45度はどの形でも同じ
+const HV_DEG = { normal: REST, ops: 40, look: 7 };
+let hv = 'normal', hvFitC = null;
+const restDeg = () => HV_DEG[hv];
 let deg = REST, anim = null, fit = null;
 /** 3Dデモ・見本の画面は、その画面の側で傾けるので何もしない */
 const OFF = typeof location === 'undefined' || /\/(demo3d|lab-)[^/]*$/.test(location.pathname) || /[?&]tilt=0(&|$)/.test(location.search);
@@ -28,13 +32,27 @@ function fitOf(b, d, dy) {
 }
 /** 画面からはみ出す置き場の枚数と名前を、画面の内側へ寄せる */
 function keepTags(b) {
-  const k = fit ? (deg === PLAY ? fit.play : fit.rest) : 1;
+  const k = fit ? (deg === PLAY ? fit.play : hv === 'normal' ? fit.rest : fit.cur || 1) : 1;
   for (const n of b.querySelectorAll('[data-pile] .cnt, [data-pile] .pl')) {
     n.style.translate = '';
     if (getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
     const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
     if (move) n.style.translate = `${(move / k).toFixed(1)}px 0`;
   }
+}
+/** 操作の形・卓を見る形：決まった高さの枠（盤面のふだんの上端〜ボタンの欄の上）にぴったり収める大きさとずらし */
+function hvFit(b, r, d, dy, cy) {
+  const rq = r.getBoundingClientRect(), top0 = rq.top + flatTop(b, r) - 4;
+  let bot0 = innerHeight - 8;
+  const dk = r.querySelector('#dock'), s0 = r.querySelector('#side0');
+  if (dk && dk.offsetHeight > 0 && innerHeight - dk.offsetHeight > top0 + 80) bot0 = Math.min(bot0, innerHeight - dk.offsetHeight - 6); // 欄は画面の下に固定。出てくる動き（ずらし）の途中でも、置き場所そのものから測る
+  if (s0 && getComputedStyle(s0).position === 'fixed') { const q = s0.getBoundingClientRect(); if (q.top > top0 + 80) bot0 = Math.min(bot0, q.top - 4); }
+  const key = [hv, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(top0), Math.round(bot0)].join();
+  if (hvFitC && hvFitC.key === key) return hvFitC;
+  const kw = fitOf(b, d, dy), q = b.getBoundingClientRect(), lo = q.top - cy, hi = q.bottom - cy;
+  const k = Math.max(.3, Math.min(kw, (bot0 - top0) / Math.max(1, hi - lo)));
+  hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (lo + hi) / 2 };
+  return hvFitC;
 }
 /** 今の角度に合わせる（画面や盤面の大きさが変わった時も呼ぶ） */
 export function layTilt(b) {
@@ -52,14 +70,24 @@ export function layTilt(b) {
   }
   // 演出の間は、盤面の真ん中を少し上へ（デモと同じ392px。低い画面・PCでは画面の高さに合わせる）
   const on = deg === PLAY, at = innerWidth <= 860 ? Math.min(392, innerHeight * .4645) : innerHeight * .4645;
-  const t = pose(deg, on ? fit.play : fit.rest, on ? at - cy : 0, dy);
+  let t;
+  if (on) t = pose(deg, fit.play, at - cy, dy);
+  else if (hv === 'normal') { fit.cur = fit.rest; t = pose(deg, fit.rest, 0, dy); }
+  else { const g = hvFit(b, r, deg, dy, cy); fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }
   if (b.style.transform !== t) b.style.transform = t;
   keepTags(b);
 }
 /** 角度を変える。場所を測れるように、形はすぐ変えて、見た目だけ次の描画から動かす。動き終わったら解決する */
-export function tiltTo(b, play) {
-  const next = play ? PLAY : REST;
-  if (OFF || !b || deg === next) return Promise.resolve();
+export function tiltTo(b, play) { return go(b, play ? PLAY : restDeg()); }
+/** 手札の見え方を変える（'normal' | 'ops' | 'look'）。演出の間は覚えるだけで、演出が終わって角度が戻る時に反映される */
+export function setHv(b, mode) {
+  if (!HV_DEG[mode] || hv === mode) return Promise.resolve();
+  hv = mode; hvFitC = null;
+  return deg === PLAY ? Promise.resolve() : go(b, restDeg());
+}
+export const hvMode = () => hv;
+function go(b, next) {
+  if (OFF || !b || deg === next) { if (!OFF && b) layTilt(b); return Promise.resolve(); }
   const from = getComputedStyle(b).transform, was = b.style.transform;
   if (anim) { anim.cancel(); anim = null; }
   deg = next; layTilt(b);

@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261216-1638-b398808317';
-import { fullThink } from './ai/levels.js?v=20261216-1638-b398808317';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261216-1638-b398808317';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261216-1638-b398808317';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261216-1638-b398808317';
-import { createFxPlugin } from './fx-plugin.js?v=20261216-1638-b398808317';
-import { layTilt, tiltTo, tilting, flatTop } from './board-tilt.js?v=20261216-1638-b398808317';
-import { sigKey } from './sig.js?v=20261216-1638-b398808317';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261216-1638-b398808317';
-import { firstEntrance } from './aces.js?v=20261216-1638-b398808317';
-import { RULINGS } from './data/rulings.js?v=20261216-1638-b398808317';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261216-1638-b398808317';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261216-1638-b398808317';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261216-1638-b398808317';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261216-1735-85324b85fb';
+import { fullThink } from './ai/levels.js?v=20261216-1735-85324b85fb';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261216-1735-85324b85fb';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261216-1735-85324b85fb';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261216-1735-85324b85fb';
+import { createFxPlugin } from './fx-plugin.js?v=20261216-1735-85324b85fb';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261216-1735-85324b85fb';
+import { sigKey } from './sig.js?v=20261216-1735-85324b85fb';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261216-1735-85324b85fb';
+import { firstEntrance } from './aces.js?v=20261216-1735-85324b85fb';
+import { RULINGS } from './data/rulings.js?v=20261216-1735-85324b85fb';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261216-1735-85324b85fb';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261216-1735-85324b85fb';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261216-1735-85324b85fb';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261216-1638-b398808317';
+import { joinSiteRoom } from './net/site-room.js?v=20261216-1735-85324b85fb';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261216-1638-b398808317';
-import { CARD_POOL } from './data/cardpool.js?v=20261216-1638-b398808317';
-import { DECKS } from './data/decks.js?v=20261216-1638-b398808317';
-import { SCRIPTS } from './cards/index.js?v=20261216-1638-b398808317';
+} from './engine/game.js?v=20261216-1735-85324b85fb';
+import { CARD_POOL } from './data/cardpool.js?v=20261216-1735-85324b85fb';
+import { DECKS } from './data/decks.js?v=20261216-1735-85324b85fb';
+import { SCRIPTS } from './cards/index.js?v=20261216-1735-85324b85fb';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1148,7 +1148,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261216-1638-b398808317', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261216-1735-85324b85fb', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1217,8 +1217,8 @@ let endArmT = null, autoEnd = false;
 function endTap() {
   const b = $('#endBtn'); if (!b) return;
   if (!b.classList.contains('armed')) {
-    b.classList.add('armed'); b.textContent = 'もう1回';
-    clearTimeout(endArmT); endArmT = setTimeout(() => { b.classList.remove('armed'); b.textContent = 'エンド'; }, 2000);
+    b.classList.add('armed'); b.textContent = 'もう1回押すとエンド';
+    clearTimeout(endArmT); endArmT = setTimeout(() => { b.classList.remove('armed'); b.textContent = 'エンド'; }, 3000);
     return;
   }
   clearTimeout(endArmT); b.classList.remove('armed'); b.textContent = 'エンド';
@@ -2182,7 +2182,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261216-1638-b398808317';
+const DUEL_BUILD = '20261216-1735-85324b85fb';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3580,10 +3580,36 @@ function closeSheets() {
 
 /* ---------- スマホの手札トレイ：上下のスワイプで開け閉め。閉じるとドック（エンドなど）が出る ---------- */
 let trayOpen = true, trayAuto = false;
-function setTray(open, auto = false) {
+/* ---------- 手札の3つの見え方（先輩 12-16）：ふだん（normal）／左に払う＝操作の形（ops）／下に払う＝卓を見る形（look） ----------
+ * 配置と見た目は web/hand-views.js、卓の傾けは web/board-tilt.js の setHv。ここは切り替えの動きだけ。
+ * 手札を開いている＝ふだん。手札をしまっている（trayOpen=false）＝操作の形か卓を見る形 */
+let hvm = 'normal';      // いまの見え方
+let hvPinned = false;    // 先輩が自分で選んだ操作の形・卓を見る形（自分のターンの始まりに、勝手に手札を開き直さない）
+let lefty = false;       // 左手で持つ（束とボタンの左右を入れかえる）
+function hvApply(mode) {
+  const r = $('.droot'); if (!r) return;
+  r.classList.toggle('hv-ops', mode === 'ops'); r.classList.toggle('hv-look', mode === 'look');
+  ROOT.querySelectorAll('#hvSwitch [data-hv]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hv === mode)));
+  if (mode === hvm) return;
+  hvm = mode;
+  measureBottom(); // ボタンの欄の置き場が変わった後の高さを先に測る（盤面の収まる枠はそこから決まる）
+  const p = setHv($('#board'), mode);
+  // 傾けが終わったら、発動の光・つながりの光・チェーンの鎖が札に合うように作り直す（画面の形が変わった時と同じ）
+  Promise.resolve(p).then(() => { try { window.dispatchEvent(new Event('resize')); } catch { /* 光は任意 */ } });
+}
+/** 見え方を先輩が選んだ時（払う・端のボタン・ホイール）。演出の間は変えない */
+function setView(mode) {
+  if (!S || fxN > 0 || mode === hvm) return false;
+  hvPinned = mode !== 'normal';
+  setTray(mode === 'normal', false, mode === 'normal' ? null : mode);
+  return true;
+}
+function setTray(open, auto = false, to = null) {
   trayOpen = open; trayAuto = auto && !open;
   const r = $('.droot'); if (!r) return;
   r.classList.toggle('tray-closed', !open);
+  if (open) hvPinned = false;
+  hvApply(open ? 'normal' : (to || (hvm === 'normal' ? 'ops' : hvm)));
   const h = $('#trayHandle'); if (h) h.setAttribute('aria-expanded', String(open));
   const n = S ? S.players[ME()].hand.length : 0;
   const l = $('#trayLbl'); if (l) l.textContent = open ? '下にスワイプでしまう' : `上にスワイプで手札（${n}枚）`;
@@ -3609,7 +3635,7 @@ function measureBottom() {
   const b = $('#board');
   if (b && narrow()) {
     const top = typeof flatTop === 'function' ? flatTop(b, r) : b.getBoundingClientRect().top - r.getBoundingClientRect().top;
-    const nbh = Math.max(260, Math.floor(window.innerHeight - top - dockBaseFor(dh, !S || (!S.chain.length && !S.pending && S.winner === null)) - 8)) + 'px';
+    const nbh = Math.max(260, Math.floor(window.innerHeight - top - dockBaseFor(dh, (typeof hvm === 'undefined' || hvm === 'normal') && (!S || (!S.chain.length && !S.pending && S.winner === null))) - 8)) + 'px';
     // No.35（ボスの報告：ほとんどの演出でカードがずれる）：スマホのブラウザのバーが出入りすると画面の高さが変わり、盤面が伸び縮みしてマスが動く。
     // 演出の写しは始めに測った場所に描くので、演出の間は盤面の高さを変えず、終わった時に合わせる（fxBlock）
     if (fxN > 0 && r.style.getPropertyValue('--board-h') && r.style.getPropertyValue('--board-h') !== nbh) boardHeld = true;
@@ -3621,25 +3647,19 @@ function measureBottom() {
   }
   if (typeof layTilt === 'function') layTilt(b);
 }
-/** 返事が要る時（チェーンの確認・選択・決着）は自動で閉じてボタンを見せ、自分の番に戻ったら開き直す */
+/** 手札をしまった時の裏向きの束（操作の形）。枚数だけ見せる（中身は見せない）。手札が増減した時だけ作り直す */
 function renderHandHold() {
   const el = $('#handHold'); if (!el) return;
-  // 手札を閉じた時：開いた時と同じ大きさのカードを、画面の左下の角から扇形に飛び出させる（下の方は画面の外）
   const coming = comingToHand(ME());
-  const hand = sortHand(S, S.players[ME()].hand).filter(u => !coming.has(u));
-  const key = hand.join(',');
-  if (el.dataset.key !== key) {
-    // 一番右のカードはまっすぐ立てて全部見せ、残りは左へ扇のように傾ける。枚数が増えるほど、左のカードから自然に画面の外へはみ出す
-    // 枚数が少ない時は、カードを高めに出して見やすくする
-    const n = hand.length, step = n <= 1 ? 0 : Math.max(7, Math.min(12, 48 / (n - 1)));
-    el.style.setProperty('--lift', n <= 2 ? '.3' : n <= 4 ? '.4' : '.5');
-    el.innerHTML = hand.map((u, i) => {
-      const a = -(n - 1 - i) * step;
-      return `<span class="${faceCls(defOf(S, u))} hh-card" style="--a:${a.toFixed(1)}deg;--i:${i}">${faceHtml(u, defOf(S, u), false)}</span>`;
-    }).join('');
-    el.dataset.key = key;
+  const n = S.players[ME()].hand.filter(u => !coming.has(u)).length;
+  if (el.dataset.key !== String(n)) {
+    const k = Math.min(n, 7);
+    el.innerHTML = `<span class="hv-deck">${Array.from({ length: k }, (_, i) => `<span class="card back hv-deck-card" style="--i:${i};--r:${((i % 2 ? 1 : -1) * (1 + i * .7)).toFixed(1)}deg"></span>`).join('')}<span class="hv-count">手札 ${n}枚</span></span>`;
+    el.dataset.key = String(n);
   }
-  el.setAttribute('aria-label', `手札（${hand.length}枚）。押すか上に払うと開きます`);
+  el.setAttribute('aria-label', `手札（${n}枚）を裏向きにたたんだ束。押すと手札が開きます`);
+  const r = $('.droot'); if (r) { r.classList.toggle('cpu-on', cpuMode() && !netMode()); r.classList.toggle('hv-lefty', lefty); }
+  const um = $('#undoMini'); if (um) um.disabled = history.length === 0;
 }
 /* 自分のターンが始まったら（ドローの後のメインフェイズ1で）手札を開き、相手のターンになったら閉じる（CPU対戦） */
 let trayTurn = null, trayWantOpen = false;
@@ -3652,13 +3672,13 @@ function turnTray() {
     if (isRemote(S.turnPlayer)) { trayWantOpen = false; if (trayOpen) setTray(false); }
     else trayWantOpen = !landscape(); // 横向きでは、自分のターンになっても自動では開かない
   }
-  if (trayWantOpen && !isRemote(S.turnPlayer) && S.phase === 'main1' && humanActing() && !S.pending && S.window.kind === 'open') { trayWantOpen = false; if (!trayOpen) setTray(true); }
+  if (trayWantOpen && !isRemote(S.turnPlayer) && S.phase === 'main1' && humanActing() && !S.pending && S.window.kind === 'open') { trayWantOpen = false; if (!trayOpen && !hvPinned) setTray(true); }
 }
 /** 返事が要る時（決着・選ぶ・チェーンの確認）。この時は手札をしまってボタンを見せる */
 const trayNeedsReply = () => S.winner !== null || (humanActing() && (S.pending || (S.window.kind === 'priority' && activatableList(S, actorOf(S)).length)));
 /** No.24：演出（手札に入る・シャカパチ）が、しまっている手札を自動で開いてよい時：自分のターンで、返事待ちが無く、
  * 返事のために自動でしまった手札でもない時だけ（No.11の決定②と同じ。サーチ→選ぶ→手札に入る→また選ぶ、で開く→閉じるをくり返さない） */
-const trayMayOpen = () => !!S && S.turnPlayer === ME() && !isRemote(S.turnPlayer) && !trayNeedsReply() && !trayAuto;
+const trayMayOpen = () => !!S && S.turnPlayer === ME() && !isRemote(S.turnPlayer) && !trayNeedsReply() && !trayAuto && !hvPinned;
 function autoTray() {
   turnTray();
   if (!narrow() || !S) return;
@@ -3920,7 +3940,7 @@ function wireTray(root) {
   ['pointerup', 'pointercancel', 'touchend'].forEach(ev => t.addEventListener(ev, () => { sx = null; }));
   const swipeEnd = (dx, dy) => {
     if (aim || place || (handPress && handPress.fired)) return; // 手札の長押し・矢印の操作は、そちらで「押した」を止める
-    if (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx) * 1.2) { swiped = true; setTray(dy < 0); return; }
+    if (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx) * 1.2) { swiped = true; setView(dy < 0 ? 'normal' : 'look'); return; } // 下に払う＝卓を見る形、上に払う＝ふだんの形
     if (strummed) swiped = true;
   };
   t.addEventListener('touchstart', e => { if (!narrow() || e.touches.length !== 1) return; ty0 = e.touches[0].clientY; tx0 = e.touches[0].clientX; }, { passive: true });
@@ -4329,24 +4349,45 @@ root.addEventListener('pointerup', () => {
   if (b.hover) { selected = null; sheet = null; run(b.hover.a); }
 });
 root.addEventListener('pointercancel', () => { atkEnd(); });
-/* 手札を閉じていて、何も選んでいない普通の状態なら、画面のどこを上に払っても手札が開く */
-/* 手札の開け閉め：何も選んでいない普通の状態なら、画面のどこを上に払っても開き、下に払っても閉じる
+/* 手札の3つの見え方の切り替え（先輩 12-16）：何も選んでいない普通の状態なら、画面のどこを払っても切り替わる
+ *   左に払う＝操作の形（手札をたたんでボタンを下に大きく）／下に払う＝卓を見る形（手札は下へ）／右・上に払う＝ふだんの形
+ *   （左手モードでも払う向きは同じ。束とボタンの左右だけが入れかわる）
+ * パソコン：ホイール（下＝卓を見る・上＝ふだん・横＝操作の形とふだん）と、画面の端の［手札・操作・卓］ボタンでも同じ
  * （スマホでは上下に払うとページのスクロールとして先に取られ、pointer の「離した」が届かないことがあるので、touch でも受ける） */
 let trayGesture = null;
-const calmState = () => narrow() && S && S.winner === null && !(S.pending && !isRemote(S.pending.request.player)) && !fan && !sheet && selected === null && !aim && !place && !handPress && !batk
+const calmView = () => S && S.winner === null && !(S.pending && !isRemote(S.pending.request.player)) && !fan && !sheet && selected === null && !aim && !place && !handPress && !batk
   && $('#menu').hidden && $('#pileDlg').hidden && $('#reviewDlg').hidden;
+const calmState = () => narrow() && calmView();
 function trayGestureStart(x, y, target) {
   // ボタン・選ぶ画面の中から始めた操作は対象外
-  trayGesture = calmState() && !(target && target.closest && target.closest('button, .btn, .fan-layer, .sheet, .overlay')) ? { x, y, t: performance.now() } : null;
+  const bad = !(calmState() && !(target && target.closest && target.closest('button, .btn, .fan-layer, .sheet, .overlay')));
+  // 手札の上（なぞってシャカパチ）と、盤面のカード（引っ張って攻撃）から始めた横払いは、そちらの操作を優先する
+  trayGesture = bad ? null : { x, y, t: performance.now(), noSide: !!(target && target.closest && target.closest('#hand0, #board [data-uid]')) };
+}
+/** 払いの向きから、移る先の見え方（なければ null） */
+function viewAfterSwipe(dx, dy, noSide) {
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (ay >= 40 && ay >= ax * 1.2) return dy < 0 ? (hvm !== 'normal' ? 'normal' : null) : (hvm !== 'look' ? 'look' : null);
+  if (ax >= 56 && ax >= ay * 1.2 && !noSide) return dx < 0 ? (hvm !== 'ops' ? 'ops' : null) : (hvm !== 'normal' ? 'normal' : null);
+  return null;
 }
 function trayGestureEnd(x, y) {
   const g = trayGesture; trayGesture = null;
   if (!g || !calmState()) return;
-  const dx = x - g.x, dy = y - g.y;
-  if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
-  if (dy < 0 && !trayOpen) { setTray(true); handPressFired = true; }
-  else if (dy > 0 && trayOpen) { setTray(false); handPressFired = true; }
+  const to = viewAfterSwipe(x - g.x, y - g.y, g.noSide);
+  if (to && setView(to)) handPressFired = true;
 }
+// パソコンのホイール：下＝卓を見る形、上＝ふだんの形、横（トラックパッドの左右）＝操作の形／ふだんの形
+let wheelAt = 0;
+root.addEventListener('wheel', e => {
+  const t = e.target;
+  if (!calmView() || fxN > 0 || (t.closest && t.closest('.sheet, .overlay, .fan-layer, #log, select, textarea, input'))) return;
+  const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY), now = performance.now();
+  if (Math.max(ax, ay) < 24 || now - wheelAt < 650) return;
+  const to = viewAfterSwipe(e.deltaX * 3, e.deltaY * 3, false); // 下へスクロール＝下に払う、左へスクロール＝左に払う（先輩の言い方に合わせる）
+  if (!to) return;
+  wheelAt = now; e.preventDefault(); setView(to);
+}, { passive: false });
 root.addEventListener('pointerdown', e => trayGestureStart(e.clientX, e.clientY, e.target));
 root.addEventListener('pointerup', e => trayGestureEnd(e.clientX, e.clientY));
 // 準備画面：横に払ってページを移る（No.5）
@@ -4396,6 +4437,7 @@ root.addEventListener('click', e => {
   if (t.closest('[data-askpeek]')) { askPeek = true; renderAsk(); renderDock(); return; }
   if (t.closest('[data-askback]')) { askPeek = false; renderAsk(); renderDock(); return; }
   if (t.closest('#stopBtn')) { stopNext = !stopNext; renderDock(); return; }
+  { const hb = t.closest('[data-hv]'); if (hb) { setView(hb.dataset.hv); return; } }
   if (t.closest('#handHold')) { setTray(true); return; }
   if (t.closest('#endBtn')) { endTap(); return; }
   if (t.closest('#undoMini')) { undo(); return; }
@@ -4496,6 +4538,10 @@ try { const v = localStorage.getItem('gx-duel-fx'); if (v) $('#fxMode').value = 
 $('#fxMode').onchange = () => { try { localStorage.setItem('gx-duel-fx', $('#fxMode').value); } catch { /* 保存できない環境 */ } };
 // チェーンの確認も、この端末に覚えておく
 try { const v = localStorage.getItem('gx-duel-chain-mode'); if (v) $('#chainMode').value = v; } catch { /* 保存できない環境 */ }
+// 左手で持つ：手札の束とボタンの左右を入れかえる（この端末に覚えておく）
+try { lefty = localStorage.getItem('gx-duel-lefty') === '1'; } catch { /* 保存できない環境 */ }
+$('#leftHand').checked = lefty; $('.droot').classList.toggle('hv-lefty', lefty);
+$('#leftHand').onchange = () => { lefty = $('#leftHand').checked; $('.droot').classList.toggle('hv-lefty', lefty); try { localStorage.setItem('gx-duel-lefty', lefty ? '1' : '0'); } catch { /* 保存できない環境 */ } measureBottom(); window.dispatchEvent(new Event('resize')); };
 $('#chainMode').onchange = () => { try { localStorage.setItem('gx-duel-chain-mode', $('#chainMode').value); } catch { /* 保存できない環境 */ } if (S) render(); };
 $('#cpuSpeed').onchange = () => { try { localStorage.setItem('gx-duel-cpu-speed', $('#cpuSpeed').value); } catch { /* 保存できない環境 */ } };
 matchMedia('(max-width: 860px)').addEventListener('change', () => S && render());
