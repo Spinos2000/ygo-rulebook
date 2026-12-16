@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-0055-59288ddf09';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-0100-a4a057f5cc';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -361,7 +361,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @media (hover: none) { .pc-only { display: none } }
 /* 演出の間は、透明な幕で画面全体をおおって、どこを押しても何も起きないようにする */
 /* スマホを横にした時：召喚・攻撃・カードの演出の間だけ、盤面にかぶる手札を下へしまう（盤面は動かさない） */
-@media (max-width: 860px) and (orientation: landscape) { .droot.fx-stage .tray { transform: translateY(115%) !important; transition: transform .25s ease } }
+
 /* スマホを横にした時（指で触る画面で、横向き・高さ500以下）：盤面と下の欄が収まらず重なるので、卓の上に「縦にしてください」を全面に出す（先輩の決定C 11-26）。
    見た目だけ。対戦・タイマー・オンラインの接続はそのまま動き続け、縦に戻せば続きから遊べる。PC・タブレット・縦は変えない */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
@@ -1122,7 +1122,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 
 /* 演出中はUIを薄く消す：手札・ボタン・記録・フェイズの帯・チェーンの欄。名前とライフ（.pstrip）は残す（先輩 12-11・版をそろえて出し直し） */
 .droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: opacity .3s ease .12s, visibility 0s linear 0s }
-.droot.fx-stage .top, .droot.fx-stage .hand, .droot.fx-stage .tray, .droot.fx-stage .dock, .droot.fx-stage #chain, .droot.fx-stage .sidecol { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s linear .25s }
+/* 先輩 12-16：行動のたびに両者の手札が一瞬閉じる→演出の間も手札（.hand・.tray）は隠さない */
+.droot.fx-stage .top, .droot.fx-stage .dock, .droot.fx-stage #chain, .droot.fx-stage .sidecol { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s linear .25s }
 @media (prefers-reduced-motion: reduce) { .droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: none !important } }
 
 /* 選ぶボタンは、全部横長の長方形を縦に1列（12-11 先輩） */
@@ -1166,24 +1167,42 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot #speech .speech-text, .droot #speech .speech-who { font-family: var(--display) !important }
 #endDlg .end-stats dd { font-family: "Oswald", "Zen Kaku Gothic New", sans-serif !important; font-weight: 700 !important }
 #endDlg .end-btns button small, #endDlg .end-stats dt { font-weight: 700 !important }
+
+/* ===== 先輩 12-16 の対戦画面の直し（4・6・10）：LPの欄は名前とLPだけ・LPの間に経過時間・フェイズは盤の真ん中の空き段・番の色 ===== */
+.table { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 6px; row-gap: 8px; align-content: start }
+.table > * { grid-column: 1 / -1 }
+#side1 { grid-column: 1; order: 1 } #clock { grid-column: 2; order: 1 } #side0 { grid-column: 3; order: 1 }
+#hand1 { order: 2 } #board { order: 3 } #result { order: 4 } #chain { order: 5 } #hand0 { order: 6 } .tray { order: 7 } .dock { order: 8 }
+#hand1 { margin-top: 12px } #side1, #side0, .clock { min-height: 54px } .clock { position: relative; z-index: 7 } /* 相手の手札の扇が、LPの間の時計に重ならない高さ */
+.pstrip .tag, .pstrip .meta { display: none !important } /* 「手札○・デッキ○・召喚未」「ターン中」は出さない（番は色で分かる） */
+.clock { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 2px; font-family: var(--num); font-weight: 700; font-size: 12px; line-height: 1.25; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums }
+.clock i { font-style: normal; font-family: var(--body); font-size: 10px; font-weight: 700; color: var(--sub); margin-right: 3px }
+.droot.turn-me #side0 { background: color-mix(in srgb, var(--me) 22%, var(--panel)); border-color: var(--me); box-shadow: 0 0 0 2px color-mix(in srgb, var(--me) 50%, transparent) }
+.droot.turn-opp #side1 { background: color-mix(in srgb, var(--opp) 22%, var(--panel)); border-color: var(--opp); box-shadow: 0 0 0 2px color-mix(in srgb, var(--opp) 50%, transparent) }
+.droot.turn-me #board .zone:not(.opp) { border: 1.5px solid var(--me); box-shadow: inset 0 0 8px color-mix(in srgb, var(--me) 40%, transparent) }
+.droot.turn-opp #board .zone.opp { border: 1.5px solid var(--opp); box-shadow: inset 0 0 8px color-mix(in srgb, var(--opp) 40%, transparent) }
+.phase-axis { grid-column: 2 / 7; grid-row: 5; position: relative; align-self: stretch; min-height: 22px; pointer-events: none; z-index: 4 }
+.phase-axis .pa-line { position: absolute; left: 2%; right: 2%; top: 50%; height: 2px; transform: translateY(-50%); background: color-mix(in srgb, var(--mat-ink) 60%, transparent); border-radius: 2px }
+.phase-axis .pa-tick { position: absolute; top: 50%; left: calc((var(--i) + .5) / 6 * 100%); transform: translate(-50%, -50%); padding: 1px 5px; border-radius: 5px; background: var(--mat-2); color: var(--mat-ink); font-family: var(--num); font-weight: 700; font-size: 11px; line-height: 1.3; letter-spacing: .04em; opacity: .8 }
+.phase-axis .pa-tick.past { opacity: .5 }
+.phase-axis .pa-tick.cur { opacity: 1; background: var(--accent); color: var(--accent-ink, #fff) }
+.phase-axis .pa-mark { position: absolute; top: 50%; left: calc((var(--cur, 0) + .5) / 6 * 100%); width: 34px; height: 22px; margin: -11px 0 0 -17px; border-radius: 7px; border: 2px solid var(--accent); box-shadow: 0 0 10px var(--accent); transition: left .55s cubic-bezier(.3, .8, .3, 1); animation: paBlink 1s ease-in-out infinite }
+@keyframes paBlink { 50% { opacity: .2 } }
+@media (prefers-reduced-motion: reduce) { .phase-axis .pa-mark { animation: none; transition: none } }
+@media (max-width: 860px) { #side1, #side0, .clock { min-height: 60px } .phase-axis .pa-tick { font-size: 10px; padding: 0 3px } .phase-axis .pa-mark { width: 28px; height: 18px; margin: -9px 0 0 -14px } .clock { font-size: 11px } }
 ${HV_CSS}`;
 
 export const MARKUP = `
 <div class="droot">
 <header class="top">
   <h1>GX環境 デュエル卓</h1>
-  <div class="turn"><span id="turnInfo"></span><ol id="phases" aria-label="フェイズ"></ol></div>
-  <div class="topbtns">
-    <button class="btn small ghost" id="soundBtn" aria-pressed="true" title="効果音のオン・オフ">音 オン</button>
-    <button class="btn small ghost" id="undo" title="ひとつ戻す（Ctrl+Z）" aria-label="ひとつ戻す"><span aria-hidden="true">↶</span><span class="bl"> ひとつ戻す</span></button>
-    <button class="btn small" id="menuBtn" aria-haspopup="dialog" aria-label="メニュー"><span aria-hidden="true">☰</span><span class="bl"> メニュー</span></button>
-    <button class="btn small" id="closeDuel" hidden aria-label="ルールブックに戻る">✕<span class="long"> ルールブックに戻る</span></button>
-  </div>
+  <div class="turn"><span id="turnInfo"></span></div>
 </header>
 
 <div class="app">
   <main class="table" aria-label="デュエル">
     <div class="pstrip opp" id="side1"><span class="who"></span><span class="lp" title="LP（ライフポイント）：0になると負け"></span><span class="tag" hidden></span><span class="think" id="cpuThink" hidden aria-live="polite">考え中…</span><span class="meta"></span></div>
+    <div class="clock" id="clock" aria-label="経過時間"><span class="ck-t"></span><span class="ck-a"></span></div>
     <div class="hand opp" id="hand1"></div>
     <div id="board"></div>
     <div id="result" hidden></div>
@@ -1192,7 +1211,7 @@ export const MARKUP = `
     <div class="pstrip me" id="side0"><span class="who"></span><span class="lp" title="LP（ライフポイント）：0になると負け"></span><span class="tag" hidden></span><span class="meta"></span></div>
     <div class="dock" id="dock">
       <div class="dock-status"><span id="actor"></span><span id="actorHint"></span><span id="oppInfo"></span></div>
-      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">自動パスを止める</button><button class="btn small" id="reviewBtn" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg> 勝率の振り返り</button><button class="btn small" id="logBtn">記録</button><button class="btn small" id="homeBtn" type="button" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg> ホームへ</button><button class="btn small mini-only" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small mini-only end-btn" id="endBtn" type="button" hidden>エンド</button></div>
+      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">自動パスを止める</button><button class="btn small" id="reviewBtn" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg> 勝率の振り返り</button><button class="btn small" id="logBtn">記録</button><button class="btn small" id="homeBtn" type="button" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg> ホームへ</button><button class="btn small" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small" id="menuBtn" aria-haspopup="dialog" aria-label="メニュー"><span aria-hidden="true">☰</span><span class="bl"> メニュー</span></button><button class="btn small" id="closeDuel" hidden aria-label="ルールブックに戻る">✕<span class="long"> ルールブックに戻る</span></button><button class="btn small danger" id="surrenderDock" type="button" hidden>降参する</button><button class="btn small mini-only end-btn" id="endBtn" type="button" hidden>エンド</button></div>
       <div class="dock-acts"><div id="phaseBtns"></div><button class="btn primary go" id="goBtn"></button></div>
     </div>
   </main>
@@ -1235,7 +1254,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261217-0055</p>
+    <p class="menu-note ver">版：20261217-0100</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

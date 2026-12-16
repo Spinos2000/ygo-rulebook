@@ -1,7 +1,7 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-0055-59288ddf09';
-import { CARD_POOL } from '../data/cardpool.js?v=20261217-0055-59288ddf09';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-0100-a4a057f5cc';
+import { CARD_POOL } from '../data/cardpool.js?v=20261217-0100-a4a057f5cc';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -119,6 +119,19 @@ export const SCENES          = [
       { name: '卓を見る形', spec: { do: 'view', mode: 'look' }, shots: [900] },
       { name: 'ふだんへ戻す', spec: { do: 'view', mode: 'normal' }, shots: [900] },
     ],
+  },
+  {
+    id: 'opp-turn-view', title: '相手の番の見え方', say: '相手のターン中は常に手札が見えている・どちらの番か色で分かる・フェイズは盤の真ん中に表示',
+    check: '相手の番でも自分の手札の扇が開いたまま。CPUのLPの欄と相手側のマスの枠が青、フェイズの軸が進む。相手の手札は裏',
+    first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER], mzone: ['6118'] }, { hand: [FILLER, FILLER, FILLER], mzone: ['7094'] }],
+    cpu: [],
+    steps: [{ name: 'CPUの番を見る', spec: { do: 'wait' }, shots: [0, 1500, 3500, 6000] }],
+  },
+  {
+    id: 'surrender-btn', title: '降参ボタン（自分の6回目の番）', say: 'サレンダーボタン。自分のターンを5ターン過ぎると出現する',
+    check: '下の枠に「降参する」が出る（2回押して確定）。3ターン目では出ない',
+    turn: 11, sides: [{ hand: [FILLER, FILLER], mzone: ['6118'] }, { hand: [FILLER, FILLER], mzone: ['7094'] }],
+    steps: [{ name: '6回目の番', spec: { do: 'wait' }, shots: [800] }],
   },
 ];
 

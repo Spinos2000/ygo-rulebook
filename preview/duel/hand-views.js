@@ -59,9 +59,9 @@ export const HV_CSS = `
 .droot.hv-ops #phaseBtns:empty, .droot.hv-look #phaseBtns:empty, .droot.hv-ops .dock.free #phaseBtns, .droot.hv-look .dock.free #phaseBtns { display: none }
 .droot.hv-ops #phaseBtns .btn, .droot.hv-look #phaseBtns .btn { flex: 1 1 auto; min-height: 44px; padding: 4px 12px; font-size: 14px; white-space: normal }
 /* 小さなボタン（自動パスを止める・記録・勝率の振り返り・ホームへ）は、並べて1段に */
-.droot.hv-ops :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]), .droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]) { grid-column: 1 / -1; order: 3; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; font-size: 13px; font-weight: 800; padding: 2px 10px; white-space: normal; line-height: 1.2; text-align: center }
+.droot.hv-ops :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn, #menuBtn, #closeDuel, #surrenderDock):not([hidden]), .droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn, #menuBtn, #closeDuel, #surrenderDock):not([hidden]) { grid-column: 1 / -1; order: 3; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; font-size: 13px; font-weight: 800; padding: 2px 10px; white-space: normal; line-height: 1.2; text-align: center }
 .droot.hv-ops #stopBtn::before, .droot.hv-look #stopBtn::before { content: none }
-.droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]) { grid-column: auto }
+.droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn, #menuBtn, #closeDuel, #surrenderDock):not([hidden]) { grid-column: auto }
 .droot.hv-ops #stopBtn, .droot.hv-look #stopBtn { font-size: 13px }
 .droot.hv-ops #homeBtn, .droot.hv-look #homeBtn { font-size: 13px } .droot.hv-ops #homeBtn::before, .droot.hv-look #homeBtn::before { content: none }
 /* 親指のボタン：巻き戻し・エンド（2度押し）・進む。いちばん下・いちばん外側が押しやすい */
@@ -83,12 +83,11 @@ export const HV_CSS = `
 .droot.hv-lefty.hv-ops #undoMini { order: 6 } .droot.hv-lefty.hv-ops #endBtn { order: 5 }
 .droot.hv-lefty.hv-look #undoMini { order: 7 } .droot.hv-lefty.hv-look #goBtn { order: 5 } .droot.hv-lefty.hv-look #endBtn { order: 6 }
 .droot.hv-lefty.hv-look .dock { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) }
-/* 巻き戻しはCPU対戦だけ（2人・オンラインでは出さない） */
-.droot:not(.cpu-on) #undoMini { display: none !important }
+/* 巻き戻しは、上のボタンを無くした分、下の枠に常に出す（オンラインだけは duel-ui.js の .net-on で隠れる） */
 
 /* ----- パソコン：自分のLPの欄は、ボタンの欄の上に置く（スマホは上の帯のまま） ----- */
 @media (min-width: 861px) {
-  .droot.hv-ops #side0, .droot.hv-look #side0 { position: fixed; left: 10px; right: 10px; bottom: var(--dock-h, 0px); z-index: 8; margin: 0 }
+  /* 先輩 12-16：LPの欄は、どの形でも上に2つ並べる（PCも同じ形） */
 }
 
 /* ----- 画面の端の小さな切り替えボタン（パソコン）：手札／操作／卓 ----- */
