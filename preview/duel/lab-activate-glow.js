@@ -1,13 +1,14 @@
-// 効果発動の光（全部の札に共通・12-16 演出／12-16 作り直し：カードの枠から波紋のように広がる光）。
-// build({ host, kind:'spell'|'trap'|'monster', cards:[{ zone, seat, uid, rect?, angle? }] })
-//   札は動かさない・本物の札も隠さない（lab-tribe45.js の build の ctx.glow）。札の枠の形の光が、外へ3重の輪になって広がって消える。札の面は覆わない。背景は出さない。卓は26度のまま
-//   種類で色が分かれる：魔法＝緑、罠＝赤紫、モンスター効果＝橙。約1.6秒。音はまだ
-// 6素材：メイン背景＝床に広がる光の輪・メインオブジェクト＝枠の形の発光する金属の輪（3本）・メインオブジェクトエフェクト＝輪から立ちのぼる光の壁
-//        サブオブジェクト＝札の縁で一瞬はじける光の粒・メインエフェクト＝輪を走る光と外へ広がる波・背景エフェクト＝輪から立ちのぼる光の粒と低い霧
+// 効果発動の光（全部の札に共通・12-16 演出／12-16 作り直し：縁にぴったり沿う薄い膜が光り続け、縁から小さな波紋がくり返し広がる）。
+// build({ host, kind:'spell'|'trap'|'monster', cards:[{ zone, seat, uid, rect?, angle? }] }) → api（draw(t)・end・dispose に加えて stop()）
+//   光らせ始める＝build して draw(t) を回す。止めるまで光り続ける（api.end はとても大きい）。stop() を呼ぶと0.3秒で消えて api.end がその時刻＋0.3秒になる
+//   （対戦では、チェーンの窓が閉じて処理が始まる時に stop() を呼ぶ）。札は動かさない・本物の札も隠さない・札の面は覆わない・背景は出さない・卓は26度のまま
+//   種類で色が分かれる：魔法＝緑、罠＝赤紫、モンスター効果＝橙。音はまだ
+// 6素材：メイン背景＝縁のすぐ外の床に広がる光と小さな輪・メインオブジェクト＝縁にぴったり沿う発光する薄い金属の縁取り（と小さな波紋の縁）・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
+//        サブオブジェクト＝縁の上を走る明るい光の点・メインエフェクト＝縁から少しだけ広がってくり返す波紋・背景エフェクト＝膜から立ちのぼる光の粒と低い霧
 import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270102000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
-const { H, seg, io, out, lerp, bump, NOISE, puffs } = kit;
+const { H, seg, io, out, lerp, NOISE, puffs } = kit;
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 
 /* 種類ごとの色（main＝光、light＝一番明るい所） */
@@ -16,8 +17,8 @@ export const KIND = {
   trap: { label: '罠', main: [1, .2, .72], light: [1, .8, .95], hex: 0xe0289c },
   monster: { label: 'モンスター効果', main: [1, .52, .1], light: [1, .9, .6], hex: 0xff8a1c },
 };
-export const DUR = 1600;
-const RINGS = 3, GAP = 230, SPAN = 920;
+export const FADE = 320, BIG = 1e9;
+const CYCLE = 1000, RIPPLES = 2;
 
 /* 角丸の四角の外周を、0〜1で一周する点（枠の形） */
 function rrPoint(q, hw, hh, r) {
@@ -30,30 +31,30 @@ function rrPoint(q, hw, hh, r) {
   return [-a, hh];
 }
 
-function glowTheme({ here, U, deg }, kind) {
-  const K = KIND[kind] || KIND.spell, w = U * .74, hc = w * 344 / 236, gap = w * .05, hw = w * .5 + gap, hh = hc * .5 + gap, rc = w * .09, tubeR = w * .045, wallH = w * .3, spread = w * .85;
+function glowTheme({ here, U, deg }, kind, ctl) {
+  const K = KIND[kind] || KIND.spell, w = U * .74, hc = w * 344 / 236, gap = w * .028, hw = w * .5 + gap, hh = hc * .5 + gap, rc = w * .075, tubeR = w * .02, wallH = w * .15, spread = w * .2;
   const c0 = new THREE.Vector3(...K.main), c1 = new THREE.Vector3(...K.light), mainC = new THREE.Color(...K.main);
   const N = 140;
 
-  /* ① 床：枠の形の光の輪が外へ広がる（札の面の上は光らせない） */
+  /* ① 床：縁のすぐ外の光と、小さな波紋の輪（札の面の上は光らせない） */
   const fu = { k: { value: 0 }, O: { value: new THREE.Vector3() }, A: { value: new THREE.Vector3() }, flash: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, half: { value: new THREE.Vector2(hw, hh) }, time: { value: 0 }, sweep: { value: 0 } };
-  const FW = w * 3.6, FH = hc * 2.5;
+  const FW = w * 2.2, FH = hc * 1.7;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), new THREE.ShaderMaterial({
     uniforms: fu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS,
     fragmentShader: `varying vec2 v; uniform float k, flash, time, sweep; uniform vec3 O, A, c0, c1; uniform vec2 half; float sq(float x){ return x * x; } ${NOISE}
       float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
-      float ring(float d, float o, float a){ float x = (d - o) * ${(16 / w).toFixed(3)}; return exp(-x * x) * a + exp(-sq((d - o) * ${(5 / w).toFixed(3)})) * a * .25; }
+      float ring(float d, float o, float a){ float x = (d - o) * ${(46 / w).toFixed(3)}; return exp(-x * x) * a + exp(-sq((d - o) * ${(14 / w).toFixed(3)})) * a * .3; }
       void main(){ vec2 p = (v - .5) * vec2(${FW.toFixed(4)}, ${FH.toFixed(4)}); float d = box(p, half, ${rc.toFixed(4)});
         if (d < 0.) discard;
-        float ang = atan(p.y, p.x) / 6.2832 + .5, run = .6 + .6 * exp(-sq(fract(ang - sweep + .5) - .5) * 40.);
-        float nz = .7 + .3 * fb(p * ${(3 / w).toFixed(3)} + time);
+        float ang = atan(p.y, p.x) / 6.2832 + .5, run = .75 + .5 * exp(-sq(fract(ang - sweep + .5) - .5) * 40.);
+        float nz = .8 + .2 * fb(p * ${(4 / w).toFixed(3)} + time);
         float r = ring(d, O.x, A.x) + ring(d, O.y, A.y) + ring(d, O.z, A.z);
-        float edge = exp(-d * ${(14 / w).toFixed(3)}) * flash;
-        float al = (r * run * nz + edge) * k;
-        if (al < .01) discard; gl_FragColor = vec4(mix(c0, c1, clamp(edge * .6 + r * .35, 0., 1.)) * al, min(1., al)); }` }));
+        float edge = exp(-d * ${(26 / w).toFixed(3)}) * (.55 + flash);
+        float al = (r * run * nz + edge * run * nz * .75) * k;
+        if (al < .01) discard; gl_FragColor = vec4(mix(c0, c1, clamp(edge * .5 + r * .3, 0., 1.)) * al, min(1., al)); }` }));
   floor.position.z = .058; floor.renderOrder = -1.4; here.add(floor);
 
-  /* ② 枠の形の太い光の輪（発光する金属）3本 ＋ ③ 輪から立ちのぼる光の壁 */
+  /* ② 縁にぴったり沿う発光する薄い金属の縁取り（0番＝ずっと光る膜の縁／1・2番＝くり返す波紋）＋ ③ 縁に沿って立つ薄い光の膜 */
   class RR extends THREE.Curve { getPoint(t, tg = new THREE.Vector3()) { const p = rrPoint(t, hw, hh, rc); return tg.set(p[0], p[1], 0); } }
   const tubeG = new THREE.TubeGeometry(new RR(), N, tubeR, 8, true);
   const wallG = (() => {
@@ -61,63 +62,74 @@ function glowTheme({ here, U, deg }, kind) {
     for (let i = 0; i <= N; i++) { const p = rrPoint(i / N, hw, hh, rc); pos.push(p[0], p[1], 0, p[0], p[1], wallH); uvs.push(i / N, 0, i / N, 1); if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); return g;
   })();
-  const rings = Array.from({ length: RINGS }, (_, i) => {
+  const rings = Array.from({ length: RIPPLES + 1 }, (_, i) => {
     const mat = new THREE.MeshStandardMaterial({ color: 0x22232a, metalness: .85, roughness: .28, envMapIntensity: 1.6, emissive: mainC, emissiveIntensity: 0, transparent: true, opacity: 0, depthWrite: false });
     const tube = new THREE.Mesh(tubeG, mat); tube.position.z = .06 + tubeR; tube.renderOrder = 3.2; here.add(tube);
     const wu = { k: { value: 0 }, sweep: { value: 0 }, time: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, seed: { value: i * 3.7 } };
     const wall = new THREE.Mesh(wallG, new THREE.ShaderMaterial({
       uniforms: wu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: VS,
       fragmentShader: `varying vec2 v; uniform float k, sweep, time, seed; uniform vec3 c0, c1; float sq(float x){ return x * x; } ${NOISE}
-        void main(){ float n = fb(vec2(v.x * 14. + seed, v.y * 2.4 - time * 2.4)); float body = pow(1. - v.y, 1.5) * smoothstep(.1, .62, n + .28);
-          float run = exp(-sq(fract(v.x - sweep + .5) - .5) * 50.); float a = (body * (.5 + run * 1.2) + exp(-v.y * 16.) * .8) * k; if (a < .01) discard;
-          gl_FragColor = vec4(mix(c0, c1, clamp(exp(-v.y * 7.) * .6 + run * .5, 0., 1.)) * a, min(1., a)); }` }));
+        void main(){ float n = fb(vec2(v.x * 16. + seed, v.y * 2.2 - time * 1.8)); float body = pow(1. - v.y, 1.3) * smoothstep(.05, .55, n + .3);
+          float run = exp(-sq(fract(v.x - sweep + .5) - .5) * 60.); float a = (body * (.5 + run * 1.1) + exp(-v.y * 12.) * .7) * k; if (a < .01) discard;
+          gl_FragColor = vec4(mix(c0, c1, clamp(exp(-v.y * 6.) * .6 + run * .5, 0., 1.)) * a, min(1., a)); }` }));
     wall.position.z = .058; wall.renderOrder = 3.3; here.add(wall);
     return { tube, mat, wall, wu };
   });
 
-  const mist = puffs(here, LIGHT ? 6 : 10, deg);
-  const lamp = new THREE.PointLight(mainC, 0, w * 6, 1.5); lamp.position.set(0, 0, w * .8); here.add(lamp);
+  const mist = puffs(here, LIGHT ? 4 : 7, deg);
+  const lamp = new THREE.PointLight(mainC, 0, w * 5, 1.5); lamp.position.set(0, 0, w * .7); here.add(lamp);
 
-  const ringState = t => Array.from({ length: RINGS }, (_, i) => {
-    const t0 = i * GAP, tt = seg(t, t0, t0 + SPAN), o = out(tt) * spread * (1 - i * .08);
-    return { tt, o, a: seg(t, t0, t0 + 70) * (1 - io(seg(t, t0 + SPAN * .45, t0 + SPAN + 140))) * (1 - i * .12), sx: (hw + o) / hw, sy: (hh + o) / hh };
-  });
+  /* いまの状態：0番＝縁にぴったり（ずっと）、1・2番＝縁から少しだけ広がって消える波紋（CYCLE ごとにくり返す） */
+  const state = t => {
+    const tail = ctl.stopT == null ? 1 : 1 - io(seg(t, ctl.stopT, ctl.stopT + FADE)), intro = seg(t, 0, 180);
+    const R = [{ o: 0, a: intro * (.8 + .2 * Math.sin(t / 1000 * 7)), s: 0 }];
+    for (let j = 0; j < RIPPLES; j++) {
+      const ph = (((t + j * CYCLE / RIPPLES) % CYCLE) / CYCLE), live = t > j * CYCLE / RIPPLES;
+      R.push({ o: out(ph) * spread, a: live ? intro * Math.pow(1 - ph, 1.4) * seg(ph, 0, .06) * .9 : 0, s: ph });
+    }
+    for (const r of R) { r.sx = (hw + r.o) / hw; r.sy = (hh + r.o) / hh; }
+    return { R, tail, intro };
+  };
 
   return {
     rim: K.main, dust: [K.main, K.main], quakes: [],
     lights: [0x909098, 0xf2f2f6],
     paint(t, time) {
-      const R = ringState(t), flash = bump(t, 0, 380) * 1.3, tail = 1 - io(seg(t, 1350, 1600));
-      fu.O.value.set(R[0].o, R[1].o, R[2].o); fu.A.value.set(R[0].a, R[1].a, R[2].a); fu.flash.value = flash; fu.k.value = tail; fu.time.value = time; fu.sweep.value = t / 1000 * .9;
+      const { R, tail, intro } = state(t), flash = 1 - seg(t, 0, 420);
+      fu.O.value.set(R[0].o, R[1].o, R[2].o); fu.A.value.set(R[0].a * .5, R[1].a, R[2].a); fu.flash.value = flash; fu.k.value = tail * intro; fu.time.value = time % 50; fu.sweep.value = t / 1000 * .7 % 1;
       rings.forEach((r, i) => {
-        const s = R[i], on = s.a > .01 && s.tt < 1;
+        const s = R[i], on = s.a > .01 && tail > .005;
         r.tube.visible = r.wall.visible = on; if (!on) return;
-        r.tube.scale.set(s.sx, s.sy, 1); r.wall.scale.set(s.sx, s.sy, 1);
-        r.mat.opacity = Math.min(1, s.a * 1.4); r.mat.emissiveIntensity = (1.4 + 1.6 * (1 - s.tt) + .3 * Math.sin(time * 12 + i)) * s.a * tail;
-        r.wu.k.value = s.a * tail * (.9 + .15 * Math.sin(time * 14)); r.wu.sweep.value = t / 1000 * .8 + i * .3; r.wu.time.value = time;
+        r.tube.scale.set(s.sx, s.sy, 1); r.wall.scale.set(s.sx, s.sy, i ? .55 : 1);
+        r.mat.opacity = Math.min(1, s.a * 1.5) * tail; r.mat.emissiveIntensity = (i ? 2 : 2.3 + .6 * Math.sin(time * 6)) * s.a * tail;
+        r.wu.k.value = s.a * tail * (1.15 + .15 * Math.sin(time * 9)) * (i ? .9 : 1.15); r.wu.sweep.value = (t / 1000 * .7 + i * .3) % 1; r.wu.time.value = time % 50;
       });
       for (let n = 0; n < mist.n; n++) {
-        const i = n % RINGS, s = R[i], born = i * GAP + H(n + 300) * 300, q = seg(t, born, born + 600 + H(n + 301) * 200); if (q <= 0 || q >= 1) { mist.off(n); continue; }
-        const r = rrPoint(H(n + 302), hw + s.o, hh + s.o, rc + s.o); mist.put(n, r[0], r[1], .07 + q * w * .1, w * (.2 + H(n + 303) * .18), Math.sin(q * Math.PI) * .2 * tail, q, K.main.map(x => x * .35), K.main, H(n + 304) * 6);
+        const per = 1600 + H(n + 301) * 900, q = ((t + H(n + 300) * per) % per) / per, r = rrPoint(H(n + 302), hw, hh, rc);
+        mist.put(n, r[0], r[1], .07 + q * w * .1, w * (.16 + H(n + 303) * .14), Math.sin(q * Math.PI) * .1 * tail * intro, q, K.main.map(x => x * .35), K.main, H(n + 304) * 6);
       }
-      lamp.intensity = w * w * (.8 + 2.4 * flash) * tail * Math.max(R[0].a, R[1].a, R[2].a);
+      lamp.intensity = w * w * (.5 + .25 * Math.sin(time * 6) + flash * 1.2) * tail * intro;
     },
     motes(t, motes) {
-      const R = ringState(t), tail = 1 - io(seg(t, 1300, 1600));
-      for (let n = 0; n < (LIGHT ? 48 : 84); n++) {                              // 輪から立ちのぼる光の粒
-        const i = n % RINGS, s = R[i], born = i * GAP + 40 + H(n + 60) * 560, q = seg(t, born, born + 420 + H(n + 61) * 260); if (q <= 0 || q >= 1) continue;
-        const r = rrPoint(H(n + 62), hw + s.o, hh + s.o, rc + s.o);
-        motes.put(r[0], r[1], .07 + out(q) * w * (.15 + H(n + 63) * .4), w * (.024 + H(n + 64) * .034), n % 3 ? K.main.map(x => x * 2.6) : K.light.map(x => x * 2.2), Math.sin(q * Math.PI) * tail);
+      const { tail, intro } = state(t);
+      for (let n = 0; n < (LIGHT ? 26 : 44); n++) {                              // 膜から立ちのぼる光の粒（くり返し）
+        const per = 700 + H(n + 61) * 500, q = ((t + H(n + 60) * per) % per) / per, r = rrPoint(H(n + 62), hw, hh, rc);
+        motes.put(r[0], r[1], .07 + out(q) * w * (.1 + H(n + 63) * .22), w * (.016 + H(n + 64) * .022), n % 3 ? K.main.map(x => x * 2.6) : K.light.map(x => x * 2.2), Math.sin(q * Math.PI) * tail * intro);
       }
-      const f = seg(t, 0, 380); if (f > 0 && f < 1) for (let n = 0; n < (LIGHT ? 20 : 36); n++) {   // 札の縁で一瞬はじける光
-        const e = rrPoint(H(n + 90), hw, hh, rc), a = Math.atan2(e[1], e[0]), d = out(f) * w * (.05 + H(n + 91) * .22);
-        motes.put(e[0] + Math.cos(a) * d, e[1] + Math.sin(a) * d, .08 + Math.sin(f * Math.PI) * w * H(n + 92) * .22, w * (.028 + H(n + 93) * .028), K.light.map(x => x * 2.4), 1 - f);
+      for (let n = 0; n < 3; n++) {                                               // 縁の上を走る明るい光の点（サブオブジェクト）
+        const r = rrPoint((t / 1600 + n / 3) % 1, hw, hh, rc); motes.put(r[0], r[1], .08 + tubeR, w * .05, K.light.map(x => x * 3), tail * intro);
       }
     },
   };
 }
 
+/* 光らせ始める＝build して draw(t) を回す／止める＝api.stop()。stop() の後 api.end は「止めた時刻＋0.3秒」になる（呼び出し側は draw(t) を回し続け、t >= api.end で dispose する） */
 export function build(ctx) {
-  const kind = ctx.kind in KIND ? ctx.kind : 'spell';
-  return tribeBuild({ ...ctx, kind: 'glow', glow: true, dur: DUR, slam: 99999, small: true, theme: e => glowTheme(e, kind) });
+  const kind = ctx.kind in KIND ? ctx.kind : 'spell', ctl = { stopT: null };
+  const api = tribeBuild({ ...ctx, kind: 'glow', glow: true, dur: BIG, slam: 99999, small: true, theme: e => glowTheme(e, kind, ctl) });
+  let last = 0; const draw = api.draw;
+  api.end = BIG;
+  api.draw = function (t) { last = t; return draw.call(this, t); };
+  api.stop = function () { if (ctl.stopT != null || this.end === 0) return; ctl.stopT = last; this.end = last + FADE; };
+  return api;
 }

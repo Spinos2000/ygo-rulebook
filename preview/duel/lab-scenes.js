@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270102000000'), import('./lab-race45.js?v=20270102000000'), import('./lab-activate-glow.js?v=20270106000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270102000000'), import('./lab-race45.js?v=20270102000000'), import('./lab-activate-glow.js?v=20270107000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -584,6 +584,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
   const PLACE = { field: '場', hand: '手札', grave: '墓地' }; let place = 'field', gSide = 0;
   const CODE = { spell: CARDS[0].code, trap: '4887', monster: '4041' };
+  let glowC = null;                                      // いま光っているもの（「処理へ」で api.stop() を呼ぶ）
   const glowScene = async kind => {
     reset(); busy = true; if (place === 'hand') openHand(); else closeHand();
     const my = run, seat = gSide, zone = place === 'grave' ? `${seat}:gy` : place === 'hand' ? `${seat}:mz:2` : kind === 'monster' ? `${seat}:mz:${seat ? 3 : 1}` : `${seat}:st:2`;
@@ -597,7 +598,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
       const win = { fx3dCard: faceOf, fx3dBack: () => backImg(), fx3dRoot: () => root(), fx3dView: () => view.view(), fx3dHide: () => {}, fx3dLook: () => {}, fx3dOverlay: canvas => { if (place === 'hand') { canvas.style.zIndex = '9999'; document.body.appendChild(canvas); } else root().appendChild(canvas); } };
       const m = el ? new DOMMatrixReadOnly(getComputedStyle(el).transform) : null, angle = m ? Math.atan2(m.b, m.a) : 0;
       c.api = glowMod.build({ host: win, kind, cards: [{ uid: 0, code: CODE[kind], seat, zone, rect, angle }] });
-      cast = c;
+      cast = c; glowC = c;
       const tick = now => {
         c.raf = requestAnimationFrame(tick);
         if (c.t0 === null) c.t0 = now;
@@ -609,6 +610,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
     } catch (e) { fail(e); }
   };
   for (const [kind, label] of [['spell', '魔法'], ['trap', '罠'], ['monster', 'モンスター効果']]) add(label, () => setTimeout(() => glowScene(kind), 80));
+  add('処理へ', () => { if (glowC?.api?.stop) glowC.api.stop(); });   // チェーンの窓が閉じて処理が始まる時の見本：光がすっと消える
   const where = add('場', () => { const keys = Object.keys(PLACE); place = keys[(keys.indexOf(place) + 1) % keys.length]; where.textContent = PLACE[place]; where.setAttribute('aria-label', `光る札の場所：${PLACE[place]}`); reset(); });
   where.style.borderStyle = 'dashed'; where.setAttribute('aria-label', '光る札の場所：場');
   const side = add('自分', () => { gSide = gSide ? 0 : 1; side.textContent = gSide ? '相手' : '自分'; reset(); });
