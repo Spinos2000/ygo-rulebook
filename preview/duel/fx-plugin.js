@@ -359,7 +359,7 @@ export function createFxPlugin(deps = {}) {
       const view = boardWindow(root, env), now = view.view(), zone = now.cards[o.uid]?.zone;
       if (!zone) return false; // 手札など、場にいない札には付けない
       const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
-      const host = { fx3dRoot: () => root, fx3dView: () => now, fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { root.appendChild(canvas); } };
+      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { root.appendChild(canvas); } };
       const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone }] });
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }
       const g = { api, stopped: false }; glows.set(o.uid, g);
