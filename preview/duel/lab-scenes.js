@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270109000000'), import('./lab-race45.js?v=20270109000000'), import('./lab-activate-glow.js?v=20270109000000'), import('./lab-link-glow.js?v=20270109000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270112000000'), import('./lab-race45.js?v=20270112000000'), import('./lab-activate-glow.js?v=20270112000000'), import('./lab-link-glow.js?v=20270112000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -585,7 +585,10 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   const PLACE = { field: '場', hand: '手札', grave: '墓地' }; let place = 'field', gSide = 0;
   const CODE = { spell: CARDS[0].code, trap: '4887', monster: '4041' };
   let glowC = null;                                      // いま光っているもの（「処理へ」で api.stop() を呼ぶ）
+  let glowKey = null, glowRz = 0;   // 大きさが変わったら、見本は札の四角を測り直してやり直す
+  addEventListener('resize', () => { if (!glowC || bar.dataset.page !== 'glow' || !glowKey) return; clearTimeout(glowRz); glowRz = setTimeout(() => glowScene(glowKey), 900); });
   const glowScene = async kind => {
+    glowKey = kind;
     reset(); busy = true; if (place === 'hand') openHand(); else closeHand();
     const my = run, seat = gSide, zone = place === 'grave' ? `${seat}:gy` : place === 'hand' ? `${seat}:mz:2` : kind === 'monster' ? `${seat}:mz:${seat ? 3 : 1}` : `${seat}:st:2`;
     if (place === 'field' && kind !== 'monster') putCard(zone, CODE[kind]);
@@ -636,7 +639,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
     three: { label: '3組いっしょ', put: [['0:st:1', CARDS[0].code], ['0:st:3', '4887']], pairs: [['0:st:1', '0:mz:1'], ['0:mz:3', '1:mz:1'], ['0:st:3', '1:mz:3']] },
   };
   const linkScene = async key => {
-    const spec = SPEC[key]; reset(); busy = true; closeHand(); say(spec.label);
+    const spec = SPEC[key]; lastKey = key; reset(); busy = true; closeHand(); say(spec.label);
     const my = run;
     try {
       for (const [zone, code] of spec.put) putCard(zone, code);
@@ -663,6 +666,9 @@ async function tribeScene(kind, card, my, entry, index, gone) {
       c.raf = requestAnimationFrame(tick);
     } catch (e) { fail(e); }
   };
+  // 画面の大きさ・向きが変わったら、卓の位置が変わるので、つながりの光は測り直して始めからやり直す（対戦につなぐ時も同じ：サイズが変わったら作り直す）
+  let lastKey = null, rzT = 0; const linkSize = () => innerWidth + 'x' + innerHeight;
+  addEventListener('resize', () => { if (!linkC || bar.dataset.page !== 'link' || !lastKey) return; clearTimeout(rzT); rzT = setTimeout(() => linkScene(lastKey), 900); });
   for (const [key, label] of [['equip', '装備'], ['union', 'ユニオン'], ['trap', '罠'], ['three', '3組']]) add(label, () => setTimeout(() => linkScene(key), 80));
   add('押す', () => { linkC?.api?.pulse?.(); });
   add('外す', () => { linkC?.api?.stop?.(); });

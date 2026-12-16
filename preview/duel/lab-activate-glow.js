@@ -5,7 +5,7 @@
 //   種類で色が分かれる：魔法＝緑、罠＝赤紫、モンスター効果＝橙。音はまだ
 // 6素材：メイン背景＝縁のすぐ外の床に広がる光と小さな輪・メインオブジェクト＝縁にぴったり沿う発光する薄い金属の縁取り（と小さな波紋の縁）・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁の上を走る明るい光の点・メインエフェクト＝縁から少しだけ広がってくり返す波紋・背景エフェクト＝膜から立ちのぼる光の粒と低い霧
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270109000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270112000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, NOISE, puffs } = kit;
@@ -125,11 +125,29 @@ function glowTheme({ here, U, deg, cw, ch }, kind, ctl) {
 
 /* 光らせ始める＝build して draw(t) を回す／止める＝api.stop()。stop() の後 api.end は「止めた時刻＋0.3秒」になる（呼び出し側は draw(t) を回し続け、t >= api.end で dispose する） */
 export function build(ctx) {
+  /* 画面の大きさ（向き）が変わったら、卓の位置が変わるので、札の位置を測り直して作り直す。
+     host.fx3dView() が「その時の」画面の位置を返す物なら、そのまま測り直せる（古い写しを返す物だと直らない） */
   const kind = ctx.kind in KIND ? ctx.kind : 'spell', ctl = { stopT: null };
-  const api = tribeBuild({ ...ctx, kind: 'glow', glow: true, dur: BIG, slam: 99999, small: true, theme: e => glowTheme(e, kind, ctl) });
-  let last = 0; const draw = api.draw;
-  api.end = BIG;
-  api.draw = function (t) { last = t; return draw.call(this, t); };
-  api.stop = function () { if (ctl.stopT != null || this.end === 0) return; ctl.stopT = last; this.end = last + FADE; };
+  const make = () => tribeBuild({ ...ctx, kind: 'glow', glow: true, dur: BIG, slam: 99999, small: true, theme: e => glowTheme(e, kind, ctl) });
+  const size = () => (globalThis.innerWidth || 0) + 'x' + (globalThis.innerHeight || 0);
+  let cur = make(), key = size(), changeAt = null, last = 0, end = BIG, dead = false;
+  const api = {
+    get end() { return end; }, set end(v) { end = v; },
+    layout: (...a) => cur.layout?.(...a),
+    compile: (...a) => cur.compile(...a),
+    draw(t) {
+      last = t;
+      const k = size();
+      if (k !== key) { if (changeAt == null || k !== api._pend) { changeAt = t; api._pend = k; } }
+      else changeAt = null;
+      if (changeAt != null && t - changeAt >= 600 && !dead) {   // 大きさが落ち着いたら作り直す（回転・ウィンドウの引っぱり中は待つ）
+        key = k; changeAt = null; const old = cur;
+        try { cur = make(); old.dispose(); } catch (e) { cur = old; }
+      }
+      return cur.draw(t);
+    },
+    dispose() { dead = true; return cur.dispose(); },
+    stop() { if (ctl.stopT != null || end === 0) return; ctl.stopT = last; end = last + FADE; },
+  };
   return api;
 }
