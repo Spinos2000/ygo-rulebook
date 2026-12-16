@@ -2906,9 +2906,13 @@ export function build(ctx) {
   const U = slot.w, R = U * 1.3, D = U * 1.5, sB = U * fit / CW;
   const center = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), SLAM = ctx.slam || 1250, late = SLAM - 1250;   // ctx.slam：「ため」を作る演出は着地を遅らせる
 
-  const here = new THREE.Group(); here.position.set(slot.x, slot.y, 0); table.add(here);
+  /* ctx.glow（発動の光）：枠は「札の本物の位置と大きさ」に合わせる。場＝いま置かれている札の画面の四角を卓の平らな座標に直したもの／手札＝札の四角と同じ大きさ（here の拡大で合わせる） */
+  const glowScr = ctx.glow && !c.rect ? c.fieldRect || (Object.values(view.cards).find(x => x.zone === c.zone && x.rect) || view.cards[c.uid])?.rect || null : null;   // 場の札の画面の四角
+  const glowCard = glowScr ? at(G.flat(glowScr)) : null;
+  const gw = glowCard ? glowCard.w : CW * sB, gh = glowCard ? glowCard.h : CW * sB * 344 / 236;
+  const here = new THREE.Group(); here.position.set(glowCard ? glowCard.x : slot.x, glowCard ? glowCard.y : slot.y, 0); table.add(here);
   const dur = ctx.dur || DUR[kind]; // ctx.theme・ctx.dur：種族ごとの演出（lab-race45.js）が舞台だけ差し替える
-  const theme = (ctx.theme || THEME[kind])({ here, table, U, R, D, SLAM, deg, center });
+  const theme = (ctx.theme || THEME[kind])({ here, table, U, R, D, SLAM, deg, center, cw: gw, ch: gh });
   if (theme.lights) { ambient.color.setHex(theme.lights[0]); sun.color.setHex(theme.lights[1]); }
   const motes = softMotes(here, LIGHT ? 260 : 440, { order: 3.6 });
 
@@ -2933,7 +2937,9 @@ export function build(ctx) {
   /* ctx.glow：札は動かさず、置き場（または手札の札の位置）のまわりだけを光らせる（効果発動の光・lab-activate-glow.js）。本物の札は隠さない */
   if (ctx.glow) {
     card.g.visible = false;
-    if (r0) { const k = s0 / sB, P0 = onTable(r0.left + r0.width / 2, r0.top + r0.height / 2, .06); here.position.set(P0.x, P0.y, 0); here.rotation.set(deg, 0, rz0);   // 手札の札：画面に向けて立てる（卓の傾きを打ち消す）
+    const posR = glowScr || (!r0 ? zr : null);   // 札が無い置き場（墓地など）は、置き場の四角の中心
+    if (posR) { const P1 = onTable(posR.left + posR.width / 2, posR.top + posR.height / 2, THICK / 2 + .006); here.position.set(P1.x, P1.y, 0); }   // 札の画面の中心の真下（卓の面）に置く
+    if (r0) { const P0 = onTable(r0.left + r0.width / 2, r0.top + r0.height / 2, .06), pa = screen(P0), pb = screen(new THREE.Vector3(P0.x + 1, P0.y, P0.z)), k = r0.width / (CW * sB * Math.hypot(pb[0] - pa[0], pb[1] - pa[1])); here.position.set(P0.x, P0.y, 0); here.rotation.set(deg, 0, rz0);   // 手札の札：画面に向けて立てる（卓の傾きを打ち消す）
      here.scale.setScalar(k); }
   }
   const faceDown = flip || (!!r0 && (c.seat ?? 0) === 1);                        // 裏から表へめくる（反転召喚・相手の手札）

@@ -5,7 +5,7 @@
 //   種類で色が分かれる：魔法＝緑、罠＝赤紫、モンスター効果＝橙。音はまだ
 // 6素材：メイン背景＝縁のすぐ外の床に広がる光と小さな輪・メインオブジェクト＝縁にぴったり沿う発光する薄い金属の縁取り（と小さな波紋の縁）・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁の上を走る明るい光の点・メインエフェクト＝縁から少しだけ広がってくり返す波紋・背景エフェクト＝膜から立ちのぼる光の粒と低い霧
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270102000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270108000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, NOISE, puffs } = kit;
@@ -31,14 +31,14 @@ function rrPoint(q, hw, hh, r) {
   return [-a, hh];
 }
 
-function glowTheme({ here, U, deg }, kind, ctl) {
-  const K = KIND[kind] || KIND.spell, w = U * .74, hc = w * 344 / 236, gap = w * .028, hw = w * .5 + gap, hh = hc * .5 + gap, rc = w * .075, tubeR = w * .02, wallH = w * .15, spread = w * .2;
+function glowTheme({ here, U, deg, cw, ch }, kind, ctl) {
+  const K = KIND[kind] || KIND.spell, w = Math.min(cw, ch * 236 / 344), hc = ch, gap = w * .028, hw = cw * .5 + gap, hh = ch * .5 + gap, rc = w * .075, tubeR = w * .02, wallH = w * .15, spread = w * .2;
   const c0 = new THREE.Vector3(...K.main), c1 = new THREE.Vector3(...K.light), mainC = new THREE.Color(...K.main);
   const N = 140;
 
   /* ① 床：縁のすぐ外の光と、小さな波紋の輪（札の面の上は光らせない） */
   const fu = { k: { value: 0 }, O: { value: new THREE.Vector3() }, A: { value: new THREE.Vector3() }, flash: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, half: { value: new THREE.Vector2(hw, hh) }, time: { value: 0 }, sweep: { value: 0 } };
-  const FW = w * 2.2, FH = hc * 1.7;
+  const FW = cw + w * 1.4, FH = ch + w * 1.4;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), new THREE.ShaderMaterial({
     uniforms: fu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS,
     fragmentShader: `varying vec2 v; uniform float k, flash, time, sweep; uniform vec3 O, A, c0, c1; uniform vec2 half; float sq(float x){ return x * x; } ${NOISE}
