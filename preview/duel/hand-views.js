@@ -8,10 +8,10 @@
 export const HV_CSS = `
 /* ===== 手札の3つの見え方：配置の変数（ここを変えると配置が変わる） ===== */
 .droot {
-  --hv-ops-h: clamp(236px, 38vh, 340px);      /* 操作の形：下の空き（ボタンの欄）の高さ */
+  --hv-ops-h: clamp(200px, 30vh, 270px);      /* 操作の形：下の空き（ボタンの欄）の高さ */
   --hv-deck-w: clamp(124px, 36vw, 220px);     /* 操作の形：裏向きの束の置き場の幅 */
   --hv-deck-card: clamp(92px, 26vw, 150px);   /* 束の1枚の幅 */
-  --hv-btn-h: 58px;                           /* 親指で押すボタンの高さ */
+  --hv-btn-h: 64px;                           /* 親指で押すボタンの高さ */
   --hv-gap: 8px;
   --hv-ease: cubic-bezier(.22, .9, .25, 1);
   --hv-ms: .38s;
@@ -45,7 +45,7 @@ export const HV_CSS = `
   display: grid; grid-template-areas: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--hv-gap); align-content: end; align-items: stretch;
   padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border: none; border-radius: 18px 18px 0 0; background: var(--panel); box-shadow: 0 -6px 20px rgba(0, 0, 0, .28);
   animation: hvIn var(--hv-ms) var(--hv-ease) both }
-.droot.hv-ops .dock { left: var(--hv-deck-w); right: 0; height: var(--hv-ops-h) }
+.droot.hv-ops .dock { left: var(--hv-deck-w); right: 0; height: auto; max-height: var(--hv-ops-h) } /* 中身の高さだけ（何も入っていない白い板を作らない）。余った高さは卓に使う */
 .droot.hv-ops.hv-lefty .dock { left: 0; right: var(--hv-deck-w) }
 .droot.hv-look .dock { left: 0; right: 0; height: auto; max-height: 40vh; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) }
 .droot.hv-ops .dock-extra, .droot.hv-ops .dock-acts, .droot.hv-look .dock-extra, .droot.hv-look .dock-acts { display: contents }
@@ -65,7 +65,7 @@ export const HV_CSS = `
 .droot.hv-ops #undoMini::before, .droot.hv-look #undoMini::before { content: none }
 .droot.hv-ops #undoMini, .droot.hv-look #undoMini { order: 5 } .droot.hv-ops #endBtn, .droot.hv-look #endBtn { order: 6 }
 .droot.hv-ops #goBtn, .droot.hv-look #goBtn { grid-column: 1 / -1; order: 7; width: 100%; max-width: none; min-width: 0; min-height: var(--hv-btn-h); font-size: 17px; font-weight: 800; padding: 4px 12px }
-.droot.hv-ops #goBtn small, .droot.hv-look #goBtn small { display: block; font-size: 11px }
+.droot.hv-ops #goBtn small, .droot.hv-look #goBtn small { display: none }
 .droot.hv-ops #undoMini[hidden], .droot.hv-look #undoMini[hidden] { display: none }
 .droot.hv-ops #actorHint, .droot.hv-ops #oppInfo { display: none }
 .droot.hv-look #actorHint, .droot.hv-look #oppInfo { display: none }

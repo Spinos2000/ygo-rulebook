@@ -49,7 +49,12 @@ function hvFit(b, r, d, dy, cy) {
   if (s0 && getComputedStyle(s0).position === 'fixed') { const q = s0.getBoundingClientRect(); if (q.top > top0 + 80) bot0 = Math.min(bot0, q.top - 4); }
   const key = [hv, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(top0), Math.round(bot0)].join();
   if (hvFitC && hvFitC.key === key) return hvFitC;
-  const kw = fitOf(b, d, dy), q = b.getBoundingClientRect(), lo = q.top - cy, hi = q.bottom - cy;
+  const kw0 = fitOf(b, d, dy), q = b.getBoundingClientRect(), lo = q.top - cy, hi = q.bottom - cy;
+  // 操作の形・卓を見る形では、デッキ・EX・墓地の札と数字まで、卓の全部が画面の横幅に入る大きさにする
+  const cx = q.left + q.width / 2;
+  let far = 0;
+  for (const e of b.querySelectorAll('[data-pile], [data-zone]')) { const g = e.getBoundingClientRect(); if (g.width) far = Math.max(far, Math.abs(g.left - cx), Math.abs(g.right - cx)); }
+  const kw = far > 0 ? Math.min(kw0, (innerWidth / 2 - 6) / far) : kw0;
   const k = Math.max(.3, Math.min(kw, (bot0 - top0) / Math.max(1, hi - lo)));
   hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (lo + hi) / 2 };
   return hvFitC;
