@@ -356,11 +356,12 @@ export function createFxPlugin(deps = {}) {
       if (!canPlugin()) return false;
       if (!glowMod) { loadGlow(); return false; }
       const env = deps.global || globalThis, kind = ['spell', 'trap', 'monster'].includes(o.kind) ? o.kind : 'spell';
-      const view = boardWindow(root, env), now = view.view(), zone = now.cards[o.uid]?.zone;
-      if (!zone) return false; // 手札など、場にいない札には付けない
+      const view = boardWindow(root, env), now = view.view(), inPlay = now.cards[o.uid]?.zone;
+      const zone = o.at === 'hand' || o.at === 'grave' ? o.at : inPlay; // 手札・墓地で発動する効果は、その場所で光らせる（部品が手札の札の形・墓地の束の一番上に合わせる。相手の手札は縁だけ）
+      if (!zone) return false;
       const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
       const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { canvas.style.zIndex = '20'; root.appendChild(canvas); } };
-      const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone }] });
+      const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone, ...(zone === 'grave' ? { owner: (o.owner ?? 0) === bottom ? 0 : 1 } : {}) }] });
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }
       const g = { api, stopped: false }; glows.set(o.uid, g);
       const raf = env.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
