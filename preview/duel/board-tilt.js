@@ -22,10 +22,10 @@ function layCells(b) {
 /** 傾けた盤面の形。k＝大きさ、up＝縦のずらし、dy＝画面の真ん中との差（遠近の中心は画面の真ん中） */
 const pose = (d, k, up, dy) => `translateY(${up.toFixed(1)}px) scale(${k.toFixed(4)}) translateY(${dy.toFixed(1)}px) perspective(${P}px) translateY(${(-dy).toFixed(1)}px) rotateX(${d}deg)`;
 /** 傾けた時の大きさ：左右の列は決まった割合まで画面の外へはみ出してよいが、中央の5列は切らない */
-function fitOf(b, d, dy) {
+function fitOf(b, d, dy, out = OUT) {
   b.style.transform = pose(d, 1, 0, dy);
   const half = innerWidth / 2, o = b.getBoundingClientRect(), cx = o.left + o.width / 2, rc = s => [...b.querySelectorAll(s)].map(e => e.getBoundingClientRect());
-  const far = Math.max(...rc('[data-pile]').map(q => Math.abs(q.left + q.width / 2 - cx) + q.width * (.5 - OUT)));
+  const far = Math.max(...rc('[data-pile]').map(q => Math.abs(q.left + q.width / 2 - cx) + q.width * (.5 - out)));
   const main = Math.max(...rc('[data-zone]:not([data-zone*=":fz:"])').map(q => Math.max(cx - q.left, q.right - cx)));
   const k = Math.min(1.35, half / far, (half - 1) / main);
   return Number.isFinite(k) && k > 0 ? k : 1;
@@ -71,7 +71,7 @@ export function layTilt(b) {
   if (!fit || fit.key !== key || fit.b !== b) {
     if (anim) { anim.cancel(); anim = null; }
     layCells(b);
-    fit = { key, b, rest: fitOf(b, REST, dy), play: fitOf(b, PLAY, dy) };
+    fit = { key, b, rest: fitOf(b, REST, dy, 0), play: fitOf(b, PLAY, dy) }; // ふだんの形：デッキ・EX・墓地の札まで画面に入れる（演出の45度は3Dデモと同じ）
   }
   // 演出の間は、盤面の真ん中を少し上へ（デモと同じ392px。低い画面・PCでは画面の高さに合わせる）
   const on = deg === PLAY, at = innerWidth <= 860 ? Math.min(392, innerHeight * .4645) : innerHeight * .4645;

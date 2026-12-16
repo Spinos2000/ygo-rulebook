@@ -25,6 +25,10 @@ export const HV_CSS = `
 .droot.hv-ops #hand0, .droot.hv-look #hand0 { opacity: 0; transform: translateY(46px); pointer-events: none }
 .droot.hv-ops #hand0 .card, .droot.hv-look #hand0 .card { pointer-events: none }
 
+/* 手札の上の案内：傾けず・太く・はっきり読める大きさで（卓の外、手札の上） */
+.droot .tray-handle { transform: none !important; height: 26px !important; padding-left: 12px !important; font-size: 12px !important; font-weight: 800 !important; color: var(--ink) !important; text-shadow: none !important; justify-content: flex-start !important }
+.droot .tray-handle .tray-lbl { font-weight: 800; letter-spacing: 0 }
+
 /* ----- 裏向きの束（手札を持つ側の端） ----- */
 .droot .hand-hold .hv-deck { position: relative; display: block; width: 100%; height: 100% }
 .droot .hand-hold .hv-deck-card { position: absolute; left: 50%; bottom: calc(var(--hv-ops-h) * .22 + var(--i) * 4px); width: var(--hv-deck-card); font-size: calc(var(--hv-deck-card) / 10.4);
