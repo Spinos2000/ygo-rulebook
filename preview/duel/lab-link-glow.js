@@ -1,10 +1,10 @@
 // つながりの光（12-16 演出）。装備魔法・ユニオン・対象をとる罠などで「付けた札」と「モンスター」を結ぶ。
 // build({ host, pairs:[{ from:{ zone, seat, uid, rect? }, to:{ zone, seat, uid, rect? }, buff?:true|false|null（または kind:'buff'|'debuff'|'plain'。既定はバフ。null・plain＝結びつくだけで、炎と矢印は出さない） }] }) → api（draw(t)・end・dispose・pulse()・stop()）
-//   付いた瞬間：付けた札からモンスターへ、光の線が1本走って消える／場にある間：両方の札の縁を、組ごとに同じ色の細い光で囲み続ける／
+//   付いた瞬間：付けた札からモンスターへ、光の線が1本走って消える／場にある間：両方の札の縁を、組ごとに同じ色の太い光で囲み続ける／
 //   pulse()＝札を押した時などに線をもう一度走らせる／stop()＝0.3秒で消えて api.end が止めた時刻＋0.3秒になる（発動の光と同じ形。呼び出し側は draw(t) を回し、t >= api.end で dispose）
 //   rect＝札の画面の四角（無ければ view の札→置き場の順に探す）。札は動かさない・本物の札も隠さない・背景は出さない・卓は26度のまま
 //   色は組ごと：水色・青紫・黄・白（発動の光の緑・赤紫・橙とまぎれない）。音はまだ
-// 6素材：メイン背景＝札の縁のすぐ外の床にしみる光・メインオブジェクト＝札の縁に沿う細い発光する金属の縁取り・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
+// 6素材：メイン背景＝札の縁のすぐ外の床にしみる光・メインオブジェクト＝札の縁に沿う太い発光する金属の縁取り（12-16 先輩「もっと太く強調」）・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁を回る明るい光の点と、線の先頭の光の玉・メインエフェクト＝札から札へ卓の上を走る光の線（先頭が明るく尾を引く）・背景エフェクト＝線と縁から立ちのぼる光の粒
 import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270142000000';
 import { rrPoint } from './lab-activate-glow.js?v=20270142000000';
@@ -39,10 +39,10 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
     return a && b ? { i, K, plain: p.kind ? p.kind === 'plain' : p.buff === null, buff: p.kind ? p.kind !== 'debuff' : p.buff !== false, a, b, c0: new THREE.Vector3(...K.main), c1: new THREE.Vector3(...K.light), mainC: new THREE.Color(...K.main) } : null;
   }).filter(Boolean);
 
-  /* 札ひとつぶんの縁取り（細い金属の縁・床にしみる光・薄い膜）*/
+  /* 札ひとつぶんの縁取り（太い金属の縁・床にしみる光・薄い膜）*/
   const frames = [];
   for (const it of items) for (const s of [it.a, it.b]) {
-    const w = Math.min(s.cw, s.ch * 236 / 344), gap = w * .02, hw = s.cw / 2 + gap, hh = s.ch / 2 + gap, rc = w * .075, tubeR = w * .0105, wallH = w * .08, N = 120;
+    const w = Math.min(s.cw, s.ch * 236 / 344), gap = w * .036, hw = s.cw / 2 + gap, hh = s.ch / 2 + gap, rc = w * .075, tubeR = w * .027, wallH = w * .13, N = 120;
     const g = new THREE.Group(); g.position.set(s.x, s.y, 0); here.parent.add(g);
     const fu = { k: { value: 0 }, c0: { value: it.c0 }, c1: { value: it.c1 }, hf: { value: new THREE.Vector2(hw, hh) }, time: { value: 0 }, sweep: { value: 0 } };
     const FW = s.cw + w * .8, FH = s.ch + w * .8;
@@ -53,12 +53,12 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
         void main(){ vec2 p = (v - .5) * vec2(${FW.toFixed(4)}, ${FH.toFixed(4)}); float d = box(p, hf, ${rc.toFixed(4)}); if (d < 0.) discard;
           float ang = atan(p.y, p.x) / 6.2832 + .5, run = .7 + .6 * exp(-sq(fract(ang - sweep + .5) - .5) * 30.);
           float nz = .8 + .2 * fb(p * ${(4 / w).toFixed(3)} + time);
-          float al = (exp(-d * ${(34 / w).toFixed(3)}) * .8 + exp(-d * ${(10 / w).toFixed(3)}) * .18) * run * nz * k;
+          float al = (exp(-d * ${(20 / w).toFixed(3)}) * .95 + exp(-d * ${(7 / w).toFixed(3)}) * .3) * run * nz * k;
           if (al < .01) discard; gl_FragColor = vec4(mix(c0, c1, clamp(exp(-d * ${(60 / w).toFixed(3)}) * .6, 0., 1.)) * al, min(1., al)); }` }));
     floor.position.z = .058; floor.renderOrder = -1.4; g.add(floor);
     class RR extends THREE.Curve { getPoint(t, tg = new THREE.Vector3()) { const p = rrPoint(t, hw, hh, rc); return tg.set(p[0], p[1], 0); } }
     const mat = new THREE.MeshStandardMaterial({ color: 0x22232a, metalness: .85, roughness: .3, envMapIntensity: 1.6, emissive: it.mainC, emissiveIntensity: 0, transparent: true, opacity: 0, depthWrite: false });
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(new RR(), N, tubeR, 6, true), mat); tube.position.z = .06 + tubeR; tube.renderOrder = 3.2; g.add(tube);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new RR(), N, tubeR, 8, true), mat); tube.position.z = .06 + tubeR; tube.renderOrder = 3.2; g.add(tube);
     const wg = new THREE.BufferGeometry(), pos = [], uvs = [], idx = [];
     for (let n = 0; n <= N; n++) { const p = rrPoint(n / N, hw, hh, rc); pos.push(p[0], p[1], 0, p[0], p[1], wallH); uvs.push(n / N, 0, n / N, 1); if (n < N) { const q = n * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
     wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); wg.setIndex(idx);

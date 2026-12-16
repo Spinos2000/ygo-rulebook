@@ -335,6 +335,38 @@ export function createFxPlugin(deps = {}) {
       return ok;
     } catch (e) { log('召喚の演出を出せない', e && e.message); return false; }
   }
+  /* ---------- 光を札について行かせる（12-16 COLO。先輩「装備魔法とかの枠がズレる」） ----------
+   * 描く面は画面に貼りついているので、光を出した後に画面が動く（スクロール・盤の伸び縮み）と、枠だけ元の場所に残っていた。
+   * attach(描く面)＝出した時の盤と札の位置を覚える／step(時刻)＝毎コマ、盤が動いた分だけ描く面もずらす。大きさや札の並びが変わって落ち着いたら true（呼んだ側が作り直す）
+   * hand＝手札の札（盤ではなく、その札について行く） */
+  function follower(root, env, uids, { hand = false } = {}) {
+    let canvas = null, base = null, pend = null, since = 0, shifted = false;
+    const read = () => {
+      const card = u => root.querySelector(`#board [data-uid="${u}"]`) || root.querySelector(`#hand0 [data-uid="${u}"], #hand1 [data-uid="${u}"]`);
+      const a = (hand ? card(uids[0]) : root.querySelector('#board'))?.getBoundingClientRect();
+      if (!a || !a.width) return null;
+      const H = env.innerHeight || 0, geo = [a.width, a.height]; let cut = false;
+      if (!hand) for (const u of uids) {
+        const q = card(u)?.getBoundingClientRect();
+        if (q && q.width) { geo.push(q.left - a.left, q.top - a.top, q.width, q.height); if (q.top < 0 || q.bottom > H) cut = true; } else geo.push(null, null, null, null);
+      }
+      return { x: a.left, y: a.top, geo, cut };
+    };
+    const far = (p, q) => p.some((v, i) => v !== null && q[i] !== null && Math.abs(v - q[i]) > 1.5);
+    return {
+      attach(c) { canvas = c; base = read(); pend = null; shifted = false; if (env.innerWidth) { c.style.width = env.innerWidth + 'px'; c.style.height = env.innerHeight + 'px'; } }, // 描いた時の大きさのまま置く（スマホのバーが動いても伸び縮みしない）
+      step(now) {
+        if (!canvas) return false;
+        const p = read(); if (!p) return false;
+        if (!base) { base = p; return false; }
+        const dx = p.x - base.x, dy = p.y - base.y, move = Math.abs(dx) > .25 || Math.abs(dy) > .25;
+        if (move || shifted) { canvas.style.transform = move ? `translate(${dx}px, ${dy}px)` : ''; shifted = move; }
+        if (hand || !(far(p.geo, base.geo) || (move && base.cut && !p.cut))) { pend = null; return false; } // cut＝出した時に画面の外へはみ出ていた札（描かれていない所がある）
+        if (!pend || far(p.geo, pend.geo) || Math.abs(p.y - pend.y) > .5) { pend = p; since = now; return false; }
+        return now - since >= 180; // 動いている途中では作り直さない
+      },
+    };
+  }
   /* ---------- 効果発動の光（表の __glow の部品 lab-activate-glow.js。12-16 演出） ----------
    * glow(root, { uid, kind:'spell'|'trap'|'monster', owner })：場に出ている札の縁が、止めるまで光り続ける（札の絵は読まない・動かさない・隠さない＝伏せ札の中身は出ない）。
    * glowStop(uid)：0.3秒で消える（チェーンの窓が閉じて処理が始まる時）。返り値は glow の始まったか（false＝まだ読み込み中・出せない・もう出している時は true） */
@@ -362,7 +394,8 @@ export function createFxPlugin(deps = {}) {
       const zone = o.at === 'hand' || o.at === 'grave' ? o.at : inPlay; // 手札・墓地で発動する効果は、その場所で光らせる（部品が手札の札の形・墓地の束の一番上に合わせる。相手の手札は縁だけ）
       if (!zone) return false;
       const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
-      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { canvas.style.zIndex = '20'; root.appendChild(canvas); } };
+      const follow = follower(root, env, [o.uid], { hand: zone === 'hand' });
+      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { canvas.style.zIndex = '20'; root.appendChild(canvas); follow.attach(canvas); } };
       const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone, ...(zone === 'grave' ? { owner: (o.owner ?? 0) === bottom ? 0 : 1 } : {}) }] });
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }
       const g = { api, stopped: false }; glows.set(o.uid, g);
@@ -370,7 +403,7 @@ export function createFxPlugin(deps = {}) {
       let t0 = null;
       const tick = now2 => {
         if (t0 === null) t0 = now2;
-        try { api.draw(now2 - t0); } catch { api.end = 0; }
+        try { api.draw(now2 - t0); follow.step(now2); } catch { api.end = 0; }
         if (now2 - t0 >= api.end) { api.dispose(); if (glows.get(o.uid) === g) glows.delete(o.uid); return; }
         raf(tick);
       };
@@ -399,7 +432,7 @@ export function createFxPlugin(deps = {}) {
     return (linkMod = m);
   })().catch(e => { log('つながりの光を読めない→出さない', e && e.message); return null; });
   const linkStop = () => { const c = linkCur; if (!c) return; linkCur = null; if (!c.stopped) { c.stopped = true; try { c.api.stop(); } catch { c.api.end = 0; } } };
-  function link(root, list) {
+  function link(root, list, at = 0) { // at＝作り直す時に、前の光の続きの時刻から始める（線をもう一度走らせない）
     try {
       if (!list || !list.length) { linkStop(); return false; }
       if (!canPlugin()) return false;
@@ -409,27 +442,33 @@ export function createFxPlugin(deps = {}) {
       const side = o => ({ uid: o.uid, zone: now.cards[o.uid]?.zone, seat: (o.owner ?? 0) === bottom ? 0 : 1 });
       const pairs = list.map(p => ({ from: side(p.from), to: side(p.to), buff: p.buff === undefined ? true : p.buff })).filter(p => p.from.zone && p.to.zone); // 場にいない札には付けない
       if (!pairs.length) { linkStop(); return false; }
-      const z = now.zones['0:st:2'] || {}, sig = JSON.stringify([pairs.map(p => [p.from.uid, p.to.uid, p.from.zone, p.to.zone, p.buff]), Math.round(z.left ?? 0), Math.round(z.top ?? 0), Math.round(z.width ?? 0)]); // 画面の大きさが変わったら作り直す
-      if (linkCur && !linkCur.stopped && linkCur.sig === sig) { linkCur.list = list; linkCur.root = root; return true; }
-      linkStop();
-      const cur = { api: null, canvas: null, sig, stopped: false, list, root, pairs };
-      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = linkHidden ? 'hidden' : ''; canvas.style.zIndex = '20'; root.appendChild(canvas); } };
+      const sig = JSON.stringify([pairs.map(p => [p.from.uid, p.to.uid, p.from.zone, p.to.zone, p.buff]), env.innerWidth, env.innerHeight]); // 画面の大きさが変わったら作り直す（盤が動いた時は follow がついて行く）
+      if (!at && linkCur && !linkCur.stopped && linkCur.sig === sig) { linkCur.list = list; linkCur.root = root; return true; }
+      const old = at ? linkCur : null;
+      if (!old) linkStop();
+      const cur = { api: null, canvas: null, sig, stopped: false, list, root, pairs, t: at, dead: false }, follow = follower(root, env, [...new Set(pairs.flatMap(p => [p.from.uid, p.to.uid]))]);
+      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = linkHidden ? 'hidden' : ''; canvas.style.zIndex = '20'; root.appendChild(canvas); follow.attach(canvas); } };
       const api = linkMod.build({ host, cards: [{ uid: pairs[0].from.uid, code: null, seat: pairs[0].from.seat, zone: pairs[0].from.zone }], pairs });
       cur.api = api;
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }
+      if (at) try { api.draw(at); } catch { /* 次のコマで描く */ }
+      if (old) old.dead = true; // 新しい光ができてから、前の光をすぐ消す（すき間を作らない）
       linkCur = cur;
       const raf = env.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
       let t0 = null;
       const tick = now2 => {
-        if (t0 === null) t0 = now2;
-        try { if (!linkHidden) api.draw(now2 - t0); } catch { api.end = 0; }
+        if (t0 === null) t0 = now2 - at;
+        if (cur.dead) { api.dispose(); return; }
+        let moved = false; cur.t = now2 - t0;
+        try { if (!linkHidden) { api.draw(now2 - t0); moved = follow.step(now2); } } catch { api.end = 0; }
         if (now2 - t0 >= api.end) { api.dispose(); if (linkCur === cur) linkCur = null; return; }
+        if (moved && linkCur === cur && !cur.stopped && !cur.redone) { cur.redone = true; link(cur.root, cur.list, Math.max(1, cur.t)); if (cur.dead) { api.dispose(); return; } }
         raf(tick);
       };
       raf(tick);
       if (!linkBound && typeof env.addEventListener === 'function') { // 画面の大きさが変わったら作り直す（少し待ってから1回）
         linkBound = true; let timer = 0;
-        env.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { const c = linkCur; if (c && !c.stopped) link(c.root, c.list); }, 250); });
+        env.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { const c = linkCur; if (c && !c.stopped) link(c.root, c.list, Math.max(1, c.t)); }, 250); });
       }
       return true;
     } catch (e) { log('つながりの光を出せない', e && e.message); return false; }
@@ -452,24 +491,31 @@ export function createFxPlugin(deps = {}) {
     return (chainMod = m);
   })().catch(e => { log('チェーンの演出を読めない→出さない', e && e.message); return null; });
   const chainEnd = c => { if (!c || c.stopped) return; c.stopped = true; try { c.api.stop(); } catch { c.api.end = 0; } if (chainCur === c) chainCur = null; };
-  function chainOpen(root, links) { // 部品を作って回し始める（links＝最初から積む札）。作れなければ null
+  function chainOpen(root, links, at = 0) { // 部品を作って回し始める（links＝最初から積む札。at＝作り直す時の続きの時刻）。作れなければ null
     const env = deps.global || globalThis, view = boardWindow(root, env);
-    const cur = { api: null, canvas: null, stopped: false, root, alive: new Map(), timer: 0, view };
-    const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = chainHidden ? 'hidden' : ''; canvas.style.zIndex = '20'; root.appendChild(canvas); } };
+    const cur = { api: null, canvas: null, stopped: false, root, alive: new Map(), timer: 0, view, t: at }, follow = follower(root, env, links.map(l => l.uid));
+    const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = chainHidden ? 'hidden' : ''; canvas.style.zIndex = '20'; root.appendChild(canvas); follow.attach(canvas); } };
     for (const l of links) cur.alive.set(l.uid, l);
     const api = chainMod.start({ host, links: links.map(l => ({ uid: l.uid, zone: l.zone, seat: l.seat, n: l.n })) });
     cur.api = api;
-    try { api.draw(0); } catch (e) { api.dispose(); throw e; }
+    try { api.draw(0); if (at) api.draw(at); } catch (e) { api.dispose(); throw e; }
     const raf = env.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
     let t0 = null;
     const tick = now2 => {
-      if (t0 === null) t0 = now2;
-      try { if (!chainHidden) api.draw(now2 - t0); } catch { api.end = 0; }
+      if (t0 === null) t0 = now2 - at;
+      let moved = false; cur.t = now2 - t0;
+      try { if (!chainHidden) { api.draw(now2 - t0); moved = follow.step(now2); } } catch { api.end = 0; }
+      if (moved && chainCur === cur && !cur.stopped && !cur.dead) chainRemake(cur);
       if (now2 - t0 >= api.end || cur.dead) { api.dispose(); clearTimeout(cur.timer); if (chainCur === cur) chainCur = null; return; }
       raf(tick);
     };
     raf(tick);
     return cur;
+  }
+  function chainRemake(c) { // いま積まれている札で、続きの時刻から作り直す
+    if (!c || c.stopped || c.redone || !c.alive.size) return;
+    c.redone = true; // 失敗しても、毎コマ作り直しを繰り返さない
+    try { const links = [...c.alive.values()], n = chainOpen(c.root, links, Math.max(1, c.t)); c.dead = true; chainCur = n; } catch (e) { log('チェーンの演出の作り直しに失敗', e && e.message); }
   }
   function chain(root, list) {
     try {
@@ -498,8 +544,7 @@ export function createFxPlugin(deps = {}) {
     if (chainBound || typeof env.addEventListener !== 'function') return;
     chainBound = true; let timer = 0;
     env.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { // 画面の大きさが変わったら、いま積まれている札で作り直す
-      const c = chainCur; if (!c || c.stopped || !c.alive.size) return;
-      try { const links = [...c.alive.values()]; c.dead = true; chainCur = chainOpen(c.root, links); } catch (e) { log('チェーンの演出の作り直しに失敗', e && e.message); }
+      chainRemake(chainCur);
     }, 250); });
   }
   const chainHide = on => { chainHidden = !!on; if (chainCur?.canvas) chainCur.canvas.style.visibility = chainHidden ? 'hidden' : ''; };
