@@ -1,6 +1,6 @@
 // 墓地へ行く（除外はゲームから除外する）共通の演出。12-14 演出。
 // 何度も流れて、ほかの演出とも重なる物なので「その札だけ」を動かす（先輩 12-14）：背景・画面の揺れ・暗くする・画面の歪みは入れない。卓の角度はそのまま（26度）。6素材の決まりの例外。
-// 6場面：break＝破壊（ガラスが割れる：当たった点からひびが走る→厚みのある破片が落ちて跳ねる→墓地へ。雷は無し。先輩 12-14）／release＝リリース・コスト（揺らめいて消える）／spent＝効果処理の後（燃え尽きて消える）
+// 6場面：break＝破壊（ガラスが割れる：当たった点からひびが走る→厚みのある破片が宙を舞って薄れて消える（場に落ちない。12-16 先輩）。雷は無し。先輩 12-14）／release＝リリース・コスト（揺らめいて消える）／spent＝効果処理の後（燃え尽きて消える）
 //        banish＝除外（札の縁が紫になり、ふちから中心へまだらに蝕まれて消える）／discard＝手札から捨てる（選んだ札が手札の場所でそのまま消えていく。墓地へは飛ばさない）／mill＝デッキから墓地へ（デッキが少し光り、札が卓の上を滑って墓地へ）
 // 除外・捨てるは札だけが変わる（裂け目・炎・光の尾などは使わない。先輩 12-14）。墓地へ行く時の行き先は置き場の真ん中
 // ctx：{ host: { fx3dView, fx3dCard, fx3dCardFull, fx3dBack, fx3dHide, fx3dOverlay(canvas) } | null, kind, cards: [{ uid, code, type:'monster'|'spell'|'trap', seat, zone?, rect?（手札の四角） }] }
@@ -380,35 +380,31 @@ export function build(ctx) {
         sh.m.visible = t >= STRIKE; if (!sh.m.visible) return;
         const dx = sh.cx - HIT[0], dy = sh.cy - HIT[1], d = Math.hypot(dx, dy) || .01, near = 1 - Math.min(d, .75) / .75;
         const speed = .35 + near * 1.5 + hash(k + 5) * .45, vx = dx / d * speed + (hash(k + 62) - .5) * .35, vy = dy / d * speed + (hash(k + 64) - .5) * .35 - .25, vz = .5 + near * 2.1 + hash(k + 63) * 1.1;
-        const h0 = P0.z - .02, land = (vz + Math.sqrt(vz * vz + 2 * G0 * h0 / s)) / G0, vz2 = (G0 * land - vz) * .24, land2 = 2 * vz2 / G0;
-        let z, run = tau;
-        if (tau <= land) z = h0 + (vz * tau - G0 / 2 * tau * tau) * s;
-        else { const a = tau - land; z = a < land2 ? (vz2 * a - G0 / 2 * a * a) * s : 0; run = land + (1 - Math.exp(-a * 7)) / 7 * .55; }
-        z = Math.max(z, .03);
-        const crack = seg(t, STRIKE, BURST), flat = io(seg(tau, land * .82, land + land2 + .12));
-        const air = Math.min(tau, land + land2 * .5), spin = 3 + near * 9;
-        let rx = (hash(k + 65) - .5) * .16 * crack + (hash(k + 75) - .5) * spin * 2 * air, ry = (hash(k + 66) - .5) * .16 * crack + (hash(k + 76) - .5) * spin * 2 * air;
-        const rz = (hash(k + 67) - .5) * spin * .7 * Math.min(run, land + .1);
-        const rest = a => a - Math.round(a / Math.PI) * Math.PI;   // いちばん近い平らな向きへ寝る
-        rx = lerp(rx, rx - rest(rx) + (hash(k + 68) - .5) * .12, flat); ry = lerp(ry, ry - rest(ry) + (hash(k + 69) - .5) * .12, flat);
-        const x = P0.x + (sh.cx + vx * run) * s, y = P0.y + (sh.cy + vy * run) * s;
-        const k2 = io(seg(sinceGo, k * 5, k * 5 + 620));
-        sh.m.position.set(lerp(x, o.gy.x, k2), lerp(y, o.gy.y, k2), lerp(z, .07, k2) + Math.sin(k2 * Math.PI) * (.75 + hash(k + 71) * .6));
-        sh.m.rotation.set(rx + k2 * Math.PI * 2 * (hash(k + 72) > .5 ? 1 : -1), ry + k2 * Math.PI * 2 * (hash(k + 73) > .5 ? 1 : 0), rz * (1 - k2));
-        sh.m.scale.setScalar(s * (1 - .45 * k2));
+        // 破片は場に落ちない：爆ぜて広がり、風にのるように宙をゆっくり舞い上がって、薄れて消える
+        const h0 = P0.z + .05, drag = 2.3 + hash(k + 77) * 1.2, spread = (1 - Math.exp(-drag * tau)) / drag, rise = .28 + hash(k + 78) * .5;
+        const z = h0 + (vz * .55 * spread + rise * tau) * s + Math.sin(tau * 3.2 + k * 1.9) * .05 * s * Math.min(1, tau * 2);
+        const crack = seg(t, STRIKE, BURST), spin = 2.2 + near * 5, damp = 1 / (1 + tau * 1.6);
+        const rx = (hash(k + 65) - .5) * .16 * crack + (hash(k + 75) - .5) * spin * 2 * Math.sin(tau * 1.6 * damp + k) * .9 + Math.sin(tau * 2.1 + k) * .25;
+        const ry = (hash(k + 66) - .5) * .16 * crack + (hash(k + 76) - .5) * spin * 2 * Math.sin(tau * 1.3 * damp + k * 2) * .9 + Math.cos(tau * 1.7 + k) * .25;
+        const rz = (hash(k + 67) - .5) * spin * 1.4 * (1 - Math.exp(-tau * 2.5)) * damp;
+        const x = P0.x + (sh.cx + vx * spread * .9) * s + Math.sin(tau * 1.8 + k) * .04 * s * tau, y = P0.y + (sh.cy + vy * spread * .9 + .12 * tau) * s;
+        const k2 = io(seg(sinceGo, -260 + k * 5, 540 + k * 5));
+        sh.m.position.set(x, y, z);
+        sh.m.rotation.set(rx, ry, rz);
+        sh.m.scale.setScalar(s * (1 - .75 * k2));
         sh.m.visible = k2 < 1;
         if (k % 3 === 0 && tau > 0 && k2 < 1) { const tw = Math.pow(Math.max(0, Math.sin(clock * 17 + k * 2.3)), 14); stars.put(sh.m.position.x + .03, sh.m.position.y + .03, sh.m.position.z + .08, .34 * s, [2.4, 2.6, 2.8], tw * (1 - k2)); }
       });
       // 粉
-      br.dust.visible = tau > 0 && t < GO + 500;
+      br.dust.visible = tau > 0 && t < GO + 300;
       if (br.dust.visible) {
-        const d3 = dustO, fade = 1 - seg(t, GO, GO + 500);
+        const d3 = dustO, fade = 1 - io(seg(t, GO - 400, GO + 300));
         for (let n = 0; n < 110; n++) {
-          const a = hash(n + 61 + o.i) * 6.283, sp = .3 + hash(n + 71) ** 2 * 2.1, vz = .4 + hash(n + 81) * 2.6, land = (vz + Math.sqrt(vz * vz + 2 * G0 * .2)) / G0, run = Math.min(tau, land) + (tau > land ? (1 - Math.exp(-(tau - land) * 8)) / 8 * .4 : 0);
-          d3.position.set(hx + Math.cos(a) * sp * run * s, hy + Math.sin(a) * sp * run * s - .2 * run * s, Math.max(.02, P0.z + (vz * tau - G0 / 2 * tau * tau) * s));
-          d3.rotation.set(Math.min(tau, land) * (hash(n + 3) - .5) * 24, Math.min(tau, land) * (hash(n + 4) - .5) * 24, a);
+          const a = hash(n + 61 + o.i) * 6.283, sp = .3 + hash(n + 71) ** 2 * 2.1, vz = .4 + hash(n + 81) * 2.6, run = (1 - Math.exp(-tau * 2.6)) / 2.6;
+          d3.position.set(hx + Math.cos(a) * sp * run * s, hy + Math.sin(a) * sp * run * s - .2 * run * s, Math.max(.04, P0.z + (vz * .5 * run + .22 * tau) * s + Math.sin(tau * 3 + n) * .03 * s));
+          d3.rotation.set(Math.min(tau, 1.2) * (hash(n + 3) - .5) * 14, Math.min(tau, 1.2) * (hash(n + 4) - .5) * 14, a);
           d3.scale.setScalar((.012 + hash(n + 91) ** 3 * .055) * s * fade); d3.updateMatrix(); br.dust.setMatrixAt(n, d3.matrix);
-          if (n % 11 === 0 && tau < land) stars.put(d3.position.x, d3.position.y, d3.position.z + .03, .16 * s, [2.4, 2.6, 2.8], Math.pow(Math.max(0, Math.sin(clock * 23 + n)), 8));
+          if (n % 11 === 0 && fade > 0) stars.put(d3.position.x, d3.position.y, d3.position.z + .03, .16 * s, [2.4, 2.6, 2.8], Math.pow(Math.max(0, Math.sin(clock * 23 + n)), 8));
         }
         br.dust.instanceMatrix.needsUpdate = true;
       }
