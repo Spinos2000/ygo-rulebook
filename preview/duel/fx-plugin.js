@@ -359,7 +359,7 @@ export function createFxPlugin(deps = {}) {
       const view = boardWindow(root, env), now = view.view(), zone = now.cards[o.uid]?.zone;
       if (!zone) return false; // 手札など、場にいない札には付けない
       const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
-      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { root.appendChild(canvas); } };
+      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { canvas.style.zIndex = '20'; root.appendChild(canvas); } };
       const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone }] });
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }
       const g = { api, stopped: false }; glows.set(o.uid, g);
@@ -410,7 +410,7 @@ export function createFxPlugin(deps = {}) {
       if (linkCur && !linkCur.stopped && linkCur.sig === sig) { linkCur.list = list; linkCur.root = root; return true; }
       linkStop();
       const cur = { api: null, canvas: null, sig, stopped: false, list, root, pairs };
-      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = linkHidden ? 'hidden' : ''; root.appendChild(canvas); } };
+      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = linkHidden ? 'hidden' : ''; canvas.style.zIndex = '20'; root.appendChild(canvas); } };
       const api = linkMod.build({ host, cards: [{ uid: pairs[0].from.uid, code: null, seat: pairs[0].from.seat, zone: pairs[0].from.zone }], pairs });
       cur.api = api;
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }
@@ -452,7 +452,7 @@ export function createFxPlugin(deps = {}) {
   function chainOpen(root, links) { // 部品を作って回し始める（links＝最初から積む札）。作れなければ null
     const env = deps.global || globalThis, view = boardWindow(root, env);
     const cur = { api: null, canvas: null, stopped: false, root, alive: new Map(), timer: 0, view };
-    const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = chainHidden ? 'hidden' : ''; root.appendChild(canvas); } };
+    const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = chainHidden ? 'hidden' : ''; canvas.style.zIndex = '20'; root.appendChild(canvas); } };
     for (const l of links) cur.alive.set(l.uid, l);
     const api = chainMod.start({ host, links: links.map(l => ({ uid: l.uid, zone: l.zone, seat: l.seat, n: l.n })) });
     cur.api = api;

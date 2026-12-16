@@ -53,13 +53,15 @@ export const HV_CSS = `
 .droot.hv-ops.hv-lefty .dock { left: 0; right: var(--hv-deck-w) }
 .droot.hv-look .dock { left: 0; right: 0; height: auto; max-height: 40vh; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) }
 .droot.hv-ops .dock-extra, .droot.hv-ops .dock-acts, .droot.hv-look .dock-extra, .droot.hv-look .dock-acts { display: contents }
-.droot.hv-ops .dock-status, .droot.hv-look .dock-status { grid-column: 1 / -1; order: 1; display: grid; gap: 1px; min-height: 0; max-height: none; overflow: hidden }
-.droot.hv-ops #phaseBtns, .droot.hv-look #phaseBtns { grid-column: 1 / -1; order: 2; display: flex; flex-wrap: wrap; gap: 6px; height: auto; min-height: 0; max-height: none; overflow: visible; visibility: visible }
+.droot.hv-ops .dock-status, .droot.hv-look .dock-status { grid-area: auto; grid-column: 1 / -1; order: 1; display: grid; gap: 1px; min-height: 0; max-height: none; overflow: hidden }
+.droot.hv-ops #actor, .droot.hv-look #actor { white-space: normal; overflow: visible; text-overflow: clip; font-size: 15px; font-weight: 800; line-height: 1.3 }
+.droot.hv-ops #phaseBtns, .droot.hv-look #phaseBtns { grid-area: auto; grid-column: 1 / -1; order: 2; display: flex; flex-wrap: wrap; gap: 6px; height: auto; min-height: 0; max-height: none; overflow: visible; visibility: visible }
 .droot.hv-ops #phaseBtns:empty, .droot.hv-look #phaseBtns:empty, .droot.hv-ops .dock.free #phaseBtns, .droot.hv-look .dock.free #phaseBtns { display: none }
 .droot.hv-ops #phaseBtns .btn, .droot.hv-look #phaseBtns .btn { flex: 1 1 auto; min-height: 44px; padding: 4px 12px; font-size: 14px; white-space: normal }
 /* 小さなボタン（次は聞いて・記録・勝率の振り返り・ホームへ）は、並べて1段に */
-.droot.hv-ops :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]), .droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]) { order: 3; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; font-size: 13px; padding: 2px 10px; white-space: nowrap }
+.droot.hv-ops :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]), .droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]) { grid-column: 1 / -1; order: 3; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; font-size: 13px; padding: 2px 10px; white-space: nowrap }
 .droot.hv-ops #stopBtn::before, .droot.hv-look #stopBtn::before { content: none }
+.droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]) { grid-column: auto }
 .droot.hv-ops #stopBtn, .droot.hv-look #stopBtn { font-size: 13px }
 .droot.hv-ops #homeBtn, .droot.hv-look #homeBtn { font-size: 13px } .droot.hv-ops #homeBtn::before, .droot.hv-look #homeBtn::before { content: none }
 /* 親指のボタン：巻き戻し・エンド（2度押し）・進む。いちばん下・いちばん外側が押しやすい */
@@ -68,13 +70,13 @@ export const HV_CSS = `
 .droot.hv-ops :is(#undoMini, #endBtn):not([hidden]), .droot.hv-look :is(#undoMini, #endBtn):not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: var(--hv-btn-h); width: auto; flex: none; font-size: 16px; font-weight: 800; padding: 2px 10px; white-space: nowrap }
 .droot.hv-ops #undoMini::before, .droot.hv-look #undoMini::before { content: none }
 .droot.hv-ops #undoMini, .droot.hv-look #undoMini { order: 5 } .droot.hv-ops #endBtn, .droot.hv-look #endBtn { order: 6 }
-.droot.hv-ops #goBtn, .droot.hv-look #goBtn { grid-column: 1 / -1; order: 7; width: 100%; max-width: none; min-width: 0; min-height: var(--hv-btn-h); font-size: 17px; font-weight: 800; padding: 4px 12px }
+.droot.hv-ops #goBtn, .droot.hv-look #goBtn { grid-area: auto; grid-column: 1 / -1; order: 7; width: 100%; max-width: none; min-width: 0; min-height: var(--hv-btn-h); font-size: 17px; font-weight: 800; padding: 4px 12px }
 .droot.hv-ops #goBtn small, .droot.hv-look #goBtn small { display: none }
 .droot.hv-ops #undoMini[hidden], .droot.hv-look #undoMini[hidden] { display: none }
 .droot.hv-ops #actorHint, .droot.hv-ops #oppInfo { display: none }
 .droot.hv-look #actorHint, .droot.hv-look #oppInfo { display: none }
 /* 卓を見る形：ボタンは細い1段（巻き戻し・エンド・進む）。説明・小さなボタンは文字を詰める */
-.droot.hv-look #goBtn { grid-column: auto; order: 7 } .droot.hv-look #endBtn { order: 6 } .droot.hv-look #undoMini { order: 5 }
+.droot.hv-look #goBtn { grid-area: auto; grid-column: auto; order: 7 } .droot.hv-look #endBtn { order: 6 } .droot.hv-look #undoMini { order: 5 }
 .droot.hv-look :is(#undoMini, #endBtn):not([hidden]), .droot.hv-look #goBtn { min-height: 48px }
 .droot.hv-look .dock-status { padding: 0 2px } .droot.hv-look #actor { font-size: 14px }
 /* 左手モード：ボタンの並びも左右逆（いちばん外側＝画面の左端が進む） */
