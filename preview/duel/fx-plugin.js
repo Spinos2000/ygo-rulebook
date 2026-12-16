@@ -434,6 +434,73 @@ export function createFxPlugin(deps = {}) {
   const linkHide = on => { linkHidden = !!on; if (linkCur?.canvas) linkCur.canvas.style.visibility = linkHidden ? 'hidden' : ''; };
   const linkPulse = uid => { const c = linkCur; if (!c || c.stopped || linkHidden) return false; if (uid != null && !c.pairs.some(p => p.from.uid === uid || p.to.uid === uid)) return false; try { c.api.pulse(); return true; } catch { return false; } };
   const linkUids = () => (linkCur && !linkCur.stopped ? linkCur.pairs.flatMap(p => [p.from.uid, p.to.uid]) : []);
+  /* ---------- チェーンの演出（表の __chain の部品 lab-chain45.js。12-16 演出） ----------
+   * chain(root, list)：list＝いまのチェーン [{ uid, owner, n }]（n＝チェーン番号。下から順）。呼ぶたびに差分を見る：
+   *   増えた札＝add（鎖と番号が出る。場にいない札・手札から発動した札には付けない）／消えた札＝resolve（鎖がほどける）／空になった＝ほどけ終わってから stop（全部消す）。
+   *   札の絵は渡さない（伏せ札の中身は出ない）。chainHide(true)＝ほかの3D演出の間は隠す（3D演出が優先）。画面の大きさが変わったら作り直す */
+  let chainMod = null, chainPromise = null, chainCur = null, chainHidden = false, chainBound = false;
+  const chainRow = () => { const r = table?.__chain; return r && !r.off && r.part && table.__off !== true ? r : null; };
+  const loadChain = () => chainPromise ||= (async () => {
+    await loadTable();
+    const row = chainRow();
+    if (!row) return null;
+    const [, m] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, 'チェーンの演出');
+    try { const a = m.start({ host: null, links: [] }); await withTimeout(Promise.resolve(a.compile(() => false)), prepMs, 'チェーンの演出の準備'); a.draw(0); a.dispose(); } catch (e) { log('チェーンの演出の先の準備に失敗（出す時に準備する）', e && e.message); }
+    return (chainMod = m);
+  })().catch(e => { log('チェーンの演出を読めない→出さない', e && e.message); return null; });
+  const chainEnd = c => { if (!c || c.stopped) return; c.stopped = true; try { c.api.stop(); } catch { c.api.end = 0; } if (chainCur === c) chainCur = null; };
+  function chainOpen(root, links) { // 部品を作って回し始める（links＝最初から積む札）。作れなければ null
+    const env = deps.global || globalThis, view = boardWindow(root, env);
+    const cur = { api: null, canvas: null, stopped: false, root, alive: new Map(), timer: 0, view };
+    const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = chainHidden ? 'hidden' : ''; root.appendChild(canvas); } };
+    for (const l of links) cur.alive.set(l.uid, l);
+    const api = chainMod.start({ host, links: links.map(l => ({ uid: l.uid, zone: l.zone, seat: l.seat, n: l.n })) });
+    cur.api = api;
+    try { api.draw(0); } catch (e) { api.dispose(); throw e; }
+    const raf = env.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
+    let t0 = null;
+    const tick = now2 => {
+      if (t0 === null) t0 = now2;
+      try { if (!chainHidden) api.draw(now2 - t0); } catch { api.end = 0; }
+      if (now2 - t0 >= api.end || cur.dead) { api.dispose(); clearTimeout(cur.timer); if (chainCur === cur) chainCur = null; return; }
+      raf(tick);
+    };
+    raf(tick);
+    return cur;
+  }
+  function chain(root, list) {
+    try {
+      const env = deps.global || globalThis;
+      if (chainCur && chainCur.root !== root) { chainCur.dead = true; chainCur = null; }
+      if (!list || !list.length) { // 空：最後の札がほどけ終わってから全部を消す
+        const c = chainCur; if (!c || c.stopped) return false;
+        for (const u of [...c.alive.keys()]) { try { c.api.resolve(u); } catch { /* 任意 */ } c.alive.delete(u); }
+        clearTimeout(c.timer); c.timer = setTimeout(() => { if (chainCur === c && !c.alive.size) chainEnd(c); }, 900);
+        return false;
+      }
+      if (!canPlugin()) return false;
+      if (!chainMod) { loadChain(); return false; }
+      const view = boardWindow(root, env), now = view.view();
+      const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
+      const links = list.map(l => ({ uid: l.uid, zone: now.cards[l.uid]?.zone, seat: (l.owner ?? 0) === bottom ? 0 : 1, n: l.n })).filter(l => l.zone); // 場にいない札には付けない
+      if (!chainCur || chainCur.stopped) { if (!links.length) return false; chainCur = chainOpen(root, links); bindChainResize(env); return !!chainCur; }
+      const c = chainCur; clearTimeout(c.timer);
+      const keep = new Set(list.map(l => l.uid));
+      for (const u of [...c.alive.keys()]) if (!keep.has(u)) { try { c.api.resolve(u); } catch { /* 任意 */ } c.alive.delete(u); } // 処理が済んだ札
+      for (const l of links) if (!c.alive.has(l.uid)) { c.alive.set(l.uid, l); try { c.api.add({ uid: l.uid, zone: l.zone, seat: l.seat, n: l.n }); } catch { /* 任意 */ } } // 積まれた札
+      return true;
+    } catch (e) { log('チェーンの演出を出せない', e && e.message); return false; }
+  }
+  function bindChainResize(env) {
+    if (chainBound || typeof env.addEventListener !== 'function') return;
+    chainBound = true; let timer = 0;
+    env.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { // 画面の大きさが変わったら、いま積まれている札で作り直す
+      const c = chainCur; if (!c || c.stopped || !c.alive.size) return;
+      try { const links = [...c.alive.values()]; c.dead = true; chainCur = chainOpen(c.root, links); } catch (e) { log('チェーンの演出の作り直しに失敗', e && e.message); }
+    }, 250); });
+  }
+  const chainHide = on => { chainHidden = !!on; if (chainCur?.canvas) chainCur.canvas.style.visibility = chainHidden ? 'hidden' : ''; };
+  const chainOn = () => !!chainCur && !chainCur.stopped;
   const trapOn = () => !!table && !!table.__trap && !table.__trap.off; // 伏せた罠は、カードの行が無くても発動の場面を出す
   const castReady = (name, kind) => {
     try {
@@ -492,12 +559,14 @@ export function createFxPlugin(deps = {}) {
       const needSummon = !!summonRow() && !!names?.length && !summonMod;
       const needGlow = !!glowRow() && !!names?.length && !glowMod;
       const needLink = !!linkRow() && !!names?.length && !linkMod;
-      if (!list.length && !needCast && !needGrave && !needSummon && !needGlow && !needLink) return;
+      const needChain = !!chainRow() && !!names?.length && !chainMod;
+      if (!list.length && !needCast && !needGrave && !needSummon && !needGlow && !needLink && !needChain) return;
       await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
       if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
       if (needGrave) { await loadGrave(); await sleep(warmGapMs); } // 墓地へ行く演出はどの対戦でも使う
       if (needSummon) { await loadSummon(); await sleep(warmGapMs); } // 召喚もどの対戦でも使う
       if (needGlow) { await loadGlow(); await sleep(warmGapMs); } // 効果発動の光もどの対戦でも使う
+      if (needChain) { await loadChain(); await sleep(warmGapMs); } // チェーンの演出（2つ以上積まれた時）もどの対戦でも使う
       if (needLink) { await loadLink(); await sleep(warmGapMs); } // つながりの光（装備・ユニオン・永続罠）もどの対戦でも使う
       for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
@@ -621,5 +690,5 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids };
+  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
 }
