@@ -26,9 +26,9 @@ const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes')
 const here = location.href;
 // ?fx=2d は、対戦用の演出の差しこみ口の「先の準備」を止める合図。この見本は、選んだ札の分だけをここで準備する
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod] = await Promise.all([
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod, chainMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270134000000'), import('./lab-race45.js?v=20270134000000'), import('./lab-activate-glow.js?v=20270134000000'), import('./lab-link-glow.js?v=20270134000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270136000000'), import('./lab-race45.js?v=20270136000000'), import('./lab-activate-glow.js?v=20270136000000'), import('./lab-link-glow.js?v=20270136000000'), import('./lab-chain45.js?v=20270136000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -673,6 +673,56 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   for (const [key, label] of [['equip', '装備(バフ)'], ['weak', '弱装備(デバフ)'], ['union', 'ユニオン'], ['trap', '罠(デバフ)'], ['three', '3組まぜ']]) add(label, () => setTimeout(() => linkScene(key), 80));
   add('押す', () => { linkC?.api?.pulse?.(); });
   add('外す', () => { linkC?.api?.stop?.(); });
+}
+
+/* チェーンの演出（lab-chain45.js）：チェーンに乗った札の周りを金属の鎖が回り、札の角に立体のチェーン番号が浮かぶ。積む＝次の札に鎖と番号／処理＝大きい番号から鎖がほどけて番号が消える */
+{ const enter = button('チェーン ▶', () => { reset(); bar.dataset.page = 'chain'; });
+  enter.className = 'enter';
+  const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('cn'); return b; };
+  add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
+  let chainC = null, lastKey = null, rzT = 0, stack = [];
+  const SPEC = {
+    one: { label: 'チェーン1つ（自分の罠）', put: [['0:st:3', '4887']], chain: [['0:st:3', 1]], auto: false },
+    two: { label: 'チェーン2つ（自分の罠→相手のモンスター効果）', put: [['0:st:3', '4887']], chain: [['0:st:3', 1], ['1:mz:1', 2]], auto: false },
+    three: { label: 'チェーン3つ（自分・相手まぜ）', put: [['0:st:1', CARDS[0].code], ['0:st:3', '4887']], chain: [['0:st:3', 1], ['1:mz:3', 2], ['0:st:1', 3]], auto: false },
+    order: { label: '3つ積んで、大きい番号から順に処理', put: [['0:st:1', CARDS[0].code], ['0:st:3', '4887']], chain: [['0:st:3', 1], ['1:mz:3', 2], ['0:st:1', 3]], auto: true },
+  };
+  const chainScene = async key => {
+    const spec = SPEC[key]; lastKey = key; reset(); busy = true; closeHand(); say(spec.label); stack = [];
+    const my = run;
+    try {
+      for (const [zone, code] of spec.put) putCard(zone, code);
+      await sleep(250);
+      if (my !== run) return;
+      const view = boardWindow(root(), window), c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null };
+      const win = { fx3dCard: faceOf, fx3dBack: () => backImg(), fx3dRoot: () => root(), fx3dView: () => view.view(), fx3dHide: () => {}, fx3dLook: () => {}, fx3dOverlay: canvas => root().appendChild(canvas) };
+      const rectOf = zone => {
+        const fe = root().querySelector(`#board [data-zone="${zone}"] canvas`), ze = fe?.parentElement, zv = view.view().zones[zone];
+        if (!fe || !zv || !ze.offsetWidth) return undefined;
+        const w0 = zv.width * fe.offsetWidth / ze.offsetWidth, h0 = zv.height * fe.offsetHeight / ze.offsetHeight, cx = zv.left + zv.width / 2, cy = zv.top + zv.height / 2;
+        return { left: cx - w0 / 2, top: cy - h0 / 2, width: w0, height: h0, right: cx + w0 / 2, bottom: cy + h0 / 2 };
+      };
+      const mkLink = ([zone, n]) => ({ uid: n, zone, seat: +zone[0], n, rect: rectOf(zone) });
+      c.api = chainMod.build({ host: win, links: [] });
+      cast = c; chainC = c;
+      const push = (n) => { const l = mkLink(spec.chain[n]); stack.push(l.uid); c.api.add(l); };
+      spec.chain.forEach((_, n) => setTimeout(() => { if (my === run && chainC === c) push(n); }, 300 + n * 1100));
+      if (spec.auto) { const t0 = 300 + spec.chain.length * 1100 + 1200; [0, 1, 2].forEach(k => setTimeout(() => { if (my === run && chainC === c) c.api.resolve(stack.pop()); }, t0 + k * 900)); setTimeout(() => { if (my === run && chainC === c) c.api.stop(); }, t0 + 3 * 900 + 600); }
+      const tick = now => {
+        c.raf = requestAnimationFrame(tick);
+        if (c.t0 === null) c.t0 = now;
+        const t = now - c.t0;
+        c.api.draw(t);
+        if (t >= c.api.end + 60) { cancelAnimationFrame(c.raf); if (my !== run) return; stopCast(); unwind(); busy = false; act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => chainScene(key); }
+      };
+      c.raf = requestAnimationFrame(tick);
+    } catch (e) { fail(e); }
+  };
+  // 画面の大きさ・向きが変わったら、卓の位置が変わるので、始めからやり直す（対戦につなぐ時も同じ：サイズが変わったら作り直す）
+  addEventListener('resize', () => { if (!chainC || bar.dataset.page !== 'chain' || !lastKey) return; clearTimeout(rzT); rzT = setTimeout(() => chainScene(lastKey), 900); });
+  for (const [key, label] of [['one', '1つ'], ['two', '2つ'], ['three', '3つ'], ['order', '順に処理']]) add(label, () => setTimeout(() => chainScene(key), 80));
+  add('処理', () => { if (chainC?.api && stack.length) chainC.api.resolve(stack.pop()); });
+  add('外す', () => { chainC?.api?.stop?.(); });
 }
 
 /* 先に発動の演出の描く部品を作っておく（発動の瞬間に固まらないように） */
