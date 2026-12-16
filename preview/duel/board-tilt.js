@@ -1,7 +1,7 @@
 // 斜めの盤面（先輩 12-11「3Dアニメーションのデモと全くおんなじにして欲しい。サイズも角度も」）：ふだん26度・カードの専用演出の間は45度。
 // 大きさ・マスの並び・遠近は 3Dデモ（rules-page/repo/preview/duel/lab-45.js の tilt・roomy・fitK・置き場の間）と同じ式。デモを変えたらここも合わせる
 // 盤面（#board）を CSS で傾けるだけ。演出の場所は画面上の四角（getBoundingClientRect）で測るので、傾けた後の場所に出る
-const P = 900, MS = 350, REST = 26, PLAY = 45, OUT = .62;
+const P = 900, MS = 350, REST = 26, PLAY = 45, OUT = .12;
 // 手札の3つの見え方（先輩 12-16）：ふだん＝26度／操作の形＝40度（上へずらして縮め、下に空きを作る）／卓を見る形＝ほぼ真上（7度）。演出の45度はどの形でも同じ
 const HV_DEG = { normal: REST, ops: 40, look: 7 };
 let hv = 'normal', hvFitC = null;

@@ -1,7 +1,7 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-0100-a4a057f5cc';
-import { CARD_POOL } from '../data/cardpool.js?v=20261217-0100-a4a057f5cc';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-0210-81df58e31e';
+import { CARD_POOL } from '../data/cardpool.js?v=20261217-0210-81df58e31e';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -24,6 +24,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                                             
                                                                     
                                                    
+                                                                 
                    
                                                                    
                         
@@ -133,6 +134,15 @@ export const SCENES          = [
     turn: 11, sides: [{ hand: [FILLER, FILLER], mzone: ['6118'] }, { hand: [FILLER, FILLER], mzone: ['7094'] }],
     steps: [{ name: '6回目の番', spec: { do: 'wait' }, shots: [800] }],
   },
+  {
+    id: 'card-look', title: '札の見た目をそろえる（立体）', say: 'ドローした直後の手札も3Dにして、引いた直後とその後でデザインに差がないように。効果の窓なども全て3Dのものに統一',
+    check: 'ドロー直後の札・手札・効果の窓・墓地の一覧の札が、同じ立体の札の見た目。文字（名前・ATK/DEF・種族）が読める',
+    sides: [{ hand: ['4821', FILLER, FILLER], gy: ['4041', '6118', '7094'], mzone: ['6118'] }, { hand: [FILLER, FILLER] }],
+    steps: [
+      { name: '手札抹殺で引き直す', spec: { do: 'activate', code: '4821' }, shots: [900, 2600, 4200, 4700, 5200, 5700, 6300] },
+      { name: '墓地の一覧', spec: { do: 'pile', who: 0, kind: 'gy' }, shots: [800] },
+    ],
+  },
 ];
 
 export const sceneOf = (id        )                    => SCENES.find(s => s.id === id);
@@ -175,7 +185,7 @@ export function buildScene(sc       )            {
 const codeOf = (s           , uid        ) => s.cards[uid].code;
 /** 手（Spec）を、いま出せる行動の中から探す。無ければ null */
 export function actionFor(s           , spec      )                {
-  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait') return null;
+  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait' || spec.do === 'pile') return null;
   const legal = legalActions(s);
   if (spec.do === 'pass') return legal.find(a => a.type === 'pass') ?? null;
   if (spec.do === 'endTurn') return legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? null; // メインからは、エンドフェイズへ→ターン終了の2手

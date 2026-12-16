@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261217-0100-a4a057f5cc';
-import { fullThink } from './ai/levels.js?v=20261217-0100-a4a057f5cc';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261217-0100-a4a057f5cc';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261217-0100-a4a057f5cc';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261217-0100-a4a057f5cc';
-import { createFxPlugin } from './fx-plugin.js?v=20261217-0100-a4a057f5cc';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261217-0100-a4a057f5cc';
-import { sigKey } from './sig.js?v=20261217-0100-a4a057f5cc';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261217-0100-a4a057f5cc';
-import { firstEntrance } from './aces.js?v=20261217-0100-a4a057f5cc';
-import { RULINGS } from './data/rulings.js?v=20261217-0100-a4a057f5cc';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261217-0100-a4a057f5cc';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261217-0100-a4a057f5cc';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261217-0100-a4a057f5cc';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261217-0210-81df58e31e';
+import { fullThink } from './ai/levels.js?v=20261217-0210-81df58e31e';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261217-0210-81df58e31e';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261217-0210-81df58e31e';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261217-0210-81df58e31e';
+import { createFxPlugin } from './fx-plugin.js?v=20261217-0210-81df58e31e';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261217-0210-81df58e31e';
+import { sigKey } from './sig.js?v=20261217-0210-81df58e31e';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261217-0210-81df58e31e';
+import { firstEntrance } from './aces.js?v=20261217-0210-81df58e31e';
+import { RULINGS } from './data/rulings.js?v=20261217-0210-81df58e31e';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261217-0210-81df58e31e';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261217-0210-81df58e31e';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261217-0210-81df58e31e';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261217-0100-a4a057f5cc';
+import { joinSiteRoom } from './net/site-room.js?v=20261217-0210-81df58e31e';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261217-0100-a4a057f5cc';
-import { CARD_POOL } from './data/cardpool.js?v=20261217-0100-a4a057f5cc';
-import { DECKS } from './data/decks.js?v=20261217-0100-a4a057f5cc';
-import { SCRIPTS } from './cards/index.js?v=20261217-0100-a4a057f5cc';
+} from './engine/game.js?v=20261217-0210-81df58e31e';
+import { CARD_POOL } from './data/cardpool.js?v=20261217-0210-81df58e31e';
+import { DECKS } from './data/decks.js?v=20261217-0210-81df58e31e';
+import { SCRIPTS } from './cards/index.js?v=20261217-0210-81df58e31e';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1182,7 +1182,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261217-0100-a4a057f5cc', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261217-0210-81df58e31e', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1796,7 +1796,7 @@ function cardHtml(uid, { hidden = false, field = false, style = '' } = {}) {
     ? `<button class="card back ${cls}" data-uid="${uid}"${st} aria-label="裏側のカード（前に表だった時：${esc(d.name)}）"><span class="bn pu">前：${esc(d.name)}</span>${badge}</button>`
     : `<button class="card back ${cls}" data-uid="${uid}"${st} aria-label="裏側のカード">${badge}</button>`;
   if (!c.faceUp && field) return `<button class="card back ${cls}" data-uid="${uid}"${st} aria-label="裏側：${esc(d.name)}"><span class="bn">${esc(d.name)}</span>${badge}</button>`;
-  return `<button class="${faceCls(d)} ${cls}" data-uid="${uid}"${st} aria-label="${esc(d.name)}">${faceHtml(uid, d, field)}${badge}</button>`;
+  return `<button class="${faceCls(d)} ${cls}" data-uid="${uid}"${st} aria-label="${esc(d.name)}">${field ? faceHtml(uid, d, field) : faceImg(uid, d)}${badge}</button>`;
 }
 /* ---------- カウンター・ターン数：カードの上に、今いくつ／あと何ターンかを見て分かるように出す ---------- */
 const MAGIC_MAX = { '熟練の黒魔術師': 3, 'サイレント・マジシャン LV４': 5, '漆黒のパワーストーン': 3 };
@@ -1871,6 +1871,14 @@ function faceHtml(uid, d, field) {
   const cls = (now, base) => (!field || now === base ? '' : now > base ? ' class="up"' : ' class="dn"');
   return `<span class="top">${name}${at}</span><span class="lv">${'<i></i>'.repeat(lvl)}</span><span class="art" style="--atc:${ATTR_COLOR[d.attribute] || '#6a6e7e'}">${esc(ch)}</span>`
     + `<span class="tb"><b>【${esc(race)}／${kind}】</b><span class="ad"><span${cls(atk, d.atk)}><i>ATK/</i>${atk}</span><span${cls(def, d.def)}><i>DEF/</i>${def}</span></span></span>`;
+}
+/** 立体の手札と同じ絵（cardImg）の札：引く動き・効果の窓・選ぶ画面・墓地の一覧など、手札・卓以外の所の札を、手札の立体と同じ見た目にそろえる（先輩 12-16）。絵は札ごとに1回だけ描いて使い回す */
+const faceUrls = new Map();
+function faceImg(uid, d) {
+  const key = [d.name, d.atk, d.def].join('/');
+  let url = faceUrls.get(key);
+  if (!url) { try { url = cardImg(d, d.atk, d.def, true).toDataURL('image/png'); } catch { url = ''; } faceUrls.set(key, url); }
+  return url ? `<img class="sf" alt="" draggable="false" src="${url}">` : faceHtml(uid, d, false);
 }
 /** カードの表側の class（種類の色とレア度） */
 function faceCls(d) { return `card f-${frameOf(d)} r-${rarityOf(d)}`; }
@@ -2229,7 +2237,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261217-0100-a4a057f5cc';
+const DUEL_BUILD = '20261217-0210-81df58e31e';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2690,7 +2698,7 @@ function renderChoice() {
   const label = u => { const c = S.cards[u]; if (!hidden(u)) return defOf(S, u).name; const op = oppWord(cpuMode()); return c.zone === 'hand' ? `${op}の手札` : c.zone === 'mzone' || c.zone === 'emz' ? `${op}の裏側のモンスター${pos(u)}` : `${op}の伏せカード${pos(u)}`; };
   const range = r.min === r.max ? `${r.min}枚` : `${r.min}〜${r.max}枚`;
   const ok = pick.length >= r.min && pick.length <= r.max;
-  return head + `<p class="tl">${range}選んでください（${pick.length}枚選択中）。盤面のカードを押しても選べます。</p><div class="optlist cards" role="listbox" aria-multiselectable="${r.max > 1}">${r.options.map(u => { const c = S.cards[u], show = !hidden(u); const d = defOf(S, u); return `<button class="opt cardopt${pick.includes(u) ? ' on' : ''}" data-opt="${u}" role="option" aria-selected="${pick.includes(u)}" aria-label="${esc(label(u))}"><span class="${show ? faceCls(d) : 'card back'}">${show ? faceHtml(u, d, false) : ''}</span><span class="on-mark" aria-hidden="true">✓</span><small>${esc(label(u))}</small><small class="wh">${NAME(c.controller)}・${where(u)}</small></button>`; }).join('')}</div>
+  return head + `<p class="tl">${range}選んでください（${pick.length}枚選択中）。盤面のカードを押しても選べます。</p><div class="optlist cards" role="listbox" aria-multiselectable="${r.max > 1}">${r.options.map(u => { const c = S.cards[u], show = !hidden(u); const d = defOf(S, u); return `<button class="opt cardopt${pick.includes(u) ? ' on' : ''}" data-opt="${u}" role="option" aria-selected="${pick.includes(u)}" aria-label="${esc(label(u))}"><span class="${show ? faceCls(d) : 'card back'}">${show ? faceImg(u, d) : ''}</span><span class="on-mark" aria-hidden="true">✓</span><small>${esc(label(u))}</small><small class="wh">${NAME(c.controller)}・${where(u)}</small></button>`; }).join('')}</div>
     <button class="btn primary confirm" id="confirmPick" ${ok ? '' : 'disabled'}>決定</button>`;
 }
 
@@ -2718,7 +2726,7 @@ function renderDetail() {
   }
   if (S.pending) { el.innerHTML = renderChoice(); return; }
   if (selected === null) {
-    el.innerHTML = `<h3>カードを押してください</h3><p class="tl">押したカードの効果と、今できる操作がここに出ます。光っているカードは今発動できます。次のフェイズへは、下のボタンか上の「BP・M2・EP」で進めます。</p>`;
+    el.innerHTML = `<h3>カードを押してください</h3><p class="tl">押したカードの効果と、今できる操作がここに出ます。光っているカードは今発動できます。次のフェイズへは、下のボタンで進めます。</p>`;
     return;
   }
   // 操作ボタンはカード名のすぐ下に置き、効果テキストはその後（スマホでスクロールせずに押せるように）
@@ -2761,7 +2769,7 @@ function sortForFan(list) {
 function fanCardHtml(uid, back) {
   const d = defOf(S, uid);
   if (back) return `<span class="card back" data-fanb="${uid}"></span>`;
-  return `<span class="${faceCls(d)}" data-fan="${uid}">${faceHtml(uid, d, false)}</span>`;
+  return `<span class="${faceCls(d)}" data-fan="${uid}">${faceImg(uid, d)}</span>`;
 }
 /** カードを扇形（何段か）に並べる位置を決める */
 function layoutFan(area, els, big = false, sorted = false) {
@@ -2874,7 +2882,7 @@ function openTopReveal(r, key) {
   const els = order.map(u => {
     const d = defOf(S, u), w = document.createElement('span');
     w.className = 'hb-card'; w.dataset.fan = String(u);
-    w.innerHTML = `<span class="hb-flip"><span class="${faceCls(d)} hb-face">${faceHtml(u, d, false)}</span><span class="card back hb-back"></span></span>`;
+    w.innerHTML = `<span class="hb-flip"><span class="${faceCls(d)} hb-face">${faceImg(u, d)}</span><span class="card back hb-back"></span></span>`;
     row.appendChild(w); return w;
   });
   fan = { key, layer, sel: [], req: r, p, src: 'deck', top: true, ready: false };
@@ -2988,7 +2996,7 @@ async function handOpenFx(j) {
   layer.innerHTML = `<div class="fan-head"><b>${esc(NAME(j.p))}の手札</b></div><div class="fan-area"></div>`;
   $('.droot').appendChild(layer);
   const area = layer.querySelector('.fan-area');
-  const face = u => `<span class="${faceCls(j.ds[u])}" data-fan="${u}">${faceHtml(u, j.ds[u], false)}</span>`;
+  const face = u => `<span class="${faceCls(j.ds[u])}" data-fan="${u}">${faceImg(u, j.ds[u])}</span>`;
   area.innerHTML = j.hand.map(u => (j.faces ? face(u) : `<span class="card back" data-fanb="${u}"></span>`)).join('');
   const els = [...area.children];
   layoutFan(area, els, true);
@@ -3000,7 +3008,7 @@ async function handOpenFx(j) {
   if (!j.faces) await Promise.all(picked.map(async el => {
     const u = uidOf(el), rot = `rotate(${el.dataset.rot || 0}deg)`;
     await el.animate([{ transform: rot }, { transform: `${rot} scaleX(0)` }], { duration: fanDur(170), fill: 'forwards' }).finished;
-    el.className = faceCls(j.ds[u]); el.innerHTML = faceHtml(u, j.ds[u], false);
+    el.className = faceCls(j.ds[u]); el.innerHTML = faceImg(u, j.ds[u]);
     await el.animate([{ transform: `${rot} scaleX(0)` }, { transform: rot }], { duration: fanDur(170), fill: 'forwards' }).finished;
   }));
   picked.forEach(el => { el.getAnimations().forEach(x => x.cancel()); el.classList.add('picked'); el.style.zIndex = '100'; });
@@ -3054,7 +3062,7 @@ async function handAddFx(j) {
     const el = document.createElement('span');
     el.className = 'dfx-card' + (j.added.includes(u) ? ' new' : '');
     el.style.width = cw + 'px'; el.style.height = ch + 'px';
-    el.innerHTML = `<span class="${faceCls(j.ds[u])} dfx-face" style="font-size:${(cw / 8).toFixed(1)}px">${faceHtml(u, j.ds[u], false)}</span><span class="card back dfx-back"></span>`;
+    el.innerHTML = `<span class="${faceCls(j.ds[u])} dfx-face" style="font-size:${(cw / 8).toFixed(1)}px">${faceImg(u, j.ds[u])}</span><span class="card back dfx-back"></span>`;
     stage.appendChild(el); els.set(u, el);
   }
   // 扇の形：n 枚のうち i 番目の位置（中央が cx）
@@ -3163,7 +3171,7 @@ async function cpuSearchFx(j) {
   await pick.animate([{ transform: 'rotate(0deg) scale(1.3)' }, { transform: 'rotate(0deg) scale(1.3) scaleX(0)' }], { duration: fanDur(180), fill: 'forwards' }).finished;
   const d = j.d;
   pick.className = faceCls(d);
-  pick.innerHTML = faceHtml(j.uid, d, false);
+  pick.innerHTML = faceImg(j.uid, d);
   layer.querySelector('.fan-head b').textContent = `${NAME(j.p)}が「${d.name}」を手札に加えます`;
   await pick.animate([{ transform: 'rotate(0deg) scale(1.3) scaleX(0)' }, { transform: 'rotate(0deg) scale(1.3)' }], { duration: fanDur(180), fill: 'forwards' }).finished;
   await new Promise(res => setTimeout(res, fanDur(900)));
@@ -3294,7 +3302,7 @@ function fieldGhost(m, rect) {
   wrap.className = `${b.zcls} fly-zone`;
   // 裏側から表になって光る時は、今の表示形式の向きにする（ボスの答え 11-26：反転召喚は縦向き。守備のまま表になったリバースは横向き）
   const cs = S.cards[m.u], defNow = cs && (cs.zone === 'mzone' || cs.zone === 'emz') ? cs.position === 'def' : b.def;
-  wrap.innerHTML = m.face ? (b.face ? b.html : `<span class="${faceCls(m.d)}${defNow ? ' def' : ''}">${faceHtml(m.u, m.d, false)}</span>`) : (b.face ? `<span class="card back${b.def ? ' def' : ''}"></span>` : b.html);
+  wrap.innerHTML = m.face ? (b.face ? b.html : `<span class="${faceCls(m.d)}${defNow ? ' def' : ''}">${faceImg(m.u, m.d)}</span>`) : (b.face ? `<span class="card back${b.def ? ' def' : ''}"></span>` : b.html);
   const c = wrap.firstElementChild;
   if (!c) return null;
   c.classList.remove('sel', 'can', 'picked'); c.style.visibility = ''; c.removeAttribute('data-uid'); c.removeAttribute('aria-label'); c.setAttribute('aria-hidden', 'true');
@@ -3307,7 +3315,7 @@ function ghost(m, rect) {
   if (fg) return fg;
   const el = document.createElement('span');
   el.className = m.face ? faceCls(m.d) : 'card back';
-  if (m.face) el.innerHTML = faceHtml(m.u, m.d, false);
+  if (m.face) el.innerHTML = faceImg(m.u, m.d);
   Object.assign(el.style, { position: 'fixed', left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', margin: 0, fontSize: Math.max(6, rect.width / 8.4) + 'px', zIndex: 2 });
   flyLayer().appendChild(el);
   return el;
@@ -3397,7 +3405,7 @@ async function revealMill(mill, P) {
   layer.innerHTML = `<div class="mill-head"><b>デッキの上から墓地へ送る${n}枚</b><span>${esc(who)}のデッキ</span></div><div class="mill-row"></div>`;
   $('.droot').appendChild(layer);
   const row = layer.querySelector('.mill-row');
-  const els = mill.map(m => { const e = document.createElement('span'); e.className = faceCls(m.d) + ' mill-card'; e.style.width = cw + 'px'; e.style.fontSize = (cw / 8).toFixed(1) + 'px'; e.innerHTML = faceHtml(m.u, m.d, false); row.appendChild(e); return e; });
+  const els = mill.map(m => { const e = document.createElement('span'); e.className = faceCls(m.d) + ' mill-card'; e.style.width = cw + 'px'; e.style.fontSize = (cw / 8).toFixed(1) + 'px'; e.innerHTML = faceImg(m.u, m.d); row.appendChild(e); return e; });
   const deck = P.piles[`${mill[0].fromP}:deck`];
   els.forEach((e, i) => {
     const r = e.getBoundingClientRect();
@@ -3593,7 +3601,7 @@ function renderAsk(duringFx = false) {
       const d = defOf(S, info.uid);
       const typeLine = d.kind === 'monster' ? `${d.attribute}属性・${d.race}・★${d.level}・攻${d.atk}／守${d.def}` : `${d.subtype}${d.kind === 'spell' ? '魔法' : '罠'}`;
       tag = `<span class="ask-tag ${kc(d)}">${d.kind === 'trap' ? '罠' : d.kind === 'spell' ? '魔法' : 'モンスター'}</span>`;
-      card = `<div class="ask-card"><span class="${faceCls(d)} ask-face">${faceHtml(info.uid, d, false)}</span><div class="ask-text"><b>${esc(d.name)}</b><small>${esc(typeLine)}・${esc(NAME(info.note ? info.note.player : S.cards[info.uid].controller))}</small><p>${esc(d.text)}</p></div></div>`;
+      card = `<div class="ask-card"><span class="${faceCls(d)} ask-face">${faceImg(info.uid, d)}</span><div class="ask-text"><b>${esc(d.name)}</b><small>${esc(typeLine)}・${esc(NAME(info.note ? info.note.player : S.cards[info.uid].controller))}</small><p>${esc(d.text)}</p></div></div>`;
     }
     if (info.note) {
       dlg.querySelector('#askBox').innerHTML = `<div class="ask-head"><b id="askTitle">${esc(NAME(info.note.player))}が発動</b>${tag}</div>${whereLine(info.uid, info.note.player)}${card}<div class="ask-btns"><button class="su-deck ask-sub" data-askok="1"><b>処理へ</b><small>押すと、効果の処理を始めます</small></button></div>`;
@@ -3883,7 +3891,7 @@ function showPile(p, kind) {
     const order = [...list].reverse();
     $('#pileBox').innerHTML = `<div class="box-head"><h3>${NAME(p)}の${label}（${list.length}枚）</h3><button class="btn small ghost" id="pileClose">閉じる</button></div>`
       + `<p class="menu-note pile-tip">${kind === 'extra' ? '' : '左が一番新しいカード。'}横にスクロールして見られます</p>`
-      + `<div class="pile-car" tabindex="0" aria-label="${label}のカード">${order.map(u => { const d = defOf(S, u); return `<span class="pile-it" data-u="${u}"><span class="${faceCls(d)} pile-face">${faceHtml(u, d, false)}</span></span>`; }).join('')}</div>`
+      + `<div class="pile-car" tabindex="0" aria-label="${label}のカード">${order.map(u => { const d = defOf(S, u); return `<span class="pile-it" data-u="${u}"><span class="${faceCls(d)} pile-face">${faceImg(u, d)}</span></span>`; }).join('')}</div>`
       + `<div class="pile-info" aria-live="polite"></div>`;
     $('#pileDlg').hidden = false;
     $('#pileBox').classList.add('pile-fan');
@@ -4059,7 +4067,7 @@ function startAim(u, x, y) {
   $('.droot').appendChild(layer);
   const ghost = document.createElement('span');
   ghost.className = faceCls(defOf(S, u)) + ' aim-ghost';
-  ghost.innerHTML = faceHtml(u, defOf(S, u), false);
+  ghost.innerHTML = faceImg(u, defOf(S, u));
   layer.appendChild(ghost);
   $('#hand0').classList.add('aiming');
   aim = { u, acts, targets, loose, spellAct, layer, ghost, sx: x, sy: y, moved: 0, hover: null, held: true, trail: [{ x, y, t: performance.now() }] };
@@ -4173,7 +4181,7 @@ function drawPlace() {
   const back = mode === 'mset' || mode === 'sset', def = mode === 'mset';
   const w = Math.min(r.width, r.height * 59 / 86) * (def ? .7 : .92);
   const cls = back ? 'card back' : faceCls(d);
-  layer.innerHTML = `<span class="${cls} place-ghost${def ? ' def' : ''}" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.top + r.height / 2).toFixed(0)}px;width:${w.toFixed(0)}px;font-size:${(w / 8).toFixed(1)}px">${back ? '' : faceHtml(u, d, false)}</span>`
+  layer.innerHTML = `<span class="${cls} place-ghost${def ? ' def' : ''}" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.top + r.height / 2).toFixed(0)}px;width:${w.toFixed(0)}px;font-size:${(w / 8).toFixed(1)}px">${back ? '' : faceImg(u, d)}</span>`
     + `<div class="place-chip" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.bottom + 8).toFixed(0)}px"><b>${modeLabel(mode, u)}${modes.length > 2 ? `<span class="place-n">${m + 1}/${modes.length}</span>` : ''}</b>${modes.length > 2 ? `<span class="place-dots">${modes.map((x, i) => `<i class="${i === m ? 'on' : ''}">${esc(modeLabel(x, u))}</i>`).join('')}</span>` : ''}<small>タップで決定／横に払うと「${modes.length > 1 ? modeLabel(modes[(m + 1) % modes.length], u) : '切り替え'}」／下に払うとやめる</small><button class="place-x" type="button" aria-label="やめる">✕</button></div>`;
   clampChip(layer);
 }
@@ -4663,7 +4671,7 @@ export function boot(root, opts = {}) {
     joinVs();
   };
   // 動作確認用：開発者ツールから状態を読み書きできるようにする
-  window.__duel = { /* 見張り用：演出の記録（fxRec を見る） */ get fxLog() { return fxLog; }, fxLogClear() { fxLog.length = 0; }, /* 場面の撮影台（scene-check.html）用の口：ふだんの対戦では呼ばれない */ scene: { act(action) { run(action); return !!S; }, state() { return S; }, busy() { return fxN > 0 || !!thinking || noticeReady() || (!!S && S.winner === null && isRemote(actorOf(S))); }, notice() { return noticeReady(); }, why() { return { fxN, thinking: !!thinking, castHold: !!castHold, cast: !!(fxPlugin.casting && fxPlugin.casting()), jobs: heldAnims.length }; }, actor() { return S ? actorOf(S) : null; } }, /* DEMO用：操作ガイドを開く（DEMOでは見たことを覚えない） */ openGuide(i) { openGuide(i || 0); }, /* 確かめ用：オンライン対戦の準備の窓を開く（スイッチ ONLINE が入っている時だけ） */ openNet() { if (ONLINE) openNet(); }, /* 確かめ用：オンライン対戦の席（0／1）と相手の名前で見た画面にする（通信はしない）。null で元にもどす */ previewSeat(seat, name) { if (seat == null) { mySeat = 0; net = null; } else { mySeat = seat; net = { link: null, oppName: name || '相手' }; $('#mode').value = 'hot'; } render(); }, get state() { return S; }, speak(t) { speak(t); }, act(a) { run(a); }, review(tr) { if (tr) trace = tr; showReview(); }, get cpu() { return { thinking: thinking === S, ready: !!ready, waiting: waiting.size, worker: !!worker, workerBroken, timer: cpuTimer, trace: trace.length }; }, load(s) { clearTimeout(cpuTimer); oppWait = null; glowDone.clear(); costShown.clear(); askNotes = []; heldAnims = []; dimDrop(); earlySig.clear(); S = s; history = []; selected = null; pick = []; lastLp = [s.players[0].lp, s.players[1].lp]; render(); } };
+  window.__duel = { /* 見張り用：演出の記録（fxRec を見る） */ get fxLog() { return fxLog; }, fxLogClear() { fxLog.length = 0; }, /* 場面の撮影台（scene-check.html）用の口：ふだんの対戦では呼ばれない */ scene: { act(action) { run(action); return !!S; }, pile(p, k) { showPile(p, k); return true; }, state() { return S; }, busy() { return fxN > 0 || !!thinking || noticeReady() || (!!S && S.winner === null && isRemote(actorOf(S))); }, notice() { return noticeReady(); }, why() { return { fxN, thinking: !!thinking, castHold: !!castHold, cast: !!(fxPlugin.casting && fxPlugin.casting()), jobs: heldAnims.length }; }, actor() { return S ? actorOf(S) : null; } }, /* DEMO用：操作ガイドを開く（DEMOでは見たことを覚えない） */ openGuide(i) { openGuide(i || 0); }, /* 確かめ用：オンライン対戦の準備の窓を開く（スイッチ ONLINE が入っている時だけ） */ openNet() { if (ONLINE) openNet(); }, /* 確かめ用：オンライン対戦の席（0／1）と相手の名前で見た画面にする（通信はしない）。null で元にもどす */ previewSeat(seat, name) { if (seat == null) { mySeat = 0; net = null; } else { mySeat = seat; net = { link: null, oppName: name || '相手' }; $('#mode').value = 'hot'; } render(); }, get state() { return S; }, speak(t) { speak(t); }, act(a) { run(a); }, review(tr) { if (tr) trace = tr; showReview(); }, get cpu() { return { thinking: thinking === S, ready: !!ready, waiting: waiting.size, worker: !!worker, workerBroken, timer: cpuTimer, trace: trace.length }; }, load(s) { clearTimeout(cpuTimer); oppWait = null; glowDone.clear(); costShown.clear(); askNotes = []; heldAnims = []; dimDrop(); earlySig.clear(); S = s; history = []; selected = null; pick = []; lastLp = [s.players[0].lp, s.players[1].lp]; render(); } };
   if (opts.standalone) {
     window.claude?.hot?.snapshot?.(() => ({ v: 4, S, history: history.slice(-30), mode: $('#mode').value }));
     window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

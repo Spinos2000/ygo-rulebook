@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-0100-a4a057f5cc';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-0210-81df58e31e';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1181,15 +1181,22 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.turn-opp #side1 { background: color-mix(in srgb, var(--opp) 22%, var(--panel)); border-color: var(--opp); box-shadow: 0 0 0 2px color-mix(in srgb, var(--opp) 50%, transparent) }
 .droot.turn-me #board .zone:not(.opp) { border: 1.5px solid var(--me); box-shadow: inset 0 0 8px color-mix(in srgb, var(--me) 40%, transparent) }
 .droot.turn-opp #board .zone.opp { border: 1.5px solid var(--opp); box-shadow: inset 0 0 8px color-mix(in srgb, var(--opp) 40%, transparent) }
-.phase-axis { grid-column: 2 / 7; grid-row: 5; position: relative; align-self: stretch; min-height: 22px; pointer-events: none; z-index: 4 }
+.phase-axis { grid-column: 2 / 7; grid-row: 5 / span 2; position: relative; align-self: stretch; min-height: 22px; pointer-events: none; z-index: 4 }
 .phase-axis .pa-line { position: absolute; left: 2%; right: 2%; top: 50%; height: 2px; transform: translateY(-50%); background: color-mix(in srgb, var(--mat-ink) 60%, transparent); border-radius: 2px }
-.phase-axis .pa-tick { position: absolute; top: 50%; left: calc((var(--i) + .5) / 6 * 100%); transform: translate(-50%, -50%); padding: 1px 5px; border-radius: 5px; background: var(--mat-2); color: var(--mat-ink); font-family: var(--num); font-weight: 700; font-size: 11px; line-height: 1.3; letter-spacing: .04em; opacity: .8 }
-.phase-axis .pa-tick.past { opacity: .5 }
-.phase-axis .pa-tick.cur { opacity: 1; background: var(--accent); color: var(--accent-ink, #fff) }
+.phase-axis .pa-tick { position: absolute; top: 50%; left: calc((var(--i) + .5) / 6 * 100%); transform: translate(-50%, -50%); padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--mat-2) 85%, #000); color: #e8eef8; font-family: var(--num); font-weight: 700; font-size: 11px; line-height: 1.3; letter-spacing: .04em; text-shadow: 0 1px 2px rgba(0,0,0,.7) }
+.phase-axis .pa-tick.past { color: #c3cde0 }
+.phase-axis .pa-tick.cur { text-shadow: none; background: var(--accent); color: var(--accent-ink, #fff) }
 .phase-axis .pa-mark { position: absolute; top: 50%; left: calc((var(--cur, 0) + .5) / 6 * 100%); width: 34px; height: 22px; margin: -11px 0 0 -17px; border-radius: 7px; border: 2px solid var(--accent); box-shadow: 0 0 10px var(--accent); transition: left .55s cubic-bezier(.3, .8, .3, 1); animation: paBlink 1s ease-in-out infinite }
 @keyframes paBlink { 50% { opacity: .2 } }
 @media (prefers-reduced-motion: reduce) { .phase-axis .pa-mark { animation: none; transition: none } }
 @media (max-width: 860px) { #side1, #side0, .clock { min-height: 60px } .phase-axis .pa-tick { font-size: 10px; padding: 0 3px } .phase-axis .pa-mark { width: 28px; height: 18px; margin: -9px 0 0 -14px } .clock { font-size: 11px } }
+
+/* 手札の立体と同じ絵の札（faceImg）：平らな文字組みの札をやめ、絵1枚＋厚みの縁（先輩 12-16「全てのカードデザインを3Dのものに統一」） */
+:where(.card:has(> .sf)) { box-shadow: 1px 1px 0 #3b2412, 2px 2px 0 #24150b, 3px 4px 6px rgba(0,0,0,.45) }
+.card:has(> .sf) { background: none; border: 0; padding: 0; border-radius: 6px }
+.card:has(> .sf)::before, .card:has(> .sf)::after { display: none !important }
+.card > .sf { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 6px; user-select: none; -webkit-user-drag: none; pointer-events: none }
+.card:has(> .sf):not(.picked):not(.sel) { overflow: visible }
 ${HV_CSS}`;
 
 export const MARKUP = `
@@ -1254,7 +1261,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261217-0100</p>
+    <p class="menu-note ver">版：20261217-0210</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
