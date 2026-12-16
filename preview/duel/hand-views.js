@@ -58,8 +58,8 @@ export const HV_CSS = `
 .droot.hv-ops #phaseBtns, .droot.hv-look #phaseBtns { grid-area: auto; grid-column: 1 / -1; order: 2; display: flex; flex-wrap: wrap; gap: 6px; height: auto; min-height: 0; max-height: none; overflow: visible; visibility: visible }
 .droot.hv-ops #phaseBtns:empty, .droot.hv-look #phaseBtns:empty, .droot.hv-ops .dock.free #phaseBtns, .droot.hv-look .dock.free #phaseBtns { display: none }
 .droot.hv-ops #phaseBtns .btn, .droot.hv-look #phaseBtns .btn { flex: 1 1 auto; min-height: 44px; padding: 4px 12px; font-size: 14px; white-space: normal }
-/* 小さなボタン（次は聞いて・記録・勝率の振り返り・ホームへ）は、並べて1段に */
-.droot.hv-ops :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]), .droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]) { grid-column: 1 / -1; order: 3; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; font-size: 13px; padding: 2px 10px; white-space: nowrap }
+/* 小さなボタン（自動パスを止める・記録・勝率の振り返り・ホームへ）は、並べて1段に */
+.droot.hv-ops :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]), .droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]) { grid-column: 1 / -1; order: 3; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; font-size: 13px; font-weight: 800; padding: 2px 10px; white-space: normal; line-height: 1.2; text-align: center }
 .droot.hv-ops #stopBtn::before, .droot.hv-look #stopBtn::before { content: none }
 .droot.hv-look :is(#stopBtn, #logBtn, #reviewBtn, #homeBtn):not([hidden]) { grid-column: auto }
 .droot.hv-ops #stopBtn, .droot.hv-look #stopBtn { font-size: 13px }
