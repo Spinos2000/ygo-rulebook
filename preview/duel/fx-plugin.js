@@ -379,6 +379,61 @@ export function createFxPlugin(deps = {}) {
   const glowStop = uid => { const g = glows.get(uid); if (g && !g.stopped) { g.stopped = true; try { g.api.stop(); } catch { /* 消す時は任意 */ } } };
   const glowStopAll = () => { for (const u of [...glows.keys()]) glowStop(u); };
   const glowUids = () => [...glows.keys()].filter(glowHas);
+  /* ---------- つながりの光（表の __link の部品 lab-link-glow.js。12-16 演出） ----------
+   * link(root, list)：list＝[{ from:{uid,owner}, to:{uid,owner}, buff }]（付けた札 → 付けられたモンスター。buff＝強くする／守る＝true、弱める＝false）。
+   *   いま場にある組を丸ごと渡す（同じなら何もしない・変わったら作り直す・空なら消す）。札の絵は渡さない（伏せ札の中身は出ない）。
+   * linkHide(true)：ほかの3D演出の間は隠す（3D演出が優先）／linkPulse(uid)：その札の組の線をもう一度走らせる／linkUids()：いま結んでいる札の番号 */
+  let linkMod = null, linkPromise = null;
+  let linkCur = null; // { api, canvas, sig, stopped, list, root, hidden }
+  let linkHidden = false, linkBound = false;
+  const linkRow = () => { const r = table?.__link; return r && !r.off && r.part && table.__off !== true ? r : null; };
+  const loadLink = () => linkPromise ||= (async () => {
+    await loadTable();
+    const row = linkRow();
+    if (!row) return null;
+    const [, m] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, 'つながりの光');
+    try { const a = m.build({ host: null, pairs: [] }); await withTimeout(Promise.resolve(a.compile(() => false)), prepMs, 'つながりの光の準備'); a.draw(0); a.dispose(); } catch (e) { log('つながりの光の先の準備に失敗（出す時に準備する）', e && e.message); }
+    return (linkMod = m);
+  })().catch(e => { log('つながりの光を読めない→出さない', e && e.message); return null; });
+  const linkStop = () => { const c = linkCur; if (!c) return; linkCur = null; if (!c.stopped) { c.stopped = true; try { c.api.stop(); } catch { c.api.end = 0; } } };
+  function link(root, list) {
+    try {
+      if (!list || !list.length) { linkStop(); return false; }
+      if (!canPlugin()) return false;
+      if (!linkMod) { loadLink(); return false; }
+      const env = deps.global || globalThis, view = boardWindow(root, env), now = view.view();
+      const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
+      const side = o => ({ uid: o.uid, zone: now.cards[o.uid]?.zone, seat: (o.owner ?? 0) === bottom ? 0 : 1 });
+      const pairs = list.map(p => ({ from: side(p.from), to: side(p.to), buff: p.buff !== false })).filter(p => p.from.zone && p.to.zone); // 場にいない札には付けない
+      if (!pairs.length) { linkStop(); return false; }
+      const z = now.zones['0:st:2'] || {}, sig = JSON.stringify([pairs.map(p => [p.from.uid, p.to.uid, p.from.zone, p.to.zone, p.buff]), Math.round(z.left ?? 0), Math.round(z.top ?? 0), Math.round(z.width ?? 0)]); // 画面の大きさが変わったら作り直す
+      if (linkCur && !linkCur.stopped && linkCur.sig === sig) { linkCur.list = list; linkCur.root = root; return true; }
+      linkStop();
+      const cur = { api: null, canvas: null, sig, stopped: false, list, root, pairs };
+      const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = linkHidden ? 'hidden' : ''; root.appendChild(canvas); } };
+      const api = linkMod.build({ host, cards: [{ uid: pairs[0].from.uid, code: null, seat: pairs[0].from.seat, zone: pairs[0].from.zone }], pairs });
+      cur.api = api;
+      try { api.draw(0); } catch (e) { api.dispose(); throw e; }
+      linkCur = cur;
+      const raf = env.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
+      let t0 = null;
+      const tick = now2 => {
+        if (t0 === null) t0 = now2;
+        try { if (!linkHidden) api.draw(now2 - t0); } catch { api.end = 0; }
+        if (now2 - t0 >= api.end) { api.dispose(); if (linkCur === cur) linkCur = null; return; }
+        raf(tick);
+      };
+      raf(tick);
+      if (!linkBound && typeof env.addEventListener === 'function') { // 画面の大きさが変わったら作り直す（少し待ってから1回）
+        linkBound = true; let timer = 0;
+        env.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { const c = linkCur; if (c && !c.stopped) link(c.root, c.list); }, 250); });
+      }
+      return true;
+    } catch (e) { log('つながりの光を出せない', e && e.message); return false; }
+  }
+  const linkHide = on => { linkHidden = !!on; if (linkCur?.canvas) linkCur.canvas.style.visibility = linkHidden ? 'hidden' : ''; };
+  const linkPulse = uid => { const c = linkCur; if (!c || c.stopped || linkHidden) return false; if (uid != null && !c.pairs.some(p => p.from.uid === uid || p.to.uid === uid)) return false; try { c.api.pulse(); return true; } catch { return false; } };
+  const linkUids = () => (linkCur && !linkCur.stopped ? linkCur.pairs.flatMap(p => [p.from.uid, p.to.uid]) : []);
   const trapOn = () => !!table && !!table.__trap && !table.__trap.off; // 伏せた罠は、カードの行が無くても発動の場面を出す
   const castReady = (name, kind) => {
     try {
@@ -436,12 +491,14 @@ export function createFxPlugin(deps = {}) {
       const needGrave = !!graveRow() && !!names?.length && !graveMod;
       const needSummon = !!summonRow() && !!names?.length && !summonMod;
       const needGlow = !!glowRow() && !!names?.length && !glowMod;
-      if (!list.length && !needCast && !needGrave && !needSummon && !needGlow) return;
+      const needLink = !!linkRow() && !!names?.length && !linkMod;
+      if (!list.length && !needCast && !needGrave && !needSummon && !needGlow && !needLink) return;
       await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
       if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
       if (needGrave) { await loadGrave(); await sleep(warmGapMs); } // 墓地へ行く演出はどの対戦でも使う
       if (needSummon) { await loadSummon(); await sleep(warmGapMs); } // 召喚もどの対戦でも使う
       if (needGlow) { await loadGlow(); await sleep(warmGapMs); } // 効果発動の光もどの対戦でも使う
+      if (needLink) { await loadLink(); await sleep(warmGapMs); } // つながりの光（装備・ユニオン・永続罠）もどの対戦でも使う
       for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
   }
@@ -564,5 +621,5 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids };
+  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids };
 }
