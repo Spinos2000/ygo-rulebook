@@ -2912,7 +2912,7 @@ export function build(ctx) {
   const gw = glowCard ? glowCard.w : CW * sB, gh = glowCard ? glowCard.h : CW * sB * 344 / 236;
   const here = new THREE.Group(); here.position.set(glowCard ? glowCard.x : slot.x, glowCard ? glowCard.y : slot.y, 0); table.add(here);
   const dur = ctx.dur || DUR[kind]; // ctx.theme・ctx.dur：種族ごとの演出（lab-race45.js）が舞台だけ差し替える
-  const theme = (ctx.theme || THEME[kind])({ here, table, U, R, D, SLAM, deg, center, cw: gw, ch: gh });
+  const theme = (ctx.theme || THEME[kind])({ here, table, U, R, D, SLAM, deg, center, cw: gw, ch: gh, env: { view, G, at, W, Hh, sB, onTable: (...a) => onTable(...a) } });
   if (theme.lights) { ambient.color.setHex(theme.lights[0]); sun.color.setHex(theme.lights[1]); }
   const motes = softMotes(here, LIGHT ? 260 : 440, { order: 3.6 });
 

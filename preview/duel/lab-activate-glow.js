@@ -5,7 +5,7 @@
 //   種類で色が分かれる：魔法＝緑、罠＝赤紫、モンスター効果＝橙。音はまだ
 // 6素材：メイン背景＝縁のすぐ外の床に広がる光と小さな輪・メインオブジェクト＝縁にぴったり沿う発光する薄い金属の縁取り（と小さな波紋の縁）・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁の上を走る明るい光の点・メインエフェクト＝縁から少しだけ広がってくり返す波紋・背景エフェクト＝膜から立ちのぼる光の粒と低い霧
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270108000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270109000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, NOISE, puffs } = kit;
@@ -21,7 +21,7 @@ export const FADE = 320, BIG = 1e9;
 const CYCLE = 1000, RIPPLES = 2;
 
 /* 角丸の四角の外周を、0〜1で一周する点（枠の形） */
-function rrPoint(q, hw, hh, r) {
+export function rrPoint(q, hw, hh, r) {
   const a = hw - r, b = hh - r, sa = 2 * a, sb = 2 * b, arc = Math.PI / 2 * r, L = 2 * sa + 2 * sb + 4 * arc;
   let d = (((q % 1) + 1) % 1) * L;
   const S = Math.sin, C = Math.cos, P = Math.PI / 2;

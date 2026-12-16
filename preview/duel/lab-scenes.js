@@ -26,9 +26,9 @@ const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes')
 const here = location.href;
 // ?fx=2d は、対戦用の演出の差しこみ口の「先の準備」を止める合図。この見本は、選んだ札の分だけをここで準備する
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod] = await Promise.all([
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270108000000'), import('./lab-race45.js?v=20270108000000'), import('./lab-activate-glow.js?v=20270108000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270109000000'), import('./lab-race45.js?v=20270109000000'), import('./lab-activate-glow.js?v=20270109000000'), import('./lab-link-glow.js?v=20270109000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -621,6 +621,51 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   where.style.borderStyle = 'dashed'; where.setAttribute('aria-label', '光る札の場所：場');
   const side = add('自分', () => { gSide = gSide ? 0 : 1; side.textContent = gSide ? '相手' : '自分'; reset(); });
   side.style.borderStyle = 'dashed';
+}
+
+/* つながりの光（lab-link-glow.js）：付けた札とモンスターを、光の線と同じ色の縁どりで結ぶ。装備・ユニオン・対象をとる罠。押す＝線がもう一度走る／外す＝消える */
+{ const enter = button('つながり ▶', () => { reset(); bar.dataset.page = 'link'; });
+  enter.className = 'enter';
+  const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('lk'); return b; };
+  add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
+  let linkC = null;
+  const SPEC = {
+    equip: { label: '装備魔法（自分のモンスターへ）', put: [['0:st:1', CARDS[0].code]], pairs: [['0:st:1', '0:mz:1']] },
+    union: { label: 'ユニオン（自分のモンスターへ）', put: [], pairs: [['0:mz:3', '0:mz:1']] },
+    trap: { label: '対象をとる罠（相手のモンスターへ・卓を横切る）', put: [['0:st:3', '4887']], pairs: [['0:st:3', '1:mz:3']] },
+    three: { label: '3組いっしょ', put: [['0:st:1', CARDS[0].code], ['0:st:3', '4887']], pairs: [['0:st:1', '0:mz:1'], ['0:mz:3', '1:mz:1'], ['0:st:3', '1:mz:3']] },
+  };
+  const linkScene = async key => {
+    const spec = SPEC[key]; reset(); busy = true; closeHand(); say(spec.label);
+    const my = run;
+    try {
+      for (const [zone, code] of spec.put) putCard(zone, code);
+      await sleep(250);
+      if (my !== run) return;
+      const view = boardWindow(root(), window), c = { view, api: null, raf: 0, t0: null, canvases: [], bare: null };
+      const win = { fx3dCard: faceOf, fx3dBack: () => backImg(), fx3dRoot: () => root(), fx3dView: () => view.view(), fx3dHide: () => {}, fx3dLook: () => {}, fx3dOverlay: canvas => root().appendChild(canvas) };
+      const rectOf = zone => {   // 見本で置いた札（本物の対戦では札の四角が渡される）：置き場の四角を、札と置き場の大きさの比で小さくする
+        const fe = root().querySelector(`#board [data-zone="${zone}"] canvas`), ze = fe?.parentElement, zv = view.view().zones[zone];
+        if (!fe || !zv || !ze.offsetWidth) return undefined;
+        const w0 = zv.width * fe.offsetWidth / ze.offsetWidth, h0 = zv.height * fe.offsetHeight / ze.offsetHeight, cx = zv.left + zv.width / 2, cy = zv.top + zv.height / 2;
+        return { left: cx - w0 / 2, top: cy - h0 / 2, width: w0, height: h0, right: cx + w0 / 2, bottom: cy + h0 / 2 };
+      };
+      const pairs = spec.pairs.map(([a, b]) => ({ from: { zone: a, seat: +a[0], uid: -1, rect: rectOf(a) }, to: { zone: b, seat: +b[0], uid: -1, rect: rectOf(b) } }));
+      c.api = linkMod.build({ host: win, pairs });
+      cast = c; linkC = c;
+      const tick = now => {
+        c.raf = requestAnimationFrame(tick);
+        if (c.t0 === null) c.t0 = now;
+        const t = now - c.t0;
+        c.api.draw(t);
+        if (t >= c.api.end + 60) { cancelAnimationFrame(c.raf); if (my !== run) return; stopCast(); unwind(); busy = false; act.hidden = false; act.disabled = false; act.textContent = 'もう一度'; act.onclick = () => linkScene(key); }
+      };
+      c.raf = requestAnimationFrame(tick);
+    } catch (e) { fail(e); }
+  };
+  for (const [key, label] of [['equip', '装備'], ['union', 'ユニオン'], ['trap', '罠'], ['three', '3組']]) add(label, () => setTimeout(() => linkScene(key), 80));
+  add('押す', () => { linkC?.api?.pulse?.(); });
+  add('外す', () => { linkC?.api?.stop?.(); });
 }
 
 /* 先に発動の演出の描く部品を作っておく（発動の瞬間に固まらないように） */
