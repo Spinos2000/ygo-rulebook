@@ -1,5 +1,5 @@
 // つながりの光（12-16 演出）。装備魔法・ユニオン・対象をとる罠などで「付けた札」と「モンスター」を結ぶ。
-// build({ host, pairs:[{ from:{ zone, seat, uid, rect? }, to:{ zone, seat, uid, rect? }, buff?:true|false（または kind:'buff'|'debuff'。既定はバフ） }] }) → api（draw(t)・end・dispose・pulse()・stop()）
+// build({ host, pairs:[{ from:{ zone, seat, uid, rect? }, to:{ zone, seat, uid, rect? }, buff?:true|false|null（または kind:'buff'|'debuff'|'plain'。既定はバフ。null・plain＝結びつくだけで、炎と矢印は出さない） }] }) → api（draw(t)・end・dispose・pulse()・stop()）
 //   付いた瞬間：付けた札からモンスターへ、光の線が1本走って消える／場にある間：両方の札の縁を、組ごとに同じ色の細い光で囲み続ける／
 //   pulse()＝札を押した時などに線をもう一度走らせる／stop()＝0.3秒で消えて api.end が止めた時刻＋0.3秒になる（発動の光と同じ形。呼び出し側は draw(t) を回し、t >= api.end で dispose）
 //   rect＝札の画面の四角（無ければ view の札→置き場の順に探す）。札は動かさない・本物の札も隠さない・背景は出さない・卓は26度のまま
@@ -36,7 +36,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
   };
   const items = pairs.map((p, i) => {
     const a = spot(p.from), b = spot(p.to), K = COLORS[i % COLORS.length];
-    return a && b ? { i, K, buff: p.kind ? p.kind !== 'debuff' : p.buff !== false, a, b, c0: new THREE.Vector3(...K.main), c1: new THREE.Vector3(...K.light), mainC: new THREE.Color(...K.main) } : null;
+    return a && b ? { i, K, plain: p.kind ? p.kind === 'plain' : p.buff === null, buff: p.kind ? p.kind !== 'debuff' : p.buff !== false, a, b, c0: new THREE.Vector3(...K.main), c1: new THREE.Vector3(...K.light), mainC: new THREE.Color(...K.main) } : null;
   }).filter(Boolean);
 
   /* 札ひとつぶんの縁取り（細い金属の縁・床にしみる光・薄い膜）*/
@@ -73,7 +73,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
     /* 付けられたモンスター（to）だけ、上下の向きで見分ける。
        バフ＝金・白の光の炎が、札の縁から勢いよく上（画面の奥）へ立ちのぼる／デバフ＝暗い紫のもやが、上から札へ重く沈みこむ（下向きに流れ、札が少し暗くなる）。どちらも手前の下の縁は出さず、札の絵と数字は読める */
     const auras = [];
-    if (s === it.b) {
+    if (s === it.b && !it.plain) {
       const bf = it.buff;
       for (let Ly = 0; Ly < 3; Ly++) {
         const sc = 1 + Ly * .03, H2 = s.ch * (bf ? [.44, .34, .23][Ly] : [.34, .27, .19][Ly]), ag = new THREE.BufferGeometry(), ap = [], au = [], ai = [];

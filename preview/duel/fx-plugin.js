@@ -381,7 +381,7 @@ export function createFxPlugin(deps = {}) {
   const glowStopAll = () => { for (const u of [...glows.keys()]) glowStop(u); };
   const glowUids = () => [...glows.keys()].filter(glowHas);
   /* ---------- つながりの光（表の __link の部品 lab-link-glow.js。12-16 演出） ----------
-   * link(root, list)：list＝[{ from:{uid,owner}, to:{uid,owner}, buff }]（付けた札 → 付けられたモンスター。buff＝強くする／守る＝true、弱める＝false）。
+   * link(root, list)：list＝[{ from:{uid,owner}, to:{uid,owner}, buff }]（付けた札 → 付けられたモンスター。buff＝強くする＝true、弱める＝false、結びつくだけ＝null：炎と矢印なし）。
    *   いま場にある組を丸ごと渡す（同じなら何もしない・変わったら作り直す・空なら消す）。札の絵は渡さない（伏せ札の中身は出ない）。
    * linkHide(true)：ほかの3D演出の間は隠す（3D演出が優先）／linkPulse(uid)：その札の組の線をもう一度走らせる／linkUids()：いま結んでいる札の番号 */
   let linkMod = null, linkPromise = null;
@@ -405,7 +405,7 @@ export function createFxPlugin(deps = {}) {
       const env = deps.global || globalThis, view = boardWindow(root, env), now = view.view();
       const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
       const side = o => ({ uid: o.uid, zone: now.cards[o.uid]?.zone, seat: (o.owner ?? 0) === bottom ? 0 : 1 });
-      const pairs = list.map(p => ({ from: side(p.from), to: side(p.to), buff: p.buff !== false })).filter(p => p.from.zone && p.to.zone); // 場にいない札には付けない
+      const pairs = list.map(p => ({ from: side(p.from), to: side(p.to), buff: p.buff === undefined ? true : p.buff })).filter(p => p.from.zone && p.to.zone); // 場にいない札には付けない
       if (!pairs.length) { linkStop(); return false; }
       const z = now.zones['0:st:2'] || {}, sig = JSON.stringify([pairs.map(p => [p.from.uid, p.to.uid, p.from.zone, p.to.zone, p.buff]), Math.round(z.left ?? 0), Math.round(z.top ?? 0), Math.round(z.width ?? 0)]); // 画面の大きさが変わったら作り直す
       if (linkCur && !linkCur.stopped && linkCur.sig === sig) { linkCur.list = list; linkCur.root = root; return true; }
