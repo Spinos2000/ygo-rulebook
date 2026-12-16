@@ -6,8 +6,8 @@
 //   色は組ごと：水色・青紫・黄・白（発動の光の緑・赤紫・橙とまぎれない）。音はまだ
 // 6素材：メイン背景＝札の縁のすぐ外の床にしみる光・メインオブジェクト＝札の縁に沿う細い発光する金属の縁取り・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁を回る明るい光の点と、線の先頭の光の玉・メインエフェクト＝札から札へ卓の上を走る光の線（先頭が明るく尾を引く）・背景エフェクト＝線と縁から立ちのぼる光の粒
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270133000000';
-import { rrPoint } from './lab-activate-glow.js?v=20270133000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270134000000';
+import { rrPoint } from './lab-activate-glow.js?v=20270134000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, bump, NOISE } = kit;
@@ -90,7 +90,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
             float n = fb(vec2(v.x * 11. + seed, u * 2.6 + t * 1.5)), m = fb(vec2(v.x * 4.5 - seed + t * .15, u * 1.3 + t * .9 + 1.7)), r = fb(vec2(v.x * 30. * fs + seed * 2., u * 2.2 + t * 1.8));
             float e = n * .5 + m * .55 + r * .42 + u * .3 - .08; float a = pow(clamp(e * 1.35, 0., 1.), 1.7);
             a *= smoothstep(1., .35, u + (r - .5) * .55 + (m - .5) * .4);          // 上の縁は揺れてほどけ、まっすぐな板の縁にならない
-            a *= mix(.12, 1., smoothstep(-hh * .12, hh * .14, max(abs(lp.x) - cs.x, abs(lp.y) - cs.y))) * (.6 + .4 * m) * k; if (a < .01) discard;
+            a *= mix(.12, 1., smoothstep(-hh * .12, hh * .14, max(abs(lp.x) - cs.x, abs(lp.y) - cs.y))) * (.6 + .4 * m) * k * (1. - step(abs(lp.x), cs.x * 1.02) * step(-cs.y * 1.02, lp.y) * (1. - smoothstep(-cs.y * .5, -cs.y * .32, lp.y))); if (a < .01) discard;   // 下の数字の帯の上は、もやをかけない
             vec3 c = mix(vec3(.06, .12, .3), vec3(.01, .02, .08), clamp(n * 1.1, 0., 1.)); c += vec3(.1, .3, .6) * exp(-u * 7.) * .55; gl_FragColor = vec4(c, min(.95, a * 1.5)); }`;
         const am = new THREE.Mesh(ag, new THREE.ShaderMaterial({
           uniforms: uu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: bf ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -129,7 +129,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
         const dm = new THREE.Mesh(new THREE.PlaneGeometry(FW2, FH2), new THREE.ShaderMaterial({ uniforms: wu2, transparent: true, depthWrite: false, vertexShader: VS,
           fragmentShader: `varying vec2 v; uniform float k, time, seed; float sq(float x){ return x * x; } ${NOISE}
             void main(){ vec2 q = (v - .5) * 2.; float edge = 1. - smoothstep(.82, 1., max(abs(q.x), abs(q.y)));
-              float n = fb(vec2(v.x * 5. + seed, v.y * 3. + time * 1.1)); float top = smoothstep(.1, 1., v.y);
+              float n = fb(vec2(v.x * 5. + seed, v.y * 3. + time * 1.1)); float top = smoothstep(.1, 1., v.y) * smoothstep(.2, .34, v.y);   // 数字の帯（札の下）は暗くしない
               float a = (.17 + .15 * top + .12 * n) * edge * k; if (a < .01) discard; gl_FragColor = vec4(vec3(.0, .02, .1), min(.55, a * 1.1)); }` }));
         dm.position.z = .075; dm.renderOrder = 3.08; g.add(dm); auras.push(wu2);
       }
