@@ -1,105 +1,117 @@
-// 効果発動の光（全部の札に共通・12-16 演出）。効果を発動した札のまわりだけが、立体の光で縁どられる。
+// 効果発動の光（全部の札に共通・12-16 演出／12-16 作り直し：カードの枠から波紋のように広がる光）。
 // build({ host, kind:'spell'|'trap'|'monster', cards:[{ zone, seat, uid, rect?, angle? }] })
-//   札は動かさない・本物の札も隠さない（lab-tribe45.js の build の ctx.glow）。置き場（zone）か、手札の札の位置（rect）のまわりだけ。背景は出さない。卓は26度のまま
+//   札は動かさない・本物の札も隠さない（lab-tribe45.js の build の ctx.glow）。札の枠の形の光が、外へ3重の輪になって広がって消える。札の面は覆わない。背景は出さない。卓は26度のまま
 //   種類で色が分かれる：魔法＝緑、罠＝赤紫、モンスター効果＝橙。約1.6秒。音はまだ
-// 6素材：メイン背景＝床に広がる光の縁・メインオブジェクト＝札を囲む太い枠と四隅の結晶・メインオブジェクトエフェクト＝枠から立ちのぼる光のカーテン
-//        サブオブジェクト＝四隅の結晶・メインエフェクト＝枠を走る光と外へ広がる波・背景エフェクト＝立ちのぼる光の粒と低い霧
+// 6素材：メイン背景＝床に広がる光の輪・メインオブジェクト＝枠の形の発光する金属の輪（3本）・メインオブジェクトエフェクト＝輪から立ちのぼる光の壁
+//        サブオブジェクト＝札の縁で一瞬はじける光の粒・メインエフェクト＝輪を走る光と外へ広がる波・背景エフェクト＝輪から立ちのぼる光の粒と低い霧
 import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270102000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
-const { H, seg, io, out, inn, lerp, bump, NOISE, puffs } = kit;
+const { H, seg, io, out, lerp, bump, NOISE, puffs } = kit;
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-const TAU = Math.PI * 2;
 
-/* 種類ごとの色（main＝光、deep＝縁の暗い所、light＝一番明るい所）と、四隅の結晶の形 */
+/* 種類ごとの色（main＝光、light＝一番明るい所） */
 export const KIND = {
-  spell: { label: '魔法', main: [.1, 1, .42], light: [.8, 1, .85], hex: 0x22e070, crystal: () => new THREE.OctahedronGeometry(1, 0) },
-  trap: { label: '罠', main: [1, .2, .72], light: [1, .8, .95], hex: 0xe0289c, crystal: () => new THREE.ConeGeometry(.75, 1.9, 4) },
-  monster: { label: 'モンスター効果', main: [1, .52, .1], light: [1, .9, .6], hex: 0xff8a1c, crystal: () => new THREE.DodecahedronGeometry(1, 0) },
+  spell: { label: '魔法', main: [.1, 1, .42], light: [.8, 1, .85], hex: 0x22e070 },
+  trap: { label: '罠', main: [1, .2, .72], light: [1, .8, .95], hex: 0xe0289c },
+  monster: { label: 'モンスター効果', main: [1, .52, .1], light: [1, .9, .6], hex: 0xff8a1c },
 };
 export const DUR = 1600;
+const RINGS = 3, GAP = 230, SPAN = 920;
+
+/* 角丸の四角の外周を、0〜1で一周する点（枠の形） */
+function rrPoint(q, hw, hh, r) {
+  const a = hw - r, b = hh - r, sa = 2 * a, sb = 2 * b, arc = Math.PI / 2 * r, L = 2 * sa + 2 * sb + 4 * arc;
+  let d = (((q % 1) + 1) % 1) * L;
+  const S = Math.sin, C = Math.cos, P = Math.PI / 2;
+  const segs = [[sa, f => [-a + f * sa, hh]], [arc, f => [a + S(f * P) * r, b + C(f * P) * r]], [sb, f => [hw, b - f * sb]], [arc, f => [a + C(f * P) * r, -b - S(f * P) * r]],
+    [sa, f => [a - f * sa, -hh]], [arc, f => [-a - S(f * P) * r, -b - C(f * P) * r]], [sb, f => [-hw, -b + f * sb]], [arc, f => [-a - C(f * P) * r, b + S(f * P) * r]]];
+  for (const [l, fn] of segs) { if (d <= l) return fn(l ? d / l : 0); d -= l; }
+  return [-a, hh];
+}
 
 function glowTheme({ here, U, deg }, kind) {
-  const K = KIND[kind] || KIND.spell, w = U * .74, hc = w * 344 / 236, gap = w * .08, hw = w * .5 + gap, hh = hc * .5 + gap, bar = w * .12;
+  const K = KIND[kind] || KIND.spell, w = U * .74, hc = w * 344 / 236, gap = w * .05, hw = w * .5 + gap, hh = hc * .5 + gap, rc = w * .09, tubeR = w * .045, wallH = w * .3, spread = w * .85;
   const c0 = new THREE.Vector3(...K.main), c1 = new THREE.Vector3(...K.light), mainC = new THREE.Color(...K.main);
-  const std = o => new THREE.MeshStandardMaterial(o);
+  const N = 140;
 
-  /* ① 床：枠のすぐ外に広がる光の縁と、外へ走る波 */
-  const fu = { k: { value: 0 }, wave: { value: 0 }, sweep: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, half: { value: new THREE.Vector2(hw, hh) }, time: { value: 0 } };
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(w * 3.2, hc * 2.3), new THREE.ShaderMaterial({
+  /* ① 床：枠の形の光の輪が外へ広がる（札の面の上は光らせない） */
+  const fu = { k: { value: 0 }, O: { value: new THREE.Vector3() }, A: { value: new THREE.Vector3() }, flash: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, half: { value: new THREE.Vector2(hw, hh) }, time: { value: 0 }, sweep: { value: 0 } };
+  const FW = w * 3.6, FH = hc * 2.5;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), new THREE.ShaderMaterial({
     uniforms: fu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS,
-    fragmentShader: `varying vec2 v; uniform float k, wave, sweep, time; uniform vec3 c0, c1; uniform vec2 half; float sq(float x){ return x * x; } ${NOISE}
+    fragmentShader: `varying vec2 v; uniform float k, flash, time, sweep; uniform vec3 O, A, c0, c1; uniform vec2 half; float sq(float x){ return x * x; } ${NOISE}
       float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
-      void main(){ vec2 p = (v - .5) * vec2(${(w * 3.2).toFixed(4)}, ${(hc * 2.3).toFixed(4)}); float d = box(p, half, ${(w * .12).toFixed(4)});
-        float edge = exp(-max(d, 0.) * ${(9 / w).toFixed(3)}) * step(-.01, d) * .9 + smoothstep(${(-w * .08).toFixed(4)}, 0., d) * (1. - step(0., d)) * .35;
-        float a = atan(p.y, p.x) / 6.2832 + .5, run = exp(-sq(fract(a - sweep + .5) - .5) * 70.);
-        float ring = exp(-sq((d - wave * ${(w * .9).toFixed(4)}) * ${(14 / w).toFixed(3)})) * (1. - wave) * step(.001, wave);
-        float nz = .75 + .25 * fb(p * ${(3 / w).toFixed(3)} + time);
-        float al = (edge * (.55 + run * 1.2) * nz + ring * 1.4) * k;
-        if (al < .01) discard; gl_FragColor = vec4(mix(c0, c1, clamp(run * .8 + ring * .6, 0., 1.)) * al, min(1., al)); }` }));
+      float ring(float d, float o, float a){ float x = (d - o) * ${(16 / w).toFixed(3)}; return exp(-x * x) * a + exp(-sq((d - o) * ${(5 / w).toFixed(3)})) * a * .25; }
+      void main(){ vec2 p = (v - .5) * vec2(${FW.toFixed(4)}, ${FH.toFixed(4)}); float d = box(p, half, ${rc.toFixed(4)});
+        if (d < 0.) discard;
+        float ang = atan(p.y, p.x) / 6.2832 + .5, run = .6 + .6 * exp(-sq(fract(ang - sweep + .5) - .5) * 40.);
+        float nz = .7 + .3 * fb(p * ${(3 / w).toFixed(3)} + time);
+        float r = ring(d, O.x, A.x) + ring(d, O.y, A.y) + ring(d, O.z, A.z);
+        float edge = exp(-d * ${(14 / w).toFixed(3)}) * flash;
+        float al = (r * run * nz + edge) * k;
+        if (al < .01) discard; gl_FragColor = vec4(mix(c0, c1, clamp(edge * .6 + r * .35, 0., 1.)) * al, min(1., al)); }` }));
   floor.position.z = .058; floor.renderOrder = -1.4; here.add(floor);
 
-  /* ② 札を囲む太い金属の枠（発光）：四辺が角から伸びて閉じる */
-  const frameM = std({ color: 0x22232a, metalness: .85, roughness: .3, envMapIntensity: 1.6, emissive: mainC, emissiveIntensity: 0 });
-  const frame = new THREE.Group(); here.add(frame);
-  const edges = [[0, hh, hw * 2 + bar, bar, 1], [0, -hh, hw * 2 + bar, bar, 1], [-hw, 0, bar, hh * 2 + bar, 0], [hw, 0, bar, hh * 2 + bar, 0]].map(([x, y, sx, sy, horiz], i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, w * .16), frameM); m.position.set(x, y, .056 + w * .08); m.userData = { horiz, sx, sy }; frame.add(m); return m;
+  /* ② 枠の形の太い光の輪（発光する金属）3本 ＋ ③ 輪から立ちのぼる光の壁 */
+  class RR extends THREE.Curve { getPoint(t, tg = new THREE.Vector3()) { const p = rrPoint(t, hw, hh, rc); return tg.set(p[0], p[1], 0); } }
+  const tubeG = new THREE.TubeGeometry(new RR(), N, tubeR, 8, true);
+  const wallG = (() => {
+    const g = new THREE.BufferGeometry(), pos = [], uvs = [], idx = [];
+    for (let i = 0; i <= N; i++) { const p = rrPoint(i / N, hw, hh, rc); pos.push(p[0], p[1], 0, p[0], p[1], wallH); uvs.push(i / N, 0, i / N, 1); if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); return g;
+  })();
+  const rings = Array.from({ length: RINGS }, (_, i) => {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x22232a, metalness: .85, roughness: .28, envMapIntensity: 1.6, emissive: mainC, emissiveIntensity: 0, transparent: true, opacity: 0, depthWrite: false });
+    const tube = new THREE.Mesh(tubeG, mat); tube.position.z = .06 + tubeR; tube.renderOrder = 3.2; here.add(tube);
+    const wu = { k: { value: 0 }, sweep: { value: 0 }, time: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, seed: { value: i * 3.7 } };
+    const wall = new THREE.Mesh(wallG, new THREE.ShaderMaterial({
+      uniforms: wu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: VS,
+      fragmentShader: `varying vec2 v; uniform float k, sweep, time, seed; uniform vec3 c0, c1; float sq(float x){ return x * x; } ${NOISE}
+        void main(){ float n = fb(vec2(v.x * 14. + seed, v.y * 2.4 - time * 2.4)); float body = pow(1. - v.y, 1.5) * smoothstep(.1, .62, n + .28);
+          float run = exp(-sq(fract(v.x - sweep + .5) - .5) * 50.); float a = (body * (.5 + run * 1.2) + exp(-v.y * 16.) * .8) * k; if (a < .01) discard;
+          gl_FragColor = vec4(mix(c0, c1, clamp(exp(-v.y * 7.) * .6 + run * .5, 0., 1.)) * a, min(1., a)); }` }));
+    wall.position.z = .058; wall.renderOrder = 3.3; here.add(wall);
+    return { tube, mat, wall, wu };
   });
 
-  /* ③ 四隅の結晶（サブオブジェクト）：枠の角にうく */
-  const crystalM = std({ color: 0x9aa0a8, metalness: .55, roughness: .22, envMapIntensity: 2, emissive: mainC, emissiveIntensity: 0, flatShading: true });
-  const crystals = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sy], i) => {
-    const m = new THREE.Mesh(K.crystal(), crystalM); m.userData = { x: sx * hw, y: sy * hh, i }; if (kind === 'trap') m.rotation.x = Math.PI / 2; here.add(m); return m;
-  });
-
-  /* ④ 枠から立ちのぼる光のカーテン（メインオブジェクトエフェクト） */
-  const cu = { k: { value: 0 }, sweep: { value: 0 }, time: { value: 0 }, c0: { value: c0 }, c1: { value: c1 } };
-  const geo = new THREE.CylinderGeometry(.7071, .7071, 1, 4, 1, true).rotateY(Math.PI / 4).rotateX(Math.PI / 2); geo.translate(0, 0, .5);
-  const curtain = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-    uniforms: cu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: VS,
-    fragmentShader: `varying vec2 v; uniform float k, sweep, time; uniform vec3 c0, c1; float sq(float x){ return x * x; } ${NOISE}
-      void main(){ float u = v.x * 4.; float n = fb(vec2(u * 3., v.y * 2.4 - time * 2.6));
-        float body = pow(1. - v.y, 1.6) * smoothstep(.12, .65, n + .25) , run = exp(-sq(fract(v.x - sweep + .5) - .5) * 60.);
-        float a = (body * (.45 + run * 1.2) + exp(-v.y * 14.) * .9) * k; if (a < .01) discard;
-        gl_FragColor = vec4(mix(c0, c1, clamp(exp(-v.y * 7.) * .7 + run * .5, 0., 1.)) * a, min(1., a)); }` }));
-  curtain.position.z = .058; curtain.scale.set(hw * 2 * 1.02 + bar * .4, hh * 2 * 1.02 + bar * .4, w * 1.15); curtain.renderOrder = 3.3; here.add(curtain);
-
-  const mist = puffs(here, LIGHT ? 8 : 14, deg);
+  const mist = puffs(here, LIGHT ? 6 : 10, deg);
   const lamp = new THREE.PointLight(mainC, 0, w * 6, 1.5); lamp.position.set(0, 0, w * .8); here.add(lamp);
 
-  const perim = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
-  const onRim = q => { const L = (hw + hh) * 4, d = (((q % 1) + 1) % 1) * L; let acc = 0; for (let i = 0; i < 4; i++) { const a = perim[i], b = perim[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= acc + l) { const f = (d - acc) / l; return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]; } acc += l; } return perim[0]; };
+  const ringState = t => Array.from({ length: RINGS }, (_, i) => {
+    const t0 = i * GAP, tt = seg(t, t0, t0 + SPAN), o = out(tt) * spread * (1 - i * .08);
+    return { tt, o, a: seg(t, t0, t0 + 70) * (1 - io(seg(t, t0 + SPAN * .45, t0 + SPAN + 140))) * (1 - i * .12), sx: (hw + o) / hw, sy: (hh + o) / hh };
+  });
 
   return {
     rim: K.main, dust: [K.main, K.main], quakes: [],
     lights: [0x909098, 0xf2f2f6],
     paint(t, time) {
-      const fade = 1 - io(seg(t, 1180, 1580)), grow = out(seg(t, 0, 340)), flare = bump(t, 140, 520), pulse = .85 + .15 * Math.sin(time * 14);
-      fu.k.value = out(seg(t, 0, 200)) * fade * (1 + .3 * flare); fu.wave.value = out(seg(t, 40, 700)); fu.sweep.value = t / 1000 * .9; fu.time.value = time;
-      cu.k.value = out(seg(t, 90, 460)) * fade * pulse * (.95 + .5 * flare); cu.sweep.value = t / 1000 * .9; cu.time.value = time;
-      frameM.emissiveIntensity = (.7 + 1.6 * flare + .4 * Math.sin(time * 12)) * seg(t, 0, 200) * fade * 1.3;
-      frame.visible = fade > .01;
-      for (const e of edges) { const g = e.userData; e.scale.set(g.horiz ? grow : 1, g.horiz ? 1 : grow, 1); e.position.z = .056 + w * .08 + w * .03 * flare; }
-      const rise = out(seg(t, 60, 520));
-      for (const m of crystals) { const g = m.userData, s = w * (kind === 'trap' ? .2 : .24) * rise * fade;
-        m.visible = s > .001; m.scale.setScalar(Math.max(s, .0001)); m.position.set(g.x, g.y, .06 + w * (.3 + .06 * Math.sin(time * 5 + g.i * 1.7)) * rise);
-        m.rotation.z = time * 2.2 + g.i; if (kind !== 'trap') m.rotation.y = time * 1.4 + g.i; }
-      crystalM.emissiveIntensity = (.6 + 1.6 * flare) * rise * fade;
+      const R = ringState(t), flash = bump(t, 0, 380) * 1.3, tail = 1 - io(seg(t, 1350, 1600));
+      fu.O.value.set(R[0].o, R[1].o, R[2].o); fu.A.value.set(R[0].a, R[1].a, R[2].a); fu.flash.value = flash; fu.k.value = tail; fu.time.value = time; fu.sweep.value = t / 1000 * .9;
+      rings.forEach((r, i) => {
+        const s = R[i], on = s.a > .01 && s.tt < 1;
+        r.tube.visible = r.wall.visible = on; if (!on) return;
+        r.tube.scale.set(s.sx, s.sy, 1); r.wall.scale.set(s.sx, s.sy, 1);
+        r.mat.opacity = Math.min(1, s.a * 1.4); r.mat.emissiveIntensity = (1.4 + 1.6 * (1 - s.tt) + .3 * Math.sin(time * 12 + i)) * s.a * tail;
+        r.wu.k.value = s.a * tail * (.9 + .15 * Math.sin(time * 14)); r.wu.sweep.value = t / 1000 * .8 + i * .3; r.wu.time.value = time;
+      });
       for (let n = 0; n < mist.n; n++) {
-        const born = H(n + 300) * 700, q = seg(t, born, born + 620 + H(n + 301) * 200); if (q <= 0 || q >= 1) { mist.off(n); continue; }
-        const r = onRim(H(n + 302)); mist.put(n, r[0], r[1], .07 + q * w * .12, w * (.22 + H(n + 303) * .2), Math.sin(q * Math.PI) * .22 * fade, q, K.main.map(x => x * .35), K.main, H(n + 304) * 6);
+        const i = n % RINGS, s = R[i], born = i * GAP + H(n + 300) * 300, q = seg(t, born, born + 600 + H(n + 301) * 200); if (q <= 0 || q >= 1) { mist.off(n); continue; }
+        const r = rrPoint(H(n + 302), hw + s.o, hh + s.o, rc + s.o); mist.put(n, r[0], r[1], .07 + q * w * .1, w * (.2 + H(n + 303) * .18), Math.sin(q * Math.PI) * .2 * tail, q, K.main.map(x => x * .35), K.main, H(n + 304) * 6);
       }
-      lamp.intensity = w * w * (1.4 + 3 * flare) * rise * fade;
+      lamp.intensity = w * w * (.8 + 2.4 * flash) * tail * Math.max(R[0].a, R[1].a, R[2].a);
     },
     motes(t, motes) {
-      const fade = 1 - io(seg(t, 1250, 1600));
-      for (let n = 0; n < (LIGHT ? 40 : 70); n++) {                              // 枠から立ちのぼる光の粒
-        const born = H(n + 60) * 1050, q = seg(t, born, born + 480 + H(n + 61) * 300); if (q <= 0 || q >= 1) continue;
-        const r = onRim(H(n + 62)); motes.put(r[0], r[1], .07 + out(q) * w * (.25 + H(n + 63) * .55), w * (.026 + H(n + 64) * .038), n % 3 ? K.main.map(x => x * 2.6) : K.light.map(x => x * 2.2), Math.sin(q * Math.PI) * fade);
+      const R = ringState(t), tail = 1 - io(seg(t, 1300, 1600));
+      for (let n = 0; n < (LIGHT ? 48 : 84); n++) {                              // 輪から立ちのぼる光の粒
+        const i = n % RINGS, s = R[i], born = i * GAP + 40 + H(n + 60) * 560, q = seg(t, born, born + 420 + H(n + 61) * 260); if (q <= 0 || q >= 1) continue;
+        const r = rrPoint(H(n + 62), hw + s.o, hh + s.o, rc + s.o);
+        motes.put(r[0], r[1], .07 + out(q) * w * (.15 + H(n + 63) * .4), w * (.024 + H(n + 64) * .034), n % 3 ? K.main.map(x => x * 2.6) : K.light.map(x => x * 2.2), Math.sin(q * Math.PI) * tail);
       }
-      const f = seg(t, 80, 420); if (f > 0 && f < 1) for (let n = 0; n < (LIGHT ? 24 : 40); n++) {   // 始まりの火花：角から外へ
-        const g = perim[n % 4], a = H(n + 90) * TAU, d = out(f) * w * (.1 + H(n + 91) * .35);
-        motes.put(g[0] + Math.cos(a) * d, g[1] + Math.sin(a) * d, .08 + Math.sin(f * Math.PI) * w * H(n + 92) * .3, w * (.03 + H(n + 93) * .03), K.light.map(x => x * 2.4), 1 - f);
+      const f = seg(t, 0, 380); if (f > 0 && f < 1) for (let n = 0; n < (LIGHT ? 20 : 36); n++) {   // 札の縁で一瞬はじける光
+        const e = rrPoint(H(n + 90), hw, hh, rc), a = Math.atan2(e[1], e[0]), d = out(f) * w * (.05 + H(n + 91) * .22);
+        motes.put(e[0] + Math.cos(a) * d, e[1] + Math.sin(a) * d, .08 + Math.sin(f * Math.PI) * w * H(n + 92) * .22, w * (.028 + H(n + 93) * .028), K.light.map(x => x * 2.4), 1 - f);
       }
     },
   };
