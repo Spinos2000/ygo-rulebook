@@ -271,7 +271,7 @@ export function createFxPlugin(deps = {}) {
    * cards＝[{ uid, d（札の定義）, owner（持ち主の番号 0|1）, zone（'0:mz:2'）, atk?, def?, rect?（出発点の四角。省くと今の手札の札）, angle? }]
    * 盤を描き直す前に呼んで await する（描き直した後でも呼べる）。返り値は Promise<boolean>（false＝出していない）。
    * アドバンスは grave(release) を await してから呼ぶ。相手のセットは表の絵を読まない */
-  const SUMMON = ['normal', 'advance', 'set', 'flip'];
+  const SUMMON = ['normal', 'advance', 'set', 'flip', 'high']; // high＝レベル5以上（どの召喚方法でも。cards[].from＝出てくる前の場所。12-16）
   let summonMod = null, summonPromise = null;
   const summonRow = () => { const r = table?.__summon; return r && !r.off && r.part && table.__off !== true ? r : null; };
   const loadSummon = () => summonPromise ||= (async () => {
@@ -301,8 +301,8 @@ export function createFxPlugin(deps = {}) {
         const secret = o.kind === 'set' && (side === 1 || !!hand?.classList.contains('back')); // 中身を見せないセット
         const code = c.d && !secret ? String(c.d.code ?? c.d.name) : null;
         if (code) defs.set(code, c.d);
-        const x = { uid: c.uid, code, seat: side, zone, atk: c.atk ?? c.d?.atk, def: c.def ?? c.d?.def, rect: c.rect, angle: c.angle };
-        if (!x.rect && o.kind !== 'flip') {
+        const x = { uid: c.uid, code, seat: side, zone, atk: c.atk ?? c.d?.atk, def: c.def ?? c.d?.def, rect: c.rect, angle: c.angle, ...(c.from ? { from: c.from } : {}) };
+        if (!x.rect && o.kind !== 'flip' && (o.kind !== 'high' || (c.from ?? 'hand') === 'hand')) { // high は、手札から出す時だけ手札の四角を渡す（それ以外は置き場の真上に現れる）
           const r = (hand || (side ? root.querySelector?.('#hand1') : root.querySelector?.('#hand0')))?.getBoundingClientRect();
           if (r) { const w = hand ? Math.min(hand.offsetWidth || r.width, 200) : Math.min(40, r.width); x.rect = { left: r.left + (r.width - w) / 2, top: r.top + (r.height - w * 86 / 59) / 2, width: w, height: w * 86 / 59 }; }
           if (hand && x.angle === undefined) x.angle = tiltOf(hand, env);
@@ -335,6 +335,50 @@ export function createFxPlugin(deps = {}) {
       return ok;
     } catch (e) { log('召喚の演出を出せない', e && e.message); return false; }
   }
+  /* ---------- 効果発動の光（表の __glow の部品 lab-activate-glow.js。12-16 演出） ----------
+   * glow(root, { uid, kind:'spell'|'trap'|'monster', owner })：場に出ている札の縁が、止めるまで光り続ける（札の絵は読まない・動かさない・隠さない＝伏せ札の中身は出ない）。
+   * glowStop(uid)：0.3秒で消える（チェーンの窓が閉じて処理が始まる時）。返り値は glow の始まったか（false＝まだ読み込み中・出せない・もう出している時は true） */
+  let glowMod = null, glowPromise = null;
+  const glows = new Map(); // 札の番号 → { api, stopped }
+  const glowRow = () => { const r = table?.__glow; return r && !r.off && r.part && table.__off !== true ? r : null; };
+  const loadGlow = () => glowPromise ||= (async () => {
+    await loadTable();
+    const row = glowRow();
+    if (!row) return null;
+    const [, m] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, '発動の光');
+    for (const k of ['spell', 'trap', 'monster']) { const a = m.build({ host: null, kind: k }); await withTimeout(Promise.resolve(a.compile(() => false)), prepMs, '発動の光の準備'); a.draw(0); a.dispose(); }
+    return (glowMod = m);
+  })().catch(e => { log('発動の光を読めない→出さない', e && e.message); return null; });
+  function glow(root, o) {
+    try {
+      if (!o || o.uid == null) return false;
+      if (glows.has(o.uid) && !glows.get(o.uid).stopped) return true;
+      if (!canPlugin()) return false;
+      if (!glowMod) { loadGlow(); return false; }
+      const env = deps.global || globalThis, kind = ['spell', 'trap', 'monster'].includes(o.kind) ? o.kind : 'spell';
+      const view = boardWindow(root, env), now = view.view(), zone = now.cards[o.uid]?.zone;
+      if (!zone) return false; // 手札など、場にいない札には付けない
+      const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
+      const host = { fx3dRoot: () => root, fx3dView: () => now, fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { root.appendChild(canvas); } };
+      const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone }] });
+      try { api.draw(0); } catch (e) { api.dispose(); throw e; }
+      const g = { api, stopped: false }; glows.set(o.uid, g);
+      const raf = env.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
+      let t0 = null;
+      const tick = now2 => {
+        if (t0 === null) t0 = now2;
+        try { api.draw(now2 - t0); } catch { api.end = 0; }
+        if (now2 - t0 >= api.end) { api.dispose(); if (glows.get(o.uid) === g) glows.delete(o.uid); return; }
+        raf(tick);
+      };
+      raf(tick);
+      return true;
+    } catch (e) { log('発動の光を出せない', e && e.message); return false; }
+  }
+  const glowHas = uid => glows.has(uid) && !glows.get(uid).stopped;
+  const glowStop = uid => { const g = glows.get(uid); if (g && !g.stopped) { g.stopped = true; try { g.api.stop(); } catch { /* 消す時は任意 */ } } };
+  const glowStopAll = () => { for (const u of [...glows.keys()]) glowStop(u); };
+  const glowUids = () => [...glows.keys()].filter(glowHas);
   const trapOn = () => !!table && !!table.__trap && !table.__trap.off; // 伏せた罠は、カードの行が無くても発動の場面を出す
   const castReady = (name, kind) => {
     try {
@@ -391,11 +435,13 @@ export function createFxPlugin(deps = {}) {
       const list = (names || []).filter(n => rowOf(n) && !parts.has(n)), needCast = (names || []).some(n => table[n]?.cast) || (trapOn() && !!names?.length);
       const needGrave = !!graveRow() && !!names?.length && !graveMod;
       const needSummon = !!summonRow() && !!names?.length && !summonMod;
-      if (!list.length && !needCast && !needGrave && !needSummon) return;
+      const needGlow = !!glowRow() && !!names?.length && !glowMod;
+      if (!list.length && !needCast && !needGrave && !needSummon && !needGlow) return;
       await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
       if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
       if (needGrave) { await loadGrave(); await sleep(warmGapMs); } // 墓地へ行く演出はどの対戦でも使う
       if (needSummon) { await loadSummon(); await sleep(warmGapMs); } // 召喚もどの対戦でも使う
+      if (needGlow) { await loadGlow(); await sleep(warmGapMs); } // 効果発動の光もどの対戦でも使う
       for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
   }
@@ -518,5 +564,5 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon };
+  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids };
 }
