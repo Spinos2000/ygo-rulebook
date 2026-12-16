@@ -6,8 +6,8 @@
 //   色は組ごと：水色・青紫・黄・白（発動の光の緑・赤紫・橙とまぎれない）。音はまだ
 // 6素材：メイン背景＝札の縁のすぐ外の床にしみる光・メインオブジェクト＝札の縁に沿う細い発光する金属の縁取り・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁を回る明るい光の点と、線の先頭の光の玉・メインエフェクト＝札から札へ卓の上を走る光の線（先頭が明るく尾を引く）・背景エフェクト＝線と縁から立ちのぼる光の粒
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270127000000';
-import { rrPoint } from './lab-activate-glow.js?v=20270127000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270133000000';
+import { rrPoint } from './lab-activate-glow.js?v=20270133000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, bump, NOISE } = kit;
@@ -17,8 +17,8 @@ export const FADE = 320, BIG = 1e9, RUN = 700, HOLD = 300;
 /* 組ごとの色（main＝光、light＝一番明るい所） */
 export const COLORS = [
   { label: '水色', main: [.1, .82, 1], light: [.82, .97, 1] },
-  { label: '青紫', main: [.5, .42, 1], light: [.86, .8, 1] },
-  { label: '黄', main: [1, .86, .14], light: [1, .97, .7] },
+  { label: '緑', main: [.4, 1, .55], light: [.85, 1, .88] },
+  { label: '紫', main: [.75, .45, 1], light: [.93, .82, 1] },
   { label: '白', main: [.85, .9, 1], light: [1, 1, 1] },
 ];
 
@@ -76,22 +76,22 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
     if (s === it.b) {
       const bf = it.buff;
       for (let Ly = 0; Ly < 3; Ly++) {
-        const sc = 1 + Ly * .03, H2 = s.ch * (bf ? [.3, .23, .15][Ly] : [.34, .27, .19][Ly]), ag = new THREE.BufferGeometry(), ap = [], au = [], ai = [];
+        const sc = 1 + Ly * .03, H2 = s.ch * (bf ? [.44, .34, .23][Ly] : [.34, .27, .19][Ly]), ag = new THREE.BufferGeometry(), ap = [], au = [], ai = [];
         for (let n = 0; n <= N; n++) { const p = rrPoint(n / N, hw * sc, hh * sc, rc); { const nx = p[0] / hw, ny = p[1] / hh, nl = Math.hypot(nx, ny) || 1; ap.push(p[0], p[1], 0, p[0] + nx / nl * H2 * .2, p[1] + ny / nl * H2 * .2 + H2 * .55, H2 * .75); } au.push(n / N, 0, n / N, 1); if (n < N) { const q = n * 2; ai.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
         ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3)); ag.setAttribute('uv', new THREE.Float32BufferAttribute(au, 2)); ag.setIndex(ai);
         const uu = { k: { value: 0 }, time: { value: 0 }, c0: { value: it.c0 }, c1: { value: it.c1 }, seed: { value: it.i * 7.1 + Ly * 3.7 }, spd: { value: 1 + Ly * .35 }, fs: { value: 1 + Ly * .7 }, hh: { value: hh }, cs: { value: new THREE.Vector2(s.cw / 2, s.ch / 2) } };
         const COMMON = 'varying vec2 v; varying vec2 lp; uniform vec2 cs; uniform float k, time, seed, spd, hh, fs; uniform vec3 c0, c1; float sq(float x){ return x * x; } ' + NOISE + ' ';
         const buffFrag = `void main(){ float u = v.y, t = time * spd * 2.6;
-            float n = fb(vec2(v.x * 24. * fs + seed, u * 3.2 - t * 2.1)), m = fb(vec2(v.x * 9. - seed, u * 1.6 - t * 1.3 + 3.1)); float lick = fb(vec2(v.x * 60. * fs - seed, u * 6. - t * 3.4));
-            float e = n * .55 + m * .5 + lick * .22 - u * 1.05 + .3; float a = pow(clamp(e * 1.7, 0., 1.), 1.5) * pow(1. - u, 1.25) * smoothstep(1., .55, u + (n - .5) * .35);
+            float sw = sin(u * 5. - t * 2. + v.x * 11. + seed) * .012; float n = fb(vec2((v.x + sw) * 17. * fs + seed, u * 3.2 - t * 2.1)), m = fb(vec2(v.x * 9. - seed, u * 1.6 - t * 1.3 + 3.1)); float lick = fb(vec2(v.x * 60. * fs - seed, u * 6. - t * 3.4));
+            float e = n * .55 + m * .5 + lick * .22 - u * .95 + .5; float a = pow(clamp(e * 1.8, 0., 1.), 1.5) * pow(1. - u, 1.1) * smoothstep(1., .35, u + (n - .5) * .5);
             a *= mix(.12, 1., smoothstep(-hh * .12, hh * .14, max(abs(lp.x) - cs.x, abs(lp.y) - cs.y))) * k; if (a < .01) discard;
-            vec3 c = mix(vec3(1., .6, .1), vec3(1., .78, .3), clamp(pow(1. - u, 1.6) * .5 + n * .2, 0., 1.)); c = mix(c, vec3(1., .93, .65), exp(-u * 6.) * .3); gl_FragColor = vec4(c * a * (.85 + exp(-u * 6.) * .3), min(1., a)); }`;
+            vec3 c = mix(vec3(.9, .05, .01), vec3(1., .38, .04), clamp(pow(1. - u, 1.1) * .85 + n * .3, 0., 1.)); c = mix(c, vec3(1., .6, .15), exp(-u * 8.) * .22); gl_FragColor = vec4(c * (.8 + exp(-u * 6.) * .25), min(1., a * 1.2)); }`;
         const debFrag = `void main(){ float u = v.y, t = time * spd * .9;
-            float n = fb(vec2(v.x * 11. + seed, u * 2.6 + t * 1.5)), m = fb(vec2(v.x * 4.5 - seed + t * .15, u * 1.3 + t * .9 + 1.7)), r = fb(vec2(v.x * 26. * fs + seed * 2., u * 5. + t * 2.2));
-            float e = n * .55 + m * .55 + r * .25 + u * .3 - .22; float a = pow(clamp(e * 1.35, 0., 1.), 1.7);
+            float n = fb(vec2(v.x * 11. + seed, u * 2.6 + t * 1.5)), m = fb(vec2(v.x * 4.5 - seed + t * .15, u * 1.3 + t * .9 + 1.7)), r = fb(vec2(v.x * 30. * fs + seed * 2., u * 2.2 + t * 1.8));
+            float e = n * .5 + m * .55 + r * .42 + u * .3 - .08; float a = pow(clamp(e * 1.35, 0., 1.), 1.7);
             a *= smoothstep(1., .35, u + (r - .5) * .55 + (m - .5) * .4);          // 上の縁は揺れてほどけ、まっすぐな板の縁にならない
             a *= mix(.12, 1., smoothstep(-hh * .12, hh * .14, max(abs(lp.x) - cs.x, abs(lp.y) - cs.y))) * (.6 + .4 * m) * k; if (a < .01) discard;
-            vec3 c = mix(vec3(.22, .03, .38), vec3(.06, 0., .12), clamp(n * 1.1, 0., 1.)); c += vec3(.28, .1, .5) * exp(-u * 7.) * .6; gl_FragColor = vec4(c, min(.85, a * .95)); }`;
+            vec3 c = mix(vec3(.06, .12, .3), vec3(.01, .02, .08), clamp(n * 1.1, 0., 1.)); c += vec3(.1, .3, .6) * exp(-u * 7.) * .55; gl_FragColor = vec4(c, min(.95, a * 1.5)); }`;
         const am = new THREE.Mesh(ag, new THREE.ShaderMaterial({
           uniforms: uu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: bf ? THREE.AdditiveBlending : THREE.NormalBlending,
           vertexShader: 'varying vec2 v; varying vec2 lp; void main(){ v = uv; lp = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -103,7 +103,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
           vertexShader: 'varying vec2 lp; void main(){ lp = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
           fragmentShader: `varying vec2 lp; uniform vec2 cs; uniform float k, time, seed, bf; uniform vec3 c0; float sq(float x){ return x * x; } ${NOISE}
             void main(){ float d = max(abs(lp.x) - cs.x, abs(lp.y) - cs.y); if (d < 0.) discard; float u = d / cs.x; float n = fb(vec2(lp.x / cs.x * 3. + seed, lp.y / cs.y * 3. - time * (bf > .5 ? 1.6 : -.5))); float a = exp(-u * 5.5) * (.55 + .7 * n) * k;
-              if (a < .01) discard; if (bf > .5) gl_FragColor = vec4(vec3(1., .66, .16) * a * .75, min(1., a)); else gl_FragColor = vec4(vec3(.12, .0, .24), min(.7, a * .9)); }` }));
+              if (a < .01) discard; if (bf > .5) gl_FragColor = vec4(vec3(1., .3, .06) * a * .8, min(1., a)); else gl_FragColor = vec4(vec3(.02, .05, .16), min(.75, a * .95)); }` }));
         rm.position.z = .035; rm.renderOrder = 3.02; g.add(rm); auras.push(ru); }
       for (let Ay = 0; Ay < 2; Ay++) {   // 矢印の光：バフ＝∧が下から上へ／デバフ＝∨が上から下へ、2〜3個が間をあけて流れ続ける（札の面に沿う。Ay=0は広くやわらかい光・Ay=1は細い芯で、厚みと奥行きを出す）
         const au2 = { k: { value: 0 }, time: { value: 0 }, bf: { value: bf ? 1 : 0 }, ay: { value: Ay }, seed: { value: it.i * 2.1 }, ar: { value: s.ch / s.cw } };
@@ -130,7 +130,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
           fragmentShader: `varying vec2 v; uniform float k, time, seed; float sq(float x){ return x * x; } ${NOISE}
             void main(){ vec2 q = (v - .5) * 2.; float edge = 1. - smoothstep(.82, 1., max(abs(q.x), abs(q.y)));
               float n = fb(vec2(v.x * 5. + seed, v.y * 3. + time * 1.1)); float top = smoothstep(.1, 1., v.y);
-              float a = (.17 + .15 * top + .12 * n) * edge * k; if (a < .01) discard; gl_FragColor = vec4(vec3(.08, .0, .16), min(.5, a)); }` }));
+              float a = (.17 + .15 * top + .12 * n) * edge * k; if (a < .01) discard; gl_FragColor = vec4(vec3(.0, .02, .1), min(.55, a * 1.1)); }` }));
         dm.position.z = .075; dm.renderOrder = 3.08; g.add(dm); auras.push(wu2);
       }
     }
@@ -194,7 +194,7 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
         if (f.auras.length) for (let n = 0; n < (LIGHT ? 2 : 4); n++) {                          // バフ：上へ昇る金の火の粉／デバフ：上から降りて沈む暗い紫の粒
           const per = 1300 + H(n + 81 + f.it.i * 5) * 800, q = ((t + H(n + 80) * per) % per) / per, p = rrPoint(H(n + 82 + f.it.i), f.hw, f.hh, f.rc), bf = f.it.buff;
           const dy = bf ? out(q) * f.s.ch * (.12 + H(n + 83) * .16) : (1 - q) * f.s.ch * (.15 + H(n + 83) * .2);
-          motes.put(f.g.position.x + p[0] - hx(), f.g.position.y + p[1] * (bf ? 1 : .6) + dy - hy(), .075 + (bf ? q * .1 : (1 - q) * .08), f.w * (.012 + H(n + 84) * .016), bf ? [2.8, 2.1, .8] : [1.1, .35, 1.7], Math.sin(q * Math.PI) * tail * intro * (bf ? 1 : .6));
+          motes.put(f.g.position.x + p[0] - hx(), f.g.position.y + p[1] * (bf ? 1 : .6) + dy - hy(), .075 + (bf ? q * .1 : (1 - q) * .08), f.w * (.012 + H(n + 84) * .016), bf ? [2.9, 1.1, .25] : [.3, .6, 1.5], Math.sin(q * Math.PI) * tail * intro * (bf ? 1 : .6));
         }
         const r = onFrame(f, (t / 2400 + f.it.i * .31 + (f.s === f.it.b ? .5 : 0)) % 1);   // 縁を回る明るい光の点（サブオブジェクト）
         motes.put(r[0] - hx(), r[1] - hy(), .075 + f.w * .01, f.w * .042, f.it.K.light.map(x => x * 3), tail * intro);
