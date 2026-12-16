@@ -338,6 +338,8 @@ export function createFxPlugin(deps = {}) {
   /* ---------- 効果発動の光（表の __glow の部品 lab-activate-glow.js。12-16 演出） ----------
    * glow(root, { uid, kind:'spell'|'trap'|'monster', owner })：場に出ている札の縁が、止めるまで光り続ける（札の絵は読まない・動かさない・隠さない＝伏せ札の中身は出ない）。
    * glowStop(uid)：0.3秒で消える（チェーンの窓が閉じて処理が始まる時）。返り値は glow の始まったか（false＝まだ読み込み中・出せない・もう出している時は true） */
+  let onLoaded = null; const kicked = new WeakSet();
+  const loadedKick = pr => { if (!pr || kicked.has(pr)) return; kicked.add(pr); pr.then(m => { if (m && onLoaded) try { onLoaded(); } catch { /* 付け直しは任意 */ } }); }; // 部品を初めて読み終えた時に1回だけ、app に「いまの盤で光を出し直して」と知らせる
   let glowMod = null, glowPromise = null;
   const glows = new Map(); // 札の番号 → { api, stopped }
   const glowRow = () => { const r = table?.__glow; return r && !r.off && r.part && table.__off !== true ? r : null; };
@@ -354,7 +356,7 @@ export function createFxPlugin(deps = {}) {
       if (!o || o.uid == null) return false;
       if (glows.has(o.uid) && !glows.get(o.uid).stopped) return true;
       if (!canPlugin()) return false;
-      if (!glowMod) { loadGlow(); return false; }
+      if (!glowMod) { loadedKick(loadGlow()); return false; } // 初めて読む時：読み終わったら、いまの盤に光を付け直す（次の描き直しまで待たない）
       const env = deps.global || globalThis, kind = ['spell', 'trap', 'monster'].includes(o.kind) ? o.kind : 'spell';
       const view = boardWindow(root, env), now = view.view(), inPlay = now.cards[o.uid]?.zone;
       const zone = o.at === 'hand' || o.at === 'grave' ? o.at : inPlay; // 手札・墓地で発動する効果は、その場所で光らせる（部品が手札の札の形・墓地の束の一番上に合わせる。相手の手札は縁だけ）
@@ -401,7 +403,7 @@ export function createFxPlugin(deps = {}) {
     try {
       if (!list || !list.length) { linkStop(); return false; }
       if (!canPlugin()) return false;
-      if (!linkMod) { loadLink(); return false; }
+      if (!linkMod) { loadedKick(loadLink()); return false; }
       const env = deps.global || globalThis, view = boardWindow(root, env), now = view.view();
       const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
       const side = o => ({ uid: o.uid, zone: now.cards[o.uid]?.zone, seat: (o.owner ?? 0) === bottom ? 0 : 1 });
@@ -691,5 +693,5 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
+  return { setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
 }

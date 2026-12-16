@@ -1,0 +1,208 @@
+// 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
+// 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261216-2345-999031e528';
+import { CARD_POOL } from '../data/cardpool.js?v=20261216-2345-999031e528';
+                                                                      
+
+const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
+
+                       
+                  
+                                                             
+                                               
+                                    
+                                    
+                
+                   
+                                          
+ 
+/** 手の書き方：{ do:'activate', code } など。answer は選択待ちへの答え */
+                  
+                                                   
+                                                       
+                                                          
+                                                                                            
+                                                                    
+                                                   
+                   
+                                                                   
+                        
+                            
+                         
+                         
+                                                                        
+                      
+                                                        
+                                                            
+                                      
+                
+                
+ 
+
+const S0 = [0, 500, 1000, 1800, 2800, 4200]; // 標準の撮影の時刻（ms）
+const dragons = ['6118', '7094', '7193', '4007', '6076']; // 未来融合の素材（ドラゴン族 5体）
+
+export const SCENES          = [
+  {
+    id: 'hand-destruction', title: '手札抹殺', say: '手札抹殺発動時にカードがフィールドに置かれない',
+    check: '手札抹殺が魔法ゾーンに置かれ、発動時エフェクトが出てから、手札が捨てられてドローする',
+    sides: [{ hand: ['4821', FILLER, FILLER] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '手札抹殺を発動', spec: { do: 'activate', code: '4821' }, shots: S0 }],
+  },
+  {
+    id: 'opp-chickenrace', title: '相手が自分のチキンレースを使う', say: '相手が自分のチキンレースを使用した際もまず、発動時エフェクトを入れて、のちに破壊とかして',
+    check: '相手のフィールドゾーンに置かれ、発動時エフェクトが出てから、こちらのフィールド魔法が壊れる',
+    first: 1, turn: 4, sides: [{ fz: '7916' }, { hand: ['11851', FILLER] }],
+    cpu: [{ code: '11851', zone: 'hand' }],
+    steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 700, 1500, 2400, 3500, 5000, 7000] }],
+  },
+  {
+    id: 'counter-chain', title: 'カウンター罠でチェーン2', say: 'カウンタートラップ発動時にもチェーンマークを出し、適切な間隔で進行するように設定',
+    check: '鎖と番号（1・2）が出て、読める間を置いてから、神の宣告 → 死者蘇生の順に処理される',
+    sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { set: ['4861'], hand: [FILLER] }],
+    cpu: [{ code: '4861', zone: 'szone', topCode: '4842' }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [0, 500, 1000, 1700, 2500, 3500, 5000] }],
+  },
+  {
+    id: 'future-fusion', title: '未来融合', say: '未来融合の効果発動で炎と矢印が出ない',
+    check: '未来融合の発動・①の効果に、縁の光や炎・矢印が出ない（出るのは発動時エフェクトだけ）',
+    sides: [{ hand: ['6782', FILLER], extra: ['5502'], deck: dragons }, { hand: [FILLER] }],
+    steps: [
+      { name: '未来融合を発動', spec: { do: 'activate', code: '6782' }, shots: S0 },
+      { name: 'ターンを終える', spec: { do: 'endTurn' }, shots: [2500, 6000] },
+    ],
+  },
+  {
+    id: 'demon-axe', title: 'デーモンの斧', say: 'デーモンの斧（装備）の効果発動の見え方',
+    check: '装備の矢印と光が装備先に出る（未来融合とちがい、出てよい）',
+    sides: [{ hand: ['4310', FILLER], mzone: ['6118'] }, { hand: [FILLER] }],
+    steps: [{ name: 'デーモンの斧を発動', spec: { do: 'activate', code: '4310' }, shots: S0 }],
+  },
+  {
+    id: 'hexagram', title: '六芒星の呪縛', say: '六芒星の呪縛（デバフ）の見え方',
+    check: '相手のモンスターに「攻撃できない・表示形式を変えられない」の印が付く。つながりの光が出る',
+    sides: [{ set: ['4355'], hand: [FILLER] }, { mzone: ['6118'], hand: [FILLER] }],
+    steps: [{ name: '六芒星の呪縛を発動', spec: { do: 'activate', code: '4355' }, shots: S0 }],
+  },
+  {
+    id: 'mana-search', title: '魔力掌握のサーチ', say: '魔力掌握の効果で魔力掌握を手札に加える際のアニメーションがなかった',
+    check: 'デッキから札が飛んで手札に入り、「手札に加えた：「魔力掌握」」と出る（ドローとは別の文）',
+    sides: [{ hand: ['8136', FILLER], mzone: ['5649'], deck: ['8136'] }, { hand: [FILLER] }],
+    auto: [{ do: 'answer', yes: true }],
+    steps: [{ name: '魔力掌握を発動', spec: { do: 'activate', code: '8136' }, shots: S0 }],
+  },
+  {
+    id: 'hand-trigger', title: '手札で発動する効果', say: '全てのカードの効果発動時に発動時エフェクトを適応して（手札はその場所で）',
+    check: '手札のその札の上で光り、そのあと効果の窓 → 処理',
+    sides: [{ hand: ['7106', FILLER], deck: ['5533'] }, { hand: [FILLER] }],
+    steps: [{ name: '墓守の司令官の効果', spec: { do: 'activate', code: '7106' }, shots: S0 }],
+  },
+  {
+    id: 'gy-effect', title: '墓地で発動する効果', say: '全てのカードの効果発動時に発動時エフェクトを適応して（墓地はその場所で）',
+    check: '墓地の束の一番上で光り、そのあと効果の窓 → 処理',
+    sides: [{ gy: ['6949'], deck: ['6949'], hand: [FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'ディアボリックガイの効果', spec: { do: 'activate', code: '6949' }, shots: S0 }],
+  },
+  {
+    id: 'advance-lv7', title: 'レベル7のアドバンス召喚', say: 'レベル5以上の召喚の演出（3D演出が優先）',
+    check: 'リリースが先に消え、召喚の演出が出る。演出が重ならない',
+    sides: [{ hand: ['4041', FILLER], mzone: ['6118', '7094'] }, { hand: [FILLER] }],
+    steps: [{ name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: S0 }],
+  },
+  {
+    id: 'hand-views', title: '操作・卓の形の切り替え', say: '手札の3つの見え方（ふだん・操作・卓）',
+    check: '3つの形とも、卓の端が全部入る。操作は束が左・ボタンが右',
+    sides: [{ hand: ['4821', FILLER, FILLER, FILLER], mzone: ['6118'], set: ['4355'], fz: '7916', gy: ['4041'] }, { mzone: ['7094'], set: ['5400'], hand: [FILLER, FILLER] }],
+    steps: [
+      { name: 'ふだんの形', spec: { do: 'wait' }, shots: [800] },
+      { name: '操作の形', spec: { do: 'view', mode: 'ops' }, shots: [900] },
+      { name: '卓を見る形', spec: { do: 'view', mode: 'look' }, shots: [900] },
+      { name: 'ふだんへ戻す', spec: { do: 'view', mode: 'normal' }, shots: [900] },
+    ],
+  },
+];
+
+export const sceneOf = (id        )                    => SCENES.find(s => s.id === id);
+
+/** 場面の始まりの盤面（自分の番のメインフェイズ1・3ターン目） */
+export function buildScene(sc       )            {
+  const decks = sc.sides.map(side => {
+    const listed = [...(side.hand || []), ...(side.mzone || []).map(m => (typeof m === 'string' ? m : m.code)), ...(side.set || []), ...(side.up || []), ...(side.fz ? [side.fz] : []), ...(side.gy || [])];
+    return { main: [...(side.deck || []), ...Array        (30).fill(FILLER), ...listed], extra: side.extra || [] };
+  })                                                                              ;
+  const s = createGame({ pool: CARD_POOL, decks, seed: 7, firstPlayer: sc.first ?? 0, shuffle: false });
+  for (const p of [0, 1]              ) {
+    const pl = s.players[p], side = sc.sides[p];
+    for (const u of [...pl.hand]) moveCard(s, u, 'deck');
+    const used = new Set        ();
+    const take = (code        )         => {
+      const u = pl.deck.find(x => s.cards[x].code === code && !used.has(x));
+      if (u === undefined) throw new Error(`場面の札がない: ${code}`);
+      used.add(u); return u;
+    };
+    for (const code of side.hand || []) moveCard(s, take(code), 'hand');
+    (side.mzone || []).forEach((m, i) => {
+      const code = typeof m === 'string' ? m : m.code, u = take(code);
+      moveCard(s, u, 'mzone', { index: i, faceUp: true, position: typeof m === 'string' ? 'atk' : m.pos || 'atk', controller: p });
+      s.cards[u].enteredTurn = -1;
+    });
+    (side.set || []).forEach((code, i) => { const u = take(code); moveCard(s, u, 'szone', { index: i, faceUp: false, controller: p }); s.cards[u].enteredTurn = -1; });
+    (side.up || []).forEach((code, i) => { const u = take(code); moveCard(s, u, 'szone', { index: 4 - i, faceUp: true, controller: p }); s.cards[u].enteredTurn = -1; });
+    if (side.fz) { const u = take(side.fz); moveCard(s, u, 'fzone', { faceUp: true, controller: p }); s.cards[u].enteredTurn = -1; }
+    for (const code of side.gy || []) moveCard(s, take(code), 'gy');
+  }
+  s.turn = sc.turn ?? 3;
+  s.turnPlayer = sc.first ?? 0;
+  s.phase = sc.phase ?? 'main1';
+  s.anim = [];
+  s.log = [{ ...s.log[0], text: `場面：${sc.title}` }];
+  return s;
+}
+
+const codeOf = (s           , uid        ) => s.cards[uid].code;
+/** 手（Spec）を、いま出せる行動の中から探す。無ければ null */
+export function actionFor(s           , spec      )                {
+  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait') return null;
+  const legal = legalActions(s);
+  if (spec.do === 'pass') return legal.find(a => a.type === 'pass') ?? null;
+  if (spec.do === 'endTurn') return legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? null; // メインからは、エンドフェイズへ→ターン終了の2手
+  if (spec.do === 'nextPhase') return legal.find(a => a.type === 'nextPhase' && a.to === spec.to) ?? null;
+  if (spec.do === 'activate') return legal.find(a => a.type === 'activate' && codeOf(s, a.card) === spec.code && (!spec.zone || s.cards[a.card].zone === spec.zone)) ?? null;
+  if (spec.do === 'attack') return legal.find(a => a.type === 'attack' && codeOf(s, a.attacker) === spec.code && (spec.target === undefined || (spec.target === null ? a.target === null : a.target !== null && codeOf(s, a.target) === spec.target))) ?? null;
+  if (spec.do === 'summon') {
+    const want = spec.tributes || [];
+    return legal.find(a => a.type === 'normalSummon' && codeOf(s, a.card) === spec.code
+      && a.tributes.length === want.length && want.every(c => a.tributes.some(u => codeOf(s, u) === c))) ?? null;
+  }
+  return null;
+}
+
+/** 選び待ちへの答え（指定が無ければ「いちばん上」・はい） */
+export function answerFor(s           , spec       )         {
+  const r = s.pending .request;
+  const sp = spec && spec.do === 'answer' ? spec : null;
+  if (r.kind === 'cards') {
+    const picked = sp?.pick ? r.options.filter(u => sp.pick .includes(codeOf(s, u))) : [];
+    const value = picked.length >= r.min ? picked.slice(0, Math.max(1, r.max)) : r.options.slice(0, Math.max(1, r.min));
+    return { type: 'answer', value };
+  }
+  if (r.kind === 'yesno') return { type: 'answer', value: sp?.yes ?? true };
+  return { type: 'answer', value: sp?.index ?? 0 };
+}
+
+/** 相手（CPU）の手。cpu の並びを1つずつ試し、当たらなければ答え・パス・ターン終了 */
+export function cpuDecider(sc       )                           {
+  const used = new Set        ();
+  return s => {
+    if (s.pending) return answerFor(s);
+    const legal = legalActions(s), top = s.chain[s.chain.length - 1];
+    for (let i = 0; i < (sc.cpu || []).length; i++) {
+      const r = sc.cpu [i];
+      if (used.has(i)) continue;
+      if (r.topCode && !(top && codeOf(s, top.uid) === r.topCode)) continue;
+      const a = legal.find(x => x.type === 'activate' && codeOf(s, x.card) === r.code && (!r.zone || s.cards[x.card].zone === r.zone));
+      if (a) { used.add(i); return a; }
+    }
+    return legal.find(a => a.type === 'pass') ?? legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? legal[0];
+  };
+}

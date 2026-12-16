@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>場面の撮影台</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap"></noscript>
+<style>
+/* 対戦画面そのものは duel-ui.js（Shadow DOM の中）。このページは色を --d-* で渡すだけ */
+:root {
+  /* ルールブックのサイト（デザイン v5・3寮カラー）と同じ色 */
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
+  --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+}
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 500 }
+[hidden] { display: none !important }
+</style>
+<div id="duel-host"></div>
+<div id="scene-list" hidden></div>
+<script type="module">
+import { mountDuel } from './embed.js?v=20261216-2345-999031e528';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261216-2345-999031e528';
+// 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
+const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
+const errors = [];
+addEventListener('error', e => errors.push(`error: ${e.message}`));
+addEventListener('unhandledrejection', e => errors.push(`rejection: ${e.reason && e.reason.message || e.reason}`));
+const ce = console.error.bind(console); console.error = (...a) => { errors.push('console.error: ' + a.map(x => (x && x.message) || String(x)).join(' ').slice(0, 300)); ce(...a); };
+if (!sc) {
+  const el = document.getElementById('scene-list'); el.hidden = false;
+  el.style.cssText = 'max-width:520px;margin:0 auto;padding:20px 16px;display:grid;gap:10px;font-weight:700';
+  el.innerHTML = '<h1 style="font-size:22px;margin:0">場面の撮影台</h1><p style="margin:0;line-height:1.7">?case=名前 で、決めた盤面から始まります。戦績には記録しません。</p>'
+    + SCENES.map(s => `<a href="?case=${s.id}" style="padding:12px;border:1px solid var(--d-line);border-radius:6px;color:inherit;text-decoration:none">${s.title}<br><small style="font-weight:500">${s.check}</small></a>`).join('');
+} else {
+  const host = document.getElementById('duel-host'), cpu = cpuDecider(sc);
+  let autoAt = 0, seen = new Map(), pilot = null, lastAct = 0;
+  const api = () => window.__duel && window.__duel.scene;
+  const root = () => host.shadowRoot;
+  const clickIf = (sel, after = 900) => { // 窓が出てから少し見せて、ボタンを押す
+    const el = root() && root().querySelector(sel); if (!el || el.closest('[hidden]')) { seen.delete(sel); return false; }
+    const t0 = seen.get(sel) ?? performance.now(); seen.set(sel, t0);
+    if (performance.now() - t0 < after) return true;
+    seen.delete(sel); el.click(); return true;
+  };
+  const tick = () => { // 自動の進行：聞かれた所で、決めた答えを出す（人なら押す所）
+    const a = api(); if (!a || !a.state()) return;
+    const S = a.state(); if (S.winner !== null) return;
+    if (clickIf('#askDlg:not([hidden]) [data-askok]')) return;
+    if (clickIf('#askDlg:not([hidden]) [data-act=\'{"type":"pass"}\']')) return;
+    if (S.pending && a.actor() === 0 && performance.now() - lastAct > 900) {
+      const key = 'pend:' + S.pending.request.prompt; const t0 = seen.get(key) ?? performance.now(); seen.set(key, t0);
+      if (performance.now() - t0 > 1000) { seen.delete(key); lastAct = performance.now(); a.act(answerFor(S, sc.auto && sc.auto[autoAt++])); }
+    }
+  };
+  window.__scene = {
+    id: sc.id, title: sc.title, say: sc.say, check: sc.check, steps: sc.steps.map(s => ({ name: s.name, shots: s.shots })), errors,
+    ready: () => !!(api() && api().state()),
+    start() { if (!pilot) pilot = setInterval(tick, 200); },
+    /** 1手進める。出せなければ { ok:false }（撮影は続ける） */
+    runStep(i) {
+      const st = sc.steps[i], a = api(); this.start();
+      if (!st || !a) return { ok: false, msg: '手が無い' };
+      const sp = st.spec;
+      if (sp.do === 'wait') return { ok: true };
+      if (sp.do === 'view') { const b = root().querySelector(`#hvSwitch [data-hv="${sp.mode}"]`); if (!b) return { ok: false, msg: '見え方のボタンが無い' }; b.click(); return { ok: true }; }
+      const act = actionFor(a.state(), sp);
+      if (!act) return { ok: false, msg: `この手が出せない：${st.name}` };
+      lastAct = performance.now(); a.act(act); return { ok: true };
+    },
+    /** 次の手を出す（エンドは、エンドフェイズ→ターン終了の2手） */
+    again(i) { const st = sc.steps[i], a = api(); if (!st || !a || st.spec.do !== 'endTurn') return false; const act = actionFor(a.state(), st.spec); if (!act || act.type === 'endTurn' && a.state().turnPlayer !== 0) return false; a.act(act); return true; },
+    /** 動きが止まるまで待つ（止まって1.5秒続いたら戻る） */
+    async settle(maxMs = 20000) {
+      const t0 = performance.now(); let calm = 0;
+      while (performance.now() - t0 < maxMs) {
+        await new Promise(r => setTimeout(r, 250));
+        const a = api(), busy = !a || a.busy() || !!(a.state().pending && a.actor() === 0) || !!(root() && root().querySelector('#askDlg:not([hidden])'));
+        calm = busy ? 0 : calm + 250; if (calm >= 1500) return true;
+      }
+      return false;
+    },
+    info() { const a = api(), S = a && a.state(); return S ? { turn: S.turn, phase: S.phase, chain: S.chain.length, winner: S.winner, lp: S.players.map(p => p.lp) } : null; },
+  };
+  // 試し対戦と同じ口：決まった盤面・決まったCPU。戦績・保存はしない
+  mountDuel(host, { test: { state: () => buildScene(sc), decide: cpu } });
+  if (q.get('auto') !== '0' && q.get('manual') === '1') window.__scene.start();
+}
+</script>

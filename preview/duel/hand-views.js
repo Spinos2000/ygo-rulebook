@@ -94,9 +94,9 @@ export const HV_CSS = `
 /* ----- 画面の端の小さな切り替えボタン（パソコン）：手札／操作／卓 ----- */
 .hv-switch { display: none }
 @media (min-width: 861px) {
-  .droot .hv-switch { display: flex; flex-direction: column; gap: 4px; position: fixed; right: 8px; top: 34%; z-index: 12; padding: 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow) }
-  .droot.hv-lefty .hv-switch { right: auto; left: 8px }
-  .hv-switch button { min-width: 52px; min-height: 40px; padding: 2px 6px; border-radius: 9px; border: 1px solid transparent; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer }
+  .droot .hv-switch { display: flex; flex-direction: row; gap: 4px; position: static; justify-self: end; z-index: 12; padding: 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow) }
+  /* 右の列（記録・案内の文）に重ならないよう、右の列の一番上に、文字と並べて置く（先輩 12-16：文字が隠れていた） */
+  .hv-switch button { min-width: 58px; min-height: 40px; padding: 2px 6px; border-radius: 9px; border: 1px solid transparent; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer }
   .hv-switch button[aria-pressed="true"] { background: var(--accent); color: #fff }
   .hv-switch button:hover:not([aria-pressed="true"]) { border-color: var(--sig, var(--accent)) }
   .droot.fx-stage .hv-switch { opacity: 0; pointer-events: none }
