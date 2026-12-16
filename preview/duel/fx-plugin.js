@@ -504,7 +504,7 @@ export function createFxPlugin(deps = {}) {
   const trapOn = () => !!table && !!table.__trap && !table.__trap.off; // 伏せた罠は、カードの行が無くても発動の場面を出す
   const castReady = (name, kind) => {
     try {
-      if (!canPlugin() || !table || table.__off === true || table[name]?.off || !(kind === 'trap' ? trapOn() : table[name]?.cast)) return false;
+      if (!canPlugin() || !table || table.__off === true || table[name]?.off || !(kind === 'trap' ? trapOn() : (kind === 'spell' || kind === 'monster') && table[name]?.cast !== false)) return false; // 魔法は、表に cast:true が無くても「置く→発動時エフェクト」を出す（切る時は cast:false）
       if (!castMod) { loadCast(); return false; }
       return true;
     } catch { return false; }
@@ -554,7 +554,7 @@ export function createFxPlugin(deps = {}) {
     try {
       if (!canPlugin()) return;
       await loadTable();
-      const list = (names || []).filter(n => rowOf(n) && !parts.has(n)), needCast = (names || []).some(n => table[n]?.cast) || (trapOn() && !!names?.length);
+      const list = (names || []).filter(n => rowOf(n) && !parts.has(n)), needCast = !!names?.length; // 発動の演出は、どの魔法・罠でも使う
       const needGrave = !!graveRow() && !!names?.length && !graveMod;
       const needSummon = !!summonRow() && !!names?.length && !summonMod;
       const needGlow = !!glowRow() && !!names?.length && !glowMod;
