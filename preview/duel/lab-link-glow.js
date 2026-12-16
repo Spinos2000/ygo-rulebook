@@ -6,8 +6,8 @@
 //   色は組ごと：水色・青紫・黄・白（発動の光の緑・赤紫・橙とまぎれない）。音はまだ
 // 6素材：メイン背景＝札の縁のすぐ外の床にしみる光・メインオブジェクト＝札の縁に沿う細い発光する金属の縁取り・メインオブジェクトエフェクト＝縁に沿って立つ薄い光の膜
 //        サブオブジェクト＝縁を回る明るい光の点と、線の先頭の光の玉・メインエフェクト＝札から札へ卓の上を走る光の線（先頭が明るく尾を引く）・背景エフェクト＝線と縁から立ちのぼる光の粒
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270122000000';
-import { rrPoint } from './lab-activate-glow.js?v=20270122000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270127000000';
+import { rrPoint } from './lab-activate-glow.js?v=20270127000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, bump, NOISE } = kit;
@@ -105,6 +105,25 @@ function makeImpl({ here, deg, env }, pairs, ctl) {
             void main(){ float d = max(abs(lp.x) - cs.x, abs(lp.y) - cs.y); if (d < 0.) discard; float u = d / cs.x; float n = fb(vec2(lp.x / cs.x * 3. + seed, lp.y / cs.y * 3. - time * (bf > .5 ? 1.6 : -.5))); float a = exp(-u * 5.5) * (.55 + .7 * n) * k;
               if (a < .01) discard; if (bf > .5) gl_FragColor = vec4(vec3(1., .66, .16) * a * .75, min(1., a)); else gl_FragColor = vec4(vec3(.12, .0, .24), min(.7, a * .9)); }` }));
         rm.position.z = .035; rm.renderOrder = 3.02; g.add(rm); auras.push(ru); }
+      for (let Ay = 0; Ay < 2; Ay++) {   // 矢印の光：バフ＝∧が下から上へ／デバフ＝∨が上から下へ、2〜3個が間をあけて流れ続ける（札の面に沿う。Ay=0は広くやわらかい光・Ay=1は細い芯で、厚みと奥行きを出す）
+        const au2 = { k: { value: 0 }, time: { value: 0 }, bf: { value: bf ? 1 : 0 }, ay: { value: Ay }, seed: { value: it.i * 2.1 }, ar: { value: s.ch / s.cw } };
+        const am2 = new THREE.Mesh(new THREE.PlaneGeometry(s.cw, s.ch), new THREE.ShaderMaterial({ uniforms: au2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          vertexShader: VS,
+          fragmentShader: `varying vec2 v; uniform float k, time, bf, ay, seed, ar; float sq(float x){ return x * x; } ${NOISE}
+            float arrow(vec2 p, float y0, float dir, float th){   // 折れ線（く）の中心までの距離。dir=+1:∧ -1:∨
+              float ax = abs(p.x); float yc = y0 - dir * .62 * ax; float d = abs(p.y - yc) * .85; float cut = 1. - smoothstep(.3, .36, ax);
+              return d / th + (1. - cut) * 3.; }
+            void main(){ vec2 p = vec2((v.x - .5), (v.y - .5) * ar); float dir = bf > .5 ? 1. : -1.; float sp = .2; float acc = 0., hot = 0.;
+              for (int i = 0; i < 3; i++) { float ph = fract(time * sp + float(i) / 3. + ay * .06); float y0 = dir * (ph - .5) * ar * 1.25 + dir * .12;
+                float fade = sin(3.1416 * ph); fade = pow(fade, 1.3); float d = arrow(p, y0, dir, ay < .5 ? .08 : .036);
+                float bevel = pow(clamp(1. - d, 0., 1.), ay < .5 ? 1.6 : 1.1);
+                acc += bevel * fade; hot += pow(clamp(1. - d * 1.6, 0., 1.), 2.) * fade; }
+              float n = fb(vec2(v.x * 8. + seed, v.y * 8. - time * dir * .8)); float a = acc * (.62 + .38 * n) * (ay < .5 ? .6 : .85) * k;
+              if (a < .01) discard;
+              vec3 c = bf > .5 ? mix(vec3(1., .66, .15), vec3(1., .95, .7), clamp(hot, 0., 1.)) : mix(vec3(.5, .18, .95), vec3(.86, .65, 1.), clamp(hot, 0., 1.));
+              gl_FragColor = vec4(c * 1.25, min(1., a)); }` }));
+        am2.position.z = .09 + Ay * .035; am2.renderOrder = 3.5 + Ay * .01; g.add(am2); auras.push(au2);
+      }
       if (!bf) {   // デバフ：札の上に、上から下へ流れ落ちる暗い紫のもや（札を少し暗くする。薄いので絵と数字は読める）
         const FW2 = s.cw + w * .1, FH2 = s.ch + w * .1, wu2 = { k: { value: 0 }, time: { value: 0 }, seed: { value: it.i * 3.3 } };
         const dm = new THREE.Mesh(new THREE.PlaneGeometry(FW2, FH2), new THREE.ShaderMaterial({ uniforms: wu2, transparent: true, depthWrite: false, vertexShader: VS,
