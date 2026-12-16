@@ -5,8 +5,8 @@
 //   rect＝札の画面の四角（無ければ view の札→置き場の順に探す）。札は動かさない・本物の札も隠さない・伏せ札の中身には触れない・卓は26度のまま。音はまだ
 // 6素材：メイン背景＝札の外の床に出る鎖の影と、魔法陣のような二重の輪／背景エフェクト＝その輪の淡い光とゆっくり回る刻み／メインオブジェクト＝札の縁を回る本物の輪の鎖（輪がつながる立体）
 //        メインオブジェクトエフェクト＝鎖の金属の照り返しと、回る光の点／サブオブジェクト＝札の角に浮かぶ厚みのあるチェーン番号／メインエフェクト＝積まれた瞬間に床を走る光の輪
-import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270138000000';
-import { rrPoint } from './lab-activate-glow.js?v=20270138000000';
+import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270139000000';
+import { rrPoint } from './lab-activate-glow.js?v=20270139000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, NOISE } = kit;
@@ -85,7 +85,7 @@ function makeImpl({ here, deg, env }, ctl) {
           float a = exp(-sq(d / (${(w * .03).toFixed(4)}))) * .55 * k; if (a < .01) discard; gl_FragColor = vec4(0., 0., .02, min(.6, a)); }` }));
     shadow.position.z = .05; shadow.renderOrder = -1.35; g.add(shadow);
     /* 番号：札のまん中の真上（上の縁の外）に、大きな厚みのある数字を浮かべる（札の絵と数字の上にはかけない）。文字の形の板を何枚も重ねて厚みを出す */
-    const dS = w * .88, layers = 11, dz = dS * .02, tex = digit(rec.link.n), numG = new THREE.Group(); numG.position.set(0, s.ch / 2 - w * .1, dS * .5); numG.rotation.x = .85; g.add(numG);
+    const dS = w * .8, layers = 11, dz = dS * .02, tex = digit(rec.link.n), numG = new THREE.Group(); numG.position.set(0, s.ch * .17, dS * .34); numG.rotation.x = .85; g.add(numG);
     const nm = [];
     for (let i = 0; i < layers; i++) {
       const f = i / (layers - 1), front = i === layers - 1;
@@ -134,7 +134,7 @@ function makeImpl({ here, deg, env }, ctl) {
         /* 番号：積まれた時にぽんと現れ、ふわふわ浮かぶ。処理されたら上へ昇って消える */
         const pop = out(seg(ms - 120, 0, 420)), bob = Math.sin(time * 2.2 + rec.link.n * 1.3) * sl.w * .012, up = io(seg(res, 0, .5));
         sl.numG.visible = pop > .01 && res < .6; sl.numG.scale.setScalar(lerp(.2, 1, pop) * (1 + (1 - out(seg(ms - 120, 0, 700))) * .35) * (1 - up * .6));
-        sl.numG.position.z = sl.dS * .5 + bob + up * sl.w * .3; sl.numG.rotation.z = Math.sin(time * 1.2 + rec.link.n) * .05;
+        sl.numG.position.z = sl.dS * .34 + bob + up * sl.w * .3; sl.numG.rotation.z = Math.sin(time * 1.2 + rec.link.n) * .05;
         const nk = fade * pop * (1 - up); for (const m of sl.nm) { m.opacity = 1; } sl.hu.k.value = nk * (.8 + .2 * Math.sin(time * 3 + rec.link.n));
         if (!lampAt) { const u = ((time * .055 * sl.dir * -1 + .1) % 1 + 1) % 1, p = rrPoint(u, sl.hw, sl.hh, sl.rc); lampAt = [sl.g.position.x + p[0], sl.g.position.y + p[1]]; lampI = .9 * fade * grow * (1 - Math.min(1, res * 2)); }
       }
