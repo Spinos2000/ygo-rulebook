@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-1219-e6f25f9af7';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-1225-e6f25f9af8';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1211,6 +1211,10 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 
 .cpu-eff { position: relative; z-index: 2; max-width: min(92vw, 440px); margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--edge); text-align: left; max-height: 30vh; overflow-y: auto }
 .cpu-eff b { display: block; font-size: 15px; font-weight: 800 } .cpu-eff small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 1px 0 4px } .cpu-eff p { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5 }
+/* 決着の帯：卓の下の段に置くと、大きくした卓と手札の下に埋もれる（先輩 12-17「表示が埋もれていた」）。卓と同じ段の真ん中＝フェイズの枠の所に重ねて、いつも手前に出す */
+.droot:has(#result:not([hidden])) #hand1 { grid-row: 2 } .droot:has(#result:not([hidden])) #board { grid-row: 3 }
+.droot:has(#result:not([hidden])) .phase-axis { visibility: hidden } /* 決着のあとは、フェイズの枠の代わりに帯を出す */
+#result:not([hidden]) { grid-row: 3; grid-column: 1 / -1; align-self: center; justify-self: center; position: relative; z-index: 6; width: max-content; max-width: 88%; padding: 6px 16px; font-size: 15px; line-height: 1.35; text-wrap: balance }
 /* デッキ：厚みの縁も入れて、枠の右下と「デッキ」の文字にはみ出さない大きさ・止め位置（先輩 12-17） */
 #board .pile > .card.mini { scale: .86; transform-origin: 35% 20%; margin-bottom: 20px }
 
@@ -1284,7 +1288,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261217-1219</p>
+    <p class="menu-note ver">版：20261217-1225</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
