@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261218-0405-ecd261991b';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261218-0405-ecd261991b';
-import { cpuDecide } from './ai/cpu.js?v=20261218-0405-ecd261991b';
+import { mountDuel } from './embed.js?v=20261218-0405-df26a8aac7';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261218-0405-df26a8aac7';
+import { cpuDecide } from './ai/cpu.js?v=20261218-0405-df26a8aac7';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -90,7 +90,7 @@ if (!sc) {
         if (bad) { leak.n++; if (leak.log.length < 6) leak.log.push(bad); }
       }
       ['#hand0', '#hand1'].forEach((sel, i) => {
-        const el = r.querySelector(sel), cs = [...el.querySelectorAll('.card')], n = cs.length; if (n < 2) return;
+        const el = r.querySelector(sel), cs = [...el.querySelectorAll('.card')], n = cs.length; if (n < 2 || el.classList.contains('hn-rise') || el.classList.contains('hn-close')) return; // ?hand=new：ドローの「中央に閉じて開く」動き（hn-rise の間）は、わざとの動きなので数えない
         const rc = cs.map(c => c.getBoundingClientRect()); if (rc.every(q => q.width === 0)) return;
         const span = Math.max(...rc.map(q => q.right)) - Math.min(...rc.map(q => q.left));
         rows[i].push({ t: Math.round(now - T0), n, span, w: el.clientWidth, cw: getComputedStyle(el).getPropertyValue('--cw').trim(), cls: dr.className.replace(/droot|net-on|turn-me|turn-opp/g, '').trim(), tx: cs.map(c => c.style.getPropertyValue('--tx')).join('|'), tf: cs.map(c => getComputedStyle(c).transform.replace(/matrix\\(|\\)/g, '').split(', ').map(v => Math.round(v * 100) / 100).join(',')).join(' | '), rc: rc.map(q => Math.round(q.left) + ':' + Math.round(q.width)).join(' '), hr: (b => Math.round(b.left) + ':' + Math.round(b.width) + ':' + Math.round(b.top) + ':' + Math.round(b.height))(el.getBoundingClientRect()), turn: window.__duel && window.__duel.scene && window.__duel.scene.state().turn });

@@ -59,7 +59,7 @@ for (const sc of scenes) {
     results.push(rec);
     const page = await browser.newPage();
     const mobile = w < 700;
-    await page.setViewport({ width: w, height: mobile ? 844 : 800, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
+    await page.setViewport({ width: w, height: Number(arg('--h', 0)) || (mobile ? 844 : 800), deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
     if (WITH.length) { // まだ出していない手元のファイルに差しかえて撮る
       await page.setRequestInterception(true);
       page.on('request', r => { const hit = WITH.find(x => new URL(r.url()).pathname.endsWith('/' + basename(x))); if (hit) r.respond({ status: 200, contentType: 'text/javascript', body: readFileSync(hit, 'utf8') }); else r.continue(); });
