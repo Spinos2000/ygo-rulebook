@@ -190,8 +190,10 @@ export class PanelMat {
 
 /* ---------- 本物の卓に敷く（lab-table3d.js と同じ作り方：盤の傾きの行列を毎コマ読んで、同じカメラで描く） ---------- */
 const DEPTH = 4000, E = 2000;
-const at = el => { let x = 0, y = 0; for (let n = el; n; n = n.offsetParent) { x += n.offsetLeft + (n.offsetParent?.clientLeft || 0); y += n.offsetTop + (n.offsetParent?.clientTop || 0); } return [x, y]; };
-const CLEAR = '#board{background:transparent!important;border-color:transparent!important;box-shadow:none!important}#board [data-zone],#board [data-pile]{background:transparent!important;border-color:transparent!important;box-shadow:none!important}#board::before,#board .mat-skin{display:none!important}';
+/* 枠の位置＝札のいる場所：マスは CSS の translate（列の間隔・左右の置き場の間）で動くので、その分も足す */
+const shift = el => { const t = getComputedStyle(el).translate; if (!t || t === 'none') return [0, 0]; const p = t.split(' ').map(parseFloat); return [p[0] || 0, p[1] || 0]; };
+const at = el => { let x = 0, y = 0; for (let n = el; n; n = n.offsetParent) { const [tx, ty] = shift(n); x += n.offsetLeft + tx + (n.offsetParent?.clientLeft || 0); y += n.offsetTop + ty + (n.offsetParent?.clientTop || 0); } return [x, y]; };
+const CLEAR = '#board{background:transparent!important;border-color:transparent!important;box-shadow:none!important}#board [data-zone],#board [data-pile],#board[data-tilt]>.zone,#board[data-tilt]>.pile{background:transparent!important;border-color:transparent!important;box-shadow:none!important;outline-color:transparent}#board::before,#board .mat-skin{display:none!important}';
 
 export function mountPanelMat({ root }) {
   let renderer;
