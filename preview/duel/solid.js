@@ -2,7 +2,7 @@
 // 立体の中身は lab-table3d.js・lab-hand3d.js（演出の部品）。ここは対戦につなぐだけ。
 // ・描く面は最初に1回だけ作って使い回す（卓1・手札2）。
 // ・WebGL が使えない・重い端末・動きを減らす設定・読み込みの失敗・描くのが遅い時は、今の平らな札のまま（戻る）。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261217-0937-283f839481';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261217-0937-283f839481-fx1';
 
 /* スマホでは手札の「発動できる」の光を部品が描かないので、本物の札の光を残す（情報を減らさない） */
 const KEEP_GLOW = `
