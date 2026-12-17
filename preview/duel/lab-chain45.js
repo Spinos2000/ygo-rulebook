@@ -6,7 +6,7 @@
 // 6素材：メイン背景＝札の外の床に出る鎖の影と、魔法陣のような二重の輪／背景エフェクト＝その輪の淡い光とゆっくり回る刻み／メインオブジェクト＝札の縁を回る本物の輪の鎖（輪がつながる立体）
 //        メインオブジェクトエフェクト＝鎖の金属の照り返しと、回る光の点／サブオブジェクト＝札の角に浮かぶ厚みのあるチェーン番号／メインエフェクト＝積まれた瞬間に床を走る光の輪
 import { build as tribeBuild, kit } from './lab-tribe45.js?v=20270142000000';
-import { rrPoint } from './lab-activate-glow.js?v=20270142000000';
+import { rrPoint } from './lab-activate-glow.js?v=20270158000000';
 import { THREE, LIGHT } from './lab-3d.js';
 
 const { H, seg, io, out, lerp, NOISE } = kit;

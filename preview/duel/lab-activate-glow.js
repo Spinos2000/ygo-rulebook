@@ -60,14 +60,14 @@ function glowTheme({ here, U, deg, cw, ch }, kind, ctl) {
   const N = 140;
 
   /* ① 床：縁のすぐ外の光と、小さな波紋の輪（札の面の上は光らせない） */
-  const fu = { k: { value: 0 }, O: { value: new THREE.Vector3() }, A: { value: new THREE.Vector3() }, flash: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, half: { value: new THREE.Vector2(hw, hh) }, time: { value: 0 }, sweep: { value: 0 } };
+  const fu = { k: { value: 0 }, O: { value: new THREE.Vector3() }, A: { value: new THREE.Vector3() }, flash: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, hlf: { value: new THREE.Vector2(hw, hh) }, time: { value: 0 }, sweep: { value: 0 } };
   const FW = cw + w * 1.4, FH = ch + w * 1.4;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), new THREE.ShaderMaterial({
     uniforms: fu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS,
-    fragmentShader: `varying vec2 v; uniform float k, flash, time, sweep; uniform vec3 O, A, c0, c1; uniform vec2 half; float sq(float x){ return x * x; } ${NOISE}
+    fragmentShader: `varying vec2 v; uniform float k, flash, time, sweep; uniform vec3 O, A, c0, c1; uniform vec2 hlf; float sq(float x){ return x * x; } ${NOISE}
       float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
       float ring(float d, float o, float a){ float x = (d - o) * ${(46 / w).toFixed(3)}; return exp(-x * x) * a + exp(-sq((d - o) * ${(14 / w).toFixed(3)})) * a * .3; }
-      void main(){ vec2 p = (v - .5) * vec2(${FW.toFixed(4)}, ${FH.toFixed(4)}); float d = box(p, half, ${rc.toFixed(4)});
+      void main(){ vec2 p = (v - .5) * vec2(${FW.toFixed(4)}, ${FH.toFixed(4)}); float d = box(p, hlf, ${rc.toFixed(4)});
         if (d < 0.) discard;
         float ang = atan(p.y, p.x) / 6.2832 + .5, run = .75 + .5 * exp(-sq(fract(ang - sweep + .5) - .5) * 40.);
         float nz = .8 + .2 * fb(p * ${(4 / w).toFixed(3)} + time);
