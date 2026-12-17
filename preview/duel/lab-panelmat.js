@@ -20,7 +20,7 @@ const VERT = `varying vec3 vN; varying vec2 vU, vCell, vP; varying float vSide, 
   void main(){ vec3 ip = instanceMatrix[3].xyz; vCell = (ip.xy + size * .5) / size; vP = ip.xy; vSide = ip.y / (size.y * .5); vN = normal; vU = uv; vH = position.z;
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
 const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP; varying float vSide, vH;
-  uniform float time, uFixed, uRad; uniform vec2 uLevel, size, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
+  uniform float time, uFixed, uRad, uRound; uniform vec2 uLevel, size, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
   void main(){
@@ -33,15 +33,19 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
     vec4 lmt = texture2D(light, vCell); vec3 lm = lmt.rgb * 1.5; float lane = lmt.a, li = max(lm.r, max(lm.g, lm.b));   // lane＝矢印のすぐわきの暗い溝（青の上の青・オレンジの上の赤でも埋もれない）
     vec3 col;
     if (vN.z > .5) {
-      vec2 q = abs(vU - .5) * 2.; float d = max(q.x, q.y);
-      float inner = 1. - smoothstep(.5, .64, d), core = exp(-dot(q, q) * 1.6);
+      vec2 q = abs(vU - .5) * 2.; float rr = length(q), d = mix(max(q.x, q.y), rr, uRound);
+      float fade = smoothstep(.22, .55, fwidth(vU.x));                                  // 画面で小さすぎるパネルは、柄を平らな色へ溶かす（モアレ止め）
+      float inner = 1. - smoothstep(mix(.5, .7, uRound), mix(.64, .96, uRound), d), core = exp(-dot(q, q) * 1.6);
+      inner *= mix(1., 1. - smoothstep(.9, 1., rr), uRound);                              // 丸：まるい形の外は台の色
+      inner = mix(inner, .5, fade); core = mix(core, .45, fade); tw = mix(tw, 1., fade);
       vec3 base = vec3(.04, .055, .085) + vec3(.02, .03, .04) * h;
-      float bev = smoothstep(.62, .84, d) * (1. - smoothstep(.86, 1., d));
+      float bev = smoothstep(.62, .84, d) * (1. - smoothstep(.86, 1., d)) * (1. - fade);
       base += bev * vec3(.12, .15, .22) * (.55 + .9 * (1. - vU.y) * (1. - vU.x * .6));          // 手前の上の縁だけ少し明るい（浮いた面）
-      vec3 lit = area * level * tw * inner * (.5 + .7 * core) * (1. - lane * .88);
-      lit += lm * inner * (1.05 + 1.1 * core) + lm * .18 + vec3(.3, .18, .18) * li * li * inner * core;   // 矢印の芯は白く熱い
+      vec3 lit = area * level * tw * inner * (.5 + .7 * core) * (1. - lane * .95);
+      lit += lm * inner * (1.05 + 1.1 * core) + lm * .18 + vec3(.55, .3, .28) * li * li * inner * core;   // 矢印の芯は白く熱い
       col = base + lit + area * level * .035 * (1. - lane);
     } else {
+      if (uRound > .5) discard;
       float sh = .55 + .45 * (vN.y * .5 + .5);
       col = (vec3(.025, .035, .055) + area * level * .06 * vH + lm * .22 * vH) * sh;
     }
@@ -69,7 +73,8 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 /* ---------- マット本体：パネル・枠・矢印の光の地図（盤にも見比べにも同じものを使う） ---------- */
 export class PanelMat {
   /* detail＝パネルの細かさ（1＝はじめの大きさ・2＝半分・3＝3分の1。隙間はどれも ごく細い線） */
-  constructor({ w, h, renderer, fixed = -1, cellMin = 9, maxCells = 4200, detail = 1 }) {
+  constructor({ w, h, renderer, fixed = -1, cellMin = 9, maxCells = 4200, detail = 1, shape = 'square' }) {
+    this.shape = shape;
     this.W = w; this.H = h; this.fixed = fixed; this.g = new THREE.Group(); this.detail = detail;
     this.unit = Math.max(cellMin, Math.sqrt(w * h / maxCells));            // 矢印の太さ・長さの基準（細かさを変えても矢印の大きさは同じ）
     const cell = this.unit / detail, cols = Math.max(4, Math.floor(w / cell)), rows = Math.max(4, Math.floor(h / cell));
@@ -78,11 +83,11 @@ export class PanelMat {
     this.data = new Uint8Array(cols * rows * 4); this.tex = new THREE.DataTexture(this.data, cols, rows, THREE.RGBAFormat); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true;
     this.arrows = []; this.frames = new Map(); this.dirty = true; this.litKeys = new Map();
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, .5);
-    this.uni = { time: { value: 0 }, uFixed: { value: fixed }, uRad: { value: Math.min(w, h) * .05 }, uLevel: { value: new THREE.Vector2(DARK, BRIGHT) }, size: { value: new THREE.Vector2(w, h) }, grid: { value: new THREE.Vector2(cols, rows) }, light: { value: this.tex }, cOpp: { value: new THREE.Vector3(...COL.opp) }, cOwn: { value: new THREE.Vector3(...COL.own) } };
+    this.uni = { time: { value: 0 }, uFixed: { value: fixed }, uRad: { value: Math.min(w, h) * .05 }, uRound: { value: shape === 'round' ? 1 : 0 }, uLevel: { value: new THREE.Vector2(DARK, BRIGHT) }, size: { value: new THREE.Vector2(w, h) }, grid: { value: new THREE.Vector2(cols, rows) }, light: { value: this.tex }, cOpp: { value: new THREE.Vector3(...COL.opp) }, cOwn: { value: new THREE.Vector3(...COL.own) } };
     const mat = new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: VERT, fragmentShader: FRAG });
     this.panels = new THREE.InstancedMesh(box, mat, cols * rows); this.panels.frustumCulled = false; this.panels.renderOrder = 0;
     const o = new THREE.Object3D();
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { o.position.set((i + .5) * this.sx - w / 2, (j + .5) * this.sy - h / 2, 0); o.scale.set(this.sx * .93, this.sy * .93, this.hgt); o.updateMatrix(); this.panels.setMatrixAt(j * cols + i, o.matrix); }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { o.position.set((i + .5) * this.sx - w / 2, (j + .5) * this.sy - h / 2, 0); const fill = shape === 'round' ? .97 : .93; o.scale.set(this.sx * fill, this.sy * fill, this.hgt); o.updateMatrix(); this.panels.setMatrixAt(j * cols + i, o.matrix); }
     this.g.add(this.panels);
     const plate = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(outline(w + this.cell * .5, h + this.cell * .5, Math.min(w, h) * .05 + this.cell * .25)), 6), new THREE.MeshBasicMaterial({ color: 0x050811 }));   // パネルの下の暗い台（すきまから後ろが透けない）
     plate.position.z = -.4; plate.renderOrder = -1; this.g.add(plate); this.plate = plate;
@@ -162,7 +167,7 @@ export class PanelMat {
         const inside = 1 - smooth(-cell * .15, cell * .65, dist), halo = Math.exp(-Math.max(dist, 0) / (u * 1.4)) * .3;
         const along = Math.min(1, Math.max(0, (s - tail) / Ls)), body = .5 + .5 * Math.pow(along, 1.4) * (s <= tip ? 1 : 0), head = Math.exp(-(((tip - s) / (u * 2.4)) ** 2)) * .8;   // 後ろほど薄く、先頭ほど明るい
         const gate = smooth(tail - u, tail + u * 1.5, s) * (1 - smooth(tip - u * .2, tip + u * .6, s));
-        const lane = (1 - smooth(u * .5, u * 2.3, dist)) * gate * out, v = (inside * (body + head) + halo * .5 * gate) * out;
+        const lane = (1 - smooth(u * .8, u * 3.2, dist)) * gate * out, v = (inside * (body + head) + halo * .5 * gate) * out;
         if (v < .01 && lane < .02) continue;
         const k = (j * cols + i) * 4; for (let c = 0; c < 3; c++) data[k + c] = Math.min(255, data[k + c] + K.col[c] * v / 1.5 * 255); data[k + 3] = Math.max(data[k + 3], lane * 255);
       }
@@ -197,7 +202,7 @@ const shift = el => { const t = getComputedStyle(el).translate; if (!t || t === 
 const at = el => { let x = 0, y = 0; for (let n = el; n; n = n.offsetParent) { const [tx, ty] = shift(n); x += n.offsetLeft + tx + (n.offsetParent?.clientLeft || 0); y += n.offsetTop + ty + (n.offsetParent?.clientTop || 0); } return [x, y]; };
 const CLEAR = '#board{background:transparent!important;border-color:transparent!important;box-shadow:none!important}#board [data-zone],#board [data-pile],#board[data-tilt]>.zone,#board[data-tilt]>.pile{background:transparent!important;border-color:transparent!important;box-shadow:none!important;outline-color:transparent}#board::before,#board .mat-skin{display:none!important}';
 
-export function mountPanelMat({ root, detail: detail0 = 2 }) {
+export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'round' }) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: (devicePixelRatio || 1) < 2, powerPreference: 'high-performance' }); }
   catch (e) { console.warn('[電子パネル] 使えない', e && e.message || e); return null; }
@@ -220,7 +225,7 @@ export function mountPanelMat({ root, detail: detail0 = 2 }) {
     camera.projectionMatrix.copy(N).multiply(M).multiply(S).multiply(T);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   };
-  let detail = detail0, mat = null, matSize = '', raf = 0, dead = false, size = '', mine = true, zonePos = new Map(), boardNow = null;
+  let detail = detail0, shape = shape0, mat = null, matSize = '', raf = 0, dead = false, size = '', mine = true, zonePos = new Map(), boardNow = null;
   const pending = [];   // 作る前に呼ばれた操作
 
   let fps = 0, fN = 0, fT = 0;
@@ -238,10 +243,10 @@ export function mountPanelMat({ root, detail: detail0 = 2 }) {
     const cs = getComputedStyle(board), origin = cs.transformOrigin.split(' ').map(parseFloat);
     const base = droot.getBoundingClientRect(), [bx, by] = at(board), [rx, ry] = at(droot), left = base.left + bx - rx, top = base.top + by - ry;
     aim(cs, left, top, origin);
-    const bw = board.offsetWidth, bh = board.offsetHeight, key = bw + 'x' + bh + 'd' + detail;
+    const bw = board.offsetWidth, bh = board.offsetHeight, key = bw + 'x' + bh + 'd' + detail + shape;
     if (!mat || key !== matSize) {
       if (mat) { scene.remove(mat.g); mat.dispose(); }
-      mat = new PanelMat({ w: bw, h: bh, renderer, detail }); matSize = key; mat.g.position.set(bw / 2 - origin[0], -(bh / 2 - origin[1]), 0); scene.add(mat.g);
+      mat = new PanelMat({ w: bw, h: bh, renderer, detail, shape }); matSize = key; mat.g.position.set(bw / 2 - origin[0], -(bh / 2 - origin[1]), 0); scene.add(mat.g);
       mat.setLevels(mine ? DARK : BRIGHT, mine ? BRIGHT : DARK); mat.uni.uLevel.value.set(...mat.target);
       for (const f of pending.splice(0)) f(mat);
     }
@@ -264,6 +269,7 @@ export function mountPanelMat({ root, detail: detail0 = 2 }) {
   raf = requestAnimationFrame(frame);
   return {
     stop, get alive() { return !dead; },
+    setShape(v) { shape = v === 'square' ? 'square' : 'round'; },     // パネルの形（丸・四角）
     setDetail(k) { detail = k; },                                  // パネルの細かさ（1＝はじめ・2＝半分・3＝3分の1）
     get detail() { return detail; }, get fps() { return fps; },
     setTurn(m) { mine = !!m; ready(x => x.setTurn(mine)); },
