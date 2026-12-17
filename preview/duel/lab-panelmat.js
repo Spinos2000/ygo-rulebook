@@ -41,9 +41,9 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
       vec3 base = vec3(.04, .055, .085) + vec3(.02, .03, .04) * h;
       float bev = smoothstep(.62, .84, d) * (1. - smoothstep(.86, 1., d)) * (1. - fade);
       base += bev * vec3(.12, .15, .22) * (.55 + .9 * (1. - vU.y) * (1. - vU.x * .6));          // 手前の上の縁だけ少し明るい（浮いた面）
-      float rim = smoothstep(.25, .95, rr), glass = mix(1., .8 + .38 * rim, uRound * (1. - fade));            // 丸：ガラスの粒のように、ふちが明るく真ん中は少し透ける
+      float rim = smoothstep(.25, .95, rr), glass = mix(1., .5 + .62 * rim, uRound * (1. - fade));            // 丸：ガラスの粒のように、ふちが明るく真ん中は少し透ける
       vec2 hp = (vU - .5) * 2. - vec2(-.32, .34); float spec = exp(-dot(hp, hp) * 10.) * uRound * (1. - fade) * inner;
-      vec3 lit = area * level * tw * inner * (.5 + .7 * core) * glass * (1. - lane * .95) + (area * .6 + .4) * level * spec * .3 * (1. - lane);
+      vec3 lit = area * level * tw * inner * (.5 + .7 * core) * glass * (1. - lane * .95) + (area * .6 + .4) * level * spec * .42 * (1. - lane);
       lit += lm * inner * (1.05 + 1.1 * core) + lm * .18 + vec3(.55, .3, .28) * li * li * inner * core;   // 矢印の芯は白く熱い
       col = base + lit + area * level * .035 * (1. - lane);
     } else {
@@ -55,9 +55,10 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
   }`;
 const HALO_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const HALO_F = `precision highp float; varying vec2 vUv;
-  uniform float time, uFixed, uHalo; uniform vec2 uLevel, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
+  uniform float time, uFixed, uHalo, uRadH; uniform vec2 uLevel, grid, size; uniform sampler2D light; uniform vec3 cOpp, cOwn;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main(){
+    { vec2 p = (vUv - .5) * size, q = abs(p) - size * .5 + uRadH; if (length(max(q, 0.)) + min(max(q.x, q.y), 0.) - uRadH > 0.) discard; }      // 角の外（パネルのない所）には、にじみを描かない
     vec2 cg = vUv * grid, f = fract(cg) - .5, id = floor(cg); float vSide = (vUv.y - .5) * 2.;
     float own = uFixed < 0. ? smoothstep(.07, -.07, vSide) : uFixed, gap = uFixed < 0. ? 1. - smoothstep(.0, .1, abs(vSide)) : 0.;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .6);
@@ -110,10 +111,10 @@ export class PanelMat {
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { o.position.set((i + .5) * this.sx - w / 2, (j + .5) * this.sy - h / 2, 0); const fill = shape === 'round' ? .97 : .93; o.scale.set(this.sx * fill, this.sy * fill, this.hgt); o.updateMatrix(); this.panels.setMatrixAt(j * cols + i, o.matrix); }
     this.g.add(this.panels);
     this.tex2 = new THREE.DataTexture(this.data, cols, rows, THREE.RGBAFormat); this.tex2.minFilter = this.tex2.magFilter = THREE.LinearFilter; this.tex2.needsUpdate = true;      // にじみ用（同じ光の地図を、なめらかに読む）
-    const hu = { time: this.uni.time, uFixed: this.uni.uFixed, uHalo: { value: 1 }, uLevel: this.uni.uLevel, grid: this.uni.grid, light: { value: this.tex2 }, cOpp: this.uni.cOpp, cOwn: this.uni.cOwn };
-    this.haloU = hu; this.halo = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: hu, vertexShader: HALO_V, fragmentShader: HALO_F, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+    const hu = { time: this.uni.time, uFixed: this.uni.uFixed, uHalo: { value: 1 }, uRadH: { value: Math.min(w, h) * .05 + this.cell * 3 }, size: this.uni.size, uLevel: this.uni.uLevel, grid: this.uni.grid, light: { value: this.tex2 }, cOpp: this.uni.cOpp, cOwn: this.uni.cOwn };
+    this.haloU = hu; this.halo = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: hu, vertexShader: HALO_V, fragmentShader: HALO_F, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, depthTest: false }));
     this.halo.position.z = this.hgt + .3; this.halo.renderOrder = 2; this.g.add(this.halo);
-    const plate = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(outline(w + this.cell * .5, h + this.cell * .5, Math.min(w, h) * .05 + this.cell * .25)), 6), new THREE.MeshBasicMaterial({ color: 0x050811 }));   // パネルの下の暗い台（すきまから後ろが透けない）
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: { hf: { value: new THREE.Vector2(w / 2, h / 2) }, rad: { value: Math.min(w, h) * .05 + this.cell * 3 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; uniform vec2 hf; uniform float rad; void main(){ vec2 p = (v - .5) * hf * 2.; vec2 q = abs(p) - hf + rad; if (length(max(q, 0.)) + min(max(q.x, q.y), 0.) - rad > 0.) discard; gl_FragColor = vec4(.02, .03, .07, 1.); }' }));   // パネルの下の暗い台（すきまから後ろが透けない・角はパネルより内側で丸く切る）
     plate.position.z = -.4; plate.renderOrder = -1; this.g.add(plate); this.plate = plate;
     this.steel = new THREE.MeshStandardMaterial({ color: 0x9aa2b4, metalness: .92, roughness: .3, envMapIntensity: 1.8, emissive: 0x000000 });
     this.frameGroup = new THREE.Group(); this.g.add(this.frameGroup);
@@ -270,7 +271,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     const bw = board.offsetWidth, bh = board.offsetHeight, key = bw + 'x' + bh + 'd' + detail + shape;
     if (!mat || key !== matSize) {
       if (mat) { scene.remove(mat.g); mat.dispose(); }
-      mat = new PanelMat({ w: bw, h: bh, renderer, detail, shape }); matSize = key; mat.g.position.set(bw / 2 - origin[0], -(bh / 2 - origin[1]), 0); scene.add(mat.g);
+      mat = new PanelMat({ w: bw, h: bh, renderer, detail, shape }); matSize = key; mat.g.position.set(bw / 2 - origin[0], -(bh / 2 - origin[1]), 0); scene.add(mat.g); globalThis.__pmat = mat;
       mat.setLevels(mine ? DARK : BRIGHT, mine ? BRIGHT : DARK); mat.uni.uLevel.value.set(...mat.target);
       for (const f of pending.splice(0)) f(mat);
     }
