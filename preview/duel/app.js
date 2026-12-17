@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261217-2332-e2be0dcebc';
-import { fullThink } from './ai/levels.js?v=20261217-2332-e2be0dcebc';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261217-2332-e2be0dcebc';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261217-2332-e2be0dcebc';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261217-2332-e2be0dcebc';
-import { createFxPlugin } from './fx-plugin.js?v=20261217-2332-e2be0dcebc';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261217-2332-e2be0dcebc';
-import { sigKey } from './sig.js?v=20261217-2332-e2be0dcebc';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261217-2332-e2be0dcebc';
-import { firstEntrance } from './aces.js?v=20261217-2332-e2be0dcebc';
-import { RULINGS } from './data/rulings.js?v=20261217-2332-e2be0dcebc';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261217-2332-e2be0dcebc';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261217-2332-e2be0dcebc';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261217-2332-e2be0dcebc';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-0002-9e0fd91879';
+import { fullThink } from './ai/levels.js?v=20261218-0002-9e0fd91879';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-0002-9e0fd91879';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-0002-9e0fd91879';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-0002-9e0fd91879';
+import { createFxPlugin } from './fx-plugin.js?v=20261218-0002-9e0fd91879';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-0002-9e0fd91879';
+import { sigKey } from './sig.js?v=20261218-0002-9e0fd91879';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-0002-9e0fd91879';
+import { firstEntrance } from './aces.js?v=20261218-0002-9e0fd91879';
+import { RULINGS } from './data/rulings.js?v=20261218-0002-9e0fd91879';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-0002-9e0fd91879';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-0002-9e0fd91879';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-0002-9e0fd91879';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261217-2332-e2be0dcebc';
+import { joinSiteRoom } from './net/site-room.js?v=20261218-0002-9e0fd91879';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261217-2332-e2be0dcebc';
-import { CARD_POOL } from './data/cardpool.js?v=20261217-2332-e2be0dcebc';
-import { DECKS } from './data/decks.js?v=20261217-2332-e2be0dcebc';
-import { SCRIPTS } from './cards/index.js?v=20261217-2332-e2be0dcebc';
+} from './engine/game.js?v=20261218-0002-9e0fd91879';
+import { CARD_POOL } from './data/cardpool.js?v=20261218-0002-9e0fd91879';
+import { DECKS } from './data/decks.js?v=20261218-0002-9e0fd91879';
+import { SCRIPTS } from './cards/index.js?v=20261218-0002-9e0fd91879';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -562,7 +562,7 @@ function queueBattleFx(prev, next) {
   for (const j of sigs) if (j.info.landAt && j.info.graves) sigSkip.add(j.info.tgtUid);
   // 演出の無い攻撃と処理：相手の返事を待つ分（oppHold）だけは残す（待ちの有無で手の内が分からないように）。待ちが無ければ何も挟まない
   const waits = typeof oppWait !== 'undefined' && !!oppWait;
-  { const bu = new Set(); for (const x of fresh) if (x.kind === 'battle') { if (x.attacker != null) bu.add(x.attacker); if (x.target != null) bu.add(x.target); } battleHold = bu.size ? { t0: performance.now(), uids: bu } : null; if (bu.size) seqMark('attack', 100); } // 戦闘で壊れる札は、宣言から少し置いてから割れる
+  { const bu = new Set(); for (const x of fresh) if (x.kind === 'battle') { if (x.attacker != null) bu.add(x.attacker); if (x.target != null) bu.add(x.target); } battleHold = bu.size ? { t0: performance.now(), uids: bu } : null; if (bu.size) seqMark('attack', 100); for (const x of fresh) if (x.kind === 'battle' && x.attacker != null) matSend('attack', [[x.attacker, x.target]], true); } // 戦闘で壊れる札は、宣言から少し置いてから割れる
   const hits = fresh.filter(x => x.kind === 'battle').map(x => ({ hold: true, seq: x.seq, hit: typeof hitOf === 'function' ? hitOf(prev, x) : null }));
   const quiet = waits ? fresh.filter(x => x.kind === 'resolve' && !with3D.has(x.seq)).map(x => ({ hold: true, seq: x.seq })) : [];
   const jobs = [...hits, ...quiet, ...sigs, ...deals].sort((p, q) => p.seq - q.seq);
@@ -1248,7 +1248,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261217-2332-e2be0dcebc', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261218-0002-9e0fd91879', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2331,7 +2331,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261217-2332-e2be0dcebc';
+const DUEL_BUILD = '20261218-0002-9e0fd91879';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3890,6 +3890,19 @@ function checkPachi() {
     play(['pachi']);
   }, 450);
 }
+/* ---------- 電子パネルのマット（web/panelmat-table.js）へ：攻撃・効果の対象の矢印を知らせる。マットが無い時は、聞く人がいないだけで何も起きない ---------- */
+let matKey = '';
+function matSend(kind, pairs, once) { try { const d = ROOT && ROOT.querySelector('.droot'); if (d) d.dispatchEvent(new CustomEvent('panelmat', { detail: { kind, pairs, once: !!once } })); } catch { /* 矢印が出なくても対戦は進む */ } }
+function matSync() {
+  if (!S) return;
+  let kind = null, pairs = [];
+  if (fxN === 0 && !pendingMoves && S.winner === null) {
+    if (S.battle) { kind = 'attack'; pairs = [[S.battle.attacker, S.battle.target]]; }
+    else { const ls = S.chain.filter(l => l.targets.length); if (ls.length) { kind = 'target'; pairs = ls.flatMap(l => l.targets.map(t => [l.uid, t])); } }
+  }
+  const key = kind ? kind + JSON.stringify(pairs) : ''; if (key === matKey) return; matKey = key; matSend(kind, pairs);
+}
+
 function render() {
   if (netMode() && net.link && net.link.state && S !== net.link.state && !render.warned) { render.warned = true; console.warn('オンライン：画面の盤面と通信の部品の盤面がちがいます'); } // 開発者向けの見張り（MEMEの頼み）
   if ((fxN > 0)) { renderSheets(true); return; } // 演出が終わってから画面を更新する（演出の間はシートを閉じておき、選ぶ画面も演出の後に開く）
@@ -3901,6 +3914,7 @@ function render() {
   glowSync();
   linkSync();
   chainSync();
+  matSync();
   // これから召喚の演出をするカードは、演出が始まるまで盤面に出さない（先に置かれてから巻き戻って見えないように）
   if (narrow() && pendingSummons.some(j => j && j.handAdd && j.p === 0)) $('.droot').classList.add('hand-lifted');
   for (const j of pendingSummons) if (j && j.uid != null && !j.shown && !j.search && !j.handOpen && !j.handAdd) { const el = ROOT.querySelector(`#board [data-uid="${j.uid}"]`); if (el) el.style.visibility = 'hidden'; }

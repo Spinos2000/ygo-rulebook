@@ -77,7 +77,7 @@ export function layTilt(b) {
   const on = deg === PLAY, at = innerWidth <= 860 ? Math.min(392, innerHeight * .4645) : innerHeight * .4645;
   let t;
   if (on) t = pose(deg, fit.play, at - cy, dy);
-  else if (hv === 'normal') { fit.cur = fit.rest; t = pose(deg, fit.rest, 0, dy); }
+  else if (hv === 'normal' && !b.dataset.mat) { fit.cur = fit.rest; t = pose(deg, fit.rest, 0, dy); }   // 電子パネルのマット（data-mat）の卓は真ん中を広げて高いので、画面の枠にぴったり収める（操作の形と同じ式）
   else { const g = hvFit(b, r, deg, dy, cy); fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }
   if (b.style.transform !== t) b.style.transform = t;
   keepTags(b);

@@ -1,8 +1,9 @@
 // 対戦画面を、ほかのページの中の要素（host）に入れる。Shadow DOM を使うので、置き場所のページのスタイルや id とぶつからない
-import { CSS, MARKUP } from './duel-ui.js?v=20261217-2332-e2be0dcebc';
-import { boot, resume, handFace } from './app.js?v=20261217-2332-e2be0dcebc';
-import { mountSolid } from './solid.js?v=20261217-2332-e2be0dcebc';
-import { watchPhrases } from './phrase.js?v=20261217-2332-e2be0dcebc';
+import { CSS, MARKUP } from './duel-ui.js?v=20261218-0002-9e0fd91879';
+import { boot, resume, handFace } from './app.js?v=20261218-0002-9e0fd91879';
+import { mountSolid } from './solid.js?v=20261218-0002-9e0fd91879';
+import { mountPanelTable } from './panelmat-table.js?v=20261218-0002-9e0fd91879';
+import { watchPhrases } from './phrase.js?v=20261218-0002-9e0fd91879';
 
 let mounted = null;
 /** host の中に対戦画面を作る（2回目以降は、止めていたCPUの手番を再開するだけ） */
@@ -26,4 +27,5 @@ export function mountDuel(host, opts = {}) {
   watchPhrases(root); // 文章は言葉の途中で折り返さない（先輩 12-14）
   boot(root, opts);
   mountSolid(root, handFace); // 卓の札と手札を立体に（使えない・重い時は今の平らな札のまま）
+  mountPanelTable(root); // 卓に電子パネルのマットを敷く（使えない・重い時は今の卓のまま）
 }

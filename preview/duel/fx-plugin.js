@@ -140,7 +140,7 @@ export function boardWindow(root, env = globalThis) {
   };
 }
 
-const BARS = ':is(.pstrip,.clock,#hand1,#hand1 + canvas.hand3d)'; // canvas.hand3d＝相手の手札を立体で描いている面
+const BARS = ':is(.pstrip,.clock,#hand1,#hand1 + canvas.hand3d,#pmBand,.phase-axis)'; // canvas.hand3d＝相手の手札を立体で描いている面
 /**
  * 対戦の3D演出の間だけ、上の LP の枠（.pstrip）・その間のタイマー（.clock）・相手の手札（#hand1）をふわっと消す（先輩 12-12・12-17）。自分の手札や、押す必要のある窓には触れない。
  * 返り値の hide(root) は「戻す」関数を返す（何度呼んでもよい。戻したら true）。変えるのは足した <style> 1つだけなので、
