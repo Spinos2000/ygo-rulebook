@@ -109,10 +109,10 @@ export const HV_CSS = `
   border: 2px solid var(--edge, #3a4660); border-radius: 14px; background: color-mix(in srgb, var(--panel, #1b2333) 70%, #fff 8%); color: var(--ink, #eaf0fb); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); white-space: nowrap }
 .droot.hv-ops.hv-ops .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn)::before,
 .droot.hv-look.hv-look .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn)::before {
-  content: attr(data-en); display: block; font-size: 15px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: inherit }
+  content: attr(data-en); display: block; font-size: 14px; font-weight: 800; letter-spacing: .02em; color: inherit }
 .droot.hv-ops.hv-ops .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn)::after,
 .droot.hv-look.hv-look .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn)::after { content: none; font-size: 11px; font-weight: 700; letter-spacing: .06em; opacity: .9 }
-.droot.hv-look.hv-look .dock #goBtn::after { content: attr(data-sub); text-transform: uppercase }
+.droot.hv-look.hv-look .dock #goBtn::after { content: attr(data-sub) }
 .droot.hv-look.hv-look .dock #goBtn { background: var(--accent, #3b82f6); border-color: var(--accent, #3b82f6); color: #fff }
 .droot.hv-look.hv-look .dock #goBtn::before { font-size: 17px }
 .droot.hv-look.hv-look .dock #autoPassBtn::after { content: attr(data-st); padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, .16) }

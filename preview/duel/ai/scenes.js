@@ -1,7 +1,7 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-1047-283f839482';
-import { CARD_POOL } from '../data/cardpool.js?v=20261217-1047-283f839482';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-1057-4a74a44616';
+import { CARD_POOL } from '../data/cardpool.js?v=20261217-1057-4a74a44616';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -133,6 +133,20 @@ export const SCENES          = [
     check: 'Menu／Log／Undo の段と Surrender／Exit の段。英語の太字。Surrender・Exit は押すと Tap again で確認',
     turn: 1, sides: [{ hand: [FILLER, FILLER], mzone: ['6118'] }, { hand: [FILLER, FILLER], mzone: ['7094'] }],
     steps: [{ name: '左に払った形', spec: { do: 'view', mode: 'ops' }, shots: [900] }, { name: '下に払った形', spec: { do: 'view', mode: 'look' }, shots: [900] }],
+  },
+  {
+    id: 'opp-search', title: '相手のサーチ（効果の窓）', say: '相手がカードをサーチして効果が見れる際も、効果の窓は出してください',
+    check: '相手がデッキから探して見せた札の横（下）に、札の名前・種類・効果の文の窓が出る。相手の手札は裏のまま',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER] }, { hand: ['5328', FILLER], deck: ['5017', '5244', '5503'] }],
+    cpu: [{ code: '5328', zone: 'hand' }],
+    steps: [{ name: 'CPUのサーチを見る', spec: { do: 'wait' }, shots: [7000, 7600, 8200, 8800, 9400, 10000, 10800, 11600] }],
+  },
+  {
+    id: 'draw-open', title: '自分のドローで手札が開く', say: '自分のターンでドローしたら手札を展開している状態に必ずしてください',
+    check: '相手の番に左へ払って操作の形にしても、自分の番になってドローしたら、手札が開いたふだんの形に戻る',
+    first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER] }, { hand: [FILLER, FILLER] }],
+    cpu: [],
+    steps: [{ name: '操作の形にする', spec: { do: 'view', mode: 'ops' }, shots: [300] }, { name: '自分の番になる', spec: { do: 'wait' }, shots: [1500, 3500, 6000] }],
   },
   {
     id: 'card-look', title: '札の見た目をそろえる（立体）', say: 'ドローした直後の手札も3Dにして、引いた直後とその後でデザインに差がないように。効果の窓なども全て3Dのものに統一',

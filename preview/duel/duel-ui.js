@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-1047-283f839482';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-1057-4a74a44616';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -133,7 +133,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .hand .empty { position: absolute; left: 0; right: 0; top: 35%; text-align: center }
 /* 相手の手札：画面の上に、裏面を逆向きの扇形で小さく */
 .hand.opp { --cw: 40px; height: calc(var(--ch) * .62); margin-bottom: 0 }
-.hand.opp .card { bottom: auto; top: calc(var(--ch) * -.38); font-size: 0; transform-origin: 50% -60%; transform: translate(var(--tx, 0px), calc(var(--ty, 0px) * -1)) rotate(calc(var(--rot, 0deg) * -1)) }
+.hand.opp .card { bottom: auto; top: calc(var(--ch) * -.38); font-size: 0; transform-origin: 50% 160%; transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--rot, 0deg)) }
 .pstrip.me, .pstrip.opp { position: relative; z-index: 5 }
 .empty { font-size: 12px; color: var(--sub); align-self: center; padding: 4px }
 
@@ -1202,15 +1202,17 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot .clock { background: var(--panel); border: 1px solid var(--line) !important; border-radius: 6px !important; gap: 0; padding: 3px 6px }
 .clock .ck-t { font-size: 26px; font-weight: 700; line-height: 1 }
 .clock .ck-a { font-size: 12px; font-weight: 700; line-height: 1.2; color: var(--sub) }
-.phase-axis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; align-items: center; align-self: center; justify-self: center; width: min(100%, 380px); height: 28px; min-height: 0; grid-column: 2 / 7 }
+.phase-axis { display: grid; --pw: 92%; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; align-items: center; align-self: center; justify-self: center; width: min(92%, 360px); height: 28px; min-height: 0; grid-column: 2 / 7 }
 .phase-axis .pa-line { display: none }
 .phase-axis .pa-tick { position: static; transform: none; text-align: center; padding: 3px 0; border-radius: 9px; border: 2px solid color-mix(in srgb, var(--mat-ink, #9fb0cf) 70%, transparent); line-height: 1.2; font-size: 12px }
 .phase-axis .pa-tick.cur { border-color: var(--accent) }
-.phase-axis .pa-mark { top: 0; height: 100%; margin: 0; width: calc((100% - 15px) / 6); left: calc(var(--cur, 0) * ((100% - 15px) / 6 + 3px)); border-radius: 9px }
-@media (max-width: 860px) { .phase-axis { width: 100%; height: 24px } .phase-axis .pa-tick { font-size: 11px; padding: 2px 0 } .droot .table .pstrip .lp { font-size: 22px } .clock .ck-t { font-size: 22px } #side1, #side0, .clock { min-height: 46px !important } }
+.phase-axis .pa-mark { top: 0; height: 100%; margin: 0; width: calc((100% - var(--gp, 15px)) / 6); left: calc(var(--cur, 0) * ((100% - var(--gp, 15px)) / 6 + var(--g, 3px))); border-radius: 9px }
+@media (max-width: 860px) { .phase-axis { width: 90%; gap: 2px; --g: 2px; --gp: 10px; height: 24px } .phase-axis .pa-tick { font-size: 11px; padding: 2px 0 } .droot .table .pstrip .lp { font-size: 22px } .clock .ck-t { font-size: 22px } #side1, #side0, .clock { min-height: 46px !important } }
 
+.cpu-eff { position: relative; z-index: 2; max-width: min(92vw, 440px); margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--edge); text-align: left; max-height: 30vh; overflow-y: auto }
+.cpu-eff b { display: block; font-size: 15px; font-weight: 800 } .cpu-eff small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 1px 0 4px } .cpu-eff p { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5 }
 /* デッキ：厚みの縁も入れて、枠の右下と「デッキ」の文字にはみ出さない大きさ・止め位置（先輩 12-17） */
-#board .pile > .card.mini { scale: .86; transform-origin: 35% 20% }
+#board .pile > .card.mini { scale: .86; transform-origin: 35% 20%; margin-bottom: 20px }
 
 /* 手札の立体と同じ絵の札（faceImg）：平らな文字組みの札をやめ、絵1枚＋厚みの縁（先輩 12-16「全てのカードデザインを3Dのものに統一」） */
 :where(.card:has(> .sf)) { box-shadow: 1px 1px 0 #3b2412, 2px 2px 0 #24150b, 3px 4px 6px rgba(0,0,0,.45) }
@@ -1239,7 +1241,7 @@ export const MARKUP = `
     <div class="pstrip me" id="side0"><span class="who"></span><span class="lp" title="LP（ライフポイント）：0になると負け"></span><span class="tag" hidden></span><span class="meta"></span></div>
     <div class="dock" id="dock">
       <div class="dock-status"><span id="actor"></span><span id="actorHint"></span><span id="oppInfo"></span></div>
-      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">自動パスを止める</button><button class="btn small" id="reviewBtn" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg> 勝率の振り返り</button><button class="btn small" id="logBtn" data-en="Log">記録</button><button class="btn small" id="homeBtn" type="button" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg> ホームへ</button><button class="btn small" data-en="Undo" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small" id="menuBtn" data-en="Menu" aria-haspopup="dialog" aria-label="メニュー"><span aria-hidden="true">☰</span><span class="bl"> メニュー</span></button><button class="btn small" id="closeDuel" hidden aria-label="ルールブックに戻る">✕<span class="long"> ルールブックに戻る</span></button><button class="btn small danger" id="surrenderDock" type="button" data-en="Surrender" data-armed="Tap again" hidden>降参する</button><button class="btn small" id="exitBtn" type="button" data-en="Exit" data-armed="Tap again" hidden>Exit</button><button class="btn small" id="autoPassBtn" type="button" data-en="Auto Pass" aria-pressed="true" hidden>Auto Pass</button><button class="btn small mini-only end-btn" id="endBtn" type="button" data-en="End" data-armed="Tap again" hidden>エンド</button></div>
+      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">自動パスを止める</button><button class="btn small" id="reviewBtn" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg> 勝率の振り返り</button><button class="btn small" id="logBtn" data-en="記録">記録</button><button class="btn small" id="homeBtn" type="button" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg> ホームへ</button><button class="btn small" data-en="ひとつ戻す" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small" id="menuBtn" data-en="メニュー" aria-haspopup="dialog" aria-label="メニュー"><span aria-hidden="true">☰</span><span class="bl"> メニュー</span></button><button class="btn small" id="closeDuel" hidden aria-label="ルールブックに戻る">✕<span class="long"> ルールブックに戻る</span></button><button class="btn small danger" id="surrenderDock" type="button" data-en="降参" data-armed="もう一度押す" hidden>降参する</button><button class="btn small" id="exitBtn" type="button" data-en="終了" data-armed="もう一度押す" hidden>終了</button><button class="btn small" id="autoPassBtn" type="button" data-en="自動パス" aria-pressed="true" hidden>自動パス</button><button class="btn small mini-only end-btn" id="endBtn" type="button" data-en="エンド" data-armed="もう一度押す" hidden>エンド</button></div>
       <div class="dock-acts"><div id="phaseBtns"></div><button class="btn primary go" id="goBtn"></button></div>
     </div>
   </main>
@@ -1282,7 +1284,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261217-1047</p>
+    <p class="menu-note ver">版：20261217-1057</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

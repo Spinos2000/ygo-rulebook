@@ -33,8 +33,8 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261217-1047-283f839482';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261217-1047-283f839482';
+import { mountDuel } from './embed.js?v=20261217-1057-4a74a44616';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261217-1057-4a74a44616';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -67,6 +67,42 @@ if (!sc) {
       if (performance.now() - t0 > 1000) { seen.delete(key); lastAct = performance.now(); a.act(answerFor(S, sc.auto && sc.auto[autoAt++])); }
     }
   };
+  const hand = (() => {
+    const T0 = performance.now(), rows = [[], []], st = { frames: 0, since: 0, sig: '' };
+    const loop = () => {
+      requestAnimationFrame(loop);
+      const now = performance.now(), r = root(), dr = r && r.querySelector('.droot'); if (!dr || now - T0 < 3000) return;
+      // 自分で払った形（操作・卓を見る形・しまった）とその切り替え直後の1秒、演出の間は数えない
+      const sig = /\b(hv-ops|hv-look|tray-closed)\b/.test(dr.className) + ':' + dr.classList.contains('fx-stage');
+      if (sig !== st.sig) { st.sig = sig; st.since = now; }
+      if (/true/.test(sig) || now - st.since < 1000) return;
+      st.frames++;
+      ['#hand0', '#hand1'].forEach((sel, i) => {
+        const el = r.querySelector(sel), cs = [...el.querySelectorAll('.card')], n = cs.length; if (n < 2) return;
+        const rc = cs.map(c => c.getBoundingClientRect()); if (rc.every(q => q.width === 0)) return;
+        const span = Math.max(...rc.map(q => q.right)) - Math.min(...rc.map(q => q.left));
+        rows[i].push({ t: Math.round(now - T0), n, span, w: el.clientWidth, cw: getComputedStyle(el).getPropertyValue('--cw').trim(), cls: dr.className.replace(/droot|net-on|turn-me|turn-opp/g, '').trim(), tx: cs.map(c => c.style.getPropertyValue('--tx')).join('|'), turn: window.__duel && window.__duel.scene && window.__duel.scene.state().turn });
+      });
+    };
+    requestAnimationFrame(loop);
+    // 同じ枚数のとき、いちばん長く続いた幅（落ち着いた扇）を基準にして、その8割より小さいコマを「閉じた」と数える
+    const out = () => {
+      const res = { frames: st.frames, closed: [0, 0], episodes: [0, 0], min: [1, 1], log: [] };
+      for (const i of [0, 1]) {
+        const cnt = {}; for (const x of rows[i]) { const k = x.n + ':' + Math.round(x.span / 3); cnt[k] = (cnt[k] || 0) + 1; }
+        const ref = {}; for (const x of rows[i]) { const k = x.n + ':' + Math.round(x.span / 3); if (!ref[x.n] || cnt[k] > ref[x.n].c) ref[x.n] = { c: cnt[k], span: x.span }; }
+        let was = false, lastT = -1;
+        for (const x of rows[i]) {
+          const k = x.span / ref[x.n].span; res.min[i] = Math.min(res.min[i], +k.toFixed(2));
+          const closed = k < .8;
+          if (closed) { res.closed[i]++; if (!was || x.t - lastT > 100) { res.episodes[i]++; if (res.log.length < 14) res.log.push({ hand: i, k: +k.toFixed(2), n: x.n, t: x.t, w: x.w, cw: x.cw, cls: x.cls, tx: x.tx, turn: x.turn }); } lastT = x.t; }
+          was = closed;
+        }
+      }
+      return res;
+    };
+    return { out };
+  })();
   window.__scene = {
     id: sc.id, title: sc.title, say: sc.say, check: sc.check, steps: sc.steps.map(s => ({ name: s.name, shots: s.shots })), errors,
     ready: () => !!(api() && api().state()),
@@ -95,6 +131,9 @@ if (!sc) {
       }
       return false;
     },
+    /** 手札の扇が閉じた回数（先輩 12-17）：毎フレーム、両者の手札の各札の位置を測り、扇の幅が（同じ枚数で）開いた時の8割より小さいコマを「閉じた」と数える。
+     *  自分で払った形（操作・卓を見る形・しまった）の間は数えない */
+    handStats() { return hand.out(); },
     info() { const a = api(), S = a && a.state(); return S ? { turn: S.turn, phase: S.phase, chain: S.chain.length, winner: S.winner, lp: S.players.map(p => p.lp) } : null; },
   };
   // 試し対戦と同じ口：決まった盤面・決まったCPU。戦績・保存はしない
