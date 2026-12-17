@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261218-0847-6eabdcad66';
-import { watchSlow } from './solid.js?v=20261218-0847-6eabdcad66';
-import { layTilt } from './board-tilt.js?v=20261218-0847-6eabdcad66';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261218-0856-41399eb23d';
+import { watchSlow } from './solid.js?v=20261218-0856-41399eb23d';
+import { layTilt } from './board-tilt.js?v=20261218-0856-41399eb23d';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270159000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270160000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -17,6 +17,7 @@ const WIDE = `
 #board .mz:not(.opp) { grid-row: 8 / span 2 !important }
 #board .st:not(.opp) { grid-row: 10 / span 2 !important }
 #board .fz:not(.opp), #board .pile:not(.opp)[data-pile$=":gy"] { grid-row: 9 / span 2 !important }
+#board .pile[data-pile$=":banished"] { grid-row: 6 / span 2 !important }   /* 除外ゾーンは、真ん中の段（LP・タイマー・フェイズ）と同じ高さの線に並べる */
 #board .pile:not(.opp)[data-pile$=":extra"], #board .pile:not(.opp)[data-pile$=":deck"] { grid-row: 11 / span 2 !important }
 #board .phase-axis { grid-row: 6 / span 2 !important; grid-column: 2 / 7 !important; justify-self: center !important; width: 84% !important; margin: 0 0 2px !important; align-self: end !important; min-height: 0 !important; height: 24px !important; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 4px !important; column-gap: 4px !important; --gp: 4px !important; opacity: 1; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .55)) }
 #pmBand { grid-column: 2 / 7; grid-row: 6 / span 2; justify-self: center; width: 84%; margin: 2px 0 0; align-self: start; display: flex; gap: 5px; align-items: stretch; z-index: 4; pointer-events: none; font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; filter: drop-shadow(0 7px 5px rgba(0, 0, 0, .6)) }
