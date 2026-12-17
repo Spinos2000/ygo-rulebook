@@ -71,7 +71,7 @@ for (const sc of scenes) {
       try { if (!NOIMG) await page.screenshot({ path: join(outDir, file), type: 'jpeg', quality: 72 }); rec.shots.push({ file: NOIMG ? null : file, label, ms }); } catch (e) { rec.errors.push(`撮れない：${label} ${e.message}`.slice(0, 200)); }
     };
     try {
-      await page.goto(`${base}/scene-check.html?case=${sc.id}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${base}/scene-check.html?case=${sc.id}${arg("--q", "")}`, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__scene && window.__scene.ready(), { timeout: 30000 });
       await sleep(Number(arg('--warm', 1800))); // 3D演出の部品を読み終わるまで待つ時は --warm 9000
       await shot('はじまり', 0);
