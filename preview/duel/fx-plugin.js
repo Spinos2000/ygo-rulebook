@@ -345,12 +345,13 @@ export function createFxPlugin(deps = {}) {
       const card = u => root.querySelector(`#board [data-uid="${u}"]`) || root.querySelector(`#hand0 [data-uid="${u}"], #hand1 [data-uid="${u}"]`);
       const a = (hand ? card(uids[0]) : root.querySelector('#board'))?.getBoundingClientRect();
       if (!a || !a.width) return null;
-      const H = env.innerHeight || 0, geo = [a.width, a.height]; let cut = false;
+      const H = env.innerHeight || 0, geo = [a.width, a.height]; let cut = false, box = null, n = 0; // box＝結んでいる札をまとめて囲む四角（札が全部ある時だけ使う）
       if (!hand) for (const u of uids) {
         const q = card(u)?.getBoundingClientRect();
-        if (q && q.width) { geo.push(q.left - a.left, q.top - a.top, q.width, q.height); if (q.top < 0 || q.bottom > H) cut = true; } else geo.push(null, null, null, null);
+        if (q && q.width) { geo.push(q.left - a.left, q.top - a.top, q.width, q.height); if (q.top < 0 || q.bottom > H) cut = true; n++; box = box ? { l: Math.min(box.l, q.left), t: Math.min(box.t, q.top), r: Math.max(box.r, q.left + q.width), b: Math.max(box.b, q.top + q.height) } : { l: q.left, t: q.top, r: q.left + q.width, b: q.top + q.height }; } else geo.push(null, null, null, null);
       }
-      return { x: a.left, y: a.top, geo, cut };
+      const all = n && n === uids.length;
+      return { x: a.left, y: a.top, geo, cut, all, box: all ? box : { l: a.left, t: a.top, r: a.left + a.width, b: a.top + a.height } };
     };
     const far = (p, q) => p.some((v, i) => v !== null && q[i] !== null && Math.abs(v - q[i]) > 1.5);
     return {
@@ -360,7 +361,11 @@ export function createFxPlugin(deps = {}) {
         const p = read(); if (!p) return false;
         if (!base) { base = p; return false; }
         const dx = p.x - base.x, dy = p.y - base.y, move = Math.abs(dx) > .25 || Math.abs(dy) > .25;
-        if (move || shifted) { canvas.style.transform = move ? `translate(${dx}px, ${dy}px)` : ''; shifted = move; }
+        // 描いた時の札の四角が、いまの札の四角に重なるように動かす（卓の大きさ・角度が変わった時は伸び縮みもする。作り直せない端末でもズレを残さない）
+        const same = p.all === base.all, A = same ? base.box : { l: base.x, t: base.y, r: base.x + base.geo[0], b: base.y + base.geo[1] }, B = same ? p.box : { l: p.x, t: p.y, r: p.x + p.geo[0], b: p.y + p.geo[1] };
+        const ratio = (n, o) => { const k = n / o; return Math.abs(n - o) > .5 && Number.isFinite(k) && k > 0 ? k : 1; };
+        const sx = ratio(B.r - B.l, A.r - A.l), sy = ratio(B.b - B.t, A.b - A.t), tx = B.l - A.l * sx, ty = B.t - A.t * sy, on = Math.abs(tx) > .25 || Math.abs(ty) > .25 || sx !== 1 || sy !== 1;
+        if (on || shifted) { canvas.style.transformOrigin = '0 0'; canvas.style.transform = on ? `translate(${tx}px, ${ty}px)${sx !== 1 || sy !== 1 ? ` scale(${sx}, ${sy})` : ''}` : ''; shifted = on; }
         if (hand || !(far(p.geo, base.geo) || (move && base.cut && !p.cut))) { pend = null; return false; } // cut＝出した時に画面の外へはみ出ていた札（描かれていない所がある）
         if (!pend || far(p.geo, pend.geo) || Math.abs(p.y - pend.y) > .5) { pend = p; since = now; return false; }
         return now - since >= 180; // 動いている途中では作り直さない
@@ -446,13 +451,13 @@ export function createFxPlugin(deps = {}) {
       if (!at && linkCur && !linkCur.stopped && linkCur.sig === sig) { linkCur.list = list; linkCur.root = root; return true; }
       const old = at ? linkCur : null;
       if (!old) linkStop();
+      else { old.dead = true; linkCur = null; old.api.dispose(); } // 前の光の面を先に返してから作る（スマホは面を何枚も作れず、作り直しに失敗して古い枠がズレたまま残っていた。同じコマの中なので、すき間は見えない）
       const cur = { api: null, canvas: null, sig, stopped: false, list, root, pairs, t: at, dead: false }, follow = follower(root, env, [...new Set(pairs.flatMap(p => [p.from.uid, p.to.uid]))]);
       const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { cur.canvas = canvas; canvas.style.pointerEvents = 'none'; canvas.style.visibility = linkHidden ? 'hidden' : ''; canvas.style.zIndex = '20'; root.appendChild(canvas); follow.attach(canvas); } };
       const api = linkMod.build({ host, cards: [{ uid: pairs[0].from.uid, code: null, seat: pairs[0].from.seat, zone: pairs[0].from.zone }], pairs });
       cur.api = api;
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }
       if (at) try { api.draw(at); } catch { /* 次のコマで描く */ }
-      if (old) old.dead = true; // 新しい光ができてから、前の光をすぐ消す（すき間を作らない）
       linkCur = cur;
       const raf = env.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
       let t0 = null;
@@ -462,7 +467,7 @@ export function createFxPlugin(deps = {}) {
         let moved = false; cur.t = now2 - t0;
         try { if (!linkHidden) { api.draw(now2 - t0); moved = follow.step(now2); } } catch { api.end = 0; }
         if (now2 - t0 >= api.end) { api.dispose(); if (linkCur === cur) linkCur = null; return; }
-        if (moved && linkCur === cur && !cur.stopped && !cur.redone) { cur.redone = true; link(cur.root, cur.list, Math.max(1, cur.t)); if (cur.dead) { api.dispose(); return; } }
+        if (moved && linkCur === cur && !cur.stopped) { link(cur.root, cur.list, Math.max(1, cur.t)); if (cur.dead) { api.dispose(); return; } }
         raf(tick);
       };
       raf(tick);
@@ -513,9 +518,9 @@ export function createFxPlugin(deps = {}) {
     return cur;
   }
   function chainRemake(c) { // いま積まれている札で、続きの時刻から作り直す
-    if (!c || c.stopped || c.redone || !c.alive.size) return;
-    c.redone = true; // 失敗しても、毎コマ作り直しを繰り返さない
-    try { const links = [...c.alive.values()], n = chainOpen(c.root, links, Math.max(1, c.t)); c.dead = true; chainCur = n; } catch (e) { log('チェーンの演出の作り直しに失敗', e && e.message); }
+    if (!c || c.stopped || c.dead || !c.alive.size) return;
+    c.dead = true; if (chainCur === c) chainCur = null; clearTimeout(c.timer); // 前の面を先に返してから作る（つながりの光と同じ）
+    try { c.api.dispose(); chainCur = chainOpen(c.root, [...c.alive.values()], Math.max(1, c.t)); } catch (e) { log('チェーンの演出の作り直しに失敗', e && e.message); }
   }
   function chain(root, list) {
     try {
