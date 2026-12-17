@@ -4,9 +4,9 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261218-0033-57ffc37a29';
-import { watchSlow } from './solid.js?v=20261218-0033-57ffc37a29';
-import { layTilt } from './board-tilt.js?v=20261218-0033-57ffc37a29';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261218-0034-683a892da3';
+import { watchSlow } from './solid.js?v=20261218-0034-683a892da3';
+import { layTilt } from './board-tilt.js?v=20261218-0034-683a892da3';
 
 const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270156000000';   // マットの部品を直した時は、日付を変える
 
@@ -25,7 +25,8 @@ const WIDE = `
 #pmBand > div { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 3px 7px; border-radius: 9px; background: linear-gradient(rgba(34, 74, 130, .62), rgba(16, 40, 80, .5)); white-space: nowrap }
 #pmBand .lp { flex: 1 1 0; justify-content: space-between }
 #pmBand .lp.me { border-color: rgba(255, 200, 150, .95); box-shadow: 0 0 9px rgba(255, 150, 60, .7), inset 0 0 9px rgba(255, 170, 90, .35); background: linear-gradient(rgba(120, 56, 16, .66), rgba(78, 34, 8, .54)); text-shadow: 0 0 3px rgba(30, 8, 0, .95), 0 0 7px rgba(255, 170, 90, .95) }
-#pmBand small { font-size: 11px; font-weight: 700; max-width: 5.5em; overflow: hidden; text-overflow: ellipsis }
+#pmBand small { font-size: 11px; font-weight: 700; max-width: 5.5em; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto }
+#pmBand .lp:has(small.th) { gap: 2px; padding-left: 5px; padding-right: 5px } #pmBand small.th { max-width: none; overflow: visible; letter-spacing: -.04em; font-size: 10.5px }   /* 「考え中…」は切らずに全部出す */
 #pmBand b { font: 700 18px/1 "Oswald", "Zen Kaku Gothic New", sans-serif; letter-spacing: .02em }
 #pmBand .lp b.hit { color: #ff8a80 }
 #pmBand .clock { flex: 0 0 auto; flex-direction: column; align-items: center; gap: 0; padding: 2px 8px } #pmBand .clock b { font-size: 19px; line-height: 1.05 } #pmBand .clock .a { font: 700 11px/1.1 "Oswald", "Zen Kaku Gothic New", sans-serif }
@@ -67,6 +68,7 @@ export async function mountPanelTable(root) {
       const s0 = root.getElementById('side0'), s1 = root.getElementById('side1'), ck = root.getElementById('clock');
       const set = (q, v) => { const n = el.querySelector(q); if (n && n.textContent !== String(v)) n.textContent = v; };
       const think = s1 && s1.querySelector('.think') && !s1.querySelector('.think').hidden;
+      { const sm = el.querySelector('.lp.opp small'); if (sm) sm.classList.toggle('th', !!think); }
       set('.lp.opp small', think ? '考え中…' : (txt(s1, '.who') || 'CPU'));
       set('.lp.opp b', txt(s1, '.lp')); set('.lp.me b', txt(s0, '.lp'));
       set('.clock .t', txt(ck, '.ck-t')); set('.clock .a', txt(ck, '.ck-a'));
