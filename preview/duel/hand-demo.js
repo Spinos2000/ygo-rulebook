@@ -17,7 +17,7 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
   st.textContent = `
   canvas:not(.panelmat):not(.table3d), .tg-layer, #askDlg, #tray, #dock, #hvSwitch, #handHold, .hand-hold, canvas.hand3d { visibility: hidden !important }
   #hand0 .card, #hand1 .card { display: none !important }
-  header { display: none !important }
+  header, aside.sidecol { display: none !important }
   #hd { position: fixed; inset: 0; z-index: 60; pointer-events: none; font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; color: #0f1b33 }
   #hd * { box-sizing: border-box }
   #hd .hc { position: absolute; padding: 0; border: 0; background: none; transform-origin: 50% 120%; transition: left .6s cubic-bezier(.3,.8,.3,1), top .6s cubic-bezier(.3,.8,.3,1), transform .6s cubic-bezier(.3,.8,.3,1), opacity .4s, box-shadow .3s; pointer-events: auto; cursor: pointer }
