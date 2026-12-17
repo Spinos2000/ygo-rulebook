@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>手札の動きのデモ（押すと動く）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<style>
+/* 電子パネルのマットのデモ（12-17 先輩「実際のプレイマットのサイズで」）。対戦と同じ卓（5列・26度）に敷き、お互いのエリアの間を広げて真ん中に2段（上＝相手のLP・タイマー・自分のLP／下＝フェイズ）を置く。
+   上のLP・タイマーの枠は無し。ファイル名が lab- で始まらないので、卓は対戦と同じに傾く */
+:root {
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
+  --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
+}
+html, body { overflow-x: hidden; max-width: 100vw }
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif }
+#bar { position: fixed; left: 0; top: 0; width: 100%; max-width: 100vw; box-sizing: border-box; z-index: 90; display: flex; flex-wrap: wrap; gap: 4px; padding: calc(4px + env(safe-area-inset-top, 0px)) 4px 4px; background: #0c1426 }
+#bar button { flex: 1 1 21%; min-width: 0; min-height: 36px; padding: 0 3px; border: 2px solid #f1c95b; border-radius: 10px; background: #1c2742; color: #ffe9a8; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.1; cursor: pointer; white-space: nowrap }
+#bar button[data-on="1"] { background: #f1c95b; color: #1c1606 }
+#duel-host { display: block; padding-top: 150px; max-width: 100vw; overflow-x: clip }
+@media (min-width: 700px) { #bar button { flex: 1 1 0 } }
+#msg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700 }
+[hidden] { display: none !important }
+</style>
+</head>
+<body>
+<nav id="bar" aria-label="手札の動きのデモ操作"></nav>
+<div id="duel-host"></div>
+<p id="msg">読み込み中…</p>
+<script type="module">
+import { mountDuel } from './embed.js?v=20261217-2332-e2be0dcebc';
+import { sceneOf, buildScene, cpuDecider } from './ai/scenes.js?v=20261217-2332-e2be0dcebc';
+import { mountPanelMat } from './lab-panelmat.js?v=20270154000002';
+import { startHandDemo } from './hand-demo.js?v=20270154000003';
+
+const host = document.getElementById('duel-host'), bar = document.getElementById('bar'), msg = document.getElementById('msg');
+// 場面の撮影台（点検）と同じ口：両方の場にモンスターがいる決まった盤面から始める。CPUは勝手に動かない（デモの間、盤面が変わらない）
+const sc = sceneOf('hand-demo');
+mountDuel(host, { test: { state: () => buildScene(sc), decide: cpuDecider(sc) } });
+
+/* お互いのエリアの間を広げ、真ん中に2段（上＝相手のLP・タイマー・自分のLP／下＝フェイズ）を置く。上のLP・タイマーの枠は無し。卓と同じ傾き・影で少し浮かせる */
+const WIDE = `
+#side1, #clock, #side0 { display: none !important }
+#board { grid-template-rows: repeat(12, var(--hr, 34px)) !important }
+#board [data-zone^="0:mz"] { grid-row: 8 / span 2 !important }
+#board [data-zone^="0:st"] { grid-row: 10 / span 2 !important }
+#board [data-zone="0:fz:0"], #board [data-pile="0:gy"] { grid-row: 9 / span 2 !important }
+#board [data-pile="0:extra"], #board [data-pile="0:deck"] { grid-row: 11 / span 2 !important }
+#board .phase-axis { grid-row: 6 / span 2 !important; grid-column: 2 / 7 !important; justify-self: center !important; width: 84% !important; margin: 0 0 2px !important; align-self: end !important; min-height: 0 !important; height: 24px !important; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 4px !important; column-gap: 4px !important; --gp: 4px !important; opacity: 1; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .55)) }
+#pmBand { grid-column: 2 / 7; grid-row: 6 / span 2; justify-self: center; width: 84%; margin: 2px 0 0; align-self: start; display: flex; gap: 5px; align-items: stretch; z-index: 4; pointer-events: none; font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; filter: drop-shadow(0 7px 5px rgba(0, 0, 0, .6)) }
+/* ホログラム＝光でできた半透明の板：薄い色の下地＋光る縁＋細い走査線。床から浮かせて影を落とす。字は白くて太い */
+#pmBand > div, #board .phase-axis .pa-tick { position: relative; overflow: hidden; border: 1.5px solid rgba(170, 230, 255, .9); box-shadow: 0 0 9px rgba(90, 200, 255, .65), inset 0 0 9px rgba(120, 210, 255, .35); color: #fff; font-weight: 700; text-shadow: 0 0 3px rgba(0, 10, 30, .95), 0 0 7px rgba(110, 215, 255, .95) }
+#pmBand > div::after, #board .phase-axis .pa-tick::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 3px); pointer-events: none }
+#pmBand > div { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 3px 7px; border-radius: 9px; background: linear-gradient(rgba(34, 74, 130, .62), rgba(16, 40, 80, .5)); white-space: nowrap }
+#pmBand .lp { flex: 1 1 0; justify-content: space-between }
+#pmBand .lp.me { border-color: rgba(255, 200, 150, .95); box-shadow: 0 0 9px rgba(255, 150, 60, .7), inset 0 0 9px rgba(255, 170, 90, .35); background: linear-gradient(rgba(120, 56, 16, .66), rgba(78, 34, 8, .54)); text-shadow: 0 0 3px rgba(30, 8, 0, .95), 0 0 7px rgba(255, 170, 90, .95) }
+#pmBand small { font-size: 11px; font-weight: 700 }
+#pmBand b { font: 700 18px/1 "Oswald", "Zen Kaku Gothic New", sans-serif; letter-spacing: .02em }
+#pmBand .clock { flex: 0 0 auto; flex-direction: column; align-items: center; gap: 0; padding: 2px 8px } #pmBand .clock b { font-size: 19px; line-height: 1.05 } #pmBand .clock .a { font: 700 11px/1.1 "Oswald", "Zen Kaku Gothic New", sans-serif }
+#board .phase-axis .pa-tick { position: static !important; left: auto !important; top: auto !important; transform: none !important; translate: none !important; width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; margin: 0 !important }
+#board .phase-axis .pa-mark, #board .phase-axis .pa-line { display: none !important }   /* 古い印と線は無し（いまのフェイズは、ホログラムの色で見せる） */
+#board .phase-axis .pa-tick { background: linear-gradient(rgba(34, 74, 130, .62), rgba(16, 40, 80, .5)) !important; color: #fff !important; border-color: rgba(170, 230, 255, .9) !important; font-weight: 700 !important }
+#board .phase-axis .pa-tick.cur { background: linear-gradient(rgba(255, 130, 40, .78), rgba(190, 70, 10, .66)) !important; border-color: rgba(255, 210, 160, .95) !important; box-shadow: 0 0 11px rgba(255, 150, 60, .85), inset 0 0 8px rgba(255, 190, 120, .5) }
+#trayLbl { display: inline-block; padding: 2px 12px; border-radius: 9px; background: #0b1226e6; color: #fff !important; font-weight: 700 !important; text-shadow: 0 1px 2px #000; opacity: 1 !important }
+/* 置き場の文字：「モンスター」「魔・罠」は消し、デッキ・墓地・除外・EX・フィールドだけ残して、札の束の上にホログラムで浮かせる（枚数の数字はそのまま） */
+#board .zone.mz .zl, #board .zone.st .zl { display: none !important }
+#board .zl, #board .pl { opacity: 1 !important; color: #eaf9ff !important; font-weight: 700 !important; letter-spacing: .02em; text-shadow: 0 0 3px rgba(0, 10, 30, .95), 0 0 6px rgba(0, 10, 30, .9), 0 0 9px rgba(110, 215, 255, .95); filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .6)) }
+#board .pile .pl { top: 50% !important; bottom: auto !important; transform: translateY(-50%); z-index: 3; pointer-events: none }`;
+
+let mat = null, turnMine = true, sr = null;
+const btn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); bar.appendChild(b); return b; };
+
+/* 真ん中の2段の上段：相手のLP・タイマー・自分のLP（本物の値を、隠した元の枠から読む）。卓が作り直されても入れ直す */
+function band() {
+  const board = sr.getElementById('board'); if (!board) return;
+  let el = board.querySelector('#pmBand');
+  if (!el) { el = document.createElement('div'); el.id = 'pmBand'; el.innerHTML = '<div class="lp opp"><small>CPU</small><b>8000</b></div><div class="clock"><b class="t">0:00</b><span class="a">0:00</span></div><div class="lp me"><small>YOU</small><b>8000</b></div>'; board.appendChild(el); }
+  let S = null; try { S = window.__duel?.scene?.state?.(); } catch { /* 任意 */ }
+  const lp = (S && S.players) ? [S.players[1].lp, S.players[0].lp] : null, ck = sr.getElementById('clock'), t = ck?.querySelector('.ck-t')?.textContent, ta = ck?.querySelector('.ck-a')?.textContent;
+  const set = (q, v) => { const n = el.querySelector(q); if (v != null && n && n.textContent !== String(v)) n.textContent = v; };
+  if (lp) { set('.lp.opp b', lp[0]); set('.lp.me b', lp[1]); } set('.clock .t', t); set('.clock .a', ta);
+}
+
+/* 卓を画面に収める（ふだん26度の卓が、スマホ・PCで今の対戦と同じに見える）：広げた分だけ高くなるので、盤を少し小さく（scale）・上へ寄せて、手札・下の欄に隠れないようにする */
+function fit() {
+  const board = sr.getElementById('board'); if (!board || !board.offsetWidth) return;
+  const q = board.getBoundingClientRect(), hold = sr.getElementById('handHold'), dock = sr.getElementById('dock'), h1 = sr.getElementById('hand1');
+  const isFixed = e => e && e.offsetHeight > 0 && getComputedStyle(e).position === 'fixed';
+  let bottom = innerHeight - 8;
+  if (isFixed(dock)) bottom = Math.min(bottom, dock.getBoundingClientRect().top - 4);
+  if (isFixed(hold)) bottom = Math.min(bottom, hold.getBoundingClientRect().top + 14);
+  const top = Math.max(innerHeight * .09, (h1 ? h1.getBoundingClientRect().bottom - 18 : 60));
+  const cur = parseFloat(board.style.scale) || 1, nat = q.height / cur, want = Math.min(1, Math.max(.5, (bottom - top) / nat));
+  if (Math.abs(want - cur) > .01) board.style.scale = want.toFixed(3);
+  const cdx = innerWidth / 2 - (q.left + q.width / 2);   // 卓を画面の左右の真ん中へ（スマホで右へずれないように）
+  if (innerWidth < 700 && Math.abs(cdx) > 2) board.style.marginLeft = ((parseFloat(board.style.marginLeft) || 0) + cdx * .6).toFixed(1) + 'px';
+  const dy = top - q.top;   // 上端を目標へ寄せる（margin で少しずつ）
+  if (Math.abs(dy) > 3) board.style.marginTop = ((parseFloat(board.style.marginTop) || 0) + dy * .6).toFixed(1) + 'px';
+}
+
+const padTop = () => { host.style.paddingTop = (bar.offsetHeight + 4) + "px"; }; padTop(); addEventListener("resize", padTop); new ResizeObserver(padTop).observe(bar);
+const ready = setInterval(() => {
+  sr = host.shadowRoot; const board = sr && sr.getElementById('board');
+  if (!board || !board.offsetWidth) return;
+  clearInterval(ready);
+  const st = document.createElement('style'); st.textContent = WIDE; sr.appendChild(st);
+  mat = mountPanelMat({ root: sr, detail: 2, shape: 'round' }); mat?.setTurn(turnMine); msg.hidden = true; try { startHandDemo({ host, sr, bar, mat, setTurn: v => { turnMine = v; mat?.setTurn(v); } }); } catch (e) { console.warn("hand-demo", e); msg.hidden = false; msg.textContent = "デモを始められません"; }
+  const safe = f => () => { try { f(); } catch (e) { console.warn("demo", e); } };
+  setInterval(safe(band), 400); setInterval(safe(fit), 350); safe(band)();
+}, 200);
+
+</script>
+</body>
+</html>

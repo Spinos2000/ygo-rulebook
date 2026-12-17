@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-1809-97aba2bdca';
-import { CARD_POOL } from '../data/cardpool.js?v=20261217-1809-97aba2bdca';
-import { DECKS } from '../data/decks.js?v=20261217-1809-97aba2bdca';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-2332-e2be0dcebc';
+import { CARD_POOL } from '../data/cardpool.js?v=20261217-2332-e2be0dcebc';
+import { DECKS } from '../data/decks.js?v=20261217-2332-e2be0dcebc';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -209,6 +209,13 @@ export const SCENES          = [
       { name: '手札抹殺で引き直す', spec: { do: 'activate', code: '4821' }, shots: [900, 2600, 4200, 4700, 5200, 5700, 6300] },
       { name: '墓地の一覧', spec: { do: 'pile', who: 0, kind: 'gy' }, shots: [800] },
     ],
+  },
+  {
+    id: 'hand-demo', title: '手札の動きのデモ（相手の番・自分は伏せた罠あり）', say: '手札の動きのデモ（hand-demo.html）の土台。相手が死者蘇生を発動し、自分が伏せた神の宣告を発動できる',
+    check: '相手の発動に、自分の伏せた神の宣告が「発動できる」と返る（光る札は本物のエンジンの答え）',
+    first: 1, turn: 4, sides: [{ hand: ['5328', '5017', '5244', '5503', '4739'], set: ['4861'] }, { hand: ['4842', FILLER], gy: ['4041'] }],
+    cpu: [{ code: '4842', zone: 'hand' }],
+    steps: [{ name: '相手の発動を見る', spec: { do: 'wait' }, shots: [2000, 4000] }],
   },
   {
     id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
