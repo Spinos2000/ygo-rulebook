@@ -41,6 +41,11 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
   #hd .panel { position: absolute; background: #fff; border: 2px solid #0f1b33; border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 13px; line-height: 1.5; box-shadow: 0 6px 20px rgba(0,0,0,.35); z-index: 45; pointer-events: auto }
   #hd .panel b { display: block; font-size: 16px; font-weight: 800 } #hd .panel small { display: block; color: #5d667a; font-weight: 700; margin: 1px 0 3px; font-size: 11px }
   #hd .panel .tx { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 700; line-height: 1.4 }
+  #hd .bh { display: flex; align-items: center; gap: 8px } #hd .bh b { flex: 1; min-width: 0; font-size: 14px } #hd .more { flex: 0 0 auto; font-size: 12px; font-weight: 800; color: #d2440e; white-space: nowrap }
+  #hd .ring { position: absolute; z-index: 80; pointer-events: auto; cursor: pointer; border: 4px solid #ffe08a; border-radius: 8px; box-shadow: 0 0 0 3px #d2440e, 0 0 22px 8px rgba(255,224,138,.95); animation: hdpulse .9s ease-in-out infinite alternate }
+  @keyframes hdpulse { from { opacity: .55 } to { opacity: 1 } }
+  #hd .usable { flex: 1 1 100%; text-align: center; font-size: 12px; font-weight: 800; color: #b3260e }
+  #hd .chainrow { flex-wrap: wrap }
   #hd .belt { cursor: pointer } #hd .belt .tx { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 700; line-height: 1.4 } #hd .belt.open .tx { display: block; -webkit-line-clamp: unset }
   #hd .belt .ch { float: left; margin: 2px 8px 0 0; font-size: 11px; font-weight: 800; background: #d2440e; color: #fff; border-radius: 8px; padding: 2px 6px }
   #hd .btn { position: absolute; height: 40px; min-width: 100px; padding: 0 18px; border-radius: 999px; border: 2px solid #0f1b33; background: #fff; color: #0f1b33; font-family: inherit; font-size: 15px; font-weight: 800; z-index: 46; pointer-events: auto; cursor: pointer }
@@ -75,7 +80,7 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
     const W = innerWidth, H = innerHeight, mw = narrow() ? 66 : 92, mh = mw * RATIO, sh = narrow() ? 50 : 52;
     const b = sr.getElementById('board'), bq = b ? b.getBoundingClientRect() : { left: 0, top: 0, width: W, height: H * .6 };
     const ax = sr.querySelector('.phase-axis'), aq = ax ? ax.getBoundingClientRect() : { top: H * .4, height: 24 };
-    window.__handTop = H - sh - mh * .62 - 6;
+    window.__handTop = H - sh - mh - 6;
     window.__boardTop = bar.getBoundingClientRect().bottom + (narrow() ? 8 : 6) + Math.min(W, 560) * .12 * RATIO * .98 + 4;
     return { W, H, mw, mh, sh, bq, aq, cx: narrow() ? W / 2 : bq.left + bq.width / 2 };
   };
@@ -98,7 +103,7 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
   /* ---- 自分の扇 ---- */
   const fanPos = (i, n, g, rise, close) => {
     const t = n > 1 ? i / (n - 1) - .5 : 0, spread = close ? g.mw * .35 * (n - 1) : Math.min(narrow() ? 200 : 330, g.W - g.mw - 24, (n - 1) * g.mw * .86);
-    const base = (cur === 'chain' ? (narrow() ? g.H - g.sh - 54 - 44 : g.H - g.sh - g.mh * .3) : g.H - g.sh - g.mh * (narrow() ? .62 : .5)) - (rise ? g.mh * .6 : 0);
+    const base = (cur === 'chain' ? (narrow() ? g.H - g.sh - 84 - g.mh - 8 : g.H - g.sh - g.mh * .3) : (narrow() ? g.H - g.sh - g.mh - 8 : g.H - g.sh - g.mh * .5)) - (rise ? g.mh * .6 : 0);
     return { left: g.cx + t * spread - g.mw / 2, top: base + t * t * 26 * (close ? .3 : 1), rot: close ? 0 : t * 14 };
   };
   const layoutMine = ({ rise = false, close = false, nt = false } = {}) => {
@@ -191,8 +196,8 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
       panel = add(`<div class="panel"><b>${nameOf(c)}</b><small>${d.kind === 'monster' ? 'モンスター' : d.kind === 'spell' ? '魔法' : d.kind === 'trap' ? '罠' : ''}</small><span class="tx">${(d.text || '').slice(0, 120)}</span></div>`, { left: (narrow() ? 12 : g.W - 350) + 'px', width: (narrow() ? g.W - 24 : 330) + 'px', top: py + 'px' });
       const by = py + panel.offsetHeight + 6;
       if (!selBtn) { selBtn = add('<button class="btn glow">選択</button>'); selBtn.onclick = pick; if (need > 1) { okBtn = add('<button class="btn dim">決定（あと2枚）</button>'); okBtn.onclick = decide; } }
-      const sw = need > 1 ? 232 : 100, bx = narrow() ? cx : g.W - 180; selBtn.style.left = bx - sw / 2 + 'px'; selBtn.style.top = by + 'px';
-      if (okBtn) { okBtn.style.left = bx - sw / 2 + 122 + 'px'; okBtn.style.top = by + 'px'; }
+      if (narrow()) { const yy = parseFloat(bigEl.style.top) + bh / 2 - 20 + 'px'; selBtn.style.left = '10px'; selBtn.style.top = yy; selBtn.style.minWidth = '104px'; selBtn.style.padding = '0 12px'; if (okBtn) { okBtn.style.left = g.W - 160 + 'px'; okBtn.style.top = yy; okBtn.style.minWidth = '150px'; okBtn.style.padding = '0 8px'; okBtn.style.fontSize = '13px'; } }
+      else { const sw = need > 1 ? 232 : 100, bx = g.W - 180; selBtn.style.left = bx - sw / 2 + 'px'; selBtn.style.top = by + 'px'; if (okBtn) { okBtn.style.left = bx - sw / 2 + 122 + 'px'; okBtn.style.top = by + 'px'; } }
       selBtn.textContent = picks.includes(c) ? '選択をやめる' : '選択'; cnt(); shownAt = Date.now();
     };
     items.forEach(c => c.addEventListener('click', () => { if (shown === c && Date.now() - shownAt < 450) { pick(); return; } show(c); }));
@@ -208,15 +213,24 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
   async function sceneChain() {
     base(); cur = 'chain'; setTurn(false); grab(); myBase(); lightUp();
     const g = geo(), hdn = defOf('死者蘇生');
-    const canHand = src.some(s => s.can), canSet = !!sr.querySelector('#board [data-zone^="0:"] .card.can');
-    const nCan = sr.querySelectorAll('.card.can').length; window.__canCount = nCan;
+    const canEl = sr.querySelector('#board [data-zone^="0:"] .card.can'), nCan = sr.querySelectorAll('.card.can').length; window.__canCount = nCan;
+    const canName = (canEl && (canEl.getAttribute('aria-label') || '').replace(/^裏側：/, '')) || (src.find(s => s.can) || {}).aria || '';
     tag(nCan ? `相手の番：エンジンが「発動できる」と返した札だけが光る（${nCan}枚）` : '相手の番：いま発動できる札はありません（光る札なし）');
-    layoutMine({ rise: false }); 
-    const row = add('<div class="chainrow"><button class="go">チェーンする</button><button>発動しない</button></div>', narrow() ? { bottom: strip.offsetHeight + 'px' } : { top: '286px', left: g.W - 350 + 'px', width: '330px', right: 'auto', borderRadius: '12px', border: '2px solid #0f1b33' });
-    const bs = row.querySelectorAll('button'), lab = ['チェーンする', '発動しない'];
-    bs.forEach((b, i) => { b.onclick = () => { b.textContent = lab[i] + '（選んだ）'; setTimeout(() => { bs[0].textContent = lab[0]; bs[1].textContent = lab[1]; }, 1200); }; });
-    const belt = add(`<div class="panel belt"><span class="ch">チェーン1</span><b>相手が「${hdn.name || '死者蘇生'}」を発動</b><div class="tx">${hdn.text || ''}</div></div>`, { left: (narrow() ? 8 : g.W - 350) + 'px', width: (narrow() ? g.W - 16 : 330) + 'px', top: (narrow() ? g.bq.top + 8 : 190) + 'px' });
-    belt.onclick = () => belt.classList.toggle('open');
+    layoutMine({ rise: false });
+    const ring = () => { if (!canEl) return null; const q = canEl.getBoundingClientRect(); if (!q.width) return null; return add('<div class="ring"></div>', { left: q.left - 4 + 'px', top: q.top - 4 + 'px', width: q.width + 8 + 'px', height: q.height + 8 + 'px' }); };
+    let rg = ring(); const keepRing = setInterval(() => { if (!rg || !rg.isConnected) { clearInterval(keepRing); return; } const q = canEl.getBoundingClientRect(); Object.assign(rg.style, { left: q.left - 4 + 'px', top: q.top - 4 + 'px', width: q.width + 8 + 'px', height: q.height + 8 + 'px' }); }, 300);
+    const row = add(`<div class="chainrow"><button class="go">チェーンする</button><button>発動しない</button></div>`, narrow() ? { bottom: strip.offsetHeight + 'px' } : { top: '286px', left: g.W - 350 + 'px', width: '330px', right: 'auto', borderRadius: '12px', border: '2px solid #0f1b33' });
+    const bs = row.querySelectorAll('button');
+    const belt = add(`<div class="panel belt"><div class="bh"><span class="ch">チェーン1</span><b>相手が「${hdn.name || '死者蘇生'}」を発動</b><span class="more">▼ 全文</span></div><div class="tx">${hdn.text || ''}</div></div>`, { left: (narrow() ? 8 : g.W - 350) + 'px', width: (narrow() ? g.W - 16 : 330) + 'px', top: (narrow() ? g.bq.top + 8 : 190) + 'px' });
+    belt.onclick = () => { const o = belt.classList.toggle('open'); belt.querySelector('.more').textContent = o ? '▲ 閉じる' : '▼ 全文'; };
+    const finish = async msg => {
+      row.remove(); if (rg) { rg.remove(); rg = null; } mine.forEach(c => c.classList.remove('lit'));
+      belt.classList.remove('open'); belt.innerHTML = `<div class="bh"><b>${msg}</b></div>`; belt.onclick = null; tag(msg);
+      await sleep(1600); belt.style.transition = 'opacity .5s'; belt.style.opacity = '0'; await sleep(600); belt.remove();
+    };
+    bs[0].onclick = () => finish('チェーン2：あなたが伏せた「' + (canName || '札') + '」を発動');
+    if (rg) rg.onclick = () => bs[0].click();
+    bs[1].onclick = () => finish('チェーンしませんでした。相手の処理が進みます');
     mine.forEach(c => c.addEventListener('click', () => { if (c.classList.contains('lit')) bs[0].click(); }));
   }
 
