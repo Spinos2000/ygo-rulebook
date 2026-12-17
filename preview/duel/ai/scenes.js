@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-0340-2aa2c3c584';
-import { CARD_POOL } from '../data/cardpool.js?v=20261218-0340-2aa2c3c584';
-import { DECKS } from '../data/decks.js?v=20261218-0340-2aa2c3c584';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-0405-ecd261991b';
+import { CARD_POOL } from '../data/cardpool.js?v=20261218-0405-ecd261991b';
+import { DECKS } from '../data/decks.js?v=20261218-0405-ecd261991b';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -222,7 +222,7 @@ export const SCENES          = [
     check: '自分のドローで手札が1段上がり、加わった札が光って下がる。相手のドローでは相手の扇が盤のほうへせり上がる',
     first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER], deck: ['5017', '5244', '5503'] }, { hand: [FILLER, FILLER, '5017', '5244', '5503'], deck: ['5017', '5244', '5503'] }],
     cpu: [],
-    steps: [{ name: '相手の番が終わって、自分がドローする', spec: { do: 'wait' }, shots: [500, 1000, 1500, 2000, 2500, 3000, 3600] }],
+    steps: [{ name: '相手の番が終わって、自分がドローする', spec: { do: 'wait' }, shots: [3300, 3700, 4100, 4500, 4900, 5300, 5700, 6100, 6500, 6900, 7300, 7700] }],
   },
   {
     id: 'hn-deck', title: '新しい手札の動き：デッキから選ぶ（?hand=new）', say: 'デッキからの選択も扇で横スクロール、真ん中のものがメインに映る',
