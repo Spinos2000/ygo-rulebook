@@ -1,0 +1,946 @@
+{
+ "ver": "20261217-1629",
+ "at": "2026-12-17T08:04:54.969Z",
+ "base": "https://spinos2000.github.io/ygo-rulebook/preview/duel",
+ "scenes": 26,
+ "runs": 52,
+ "errorRuns": 0,
+ "items": [
+  {
+   "id": "hand-destruction",
+   "width": 390,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "hand-destruction",
+   "width": 1280,
+   "shots": 9,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "opp-chickenrace",
+   "width": 390,
+   "shots": 9,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "opp-chickenrace",
+   "width": 1280,
+   "shots": 9,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "counter-chain",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "counter-chain",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "future-fusion",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "future-fusion",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "demon-axe",
+   "width": 390,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "demon-axe",
+   "width": 1280,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "hexagram",
+   "width": 390,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "hexagram",
+   "width": 1280,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "mana-search",
+   "width": 390,
+   "shots": 9,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "mana-search",
+   "width": 1280,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "hand-trigger",
+   "width": 390,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "hand-trigger",
+   "width": 1280,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "gy-effect",
+   "width": 390,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "gy-effect",
+   "width": 1280,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "advance-lv7",
+   "width": 390,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "advance-lv7",
+   "width": 1280,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "hand-views",
+   "width": 390,
+   "shots": 6,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "hand-views",
+   "width": 1280,
+   "shots": 6,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "opp-turn-view",
+   "width": 390,
+   "shots": 6,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "opp-turn-view",
+   "width": 1280,
+   "shots": 6,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "surrender-btn",
+   "width": 390,
+   "shots": 4,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "surrender-btn",
+   "width": 1280,
+   "shots": 4,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "opp-search",
+   "width": 390,
+   "shots": 11,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "opp-search",
+   "width": 1280,
+   "shots": 11,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "draw-open",
+   "width": 390,
+   "shots": 6,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "draw-open",
+   "width": 1280,
+   "shots": 6,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "attack-break",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "attack-break",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "attack-both",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "attack-both",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "attack-direct",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "attack-direct",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "moon-grave",
+   "width": 390,
+   "shots": 9,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 1,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "moon-grave",
+   "width": 1280,
+   "shots": 9,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "opp-moon-grave",
+   "width": 390,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "opp-moon-grave",
+   "width": 1280,
+   "shots": 8,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "cyclone-grave",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "cyclone-grave",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "revive-grave",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "revive-grave",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "shrink-grave",
+   "width": 390,
+   "shots": 9,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "shrink-grave",
+   "width": 1280,
+   "shots": 9,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "card-look",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "card-look",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "cpu-duel-1",
+   "width": 390,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "cpu-duel-1",
+   "width": 1280,
+   "shots": 10,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 0,
+    "short": 0,
+    "speechEarly": 0,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "cpu-duel-2",
+   "width": 390,
+   "shots": 12,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 2,
+    "short": 0,
+    "speechEarly": 2,
+    "arrowEarly": 0
+   }
+  },
+  {
+   "id": "cpu-duel-2",
+   "width": 1280,
+   "shots": 12,
+   "errors": [],
+   "handClosed": [
+    0,
+    0
+   ],
+   "graveBad": 0,
+   "battleBad": 0,
+   "seq": {
+    "overlap": 2,
+    "short": 0,
+    "speechEarly": 2,
+    "arrowEarly": 0
+   }
+  }
+ ]
+}
