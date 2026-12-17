@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-0319-1f5a15c33c';
-import { fullThink } from './ai/levels.js?v=20261218-0319-1f5a15c33c';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-0319-1f5a15c33c';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-0319-1f5a15c33c';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-0319-1f5a15c33c';
-import { createFxPlugin } from './fx-plugin.js?v=20261218-0319-1f5a15c33c';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-0319-1f5a15c33c';
-import { sigKey } from './sig.js?v=20261218-0319-1f5a15c33c';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-0319-1f5a15c33c';
-import { firstEntrance } from './aces.js?v=20261218-0319-1f5a15c33c';
-import { RULINGS } from './data/rulings.js?v=20261218-0319-1f5a15c33c';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-0319-1f5a15c33c';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-0319-1f5a15c33c';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-0319-1f5a15c33c';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-0340-2aa2c3c584';
+import { fullThink } from './ai/levels.js?v=20261218-0340-2aa2c3c584';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-0340-2aa2c3c584';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-0340-2aa2c3c584';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-0340-2aa2c3c584';
+import { createFxPlugin } from './fx-plugin.js?v=20261218-0340-2aa2c3c584';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-0340-2aa2c3c584';
+import { sigKey } from './sig.js?v=20261218-0340-2aa2c3c584';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-0340-2aa2c3c584';
+import { firstEntrance } from './aces.js?v=20261218-0340-2aa2c3c584';
+import { RULINGS } from './data/rulings.js?v=20261218-0340-2aa2c3c584';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-0340-2aa2c3c584';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-0340-2aa2c3c584';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-0340-2aa2c3c584';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261218-0319-1f5a15c33c';
+import { joinSiteRoom } from './net/site-room.js?v=20261218-0340-2aa2c3c584';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261218-0319-1f5a15c33c';
-import { CARD_POOL } from './data/cardpool.js?v=20261218-0319-1f5a15c33c';
-import { DECKS } from './data/decks.js?v=20261218-0319-1f5a15c33c';
-import { SCRIPTS } from './cards/index.js?v=20261218-0319-1f5a15c33c';
+} from './engine/game.js?v=20261218-0340-2aa2c3c584';
+import { CARD_POOL } from './data/cardpool.js?v=20261218-0340-2aa2c3c584';
+import { DECKS } from './data/decks.js?v=20261218-0340-2aa2c3c584';
+import { SCRIPTS } from './cards/index.js?v=20261218-0340-2aa2c3c584';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1252,7 +1252,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261218-0319-1f5a15c33c', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261218-0340-2aa2c3c584', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2264,6 +2264,7 @@ function renderDock() {
   if (S.phase === 'battle') others.push({ l: 'エンドへ', a: { type: 'nextPhase', to: 'end' } });
   btns.innerHTML = others.filter(x => has(x.a) && (!g || JSON.stringify(x.a) !== JSON.stringify(g.a))).map(x => b(x.l, x.a)).join('');
   if (g) setGo(g.label, g.sub, g.a); else setGo('—', '', null, { disabled: true });
+  hnBarSync();
 }
 
 /* ---------- チェーンの確認：聞く場面を減らす ---------- */
@@ -2337,7 +2338,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261218-0319-1f5a15c33c';
+const DUEL_BUILD = '20261218-0340-2aa2c3c584';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2922,11 +2923,22 @@ function hnBarSync() {
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'hnBar';
     bar.innerHTML = '<div class="hn-chain" hidden><button type="button" class="btn go" data-hn="chain">チェーンする</button><button type="button" class="btn" data-hn="pass">発動しない</button></div>'
+      + '<div class="hn-chain hn-go" hidden><button type="button" class="btn go" data-hn="go">次へ</button><button type="button" class="btn" data-hn="end" hidden>エンド</button></div>'
       + '<div class="hn-row"><button type="button" class="btn" data-hn="stop">一時停止</button><button type="button" class="btn" data-hn="undo">一手戻す</button><button type="button" class="btn" data-hn="auto">自動パス</button><button type="button" class="btn" data-hn="menu" aria-label="メニュー">≡</button></div>';
     root.appendChild(bar);
   }
   const dlg = $('#askDlg'), asked = !!(dlg && !dlg.hidden && dlg.classList.contains('hnb'));
-  const ch = bar.querySelector('.hn-chain'); ch.hidden = !asked;
+  const ch = bar.querySelector('.hn-chain:not(.hn-go)'); ch.hidden = !asked;
+  { // 自分の番：手札を開いたままでも、フェイズを進める［次へ］［エンド］を、下の列の上に細く出す（本物のボタンを押す）
+    const gb = $('#goBtn'), eb = $('#endBtn'), dk = $('#dock'), gw = bar.querySelector('.hn-go');
+    const can = !asked && !!gb && !gb.disabled && !gb.hidden && !!dk && dk.classList.contains('free') && !(S && (S.pending || S.winner !== null));
+    gw.hidden = !can;
+    if (can) {
+      const g = bar.querySelector('[data-hn="go"]'), e = bar.querySelector('[data-hn="end"]');
+      g.textContent = (gb.firstChild ? gb.firstChild.textContent : gb.textContent).trim() || '次へ';
+      const showEnd = !!eb && !eb.hidden; e.hidden = !showEnd; if (showEnd) e.textContent = eb.textContent.trim() || 'エンド';
+    }
+  }
   const ap = $('#autoPassBtn'), ab = bar.querySelector('[data-hn="auto"]');
   if (ab) ab.innerHTML = '自動パス <b>' + (ap && ap.dataset.st ? ap.dataset.st : '入') + '</b>';
   const sb = $('#stopBtn'), tb = bar.querySelector('[data-hn="stop"]');
@@ -4716,7 +4728,7 @@ root.addEventListener('click', e => {
   if (t.closest('[data-fanok]')) { if (fan) fanFinish(fan.sel); return; }
   { const hn = t.closest('[data-hn]'); if (hn) { const k = hn.dataset.hn;
     if (k === 'stop') $('#stopBtn')?.click(); else if (k === 'undo') $('#undoMini')?.click(); else if (k === 'auto') $('#autoPassBtn')?.click(); else if (k === 'menu') $('#menuBtn')?.click();
-    else if (k === 'pass') $('#goBtn')?.click(); else if (k === 'chain') $('#phaseBtns .act-card')?.click();
+    else if (k === 'pass' || k === 'go') $('#goBtn')?.click(); else if (k === 'end') $('#endBtn')?.click(); else if (k === 'chain') $('#phaseBtns .act-card')?.click();
     return; } }
   { const hb = t.closest('[data-hnbelt]'); if (hb) { const dl = $('#askDlg'); const o = dl.classList.toggle('open'); const m = hb.querySelector('.hnb-more'); if (m) m.textContent = o ? '▲ 閉じる' : '▼ 全文'; return; } }
   if (t.closest('[data-hnpick]')) { if (fan && fan.hn) fan.hn.pick(); return; }

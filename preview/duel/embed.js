@@ -1,9 +1,9 @@
 // 対戦画面を、ほかのページの中の要素（host）に入れる。Shadow DOM を使うので、置き場所のページのスタイルや id とぶつからない
-import { CSS, MARKUP } from './duel-ui.js?v=20261218-0319-1f5a15c33c';
-import { boot, resume, handFace } from './app.js?v=20261218-0319-1f5a15c33c';
-import { mountSolid } from './solid.js?v=20261218-0319-1f5a15c33c';
-import { mountPanelTable } from './panelmat-table.js?v=20261218-0319-1f5a15c33c';
-import { watchPhrases } from './phrase.js?v=20261218-0319-1f5a15c33c';
+import { CSS, MARKUP } from './duel-ui.js?v=20261218-0340-2aa2c3c584';
+import { boot, resume, handFace } from './app.js?v=20261218-0340-2aa2c3c584';
+import { mountSolid } from './solid.js?v=20261218-0340-2aa2c3c584';
+import { mountPanelTable } from './panelmat-table.js?v=20261218-0340-2aa2c3c584';
+import { watchPhrases } from './phrase.js?v=20261218-0340-2aa2c3c584';
 
 let mounted = null;
 /** host の中に対戦画面を作る（2回目以降は、止めていたCPUの手番を再開するだけ） */
