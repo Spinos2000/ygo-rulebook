@@ -22,6 +22,8 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 #bar button[data-on="1"] { background: #f1c95b; color: #1c1606 }
 #duel-host { display: block; padding-top: 150px; max-width: 100vw; overflow-x: clip }
 @media (min-width: 700px) { #bar button { flex: 1 1 0 } }
+#bar button { white-space: normal !important; line-height: 1.15 !important; min-height: 38px !important; font-size: 12px !important }
+#bar #hdtag { flex: 1 1 100%; padding: 2px 8px; font-size: 11px; font-weight: 700; color: #ffe9a8; text-align: left }
 #msg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700 }
 [hidden] { display: none !important }
 </style>
@@ -33,8 +35,8 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <script type="module">
 import { mountDuel } from './embed.js?v=20261217-2332-e2be0dcebc';
 import { sceneOf, buildScene, cpuDecider } from './ai/scenes.js?v=20261217-2332-e2be0dcebc';
-import { mountPanelMat } from './lab-panelmat.js?v=20270154000002';
-import { startHandDemo } from './hand-demo.js?v=20270154000003';
+import { mountPanelMat } from './lab-panelmat.js?v=20270155000003';
+import { startHandDemo } from './hand-demo.js?v=20270156000001';
 
 const host = document.getElementById('duel-host'), bar = document.getElementById('bar'), msg = document.getElementById('msg');
 // 場面の撮影台（点検）と同じ口：両方の場にモンスターがいる決まった盤面から始める。CPUは勝手に動かない（デモの間、盤面が変わらない）
@@ -90,10 +92,10 @@ function fit() {
   const q = board.getBoundingClientRect(), hold = sr.getElementById('handHold'), dock = sr.getElementById('dock'), h1 = sr.getElementById('hand1');
   const isFixed = e => e && e.offsetHeight > 0 && getComputedStyle(e).position === 'fixed';
   let bottom = innerHeight - 8;
-  if (isFixed(dock)) bottom = Math.min(bottom, dock.getBoundingClientRect().top - 4);
-  if (isFixed(hold)) bottom = Math.min(bottom, hold.getBoundingClientRect().top + 14);
-  const top = Math.max(innerHeight * .09, (h1 ? h1.getBoundingClientRect().bottom - 18 : 60));
-  const cur = parseFloat(board.style.scale) || 1, nat = q.height / cur, want = Math.min(1, Math.max(.5, (bottom - top) / nat));
+  if (window.__handTop != null) bottom = Math.min(bottom, window.__handTop);   // 手札デモ：盤の下の段が、手札・帯の後ろに隠れないように、手札の上までに収める
+  else { if (isFixed(dock)) bottom = Math.min(bottom, dock.getBoundingClientRect().top - 4); if (isFixed(hold)) bottom = Math.min(bottom, hold.getBoundingClientRect().top + 14); }
+  const top = Math.max(innerHeight * .09, window.__boardTop != null ? window.__boardTop : (h1 ? h1.getBoundingClientRect().bottom - 18 : 60));
+  const cur = parseFloat(board.style.scale) || 1, nat = q.height / cur, want = Math.min(1, Math.max(1, (bottom - top) / nat));
   if (Math.abs(want - cur) > .01) board.style.scale = want.toFixed(3);
   const cdx = innerWidth / 2 - (q.left + q.width / 2);   // 卓を画面の左右の真ん中へ（スマホで右へずれないように）
   if (innerWidth < 700 && Math.abs(cdx) > 2) board.style.marginLeft = ((parseFloat(board.style.marginLeft) || 0) + cdx * .6).toFixed(1) + 'px';

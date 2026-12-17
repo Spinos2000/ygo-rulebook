@@ -15,7 +15,9 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
 
   const st = document.createElement('style');
   st.textContent = `
-  canvas:not(.panelmat):not(.table3d), .tg-layer, #askDlg, #tray, #dock, #hvSwitch, #hand0, #hand1, #handHold, .hand-hold, canvas.hand3d { visibility: hidden !important }
+  canvas:not(.panelmat):not(.table3d), .tg-layer, #askDlg, #tray, #dock, #hvSwitch, #handHold, .hand-hold, canvas.hand3d { visibility: hidden !important }
+  #hand0 .card, #hand1 .card { display: none !important }
+  header { display: none !important }
   #hd { position: fixed; inset: 0; z-index: 60; pointer-events: none; font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; color: #0f1b33 }
   #hd * { box-sizing: border-box }
   #hd .hc { position: absolute; padding: 0; border: 0; background: none; transform-origin: 50% 120%; transition: left .6s cubic-bezier(.3,.8,.3,1), top .6s cubic-bezier(.3,.8,.3,1), transform .6s cubic-bezier(.3,.8,.3,1), opacity .4s, box-shadow .3s; pointer-events: auto; cursor: pointer }
@@ -73,11 +75,13 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
     const W = innerWidth, H = innerHeight, mw = narrow() ? 66 : 92, mh = mw * RATIO, sh = narrow() ? 50 : 52;
     const b = sr.getElementById('board'), bq = b ? b.getBoundingClientRect() : { left: 0, top: 0, width: W, height: H * .6 };
     const ax = sr.querySelector('.phase-axis'), aq = ax ? ax.getBoundingClientRect() : { top: H * .4, height: 24 };
+    window.__handTop = H - sh - mh * .62 - 6;
+    window.__boardTop = bar.getBoundingClientRect().bottom + (narrow() ? 8 : 6) + Math.min(W, 560) * .12 * RATIO * .98 + 4;
     return { W, H, mw, mh, sh, bq, aq, cx: narrow() ? W / 2 : bq.left + bq.width / 2 };
   };
   const clearHd = () => { [...hd.children].forEach(e => e.remove()); };
   const add = (html, css, cls) => { const d = document.createElement('div'); d.innerHTML = html; const e = d.firstElementChild; if (cls) e.classList.add(...cls.split(' ').filter(Boolean)); Object.assign(e.style, css || {}); hd.appendChild(e); return e; };
-  const tag = t => add(`<div class="tag">${t}</div>`, { top: bar.offsetHeight + 4 + 'px' });
+  const tag = t => { let e = bar.querySelector('#hdtag'); if (!e) { e = document.createElement('div'); e.id = 'hdtag'; bar.appendChild(e); } e.textContent = t; };
 
   /* 下のボタン列（いつもある）。［≡］の窓は手札より前（z 120） */
   let strip = null;
@@ -94,7 +98,7 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
   /* ---- 自分の扇 ---- */
   const fanPos = (i, n, g, rise, close) => {
     const t = n > 1 ? i / (n - 1) - .5 : 0, spread = close ? g.mw * .35 * (n - 1) : Math.min(narrow() ? 200 : 330, g.W - g.mw - 24, (n - 1) * g.mw * .86);
-    const base = g.H - g.sh - g.mh + (narrow() ? 24 : 28) - (rise ? g.mh * .92 : 0);
+    const base = (cur === 'chain' ? (narrow() ? g.H - g.sh - 54 - 44 : g.H - g.sh - g.mh * .3) : g.H - g.sh - g.mh * (narrow() ? .62 : .5)) - (rise ? g.mh * .6 : 0);
     return { left: g.cx + t * spread - g.mw / 2, top: base + t * t * 26 * (close ? .3 : 1), rot: close ? 0 : t * 14 };
   };
   const layoutMine = ({ rise = false, close = false, nt = false } = {}) => {
@@ -156,7 +160,7 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
     const lane = add('<div class="lane"></div>', { top: laneTop + 'px', height: g.mh + 24 + 'px' });
     add('<div class="hint">← 横にスクロール →</div>', { top: laneTop - 22 + 'px' });
     const picks = [], items = list.map(s => { const c = mk(s); Object.assign(c.style, { width: g.mw + 'px', height: g.mh + 'px' }); lane.appendChild(c); return c; });
-    add(`<div class="head">${hand ? '墓地へ送る手札を2枚選んでください' : 'デッキから手札に加える1枚を選んでください'}<small id="cnt"></small></div>`, { top: bar.offsetHeight + 6 + 'px' });
+    add(`<div class="head">${hand ? '墓地へ送る手札を2枚選んでください' : 'デッキから手札に加える1枚を選んでください'}<small id="cnt"></small></div>`, narrow() ? { top: bar.offsetHeight + 6 + 'px' } : { top: '110px', left: g.W - 190 + 'px', width: '340px' });
     const big = narrow() ? 100 : 128, bh = big * RATIO, cx = g.cx;
     let shown = null, panel = null, bigEl = null, selBtn = null, okBtn = null, shownAt = 0;
     const cnt = () => {
@@ -183,12 +187,12 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
       shown = c; items.forEach(x => x.classList.toggle('on', x === c));
       if (bigEl) bigEl.remove(); if (panel) panel.remove();
       bigEl = add(`<div class="big">${c.innerHTML}</div>`, { width: big + 'px', height: bh + 'px', left: cx - big / 2 + 'px', top: Math.min(Math.max(g.bq.top + 6, 4), g.aq.top - bh - 10) + 'px' }, frameCls(c));
-      const d = defOf(nameOf(c)), py = g.aq.top + g.aq.height / 2 + 28;
-      panel = add(`<div class="panel"><b>${nameOf(c)}</b><small>${d.kind === 'monster' ? 'モンスター' : d.kind === 'spell' ? '魔法' : d.kind === 'trap' ? '罠' : ''}</small><span class="tx">${(d.text || '').slice(0, 120)}</span></div>`, { left: (narrow() ? 12 : cx - 220) + 'px', width: (narrow() ? g.W - 24 : 440) + 'px', top: py + 'px' });
+      const d = defOf(nameOf(c)), py = narrow() ? g.aq.top + g.aq.height / 2 + 28 : 190;
+      panel = add(`<div class="panel"><b>${nameOf(c)}</b><small>${d.kind === 'monster' ? 'モンスター' : d.kind === 'spell' ? '魔法' : d.kind === 'trap' ? '罠' : ''}</small><span class="tx">${(d.text || '').slice(0, 120)}</span></div>`, { left: (narrow() ? 12 : g.W - 350) + 'px', width: (narrow() ? g.W - 24 : 330) + 'px', top: py + 'px' });
       const by = py + panel.offsetHeight + 6;
       if (!selBtn) { selBtn = add('<button class="btn glow">選択</button>'); selBtn.onclick = pick; if (need > 1) { okBtn = add('<button class="btn dim">決定（あと2枚）</button>'); okBtn.onclick = decide; } }
-      const sw = need > 1 ? 232 : 100; selBtn.style.left = cx - sw / 2 + 'px'; selBtn.style.top = by + 'px';
-      if (okBtn) { okBtn.style.left = cx - sw / 2 + 122 + 'px'; okBtn.style.top = by + 'px'; }
+      const sw = need > 1 ? 232 : 100, bx = narrow() ? cx : g.W - 180; selBtn.style.left = bx - sw / 2 + 'px'; selBtn.style.top = by + 'px';
+      if (okBtn) { okBtn.style.left = bx - sw / 2 + 122 + 'px'; okBtn.style.top = by + 'px'; }
       selBtn.textContent = picks.includes(c) ? '選択をやめる' : '選択'; cnt(); shownAt = Date.now();
     };
     items.forEach(c => c.addEventListener('click', () => { if (shown === c && Date.now() - shownAt < 450) { pick(); return; } show(c); }));
@@ -205,12 +209,13 @@ export function startHandDemo({ host, sr, bar, mat, setTurn }) {
     base(); cur = 'chain'; setTurn(false); grab(); myBase(); lightUp();
     const g = geo(), hdn = defOf('死者蘇生');
     const canHand = src.some(s => s.can), canSet = !!sr.querySelector('#board [data-zone^="0:"] .card.can');
-    tag(canHand || canSet ? '相手の番：本物のエンジンが「発動できる」と返した札だけが光る' : '相手の番：いま発動できる札はありません（光る札なし）');
-    layoutMine({ rise: false }); mine.forEach(c => { c.style.top = parseFloat(c.style.top) - (narrow() ? 86 : 64) + 'px'; });
-    const row = add('<div class="chainrow"><button class="go">チェーンする</button><button>発動しない</button></div>', { bottom: strip.offsetHeight + 'px' });
+    const nCan = sr.querySelectorAll('.card.can').length; window.__canCount = nCan;
+    tag(nCan ? `相手の番：エンジンが「発動できる」と返した札だけが光る（${nCan}枚）` : '相手の番：いま発動できる札はありません（光る札なし）');
+    layoutMine({ rise: false }); 
+    const row = add('<div class="chainrow"><button class="go">チェーンする</button><button>発動しない</button></div>', narrow() ? { bottom: strip.offsetHeight + 'px' } : { top: '286px', left: g.W - 350 + 'px', width: '330px', right: 'auto', borderRadius: '12px', border: '2px solid #0f1b33' });
     const bs = row.querySelectorAll('button'), lab = ['チェーンする', '発動しない'];
     bs.forEach((b, i) => { b.onclick = () => { b.textContent = lab[i] + '（選んだ）'; setTimeout(() => { bs[0].textContent = lab[0]; bs[1].textContent = lab[1]; }, 1200); }; });
-    const belt = add(`<div class="panel belt"><span class="ch">チェーン1</span><b>相手が「${hdn.name || '死者蘇生'}」を発動</b><div class="tx">${hdn.text || ''}</div></div>`, { left: (narrow() ? 8 : g.cx - 230) + 'px', width: (narrow() ? g.W - 16 : 460) + 'px', top: g.aq.top + g.aq.height / 2 + 28 + 'px' });
+    const belt = add(`<div class="panel belt"><span class="ch">チェーン1</span><b>相手が「${hdn.name || '死者蘇生'}」を発動</b><div class="tx">${hdn.text || ''}</div></div>`, { left: (narrow() ? 8 : g.W - 350) + 'px', width: (narrow() ? g.W - 16 : 330) + 'px', top: (narrow() ? g.bq.top + 8 : 190) + 'px' });
     belt.onclick = () => belt.classList.toggle('open');
     mine.forEach(c => c.addEventListener('click', () => { if (c.classList.contains('lit')) bs[0].click(); }));
   }
