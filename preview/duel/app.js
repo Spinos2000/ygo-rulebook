@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-0229-28c8f80df6';
-import { fullThink } from './ai/levels.js?v=20261218-0229-28c8f80df6';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-0229-28c8f80df6';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-0229-28c8f80df6';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-0229-28c8f80df6';
-import { createFxPlugin } from './fx-plugin.js?v=20261218-0229-28c8f80df6';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-0229-28c8f80df6';
-import { sigKey } from './sig.js?v=20261218-0229-28c8f80df6';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-0229-28c8f80df6';
-import { firstEntrance } from './aces.js?v=20261218-0229-28c8f80df6';
-import { RULINGS } from './data/rulings.js?v=20261218-0229-28c8f80df6';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-0229-28c8f80df6';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-0229-28c8f80df6';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-0229-28c8f80df6';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-0249-82257f2d90';
+import { fullThink } from './ai/levels.js?v=20261218-0249-82257f2d90';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-0249-82257f2d90';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-0249-82257f2d90';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-0249-82257f2d90';
+import { createFxPlugin } from './fx-plugin.js?v=20261218-0249-82257f2d90';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-0249-82257f2d90';
+import { sigKey } from './sig.js?v=20261218-0249-82257f2d90';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-0249-82257f2d90';
+import { firstEntrance } from './aces.js?v=20261218-0249-82257f2d90';
+import { RULINGS } from './data/rulings.js?v=20261218-0249-82257f2d90';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-0249-82257f2d90';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-0249-82257f2d90';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-0249-82257f2d90';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261218-0229-28c8f80df6';
+import { joinSiteRoom } from './net/site-room.js?v=20261218-0249-82257f2d90';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261218-0229-28c8f80df6';
-import { CARD_POOL } from './data/cardpool.js?v=20261218-0229-28c8f80df6';
-import { DECKS } from './data/decks.js?v=20261218-0229-28c8f80df6';
-import { SCRIPTS } from './cards/index.js?v=20261218-0229-28c8f80df6';
+} from './engine/game.js?v=20261218-0249-82257f2d90';
+import { CARD_POOL } from './data/cardpool.js?v=20261218-0249-82257f2d90';
+import { DECKS } from './data/decks.js?v=20261218-0249-82257f2d90';
+import { SCRIPTS } from './cards/index.js?v=20261218-0249-82257f2d90';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1248,7 +1248,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261218-0229-28c8f80df6', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261218-0249-82257f2d90', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2332,7 +2332,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261218-0229-28c8f80df6';
+const DUEL_BUILD = '20261218-0249-82257f2d90';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2922,7 +2922,7 @@ function hnOppFan() {
   bd.appendChild(wrap);
 }
 let oppRise = false;
-function closeFan() { if (fan) { fan.layer.remove(); fan = null; } }
+function closeFan() { if (fan) { if (fan.restore) fan.restore(); fan.layer.remove(); fan = null; } }
 function openFan() {
   const r = S.pending.request, key = JSON.stringify([S.step, r.prompt, r.options, S.pending.answers.length]);
   if (fan && fan.key === key) return;
@@ -3057,8 +3057,16 @@ function hnFan(layer, area, els) {
     if (pb) { pb.disabled = !ok; pb.textContent = !ok ? '選べません' : fan.sel.includes(u) ? '選ぶのをやめる' : mine.max > 1 ? '選択' : 'これを選ぶ'; }
     fan.peek = u;
   }
+  // 3Dの演出の霧（キャンバス）と、ふだんの手札の扇は、選ぶ間は消す（扇が2つ重ならない・暗くならない）。閉じたら戻す
+  const hid = [];
+  const hide = el => { if (el) { hid.push([el, el.style.visibility]); el.style.visibility = 'hidden'; } };
+  ROOT.querySelectorAll('canvas').forEach(c => { if (!c.classList.contains('panelmat') && !c.classList.contains('table3d')) hide(c); });
+  const hnd = fan.src === 'hand' ? handEl(fan.p) : null; let dy0 = 90;
+  if (hnd) { const hr = rectOf(hnd), ar = rectOf(area); dy0 = Math.max(40, hr.top + hr.height / 2 - (ar.top + ar.height / 2)); hide(hnd); }
+  fan.restore = () => { hid.forEach(([el, v]) => { el.style.visibility = v; }); };
+  layer.style.background = 'rgba(6,20,14,.5)';
   place(); show();
-  area.animate([{ transform: 'translateY(90px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: fanDur(380), easing: 'cubic-bezier(.2,.9,.25,1)' });
+  area.animate([{ transform: 'translateY(' + dy0 + 'px) scale(.8)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: fanDur(380), easing: 'cubic-bezier(.2,.9,.25,1)' });
   const go = i => { cf = Math.max(0, Math.min(n - 1, i)); place(); show(); };
   area.addEventListener('pointerdown', e => { drag = { x: e.clientX, c0: cf }; moved = false; });
   area.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 8) { moved = true; area.classList.add('drag'); } if (moved) { cf = Math.max(0, Math.min(n - 1, drag.c0 - dx / (cw() * .56))); place(); if (fan.peek !== ids[cur()]) show(); } });
