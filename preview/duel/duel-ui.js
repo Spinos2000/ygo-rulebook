@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-0142-b115d0592b';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-0202-cebf0c9d47';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -567,8 +567,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .fan-pick .card.peek, .fan-area .card.peek { transform: translateY(-12px) scale(1.08); box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px color-mix(in srgb, var(--accent) 70%, transparent); z-index: 80 !important }
 .fan-pick .card.picked { transform: translateY(-16px) scale(1.12); box-shadow: 0 0 0 3px var(--accent), 0 0 22px 6px color-mix(in srgb, var(--accent) 70%, transparent) }
 /* ?hand=new：PCで、自分の手札の下半分が下のボタンの欄に隠れない・「発動したカード」の欄が盤の後ろに隠れない */
-@media (min-width: 861px) { .droot.hn-on #board { max-width: max(300px, calc((100vh - 460px) / 1.14)) } }
-@media (min-width: 861px) { .droot.hn-on #hand0 { margin-bottom: 40px } }
+@media (min-width: 861px) { .droot.hn-on #board { max-width: max(300px, calc((100vh - 395px) / 1.14)) } }
+@media (min-width: 861px) { .droot.hn-on .dock { padding-top: 6px; padding-bottom: 6px; row-gap: 4px } .droot.hn-on #goBtn { min-height: 44px } .droot.hn-on .dock-extra .btn { min-height: 34px } }
+@media (min-width: 861px) { .droot.hn-on #hand0 { margin-bottom: 14px } }
 .droot.hn-on #chain { position: relative; z-index: 9 }
 /* ?hand=new：チェーンの確認は、細い帯だけ（窓で盤を隠さない）。押すのは下のボタン */
 .droot #askDlg.hnb:not([hidden]) { display: block; inset: auto; left: 8px; right: 8px; top: 112px; padding: 0; background: none; pointer-events: none; z-index: 31 }
@@ -579,6 +580,11 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .hnb-tx { font-size: 13px; font-weight: 600; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px }
 .droot #askDlg.hnb.open .hnb-tx { -webkit-line-clamp: unset; max-height: 40vh; overflow: auto }
 @media (min-width: 861px) { .droot.hn-on #chain:not([hidden]) { position: fixed; right: 20px; top: 215px; width: 360px; margin: 0; z-index: 8 } .droot.hn-on:has(#chain:not([hidden])) #logSheet { margin-top: 125px } .droot #askDlg.hnb:not([hidden]) { left: auto; right: 20px; top: 127px; width: 360px } .droot.hn-on:has(#askDlg.hnb:not([hidden])) #detailSheet { visibility: hidden } }
+/* ?hand=new：ドローで手札の段が1段上がる／相手のドローは相手の扇が盤のほうへせり上がる */
+.droot.hn-on #hand0, .droot.hn-on #hand1 { transition: translate .38s cubic-bezier(.2,.9,.25,1) }
+.droot.hn-on #hand0.hn-rise { translate: 0 -96px; position: relative; z-index: 12 }
+.droot.hn-on #hand1.hn-orise { translate: 0 74px; position: relative; z-index: 12 }
+.droot.hn-on .hn-new { box-shadow: 0 0 0 3px #ffe08a, 0 0 22px 8px rgba(255,224,138,.9) !important }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
@@ -1332,7 +1338,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-0142</p>
+    <p class="menu-note ver">版：20261218-0202</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
