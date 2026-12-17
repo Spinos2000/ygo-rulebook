@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-1225-e6f25f9af8';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-1338-06c771bb29';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1210,11 +1210,29 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @media (max-width: 860px) { .phase-axis { width: 90%; gap: 2px; --g: 2px; --gp: 10px; height: 24px } .phase-axis .pa-tick { font-size: 11px; padding: 2px 0 } .droot .table .pstrip .lp { font-size: 22px } .clock .ck-t { font-size: 22px } #side1, #side0, .clock { min-height: 46px !important } }
 
 .cpu-eff { position: relative; z-index: 2; max-width: min(92vw, 440px); margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--edge); text-align: left; max-height: 30vh; overflow-y: auto }
+.fan-layer.cpu .cpu-eff { pointer-events: auto }
+.cpu-eff-ok { display: block; margin: 8px 0 0 auto; min-height: 40px; padding: 6px 20px; border-radius: 999px; border: 2px solid var(--edge); background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 800; cursor: pointer }
 .cpu-eff b { display: block; font-size: 15px; font-weight: 800 } .cpu-eff small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 1px 0 4px } .cpu-eff p { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5 }
 /* 決着の帯：卓の下の段に置くと、大きくした卓と手札の下に埋もれる（先輩 12-17「表示が埋もれていた」）。卓と同じ段の真ん中＝フェイズの枠の所に重ねて、いつも手前に出す */
 .droot:has(#result:not([hidden])) #hand1 { grid-row: 2 } .droot:has(#result:not([hidden])) #board { grid-row: 3 }
 .droot:has(#result:not([hidden])) .phase-axis { visibility: hidden } /* 決着のあとは、フェイズの枠の代わりに帯を出す */
 #result:not([hidden]) { grid-row: 3; grid-column: 1 / -1; align-self: center; justify-self: center; position: relative; z-index: 6; width: max-content; max-width: 88%; padding: 6px 16px; font-size: 15px; line-height: 1.35; text-wrap: balance }
+/* ===== 先輩 12-17：相手のセリフは画面の一番上（LP・時計・相手の手札・3Dの札に重ねない）。LP・時計は縦を縮める ===== */
+.droot #speech[data-side="opp"], .droot.fx-busy #speech { top: max(4px, env(safe-area-inset-top)); transform: translate(-50%, 0); animation: none; width: min(96vw, 640px); max-height: 46px; overflow: hidden }
+.droot #speech[data-side="opp"] .speech-text, .droot.fx-busy #speech .speech-text { display: inline; padding: 3px 10px; border-radius: 10px; background: rgba(20,12,8,.9); font-size: clamp(.82rem, 3.6vw, 1.05rem); font-weight: 800; line-height: 1.3; text-shadow: none; text-wrap: wrap; -webkit-box-decoration-break: clone; box-decoration-break: clone }
+.droot #speech[data-side="opp"] .speech-who, .droot.fx-busy #speech .speech-who { font-size: 11px; padding: 0 6px; margin: 0 6px 0 0; vertical-align: middle }
+#side1, #side0, .clock, #hand1 ~ #side0 { min-height: 38px !important }
+.droot .table .pstrip { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'who lp' 'think lp'; align-items: center; align-content: center; column-gap: 6px; row-gap: 0; padding: 2px 8px; text-align: left; position: relative }
+.droot .table .pstrip .who { grid-area: who; font-size: 12px; justify-content: flex-start; min-width: 0 }
+.droot .table .pstrip .lp { grid-area: lp; font-size: 22px; justify-self: end }
+.droot .table .pstrip .lp::before { font-size: 10px }
+.droot .table .pstrip .think { grid-area: think; position: static; font-size: 11px; font-weight: 700; color: var(--ink); max-width: none; line-height: 1.1; padding-bottom: 0; white-space: nowrap; overflow: visible; text-overflow: clip; letter-spacing: -.02em; justify-self: start; opacity: 1; animation: none }
+.droot .table .pstrip .think::after { display: none }
+.droot .table .pstrip .think[hidden] { display: none }
+.clock { padding: 1px 6px; justify-content: center }
+.clock .ck-t { font-size: 22px; line-height: 1.05 } .clock .ck-a { font-size: 11px; line-height: 1.1 }
+@media (max-width: 860px) { #side1, #side0, .clock { min-height: 34px !important } .droot .table .pstrip .lp { font-size: 20px } .clock .ck-t { font-size: 19px } .droot .table .pstrip { padding: 1px 6px } }
+
 /* デッキ：厚みの縁も入れて、枠の右下と「デッキ」の文字にはみ出さない大きさ・止め位置（先輩 12-17） */
 #board .pile > .card.mini { scale: .86; transform-origin: 35% 20%; margin-bottom: 20px }
 
@@ -1288,7 +1306,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261217-1225</p>
+    <p class="menu-note ver">版：20261217-1338</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261217-1225-e6f25f9af8';
-import { fullThink } from './ai/levels.js?v=20261217-1225-e6f25f9af8';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261217-1225-e6f25f9af8';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261217-1225-e6f25f9af8';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261217-1225-e6f25f9af8';
-import { createFxPlugin } from './fx-plugin.js?v=20261217-1225-e6f25f9af8';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261217-1225-e6f25f9af8';
-import { sigKey } from './sig.js?v=20261217-1225-e6f25f9af8';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261217-1225-e6f25f9af8';
-import { firstEntrance } from './aces.js?v=20261217-1225-e6f25f9af8';
-import { RULINGS } from './data/rulings.js?v=20261217-1225-e6f25f9af8';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261217-1225-e6f25f9af8';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261217-1225-e6f25f9af8';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261217-1225-e6f25f9af8';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261217-1338-06c771bb29';
+import { fullThink } from './ai/levels.js?v=20261217-1338-06c771bb29';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261217-1338-06c771bb29';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261217-1338-06c771bb29';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261217-1338-06c771bb29';
+import { createFxPlugin } from './fx-plugin.js?v=20261217-1338-06c771bb29';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261217-1338-06c771bb29';
+import { sigKey } from './sig.js?v=20261217-1338-06c771bb29';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261217-1338-06c771bb29';
+import { firstEntrance } from './aces.js?v=20261217-1338-06c771bb29';
+import { RULINGS } from './data/rulings.js?v=20261217-1338-06c771bb29';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261217-1338-06c771bb29';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261217-1338-06c771bb29';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261217-1338-06c771bb29';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261217-1225-e6f25f9af8';
+import { joinSiteRoom } from './net/site-room.js?v=20261217-1338-06c771bb29';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261217-1225-e6f25f9af8';
-import { CARD_POOL } from './data/cardpool.js?v=20261217-1225-e6f25f9af8';
-import { DECKS } from './data/decks.js?v=20261217-1225-e6f25f9af8';
-import { SCRIPTS } from './cards/index.js?v=20261217-1225-e6f25f9af8';
+} from './engine/game.js?v=20261217-1338-06c771bb29';
+import { CARD_POOL } from './data/cardpool.js?v=20261217-1338-06c771bb29';
+import { DECKS } from './data/decks.js?v=20261217-1338-06c771bb29';
+import { SCRIPTS } from './cards/index.js?v=20261217-1338-06c771bb29';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -159,7 +159,7 @@ function maybeEndDlg() {
   if (!S || S.winner === null) { if (endShown) { endShown = false; endDlgHide(); } return; }
   if (endShown || !cpuMode() || netMode() || placeholder) return;
   endShown = true; clearTimeout(endDlgT);
-  const wait = () => { if (!S || S.winner === null) return; if ($('.droot.fx-busy')) { endDlgT = setTimeout(wait, 300); return; } endDlgT = setTimeout(showEndDlg, 2600); }; // 真ん中の「あなたの勝ち」の帯を見てから
+  const wait = () => { if (!S || S.winner === null) return; if ($('.droot.fx-busy')) { endDlgT = setTimeout(wait, 300); return; } endDlgT = setTimeout(showEndDlg, Math.max(2600, seq.end + SEQ_GAP - performance.now())); }; // 真ん中の「あなたの勝ち」の帯を見てから
   wait();
 }
 function showEndDlg() {
@@ -206,8 +206,19 @@ function noteOppActivations(prev, next) {
 /** 読む窓を出してよいか。相手が対象などを選んでいる途中は待つ（先に出すと、応答の窓で同じカードがもう1回出る） */
 function noticeReady() { return askNotes.length > 0 && !(S && S.pending && isRemote(S.pending.request.player)); }
 function commit(next) {
+  fxm.a++;
   const prev = S;
   S = next;
+  // 場の見た目が変わる効果（裏返し・攻守の変化・コントロール・場へ出る/出ていく）は、画面を更新した所から見え始める。使った札が墓地へ行くのは、それが見え終わってから
+  if (prev && fxMode() !== 'none') {
+    const onB = z => ['mzone', 'emz', 'szone', 'fzone'].includes(z), used = new Set((next.anim || []).filter(e => e.kind === 'resolve').map(e => e.uid));
+    let ch = false;
+    for (const u of Object.keys(next.cards)) {
+      const n = next.cards[u], o = prev.cards[u]; if (!o || used.has(Number(u)) || used.has(u)) continue;
+      if ((onB(n.zone) || onB(o.zone)) && (n.zone !== o.zone || n.faceUp !== o.faceUp || n.position !== o.position || n.controller !== o.controller || (onB(n.zone) && (defOf(next, u).atk !== defOf(prev, u).atk || defOf(next, u).def !== defOf(prev, u).def)))) { ch = true; break; }
+    }
+    if (ch) { const t = performance.now(); fxmFx('board', null, t, t + 600); }
+  }
   if (prev && prev.winner === null && next.winner !== null) reportResult(prev, next);
   if (prev) play(soundsFor(prev, next));
   if (prev) noteOppActivations(prev, next);
@@ -231,6 +242,47 @@ function fxBlock() { const r = ROOT && ROOT.querySelector('.droot'); if (r) r.cl
  * 記録をつけるだけで、演出の中身や順番は変えない。window.__duel.fxLog で読み、__duel.fxLogClear() で空にする
  */
 const fxLog = [];
+/* 使った魔法・罠は、効果の動きが全部見え終わってから、少し間を置いて墓地へ（先輩 12-17「如何なる時も」）。
+ * fxm＝点検が数える記録：fx＝効果の動き（始まり・終わり）／gr＝墓地へ行き始めた時／a＝何手目か */
+const SPENT_GAP = 800;
+/** 攻撃宣言のあと、読める間を置いてから割れる（先輩 12-17）。battleHold＝宣言を見せ始めた時刻と、その戦闘で壊れうる札 */
+const BATTLE_GAP = 800;
+let battleHold = null;
+const fxmBreak = (uid, t0) => { fxm.br ||= []; fxm.br.push({ uid, gap: Math.round(performance.now() - t0) }); if (fxm.br.length > 100) fxm.br.shift(); };
+async function battleWait(uid) {
+  if (!battleHold || !battleHold.uids.has(uid) || fxMode() === 'none') return;
+  const w = BATTLE_GAP - (performance.now() - battleHold.t0);
+  if (w > 0) await new Promise(res => setTimeout(res, w));
+  await seqStep('break', 700);
+  fxmBreak(uid, battleHold.t0);
+}
+const fxm = (globalThis.__fxm = { fx: [], gr: [], a: 0 });
+/* ===== 1つの順番の列（先輩 12-17）：動きは、前の動きが終わってから SEQ_GAP（約0.8秒）あけて始める。セリフは読み終わるまで列を止める。
+ * seq.log＝点検が数える記録 { k, s, e }（始まり・終わり）。seqStep が待ってから始め、seqFin で終わりを記す */
+const SEQ_GAP = 800;
+const seq = (globalThis.__seq = { end: 0, log: [] });
+async function seqStep(k, nominal) {
+  const last = seq.log[seq.log.length - 1];
+  if (last && last.k === k && performance.now() - last.s < 250) return last; // 同時に動く1つのまとまり（相打ちの2枚など）は1つの動き
+  const w = seq.end + SEQ_GAP - performance.now();
+  if (w > 0 && fxMode() !== 'none') await new Promise(res => setTimeout(res, w));
+  const en = { k, s: performance.now(), e: null };
+  seq.log.push(en); if (seq.log.length > 300) seq.log.shift();
+  if (nominal) { en.e = en.s + nominal; seq.end = Math.max(seq.end, en.e); }
+  return en;
+}
+function seqFin(en) { if (!en || en.e !== null) return; en.e = performance.now(); seq.end = Math.max(seq.end, en.e); }
+function seqMark(k, ms) { const s = performance.now(); seq.log.push({ k, s, e: s + ms }); seq.end = Math.max(seq.end, s + ms); if (seq.log.length > 300) seq.log.shift(); } // 待たせず、記録だけ（宣言・セリフ）
+const fxmFx = (k, uid, s, e) => { fxm.fx.push({ a: fxm.a, k, uid: uid ?? null, s, e: e ?? performance.now() }); if (fxm.fx.length > 400) fxm.fx.shift(); };
+const fxmGrave = uid => { fxm.gr.push({ a: fxm.a, uid, t: performance.now() }); if (fxm.gr.length > 200) fxm.gr.shift(); };
+/** 効果の動きが終わってから SPENT_GAP 経つまで待つ（もう経っていれば待たない） */
+async function spentGap(uid) {
+  if (fxMode() === 'none') return;
+  const now = performance.now(), ends = fxm.fx.filter(x => (x.uid == null || x.uid === uid) && x.e > now - 10000 && x.s < now).map(x => x.e); // 何手目かでなく時間で見る（途中で返事の手が挟まっても効く）
+  const w = ends.length ? SPENT_GAP - (now - Math.max(...ends)) : 0;
+  if (w > 0) await new Promise(res => setTimeout(res, w));
+  await seqStep('grave', 700);
+}
 function fxRec(kind, uid, extra) { fxLog.push({ t: performance.now(), kind, uid: uid ?? null, ...(extra || {}) }); if (fxLog.length > 2000) fxLog.splice(0, fxLog.length - 2000); }
 /** No.26：専用演出の場所は、発動した時に測っておく。演出が始まるまでに盤面が動いた（手札が閉じた等）時は、カードの写しが元のマスからずれて見えるので、盤面が動いた分だけ全部の場所をずらす */
 function followBoard(info) {
@@ -507,10 +559,10 @@ function queueBattleFx(prev, next) {
   for (const j of sigs) if (j.info.landAt && j.info.graves) sigSkip.add(j.info.tgtUid);
   // 演出の無い攻撃と処理：相手の返事を待つ分（oppHold）だけは残す（待ちの有無で手の内が分からないように）。待ちが無ければ何も挟まない
   const waits = typeof oppWait !== 'undefined' && !!oppWait;
+  { const bu = new Set(); for (const x of fresh) if (x.kind === 'battle') { if (x.attacker != null) bu.add(x.attacker); if (x.target != null) bu.add(x.target); } battleHold = bu.size ? { t0: performance.now(), uids: bu } : null; if (bu.size) seqMark('attack', 100); } // 戦闘で壊れる札は、宣言から少し置いてから割れる
   const hits = fresh.filter(x => x.kind === 'battle').map(x => ({ hold: true, seq: x.seq, hit: typeof hitOf === 'function' ? hitOf(prev, x) : null }));
   const quiet = waits ? fresh.filter(x => x.kind === 'resolve' && !with3D.has(x.seq)).map(x => ({ hold: true, seq: x.seq })) : [];
-  if (!waits) hits.forEach(h => h.hit && showDamage(h.hit));
-  const jobs = [...(waits ? hits : []), ...quiet, ...sigs, ...deals].sort((p, q) => p.seq - q.seq);
+  const jobs = [...hits, ...quiet, ...sigs, ...deals].sort((p, q) => p.seq - q.seq);
   // 召喚：素材のカードの位置は今のうちに覚えておき、召喚されたカードの位置は画面を更新してから調べる
   pendingSummons.push(...fresh.filter(x => x.kind === 'summon').map(x => summonInfo(prev, next, x)).filter(Boolean));
   pendingSummons.push(...fresh.filter(x => x.kind === 'search' && isRemote(x.player)).map(x => ({ search: true, uid: x.uid, p: x.player, d: defOf(next, x.uid) })));
@@ -613,28 +665,29 @@ function queueBattleFx(prev, next) {
         let ok = false;
         fxRec('sig', j.srcUid, { key: 'dealing', phase: j.info.deal.phase });
         const left = ['gy', 'banished'].includes(next.cards[j.srcUid]?.zone); // 引くだけの間は、札はまだ場にある
-        if (fxMode() !== 'none') { try { ok = await fxPlugin.tryPluginFx(ROOT, { ...j.info, castUid: j.srcUid, stays: !left }); } catch (e) { console.error(e); } }
+        if (fxMode() !== 'none') { try { ok = await fxPlugin.tryPluginFx(ROOT, { ...j.info, castUid: j.srcUid, stays: true }); } catch (e) { console.error(e); } }
         if (!ok) { fxPlugin.castEnd?.(); pendingSummons.push(...j.back); }
-        else if (left) { byPlugin.add(j.srcUid); dropFlight([j.srcUid]); }
         continue;
       }
       if (j.hold) {
-        try { if (typeof oppHold === 'function') await oppHold(); if (j.hit) showDamage(j.hit); } catch (e) { console.error(e); }
+        try { if (typeof oppHold === 'function') await oppHold(); if (j.hit) { if (battleHold) await new Promise(res => setTimeout(res, Math.max(0, BATTLE_GAP - 150 - (performance.now() - battleHold.t0)))); showDamage(j.hit); } } catch (e) { console.error(e); }
         continue;
       }
       if (j.summon) {
         try {
           if (typeof oppHold === 'function') await oppHold();
-          await playSummon(j.summon);
+          { const en = await seqStep('summon'); await playSummon(j.summon); seqFin(en); }
         } catch (e) { console.error(e); }
         continue;
       }
       if (j.grave) {
         try {
-          if (typeof oppHold === 'function') await oppHold();
+          if (typeof oppHold === 'function' && !j.grave.every(e => e.kind === 'spent')) await oppHold(); // 使った札の墓地は、効果の続きとして間を置いて出す（相手が考え中の間を待たない）
           // 先輩 12-15：効果の処理（ドロー・手札に加える）が全部見え終わってから墓地へ。ドローの表示が続く時は、使った札は後で飛ばす
           const lateOk = e => !(e.kind === 'spent' && drawComing());
-          const shown = await playGraves(j.grave.filter(e => !byPlugin.has(e.uid) && lateOk(e)));
+          const now3d = j.grave.filter(e => !byPlugin.has(e.uid) && lateOk(e));
+          for (const e of now3d) { if (e.kind === 'spent') { await spentGap(e.uid); fxmGrave(e.uid); } else if (e.kind === 'break') await battleWait(e.uid); } // 効果の動きが見え終わってから、間を置いて墓地へ
+          const shown = await playGraves(now3d);
           countGone([...shown]);
           for (const e of j.grave) { const back = handBack.get(e.uid); if (back && !shown.has(e.uid) && !pendingSummons.includes(back)) pendingSummons.push(back); }
         } catch (e) { console.error(e); }
@@ -656,9 +709,13 @@ function queueBattleFx(prev, next) {
       const behindT = j.behind ? setTimeout(behindOpen, j.info.key === 'terra' ? 4000 : j.info.key === 'foolish' ? 1500 : 1300) : null;
       let plugged = false;
       const left = ['gy', 'banished'].includes(next.cards[j.srcUid]?.zone); // まだ場にある札（選ぶ途中・場に残る札）の「使用後」は、墓地へ行く時に出す
-      if (fxMode() !== 'none') { try { plugged = await fxPlugin.tryPluginFx(ROOT, { ...j.info, castUid: j.srcUid, stays: !left }); } catch (e) { console.error(e); } }
+      const seqE = await seqStep('effect');
+      const fxS = performance.now();
+      if (fxMode() !== 'none') { try { plugged = await fxPlugin.tryPluginFx(ROOT, { ...j.info, castUid: j.srcUid, stays: true }); } catch (e) { console.error(e); } } // stays: true＝使った札は部品が墓地へ運ばず、あとで間を置いて対戦の側が出す（先輩 12-17）
+      seqFin(seqE);
+      if (plugged) fxmFx('plugin', j.srcUid, fxS);
       if (!plugged) fxPlugin.castEnd?.(); // 出せなかった時は、発動の演出を消してそのまま進む
-      if (plugged && left) { byPlugin.add(j.srcUid); dropFlight([j.srcUid]); } // 発動した札の「使用後」は差しこみ口が出す
+      
       if (!plugged && j.info.deckPick) fxRec('pick', j.info.deckPick.pick, { key: j.info.key }); // 選んだ札を3Dで見せられなかった時は、合図を残す（デモ版はこれで自分の3Dを出す）
       // 3D演出が動かした札（蘇生・呼び出し）の召喚の知らせは、切り札の登場も含めて重ねない（先輩 12-16：3D演出が優先）
       if (plugged && j.owns) pendingSummons = pendingSummons.filter(s => !(s && s.uid != null && !s.search && !s.handOpen && !s.handAdd && j.owns.has(s.uid)));
@@ -834,7 +891,9 @@ async function playLateGy() {
   const L = lateGy; lateGy = null;
   if (!L) return;
   try {
+    for (const m of L.moves) await spentGap(m.u); // 効果の動き（裏返し・攻守・LP・破壊・特殊召喚…）が見え終わってから
     L.ghosts.forEach(g => g.remove());
+    L.moves.forEach(m => fxmGrave(m.u));
     await Promise.all(L.moves.map((m, i) => flyOne(m, L.P, i)));
   } catch (e) { console.error(e); }
   const l = $('.late-layer'); if (l) l.remove();
@@ -929,9 +988,13 @@ function playPendingSummons() {
   pendingSummons = [];
   const plain = all.filter(j => !jobs.includes(j));
   plain.forEach(announceSummon); // 召喚の知らせは待たせない
+  if (plain.some(j => j && j.uid != null)) { const t = performance.now(); fxmFx('summon', null, t, t + 1000); } // 召喚の動きが見え終わってから、使った札は墓地へ
   // 描き直しで隠した札（特殊召喚など、見せる演出が無い分）は、ここで戻す。戻さないと次の操作まで場に写らない（先輩 12-15）
   for (const j of plain) if (j && j.uid != null && !j.search && !j.handOpen && !j.handAdd) { const el = ROOT.querySelector(`#board [data-uid="${j.uid}"]`); if (el && el.style.visibility === 'hidden') el.style.visibility = ''; }
-  if (!jobs.length) return false;
+  if (!jobs.length) {
+    if (typeof lateGy !== 'undefined' && lateGy && fxN === 0) { fxN++; fxBlock(); playLateGy().then(() => { fxN = Math.max(0, fxN - 1); fxBlock(); render(); }); return true; } // 召喚などの動きだけの時も、取っておいた札は必ず墓地へ（間を置いて）
+    return false;
+  }
   fxN++; fxBlock();
   (async () => {
     for (const j of jobs) {
@@ -1182,7 +1245,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261217-1225-e6f25f9af8', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261217-1338-06c771bb29', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1372,8 +1435,10 @@ let tgFollowT = null;
 function renderTargets() {
   clearTimeout(tgFollowT);
   let layer = $('.tg-layer');
-  const links = S.chain.filter(l => l.targets.length);
-  if (!links.length) { if (layer) layer.remove(); return; }
+  // 矢印は、札が場に置かれて演出が止まってから出す（先輩 12-17：札が出る前から矢印が出ていた）
+  const links = fxN > 0 || pendingMoves ? [] : S.chain.filter(l => l.targets.length);
+  if (!links.length) { if (layer) layer.remove(); if (S.chain.some(l => l.targets.length)) tgFollowT = setTimeout(() => { if (S && ROOT && ROOT.querySelector('.droot')) renderTargets(); }, 250); return; }
+  (globalThis.__seq.ar ||= []).push({ t: performance.now(), early: fxN > 0 }); if (globalThis.__seq.ar.length > 100) globalThis.__seq.ar.shift();
   // No.26：盤面が動いても（手札の開け閉め・画面のスクロールなど）、対象の枠と矢印がカードからずれないように、出ている間は測り直し続ける
   tgFollowT = setTimeout(() => { if (S && ROOT && ROOT.querySelector('.droot')) renderTargets(); }, 250);
   if (!layer) { layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); layer.setAttribute('class', 'tg-layer'); layer.setAttribute('aria-hidden', 'true'); $('.droot').appendChild(layer); }
@@ -1414,6 +1479,7 @@ function speak(text, side = 'opp') {
   if (!el || !text) return;
   el.querySelector('.speech-who').textContent = side === 'opp' ? NAME(CPU) : NAME(0);
   el.querySelector('.speech-text').textContent = text;
+  seqMark('speech', readMs(text)); // セリフは読み終わるまで、次の動きを始めない
   el.dataset.side = side;
   el.classList.toggle('long', text.length > 22);
   const total = Math.round(readMs(text) / .7); // 出入りの分（全体の3割）を足して、読める間は出し続ける
@@ -2244,7 +2310,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261217-1225-e6f25f9af8';
+const DUEL_BUILD = '20261217-1338-06c771bb29';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3182,8 +3248,9 @@ async function cpuSearchFx(j) {
   layer.querySelector('.fan-head b').textContent = `${NAME(j.p)}が「${d.name}」を手札に加えます`;
   await pick.animate([{ transform: 'rotate(0deg) scale(1.3) scaleX(0)' }, { transform: 'rotate(0deg) scale(1.3)' }], { duration: fanDur(180), fill: 'forwards' }).finished;
   // 相手が手札に加えた札（サーチで見せた札）は、効果の窓も出す（先輩 12-17）
-  { const eff = document.createElement('div'); eff.className = 'cpu-eff'; eff.innerHTML = `<b>${esc(d.name)}</b><small>${esc(cardTypeText(d))}</small><p>${esc(d.text || '')}</p>`; layer.appendChild(eff); }
-  await new Promise(res => setTimeout(res, fanDur(1500)));
+  { const eff = document.createElement('div'); eff.className = 'cpu-eff'; eff.innerHTML = `<b>${esc(d.name)}</b><small>${esc(cardTypeText(d))}</small><p>${esc(d.text || '')}</p>`; eff.insertAdjacentHTML('beforeend', '<button type="button" class="cpu-eff-ok">確認した</button>'); layer.appendChild(eff); }
+  // 窓は、こちらが「確認した」を押すまで出したまま（先輩 12-17）。演出なしの時・画面を離れた時は待たない
+  await new Promise(res => { const b = layer.querySelector('.cpu-eff-ok'); if (!b || fxMode() === 'none') return setTimeout(res, 300); b.addEventListener('click', res, { once: true }); const iv = setInterval(() => { if (!layer.isConnected || !S || S.winner !== null) { clearInterval(iv); res(); } }, 500); b.addEventListener('click', () => clearInterval(iv), { once: true }); });
   pick.dataset.rot = '0';
   await flyTo(pick, centerOf(rectOf(hand)), { dur: 420, scale: .4, fade: true });
   shakePile(j.p);
@@ -3347,6 +3414,7 @@ async function flyOne(m, P, i) {
   const destEl = ROOT.querySelector(`#board [data-uid="${m.u}"], #hand0 [data-uid="${m.u}"], #hand1 [data-uid="${m.u}"]`);
   const toR = destEl ? destEl.getBoundingClientRect() : (ROOT.querySelector(`#board [data-pile="${m.toP}:${m.to}"]`) || {}).getBoundingClientRect?.();
   if (!fromR || !toR) return;
+  if (m.to === 'gy' || m.to === 'banished') await battleWait(m.u); // 戦闘で壊れる札は、宣言から少し置いてから
   fxRec('fly', m.u, { from: `${m.fromP}:${m.from}`, to: `${m.toP}:${m.to}` });
   // 盤面のカードと同じ大きさの写しを作る（山札などのマスから出る時は、カードの大きさにそろえる）
   const w = destEl ? toR.width : Math.min(fromR.width, toR.width) * .72;
@@ -3430,7 +3498,8 @@ function playPendingMoves() {
   if (!pendingMoves || (fxN > 0)) return false;
   const P = pendingMoves; pendingMoves = null;
   // 効果の処理でドロー・手札に加える表示が続く時は、使った魔法・罠は先に飛ばさず、その表示が終わってから墓地へ（先輩 12-15）
-  const late = drawComing() ? P.moves.filter(m => m.to === 'gy' && m.d && m.d.kind !== 'monster' && !(P.cost && P.cost.has(m.u)) && wasResolved(m.u)) : [];
+  // 使った魔法・罠は、ドローの表示が続く時だけでなく、いつも取っておく（効果の動きと画面の更新が見え終わってから、間を置いて墓地へ。先輩 12-17）
+  const late = P.moves.filter(m => m.to === 'gy' && m.d && m.d.kind !== 'monster' && !(P.cost && P.cost.has(m.u)) && wasResolved(m.u));
   fxN++; fxBlock();
   if (typeof oppStart === 'function') oppStart((P.casts || []).some(c => c.me));
   (async () => {
@@ -3461,7 +3530,7 @@ function playPendingMoves() {
       // デッキの上から墓地へ送るカード（光の援軍など）：まず表にして中央に並べて見せてから、墓地へ送る
       const mill = restM.filter(m => m.from === 'deck' && m.to === 'gy' && !P.milled?.has(m.u));
       if (mill.length) await revealMill(mill, P);
-      await Promise.all(restM.map((m, i) => flyOne(m, P, i)));
+      { const s0 = performance.now(); await Promise.all(restM.map((m, i) => flyOne(m, P, i))); if (restM.length) fxmFx('move', null, s0); }
       if (P.win !== null) { await banner(P.win === 'draw' ? '引き分け' : `${resultText(P.win, cpuMode() || netMode(), ME())}${P.win === ME() || !(cpuMode() || netMode()) ? '！' : '…'}`, P.win === ME() || !(cpuMode() || netMode()) ? 'win' : 'lose', 1800); flushEndSpeech(); }
       else if (P.turn !== null) {
         const text = cpuMode() ? (P.turn === 0 ? 'あなたのターン' : 'CPUのターン') : `${NAME(P.turn)}のターン`;
@@ -3473,7 +3542,7 @@ function playPendingMoves() {
     const l = $('.fly-layer'); if (l) l.innerHTML = '';
     if (late.length) { // 取っておく札は、元の場所に写しで残す
       const ghosts = late.map(m => { const r = P.from.get(m.u); if (!r) return null; const g = ghost(m, { left: r.left, top: r.top + (r.height - r.width * 86 / 59) / 2, width: r.width }); lateLayer().appendChild(g); return g; }).filter(Boolean);
-      lateGy = { moves: late, P, ghosts };
+      lateGy = lateGy ? { moves: [...lateGy.moves, ...late], P: lateGy.P, ghosts: [...lateGy.ghosts, ...ghosts] } : { moves: late, P, ghosts }; // 続けて来た分は足す（前の札を失わない）
     }
     fxN = Math.max(0, fxN - 1); fxBlock();
     render();
@@ -3487,6 +3556,7 @@ function tweenLp(el, p, to) {
   lpShown[p] = to;
   if (from === to || fxMode() === 'none') { el.textContent = to; return; }
   const t0 = performance.now(), id = ++lpAnim[p], d = dur(600);
+  fxmFx('lp', null, t0, t0 + d);
   const step = now => {
     if (id !== lpAnim[p]) return;
     const k = Math.min(1, (now - t0) / d), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));

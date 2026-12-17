@@ -33,8 +33,8 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261217-1225-e6f25f9af8';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261217-1225-e6f25f9af8';
+import { mountDuel } from './embed.js?v=20261217-1338-06c771bb29';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261217-1338-06c771bb29';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -99,6 +99,24 @@ if (!sc) {
           was = closed;
         }
       }
+      // 使った札が墓地へ行き始めた時と、同じ手の効果の動き（裏返し・破壊・LP・召喚…）が見え終わった時の間。0.25秒より短ければ「墓地が先・同時（間が足りない）」
+      const m = window.__fxm || { fx: [], gr: [] }, bad = [];
+      for (const g of m.gr) {
+        const ends = m.fx.filter(x => (x.uid == null || x.uid === g.uid) && x.e > g.t - 10000 && x.s < g.t).map(x => x.e);
+        if (!ends.length) continue;
+        const gap = g.t - Math.max(...ends); if (gap < 250) bad.push({ uid: g.uid, gap: Math.round(gap), a: g.a });
+      }
+      { // 1つの順番の列：動きの始まり・終わりを並べ、重なり・間が短い（0.6秒未満）・セリフを読み終わる前に次が始まった・矢印が先に出た回数を数える
+        const q = window.__seq || { log: [], ar: [] }, L = q.log.filter(x => x.e !== null).sort((p, r) => p.s - r.s); let mx = -1e12, ov = 0, sh = 0, sp = 0; const gaps = [], bad = [];
+        L.forEach((x, i) => {
+          if (x.k !== 'speech' && i > 0) { const g = x.s - mx; gaps.push(x.k + ':' + Math.round(g)); if (g < 0) { ov++; bad.push(x.k + ' 重なり ' + Math.round(g)); } else if (g < 600) { sh++; bad.push(x.k + ' 間が短い ' + Math.round(g)); } }
+          if (x.k !== 'speech') L.filter(y => y.k === 'speech' && y.s < x.s && x.s < y.e - 50).forEach(() => { sp++; bad.push(x.k + ' セリフ中に開始'); });
+          mx = Math.max(mx, x.e);
+        });
+        res.seq = { n: L.length, overlap: ov, short: sh, speechEarly: sp, arrowEarly: (q.ar || []).filter(z => z.early).length, arrows: (q.ar || []).length, gaps, bad: bad.slice(0, 8), steps: L.map(x => x.k + '@' + Math.round(x.s % 100000) + '-' + Math.round(x.e % 100000)) };
+      }
+      res.battle = { n: (m.br || []).length, bad: (m.br || []).filter(b => b.gap < 450).length, gaps: (m.br || []).map(b => b.gap) };
+      res.grave = { n: m.gr.length, bad: bad.length, gaps: m.gr.map(g => { const e = m.fx.filter(x => (x.uid == null || x.uid === g.uid) && x.e > g.t - 10000 && x.s < g.t).map(x => x.e); return e.length ? Math.round(g.t - Math.max(...e)) : null; }), log: bad.slice(0, 8) };
       return res;
     };
     return { out };
@@ -113,6 +131,7 @@ if (!sc) {
       if (!st || !a) return { ok: false, msg: '手が無い' };
       const sp = st.spec;
       if (sp.do === 'wait') return { ok: true };
+      if (sp.do === 'tap') { const b = root().querySelector(sp.sel); if (!b) return { ok: false, msg: 'ボタンが無い' }; b.click(); return { ok: true }; }
       if (sp.do === 'pile') { a.pile(sp.who, sp.kind); return { ok: true }; }
       if (sp.do === 'view') { const b = root().querySelector(`#hvSwitch [data-hv="${sp.mode}"]`); if (!b) return { ok: false, msg: '見え方のボタンが無い' }; b.click(); return { ok: true }; }
       const act = actionFor(a.state(), sp);

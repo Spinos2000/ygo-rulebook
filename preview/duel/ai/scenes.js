@@ -1,7 +1,7 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-1225-e6f25f9af8';
-import { CARD_POOL } from '../data/cardpool.js?v=20261217-1225-e6f25f9af8';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-1338-06c771bb29';
+import { CARD_POOL } from '../data/cardpool.js?v=20261217-1338-06c771bb29';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -25,7 +25,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                   
+                                                
                                                                    
                         
                             
@@ -139,7 +139,7 @@ export const SCENES          = [
     check: '相手がデッキから探して見せた札の横（下）に、札の名前・種類・効果の文の窓が出る。相手の手札は裏のまま',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER] }, { hand: ['5328', FILLER], deck: ['5017', '5244', '5503'] }],
     cpu: [{ code: '5328', zone: 'hand' }],
-    steps: [{ name: 'CPUのサーチを見る', spec: { do: 'wait' }, shots: [7000, 7600, 8200, 8800, 9400, 10000, 10800, 11600] }],
+    steps: [{ name: 'CPUのサーチを見る（窓が出たまま止まる）', spec: { do: 'wait' }, shots: [7000, 8000, 9000, 10000, 12000, 14000] }, { name: '確認した を押す', spec: { do: 'tap', sel: '.cpu-eff-ok' }, shots: [300, 900, 1800] }],
   },
   {
     id: 'draw-open', title: '自分のドローで手札が開く', say: '自分のターンでドローしたら手札を展開している状態に必ずしてください',
@@ -147,6 +147,55 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER] }, { hand: [FILLER, FILLER] }],
     cpu: [],
     steps: [{ name: '操作の形にする', spec: { do: 'view', mode: 'ops' }, shots: [300] }, { name: '自分の番になる', spec: { do: 'wait' }, shots: [1500, 3500, 6000] }],
+  },
+  {
+    id: 'attack-break', title: '攻撃が通って割れる', say: '攻撃宣言のあと、間を置いてから割れるように（先輩 12-17）',
+    check: '攻撃宣言 → 読める間 → 相手のモンスターが割れる',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['7094'], hand: [FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '7094' }, shots: [300, 700, 1100, 1500, 2000, 2600, 3400] }],
+  },
+  {
+    id: 'attack-both', title: '相打ち', say: '攻撃宣言のあと、間を置いてから割れるように（先輩 12-17）',
+    check: '攻撃宣言 → 読める間 → 両方が割れる',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['6118'], hand: [FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '6118' }, shots: [300, 700, 1100, 1500, 2000, 2600, 3400] }],
+  },
+  {
+    id: 'attack-direct', title: '直接攻撃', say: '攻撃宣言のあと、間を置いてから割れるように（先輩 12-17）',
+    check: '攻撃宣言 → 読める間 → LPが減る数字',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: null }, shots: [300, 700, 1100, 1500, 2000, 2600, 3400] }],
+  },
+  {
+    id: 'moon-grave', title: '月の書：裏返ってから墓地へ', say: '月の書を発動した際にモンスターが裏返ると同時に月の書が墓地に行った。裏返る、その後で墓地へ、を間を開けて',
+    check: '相手のモンスターが裏守備に裏返る → 少し間 → 月の書が墓地へ。同時にならない',
+    sides: [{ hand: ['5432', FILLER], mzone: ['6118'] }, { mzone: ['7094'], hand: [FILLER] }],
+    steps: [{ name: '月の書を発動', spec: { do: 'activate', code: '5432' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
+  },
+  {
+    id: 'opp-moon-grave', title: '相手の月の書', say: '全てのカードは効果処理後にそのカードが墓地に行くように。如何なる時も（相手の番）',
+    check: '自分のモンスターが裏返る → 少し間 → 相手の月の書が墓地へ',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], hand: [FILLER] }, { hand: ['5432', FILLER] }],
+    cpu: [{ code: '5432', zone: 'hand' }],
+    steps: [{ name: 'CPUの月の書を見る', spec: { do: 'wait' }, shots: [1500, 2500, 3500, 4500, 5500, 7000] }],
+  },
+  {
+    id: 'cyclone-grave', title: 'サイクロン：壊れてから墓地へ', say: '全てのカードは効果処理後にそのカードが墓地に行くように（破壊）',
+    check: '相手の伏せ札が壊れる → 少し間 → サイクロンが墓地へ',
+    sides: [{ hand: ['4909', FILLER] }, { set: ['4355'], hand: [FILLER] }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
+  },
+  {
+    id: 'revive-grave', title: '死者蘇生：特殊召喚してから墓地へ', say: '全てのカードは効果処理後にそのカードが墓地に行くように（特殊召喚）',
+    check: '墓地のモンスターが場に出る → 少し間 → 死者蘇生が墓地へ',
+    sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { hand: [FILLER] }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
+  },
+  {
+    id: 'shrink-grave', title: '収縮：攻撃力が変わってから墓地へ', say: '全てのカードは効果処理後にそのカードが墓地に行くように（攻守の変化）',
+    check: '相手モンスターの攻撃力が半分になる → 少し間 → 収縮が墓地へ',
+    sides: [{ hand: ['5355', FILLER], mzone: ['6118'] }, { mzone: ['7094'], hand: [FILLER] }],
+    steps: [{ name: '収縮を発動', spec: { do: 'activate', code: '5355' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
   },
   {
     id: 'card-look', title: '札の見た目をそろえる（立体）', say: 'ドローした直後の手札も3Dにして、引いた直後とその後でデザインに差がないように。効果の窓なども全て3Dのものに統一',
@@ -199,7 +248,7 @@ export function buildScene(sc       )            {
 const codeOf = (s           , uid        ) => s.cards[uid].code;
 /** 手（Spec）を、いま出せる行動の中から探す。無ければ null */
 export function actionFor(s           , spec      )                {
-  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait' || spec.do === 'pile') return null;
+  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait' || spec.do === 'pile' || spec.do === 'tap') return null;
   const legal = legalActions(s);
   if (spec.do === 'pass') return legal.find(a => a.type === 'pass') ?? null;
   if (spec.do === 'endTurn') return legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? null; // メインからは、エンドフェイズへ→ターン終了の2手
