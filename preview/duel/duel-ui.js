@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-0444-3cec4c527c';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-0452-9083e054af';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -592,6 +592,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.hn-on #board { transform-style: preserve-3d; overflow: visible }
 .droot.hn-on #hand1 .card { display: none !important } .droot.hn-on #hand1 + canvas.hand3d { display: none !important } /* 立体の面（table3d・hand3d）が、隠した相手の手札を札の四角から描いて、茶色い切れはしが出るのを防ぐ */
 .hn-ofan { position: absolute; left: 50%; top: 10%; width: 0; height: 0; transform-style: preserve-3d; pointer-events: none; z-index: 30; transition: top .45s cubic-bezier(.2,.9,.25,1) }
+.hn-oc { background: var(--back-img) center / 100% 100% no-repeat, #5e3517; border: 1.5px solid #24150b; border-radius: 5px; display: block; box-sizing: border-box } /* 「.card」にしない：立体の卓（table3d）が盤の中の .card を全部、自分の厚みと影つきで描き直してしまい、扇の下に茶色い切れはしが出るため */
 .hn-oc { position: absolute !important; transform-origin: 50% 100%; box-shadow: 0 0 0 1px rgba(255,235,200,.35); margin: 0 !important; bottom: auto !important }
 /* ?hand=new（スマホ）：一番下に細い列、その上に手札。チェーンの時はさらにその上に［チェーンする］［発動しない］ */
 #hnBar { display: none }
@@ -1361,7 +1362,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-0444</p>
+    <p class="menu-note ver">版：20261218-0452</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
