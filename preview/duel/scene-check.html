@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261218-0202-cebf0c9d47';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261218-0202-cebf0c9d47';
-import { cpuDecide } from './ai/cpu.js?v=20261218-0202-cebf0c9d47';
+import { mountDuel } from './embed.js?v=20261218-0229-28c8f80df6';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261218-0229-28c8f80df6';
+import { cpuDecide } from './ai/cpu.js?v=20261218-0229-28c8f80df6';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -68,7 +68,7 @@ if (!sc) {
     }
     if (clickIf('#askDlg:not([hidden]) [data-askok]')) return;
     if (clickIf('#askDlg:not([hidden]) [data-act=\'{"type":"pass"}\']')) return;
-    if (q.get('hold') !== '1' && S.pending && a.actor() === 0 && performance.now() - lastAct > 900) {
+    if (q.get('hold') !== '1' && !sc.hold && S.pending && a.actor() === 0 && performance.now() - lastAct > 900) {
       const key = 'pend:' + S.pending.request.prompt; const t0 = seen.get(key) ?? performance.now(); seen.set(key, t0);
       if (performance.now() - t0 > 1000) { seen.delete(key); lastAct = performance.now(); a.act(answerFor(S, sc.auto && sc.auto[autoAt++])); }
     }

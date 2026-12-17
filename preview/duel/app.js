@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-0202-cebf0c9d47';
-import { fullThink } from './ai/levels.js?v=20261218-0202-cebf0c9d47';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-0202-cebf0c9d47';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-0202-cebf0c9d47';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-0202-cebf0c9d47';
-import { createFxPlugin } from './fx-plugin.js?v=20261218-0202-cebf0c9d47';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-0202-cebf0c9d47';
-import { sigKey } from './sig.js?v=20261218-0202-cebf0c9d47';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-0202-cebf0c9d47';
-import { firstEntrance } from './aces.js?v=20261218-0202-cebf0c9d47';
-import { RULINGS } from './data/rulings.js?v=20261218-0202-cebf0c9d47';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-0202-cebf0c9d47';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-0202-cebf0c9d47';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-0202-cebf0c9d47';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-0229-28c8f80df6';
+import { fullThink } from './ai/levels.js?v=20261218-0229-28c8f80df6';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-0229-28c8f80df6';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-0229-28c8f80df6';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-0229-28c8f80df6';
+import { createFxPlugin } from './fx-plugin.js?v=20261218-0229-28c8f80df6';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-0229-28c8f80df6';
+import { sigKey } from './sig.js?v=20261218-0229-28c8f80df6';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-0229-28c8f80df6';
+import { firstEntrance } from './aces.js?v=20261218-0229-28c8f80df6';
+import { RULINGS } from './data/rulings.js?v=20261218-0229-28c8f80df6';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-0229-28c8f80df6';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-0229-28c8f80df6';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-0229-28c8f80df6';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261218-0202-cebf0c9d47';
+import { joinSiteRoom } from './net/site-room.js?v=20261218-0229-28c8f80df6';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261218-0202-cebf0c9d47';
-import { CARD_POOL } from './data/cardpool.js?v=20261218-0202-cebf0c9d47';
-import { DECKS } from './data/decks.js?v=20261218-0202-cebf0c9d47';
-import { SCRIPTS } from './cards/index.js?v=20261218-0202-cebf0c9d47';
+} from './engine/game.js?v=20261218-0229-28c8f80df6';
+import { CARD_POOL } from './data/cardpool.js?v=20261218-0229-28c8f80df6';
+import { DECKS } from './data/decks.js?v=20261218-0229-28c8f80df6';
+import { SCRIPTS } from './cards/index.js?v=20261218-0229-28c8f80df6';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1248,7 +1248,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261218-0202-cebf0c9d47', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261218-0229-28c8f80df6', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1994,6 +1994,7 @@ function renderBoard() {
   snapBoardLook(); // No.37：描き直す前の盤面のカードを覚えておく（演出の写しを盤面と同じ見た目にするため）
   $('#board').innerHTML = cells.join('');
   if (keep) $('#board').prepend(keep);
+  if (HN) hnOppFan();
   $('#board').append(keepAx || phaseAxis()); // フェイズの軸は、描き直しても同じ要素を使う（点滅・ずれていく動きが途切れない）
 }
 /** 盤の真ん中の空き段に置く、フェイズの軸（表示だけ。進めるのは下の枠のボタン）。DP SP M1 BP M2 EP の目盛りと、今のフェイズを囲んで点滅しながら右へずれていく印 */
@@ -2331,7 +2332,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261218-0202-cebf0c9d47';
+const DUEL_BUILD = '20261218-0229-28c8f80df6';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2906,6 +2907,21 @@ function glowPile(p) {
 /** ?hand=new：新しい手札の動き（旗が無い時は何も変わらない） */
 const HN = (() => { try { return new URLSearchParams(location.search).get('hand') === 'new'; } catch { return false; } })();
 const HN_OPPFAN = (() => { try { return new URLSearchParams(location.search).get('oppfan') === 'left' ? 'left' : 'right'; } catch { return 'right'; } })();
+/** ?hand=new：相手の手札を、卓（#board の3D）の奥の端に立てた扇にする。右端が一番手前（&oppfan=left で左端が手前）。中身は見えない（裏） */
+function hnOppFan() {
+  const bd = $('#board'); if (!bd || !S) return;
+  bd.querySelectorAll('.hn-ofan').forEach(e => e.remove());
+  const n = S.players[OPP()].hand.length; if (!n) return;
+  const ow = bd.clientWidth * (narrow() ? .15 : .13), oh = ow * 86 / 59;
+  const wrap = document.createElement('div'); wrap.className = 'hn-ofan'; wrap.style.top = oppRise ? '34%' : '2%';
+  for (let k = 0; k < n; k++) {
+    const t = n > 1 ? k / (n - 1) - .5 : 0, c = document.createElement('span'); c.className = 'card back hn-oc'; wrap.appendChild(c);
+    Object.assign(c.style, { width: ow + 'px', height: oh + 'px', left: -ow / 2 + 'px', top: -oh + 'px', zIndex: String(HN_OPPFAN === 'left' ? n - k : k + 1),
+      transform: 'translate3d(' + (t * (n - 1) * ow * .68).toFixed(1) + 'px, ' + (t * t * ow * .9).toFixed(1) + 'px, 0) rotateX(-78deg) rotateY(' + (-t * 34).toFixed(1) + 'deg)' });
+  }
+  bd.appendChild(wrap);
+}
+let oppRise = false;
 function closeFan() { if (fan) { fan.layer.remove(); fan = null; } }
 function openFan() {
   const r = S.pending.request, key = JSON.stringify([S.step, r.prompt, r.options, S.pending.answers.length]);
@@ -3166,11 +3182,13 @@ async function handAddFx(j) {
   if (!hand) return;
   if (HN) { // ?hand=new：全画面の幕はやめ、手札の段が1段上がって、加わった札が光り、また下がる。相手の手札は盤のほうへせり上がる
     const mine = j.p === ME(), ms = fanDur(1300);
-    hand.classList.add(mine ? 'hn-rise' : 'hn-orise');
+    $('.droot').classList.remove('hand-lifted'); // 手札を隠す印は外す（隠したままだと、ドローの後に手札が消えて見えない）
+    if (mine && narrow() && !trayOpen && trayMayOpen()) setTray(true); // しまっていた手札は、ドローで開く
+    if (mine) hand.classList.add('hn-rise'); else { oppRise = true; const w = $('#board .hn-ofan'); if (w) w.style.top = '34%'; }
     const news = j.added.map(u => hand.querySelector('[data-uid="' + u + '"]')).filter(Boolean);
     news.forEach(el => el.classList.add('hn-new'));
     await new Promise(res => setTimeout(res, ms));
-    hand.classList.remove('hn-rise', 'hn-orise'); news.forEach(el => el.classList.remove('hn-new'));
+    hand.classList.remove('hn-rise'); if (!mine) { oppRise = false; const w = $('#board .hn-ofan'); if (w) w.style.top = '2%'; } news.forEach(el => el.classList.remove('hn-new'));
     await new Promise(res => setTimeout(res, fanDur(350)));
     return;
   }

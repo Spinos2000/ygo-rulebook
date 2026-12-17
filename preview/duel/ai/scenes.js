@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-0202-cebf0c9d47';
-import { CARD_POOL } from '../data/cardpool.js?v=20261218-0202-cebf0c9d47';
-import { DECKS } from '../data/decks.js?v=20261218-0202-cebf0c9d47';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-0229-28c8f80df6';
+import { CARD_POOL } from '../data/cardpool.js?v=20261218-0229-28c8f80df6';
+import { DECKS } from '../data/decks.js?v=20261218-0229-28c8f80df6';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -31,7 +31,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                 
                                                                    
                         
-                            
+                                                                    
                          
                          
                                                                         
@@ -220,7 +220,7 @@ export const SCENES          = [
   {
     id: 'hn-draw', title: '新しい手札の動き：ドローで手札の段が上がる／相手のドロー（?hand=new）', say: 'ドローで手札が1段上がる・相手のドローは相手の扇がせり上がる',
     check: '自分のドローで手札が1段上がり、加わった札が光って下がる。相手のドローでは相手の扇が盤のほうへせり上がる',
-    first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER], deck: ['5017', '5244', '5503'] }, { hand: [FILLER, FILLER], deck: ['5017', '5244', '5503'] }],
+    first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER], deck: ['5017', '5244', '5503'] }, { hand: [FILLER, FILLER, '5017', '5244', '5503'], deck: ['5017', '5244', '5503'] }],
     cpu: [],
     steps: [{ name: '相手の番が終わって、自分がドローする', spec: { do: 'wait' }, shots: [500, 1000, 1500, 2000, 2500, 3000, 3600] }],
   },
@@ -234,7 +234,8 @@ export const SCENES          = [
     id: 'hn-hand', title: '新しい手札の動き：手札から選ぶ（?hand=new）', say: '手札からの選択は扇のままずいっと前に出る',
     check: '手札の扇のまま前に出て、真ん中の札が大きく映り、効果が読める。選んだら元に戻る',
     sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
-    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [1500, 2600, 3600] }],
+    hold: true,
+    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [3000, 4500, 6000] }, { name: '3枚目を真ん中に', spec: { do: 'tap', sel: '.fan-area .card:nth-child(3)' }, shots: [700] }, { name: '選ぶ', spec: { do: 'tap', sel: '[data-hnpick]' }, shots: [500, 1500] }],
   },
   {
     id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
