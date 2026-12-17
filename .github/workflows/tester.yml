@@ -1,0 +1,59 @@
+# 試作版の点検を1時間ごとに自動で回す（ロボット）。絵は1枚も残さない（--no-img）。
+# 結果は「数と場面の名前だけ」の JSON を、枝 tester-results に日時の名前で足す。
+name: tester
+on:
+  schedule: [{ cron: '17 * * * *' }]
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ['.github/workflows/tester.yml', '.github/tester/**']
+permissions:
+  contents: write
+concurrency:
+  group: tester
+  cancel-in-progress: false
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      BASE: https://spinos2000.github.io/ygo-rulebook/preview/duel
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: '.github', sparse-checkout-cone-mode: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 道具を入れる
+        working-directory: .github/tester
+        run: npm install --no-audit --no-fund
+      - name: 場面の点検（絵は残さない）
+        id: shots
+        working-directory: .github/tester
+        continue-on-error: true
+        run: |
+          START=$(date +%s)
+          node shots.mjs --base "$BASE" --no-build --no-img --soft --warm 9000 --chrome "$(command -v google-chrome)" --out "$RUNNER_TEMP/out"
+          echo "sec=$(( $(date +%s) - START ))" >> "$GITHUB_OUTPUT"
+        # ここに手順を足せる：CPU同士の自動対戦（scripts/selfplay.mjs ができたら、下の「自動対戦」を有効にする）
+      - name: 自動対戦（scripts/selfplay.mjs ができたら）
+        if: ${{ hashFiles('.github/tester/selfplay.mjs') != '' }}
+        working-directory: .github/tester
+        continue-on-error: true
+        run: node selfplay.mjs --base "$BASE" --no-img --out "$RUNNER_TEMP/out"
+      - name: 結果の枝（tester-results）に足す
+        run: |
+          set -e
+          [ -n "$(ls "$RUNNER_TEMP/out" 2>/dev/null)" ] || { echo "結果がありません"; exit 1; }
+          NAME="$(date -u +%Y%m%d-%H%M)"
+          mkdir "$RUNNER_TEMP/res"
+          cd "$RUNNER_TEMP/res"
+          git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth=1 origin tester-results 2>/dev/null; then git checkout -q -b tester-results FETCH_HEAD; else git checkout -q --orphan tester-results; fi
+          mkdir -p results
+          for f in "$RUNNER_TEMP"/out/*.json; do cp "$f" "results/$NAME-$(basename "$f")"; done
+          # 絵（jpg/png）が混ざっていないか確かめる
+          if find . -path ./.git -prune -o \( -name '*.jpg' -o -name '*.jpeg' -o -name '*.png' \) -print | grep -q .; then echo "絵が混ざっています"; exit 1; fi
+          git config user.name "tester-bot"; git config user.email "tester-bot@users.noreply.github.com"
+          git add results; git commit -q -m "点検の結果 $NAME（秒 ${{ steps.shots.outputs.sec }}）"
+          git push -q origin tester-results
