@@ -1,7 +1,7 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-0210-81df58e31e';
-import { CARD_POOL } from '../data/cardpool.js?v=20261217-0210-81df58e31e';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-0920-8ec1d2b9af';
+import { CARD_POOL } from '../data/cardpool.js?v=20261217-0920-8ec1d2b9af';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -129,10 +129,10 @@ export const SCENES          = [
     steps: [{ name: 'CPUの番を見る', spec: { do: 'wait' }, shots: [0, 1500, 3500, 6000] }],
   },
   {
-    id: 'surrender-btn', title: '降参ボタン（自分の6回目の番）', say: 'サレンダーボタン。自分のターンを5ターン過ぎると出現する',
-    check: '下の枠に「降参する」が出る（2回押して確定）。3ターン目では出ない',
-    turn: 11, sides: [{ hand: [FILLER, FILLER], mzone: ['6118'] }, { hand: [FILLER, FILLER], mzone: ['7094'] }],
-    steps: [{ name: '6回目の番', spec: { do: 'wait' }, shots: [800] }],
+    id: 'surrender-btn', title: '左に払った並び（英語のボタン）', say: '左に払う＝Menu・Log・Undo・Surrender・Exit。最初の番から降参が出る',
+    check: 'Menu／Log／Undo の段と Surrender／Exit の段。英語の太字。Surrender・Exit は押すと Tap again で確認',
+    turn: 1, sides: [{ hand: [FILLER, FILLER], mzone: ['6118'] }, { hand: [FILLER, FILLER], mzone: ['7094'] }],
+    steps: [{ name: '左に払った形', spec: { do: 'view', mode: 'ops' }, shots: [900] }, { name: '下に払った形', spec: { do: 'view', mode: 'look' }, shots: [900] }],
   },
   {
     id: 'card-look', title: '札の見た目をそろえる（立体）', say: 'ドローした直後の手札も3Dにして、引いた直後とその後でデザインに差がないように。効果の窓なども全て3Dのものに統一',

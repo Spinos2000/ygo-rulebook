@@ -101,6 +101,43 @@ export const HV_CSS = `
   .droot.fx-stage .hv-switch { opacity: 0; pointer-events: none }
 }
 @media (prefers-reduced-motion: reduce) { .droot .hand-hold, .droot .dock, #hand0 { animation: none !important; transition: none !important } }
+/* ===== 先輩 12-17：左に払う＝Menu・Surrender・Exit・Log・Undo／下に払う＝Next Phase・End・Auto Pass（英語の太字ボタン） ===== */
+.droot:not(.hv-ops):not(.hv-look) :is(#surrenderDock, #exitBtn, #autoPassBtn) { display: none !important }
+.droot.hv-ops.hv-ops .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn),
+.droot.hv-look.hv-look .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn) {
+  font-size: 0 !important; line-height: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 0; padding: 4px 8px;
+  border: 2px solid var(--edge, #3a4660); border-radius: 14px; background: color-mix(in srgb, var(--panel, #1b2333) 70%, #fff 8%); color: var(--ink, #eaf0fb); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); white-space: nowrap }
+.droot.hv-ops.hv-ops .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn)::before,
+.droot.hv-look.hv-look .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn)::before {
+  content: attr(data-en); display: block; font-size: 15px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: inherit }
+.droot.hv-ops.hv-ops .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn)::after,
+.droot.hv-look.hv-look .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #endBtn, #autoPassBtn, #goBtn)::after { content: none; font-size: 11px; font-weight: 700; letter-spacing: .06em; opacity: .9 }
+.droot.hv-look.hv-look .dock #goBtn::after { content: attr(data-sub); text-transform: uppercase }
+.droot.hv-look.hv-look .dock #goBtn { background: var(--accent, #3b82f6); border-color: var(--accent, #3b82f6); color: #fff }
+.droot.hv-look.hv-look .dock #goBtn::before { font-size: 17px }
+.droot.hv-look.hv-look .dock #autoPassBtn::after { content: attr(data-st); padding: 0 8px; border-radius: 999px; background: rgba(255, 255, 255, .16) }
+.droot.hv-look.hv-look .dock #autoPassBtn[aria-pressed=true] { border-color: #3fb27f } .droot.hv-look.hv-look .dock #autoPassBtn[aria-pressed=true]::after { background: #3fb27f; color: #04210f }
+.droot.hv-look.hv-look .dock #autoPassBtn[aria-pressed=false]::after { background: #6b7487; color: #fff }
+.droot.hv-ops.hv-ops .dock :is(#surrenderDock, #exitBtn) { border-color: #b3261e; color: #b3261e }
+.droot.hv-ops.hv-ops .dock :is(#surrenderDock, #exitBtn).armed, .droot.hv-look.hv-look .dock #endBtn.armed { background: #b3261e !important; border-color: #7f1912; color: #fff }
+.droot.hv-ops.hv-ops .dock :is(#surrenderDock, #exitBtn, #endBtn).armed::before, .droot.hv-look.hv-look .dock #endBtn.armed::before { content: attr(data-armed) }
+.droot.hv-look.hv-look .dock #endBtn[hidden] { display: inline-flex; opacity: .4; pointer-events: none }
+/* 左に払った形：1段目 Menu／Log／Undo、2段目 Surrender／Exit */
+.droot.hv-ops.hv-ops .dock { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+.droot.hv-ops.hv-ops .dock :is(#stopBtn, #endBtn, #goBtn, #autoPassBtn, #closeDuel, #homeBtn) { display: none !important }
+.droot.hv-ops.hv-ops .dock :is(#menuBtn, #logBtn, #undoMini):not([hidden]) { grid-column: span 2 !important; min-height: 48px; order: 5 !important }
+.droot.hv-ops.hv-ops .dock :is(#surrenderDock, #exitBtn):not([hidden]) { grid-column: span 3 !important; min-height: 48px; order: 6 !important }
+.droot.hv-ops.hv-ops .dock #undoMini:disabled { opacity: .45 }
+/* 下に払った形：Next Phase（親指側・広い）／End／Auto Pass */
+.droot.hv-look.hv-look .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini, #stopBtn, #closeDuel, #homeBtn) { display: none !important }
+.droot.hv-look.hv-look .dock :is(#endBtn, #autoPassBtn, #goBtn) { min-height: 56px !important; grid-column: auto !important; width: 100% }
+.droot.hv-look.hv-look .dock #autoPassBtn { order: 5 !important } .droot.hv-look.hv-look .dock #endBtn { order: 6 !important } .droot.hv-look.hv-look .dock #goBtn { order: 7 !important }
+.droot.hv-lefty.hv-look.hv-look .dock #goBtn { order: 5 !important } .droot.hv-lefty.hv-look.hv-look .dock #autoPassBtn { order: 7 !important }
+
+.droot.hv-ops.hv-ops .dock :is(#menuBtn, #surrenderDock, #exitBtn, #logBtn, #undoMini):not([hidden]) { display: inline-flex !important }
+.droot.hv-ops.hv-ops .dock #menuBtn:not([hidden]) { order: 5 !important } .droot.hv-ops.hv-ops .dock #logBtn:not([hidden]) { order: 6 !important } .droot.hv-ops.hv-ops .dock #undoMini:not([hidden]) { order: 7 !important }
+.droot.hv-ops.hv-ops .dock #surrenderDock:not([hidden]) { order: 8 !important } .droot.hv-ops.hv-ops .dock #exitBtn:not([hidden]) { order: 9 !important }
+
 `;
 
 export const HV_MARKUP = `<div class="hv-switch" id="hvSwitch" role="group" aria-label="手札と卓の見え方"><button type="button" data-hv="normal" aria-pressed="true" title="手札を開く（ふだんの形）">手札</button><button type="button" data-hv="ops" aria-pressed="false" title="手札をたたんで、ボタンを下に大きく出す">操作</button><button type="button" data-hv="look" aria-pressed="false" title="手札をしまって、卓を真上から見る">卓</button></div>`;
