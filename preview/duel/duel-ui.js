@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-0040-d736dcbf46';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-0117-cee76a5196';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -566,6 +566,30 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .fan-pick .card { position: relative; flex: 0 0 auto; width: 84px; font-size: 10.5px; cursor: pointer; scroll-snap-align: center; box-shadow: 0 0 0 2px #fff, 0 8px 18px rgba(0, 0, 0, .5); transition: transform .18s ease-out, box-shadow .18s }
 .fan-pick .card.peek, .fan-area .card.peek { transform: translateY(-12px) scale(1.08); box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px color-mix(in srgb, var(--accent) 70%, transparent); z-index: 80 !important }
 .fan-pick .card.picked { transform: translateY(-16px) scale(1.12); box-shadow: 0 0 0 3px var(--accent), 0 0 22px 6px color-mix(in srgb, var(--accent) 70%, transparent) }
+/* ?hand=new：PCで、自分の手札の下半分が下のボタンの欄に隠れない・「発動したカード」の欄が盤の後ろに隠れない */
+@media (min-width: 861px) { .droot.hn-on #board { max-width: max(300px, calc((100vh - 460px) / 1.14)) } }
+@media (min-width: 861px) { .droot.hn-on #hand0 { margin-bottom: 40px } }
+.droot.hn-on #chain { position: relative; z-index: 9 }
+/* ?hand=new：チェーンの確認は、細い帯だけ（窓で盤を隠さない）。押すのは下のボタン */
+.droot #askDlg.hnb:not([hidden]) { display: block; inset: auto; left: 8px; right: 8px; top: 112px; padding: 0; background: none; pointer-events: none; z-index: 31 }
+.droot #askDlg.hnb .ask-box { width: auto; max-height: none; padding: 8px 12px; gap: 2px; pointer-events: auto; cursor: pointer; border: 2px solid var(--accent); box-shadow: 3px 3px 0 var(--edge) }
+.hnb-h { display: flex; align-items: center; gap: 8px } .hnb-h b { flex: 1; min-width: 0; font-size: 14px; font-weight: 800 }
+.hnb-ch { background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 1px 8px; flex: none }
+.hnb-more { flex: none; font-size: 12px; font-weight: 800; color: var(--accent); white-space: nowrap }
+.hnb-tx { font-size: 13px; font-weight: 600; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px }
+.droot #askDlg.hnb.open .hnb-tx { -webkit-line-clamp: unset; max-height: 40vh; overflow: auto }
+@media (min-width: 861px) { .droot.hn-on #chain:not([hidden]) { position: fixed; right: 20px; top: 215px; width: 360px; margin: 0; z-index: 8 } .droot.hn-on:has(#chain:not([hidden])) #logSheet { margin-top: 125px } .droot #askDlg.hnb:not([hidden]) { left: auto; right: 20px; top: 127px; width: 360px } .droot.hn-on:has(#askDlg.hnb:not([hidden])) #detailSheet { visibility: hidden } }
+/* ?hand=new：扇のまま横に送る選ぶ窓 */
+.fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
+.fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
+.fan-layer.hn .fan-area.drag .card { transition: none }
+.fan-layer.hn .fan-area .card.picked { box-shadow: 0 0 0 4px var(--accent), 0 0 24px 8px color-mix(in srgb, var(--accent) 70%, transparent) }
+.fan-layer.hn .fan-area .card.dim { filter: grayscale(.8) brightness(.55) }
+.hn-info { width: min(620px, calc(100% - 24px)); background: var(--panel); color: var(--ink); border: 2px solid var(--edge); border-radius: 14px; box-shadow: 3px 3px 0 var(--edge); padding: 8px 12px; display: grid; gap: 2px; flex: none; margin-top: 4px }
+.hn-info b { font-family: var(--display); font-weight: 700; font-size: 16px }
+.hn-info small { color: var(--sub); font-size: 12px; font-weight: 700 }
+.hn-info p { margin: 2px 0 0; font-size: 13px; font-weight: 600; line-height: 1.5; max-height: 6.2em; overflow: auto }
+.fan-layer.hn .fan-btns .btn { min-height: 44px; min-width: 120px; font-weight: 800 }
 /* 押したカードの効果 */
 .fan-info { width: min(560px, calc(100% - 24px)); background: var(--panel); color: var(--ink); border: 2px solid var(--edge); border-radius: 14px; box-shadow: 3px 3px 0 var(--edge); padding: 8px 12px; display: grid; gap: 2px; flex: none; margin-top: 6px }
 .fan-info b { font-family: var(--display); font-size: 15px }
@@ -1308,7 +1332,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-0040</p>
+    <p class="menu-note ver">版：20261218-0117</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

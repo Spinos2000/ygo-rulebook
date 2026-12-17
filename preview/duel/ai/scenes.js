@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-0040-d736dcbf46';
-import { CARD_POOL } from '../data/cardpool.js?v=20261218-0040-d736dcbf46';
-import { DECKS } from '../data/decks.js?v=20261218-0040-d736dcbf46';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-0117-cee76a5196';
+import { CARD_POOL } from '../data/cardpool.js?v=20261218-0117-cee76a5196';
+import { DECKS } from '../data/decks.js?v=20261218-0117-cee76a5196';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -216,6 +216,18 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ hand: ['5328', '5017', '5244', '5503', '4739'], set: ['4861'] }, { hand: ['4842', FILLER], gy: ['4041'] }],
     cpu: [{ code: '4842', zone: 'hand' }],
     steps: [{ name: '相手の発動を見る', spec: { do: 'wait' }, shots: [2000, 4000] }],
+  },
+  {
+    id: 'hn-deck', title: '新しい手札の動き：デッキから選ぶ（?hand=new）', say: 'デッキからの選択も扇で横スクロール、真ん中のものがメインに映る',
+    check: '選ぶ窓が扇のまま出て、横に送れる。真ん中の札が大きく映り、下に名前と効果の文が出る',
+    sides: [{ hand: ['5328', FILLER], deck: ['5017', '5244', '5503', '5017', '5244'] }, { hand: [FILLER] }],
+    steps: [{ name: '5328を発動', spec: { do: 'activate', code: '5328' }, shots: [1500, 2600, 3600] }],
+  },
+  {
+    id: 'hn-hand', title: '新しい手札の動き：手札から選ぶ（?hand=new）', say: '手札からの選択は扇のままずいっと前に出る',
+    check: '手札の扇のまま前に出て、真ん中の札が大きく映り、効果が読める。選んだら元に戻る',
+    sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
+    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [1500, 2600, 3600] }],
   },
   {
     id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
