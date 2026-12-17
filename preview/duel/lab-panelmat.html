@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>電子パネルのマット：矢印の見比べ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<style>
+body { margin: 0; background: #0b1220; color: #eef2fb; font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 700 }
+main { max-width: 980px; margin: 0 auto; padding: 14px 12px 40px }
+h1 { font-size: 20px; margin: 4px 0 6px; font-weight: 700 }
+p { margin: 0 0 12px; font-size: 14px; line-height: 1.7; font-weight: 700; color: #c6d0e6 }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+figure { margin: 0; border: 2px solid #2a3a5c; border-radius: 14px; overflow: hidden; background: #070c18 }
+canvas { display: block; width: 100%; aspect-ratio: 420 / 270 }
+figcaption { padding: 8px 10px; font-size: 14px; font-weight: 700; line-height: 1.5 }
+.b { color: #6fb0ff } .r { color: #ff6a5e } .o { color: #ffa24a }
+@media (max-width: 560px) { .grid { grid-template-columns: 1fr } }
+</style>
+</head>
+<body>
+<main>
+  <h1>電子パネルのマット：矢印の見比べ</h1>
+  <p>上の段＝パネルが明るい側、下の段＝暗い側。左＝相手の青いパネルの上の青い細い矢印（効果の対象）、右＝自分のオレンジのパネルの上の赤い太い矢印（攻撃）。矢印は枠と枠のあいだを、パネルが順に光って進みます（4秒ごとにくり返し）。</p>
+  <div class="grid" id="g"></div>
+</main>
+<script type="module">
+import { swatch } from './lab-panelmat.js?v=20270144000000';
+const SET = [
+  ['opp', 'bright', 'target', '青いパネル（明るい）× <span class="b">青い細い矢印</span>'],
+  ['own', 'bright', 'attack', 'オレンジのパネル（明るい）× <span class="r">赤い太い矢印</span>'],
+  ['opp', 'dark', 'target', '青いパネル（暗い）× <span class="b">青い細い矢印</span>'],
+  ['own', 'dark', 'attack', 'オレンジのパネル（暗い）× <span class="r">赤い太い矢印</span>'],
+];
+const g = document.getElementById('g');
+for (const [area, level, arrow, label] of SET) {
+  const f = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption');
+  cap.innerHTML = label; f.append(c, cap); g.appendChild(f);
+  swatch(c, { area, level, arrow });
+}
+</script>
+</body>
+</html>

@@ -26,9 +26,9 @@ const $ = id => document.getElementById(id), wait = $('wait'), bar = $('scenes')
 const here = location.href;
 // ?fx=2d は、対戦用の演出の差しこみ口の「先の準備」を止める合図。この見本は、選んだ札の分だけをここで準備する
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
-const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod, chainMod] = await Promise.all([
+const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod, chainMod, panelMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270142000000'), import('./lab-race45.js?v=20270142000000'), import('./lab-activate-glow.js?v=20270142000000'), import('./lab-link-glow.js?v=20270144000000'), import('./lab-chain45.js?v=20270142000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270142000000'), import('./lab-race45.js?v=20270142000000'), import('./lab-activate-glow.js?v=20270142000000'), import('./lab-link-glow.js?v=20270144000000'), import('./lab-chain45.js?v=20270142000000'), import('./lab-panelmat.js?v=20270144000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -117,7 +117,9 @@ function putCard(zoneName, code, fit) {
   zone.appendChild(el); placed.push(el); return el;
 }
 /* 全部片づけて、最初の盤面に戻す */
+let panelM = null;   // 電子パネルのマット（見本の「電子パネル ▶」ページ）
 function reset() {
+  panelM?.stop(); panelM = null;
   run++; busy = false; picked = null; act.hidden = true; say(''); 
   stopCast(); fx?.handle?.close();
   sword?.close(); sword = null;
@@ -723,6 +725,23 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   for (const [key, label] of [['one', '1つ'], ['two', '2つ'], ['three', '3つ'], ['order', '順に処理']]) add(label, () => setTimeout(() => chainScene(key), 80));
   add('処理', () => { if (chainC?.api && stack.length) chainC.api.resolve(stack.pop()); });
   add('外す', () => { chainC?.api?.stop?.(); });
+}
+
+/* 電子パネルのプレイマット（lab-panelmat.js・12-17 先輩の注文のデモ。対戦にはまだつなぎません）：小さい四角いパネルを敷き詰め、その上に曲線の枠が少し浮く。
+   矢印＝元の置き場から相手へ、枠とカードの下のパネルが順に光って形になる（効果の対象＝青い細い矢印／攻撃＝赤い太い矢印）。相手の側は青・自分の側はオレンジ。番の側が明るく、相手の番は暗い */
+{ const enter = button('電子パネル ▶', () => { reset(); bar.dataset.page = 'panel'; panelM = panelMod.mountPanelMat({ root: root() }); panelM?.setTurn(turnMine); say('電子パネルのマット'); });
+  enter.className = 'enter';
+  const add = (label, onclick) => { const b = button(label, onclick); b.classList.add('pn'); return b; };
+  add('◀ 戻る', () => { reset(); delete bar.dataset.page; });
+  let turnMine = true;
+  const turn = add('自分の番', () => { turnMine = !turnMine; turn.textContent = turnMine ? '自分の番' : '相手の番'; turn.setAttribute('aria-label', `番：${turn.textContent}`); panelM?.setTurn(turnMine); });
+  turn.style.borderStyle = 'dashed'; turn.setAttribute('aria-label', '番：自分の番');
+  add('枠が光る', () => { panelM?.clear(); for (const k of ['0:mz:2', '1:mz:2', '0:st:1']) panelM?.glow(k, true); });
+  add('効果の対象', () => { panelM?.clear(); panelM?.arrow({ from: '0:st:3', to: '1:mz:1', kind: 'target' }); });
+  add('攻撃', () => { panelM?.clear(); panelM?.arrow({ from: '0:mz:3', to: '1:mz:2', kind: 'attack' }); });
+  add('消す', () => { panelM?.clear(); });
+  const cmp = add('見比べ', () => { open('./lab-panelmat.html?v=20270144000000', '_blank'); });
+  cmp.setAttribute('aria-label', '青と赤の矢印 × 明るい・暗いの4つの見比べ（別のページ）');
 }
 
 /* 先に発動の演出の描く部品を作っておく（発動の瞬間に固まらないように） */
