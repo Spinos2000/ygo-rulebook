@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261217-1338-06c771bb29';
-import { fullThink } from './ai/levels.js?v=20261217-1338-06c771bb29';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261217-1338-06c771bb29';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261217-1338-06c771bb29';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261217-1338-06c771bb29';
-import { createFxPlugin } from './fx-plugin.js?v=20261217-1338-06c771bb29';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261217-1338-06c771bb29';
-import { sigKey } from './sig.js?v=20261217-1338-06c771bb29';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261217-1338-06c771bb29';
-import { firstEntrance } from './aces.js?v=20261217-1338-06c771bb29';
-import { RULINGS } from './data/rulings.js?v=20261217-1338-06c771bb29';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261217-1338-06c771bb29';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261217-1338-06c771bb29';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261217-1338-06c771bb29';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261217-1508-54cfde233c';
+import { fullThink } from './ai/levels.js?v=20261217-1508-54cfde233c';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261217-1508-54cfde233c';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261217-1508-54cfde233c';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261217-1508-54cfde233c';
+import { createFxPlugin } from './fx-plugin.js?v=20261217-1508-54cfde233c';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261217-1508-54cfde233c';
+import { sigKey } from './sig.js?v=20261217-1508-54cfde233c';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261217-1508-54cfde233c';
+import { firstEntrance } from './aces.js?v=20261217-1508-54cfde233c';
+import { RULINGS } from './data/rulings.js?v=20261217-1508-54cfde233c';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261217-1508-54cfde233c';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261217-1508-54cfde233c';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261217-1508-54cfde233c';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261217-1338-06c771bb29';
+import { joinSiteRoom } from './net/site-room.js?v=20261217-1508-54cfde233c';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks,
-} from './engine/game.js?v=20261217-1338-06c771bb29';
-import { CARD_POOL } from './data/cardpool.js?v=20261217-1338-06c771bb29';
-import { DECKS } from './data/decks.js?v=20261217-1338-06c771bb29';
-import { SCRIPTS } from './cards/index.js?v=20261217-1338-06c771bb29';
+} from './engine/game.js?v=20261217-1508-54cfde233c';
+import { CARD_POOL } from './data/cardpool.js?v=20261217-1508-54cfde233c';
+import { DECKS } from './data/decks.js?v=20261217-1508-54cfde233c';
+import { SCRIPTS } from './cards/index.js?v=20261217-1508-54cfde233c';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -260,18 +260,21 @@ const fxm = (globalThis.__fxm = { fx: [], gr: [], a: 0 });
 /* ===== 1つの順番の列（先輩 12-17）：動きは、前の動きが終わってから SEQ_GAP（約0.8秒）あけて始める。セリフは読み終わるまで列を止める。
  * seq.log＝点検が数える記録 { k, s, e }（始まり・終わり）。seqStep が待ってから始め、seqFin で終わりを記す */
 const SEQ_GAP = 800;
-const seq = (globalThis.__seq = { end: 0, log: [] });
+const seq = (globalThis.__seq = { end: 0, log: [], q: Promise.resolve() });
 async function seqStep(k, nominal) {
   const last = seq.log[seq.log.length - 1];
   if (last && last.k === k && performance.now() - last.s < 250) return last; // 同時に動く1つのまとまり（相打ちの2枚など）は1つの動き
+  // 順番待ち：前の動きが終わる（seqFin）まで待ち、そのあと SEQ_GAP あけて始める。2つの流れが同時に来ても1つずつ
+  const prevQ = seq.q; let release; seq.q = new Promise(res => { release = res; });
+  await prevQ;
   const w = seq.end + SEQ_GAP - performance.now();
   if (w > 0 && fxMode() !== 'none') await new Promise(res => setTimeout(res, w));
-  const en = { k, s: performance.now(), e: null };
+  const en = { k, s: performance.now(), e: null, release };
   seq.log.push(en); if (seq.log.length > 300) seq.log.shift();
-  if (nominal) { en.e = en.s + nominal; seq.end = Math.max(seq.end, en.e); }
+  if (nominal) { en.e = en.s + nominal; seq.end = Math.max(seq.end, en.e); release(); } else setTimeout(release, 30000); // 終わりを知らせ忘れても、30秒で次へ
   return en;
 }
-function seqFin(en) { if (!en || en.e !== null) return; en.e = performance.now(); seq.end = Math.max(seq.end, en.e); }
+function seqFin(en) { if (!en || en.e !== null) return; en.e = performance.now(); seq.end = Math.max(seq.end, en.e); en.release?.(); }
 function seqMark(k, ms) { const s = performance.now(); seq.log.push({ k, s, e: s + ms }); seq.end = Math.max(seq.end, s + ms); if (seq.log.length > 300) seq.log.shift(); } // 待たせず、記録だけ（宣言・セリフ）
 const fxmFx = (k, uid, s, e) => { fxm.fx.push({ a: fxm.a, k, uid: uid ?? null, s, e: e ?? performance.now() }); if (fxm.fx.length > 400) fxm.fx.shift(); };
 const fxmGrave = uid => { fxm.gr.push({ a: fxm.a, uid, t: performance.now() }); if (fxm.gr.length > 200) fxm.gr.shift(); };
@@ -670,13 +673,13 @@ function queueBattleFx(prev, next) {
         continue;
       }
       if (j.hold) {
-        try { if (typeof oppHold === 'function') await oppHold(); if (j.hit) { if (battleHold) await new Promise(res => setTimeout(res, Math.max(0, BATTLE_GAP - 150 - (performance.now() - battleHold.t0)))); showDamage(j.hit); } } catch (e) { console.error(e); }
+        try { if (typeof oppHold === 'function') await oppHold(); if (j.hit) { await seqStep('damage', 900); showDamage(j.hit); } } catch (e) { console.error(e); }
         continue;
       }
       if (j.summon) {
         try {
           if (typeof oppHold === 'function') await oppHold();
-          { const en = await seqStep('summon'); await playSummon(j.summon); seqFin(en); }
+          { const en = await seqStep('summon'); try { await playSummon(j.summon); } finally { seqFin(en); } }
         } catch (e) { console.error(e); }
         continue;
       }
@@ -998,7 +1001,7 @@ function playPendingSummons() {
   fxN++; fxBlock();
   (async () => {
     for (const j of jobs) {
-      try { await (j.search ? cpuSearchFx(j) : j.handOpen ? handOpenFx(j) : handAddFx(j)); } catch (e) { console.error(e); }
+      let en = null; try { en = await seqStep(j.search ? 'search' : 'draw'); await (j.search ? cpuSearchFx(j) : j.handOpen ? handOpenFx(j) : handAddFx(j)); } catch (e) { console.error(e); } finally { seqFin(en); } // 引く・手札に加える・サーチも、前の動きから間を置いて
     }
     try { if (typeof playLateGy === 'function') await playLateGy(); } catch (e) { console.error(e); } // ドローが見え終わってから、使った札を墓地へ
     fxN = Math.max(0, fxN - 1); fxBlock();
@@ -1245,7 +1248,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261217-1338-06c771bb29', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261217-1508-54cfde233c', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1418,7 +1421,8 @@ function playPendingCues() {
       const ms = ['draw', 'standby', 'end'].includes(ph) ? 1000 : 1500;
       el.style.animationDuration = ms + 'ms';
       el.innerHTML = `<small>相手のターン</small><b>${esc(PHASE_LABEL[ph] || ph)}</b>`;
-      shownPhase = ph; renderTop();
+      await seqStep('phase', ms); // 前の動きが終わって、間を置いてから次のフェイズへ（先輩 12-17）
+      shownPhase = ph; axisCur = PHASES.indexOf(ph); renderTop();
       $('.droot').appendChild(el);
       await new Promise(r => setTimeout(r, ms + 80));
       el.remove();
@@ -2104,10 +2108,21 @@ const STEP_HINT = { dsStart: '攻撃の勝ち負けを決める前', beforeCalc:
 const STEP_LABEL = { declared: '攻撃宣言時', dsStart: 'ダメージステップ開始時', beforeCalc: 'ダメージ計算前', afterCalc: 'ダメージ計算後', dsEnd: 'ダメージステップ終了時', end: 'ダメージステップ終了時' };
 const humanActing = () => S.winner === null && !isRemote(actorOf(S));
 
+let axisCur = null, axisT = null, axisHold = false, axisPend = false, axisGo = false; // フェイズの印をいま出している位置／待ちの印
 let shownPhase = null; // 告知を順番に出している間、上のフェイズ表示もその告知に合わせる
 function renderTop() {
   const cur = PHASES.indexOf(shownPhase ?? (pendingMoves && pendingMoves.turn !== null ? 'draw' : cueQ.length ? cueQ[0] : S.phase));
-  { const ax = $('#board .phase-axis'); if (ax) { ax.style.setProperty('--cur', String(Math.max(0, cur))); ax.querySelectorAll('.pa-tick').forEach((t, k) => { t.classList.toggle('cur', k === cur); t.classList.toggle('past', k < cur); t.title = `${PHASE_LABEL[PHASES[k]]}${k === cur ? '（いま）' : ''}`; }); ax.setAttribute('aria-label', `フェイズの進み：いまは${PHASE_LABEL[PHASES[cur]] || ''}`); } } // フェイズは盤の真ん中に表示だけ（先輩 12-16）
+  // フェイズの印は、順番の列に並んで、前の動きが終わってから間を置いて動かす（告知の最中は告知が間を取る）
+  axisHold = false;
+  if (cur !== axisCur && fxMode() !== 'none' && shownPhase === null && !cueQ.length && !(pendingMoves && pendingMoves.turn !== null)) {
+    if (axisGo) axisGo = false;
+    else {
+      axisHold = true;
+      if (!axisPend) { axisPend = true; seqStep('phase', 300).then(() => { axisPend = false; axisGo = true; if (S && ROOT && ROOT.querySelector('.droot')) renderTop(); else axisGo = false; }); }
+    }
+  }
+  if (axisHold) { /* 待っている間は、いまの印のまま */ } else if (cur !== axisCur || cur < 0) { axisCur = cur; }
+  { const ax = $('#board .phase-axis'); if (ax && !axisHold) { ax.style.setProperty('--cur', String(Math.max(0, cur))); ax.querySelectorAll('.pa-tick').forEach((t, k) => { t.classList.toggle('cur', k === cur); t.classList.toggle('past', k < cur); t.title = `${PHASE_LABEL[PHASES[k]]}${k === cur ? '（いま）' : ''}`; }); ax.setAttribute('aria-label', `フェイズの進み：いまは${PHASE_LABEL[PHASES[cur]] || ''}`); } } // フェイズは盤の真ん中に表示だけ（先輩 12-16）
   $('#turnInfo').innerHTML = S.winner !== null ? '決着' : `<span class="tl">ターン</span><span class="ts">T</span>${S.turn}<span class="tl">・${esc(NAME(S.turnPlayer))}</span>`;
 }
 
@@ -2310,7 +2325,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261217-1338-06c771bb29';
+const DUEL_BUILD = '20261217-1508-54cfde233c';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-298446cbd2';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3530,11 +3545,12 @@ function playPendingMoves() {
       // デッキの上から墓地へ送るカード（光の援軍など）：まず表にして中央に並べて見せてから、墓地へ送る
       const mill = restM.filter(m => m.from === 'deck' && m.to === 'gy' && !P.milled?.has(m.u));
       if (mill.length) await revealMill(mill, P);
-      { const s0 = performance.now(); await Promise.all(restM.map((m, i) => flyOne(m, P, i))); if (restM.length) fxmFx('move', null, s0); }
-      if (P.win !== null) { await banner(P.win === 'draw' ? '引き分け' : `${resultText(P.win, cpuMode() || netMode(), ME())}${P.win === ME() || !(cpuMode() || netMode()) ? '！' : '…'}`, P.win === ME() || !(cpuMode() || netMode()) ? 'win' : 'lose', 1800); flushEndSpeech(); }
+      { const s0 = performance.now(); if (restM.some(m => m.to !== 'gy' && m.to !== 'banished')) await seqStep('move', 1); await Promise.all(restM.map((m, i) => flyOne(m, P, i))); seq.end = Math.max(seq.end, performance.now()); if (restM.length) fxmFx('move', null, s0); } // 札が場に置かれる・手札に戻る動きも、前の動きから間を置いて始める
+      if (P.win !== null) { await seqStep('banner', 1800); await banner(P.win === 'draw' ? '引き分け' : `${resultText(P.win, cpuMode() || netMode(), ME())}${P.win === ME() || !(cpuMode() || netMode()) ? '！' : '…'}`, P.win === ME() || !(cpuMode() || netMode()) ? 'win' : 'lose', 1800); flushEndSpeech(); }
       else if (P.turn !== null) {
         const text = cpuMode() ? (P.turn === 0 ? 'あなたのターン' : 'CPUのターン') : `${NAME(P.turn)}のターン`;
         const drawing = pendingSummons.some(j => j && j.handAdd && j.p === P.turn && sortsHand(P.turn));
+        await seqStep('banner', drawing ? 1 : 1000); // ドローと続けて出す帯は、ドローの列に合わせる
         if (drawing) banner(text, (P.turn === 0 ? 'me' : 'opp') + ' with-draw', 1600, $('.droot')); // 待たずに、すぐドローの演出へ
         else await banner(text, P.turn === 0 ? 'me' : 'opp', 1000);
       }
@@ -3550,20 +3566,23 @@ function playPendingMoves() {
   return true;
 }
 /* LP：数字をなめらかに増減させる */
-const lpShown = [null, null], lpAnim = [0, 0];
+const lpShown = [null, null], lpAnim = [0, 0], lpBusy = [false, false];
 function tweenLp(el, p, to) {
+  if (lpBusy[p] && lpShown[p] === to) return; // 待ち・動いている最中は、数字に触らない
   const from = lpShown[p] ?? to;
   lpShown[p] = to;
-  if (from === to || fxMode() === 'none') { el.textContent = to; return; }
-  const t0 = performance.now(), id = ++lpAnim[p], d = dur(600);
-  fxmFx('lp', null, t0, t0 + d);
+  if (from === to || fxMode() === 'none') { lpBusy[p] = false; lpAnim[p]++; el.textContent = to; return; }
+  lpBusy[p] = true;
+  const id = ++lpAnim[p], d = dur(600), delay = Math.max(0, seq.end + SEQ_GAP - performance.now()); // ライフの数字は、前の動きが終わってから間を置いて動かす
+  el.textContent = from;
+  let t0 = 0;
   const step = now => {
     if (id !== lpAnim[p]) return;
     const k = Math.min(1, (now - t0) / d), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
     el.textContent = v;
-    if (k < 1) requestAnimationFrame(step);
+    if (k < 1) requestAnimationFrame(step); else lpBusy[p] = false;
   };
-  requestAnimationFrame(step);
+  setTimeout(() => { if (id !== lpAnim[p]) return; t0 = performance.now(); fxmFx('lp', null, t0, t0 + d); seqMark('lp', d); requestAnimationFrame(step); }, delay);
 }
 
 /* ---------- シート（スマホ） ---------- */
