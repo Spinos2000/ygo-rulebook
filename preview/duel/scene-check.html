@@ -33,8 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261217-1508-54cfde233c';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261217-1508-54cfde233c';
+import { mountDuel } from './embed.js?v=20261217-1629-0768164637';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261217-1629-0768164637';
+import { cpuDecide } from './ai/cpu.js?v=20261217-1629-0768164637';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -60,6 +61,11 @@ if (!sc) {
   const tick = () => { // 自動の進行：聞かれた所で、決めた答えを出す（人なら押す所）
     const a = api(); if (!a || !a.state()) return;
     const S = a.state(); if (S.winner !== null) return;
+    if (sc.both) { // CPU同士：自分の側も CPU が打つ。演出の最中・前の手の少しあとは待つ
+      const dr = root() && root().querySelector('.droot');
+      if (a.actor() === 0 && dr && !dr.classList.contains('fx-busy') && performance.now() - lastAct > 1300 && performance.now() > ((window.__seq && window.__seq.end) || 0) + 900) { lastAct = performance.now(); try { a.act(cpuDecide(S, {})); } catch (e) { errors.push('error: CPU同士の手：' + (e && e.message || e)); } }
+      return;
+    }
     if (clickIf('#askDlg:not([hidden]) [data-askok]')) return;
     if (clickIf('#askDlg:not([hidden]) [data-act=\'{"type":"pass"}\']')) return;
     if (S.pending && a.actor() === 0 && performance.now() - lastAct > 900) {
@@ -68,7 +74,7 @@ if (!sc) {
     }
   };
   const hand = (() => {
-    const T0 = performance.now(), rows = [[], []], st = { frames: 0, since: 0, sig: '' };
+    const T0 = performance.now(), rows = [[], []], st = { frames: 0, since: 0, sig: '' }, leak = { n: 0, log: [] };
     const loop = () => {
       requestAnimationFrame(loop);
       const now = performance.now(), r = root(), dr = r && r.querySelector('.droot'); if (!dr || now - T0 < 3000) return;
@@ -77,6 +83,12 @@ if (!sc) {
       if (sig !== st.sig) { st.sig = sig; st.since = now; }
       if (/true/.test(sig) || now - st.since < 1000) return;
       st.frames++;
+      { // 相手の手札・伏せ札・山の中身が、自分側の表示に出ていないか：裏の札に絵・名前が入っていないか、相手の手札に表の札が無いか
+        const r2 = root(); let bad = '';
+        r2.querySelectorAll('.card.back').forEach(e => { const zn = e.closest('[data-zone]'), opp = !!e.closest('#hand1') || (zn && /^1:/.test(zn.dataset.zone)); if (!bad && opp && (e.querySelector('img') || (e.textContent || '').trim() || (e.getAttribute('aria-label') || '裏側のカード') !== '裏側のカード' || e.getAttribute('title'))) bad = '裏の札に中身：' + (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30); });
+        r2.querySelectorAll('#hand1 .card:not(.back)').forEach(e => { if (!bad && !e.closest('.fly-layer, .late-layer')) bad = '相手の手札に表の札'; });
+        if (bad) { leak.n++; if (leak.log.length < 6) leak.log.push(bad); }
+      }
       ['#hand0', '#hand1'].forEach((sel, i) => {
         const el = r.querySelector(sel), cs = [...el.querySelectorAll('.card')], n = cs.length; if (n < 2) return;
         const rc = cs.map(c => c.getBoundingClientRect()); if (rc.every(q => q.width === 0)) return;
@@ -87,7 +99,7 @@ if (!sc) {
     requestAnimationFrame(loop);
     // 同じ枚数のとき、いちばん長く続いた幅（落ち着いた扇）を基準にして、その8割より小さいコマを「閉じた」と数える
     const out = () => {
-      const res = { frames: st.frames, closed: [0, 0], episodes: [0, 0], min: [1, 1], log: [] };
+      const res = { frames: st.frames, closed: [0, 0], episodes: [0, 0], min: [1, 1], log: [], leak };
       for (const i of [0, 1]) {
         const cnt = {}; for (const x of rows[i]) { const k = x.n + ':' + Math.round(x.span / 3); cnt[k] = (cnt[k] || 0) + 1; }
         const ref = {}; for (const x of rows[i]) { const k = x.n + ':' + Math.round(x.span / 3); if (!ref[x.n] || cnt[k] > ref[x.n].c) ref[x.n] = { c: cnt[k], span: x.span }; }

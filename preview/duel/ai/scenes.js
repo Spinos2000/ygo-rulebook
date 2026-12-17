@@ -1,11 +1,14 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-1508-54cfde233c';
-import { CARD_POOL } from '../data/cardpool.js?v=20261217-1508-54cfde233c';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261217-1629-0768164637';
+import { CARD_POOL } from '../data/cardpool.js?v=20261217-1629-0768164637';
+import { DECKS } from '../data/decks.js?v=20261217-1629-0768164637';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
 
+/** CPU同士の本物の対戦（自動の対戦・画面を通す数戦）：real＝全デッキの2つと乱数、both＝自分の側も CPU が打つ */
+                                                                   
                        
                   
                                                              
@@ -33,6 +36,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                          
                                                                         
                       
+                                  
                                                         
                                                             
                                       
@@ -206,12 +210,25 @@ export const SCENES          = [
       { name: '墓地の一覧', spec: { do: 'pile', who: 0, kind: 'gy' }, shots: [800] },
     ],
   },
+  {
+    id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
+    check: '止まらず進む・エラー0・手札が閉じない・相手の手札と伏せ札の中身が出ない・動きの列の数が0',
+    real: { decks: ['7n2h41w', 'dno9'], seed: 11 }, both: true, first: 0, sides: [{}, {}],
+    steps: [{ name: '自動で進む', spec: { do: 'wait' }, shots: [10000, 20000, 30000, 40000, 50000, 60000, 75000, 90000] }],
+  },
+  {
+    id: 'cpu-duel-2', title: 'CPU同士の対戦（dno12対5m2qcka）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
+    check: '止まらず進む・エラー0・手札が閉じない・相手の手札と伏せ札の中身が出ない・動きの列の数が0',
+    real: { decks: ['dno12', '5m2qcka'], seed: 12 }, both: true, first: 1, sides: [{}, {}],
+    steps: [{ name: '自動で進む', spec: { do: 'wait' }, shots: [10000, 20000, 30000, 40000, 50000, 60000, 75000, 90000] }],
+  },
 ];
 
 export const sceneOf = (id        )                    => SCENES.find(s => s.id === id);
 
 /** 場面の始まりの盤面（自分の番のメインフェイズ1・3ターン目） */
 export function buildScene(sc       )            {
+  if (sc.real) { const s = createGame({ pool: CARD_POOL, decks: [DECKS[sc.real.decks[0]], DECKS[sc.real.decks[1]]], seed: sc.real.seed, firstPlayer: sc.first ?? 0 }); s.anim = []; return s; }
   const decks = sc.sides.map(side => {
     const listed = [...(side.hand || []), ...(side.mzone || []).map(m => (typeof m === 'string' ? m : m.code)), ...(side.set || []), ...(side.up || []), ...(side.fz ? [side.fz] : []), ...(side.gy || [])];
     return { main: [...(side.deck || []), ...Array        (30).fill(FILLER), ...listed], extra: side.extra || [] };
