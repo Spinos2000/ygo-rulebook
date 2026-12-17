@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261217-1710-2a2e1c0e5a';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261217-1710-2a2e1c0e5a';
-import { cpuDecide } from './ai/cpu.js?v=20261217-1710-2a2e1c0e5a';
+import { mountDuel } from './embed.js?v=20261217-1740-8c49412269';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261217-1740-8c49412269';
+import { cpuDecide } from './ai/cpu.js?v=20261217-1740-8c49412269';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -143,7 +143,12 @@ if (!sc) {
       if (!st || !a) return { ok: false, msg: '手が無い' };
       const sp = st.spec;
       if (sp.do === 'wait') return { ok: true };
-      if (sp.do === 'tap') { const b = root().querySelector(sp.sel); if (!b) return { ok: false, msg: 'ボタンが無い' }; b.click(); return { ok: true }; }
+      if (sp.do === 'tap') { // 実際に押す：場所を返し、撮影台本が画面のその場所を押す。押す所に別の物が重なっていれば blocked に名前を入れる
+        const b = root().querySelector(sp.sel); if (!b) return { ok: false, msg: 'ボタンが無い' };
+        const q = b.getBoundingClientRect(), x = Math.round(q.left + q.width / 2), y = Math.round(q.top + q.height / 2);
+        const top = root().elementFromPoint(x, y), okHit = top && (top === b || b.contains(top)), nm = e => e ? (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/).slice(0, 2).join('.') : '')) : '何も無い';
+        return { ok: true, tap: { x, y, sel: sp.sel, blocked: okHit ? '' : nm(top) } };
+      }
       if (sp.do === 'pile') { a.pile(sp.who, sp.kind); return { ok: true }; }
       if (sp.do === 'view') { const b = root().querySelector(`#hvSwitch [data-hv="${sp.mode}"]`); if (!b) return { ok: false, msg: '見え方のボタンが無い' }; b.click(); return { ok: true }; }
       const act = actionFor(a.state(), sp);
