@@ -137,7 +137,7 @@ export class PanelMat {
     this.litKeys.clear();
   }
   get busy() { return this.arrows.length > 0; }
-  spec(a) { const c = this.cell; return a.kind === 'attack' ? { sw: c * 4.4, hw: c * 11, hl: c * 8.5, Ls: c * 15, col: COL.attack, spd: 380 } : { sw: c * 2.2, hw: c * 7, hl: c * 6.5, Ls: c * 11, col: COL.target, spd: 330 }; }
+  spec(a) { const c = this.cell, sl = Math.max(1, globalThis.__panelSlow || 1); return a.kind === 'attack' ? { sw: c * 4.4, hw: c * 11, hl: c * 8.5, Ls: c * 15, col: COL.attack, spd: 380 / sl } : { sw: c * 2.2, hw: c * 7, hl: c * 6.5, Ls: c * 11, col: COL.target, spd: 330 / sl }; }
   cycle(a) { const K = this.spec(a), L = Math.hypot(a.bx - a.ax, a.by - a.ay) || 1; a.T = Math.max(650, L / K.spd * 1000); return a.T + FADE_OUT + GAP; }
 
   /* いま飛んでいる矢印の形を、パネルの光の地図に描く */
@@ -146,7 +146,7 @@ export class PanelMat {
     this.arrows = this.arrows.filter(a => a.endAt == null || now < a.endAt);
     const frameWant = new Map();
     for (const a of this.arrows) {
-      const K = this.spec(a), cyc = this.cycle(a), el = now - a.t0, T = a.T, ph = el % cyc;
+      const K = this.spec(a), cyc = this.cycle(a), el = now - a.t0, T = a.T, ph = globalThis.__panelFreeze != null ? Math.min(1, globalThis.__panelFreeze) * T : el % cyc;   // __panelFreeze（0〜1）＝飛ぶ途中で止めて撮る（確かめ用）
       if (ph > T + FADE_OUT) continue;                                   // 着いて消えたあと、次の1つまでの間
       const dx = a.bx - a.ax, dy = a.by - a.ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
       const fly = Math.min(1, ph / T), tip = L * Math.pow(fly, 1.25), out = ph <= T ? 1 : 1 - (ph - T) / FADE_OUT;      // 飛ぶ間は明るく、着いたら消える
@@ -206,11 +206,13 @@ export function mountPanelMat({ root }) {
   scene.environment = environment(renderer);
   scene.add(new THREE.AmbientLight(0xffffff, .5));
   const sun = new THREE.DirectionalLight(0xeaf0ff, 1.4); sun.position.set(-.4, -.7, .9); scene.add(sun);
-  const M = new THREE.Matrix4(), N = new THREE.Matrix4(), S = new THREE.Matrix4().makeScale(1, -1, 1), T = new THREE.Matrix4().makeTranslation(0, 0, E);
+  const SC = new THREE.Matrix4(), M = new THREE.Matrix4(), N = new THREE.Matrix4(), S = new THREE.Matrix4().makeScale(1, -1, 1), T = new THREE.Matrix4().makeTranslation(0, 0, E);
   const aim = (cs, left, top, origin) => {
     const d = new DOMMatrix(cs.transform === 'none' ? '' : cs.transform), W = innerWidth, H = innerHeight;
     M.set(d.m11, d.m21, d.m31, d.m41, d.m12, d.m22, d.m32, d.m42, d.m13, d.m23, d.m33, d.m43, d.m14, d.m24, d.m34, d.m44);
     N.set(2 / W, 0, 0, 2 * (left + origin[0]) / W - 1, 0, -2 / H, 0, 1 - 2 * (top + origin[1]) / H, 0, 0, -1 / DEPTH, 0, 0, 0, 0, 1);
+    const sc = cs.scale && cs.scale !== 'none' ? parseFloat(cs.scale) || 1 : 1;                       // 盤の scale（デモが卓を画面に収める時）も同じに掛ける
+    if (sc !== 1) M.premultiply(SC.makeScale(sc, sc, 1));
     camera.projectionMatrix.copy(N).multiply(M).multiply(S).multiply(T);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   };

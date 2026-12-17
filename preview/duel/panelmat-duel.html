@@ -7,19 +7,20 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <style>
-/* 電子パネルのマットのデモ（12-17 先輩「実際のプレイマットのサイズで」）。対戦と同じ卓（5列・26度）に敷き、お互いのエリアの間を広げて真ん中にLP・タイマー・フェイズ（2段・仮）を置く。ファイル名が lab- で始まらないので、卓は対戦と同じに傾く */
+/* 電子パネルのマットのデモ（12-17 先輩「実際のプレイマットのサイズで」）。対戦と同じ卓（5列・26度）に敷き、お互いのエリアの間を広げて真ん中に2段（上＝相手のLP・タイマー・自分のLP／下＝フェイズ）を置く。
+   上のLP・タイマーの枠は無し。ファイル名が lab- で始まらないので、卓は対戦と同じに傾く */
 :root {
   --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
   --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
   --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
   --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
 }
+html, body { overflow-x: hidden }
 body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif }
-#bar { position: fixed; left: 0; right: 0; top: 0; z-index: 90; display: flex; flex-wrap: wrap; gap: 4px; padding: calc(5px + env(safe-area-inset-top, 0px)) 6px 5px; background: #0c1426; }
-#bar button { min-height: 40px; min-width: 40px; padding: 0 9px; border: 2px solid #f1c95b; border-radius: 10px; background: #1c2742; color: #ffe9a8; font: 700 13px/1 inherit; font-family: inherit; cursor: pointer }
+#bar { position: fixed; left: 0; top: 0; width: 100%; max-width: 100vw; box-sizing: border-box; z-index: 90; display: flex; flex-wrap: nowrap; gap: 3px; padding: calc(4px + env(safe-area-inset-top, 0px)) 4px 4px; background: #0c1426 }
+#bar button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 2px; border: 2px solid #f1c95b; border-radius: 10px; background: #1c2742; color: #ffe9a8; font: 700 11px/1.1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap }
 #bar button[data-on="1"] { background: #f1c95b; color: #1c1606 }
-#duel-host { display: block; padding-top: 96px }
-@media (min-width: 600px) { #duel-host { padding-top: 56px } }
+#duel-host { display: block; padding-top: calc(52px + env(safe-area-inset-top, 0px)) }
 #msg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700 }
 [hidden] { display: none !important }
 </style>
@@ -31,40 +32,76 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <script type="module">
 import { mountDuel } from './embed.js?v=20261217-1809-97aba2bdca';
 import { sceneOf, buildScene, cpuDecider } from './ai/scenes.js?v=20261217-1809-97aba2bdca';
-import { mountPanelMat } from './lab-panelmat.js?v=20270146000000';
+import { mountPanelMat } from './lab-panelmat.js?v=20270147000000';
 
 const host = document.getElementById('duel-host'), bar = document.getElementById('bar'), msg = document.getElementById('msg');
 // 場面の撮影台（点検）と同じ口：両方の場にモンスターがいる決まった盤面から始める。CPUは勝手に動かない（デモの間、盤面が変わらない）
 const sc = sceneOf('attack-break');
 mountDuel(host, { test: { state: () => buildScene(sc), decide: cpuDecider(sc) } });
 
-/* お互いのエリアの間を広げ、真ん中にLP・タイマー（上段）とフェイズ（下段）を置く（対戦の係の試し絵 docs/shots/handrise-mock の形。LP・タイマーは仮の絵） */
+/* お互いのエリアの間を広げ、真ん中に2段（上＝相手のLP・タイマー・自分のLP／下＝フェイズ）を置く。上のLP・タイマーの枠は無し。卓と同じ傾き・影で少し浮かせる */
 const WIDE = `
+#side1, #clock, #side0 { display: none !important }
 #board { grid-template-rows: repeat(12, var(--hr, 34px)) !important }
 #board [data-zone^="0:mz"] { grid-row: 8 / span 2 !important }
 #board [data-zone^="0:st"] { grid-row: 10 / span 2 !important }
 #board [data-zone="0:fz:0"], #board [data-pile="0:gy"] { grid-row: 9 / span 2 !important }
 #board [data-pile="0:extra"], #board [data-pile="0:deck"] { grid-row: 11 / span 2 !important }
-#board .phase-axis { opacity: .78; grid-row: 7 !important; align-self: center !important; min-height: 0 !important }
-#board::after { content: "CPU　8000　　0:05　　あなた　8000"; grid-column: 2 / 7; grid-row: 6; align-self: center; justify-self: center; padding: 5px 14px; border-radius: 10px; background: #0c142688; color: #f2f5fb; font: 700 13px/1.2 "Zen Kaku Gothic New", sans-serif; white-space: pre; pointer-events: none; z-index: 4 }`;
+#board .phase-axis { grid-row: 7 !important; align-self: center !important; min-height: 0 !important; opacity: .85; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .55)) }
+#pmBand { grid-column: 2 / 7; grid-row: 6; align-self: center; display: flex; gap: 5px; align-items: stretch; z-index: 4; pointer-events: none; font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif }
+#pmBand > div { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 3px 6px; border-radius: 9px; background: rgba(255,255,255,.8); color: #0f1b33; font-weight: 700; box-shadow: 0 6px 7px rgba(0, 0, 0, .55), 0 0 0 1px #0004; white-space: nowrap }
+#pmBand .lp { flex: 1 1 0; justify-content: space-between }
+#pmBand .lp.opp { border-left: 4px solid #2f6bd8 } #pmBand .lp.me { border-left: 4px solid #d2440e }
+#pmBand small { font-size: 11px; font-weight: 700 }
+#pmBand b { font: 700 18px/1 "Oswald", "Zen Kaku Gothic New", sans-serif; letter-spacing: .02em }
+#pmBand .clock { flex: 0 0 auto; padding: 3px 10px } #pmBand .clock b { font-size: 19px }`;
 
-let mat = null, turnMine = true, tm = 0;
+let mat = null, turnMine = true, sr = null;
 const btn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); bar.appendChild(b); return b; };
+
+/* 真ん中の2段の上段：相手のLP・タイマー・自分のLP（本物の値を、隠した元の枠から読む）。卓が作り直されても入れ直す */
+function band() {
+  const board = sr.getElementById('board'); if (!board) return;
+  let el = board.querySelector('#pmBand');
+  if (!el) { el = document.createElement('div'); el.id = 'pmBand'; el.innerHTML = '<div class="lp opp"><small>CPU</small><b>8000</b></div><div class="clock"><b>0:00</b></div><div class="lp me"><small>あなた</small><b>8000</b></div>'; board.appendChild(el); }
+  let S = null; try { S = window.__duel?.scene?.state?.(); } catch { /* 任意 */ }
+  const lp = (S && S.players) ? [S.players[1].lp, S.players[0].lp] : null, t = (sr.getElementById('clock')?.textContent.match(/\d+:\d\d/) || [])[0];
+  const set = (q, v) => { const n = el.querySelector(q); if (v != null && n && n.textContent !== String(v)) n.textContent = v; };
+  if (lp) { set('.lp.opp b', lp[0]); set('.lp.me b', lp[1]); } set('.clock b', t);
+}
+
+/* 卓を画面に収める（ふだん26度の卓が、スマホ・PCで今の対戦と同じに見える）：広げた分だけ高くなるので、盤を少し小さく（scale）・上へ寄せて、手札・下の欄に隠れないようにする */
+function fit() {
+  const board = sr.getElementById('board'); if (!board || !board.offsetWidth) return;
+  const q = board.getBoundingClientRect(), hold = sr.getElementById('handHold'), dock = sr.getElementById('dock'), h1 = sr.getElementById('hand1');
+  const isFixed = e => e && e.offsetHeight > 0 && getComputedStyle(e).position === 'fixed';
+  let bottom = innerHeight - 8;
+  if (isFixed(dock)) bottom = Math.min(bottom, dock.getBoundingClientRect().top - 4);
+  if (isFixed(hold)) bottom = Math.min(bottom, hold.getBoundingClientRect().top + 14);
+  const top = Math.max(innerHeight * .09, (h1 ? h1.getBoundingClientRect().bottom - 18 : 60));
+  const cur = parseFloat(board.style.scale) || 1, nat = q.height / cur, want = Math.min(1, Math.max(.5, (bottom - top) / nat));
+  if (Math.abs(want - cur) > .01) board.style.scale = want.toFixed(3);
+  const dy = top - q.top;   // 上端を目標へ寄せる（margin で少しずつ）
+  if (Math.abs(dy) > 3) board.style.marginTop = ((parseFloat(board.style.marginTop) || 0) + dy * .6).toFixed(1) + 'px';
+}
+
 const ready = setInterval(() => {
-  const sr = host.shadowRoot, board = sr && sr.getElementById('board');
+  sr = host.shadowRoot; const board = sr && sr.getElementById('board');
   if (!board || !board.offsetWidth) return;
   clearInterval(ready);
   const st = document.createElement('style'); st.textContent = WIDE; sr.appendChild(st);
   mat = mountPanelMat({ root: sr }); mat?.setTurn(turnMine); msg.hidden = true;
+  setInterval(band, 400); setInterval(fit, 350); band();
 }, 200);
+
 btn('自分の番', b => { turnMine = !turnMine; b.textContent = turnMine ? '自分の番' : '相手の番'; mat?.setTurn(turnMine); });
 btn('枠が光る', () => { mat?.clear(); for (const k of ['0:mz:2', '1:mz:2', '0:st:1']) mat?.glow(k, true); });
 /* 札のいるマスを探す（見つからなければ決まったマス）：自分のモンスター → 相手のモンスター */
-const cardZone = (seat, fallback) => { const z = [...(host.shadowRoot?.querySelectorAll(`#board [data-zone^="${seat}:mz:"]`) || [])].find(e => e.querySelector('[data-uid], canvas')); return z ? z.dataset.zone : fallback; };
+const cardZone = (seat, fallback) => { const z = [...(sr?.querySelectorAll(`#board [data-zone^="${seat}:mz:"]`) || [])].find(e => e.querySelector('[data-uid], canvas')); return z ? z.dataset.zone : fallback; };
 btn('効果の対象', () => { mat?.clear(); mat?.arrow({ from: '0:st:2', to: cardZone(1, '1:mz:2'), kind: 'target' }); });
 btn('攻撃', () => { mat?.clear(); mat?.arrow({ from: cardZone(0, '0:mz:1'), to: cardZone(1, '1:mz:3'), kind: 'attack' }); });
 btn('消す', () => { mat?.clear(); });
-btn('見比べ', () => { open('./lab-panelmat.html?v=20270146000000', '_blank'); });
+btn('見比べ', () => { open('./lab-panelmat.html?v=20270147000000', '_blank'); });
 </script>
 </body>
 </html>
