@@ -3,8 +3,8 @@
 // - 1枚に付いている分類ぜんぶ（kinds）と、MASTERの順（god→roman→ace→partner→top）で一番強い1つ（main）を返す
 // - 表の無いデッキだけ、前からの自動判定（acesOf）を予備にする（fallback: true）
 // - 見る人（viewer）から見えないカード（相手の手札・デッキ・裏側のカード）には何も返さない（中身がばれないように）
-import { DECKS,                            } from '../data/decks.js?v=20261218-0302-9029e41adb';
-import { acesOf } from './ideal.js?v=20261218-0302-9029e41adb';
+import { DECKS,                            } from '../data/decks.js?v=20261218-0319-1f5a15c33c';
+import { acesOf } from './ideal.js?v=20261218-0319-1f5a15c33c';
                                                               
 
                         

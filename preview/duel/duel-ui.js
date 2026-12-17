@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-0302-9029e41adb';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-0319-1f5a15c33c';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -590,6 +590,20 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.hn-on #hand1 .card { visibility: hidden }
 .hn-ofan { position: absolute; left: 50%; top: 2%; width: 0; height: 0; transform-style: preserve-3d; pointer-events: none; z-index: 30; transition: top .45s cubic-bezier(.2,.9,.25,1) }
 .hn-oc { position: absolute !important; transform-origin: 50% 100%; box-shadow: -5px 4px 9px rgba(0,0,0,.65), 0 0 0 1px rgba(255,235,200,.35); margin: 0 !important; bottom: auto !important }
+/* ?hand=new（スマホ）：一番下に細い列、その上に手札。チェーンの時はさらにその上に［チェーンする］［発動しない］ */
+#hnBar { display: none }
+@media (max-width: 860px) {
+  .droot.hn-on #hnBar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--panel); border-top: 2px solid var(--edge); padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px)) }
+  #hnBar .hn-row, #hnBar .hn-chain { display: flex; gap: 6px } #hnBar .hn-chain { margin-bottom: 6px } #hnBar .hn-chain[hidden] { display: none }
+  #hnBar .btn { flex: 1; min-height: 40px; padding: 4px 6px; font-size: 13px; font-weight: 800; white-space: nowrap }
+  #hnBar [data-hn="menu"] { flex: 0 0 48px } #hnBar .hn-chain .btn { min-height: 46px; font-size: 15px }
+  #hnBar .btn b { background: var(--ink); color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; margin-left: 2px }
+  .droot.hn-nar .dock { bottom: var(--hn-b, 46px) }
+  .droot.hn-nar .tray { bottom: var(--hn-b, 46px) }
+  .droot.hn-nar .tray-handle { display: none }
+  .droot.hn-nar .fan-layer:not(.cpu) { padding-bottom: calc(var(--hn-b, 46px) + 8px) }
+  .droot.hn-nar .hn-info p { max-height: 4.6em }
+}
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
@@ -1343,7 +1357,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-0302</p>
+    <p class="menu-note ver">版：20261218-0319</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
