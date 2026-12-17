@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-0920-8ec1d2b9af';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261217-0937-283f839481';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1209,6 +1209,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .phase-axis .pa-mark { top: 0; height: 100%; margin: 0; width: calc((100% - 15px) / 6); left: calc(var(--cur, 0) * ((100% - 15px) / 6 + 3px)); border-radius: 9px }
 @media (max-width: 860px) { .phase-axis { width: 100%; height: 24px } .phase-axis .pa-tick { font-size: 11px; padding: 2px 0 } .droot .table .pstrip .lp { font-size: 22px } .clock .ck-t { font-size: 22px } #side1, #side0, .clock { min-height: 46px !important } }
 
+/* デッキ：厚みの縁も入れて、枠の右下と「デッキ」の文字にはみ出さない大きさ・止め位置（先輩 12-17） */
+#board .pile > .card.mini { scale: .86; transform-origin: 35% 20% }
+
 /* 手札の立体と同じ絵の札（faceImg）：平らな文字組みの札をやめ、絵1枚＋厚みの縁（先輩 12-16「全てのカードデザインを3Dのものに統一」） */
 :where(.card:has(> .sf)) { box-shadow: 1px 1px 0 #3b2412, 2px 2px 0 #24150b, 3px 4px 6px rgba(0,0,0,.45) }
 .card:has(> .sf) { background: none; border: 0; padding: 0; border-radius: 6px }
@@ -1279,7 +1282,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261217-0920</p>
+    <p class="menu-note ver">版：20261217-0937</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

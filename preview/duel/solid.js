@@ -2,7 +2,7 @@
 // 立体の中身は lab-table3d.js・lab-hand3d.js（演出の部品）。ここは対戦につなぐだけ。
 // ・描く面は最初に1回だけ作って使い回す（卓1・手札2）。
 // ・WebGL が使えない・重い端末・動きを減らす設定・読み込みの失敗・描くのが遅い時は、今の平らな札のまま（戻る）。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261217-0920-8ec1d2b9af';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261217-0937-283f839481';
 
 /* スマホでは手札の「発動できる」の光を部品が描かないので、本物の札の光を残す（情報を減らさない） */
 const KEEP_GLOW = `
@@ -48,7 +48,7 @@ export async function mountSolid(root, face) {
   try {
     if (globalThis.__demoOwnFx || !deviceCanPlugin()) return null;
     globalThis.__fx3d ||= { q: 'sp' }; // 立体の部品を読む前に置く（卓のページの中で描く合図。fx-plugin.js と同じ）
-    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261217-0920-8ec1d2b9af'), import('./lab-hand3d.js?v=20261217-0920-8ec1d2b9af')]);
+    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261217-0937-283f839481'), import('./lab-hand3d.js?v=20261217-0937-283f839481')]);
     if (globalThis.__demoOwnFx) return null;
     const parts = [t.mountTable3d({ root }), h.mountHand3d({ root, face })].filter(Boolean);
     if (!parts.length) return null;
