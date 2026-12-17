@@ -140,14 +140,15 @@ export function boardWindow(root, env = globalThis) {
   };
 }
 
+const BARS = ':is(.pstrip,.clock,#hand1,#hand1 + canvas.hand3d)'; // canvas.hand3d＝相手の手札を立体で描いている面
 /**
- * 対戦の3D演出の間だけ、上の LP の枠（.pstrip）をふわっと消す（先輩 12-12）。手札や、押す必要のある窓には触れない。
+ * 対戦の3D演出の間だけ、上の LP の枠（.pstrip）・その間のタイマー（.clock）・相手の手札（#hand1）をふわっと消す（先輩 12-12・12-17）。自分の手札や、押す必要のある窓には触れない。
  * 返り値の hide(root) は「戻す」関数を返す（何度呼んでもよい。戻したら true）。変えるのは足した <style> 1つだけなので、
  * 演出が失敗しても画面が作り直されても枠は出る。戻し忘れの保険に、maxMs が過ぎたら自分で戻す
  */
 export function lpCurtain(maxMs) {
   const held = new Set(); let style = null;
-  const paint = () => { if (style) style.textContent = '.pstrip{transition:opacity .3s ease}' + (held.size ? '.pstrip{opacity:0!important}' : ''); };
+  const paint = () => { if (style) style.textContent = `${BARS}{transition:opacity .3s ease}` + (held.size ? `${BARS}{opacity:0!important}` : ''); };
   return root => {
     const key = {}; let timer = 0;
     const back = () => { if (!held.delete(key)) return false; clearTimeout(timer); paint(); return true; };
