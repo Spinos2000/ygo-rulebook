@@ -5,7 +5,7 @@
 import { THREE, environment } from './lab-3d.js';
 
 const THICK = .09;          // 札の厚み（札の横幅が1）
-const LAYER = .6, LAYERS = 30; // 束の1枚ぶんの高さ(px)と、描く段の上限
+const LAYER = .4, LAYERS = 30; // 束の1枚ぶんの高さ(px)と、描く段の上限（.6だと、斜めが深い時に「デッキ」の文字へかぶる。先輩 12-17）
 const DEPTH = 4000, E = 2000;
 
 /* 束の札は、今の「影でずらした厚み」を消して、本物の段に置きかえる */
@@ -19,6 +19,7 @@ function parts() {
     cap: new THREE.ShapeGeometry(s, 4),                                                    // 表の面（奥行きだけを書く＝DOM の札が見える）
     slab: new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -1),
     plane: new THREE.PlaneGeometry(1, 1),
+    tag: new THREE.CircleGeometry(.5, 24),                                                  // 束の枚数の数字の所（奥行きだけを書く＝数字に束をかぶせない）
   };
 }
 
@@ -48,7 +49,8 @@ function place(el, board, origin) {
   }
   const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat), [tx, ty] = shift(cs, w, h);
   const m = cs.transform === 'none' ? [1, 0, 0, 1, 0, 0] : cs.transform.slice(cs.transform.indexOf('(') + 1, -1).split(',').map(Number);
-  const dx = w / 2 - ox, dy = h / 2 - oy, [a, b, c, d, e, f] = m;
+  const [sx, sy = sx] = !cs.scale || cs.scale === 'none' ? [1] : cs.scale.split(' ').map(parseFloat); // CSS の scale（束の札を小さくする時など）も、厚みに同じだけ掛ける（先輩 12-17「デッキの表示がズレている」）
+  const dx = w / 2 - ox, dy = h / 2 - oy, [a, b, c, d, e, f] = [m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy];
   return { x: x + tx + ox + a * dx + c * dy + e, y: y + ty + oy + b * dx + d * dy + f, w: w * Math.hypot(a, b), h: h * Math.hypot(c, d), angle: Math.atan2(b, a), alpha };
 }
 
@@ -82,10 +84,11 @@ export function mountTable3d({ root }) {
     for (let i = 0; i < LAYERS; i++) stack.setColorAt(i, paper[i % 2]);
     const shadow = new THREE.Mesh(geo.plane, shadowMat()); shadow.renderOrder = -1;
     const sheen = new THREE.Mesh(geo.plane, sheenMat()); sheen.renderOrder = 2;
-    g.add(cap, slab, stack, shadow, sheen);
+    const tag = new THREE.Mesh(geo.tag, capMat); tag.renderOrder = -10; tag.visible = false;
+    g.add(cap, slab, stack, shadow, sheen, tag);
     for (const m of g.children) m.frustumCulled = false;
     scene.add(g);
-    return { g, cap, slab, stack, shadow, sheen };
+    return { g, cap, slab, stack, shadow, sheen, tag };
   };
   const drop = c => { scene.remove(c.g); c.shadow.material.dispose(); c.sheen.material.dispose(); c.stack.dispose(); };
 
@@ -132,6 +135,8 @@ export function mountTable3d({ root }) {
         for (let j = 0; j < n; j++) { o3.position.set(0, 0, -j * LAYER); o3.scale.set(p.w, p.h, LAYER); o3.updateMatrix(); c.stack.setMatrixAt(j, o3.matrix); }
         c.stack.count = n; c.stack.instanceMatrix.needsUpdate = true;
       } else flat(c.slab, 0, thick);
+      const num = pile && pile.querySelector('.cnt'), q = num ? place(num, board, [bx, by]) : null;
+      c.tag.visible = !!q; if (q) { c.tag.position.set(q.x - p.x, -(q.y - p.y), .5); c.tag.scale.set(q.w, q.h, 1); }
       c.shadow.position.set(0, -total * .35, -total - .3); c.shadow.scale.set(p.w * 1.32, p.h * 1.24, 1);
       c.sheen.position.z = .4; c.sheen.scale.set(p.w, p.h, 1);
       const u = c.sheen.material.uniforms;

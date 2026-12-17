@@ -71,7 +71,7 @@ export function layTilt(b) {
   if (!fit || fit.key !== key || fit.b !== b) {
     if (anim) { anim.cancel(); anim = null; }
     layCells(b);
-    fit = { key, b, rest: fitOf(b, REST, dy, .62), play: fitOf(b, PLAY, dy) }; // ふだんの形：手札が見えている時の卓は、前の大きめのズームに戻す（先輩 12-16。端まで入れる形は、操作・卓を見る形の方）
+    fit = { key, b, rest: fitOf(b, REST, dy, .62), play: fitOf(b, PLAY, dy, .62) }; // ふだんの形：手札が見えている時の卓は、前の大きめのズームに戻す（先輩 12-16。端まで入れる形は、操作・卓を見る形の方）。演出の45度も、3Dデモと同じ近さに戻す（先輩 12-17「3D演出の際もフィールドが遠くなっている」）
   }
   // 演出の間は、盤面の真ん中を少し上へ（デモと同じ392px。低い画面・PCでは画面の高さに合わせる）
   const on = deg === PLAY, at = innerWidth <= 860 ? Math.min(392, innerHeight * .4645) : innerHeight * .4645;
