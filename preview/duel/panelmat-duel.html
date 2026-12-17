@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>電子パネルのマット（実際の卓の大きさ）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<style>
+/* 電子パネルのマットのデモ（12-17 先輩「実際のプレイマットのサイズで」）。対戦と同じ卓（5列・26度）に敷き、お互いのエリアの間を広げて真ん中にLP・タイマー・フェイズ（2段・仮）を置く。ファイル名が lab- で始まらないので、卓は対戦と同じに傾く */
+:root {
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
+  --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
+}
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif }
+#bar { position: fixed; left: 0; right: 0; top: 0; z-index: 90; display: flex; flex-wrap: wrap; gap: 4px; padding: calc(5px + env(safe-area-inset-top, 0px)) 6px 5px; background: #0c1426; }
+#bar button { min-height: 40px; min-width: 40px; padding: 0 9px; border: 2px solid #f1c95b; border-radius: 10px; background: #1c2742; color: #ffe9a8; font: 700 13px/1 inherit; font-family: inherit; cursor: pointer }
+#bar button[data-on="1"] { background: #f1c95b; color: #1c1606 }
+#duel-host { display: block; padding-top: 96px }
+@media (min-width: 600px) { #duel-host { padding-top: 56px } }
+#msg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700 }
+[hidden] { display: none !important }
+</style>
+</head>
+<body>
+<nav id="bar" aria-label="電子パネルのデモ操作"></nav>
+<div id="duel-host"></div>
+<p id="msg">読み込み中…</p>
+<script type="module">
+import { mountDuel } from './embed.js?v=20261217-1809-97aba2bdca';
+import { sceneOf, buildScene, cpuDecider } from './ai/scenes.js?v=20261217-1809-97aba2bdca';
+import { mountPanelMat } from './lab-panelmat.js?v=20270146000000';
+
+const host = document.getElementById('duel-host'), bar = document.getElementById('bar'), msg = document.getElementById('msg');
+// 場面の撮影台（点検）と同じ口：両方の場にモンスターがいる決まった盤面から始める。CPUは勝手に動かない（デモの間、盤面が変わらない）
+const sc = sceneOf('attack-break');
+mountDuel(host, { test: { state: () => buildScene(sc), decide: cpuDecider(sc) } });
+
+/* お互いのエリアの間を広げ、真ん中にLP・タイマー（上段）とフェイズ（下段）を置く（対戦の係の試し絵 docs/shots/handrise-mock の形。LP・タイマーは仮の絵） */
+const WIDE = `
+#board { grid-template-rows: repeat(12, var(--hr, 34px)) !important }
+#board [data-zone^="0:mz"] { grid-row: 8 / span 2 !important }
+#board [data-zone^="0:st"] { grid-row: 10 / span 2 !important }
+#board [data-zone="0:fz:0"], #board [data-pile="0:gy"] { grid-row: 9 / span 2 !important }
+#board [data-pile="0:extra"], #board [data-pile="0:deck"] { grid-row: 11 / span 2 !important }
+#board .phase-axis { opacity: .78; grid-row: 7 !important; align-self: center !important; min-height: 0 !important }
+#board::after { content: "CPU　8000　　0:05　　あなた　8000"; grid-column: 2 / 7; grid-row: 6; align-self: center; justify-self: center; padding: 5px 14px; border-radius: 10px; background: #0c142688; color: #f2f5fb; font: 700 13px/1.2 "Zen Kaku Gothic New", sans-serif; white-space: pre; pointer-events: none; z-index: 4 }`;
+
+let mat = null, turnMine = true, tm = 0;
+const btn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); bar.appendChild(b); return b; };
+const ready = setInterval(() => {
+  const sr = host.shadowRoot, board = sr && sr.getElementById('board');
+  if (!board || !board.offsetWidth) return;
+  clearInterval(ready);
+  const st = document.createElement('style'); st.textContent = WIDE; sr.appendChild(st);
+  mat = mountPanelMat({ root: sr }); mat?.setTurn(turnMine); msg.hidden = true;
+}, 200);
+btn('自分の番', b => { turnMine = !turnMine; b.textContent = turnMine ? '自分の番' : '相手の番'; mat?.setTurn(turnMine); });
+btn('枠が光る', () => { mat?.clear(); for (const k of ['0:mz:2', '1:mz:2', '0:st:1']) mat?.glow(k, true); });
+/* 札のいるマスを探す（見つからなければ決まったマス）：自分のモンスター → 相手のモンスター */
+const cardZone = (seat, fallback) => { const z = [...(host.shadowRoot?.querySelectorAll(`#board [data-zone^="${seat}:mz:"]`) || [])].find(e => e.querySelector('[data-uid], canvas')); return z ? z.dataset.zone : fallback; };
+btn('効果の対象', () => { mat?.clear(); mat?.arrow({ from: '0:st:2', to: cardZone(1, '1:mz:2'), kind: 'target' }); });
+btn('攻撃', () => { mat?.clear(); mat?.arrow({ from: cardZone(0, '0:mz:1'), to: cardZone(1, '1:mz:3'), kind: 'attack' }); });
+btn('消す', () => { mat?.clear(); });
+btn('見比べ', () => { open('./lab-panelmat.html?v=20270146000000', '_blank'); });
+</script>
+</body>
+</html>
