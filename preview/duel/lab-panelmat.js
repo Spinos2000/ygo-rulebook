@@ -41,7 +41,9 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
       vec3 base = vec3(.04, .055, .085) + vec3(.02, .03, .04) * h;
       float bev = smoothstep(.62, .84, d) * (1. - smoothstep(.86, 1., d)) * (1. - fade);
       base += bev * vec3(.12, .15, .22) * (.55 + .9 * (1. - vU.y) * (1. - vU.x * .6));          // 手前の上の縁だけ少し明るい（浮いた面）
-      vec3 lit = area * level * tw * inner * (.5 + .7 * core) * (1. - lane * .95);
+      float rim = smoothstep(.25, .95, rr), glass = mix(1., .8 + .38 * rim, uRound * (1. - fade));            // 丸：ガラスの粒のように、ふちが明るく真ん中は少し透ける
+      vec2 hp = (vU - .5) * 2. - vec2(-.32, .34); float spec = exp(-dot(hp, hp) * 10.) * uRound * (1. - fade) * inner;
+      vec3 lit = area * level * tw * inner * (.5 + .7 * core) * glass * (1. - lane * .95) + (area * .6 + .4) * level * spec * .3 * (1. - lane);
       lit += lm * inner * (1.05 + 1.1 * core) + lm * .18 + vec3(.55, .3, .28) * li * li * inner * core;   // 矢印の芯は白く熱い
       col = base + lit + area * level * .035 * (1. - lane);
     } else {
@@ -49,6 +51,24 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
       float sh = .55 + .45 * (vN.y * .5 + .5);
       col = (vec3(.025, .035, .055) + area * level * .06 * vH + lm * .22 * vH) * sh;
     }
+    gl_FragColor = vec4(col, 1.);
+  }`;
+const HALO_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const HALO_F = `precision highp float; varying vec2 vUv;
+  uniform float time, uFixed, uHalo; uniform vec2 uLevel, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  void main(){
+    vec2 cg = vUv * grid, f = fract(cg) - .5, id = floor(cg); float vSide = (vUv.y - .5) * 2.;
+    float own = uFixed < 0. ? smoothstep(.07, -.07, vSide) : uFixed, gap = uFixed < 0. ? 1. - smoothstep(.0, .1, abs(vSide)) : 0.;
+    vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .6);
+    float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .55);
+    float h = hash(id), tw = .88 + .12 * sin(time * (.8 + h * 1.8) + h * 40.), fade = smoothstep(.22, .55, fwidth(cg.x));
+    vec2 q = f * 2.; float dot_ = mix(exp(-dot(q, q) * .85), .55, fade);
+    vec2 tx = 1. / grid; vec4 acc = texture2D(light, vUv) * 2.; float wsum = 2.;
+    for (int i = 0; i < 8; i++) { float a = float(i) * .7854; vec2 d = vec2(cos(a), sin(a));
+      acc += texture2D(light, vUv + d * tx * 1.7); acc += texture2D(light, vUv + d * tx * 3.6) * .6; wsum += 1.6; }
+    acc /= wsum;
+    vec3 col = area * level * tw * dot_ * .2 * (1. - min(1., acc.a * 1.6)) * uHalo + acc.rgb * 1.5 * 1.1 * uHalo;      // 粒から、まわりへにじむ光（番でない側は暗いまま・矢印のわきは床のにじみを引く）
     gl_FragColor = vec4(col, 1.);
   }`;
 const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit; uniform vec3 c;
@@ -80,7 +100,7 @@ export class PanelMat {
     const cell = this.unit / detail, cols = Math.max(4, Math.floor(w / cell)), rows = Math.max(4, Math.floor(h / cell));
     this.cols = cols; this.rows = rows; this.sx = w / cols; this.sy = h / rows; this.cell = (this.sx + this.sy) / 2;
     this.hgt = Math.max(1.2, this.cell * .3); this.levels = [DARK, BRIGHT]; this.target = [DARK, BRIGHT];
-    this.data = new Uint8Array(cols * rows * 4); this.tex = new THREE.DataTexture(this.data, cols, rows, THREE.RGBAFormat); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true;
+    this.data = new Uint8Array(cols * rows * 4); this.tex = new THREE.DataTexture(this.data, cols, rows, THREE.RGBAFormat); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true;
     this.arrows = []; this.frames = new Map(); this.dirty = true; this.litKeys = new Map();
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, .5);
     this.uni = { time: { value: 0 }, uFixed: { value: fixed }, uRad: { value: Math.min(w, h) * .05 }, uRound: { value: shape === 'round' ? 1 : 0 }, uLevel: { value: new THREE.Vector2(DARK, BRIGHT) }, size: { value: new THREE.Vector2(w, h) }, grid: { value: new THREE.Vector2(cols, rows) }, light: { value: this.tex }, cOpp: { value: new THREE.Vector3(...COL.opp) }, cOwn: { value: new THREE.Vector3(...COL.own) } };
@@ -89,6 +109,10 @@ export class PanelMat {
     const o = new THREE.Object3D();
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { o.position.set((i + .5) * this.sx - w / 2, (j + .5) * this.sy - h / 2, 0); const fill = shape === 'round' ? .97 : .93; o.scale.set(this.sx * fill, this.sy * fill, this.hgt); o.updateMatrix(); this.panels.setMatrixAt(j * cols + i, o.matrix); }
     this.g.add(this.panels);
+    this.tex2 = new THREE.DataTexture(this.data, cols, rows, THREE.RGBAFormat); this.tex2.minFilter = this.tex2.magFilter = THREE.LinearFilter; this.tex2.needsUpdate = true;      // にじみ用（同じ光の地図を、なめらかに読む）
+    const hu = { time: this.uni.time, uFixed: this.uni.uFixed, uHalo: { value: 1 }, uLevel: this.uni.uLevel, grid: this.uni.grid, light: { value: this.tex2 }, cOpp: this.uni.cOpp, cOwn: this.uni.cOwn };
+    this.haloU = hu; this.halo = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: hu, vertexShader: HALO_V, fragmentShader: HALO_F, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+    this.halo.position.z = this.hgt + .3; this.halo.renderOrder = 2; this.g.add(this.halo);
     const plate = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(outline(w + this.cell * .5, h + this.cell * .5, Math.min(w, h) * .05 + this.cell * .25)), 6), new THREE.MeshBasicMaterial({ color: 0x050811 }));   // パネルの下の暗い台（すきまから後ろが透けない）
     plate.position.z = -.4; plate.renderOrder = -1; this.g.add(plate); this.plate = plate;
     this.steel = new THREE.MeshStandardMaterial({ color: 0x9aa2b4, metalness: .92, roughness: .3, envMapIntensity: 1.8, emissive: 0x000000 });
@@ -174,7 +198,7 @@ export class PanelMat {
       if (a.from && ph < T * .6) frameWant.set(a.from, { c: K.col, v: 1 - ph / (T * .6) * .6 });                // 飛び立つ置き場の枠が光る
       if (a.to && ph >= T * .85) frameWant.set(a.to, { c: K.col, v: out });                                      // 着いた置き場の枠が光って消える
     }
-    this.tex.needsUpdate = true;
+    this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true;
     return frameWant;
   }
 
@@ -182,7 +206,7 @@ export class PanelMat {
     this.now = now; this.uni.time.value = time % 600;
     const lv = this.uni.uLevel.value; lv.x += (this.target[0] - lv.x) * .12; lv.y += (this.target[1] - lv.y) * .12;     // 番が変わると、明るさがなめらかに入れ替わる
     const want = this.busy ? this.raster(now, time) : new Map();
-    if (!this.busy && this.cleared !== true) { this.data.fill(0); this.tex.needsUpdate = true; } this.cleared = !this.busy;
+    if (!this.busy && this.cleared !== true) { this.data.fill(0); this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true; } this.cleared = !this.busy;
     for (const [k, v] of this.litKeys) want.set(k, { c: v.c, v: 1 });
     for (const [k, fr] of this.frames) {
       const w = want.get(k), goal = w ? w.v : 0; fr.lit += (goal - fr.lit) * (goal > fr.lit ? .22 : .12);
@@ -192,7 +216,7 @@ export class PanelMat {
       fr.sm.uniforms.lit.value = fr.lit * pulse; fr.sm.uniforms.c.value.copy(fr.col);
     }
   }
-  dispose() { this.panels.geometry.dispose(); this.panels.material.dispose(); this.panels.dispose(); this.tex.dispose(); for (const fr of this.frames.values()) this.dropFrame(fr); this.plate.geometry.dispose(); this.plate.material.dispose(); this.steel.dispose(); }
+  dispose() { this.panels.geometry.dispose(); this.panels.material.dispose(); this.panels.dispose(); this.tex.dispose(); this.tex2.dispose(); this.halo.geometry.dispose(); this.halo.material.dispose(); for (const fr of this.frames.values()) this.dropFrame(fr); this.plate.geometry.dispose(); this.plate.material.dispose(); this.steel.dispose(); }
 }
 
 /* ---------- 本物の卓に敷く（lab-table3d.js と同じ作り方：盤の傾きの行列を毎コマ読んで、同じカメラで描く） ---------- */

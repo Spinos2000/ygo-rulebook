@@ -33,7 +33,7 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <script type="module">
 import { mountDuel } from './embed.js?v=20261217-1809-97aba2bdca';
 import { sceneOf, buildScene, cpuDecider } from './ai/scenes.js?v=20261217-1809-97aba2bdca';
-import { mountPanelMat } from './lab-panelmat.js?v=20270153000000';
+import { mountPanelMat } from './lab-panelmat.js?v=20270154000002';
 
 const host = document.getElementById('duel-host'), bar = document.getElementById('bar'), msg = document.getElementById('msg');
 // 場面の撮影台（点検）と同じ口：両方の場にモンスターがいる決まった盤面から始める。CPUは勝手に動かない（デモの間、盤面が変わらない）
@@ -76,11 +76,11 @@ const btn = (label, fn) => { const b = document.createElement('button'); b.type 
 function band() {
   const board = sr.getElementById('board'); if (!board) return;
   let el = board.querySelector('#pmBand');
-  if (!el) { el = document.createElement('div'); el.id = 'pmBand'; el.innerHTML = '<div class="lp opp"><small>CPU</small><b>8000</b></div><div class="clock"><b class="t">0:00</b><span class="a">全体 0:00</span></div><div class="lp me"><small>あなた</small><b>8000</b></div>'; board.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'pmBand'; el.innerHTML = '<div class="lp opp"><small>CPU</small><b>8000</b></div><div class="clock"><b class="t">0:00</b><span class="a">0:00</span></div><div class="lp me"><small>YOU</small><b>8000</b></div>'; board.appendChild(el); }
   let S = null; try { S = window.__duel?.scene?.state?.(); } catch { /* 任意 */ }
   const lp = (S && S.players) ? [S.players[1].lp, S.players[0].lp] : null, ck = sr.getElementById('clock'), t = ck?.querySelector('.ck-t')?.textContent, ta = ck?.querySelector('.ck-a')?.textContent;
   const set = (q, v) => { const n = el.querySelector(q); if (v != null && n && n.textContent !== String(v)) n.textContent = v; };
-  if (lp) { set('.lp.opp b', lp[0]); set('.lp.me b', lp[1]); } set('.clock .t', t); set('.clock .a', ta && '全体 ' + ta);
+  if (lp) { set('.lp.opp b', lp[0]); set('.lp.me b', lp[1]); } set('.clock .t', t); set('.clock .a', ta);
 }
 
 /* 卓を画面に収める（ふだん26度の卓が、スマホ・PCで今の対戦と同じに見える）：広げた分だけ高くなるので、盤を少し小さく（scale）・上へ寄せて、手札・下の欄に隠れないようにする */
@@ -122,7 +122,7 @@ const cardZone = (seat, fallback) => { const z = [...(sr?.querySelectorAll(`#boa
 btn('効果の対象', () => { mat?.clear(); mat?.arrow({ from: '0:st:2', to: cardZone(1, '1:mz:2'), kind: 'target' }); });
 btn('攻撃', () => { mat?.clear(); mat?.arrow({ from: cardZone(0, '0:mz:1'), to: cardZone(1, '1:mz:3'), kind: 'attack' }); });
 btn('消す', () => { mat?.clear(); });
-btn('見比べ', () => { open('./lab-panelmat.html?v=20270153000000', '_blank'); });
+btn('見比べ', () => { open('./lab-panelmat.html?v=20270154000002', '_blank'); });
 </script>
 </body>
 </html>
