@@ -107,7 +107,7 @@ for (const sc of scenes) {
       rec.hand = await page.evaluate(() => window.__scene.handStats()); // 手札が閉じた回数（扇の幅が、開いた時の8割より小さいコマ）
     } catch (e) { rec.errors.push(`場面が動かない：${e.message}`.slice(0, 300)); }
     rec.errors = [...new Set(rec.errors)];
-    console.log(`${rec.errors.length ? 'NG' : 'ok'}  ${sc.id} ${w}px  ${rec.shots.length}枚  手札が閉じた回数 自分${rec.hand ? rec.hand.episodes[0] : "?"}・相手${rec.hand ? rec.hand.episodes[1] : "?"}  墓地が先・同時 ${rec.hand && rec.hand.grave ? rec.hand.grave.bad + "/" + rec.hand.grave.n : "?"}  割れが早すぎ ${rec.hand && rec.hand.battle ? rec.hand.battle.bad + "/" + rec.hand.battle.n : "?"}  列：重なり${rec.hand && rec.hand.seq ? rec.hand.seq.overlap : "?"}・短い${rec.hand && rec.hand.seq ? rec.hand.seq.short : "?"}・セリフ前${rec.hand && rec.hand.seq ? rec.hand.seq.speechEarly : "?"}・矢印先${rec.hand && rec.hand.seq ? rec.hand.seq.arrowEarly : "?"}${rec.errors.length ? '  ' + rec.errors.join(' / ') : ''}`);
+    console.log(`${rec.errors.length ? 'NG' : 'ok'}  ${sc.id} ${w}px  ${rec.shots.length}枚  手札が閉じた回数 自分${rec.hand ? rec.hand.episodes[0] : "?"}・相手${rec.hand ? rec.hand.episodes[1] : "?"}  墓地が先・同時 ${rec.hand && rec.hand.grave ? rec.hand.grave.bad + "/" + rec.hand.grave.n : "?"}  割れが早すぎ ${rec.hand && rec.hand.battle ? rec.hand.battle.bad + "/" + rec.hand.battle.n : "?"}  中身が出た${rec.hand && rec.hand.leak ? rec.hand.leak.n : "?"}  列：重なり${rec.hand && rec.hand.seq ? rec.hand.seq.overlap : "?"}・短い${rec.hand && rec.hand.seq ? rec.hand.seq.short : "?"}・セリフ前${rec.hand && rec.hand.seq ? rec.hand.seq.speechEarly : "?"}・矢印先${rec.hand && rec.hand.seq ? rec.hand.seq.arrowEarly : "?"}${rec.errors.length ? '  ' + rec.errors.join(' / ') : ''}`);
     await page.close();
   }
 }
@@ -138,6 +138,7 @@ ${r.hand ? `<p class="${r.hand.episodes[0] + r.hand.episodes[1] ? 'hc bad' : 'hc
 ${r.hand && r.hand.grave ? `<p class="${r.hand.grave.bad ? 'hc bad' : 'hc'}"><b>墓地が先・同時（間が足りない）</b>　${r.hand.grave.bad}回／使った札 ${r.hand.grave.n}枚　<small>効果が見え終わってから墓地へ行くまでの間（ミリ秒）：${r.hand.grave.gaps.map(g => g === null ? '動きなし' : g).join('・')}</small></p>` : ''}
 ${r.hand && r.hand.battle ? `<p class="${r.hand.battle.bad ? 'hc bad' : 'hc'}"><b>割れが早すぎ（攻撃宣言から0.45秒未満）</b>　${r.hand.battle.bad}回／割れた札 ${r.hand.battle.n}枚　<small>宣言から割れ始めまで（ミリ秒）：${r.hand.battle.gaps.join('・') || '割れなし'}</small></p>` : ''}
 ${r.hand && r.hand.seq ? `<p class="${r.hand.seq.overlap + r.hand.seq.short + r.hand.seq.speechEarly + r.hand.seq.arrowEarly ? 'hc bad' : 'hc'}"><b>動きの列</b>　重なり ${r.hand.seq.overlap}回・間が0.6秒未満 ${r.hand.seq.short}回・セリフを読み終わる前に次が始まった ${r.hand.seq.speechEarly}回・矢印が札より先 ${r.hand.seq.arrowEarly}回／動き ${r.hand.seq.n}個　<small>前の動きの終わりから次の始まりまで（ミリ秒）：${r.hand.seq.gaps.join('・') || '動きなし'}${r.hand.seq.bad.length ? '　問題：' + r.hand.seq.bad.join('／') : ''}</small></p>` : ''}
+${r.hand && r.hand.leak ? `<p class="${r.hand.leak.n ? 'hc bad' : 'hc'}"><b>相手の手札・伏せ札の中身が出た</b>　${r.hand.leak.n}回 <small>${r.hand.leak.log.join('／')}</small></p>` : ''}
 ${r.errors.length ? `<ul class="errs">${r.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
 <div class="row w${r.width}">${r.shots.map(s => `<figure><a href="${s.file}"><img loading="lazy" src="${s.file}" alt=""></a><figcaption>${esc(s.label)}${s.ms >= 0 ? `　${(s.ms / 1000).toFixed(1)}秒` : ''}</figcaption></figure>`).join('')}</div>`).join('')}</section>`;
 };

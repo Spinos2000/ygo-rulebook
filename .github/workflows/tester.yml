@@ -15,12 +15,16 @@ concurrency:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 55   # 1回が長引いても、concurrency（待たせる・止めない）で重ならない
     env:
       BASE: https://spinos2000.github.io/ygo-rulebook/preview/duel
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: '.github', sparse-checkout-cone-mode: false }
+        with:
+          sparse-checkout: |
+            .github
+            preview/duel
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: 道具を入れる
@@ -34,12 +38,11 @@ jobs:
           START=$(date +%s)
           node shots.mjs --base "$BASE" --no-build --no-img --soft --warm 9000 --chrome "$(command -v google-chrome)" --out "$RUNNER_TEMP/out"
           echo "sec=$(( $(date +%s) - START ))" >> "$GITHUB_OUTPUT"
-        # ここに手順を足せる：CPU同士の自動対戦（scripts/selfplay.mjs ができたら、下の「自動対戦」を有効にする）
-      - name: 自動対戦（scripts/selfplay.mjs ができたら）
-        if: ${{ hashFiles('.github/tester/selfplay.mjs') != '' }}
+      - name: 自動対戦（公開の試作版の js で、CPU同士を何十戦）
         working-directory: .github/tester
         continue-on-error: true
-        run: node selfplay.mjs --base "$BASE" --no-img --out "$RUNNER_TEMP/out"
+        run: node auto-duel.mjs --base "$GITHUB_WORKSPACE/preview/duel" --games 60 --out "$RUNNER_TEMP/out/auto-duel.json"
+      # ここに手順を足せる（結果の JSON は $RUNNER_TEMP/out/ に置けば、次の手順が枝に足す）
       - name: 結果の枝（tester-results）に足す
         run: |
           set -e
