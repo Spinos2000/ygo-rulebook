@@ -20,9 +20,6 @@ const COMMON = `float waveOff(float x, float t){      // 青とオレンジの�
     float e = .6 + .4 * sin(t * .31 + 1.3 * sin(t * .17));
     return e * (.22 * sin(x * 8.3 + t * .85 + 1.6 * sin(t * .29)) + .14 * sin(x * 17.1 - t * 1.25 + 2.1 * sin(t * .23 + 1.)) + .06 * sin(x * 33. + t * 2.3 + 1.2 * sin(t * .41))); }
   float sdB(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
-  float sdMat(vec2 p, float hx, float hh, float edge, float t, float r){      // マットの形：左右の縁はまっすぐ、手前と奥の縁は波打つ（中央の境目と同じ波・位相だけずらす）
-    float up = step(0., p.y), w = waveOff(p.x / (hx * 2.) + .5 + mix(.71, .37, up), t * mix(.9, 1.1, up)) * edge;
-    return sdB(vec2(p.x, p.y - w), vec2(hx, hh), r); }
   float flowAt(vec2 c, float t){      // 床の上をゆっくり流れる光のゆらぎ（持ち上がり・明るさに使う）
     float fl = sin(c.x * 11. + c.y * 7. - t * .7) * sin(-c.x * 5. + c.y * 13. + t * .5 + 1.) + sin(length(c - vec2(.5 + .3 * sin(t * .21), .5 + .3 * cos(t * .17))) * 14. - t * 1.1);
     return clamp(.5 + .25 * fl, 0., 1.); }
@@ -36,6 +33,20 @@ const COMMON = `float waveOff(float x, float t){      // 青とオレンジの�
     return smoothstep(.36, .82, f); }
   float sweepAt(vec2 c, float t){ return exp(-pow((fract(c.x * .55 - c.y * .3 - t * .055) - .5) * 5.5, 2.)); }      // 長く伸びた光の帯が、ときどき床をわたる
 `;
+/* 波は、電子パネルの点のオン・オフと明るさだけで見せる：列ごとの波の高さを、今と少し前（残像）の6つぶん、JS で表（uWave）にして渡す。
+   行＝今・0.28秒前・…（5つ前まで）、R＝中央の境目（縦の位置の割合）、G＝奥の縁、B＝手前の縁（px） */
+const WAVEU = `uniform sampler2D uWave;
+  vec3 wv(float xn, float k){ return texture2D(uWave, vec2(xn, (k + .5) / 6.)).rgb; }
+  float sdShape(vec2 p, float hx, float hh, vec3 w, float r){ float up = step(0., p.y); return sdB(vec2(p.x, p.y - mix(w.z, w.y, up)), vec2(hx, hh), r); }
+  vec4 sideAt(float xn, float ys, float cellV){      // 点ごと：（自分の側か, 境目か, 波が通った後の残像の強さ, 残像の元の側）
+    float vs = ys - wv(xn, 0.).x, own = step(vs, 0.), gap = step(abs(vs), cellV * 1.6), glow = 0., gown = 0.;
+    for (int k = 1; k < 6; k++) { float o = step(ys - wv(xn, float(k)).x, 0.); if (abs(o - own) > .5) { float g = 1. - float(k - 1) / 5.; g *= g; if (g > glow) { glow = g; gown = o; } } }
+    return vec4(own, gap, glow, gown); }
+  vec2 edgeAt(vec2 p, float xn, float hx, float hh, float r){      // 点ごと：（今の縁の中か, 縁が通った後の残像の強さ）
+    if (sdShape(p, hx, hh, wv(xn, 0.), r) <= 0.) return vec2(1., 0.);
+    float g = 0.; for (int k = 1; k < 6; k++) { if (sdShape(p, hx, hh, wv(xn, float(k)), r) <= 0.) g = max(g, 1. - float(k - 1) / 5.); }
+    return vec2(0., g); }
+`;
 const VERT = `varying vec3 vN; varying vec2 vU, vCell, vP, vW; varying float vSide, vH, vFl, vSw, vSm;
   uniform vec2 size; uniform float time;
   ${COMMON}
@@ -44,18 +55,18 @@ const VERT = `varying vec3 vN; varying vec2 vU, vCell, vP, vW; varying float vSi
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
 const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP, vW; varying float vSide, vH, vFl, vSw, vSm;
   ${COMMON}
-  uniform float time, uFixed, uRad, uRound, uAlpha, uHH, uEdge; uniform vec2 uLevel, size, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
+  uniform float time, uFixed, uRad, uRound, uAlpha, uHH; uniform vec2 uLevel, size, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
+  ${WAVEU}
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
   void main(){
-    float sdw = sdMat(vW, size.x * .5, uHH, uEdge, time, uRad), aw = max(fwidth(sdw), .4), cov = 1. - smoothstep(-aw, aw, sdw + 1.6);      // マットの外のふち：画面の1ドットごとに、どれだけ内側かで薄くする（階段にならない）
+    vec2 ea = edgeAt(vP, vCell.x, size.x * .5, uHH, uRad); float cov = ea.x > .5 ? 1. : ea.y * .3;      // マットの外のふち：点のオン・オフ（縁が通った後は、暗い残像の点がしばらく残る）
     if (cov < .01) discard;
-    float vs = vSide - (uFixed < 0. ? waveOff(vCell.x, time) : 0.);
-    float own = uFixed < 0. ? smoothstep(.07, -.07, vs) : uFixed;
-    float gap = uFixed < 0. ? 1. - smoothstep(.0, .1, abs(vs)) : 0.;
+    vec4 sa = uFixed < 0. ? sideAt(vCell.x, vSide, 2. / grid.y) : vec4(uFixed, 0., 0., 0.);
+    float own = sa.x, gap = sa.y, trail = sa.z, tOwn = sa.w;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .4);
     float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .35) * (.8 + .34 * vFl + .5 * vSw + .6 * vSm);
-    float seam = uFixed < 0. ? exp(-vs * vs / .005) : 0.;
+    float seam = gap;
     float h = hash(floor(vCell * grid)), tw = .88 + .12 * sin(time * (.8 + h * 1.8) + h * 40.);
     vec4 lmt = texture2D(light, vCell); vec3 lm = lmt.rgb * 1.5; float lane = lmt.a, li = max(lm.r, max(lm.g, lm.b));   // lane＝矢印のすぐわきの暗い溝（青の上の青・オレンジの上の赤でも埋もれない）
     vec3 col;
@@ -72,7 +83,8 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
       vec2 hp = (vU - .5) * 2. - vec2(-.32, .34); float spec = exp(-dot(hp, hp) * 10.) * uRound * (1. - fade) * inner;
       vec3 lit = area * level * tw * inner * (.5 + .7 * core) * glass * (1. - lane * .95) + (area * .6 + .4) * level * spec * (.42 + .9 * vSw + .5 * vFl) * (1. - lane);
       lit += lm * inner * (1.05 + 1.1 * core) + lm * .18 + vec3(.55, .3, .28) * li * li * inner * core;   // 矢印の芯は白く熱い
-      lit += seam * (.6 + .4 * sin(time * 3. + vCell.x * 40. + h * 6.)) * vec3(.62, .5, 1.) * inner * (.45 + .9 * core) * (.5 * (uLevel.x + uLevel.y) + .3);   // 境目の波がしらは、青とオレンジが混ざって紫白く光る
+      lit += mix(cOpp, cOwn, tOwn) * mix(uLevel.x, uLevel.y, tOwn) * trail * .5 * inner * (.5 + .7 * core) * glass;   // 波が通った後の残像：前の側の色が、少し暗く残る
+      lit += seam * step(.3, fract(h * 9. + time * (1.5 + h * 2.))) * (.6 + .4 * sin(time * 3. + vCell.x * 40. + h * 6.)) * vec3(.62, .5, 1.) * inner * (.45 + .9 * core) * (.5 * (uLevel.x + uLevel.y) + .3);   // 境目の波がしらは、青とオレンジが混ざって紫白く光る
       col = base * uAlpha + lit + area * level * .035 * (1. - lane);
       gl_FragColor = vec4(col, clamp(uAlpha + .16 * (1. - smoothstep(.1, .8, level)) + li * 1.3 * inner + seam * .25, 0., 1.)) * cov; return;
     } else {
@@ -84,14 +96,15 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
   }`;
 const HALO_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const HALO_F = `precision highp float; varying vec2 vUv;
-  uniform float time, uFixed, uHalo, uRadH, uHH, uEdge; uniform vec2 uLevel, grid, size; uniform sampler2D light; uniform vec3 cOpp, cOwn;
+  uniform float time, uFixed, uHalo, uRadH, uHH; uniform vec2 uLevel, grid, size; uniform sampler2D light; uniform vec3 cOpp, cOwn;
   ${COMMON}
+  ${WAVEU}
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main(){
-    float hcov; { vec2 p = (vUv - .5) * size; float sdh = sdMat(p, size.x * .5, uHH, uEdge, time, uRadH); hcov = 1. - smoothstep(-3.2, -.8, sdh); if (hcov < .01) discard; }      // 角の外（パネルのない所）には、にじみを描かない（縁はなめらかに薄くする）
-    vec2 cg = vUv * grid, f = fract(cg) - .5, id = floor(cg); float vSide = (vUv.y - .5) * 2.;
-    float vs = vSide - (uFixed < 0. ? waveOff(vUv.x, time) : 0.);
-    float own = uFixed < 0. ? smoothstep(.07, -.07, vs) : uFixed, gap = uFixed < 0. ? 1. - smoothstep(.0, .1, abs(vs)) : 0.;
+    vec2 cg = vUv * grid, f = fract(cg) - .5, id = floor(cg), cc = (id + .5) / grid;
+    float hcov; { vec2 ea = edgeAt((cc - .5) * size, cc.x, size.x * .5, uHH, uRadH); hcov = ea.x > .5 ? 1. : ea.y * .3; if (hcov < .01) discard; }      // 角の外（パネルのない所）には、にじみを描かない（点のオン・オフ）
+    vec4 sa = uFixed < 0. ? sideAt(cc.x, (cc.y - .5) * 2., 2. / grid.y) : vec4(uFixed, 0., 0., 0.);
+    float own = sa.x, gap = sa.y;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .4);
     float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .35) * (.8 + .34 * flowAt(vUv, time) + .5 * sweepAt(vUv, time) + .6 * smokeAt(vUv * vec2(size.x / size.y, 1.) * 2.4, time));
     float h = hash(id), tw = .88 + .12 * sin(time * (.8 + h * 1.8) + h * 40.), fade = smoothstep(.22, .55, fwidth(cg.x));
@@ -130,6 +143,8 @@ function outline(w, h, r) {
   if (pts.length > 1 && pts[0].distanceTo(pts[pts.length - 1]) < .01) pts.pop();
   return pts;
 }
+/* 波の高さ（COMMON の waveOff と同じ式。表に入れるのは JS で計算する） */
+const waveOff = (x, t) => { const e = .6 + .4 * Math.sin(t * .31 + 1.3 * Math.sin(t * .17)); return e * (.22 * Math.sin(x * 8.3 + t * .85 + 1.6 * Math.sin(t * .29)) + .14 * Math.sin(x * 17.1 - t * 1.25 + 2.1 * Math.sin(t * .23 + 1)) + .06 * Math.sin(x * 33 + t * 2.3 + 1.2 * Math.sin(t * .41))); };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /* ---------- マット本体：パネル・枠・矢印の光の地図（盤にも見比べにも同じものを使う） ---------- */
@@ -145,17 +160,18 @@ export class PanelMat {
     this.data = new Uint8Array(cols * rows * 4); this.tex = new THREE.DataTexture(this.data, cols, rows, THREE.RGBAFormat); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true;
     this.arrows = []; this.frames = new Map(); this.dirty = true; this.litKeys = new Map();
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, .5);
-    this.uni = { time: { value: 0 }, uFixed: { value: fixed }, uRad: { value: Math.min(w, h) * .05 }, uRound: { value: shape === 'round' ? 1 : 0 }, uAlpha: { value: A_PANEL }, uLevel: { value: new THREE.Vector2(DARK, BRIGHT) }, size: { value: new THREE.Vector2(w, h) }, grid: { value: new THREE.Vector2(cols, rows) }, light: { value: this.tex }, cOpp: { value: new THREE.Vector3(...COL.opp) }, cOwn: { value: new THREE.Vector3(...COL.own) }, uHH: { value: h / 2 - edgeAmp }, uEdge: { value: edge } };
+    this.uni = { time: { value: 0 }, uFixed: { value: fixed }, uRad: { value: Math.min(w, h) * .05 }, uRound: { value: shape === 'round' ? 1 : 0 }, uAlpha: { value: A_PANEL }, uLevel: { value: new THREE.Vector2(DARK, BRIGHT) }, size: { value: new THREE.Vector2(w, h) }, grid: { value: new THREE.Vector2(cols, rows) }, light: { value: this.tex }, cOpp: { value: new THREE.Vector3(...COL.opp) }, cOwn: { value: new THREE.Vector3(...COL.own) }, uHH: { value: h / 2 - edgeAmp } };
+    this.edge = edge; this.waveData = new Float32Array(cols * 6 * 4); this.waveTex = new THREE.DataTexture(this.waveData, cols, 6, THREE.RGBAFormat, THREE.FloatType); this.waveTex.minFilter = this.waveTex.magFilter = THREE.NearestFilter; this.waveTex.needsUpdate = true; this.uni.uWave = { value: this.waveTex };
     const mat = new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: VERT, fragmentShader: FRAG });
     this.panels = new THREE.InstancedMesh(box, mat, cols * rows); this.panels.frustumCulled = false; this.panels.renderOrder = 0;
     const o = new THREE.Object3D();
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { o.position.set((i + .5) * this.sx - w / 2, (j + .5) * this.sy - h / 2, 0); const fill = shape === 'round' ? .97 : .93; o.scale.set(this.sx * fill, this.sy * fill, this.hgt); o.updateMatrix(); this.panels.setMatrixAt(j * cols + i, o.matrix); }
     this.g.add(this.panels);
     this.tex2 = new THREE.DataTexture(this.data, cols, rows, THREE.RGBAFormat); this.tex2.minFilter = this.tex2.magFilter = THREE.LinearFilter; this.tex2.needsUpdate = true;      // にじみ用（同じ光の地図を、なめらかに読む）
-    const hu = { uHH: this.uni.uHH, uEdge: this.uni.uEdge, time: this.uni.time, uFixed: this.uni.uFixed, uHalo: { value: 1 }, uRadH: { value: Math.min(w, h) * .05 + this.cell * 3 }, size: this.uni.size, uLevel: this.uni.uLevel, grid: this.uni.grid, light: { value: this.tex2 }, cOpp: this.uni.cOpp, cOwn: this.uni.cOwn };
+    const hu = { uHH: this.uni.uHH, uWave: this.uni.uWave, time: this.uni.time, uFixed: this.uni.uFixed, uHalo: { value: 1 }, uRadH: { value: Math.min(w, h) * .05 + this.cell * 3 }, size: this.uni.size, uLevel: this.uni.uLevel, grid: this.uni.grid, light: { value: this.tex2 }, cOpp: this.uni.cOpp, cOwn: this.uni.cOwn };
     this.haloU = hu; this.halo = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: hu, vertexShader: HALO_V, fragmentShader: HALO_F, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, depthTest: false }));
     this.halo.position.z = this.hgt + .3; this.halo.renderOrder = 2; this.g.add(this.halo);
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: { time: this.uni.time, uHH: this.uni.uHH, uEdge: this.uni.uEdge, hx: { value: w / 2 }, rad: { value: Math.min(w, h) * .05 + this.cell * 3 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'precision highp float; varying vec2 v; uniform float time, hx, rad, uHH, uEdge; ' + COMMON + ' void main(){ vec2 p = vec2((v.x - .5) * hx * 2., (v.y - .5) * HH2); float sd = sdMat(p, hx, uHH, uEdge, time, rad), aa = max(fwidth(sd), .5), cv = 1. - smoothstep(-aa, aa, sd - .9); if (cv < .01) discard; gl_FragColor = vec4(vec3(.02, .03, .07), 1.) * cv; }'.replace('HH2', (h).toFixed(2)) }));   // パネルの下の暗い台（すきまから後ろが透けない。縁は上のパネルと同じ形）
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: { uWave: this.uni.uWave, uHH: this.uni.uHH, gridP: { value: new THREE.Vector2(cols, rows) }, hs: { value: new THREE.Vector2(w, h) }, rad: this.uni.uRad }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'precision highp float; varying vec2 v; uniform float rad, uHH; uniform vec2 gridP, hs; ' + COMMON + WAVEU + ' void main(){ vec2 cc = (floor(v * gridP) + .5) / gridP; vec2 ea = edgeAt((cc - .5) * hs, cc.x, hs.x * .5, uHH, rad); float cv = ea.x > .5 ? 1. : ea.y * .5; if (cv < .01) discard; gl_FragColor = vec4(vec3(.02, .03, .07), 1.) * cv; }' }));   // パネルの下の暗い台（点と同じ升目で、同じ縁）
     plate.position.z = -.4; plate.renderOrder = -1; this.g.add(plate); this.plate = plate;
     this.steel = new THREE.MeshStandardMaterial({ color: 0x9aa2b4, metalness: .92, roughness: .3, envMapIntensity: 1.8, emissive: 0x000000 });
     this.frameGroup = new THREE.Group(); this.g.add(this.frameGroup);
@@ -244,6 +260,9 @@ export class PanelMat {
 
   update(now, time) {
     this.now = now; this.uni.time.value = time % 600;
+    { const tt = time % 600, W = this.cols, e = this.edge, d = this.waveData;      // 波の表：今と、0.28秒ずつ前の5つ（残像のため）
+      for (let k = 0; k < 6; k++) { const t = tt - k * .28; for (let i = 0; i < W; i++) { const xn = (i + .5) / W, o = (k * W + i) * 4; d[o] = waveOff(xn, t); d[o + 1] = waveOff(xn + .37, t * 1.1) * e; d[o + 2] = waveOff(xn + .71, t * .9) * e; d[o + 3] = 0; } }
+      this.waveTex.needsUpdate = true; }
     const lv = this.uni.uLevel.value; lv.x += (this.target[0] - lv.x) * .12; lv.y += (this.target[1] - lv.y) * .12;     // 番が変わると、明るさがなめらかに入れ替わる
     const want = this.busy ? this.raster(now, time) : new Map();
     if (!this.busy && this.cleared !== true) { this.data.fill(0); this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true; } this.cleared = !this.busy;
@@ -256,7 +275,7 @@ export class PanelMat {
       fr.sm.uniforms.lit.value = fr.lit * pulse; fr.sm.uniforms.t.value = time % 600; fr.sm.uniforms.c.value.copy(fr.col);
     }
   }
-  dispose() { this.panels.geometry.dispose(); this.panels.material.dispose(); this.panels.dispose(); this.tex.dispose(); this.tex2.dispose(); this.halo.geometry.dispose(); this.halo.material.dispose(); for (const fr of this.frames.values()) this.dropFrame(fr); this.plate.geometry.dispose(); this.plate.material.dispose(); this.steel.dispose(); }
+  dispose() { this.panels.geometry.dispose(); this.panels.material.dispose(); this.panels.dispose(); this.tex.dispose(); this.tex2.dispose(); this.waveTex.dispose(); this.halo.geometry.dispose(); this.halo.material.dispose(); for (const fr of this.frames.values()) this.dropFrame(fr); this.plate.geometry.dispose(); this.plate.material.dispose(); this.steel.dispose(); }
 }
 
 /* ---------- 本物の卓に敷く（lab-table3d.js と同じ作り方：盤の傾きの行列を毎コマ読んで、同じカメラで描く） ---------- */
@@ -316,7 +335,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
       const [ex, ey] = at(el), x = ex - bx + w / 2 - bw / 2, y = -(ey - by + h / 2 - bh / 2);
       raw.push({ key: k, x, y, w, h }); x0 = Math.min(x0, x - w / 2 - 9); x1 = Math.max(x1, x + w / 2 + 9); y0 = Math.min(y0, y - h / 2 - 9); y1 = Math.max(y1, y + h / 2 + 9);
     }
-    const hx = Math.max(-x0, x1), uw = Math.round(hx * 2), uh = y1 - y0, edge = uh / 2 * .3, amp = .42 * edge, mw = uw, mh = Math.round(uh + amp * 2);   // 左右の縁はまっすぐ・手前と奥の縁は波（波の幅の分だけ、上下に余白）
+    const hx = Math.max(-x0, x1), uw = Math.round(hx * 2), uh = y1 - y0, edge = uh / 2 * .3, amp = .42 * edge, mw = uw, mh = Math.round(uh + 2 * (2 * amp + 14));   // 左右の縁はまっすぐ・手前と奥の縁は波（波の幅の分だけ、上下に余白）
     const ox = 0, oy = Math.round((y0 + y1) / 2), key = mw + 'x' + mh + 'd' + detail + shape;
     if (!mat || key !== matSize) {
       if (mat) { scene.remove(mat.g); mat.dispose(); }
