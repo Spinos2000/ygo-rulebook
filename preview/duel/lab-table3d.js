@@ -107,6 +107,7 @@ export function mountTable3d({ root }) {
   canvas.addEventListener('webglcontextlost', () => { console.warn('[卓3D] 描く面が失われたので今の札に戻す'); stop(); });
 
   function draw(now) {
+    globalThis.__tiltStep?.(now);   // 傾ける動きを、このコマの分まで進めてから読む（床の面と同じ値になる）
     const board = root.getElementById('board'), droot = board?.closest('.droot');
     if (!board || !droot) return;
     if (!style.isConnected) root.appendChild(style);

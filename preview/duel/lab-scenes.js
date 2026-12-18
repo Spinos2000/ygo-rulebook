@@ -28,7 +28,7 @@ const here = location.href;
 history.replaceState(history.state, '', 'scenes-table.html?fx=2d');
 const [{ mountDuel }, { CARD_POOL }, { createGame }, { cardImg, backImg }, { boardWindow, snapshotOf }, stage, { mountHand3d }, { mountTable3d }, { THREE, environment, bloomPipeline }, castMod, dealingTable, { LEAD }, graveMod, summonMod, tribeMod, raceMod, glowMod, linkMod, chainMod, panelMod] = await Promise.all([
   import('./embed.js'), import('./data/cardpool.js'), import('./engine/game.js'), import('./fx.js'), import('./fx-plugin.js'), import(`./lab-stage.js?v=${V}`), import(`./lab-hand3d.js?v=${V}`), import(`./lab-table3d.js?v=${V}`),
-  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270142000000'), import('./lab-race45.js?v=20270142000000'), import('./lab-activate-glow.js?v=20270158000000'), import('./lab-link-glow.js?v=20270162000000'), import('./lab-chain45.js?v=20270142000000'), import('./lab-panelmat.js?v=20270162000000'),
+  import('./lab-3d.js'), import('./lab-cast.js?v=20261218010000'), import('./lab-dealing-table.js?v=20261212184000'), import('./lab-activate.js?v=20261207010000'), import('./lab-grave45.js?v=20270106000000'), import('./lab-summon45.js?v=20270104000000'), import('./lab-tribe45.js?v=20270142000000'), import('./lab-race45.js?v=20270142000000'), import('./lab-activate-glow.js?v=20270158000000'), import('./lab-link-glow.js?v=20270163000000'), import('./lab-chain45.js?v=20270142000000'), import('./lab-panelmat.js?v=20270163000000'),
 ]);
 // 卓の角度を変える部品は、卓が読んだ物と同じ1つを使う（打ち番号が違うと2つになるので、読みこまれた住所から取る）
 const tiltUrl = performance.getEntriesByType('resource').map(e => e.name).find(n => /\/board-tilt\.js(\?|$)/.test(n));
@@ -740,7 +740,7 @@ async function tribeScene(kind, card, my, entry, index, gone) {
   add('効果の対象', () => { panelM?.clear(); panelM?.arrow({ from: '0:st:3', to: '1:mz:1', kind: 'target' }); });
   add('攻撃', () => { panelM?.clear(); panelM?.arrow({ from: '0:mz:3', to: '1:mz:2', kind: 'attack' }); });
   add('消す', () => { panelM?.clear(); });
-  const cmp = add('見比べ', () => { open('./lab-panelmat.html?v=20270162000000', '_blank'); });
+  const cmp = add('見比べ', () => { open('./lab-panelmat.html?v=20270163000000', '_blank'); });
   cmp.setAttribute('aria-label', '青と赤の矢印 × 明るい・暗いの4つの見比べ（別のページ）');
 }
 

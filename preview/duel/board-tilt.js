@@ -6,7 +6,7 @@ const P = 900, MS = 350, REST = 26, PLAY = 45, OUT = .12;
 const HV_DEG = { normal: REST, ops: 40, look: 7 };
 let hv = 'normal', hvFitC = null;
 const restDeg = () => HV_DEG[hv];
-let deg = REST, anim = null, fit = null;
+let deg = REST, anim = null, pend = null, fit = null;   // pend＝始めると決めたが、まだ最初のコマが来ていない動き（行き先はもう盤面に入れてある）
 /** 3Dデモ・見本の画面は、その画面の側で傾けるので何もしない */
 const OFF = typeof location === 'undefined' || /\/(demo3d|lab-)[^/]*$/.test(location.pathname) || /[?&]tilt=0(&|$)/.test(location.search);
 
@@ -69,7 +69,7 @@ export function layTilt(b) {
   }
   const cy = r.getBoundingClientRect().top + flatTop(b, r) + h / 2, dy = innerHeight / 2 - cy, key = [w, h, innerWidth, innerHeight].join();
   if (!fit || fit.key !== key || fit.b !== b) {
-    if (anim) { anim.cancel(); anim = null; }
+    anim = null; if (pend) { pend.ok(); pend = null; }
     layCells(b);
     fit = { key, b, rest: fitOf(b, REST, dy, .62), play: fitOf(b, PLAY, dy, .62) }; // ふだんの形：手札が見えている時の卓は、前の大きめのズームに戻す（先輩 12-16。端まで入れる形は、操作・卓を見る形の方）。演出の45度も、3Dデモと同じ近さに戻す（先輩 12-17「3D演出の際もフィールドが遠くなっている」）
   }
@@ -79,7 +79,9 @@ export function layTilt(b) {
   if (on) t = pose(deg, fit.play, at - cy, dy);
   else if (hv === 'normal' && !b.dataset.mat) { fit.cur = fit.rest; t = pose(deg, fit.rest, 0, dy); }   // 電子パネルのマット（data-mat）の卓は真ん中を広げて高いので、画面の枠にぴったり収める（操作の形と同じ式）
   else { const g = hvFit(b, r, deg, dy, cy); fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }
-  if (b.style.transform !== t) b.style.transform = t;
+  if (pend) pend.to = t;
+  if (anim) anim.to = t;   // 動いている最中は、行き先だけ差しかえる（途中の見た目は動きの側が決める）
+  else if (b.style.transform !== t) b.style.transform = t;
   keepTags(b);
 }
 /** 角度を変える。場所を測れるように、形はすぐ変えて、見た目だけ次の描画から動かす。動き終わったら解決する */
@@ -91,21 +93,33 @@ export function setHv(b, mode) {
   return deg === PLAY ? Promise.resolve() : go(b, restDeg());
 }
 export const hvMode = () => hv;
+/* 傾ける動きは、CSS の動き（別のスレッドで進む）ではなく、毎コマ transform を書く方法にする。床・札の厚みの面（canvas）も同じコマの中で同じ値を読むので、DOM の札と1コマもずれない（先輩 12-18「プレイマットとカードの動きを完全に同期させて」）。
+   canvas の側は、コマの始めに globalThis.__tiltStep(now) を呼ぶ（同じコマでは何度呼んでも同じ） */
+const NUM = /-?\d+(?:\.\d+)?/g, bez = (x1, y1, x2, y2) => t => { let a = 0, z = 1, m = t; for (let i = 0; i < 24; i++) { m = (a + z) / 2; const u = 1 - m, x = 3 * u * u * m * x1 + 3 * u * m * m * x2 + m * m * m; if (x < t) a = m; else z = m; } const u = 1 - m; return 3 * u * u * m * y1 + 3 * u * m * m * y2 + m * m * m; };
+const ease = bez(.42, 0, .58, 1);
+function step(now) {
+  if (pend) { const q = pend; pend = null; anim = { b: q.b, from: q.from, to: q.to, t0: null, last: -1, ok: q.ok }; q.b.style.transform = q.from; }   // 最初のコマ：盤面を動きの始めに戻してから進める（床の面も同じコマで読む）
+  const a = anim; if (!a || a.last === now) return; a.last = now;
+  if (a.t0 == null) a.t0 = now;
+  const p = Math.min(1, (now - a.t0) / MS), e = ease(p);
+  if (p >= 1) { a.b.style.transform = a.to; finish(a); return; }
+  const f = a.from.match(NUM), g = a.to.match(NUM);
+  if (!f || !g || f.length !== g.length) { a.b.style.transform = a.to; finish(a); return; }
+  let i = 0; a.b.style.transform = a.to.replace(NUM, () => { const v = +f[i] + (+g[i] - +f[i]) * e; i++; return v.toFixed(4); });
+}
+function finish(a) { if (anim === a) anim = null; a.ok(); }
+globalThis.__tiltStep = step;
 function go(b, next) {
   if (OFF || !b || deg === next) { if (!OFF && b) layTilt(b); return Promise.resolve(); }
   const from = getComputedStyle(b).transform, was = b.style.transform;
-  if (anim) { anim.cancel(); anim = null; }
+  anim = null; if (pend) { pend.ok(); pend = null; }
   deg = next; layTilt(b);
   if (!was || from === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
   return new Promise(ok => {
-    const done = () => { if (anim === a) anim = null; ok(); };
-    let a = null;
-    requestAnimationFrame(() => {
-      if (deg !== next) { ok(); return; }
-      a = anim = b.animate([{ transform: was }, { transform: b.style.transform }], { duration: MS, easing: 'ease-in-out' });
-      a.onfinish = a.oncancel = done;
-    });
-    setTimeout(done, MS + 120);
+    const p = pend = { b, from: was, to: b.style.transform, ok };
+    const loop = now => { step(now); if (anim && anim.b === b) requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    setTimeout(() => { if (pend === p) { pend = null; ok(); } else if (anim && anim.ok === ok) { b.style.transform = anim.to; finish(anim); } }, MS + 120);
   });
 }
 export const tilting = () => !!anim;

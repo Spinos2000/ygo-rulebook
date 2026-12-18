@@ -101,13 +101,18 @@ const HALO_F = `precision highp float; varying vec2 vUv;
     col += mix(area, vec3(.8, .86, 1.), .45) * (sm * .55 + sm2 * .3) * lv * .55 * uHalo * (1. - min(1., acc.a * 2.));      // 煙：番の側ほど濃く立ちのぼる（暗い側はうっすら）
     gl_FragColor = vec4(col, 1.);
   }`;
-const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit; uniform vec3 c;
+const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t; uniform vec3 c;
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
   void main(){ vec2 p = (v - .5) * (hf * 2. + 80.); float d = abs(sdBox(p, hf, rad));
     float sh = exp(-pow(abs(sdBox(p - vec2(2., -7.), hf, rad)) / 7., 2.)) * .55;      // 浮いた枠が床に落とす影（少し手前下へずれる）
     float gl = (exp(-pow(d / 6., 2.)) * .8 + exp(-pow(d / 26., 2.)) * .35) * lit;       // 光る時のにじみ
-    float a = clamp(sh * (1. - lit * .5) + gl, 0., 1.); if (a < .004) discard;
-    vec3 col = mix(vec3(0., 0., .02), c, gl / (gl + sh + .0001)); gl_FragColor = vec4(col, a); }`;
+    /* ホログラム：中央の段と同じ、うっすら透ける青い板＋縁の内側のにじみ＋細い走査線＋ときどき渡る光の帯 */
+    float sd = sdBox(p, hf, rad), ins = 1. - smoothstep(-1.2, .6, sd);
+    float rim = exp(-pow(max(-sd, 0.) / 7., 2.)) * .34, body = .07 + .09 * v.y, scan = .72 + .28 * sin(p.y * 1.57);
+    float bnd = exp(-pow((fract((p.x * .6 + p.y) / 260. - t * .11) - .5) * 5.5, 2.)) * .09;
+    float fa = ins * (body * scan + rim + bnd) * (.8 + .6 * lit);
+    float sa = sh * (1. - lit * .5), tot = sa + gl + fa; if (tot < .004) discard;
+    vec3 cf = mix(c, vec3(1.), .28), col = (vec3(0., 0., .02) * sa + c * gl + cf * fa) / tot; gl_FragColor = vec4(col, clamp(tot, 0., 1.)); }`;
 
 /* 角丸の四角の輪郭の点（曲線の枠） */
 function outline(w, h, r) {
@@ -172,7 +177,7 @@ export class PanelMat {
         const hb = HOLO[String(f.key)[0] === '0' ? 'own' : 'opp'], mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...hb), transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
         const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'centripetal'), 96, 1.25, 6, true), mat);
         tube.renderOrder = 3;
-        const sm = new THREE.ShaderMaterial({ uniforms: { hf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, rad: { value: rad }, lit: { value: 0 }, c: { value: new THREE.Vector3(...hb) } },
+        const sm = new THREE.ShaderMaterial({ uniforms: { hf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, rad: { value: rad }, lit: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Vector3(...hb) } },
           transparent: true, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: SHADOW });
         const sh = new THREE.Mesh(new THREE.PlaneGeometry(f.w + 80, f.h + 80), sm); sh.renderOrder = 1;
         this.frameGroup.add(sh, tube);
@@ -243,7 +248,7 @@ export class PanelMat {
       fr.col.set(...(w ? w.c : fr.hb));
       const pulse = .85 + .15 * Math.sin(time * 6);
       { const l = Math.min(1, fr.lit), k = (.9 + .9 * fr.lit) * (.94 + .06 * pulse); fr.mat.color.setRGB((fr.hb[0] + (fr.col.x - fr.hb[0]) * l) * k, (fr.hb[1] + (fr.col.y - fr.hb[1]) * l) * k, (fr.hb[2] + (fr.col.z - fr.hb[2]) * l) * k); }
-      fr.sm.uniforms.lit.value = fr.lit * pulse; fr.sm.uniforms.c.value.copy(fr.col);
+      fr.sm.uniforms.lit.value = fr.lit * pulse; fr.sm.uniforms.t.value = time % 600; fr.sm.uniforms.c.value.copy(fr.col);
     }
   }
   dispose() { this.panels.geometry.dispose(); this.panels.material.dispose(); this.panels.dispose(); this.tex.dispose(); this.tex2.dispose(); this.halo.geometry.dispose(); this.halo.material.dispose(); for (const fr of this.frames.values()) this.dropFrame(fr); this.plate.geometry.dispose(); this.plate.material.dispose(); this.steel.dispose(); }
@@ -289,6 +294,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     try { draw(now); } catch (e) { console.warn('[電子パネル] 描けない', e); stop(); }
   }
   function draw(now) {
+    globalThis.__tiltStep?.(now);   // 傾ける動きを、このコマの分まで進めてから読む（札の厚みの面と同じ値になる）
     const board = root.getElementById('board'), droot = board?.closest('.droot'); if (!board || !droot) return;
     if (!style.isConnected) root.appendChild(style);
     if (canvas.nextSibling !== board) { board.before(canvas); if (getComputedStyle(board).position === 'static') board.style.position = 'relative'; board.style.zIndex = '1'; }
