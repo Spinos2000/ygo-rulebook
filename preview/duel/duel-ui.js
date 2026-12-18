@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-1834-d049fa7d1d';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-1843-0d7a911839';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -209,6 +209,12 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 @media (prefers-reduced-motion: reduce) { .card.r-rare .top .n, .card.r-ur .top .n, .card.r-sec .top .n, .card.r-ur .art::before, .card.r-sec .art::before, .card.r-ur .art::after, .card.r-sec .art::after, .card.r-ur::after, .card.r-sec::after { animation: none } }
 .card.def { transform: rotate(90deg) }
 .card.sel { outline: 3px solid var(--accent); outline-offset: 2px }
+/* 使えない手札＝枠を赤く光らせる／その原因のカード＝赤い波紋が外へ広がる（先輩 12-18。文字の注意書きの代わり。理由の文は札を押した時の説明に出す） */
+.card.lockbad { box-shadow: 0 0 0 3px #ff3b3b, 0 0 14px 4px rgba(255,59,59,.85) !important; animation: lockGlow 1.4s ease-in-out infinite }
+.card.locksrc { animation: lockRipple 1.5s ease-out infinite }
+@keyframes lockGlow { 0%, 100% { box-shadow: 0 0 0 3px #ff3b3b, 0 0 10px 2px rgba(255,59,59,.6) } 50% { box-shadow: 0 0 0 3px #ff6a5a, 0 0 20px 7px rgba(255,59,59,.95) } }
+@keyframes lockRipple { 0% { box-shadow: 0 0 0 3px #ff3b3b, 0 0 0 3px rgba(255,59,59,.95), 0 0 14px 4px rgba(255,59,59,.9) } 100% { box-shadow: 0 0 0 3px rgba(255,59,59,.25), 0 0 0 34px rgba(255,59,59,0), 0 0 14px 4px rgba(255,59,59,.1) } }
+@media (prefers-reduced-motion: reduce) { .card.lockbad, .card.locksrc { animation: none } }
 .card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px }
 /* 裏面：面全体の渦と、中央の黒い楕円 */
@@ -346,6 +352,13 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .pstrip .think.deep { color: var(--ink) }
 @keyframes thinkPulse { 50% { opacity: .35 } }
 /* ロマンの台詞：画面の中央に大きく */
+/* 「考え中…」は相手のキャラのセリフ欄（上の端）に出す。中央のLP・タイマーの帯には出さない（先輩 12-18）。セリフが出ている間は、セリフを優先 */
+#thinkSay { position: fixed; left: 50%; top: max(4px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 44; pointer-events: none; text-align: center; width: min(96vw, 640px); max-height: 46px; overflow: hidden }
+#thinkSay .speech-who { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--edge); border-radius: 999px; padding: 0 6px; margin: 0 6px 0 0; vertical-align: middle }
+#thinkSay .speech-text { display: inline; padding: 3px 10px; border-radius: 10px; background: rgba(20,12,8,.9); color: #fff; font-family: var(--display); font-size: clamp(.82rem, 3.6vw, 1.05rem); font-weight: 800; line-height: 1.3 }
+#thinkSay .speech-text::after { content: ""; display: inline-block; width: 0; overflow: hidden; vertical-align: bottom; animation: dots 1.2s steps(4) infinite }
+#speech:not([hidden]) ~ #thinkSay, .droot:has(.overlay:not([hidden])) #thinkSay { display: none }
+#side1 .think, #cpuThink { display: none !important }
 #speech { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 45; pointer-events: none; text-align: center; width: min(92vw, 620px);
   animation: speechIn 2.8s ease forwards }
 /* 演出の間のセリフは、上の端に小さく出す（召喚・発動の場面に重ねない） */
@@ -1364,7 +1377,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-1834</p>
+    <p class="menu-note ver">版：20261218-1843</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
@@ -1380,6 +1393,7 @@ ${HV_MARKUP}
 <div class="overlay" id="rulingDlg" hidden role="dialog" aria-modal="true" aria-label="公式Q&amp;A"><div class="box rul-box" id="rulingBox"></div></div>
 <div id="toast" role="status" hidden></div>
 <div id="speech" hidden aria-live="polite"><div class="speech-who"></div><div class="speech-text"></div></div>
+<div id="thinkSay" hidden aria-live="polite"><div class="speech-who"></div><div class="speech-text">考え中…</div></div>
 <div class="overlay ask" id="askDlg" hidden role="dialog" aria-modal="true" aria-labelledby="askTitle"><div class="box ask-box" id="askBox"></div></div>
 <div class="overlay" id="reviewDlg" hidden role="dialog" aria-modal="true" aria-labelledby="reviewTitle"><div class="box" id="reviewBox"></div></div>
 </div>

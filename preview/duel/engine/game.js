@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261218-1834-d049fa7d1d';
-import { SCRIPTS } from '../cards/index.js?v=20261218-1834-d049fa7d1d';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261218-1843-0d7a911839';
+import { SCRIPTS } from '../cards/index.js?v=20261218-1843-0d7a911839';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -2271,6 +2271,14 @@ export function cardLocks(s           , uid        )           {
     if (out.length) break;
   }
   return [...new Set(out)];
+}
+/** このカードが使えない原因になっているカード（盤の上の札）。cardLocks の文に「〇〇」の効果で、と名前が出るカードを探す（画面で、原因のカードに赤い波紋を出すため） */
+export function cardLockCauses(s           , uid        )           {
+  const texts = cardLocks(s, uid);
+  if (!texts.length) return [];
+  const out           = [];
+  for (const u of activeCards(s)) { if (u === uid) continue; const n = nameOf(s, u); if (texts.some(t => t.includes(`${n}の効果`))) out.push(u); }
+  return out;
 }
 function canSafely(s           , uid        , p          , eff              )          {
   try { return !eff.can || eff.can(ctxOf(s, uid, p, null)); } catch { return false; }

@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-1834-d049fa7d1d';
-import { CARD_POOL } from '../data/cardpool.js?v=20261218-1834-d049fa7d1d';
-import { DECKS } from '../data/decks.js?v=20261218-1834-d049fa7d1d';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-1843-0d7a911839';
+import { CARD_POOL } from '../data/cardpool.js?v=20261218-1843-0d7a911839';
+import { DECKS } from '../data/decks.js?v=20261218-1843-0d7a911839';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -230,6 +230,13 @@ export const SCENES          = [
     first: 0, turn: 3, sides: [{ hand: ['4821', FILLER, FILLER], deck: ['5017', '5244', '5503'] }, { hand: [FILLER, FILLER, '5017', '5244', '5503'], deck: ['5017', '5244', '5503'] }],
     cpu: [], hold: true,
     steps: [{ name: '相手の手札を見る', spec: { do: 'wait' }, shots: [3200, 4500] }],
+  },
+  {
+    id: 'hn-lock', title: '使えない手札の警告：魔法族の里（赤い枠・赤い波紋）', say: '注意書きの箱をやめて、使えない手札の枠を赤く光らせ、原因のカードから赤い波紋が出る。理由の文は、札を押した時の説明に出す',
+    check: '手札の魔法カードの枠が赤く光る・魔法族の里に赤い波紋・赤い文字の箱が出ない。魔法カードを押すと、右の欄（スマホは詳細）に理由の文が出る',
+    first: 0, turn: 3, sides: [{ hand: ['4821', '5017', '5244', FILLER], fz: '7916' }, { hand: [FILLER, FILLER] }],
+    cpu: [], hold: true,
+    steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }, { name: '手札抹殺を押す', spec: { do: 'tap', sel: '#hand0 .card:nth-child(1)' }, shots: [800, 2500] }],
   },
   {
     id: 'hn-deck', title: '新しい手札の動き：デッキから選ぶ（?hand=new）', say: 'デッキからの選択も扇で横スクロール、真ん中のものがメインに映る',
