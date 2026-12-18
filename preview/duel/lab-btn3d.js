@@ -26,10 +26,10 @@ const T0 = { value: 0 }, FL = { value: 1 };
 const VS = 'varying vec2 v; void main(){ v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }';
 function holo(frag, u, group) {
   const decl = u.__decl || ''; u = Object.assign({}, u); delete u.__decl;
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS,
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: VS,
     uniforms: Object.assign({ t: T0, fl: FL, gain: { value: 1 }, col: { value: CY.clone() }, ab: { value: new THREE.Vector2(A, B) } }, u),
     fragmentShader: 'uniform float t, fl, gain; uniform vec3 col; uniform vec2 ab; varying vec2 v;\n' + decl + '\nvoid main(){ ' + frag + ' }' });
-  mats.all.push(m); if (group) mats[group].push(m); return m;
+  mats.all.push(m); if (Array.isArray(group)) group.push(m); else if (group) mats[group].push(m); return m;
 }
 const ell = (a, b, n = 120) => { const p = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; p.push(new THREE.Vector2(Math.cos(t) * a, Math.sin(t) * b)); } return p; };
 const ringGeo = (a, b, w) => { const s = new THREE.Shape(ell(a, b)); s.holes.push(new THREE.Path(ell(a - w, b - w * b / a).reverse())); return new THREE.ShapeGeometry(s, 8); };
@@ -45,13 +45,48 @@ const ring = (parent, a, b, w, z, al, o = {}, group = 'body') => {
 
 /* ===== 楕円：光の層を奥行きに重ねる ===== */
 const body = new THREE.Group(); root.add(body);
-// 面（半透明の光：縁へ向かって濃く、走査線と流れる光の筋）
-const FACE = `float r = length(v / ab); float edge = smoothstep(.35, 1., r); float scan = .6 + .4 * sin(v.y * 1.9 - t * 2.);
+// ---- 独立したボタン（楕円を切り分けた形。それぞれに光の縁・面があり、すき間がある） ----
+const V = (x, y) => new THREE.Vector2(x, y);
+const RC = R + 13, EA = A - 2, EB = B - 2, GAP = 8;     // 丸とのすき間の円の半径、ボタン外形の楕円（外側の目盛りの内側）
+const arc = (f, t0, t1, n) => { const o = []; for (let i = 0; i <= n; i++) o.push(f(t0 + (t1 - t0) * i / n)); return o; };
+function sidePoly(side) {                                    // 楕円から、丸のまわりのすき間を引いた、左右どちらかの形
+  const x0 = Math.sqrt((RC * RC / (EB * EB) - 1) / (1 / (EB * EB) - 1 / (EA * EA))), y0 = Math.sqrt(RC * RC - x0 * x0);
+  const th = Math.atan2(y0 / EB, x0 / EA), ph = Math.atan2(y0, x0);
+  const e = arc(t => V(Math.cos(t) * EA, Math.sin(t) * EB), Math.PI - th, Math.PI + th, 40), c = arc(t => V(Math.cos(t) * RC, Math.sin(t) * RC), Math.PI + ph, Math.PI - ph, 24);
+  const left = e.concat(c); return side < 0 ? left : left.map(q => V(-q.x, q.y)).reverse();
+}
+function clip(poly, a, b, c) {                               // a*x+b*y>=c の側だけ残す
+  const out = []; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length], dp = a * P.x + b * P.y - c, dq = a * Q.x + b * Q.y - c;
+    if (dp >= 0) out.push(P); if ((dp >= 0) !== (dq >= 0)) { const k = dp / (dp - dq); out.push(V(P.x + (Q.x - P.x) * k, P.y + (Q.y - P.y) * k)); } } return out;
+}
+const cen = (poly) => { let x = 0, y = 0; for (const q of poly) { x += q.x; y += q.y; } return V(x / poly.length, y / poly.length); };
+const scaleP = (poly, c, k) => poly.map(q => V(c.x + (q.x - c.x) * k, c.y + (q.y - c.y) * k));
+function outlineGeo(poly, w) {
+  const pos = []; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length], dx = Q.x - P.x, dy = Q.y - P.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
+    pos.push(P.x - nx, P.y - ny, 0, P.x + nx, P.y + ny, 0, Q.x + nx, Q.y + ny, 0, P.x - nx, P.y - ny, 0, Q.x + nx, Q.y + ny, 0, Q.x - nx, Q.y - ny, 0); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g;
+}
+const LINE = 'float a0 = al * fl * gain; gl_FragColor = vec4(col * a0, a0);';
+const PFACE = `float r = length(v / ab); float edge = smoothstep(.3, 1., r); float scan = .65 + .35 * sin(v.y * 1.9 - t * 2.);
   float band = pow(max(0., 1. - abs(fract(v.x * .0035 + v.y * .004 - t * .07) - .5) * 5.), 2.);
-  float a0 = (.12 + .34 * edge) * scan + band * .22 + .05; a0 *= fl * gain * (1. - smoothstep(.96, 1., r)); gl_FragColor = vec4(col * a0, a0);`;
-add(body, new THREE.ShapeGeometry(new THREE.Shape(ell(A - 3, B - 3)), 8), holo(FACE, { col: { value: new THREE.Color(0x3aa8ff) } }, 'body'), 10, 1);
-// 縁の光の線を、奥行きに3層（外側ほど薄く・低く、真ん中の層が一番明るい）
-ring(body, A + 7, B + 7, 1.8, 2, .6, { dash: 90, sp: .01 }); ring(body, A, B, 3.4, 10, 1.3); ring(body, A - 8, B - 8, 1.8, 17, .8, { dash: 64, sp: -.03 }); ring(body, A - 14, B - 14, 1.2, 24, .45);
+  float a0 = ((.22 + .3 * edge) * scan + band * .2 + .05 + hl) * fl * gain; gl_FragColor = vec4(col * a0, a0);`;
+const pieces = {};
+function makePiece(key, poly, color) {
+  const g = new THREE.Group(); root.add(g); g.visible = false; const mm = [], C = cen(poly);
+  const scrim = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(poly)), new THREE.MeshBasicMaterial({ color: 0x050f2a, transparent: true, opacity: 0, depthWrite: false })); scrim.position.z = 8; scrim.renderOrder = 0; g.add(scrim);
+  const face = add(g, new THREE.ShapeGeometry(new THREE.Shape(poly)), holo(PFACE, { col: { value: color.clone() }, hl: { value: 0 }, __decl: 'uniform float hl;' }, mm), 10, 1);
+  const line = (poly2, w, z, al) => add(g, outlineGeo(poly2, w), holo(LINE, { al: { value: al }, col: { value: color.clone() }, __decl: 'uniform float al;' }, mm), z, 2);
+  line(poly, 3.2, 10, 1.3); line(scaleP(poly, C, .93), 1.4, 17, .75); line(scaleP(poly, C, 1.03), 1.6, 3, .45);
+  for (let i = 0; i < poly.length; i++) { const P = poly[i], A0 = poly[(i + poly.length - 1) % poly.length], B0 = poly[(i + 1) % poly.length];     // かどに小さな点
+    const a1 = Math.atan2(P.y - A0.y, P.x - A0.x), a2 = Math.atan2(B0.y - P.y, B0.x - P.x); let d = Math.abs(a2 - a1); if (d > Math.PI) d = 2 * Math.PI - d;
+    if (d > .6) add(g, new THREE.CircleGeometry(2.4, 14), holo('float a0 = fl * gain; gl_FragColor = vec4(col * a0, a0);', { col: { value: WH.clone() } }, mm), 18, 3).position.set(P.x, P.y, 18); }
+  pieces[key] = { g, mm, scrim, vis: 0 };
+}
+{
+  const L = sidePoly(-1), Rr = sidePoly(1), h = GAP / 2;
+  makePiece('NEXT', L, OR); makePiece('END', Rr, CY);
+  makePiece('UL', clip(L, 0, 1, h), CY); makePiece('LL', clip(L, 0, -1, h), CY); makePiece('UR', clip(Rr, 0, 1, h), CY); makePiece('LR', clip(Rr, 0, -1, h), RD);
+}
 // 縁の外の目盛り（HUDの刻み）
 (() => {
   const pos = [], N = 120;
@@ -68,22 +103,6 @@ for (const sx of [-1, 1]) {
   const g = new THREE.PlaneGeometry(26, 1.8); const m = add(body, g, holo('float a0 = .8 * fl * gain; gl_FragColor = vec4(col * a0, a0);', {}, 'body'), 10, 2); m.position.x = sx * (A + 34);
   const d = add(body, new THREE.CircleGeometry(2.6, 16), holo('float a0 = fl * gain; gl_FragColor = vec4(col * a0, a0);', { col: { value: WH.clone() } }, 'body'), 10, 2); d.position.x = sx * (A + 50);
 }
-// 4つに分ける光の線（手札なしの時だけ。端に小さな刻み）
-const CUT = 'float a0 = al * fl * gain * (.8 + .2 * sin(v.x * .2 + v.y * .2 - t * 3.)); gl_FragColor = vec4(col * a0, a0);';
-const cutM = () => holo(CUT, { al: { value: 0 }, __decl: 'uniform float al;', col: { value: WH.clone() } }, 'body');
-const cutH = add(body, new THREE.PlaneGeometry(2 * (A - 10), 1.6), cutM(), 11, 3), cutV = add(body, new THREE.PlaneGeometry(1.6, 2 * (B - 8)), cutM(), 11, 3);
-const notches = new THREE.Group(); body.add(notches);
-for (const [x, y, w, h] of [[-(A - 10), 0, 1.6, 10], [A - 10, 0, 1.6, 10], [0, B - 8, 10, 1.6], [0, -(B - 8), 10, 1.6]]) add(notches, new THREE.PlaneGeometry(w, h), cutM(), 11, 3).position.set(x, y, 11);
-// 区画の光（押した所だけ明るくなる）
-const V = (x, y) => new THREE.Vector2(x, y);
-const regionMat = (c) => holo('float r = length(v / ab); float a0 = al * (.4 + .6 * r) * fl; gl_FragColor = vec4(col * a0, a0);', { al: { value: 0 }, __decl: 'uniform float al;', col: { value: c.clone() } });
-const region = (pred, extra, c) => { const pts = ell(A - 5, B - 5, 120).filter(pred).concat(extra); return add(body, new THREE.ShapeGeometry(new THREE.Shape(pts)), regionMat(c), 12, 3); };
-const regions = {
-  L: region(p => p.x <= 0, [V(0, -B + 5), V(0, B - 5)], OR), R: region(p => p.x >= 0, [V(0, B - 5), V(0, -B + 5)], CY),
-  UL: region(p => p.x <= 0 && p.y >= 0, [V(0, 0)], CY), LL: region(p => p.x <= 0 && p.y <= 0, [V(0, 0)], CY),
-  UR: region(p => p.x >= 0 && p.y >= 0, [V(0, 0)], CY), LR: region(p => p.x >= 0 && p.y <= 0, [V(0, 0)], RD),
-};
-
 /* ===== 正円：投影のレンズ（回る光の輪を重ね、中心が明るく外へ薄く） ===== */
 const orb = new THREE.Group(); root.add(orb);
 const CORE = 'float r = length(v) / rr; float a0 = (pow(max(0., 1. - r), 1.5) * .95 + .12) * fl * gain * (1. - smoothstep(.94, 1., r)); gl_FragColor = vec4(col * a0, a0);';
@@ -98,7 +117,7 @@ const ORANGE = OR.clone(), BLUE = new THREE.Color(0x6fc4ff);
 // 目盛り（正円のまわり）
 (() => {
   const pos = [], N = 72;
-  for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), px = -s, py = c, len = i % 6 === 0 ? 8 : 3.4, w = i % 6 === 0 ? .9 : .55, r0 = R + 9;
+  for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), px = -s, py = c, len = i % 6 === 0 ? 6 : 3, w = i % 6 === 0 ? .9 : .55, r0 = R + 4;
     const x0 = c * r0, y0 = s * r0; pos.push(x0 - px * w, y0 - py * w, 6, x0 + px * w, y0 + py * w, 6, x0 + c * len + px * w, y0 + s * len + py * w, 6, x0 - px * w, y0 - py * w, 6, x0 + c * len + px * w, y0 + s * len + py * w, 6, x0 + c * len - px * w, y0 + s * len - py * w, 6); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   add(orb, g, holo('float a0 = 1.1 * fl * gain; gl_FragColor = vec4(col * a0, a0);', { col: { value: OR.clone() } }, 'orb'), 6, 2);
@@ -124,12 +143,12 @@ const mkPlane = (map, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.Pla
 const Z = 14;
 const ORC = '#ffc98a', ORG = 'rgba(255,140,40,1)', CYC = '#d6f5ff', CYG = 'rgba(70,200,255,1)', RDC = '#ffb0a6', RDG = 'rgba(255,70,50,1)';
 const lab = {
-  NEXT: mkPlane(word('NEXT', 25, ORC, ORG), 150, 44, -(A - R) / 2 - R + 20, 0, Z),
-  END: mkPlane(word('END', 25, CYC, CYG), 150, 44, (A - R) / 2 + R - 20, 0, Z),
-  UL: mkPlane(icon('undo', CYC, CYG), 48, 40, -(R + 52), B * .46, Z), LL: mkPlane(icon('pause', CYC, CYG), 48, 40, -(R + 52), -B * .46, Z),
-  UR: mkPlane(word('LOG', 21, CYC, CYG, 90, 36), 90, 36, R + 56, B * .46, Z), LR: mkPlane(word('SURRENDER', 17, RDC, RDG, 140, 34), 140, 34, R + 60, -B * .46, Z),
+  NEXT: mkPlane(word('NEXT', 25, ORC, ORG), 150, 44, -117, 0, Z),
+  END: mkPlane(word('END', 25, CYC, CYG), 150, 44, 117, 0, Z),
+  UL: mkPlane(icon('undo', CYC, CYG), 48, 40, -106, B * .5, Z), LL: mkPlane(icon('pause', CYC, CYG), 48, 40, -106, -B * .5, Z),
+  UR: mkPlane(word('LOG', 21, CYC, CYG, 90, 36), 90, 36, 106, B * .5, Z), LR: mkPlane(word('SURRENDER', 14, RDC, RDG, 130, 30), 130, 30, 108, -B * .5, Z),
 };
-for (const m of Object.values(lab)) body.add(m);
+for (const k in lab) pieces[k].g.add(lab[k]);
 const orbLab = { CHAIN: mkPlane(word('CHAIN', 22, '#fff1de', ORG, 130, 44), 130, 44, 0, 0, 38), MENU: mkPlane(word('MENU', 22, CYC, CYG, 130, 44), 130, 44, 0, 0, 38) };
 for (const m of Object.values(orbLab)) { m.renderOrder = 7; orb.add(m); }
 
@@ -186,19 +205,13 @@ function frame(now) {
   FL.value = .96 + .04 * Math.sin(T * 23) * Math.sin(T * 7.3) + (Math.sin(T * 1.3) > .985 ? -.12 : 0);   // かすかなちらつき
   m += (mTarget - m) * Math.min(1, dt * 7); if (Math.abs(mTarget - m) < .001) m = mTarget;
   for (const k in press) press[k] += (pTarget[k] - press[k]) * Math.min(1, dt * 22);
-  const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6);
-  for (const k of ['NEXT', 'END']) { const l = lab[k]; l.material.opacity = ho; l.position.z = Z - press[k] * 4; l.scale.setScalar(1 - press[k] * .05); }
-  for (const k of ['UL', 'LL', 'UR', 'LR']) { const l = lab[k]; l.material.opacity = lo; l.position.z = Z - press[k] * 4; l.scale.setScalar(1 - press[k] * .05); }
+  const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6), so = press.orb;
+  const tv = { NEXT: ho, END: ho, UL: lo, LL: lo, UR: lo, LR: lo };
+  for (const k in pieces) { const pc = pieces[k], tgt = tv[k]; pc.vis += (tgt - pc.vis) * Math.min(1, dt * 12); const v = pc.vis, pr = press[k];
+    pc.g.visible = v > .01; pc.g.position.z = -(1 - v) * 16 - pr * 5; pc.scrim.material.opacity = .62 * v;
+    for (const mm of pc.mm) { mm.uniforms.gain.value = v * (1 + pr * .4); if (mm.uniforms.hl) mm.uniforms.hl.value = pr * .15; }
+    const l = lab[k]; l.material.opacity = v; l.scale.setScalar(1 - pr * .05); }
   orbLab.CHAIN.material.opacity = clamp(1 - m * 2); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
-  const cutA = lo * .85; for (const mm of [cutH.material, cutV.material, ...notches.children.map(n => n.material)]) mm.uniforms.al.value = cutA;
-  cutH.scale.x = .2 + .8 * lo; cutV.scale.y = .2 + .8 * lo;
-  const pu = { L: press.NEXT, R: press.END, UL: press.UL, LL: press.LL, UR: press.UR, LR: press.LR };
-  for (const k in regions) regions[k].material.uniforms.al.value = pu[k] * .5;
-  // 層が重なって沈む（押した側へ）。正円は輪が縮んで光る
-  const so = press.orb, pl = press.NEXT + press.UL + press.LL, pr = press.END + press.UR + press.LR;
-  body.position.z = -(pl + pr) * 3; body.rotation.y = (pl - pr) * .02;
-  for (const mm of mats.body) mm.uniforms.gain.value = 1 + (pl + pr) * .55;
-  for (const mm of mats.orb) mm.uniforms.gain.value = 1 + so * 1.1;
   orb.position.z = -so * 6; orb.scale.setScalar(1 - so * .035);
   const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) mm.uniforms.col.value.copy(c);
   meridians.forEach((r, i) => { r.rotation.z = i * Math.PI / 3 + T * .25; r.scale.y = .55 + .45 * Math.abs(Math.cos(T * .6 + i * 1.05)); });
