@@ -395,7 +395,7 @@ export function createFxPlugin(deps = {}) {
       if (glows.has(o.uid) && !glows.get(o.uid).stopped) return true;
       if (!canPlugin()) return false;
       if (!glowMod) { loadedKick(loadGlow()); return false; } // 初めて読む時：読み終わったら、いまの盤に光を付け直す（次の描き直しまで待たない）
-      const env = deps.global || globalThis, kind = ['spell', 'trap', 'monster'].includes(o.kind) ? o.kind : 'spell';
+      const env = deps.global || globalThis, kind = ['spell', 'trap', 'monster', 'lock'].includes(o.kind) ? o.kind : 'spell';
       const view = boardWindow(root, env), now = view.view(), inPlay = now.cards[o.uid]?.zone;
       const zone = o.at === 'hand' || o.at === 'grave' ? o.at : inPlay; // 手札・墓地で発動する効果は、その場所で光らせる（部品が手札の札の形・墓地の束の一番上に合わせる。相手の手札は縁だけ）
       if (!zone) return false;
@@ -416,6 +416,25 @@ export function createFxPlugin(deps = {}) {
       raf(tick);
       return true;
     } catch (e) { log('発動の光を出せない', e && e.message); return false; }
+  }
+  /* 使えない手札の原因の札（対戦が付ける印 .locksrc）：発動の波紋と同じ見た目の赤い波紋を、その札の縁から出す。印が消えたら止める（対戦のCSSは触らない＝光が出ている間だけ、赤い輪のCSSを隠す） */
+  const lockRoots = new WeakSet(), lockOn = new Set();
+  function lockWatch(root) {
+    try {
+      if (!root || lockRoots.has(root) || typeof MutationObserver === 'undefined') return; lockRoots.add(root);
+      let busy = false, hid = false;
+      const scan = () => {
+        busy = false;
+        const want = new Map();
+        for (const e of root.querySelectorAll('.card.locksrc[data-uid]')) { const z = e.closest('[data-zone]'), p = z && parseInt(z.dataset.zone, 10); want.set(e.dataset.uid, Number.isFinite(p) ? p : 0); }
+        for (const [uid, owner] of want) if (!lockOn.has(uid) || !glowHas(uid)) { if (glow(root, { uid, kind: 'lock', owner })) { lockOn.add(uid); if (!hid && glowMod) { hid = true; const st = (root.ownerDocument || document).createElement('style'); st.textContent = '.card.locksrc::before, .card.locksrc::after { display: none !important }'; root.appendChild(st); } } }
+        for (const uid of [...lockOn]) if (!want.has(uid)) { lockOn.delete(uid); glowStop(uid); }
+        if (lockOn.size < want.size) setTimeout(() => { if (!busy) { busy = true; scan(); } }, 400);   // 部品を読み終えるまで待ってもう一度
+      };
+      const kick = () => { if (busy) return; busy = true; (deps.global || globalThis).requestAnimationFrame ? (deps.global || globalThis).requestAnimationFrame(scan) : setTimeout(scan, 16); };
+      new MutationObserver(kick).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+      kick();
+    } catch (e) { log('使えない手札の波紋を付けられない', e && e.message); }
   }
   const glowHas = uid => glows.has(uid) && !glows.get(uid).stopped;
   const glowStop = uid => { const g = glows.get(uid); if (g && !g.stopped) { g.stopped = true; try { g.api.stop(); } catch { /* 消す時は任意 */ } } };
@@ -744,5 +763,7 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  return { setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
+  const api = { lockWatch, setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
+  globalThis.__fxPlugin = api;   // 電子パネルの卓（panelmat-table.js）が、使えない手札の原因の波紋を付けるための口
+  return api;
 }

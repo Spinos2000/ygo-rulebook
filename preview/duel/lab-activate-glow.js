@@ -18,6 +18,7 @@ export const KIND = {
   spell: { label: '魔法', main: [.1, 1, .42], light: [.8, 1, .85], hex: 0x22e070 },
   trap: { label: '罠', main: [1, .2, .72], light: [1, .8, .95], hex: 0xe0289c },
   monster: { label: 'モンスター効果', main: [1, .52, .1], light: [1, .9, .6], hex: 0xff8a1c },
+  lock: { label: '使えない手札の原因', main: [1, .16, .14], light: [1, .78, .74], hex: 0xff2a2a },   // 赤い波紋（使えない手札の原因の札：魔法族の里など）。発動の波紋と同じ見た目で、色だけ赤
 };
 export const FADE = 320, BIG = 1e9;
 

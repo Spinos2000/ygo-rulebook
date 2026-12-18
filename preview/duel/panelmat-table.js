@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1948-deee6e8f96';
-import { watchSlow } from './solid.js?v=20261218-1948-deee6e8f96';
-import { layTilt } from './board-tilt.js?v=20261218-1948-deee6e8f96';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261218-2004-2f6bc2bb57';
+import { watchSlow } from './solid.js?v=20261218-2004-2f6bc2bb57';
+import { layTilt } from './board-tilt.js?v=20261218-2004-2f6bc2bb57';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270179000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270180000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -23,7 +23,7 @@ const WIDE = `
 #board .phase-axis { grid-row: 6 / span 2 !important; grid-column: 2 / 7 !important; justify-self: center !important; width: 97% !important; margin: 0 0 2px !important; align-self: end !important; min-height: 0 !important; height: 24px !important; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 4px !important; column-gap: 4px !important; --gp: 4px !important; opacity: 1; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .55)) }
 #pmBand { grid-column: 2 / 7; grid-row: 6 / span 2; justify-self: center; width: 97%; margin: 2px 0 0; align-self: start; display: flex; gap: 5px; align-items: stretch; z-index: 4; pointer-events: none; font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; filter: drop-shadow(0 7px 5px rgba(0, 0, 0, .6)) }
 #pmBand > div, #board .phase-axis .pa-tick { position: relative; overflow: hidden; border: 1.5px solid rgba(170, 230, 255, .9); box-shadow: 0 0 9px rgba(90, 200, 255, .65), inset 0 0 9px rgba(120, 210, 255, .35); color: #fff; font-weight: 700; text-shadow: 0 0 3px rgba(0, 10, 30, .95), 0 0 7px rgba(110, 215, 255, .95) }
-#pmBand > div::after, #board .phase-axis .pa-tick::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 3px); pointer-events: none }
+#pmBand > div::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 3px); pointer-events: none }
 #pmBand > div { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 3px 7px; border-radius: 9px; background: linear-gradient(rgba(34, 74, 130, .62), rgba(16, 40, 80, .5)); white-space: nowrap }
 #pmBand .lp { flex: 1 1 0; justify-content: space-between }
 #pmBand .lp.me { border-color: rgba(255, 200, 150, .95); box-shadow: 0 0 9px rgba(255, 150, 60, .7), inset 0 0 9px rgba(255, 170, 90, .35); background: linear-gradient(rgba(120, 56, 16, .66), rgba(78, 34, 8, .54)); text-shadow: 0 0 3px rgba(30, 8, 0, .95), 0 0 7px rgba(255, 170, 90, .95) }
@@ -69,7 +69,7 @@ export async function mountPanelTable(root) {
     const mark = on => { const b = root.getElementById('board'); if (!b) return; if (on) b.dataset.mat = '1'; else delete b.dataset.mat; try { layTilt(b); } catch { /* 次の描き直しで合う */ } };
     const timers = []; let mine = null, lastKey = '', onceT = 0;
     const every = (f, ms) => timers.push(setInterval(() => { try { f(); } catch (e) { console.warn('[電子パネル]', e && e.message || e); } }, ms));
-    mark(true); every(() => { const b = root.getElementById('board'); if (b && !b.dataset.mat) mark(true); }, 500);   // 卓が作り直されても印を付け直す
+    mark(true); every(() => { const b = root.getElementById('board'); if (b && !b.dataset.mat) mark(true); globalThis.__fxPlugin?.lockWatch?.(root); }, 500);   // 使えない手札の原因の札の赤い波紋（fx-plugin の lockWatch。付け済みなら何もしない）   // 卓が作り直されても印を付け直す
 
     /* 真ん中の上段：相手のLP・タイマー・自分のLP（いまの欄の値を読む。卓が作り直されても入れ直す） */
     const band = () => {
