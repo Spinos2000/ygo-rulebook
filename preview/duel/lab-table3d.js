@@ -68,12 +68,12 @@ function texOf(str) {
   t = new THREE.CanvasTexture(cv); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; numTex.set(str, t); return t;
 }
 const holoMat = () => new THREE.ShaderMaterial({ uniforms: { map: { value: null }, time: { value: 0 }, seed: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, vertexShader: VERT,
-  fragmentShader: `varying vec2 v; uniform sampler2D map; uniform float time, seed;
-    void main(){ vec4 c = texture2D(map, v); float sc = .72 + .28 * sin(v.y * 150. - time * 5. + seed);                // 走査線
-      float fl = .88 + .12 * sin(time * 9. + seed * 3.) * sin(time * 2.3 + seed);                                       // ゆらぎ
-      float jit = step(.985, fract(sin(floor(time * 6. + seed) * 91.7) * 437.5)); vec2 uv2 = v + vec2(jit * .02 * sin(v.y * 40.), 0.); c = mix(c, texture2D(map, uv2), jit);
-      float edge = smoothstep(0., .12, v.y) * smoothstep(1., .85, v.y);                                                   // 上下をふわっと消す
-      float al = c.a * edge * (.9 + .1 * sc); vec3 col = c.rgb * vec3(.8, 1., 1.08) * (.85 + .15 * sc) * fl; gl_FragColor = vec4(col * (c.a > .001 ? al / c.a : 0.), al); }` });
+  fragmentShader: `precision highp float; varying vec2 v; uniform sampler2D map; uniform float time, seed;
+    void main(){ vec4 c = texture2D(map, v);
+      float sc = .9 + .1 * sin(v.y * 64.);                                          // 走査線（細い字がつぶれないよう、ごく浅く・粗く）
+      float fl = .94 + .06 * sin(time * 5. + seed);                                  // ゆらぎは明るさだけ（形はゆがめない＝iPhoneでも字が崩れない）
+      float edge = smoothstep(0., .08, v.y) * smoothstep(1., .92, v.y);
+      float al = c.a * edge; vec3 col = c.rgb * vec3(.85, 1., 1.06) * sc * fl; gl_FragColor = vec4(col * (c.a > .001 ? al / c.a : 0.), al); }` });
 const beamMat = () => new THREE.ShaderMaterial({ uniforms: { time: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VERT,
   fragmentShader: `varying vec2 v; uniform float time;
     void main(){ float x = abs(v.x - .5) * 2.; float a = (1. - x) * (1. - v.y) * (.35 + .15 * sin(v.y * 60. - time * 4.)); gl_FragColor = vec4(.45, .85, 1., a * .55); }` });
@@ -193,7 +193,7 @@ export function mountTable3d({ root }) {
       const side = q.x - origin[0] > 0 ? -1 : 1;
       h.g.rotation.x = ang; h.g.position.set(q.x - origin[0] + side * cw * .34, -(q.y - origin[1]) - q.h * .06, zl + cw * .04);
       h.num.scale.set(hh * 2, hh, 1); h.num.position.set(0, hh * .5 + cw * .1, 0); h.beam.scale.set(hh * .5, cw * .14, 1); h.beam.position.set(0, cw * .06, 0);
-      h.num.material.uniforms.time.value = t; h.beam.material.uniforms.time.value = t;
+      h.num.material.uniforms.time.value = t % 100; h.beam.material.uniforms.time.value = t % 100;
     }
     for (const [pile, h] of holos) if (!hseen.has(pile)) { h.g.visible = false; if (!pile.isConnected) { scene.remove(h.g); h.num.material.dispose(); h.beam.material.dispose(); holos.delete(pile); } }
     for (const [el, c] of live) if (!seen.has(el)) { c.g.visible = false; if (!el.isConnected) { drop(c); live.delete(el); } } else c.g.visible = true;
