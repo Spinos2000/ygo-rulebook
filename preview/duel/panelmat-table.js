@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1435-841d239e36';
-import { watchSlow } from './solid.js?v=20261218-1435-841d239e36';
-import { layTilt } from './board-tilt.js?v=20261218-1435-841d239e36';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1442-8fa30ea6a6';
+import { watchSlow } from './solid.js?v=20261218-1442-8fa30ea6a6';
+import { layTilt } from './board-tilt.js?v=20261218-1442-8fa30ea6a6';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270169000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270170000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
