@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-2021-d667e4a0c6';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-2045-a33d91bb1d';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -211,7 +211,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .card.sel { outline: 3px solid var(--accent); outline-offset: 2px }
 /* 使えない手札＝枠を赤く光らせる／その原因のカード＝赤い波紋が外へ広がる（先輩 12-18。文字の注意書きの代わり。理由の文は札を押した時の説明に出す） */
 .droot #hand0 .card.lockbad, .card.lockbad { box-shadow: 0 0 0 4px #ff2a2a, 0 0 18px 7px rgba(255,42,42,.95) !important }
-.card.lockbad::before { content: ""; position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,24,24,.50), rgba(210,0,20,.40)); box-shadow: inset 0 0 18px 4px rgba(255,60,50,.85); pointer-events: none; z-index: 4; animation: lockTint 1.1s ease-in-out infinite }
+.card .lock-tint { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,24,24,.55), rgba(210,0,20,.45)); box-shadow: inset 0 0 18px 4px rgba(255,60,50,.9); pointer-events: none; z-index: 30; mix-blend-mode: normal; animation: lockTint 1.1s ease-in-out infinite }
 @keyframes lockTint { 0%, 100% { opacity: .75 } 50% { opacity: 1 } }
 .card.lockbad::after { content: ""; position: absolute; inset: -5px; border-radius: 9px; border: 4px solid #ff2a2a; pointer-events: none; z-index: 5; animation: lockGlow 1.1s ease-in-out infinite }
 .droot .card.locksrc { overflow: visible !important }
@@ -222,7 +222,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 @keyframes lockRippleOld { 0% { box-shadow: 0 0 0 3px #ff3b3b, 0 0 0 3px rgba(255,59,59,.95), 0 0 14px 4px rgba(255,59,59,.9) } 100% { box-shadow: 0 0 0 3px rgba(255,59,59,.25), 0 0 0 34px rgba(255,59,59,0), 0 0 14px 4px rgba(255,59,59,.1) } }
 /* 立体の手札（lab-hand3d）は札の枠の影を !important で消すので、同じ重さで上書きする */
 .droot #hand0 .card.card.lockbad { box-shadow: 0 0 0 4px #ff2a2a, 0 0 18px 7px rgba(255,42,42,.95) !important }
-@media (prefers-reduced-motion: reduce) { .card.lockbad::before, .card.lockbad::after, .card.locksrc::before, .card.locksrc::after { animation: none } }
+@media (prefers-reduced-motion: reduce) { .card .lock-tint, .card.lockbad::after, .card.locksrc::before, .card.locksrc::after { animation: none } }
 .card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px }
 /* 裏面：面全体の渦と、中央の黒い楕円 */
@@ -708,10 +708,12 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ov-quad .ov-ur, .ov-quad .ov-lr { border-right: 0; padding-left: calc(var(--ovc) / 2 + 4px) } .ov-quad .ov-ul, .ov-quad .ov-ll { padding-right: calc(var(--ovc) / 2 + 4px) } .ov-quad .ov-ll, .ov-quad .ov-lr { border-bottom: 0 }
 .ov-quad b { font-size: 15px } .ov-quad .ov-ul b, .ov-quad .ov-ll b { font-size: 24px; letter-spacing: 0 } .ov-quad .ov-lr b { font-size: 13px; color: #ffc4bb } .ov-quad .ov-ll.on { background: rgba(255,190,70,.35) } .ov-quad .ov-lr.armed { background: rgba(190,34,26,.75) }
 /* YES を選んだ後：発動できる札（手札・場）を強く光らせる。タップで発動 */
-.droot.ov-yes #hand0 .card.can, .droot.ov-yes #board .card.can { animation: ovTap .8s ease-in-out infinite !important }
+.droot.ov-picking #hand0 .card.can, .droot.ov-picking #board .card.can { animation: ovTap .8s ease-in-out infinite !important }
 @keyframes ovTap { 0%, 100% { box-shadow: 0 0 0 3px #ffe08a, 0 0 14px 4px rgba(255,224,138,.8) } 50% { box-shadow: 0 0 0 5px #fff2b8, 0 0 34px 14px rgba(255,224,138,1) } }
 
 @media (max-width: 860px) { .droot.hn-nar .sheet { bottom: var(--hn-b, 0px); max-height: calc(78vh - var(--hn-b, 0px)) } }   /* 詳細の板は、下のボタンの上に載せる（ボタンと重ならない） */
+/* 上の「発動したカード（チェーン…）」の帯が出ている間は、セリフの吹き出しをその下に出す（文が重ならない） */
+@media (max-width: 860px) { .droot:has(#chain:not([hidden])) #speech { top: 118px !important; transform: translate(-50%, 0) !important } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
@@ -1465,7 +1467,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-2021</p>
+    <p class="menu-note ver">版：20261218-2045</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
