@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-0136-8af7e791f5';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-0238-b02ad7f766';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -743,6 +743,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ov-grip b { font-size: 13px; font-weight: 700 }
 /* つまみ：点線の矢印（先輩 12-19）。箱をやめ、光る点線の矢印だけ */
 .ov-grip { width: 56px; height: 30px; border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 }
+.droot.btn-oval .ov-grip { display: none !important }   /* 矢印は無し。手札は上下に払って上げ下げ（先輩 12-19） */
 .ov-grip svg { display: block; width: 34px; height: 26px; overflow: visible; filter: drop-shadow(0 0 1.5px #06214f) drop-shadow(0 0 2px #06214f) drop-shadow(0 0 7px rgba(70,170,255,.95)) }
 .ov-grip svg path { fill: none; stroke: #5fd0ff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 6.5 6 }
 /* 長押しの反応：押した瞬間に光り、輪が0.25秒で閉じる */
@@ -791,7 +792,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.hn-on #hand0 { z-index: 9 }   /* PC：トレイが static で、手札の札が立体の手札の絵(z8)の下に回っていた。色かぶせを絵の上に出す */
 /* ホログラムの3Dボタン（btn3d.js）：DOM のボタンは透明のまま上に残して押す・長押し・YES/NO を受け持ち、見た目は3Dの絵が描く。大きさは --ovs（画面に合わせた倍率）で3Dと揃える */
 #ovBar { --ovs: 1 }
-.droot.b3d.btn-oval #ovBar { padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px)) }   /* 目盛りの輪が下の端で切れない */
+.droot.b3d.btn-oval #ovBar { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) }   /* 目盛りの輪が下の端で切れない */
 #ovBar #ovCv3d { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none !important; -webkit-touch-callout: none; user-select: none }
 .droot.b3d #ovBar { --ovc: calc(104px * var(--ovs)) }
 .droot.b3d #ovBar .ov { width: calc(344px * var(--ovs)); height: calc(90px * var(--ovs)); z-index: 2 }
@@ -808,7 +809,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ch-acts { font: 800 15px "Zen Kaku Gothic New", sans-serif; text-align: center; color: #fff; padding-right: 0; text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(110,215,255,.95), 0 0 16px rgba(60,170,255,.6) }
 
 .droot.btn-oval:has(#chain.ch-holo:not([hidden])) #askDlg.hnb { display: none !important }
-.droot.btn-oval #chain.ch-holo:not([hidden]) { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(var(--hn-b, 96px) + 40px); width: auto; margin: 0; z-index: 40; padding: 10px 14px 10px; border: 1.5px solid rgba(215,246,255,.95); border-radius: 14px; color: #fff; overflow: hidden;
+.droot.btn-oval #chain.ch-holo:not([hidden]) { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(var(--hn-b, 96px) + 8px); width: auto; margin: 0; z-index: 40; padding: 10px 14px 10px; border: 1.5px solid rgba(215,246,255,.95); border-radius: 14px; color: #fff; overflow: hidden;
   background: linear-gradient(rgba(255,255,255,.12), rgba(255,255,255,0) 42%), radial-gradient(ellipse at 50% 0, rgba(54,108,190,.88), rgba(8,24,62,.93) 80%);
   box-shadow: 0 0 0 3px rgba(90,200,255,.14), 0 0 16px 3px rgba(90,200,255,.55), 0 0 40px 8px rgba(50,150,255,.22), inset 0 0 18px rgba(120,210,255,.32) }
 @media (min-width: 861px) { .droot.btn-oval #chain.ch-holo:not([hidden]) { left: auto; right: 20px; top: 215px; bottom: auto; width: 360px } }
@@ -1584,7 +1585,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261219-0132</p>
+    <p class="menu-note ver">版：20261219-0238</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
