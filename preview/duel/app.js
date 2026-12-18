@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-2124-91fcd33c57';
-import { fullThink } from './ai/levels.js?v=20261218-2124-91fcd33c57';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-2124-91fcd33c57';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-2124-91fcd33c57';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-2124-91fcd33c57';
-import { createFxPlugin } from './fx-plugin.js?v=20261218-2124-91fcd33c57';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-2124-91fcd33c57';
-import { sigKey } from './sig.js?v=20261218-2124-91fcd33c57';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-2124-91fcd33c57';
-import { firstEntrance } from './aces.js?v=20261218-2124-91fcd33c57';
-import { RULINGS } from './data/rulings.js?v=20261218-2124-91fcd33c57';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-2124-91fcd33c57';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-2124-91fcd33c57';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-2124-91fcd33c57';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-2141-f3a4653b6e';
+import { fullThink } from './ai/levels.js?v=20261218-2141-f3a4653b6e';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-2141-f3a4653b6e';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-2141-f3a4653b6e';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-2141-f3a4653b6e';
+import { createFxPlugin } from './fx-plugin.js?v=20261218-2141-f3a4653b6e';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-2141-f3a4653b6e';
+import { sigKey } from './sig.js?v=20261218-2141-f3a4653b6e';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-2141-f3a4653b6e';
+import { firstEntrance } from './aces.js?v=20261218-2141-f3a4653b6e';
+import { RULINGS } from './data/rulings.js?v=20261218-2141-f3a4653b6e';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-2141-f3a4653b6e';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-2141-f3a4653b6e';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-2141-f3a4653b6e';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261218-2124-91fcd33c57';
+import { joinSiteRoom } from './net/site-room.js?v=20261218-2141-f3a4653b6e';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261218-2124-91fcd33c57';
-import { CARD_POOL } from './data/cardpool.js?v=20261218-2124-91fcd33c57';
-import { DECKS } from './data/decks.js?v=20261218-2124-91fcd33c57';
-import { SCRIPTS } from './cards/index.js?v=20261218-2124-91fcd33c57';
+} from './engine/game.js?v=20261218-2141-f3a4653b6e';
+import { CARD_POOL } from './data/cardpool.js?v=20261218-2141-f3a4653b6e';
+import { DECKS } from './data/decks.js?v=20261218-2141-f3a4653b6e';
+import { SCRIPTS } from './cards/index.js?v=20261218-2141-f3a4653b6e';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1252,7 +1252,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261218-2124-91fcd33c57', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261218-2141-f3a4653b6e', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2358,7 +2358,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261218-2124-91fcd33c57';
+const DUEL_BUILD = '20261218-2141-f3a4653b6e';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-068e154c31';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2947,9 +2947,9 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   let ov = $('#ovBar');
   if (!ov) {
     ov = document.createElement('div'); ov.id = 'ovBar';
-    ov.innerHTML = '<div class="ov ov-n"><div class="ov-pill"><button type="button" class="ov-l" data-hn="go"><b>NEXT</b></button><button type="button" class="ov-r" data-hn="end"><b>END</b></button><span class="ov-yes" hidden><b>YES</b></span><span class="ov-no" hidden><b>NO</b></span></div>'
+    ov.innerHTML = '<div class="ov ov-n"><button type="button" class="ov-grip" data-ovgrip="1" aria-label="手札をしまう（下へ）"><b>▼</b></button><div class="ov-pill"><button type="button" class="ov-l" data-hn="go"><b>NEXT</b></button><button type="button" class="ov-r" data-hn="end"><b>END</b></button><span class="ov-yes" hidden><b>YES</b></span><span class="ov-no" hidden><b>NO</b></span></div>'
       + '<button type="button" class="ov-c" data-ovc="1" aria-label="CHAIN：長押しして、左へスライドでチェーンする（YES）、右へスライドでしない（NO）"><b>CHAIN</b></button></div>'
-      + '<div class="ov ov-q"><div class="ov-pill ov-quad"><button type="button" class="ov-ul" data-hn="undo" aria-label="一手戻す"><b>↶</b></button><button type="button" class="ov-ur" data-hn="log" aria-label="記録（LOG）"><b>LOG</b></button>'
+      + '<div class="ov ov-q"><button type="button" class="ov-grip" data-ovgrip="1" aria-label="手札を出す（上へ）"><b>▲</b></button><div class="ov-pill ov-quad"><button type="button" class="ov-ul" data-hn="undo" aria-label="一手戻す"><b>↶</b></button><button type="button" class="ov-ur" data-hn="log" aria-label="記録（LOG）"><b>LOG</b></button>'
       + '<button type="button" class="ov-ll" data-hn="stop" aria-label="一時停止"><b>⏸</b></button><button type="button" class="ov-lr" data-hn="surrender" aria-label="降参（SURRENDER）"><b>SURRENDER</b></button></div>'
       + '<button type="button" class="ov-c ov-menu" data-hn="menu" aria-label="MENU"><b>MENU</b></button></div>';
     ovWire(ov);
@@ -2959,7 +2959,7 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   }
   const host = nar ? root : ($('#dock') || root);
   if (ov.parentNode !== host) host.appendChild(ov);
-  const quad = look || (!can && !asked);
+  const quad = look; // 手札を上げている間＝NEXT・CHAIN・END、下げている間＝四分割＋MENU（先輩 12-18）
   ov.dataset.mode = quad ? 'q' : 'n';
   const g = ov.querySelector('[data-hn="go"]'), e = ov.querySelector('[data-hn="end"]'), c = ov.querySelector('.ov-c[data-ovc]');
   g.disabled = !can; e.disabled = !(can && eb && !eb.hidden); e.classList.toggle('armed', !!(eb && eb.classList.contains('armed')));
@@ -2973,21 +2973,25 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   const sd = $('#surrenderDock'), sg = ov.querySelector('[data-hn="surrender"]'); if (sd && sg) { sg.disabled = sd.hidden; const armed = sd.classList.contains('armed'); sg.classList.toggle('armed', armed); sg.firstChild.textContent = armed ? 'AGAIN?' : 'SURRENDER'; }
   const ap = $('#autoPassBtn'), ab = $('#ovMenuX [data-hn="auto"]'); if (ap && ab) { ab.setAttribute('aria-pressed', ap.getAttribute('aria-pressed') || 'true'); ab.querySelector('.ov-auto-st').textContent = ap.dataset.st === '切' ? 'OFF' : 'ON'; }
   const xb = $('#exitBtn'), xe = $('#ovMenuX [data-hn="exit"]'); if (xb && xe) xe.hidden = xb.hidden;
-  root.style.setProperty('--hn-b', (nar ? Math.max(ov.offsetHeight || 0, 70) + 18 : 0) + 'px');
+  root.style.setProperty('--hn-b', (nar ? Math.max(ov.offsetHeight || 0, 90) + 24 : 0) + 'px');
 }
 /** 正円（CHAIN）：長押し→左がYES・右がNO。正円を左右へスライド、または YES・NO を押して選ぶ。YES＝光る札（手札・場）をタップして発動、NO＝発動しない */
 function ovWire(ov) {
+  ov.addEventListener('pointerdown', e => { const b = e.target.closest('.ov-pill button, .ov-c'); if (!b || b.disabled) return; const r = b.getBoundingClientRect(), w = document.createElement('span'); w.className = 'ov-rip';
+    if (!b.classList.contains('ov-c')) { w.style.left = (e.clientX - r.left) + 'px'; w.style.top = (e.clientY - r.top) + 'px'; } b.appendChild(w); setTimeout(() => w.remove(), 600); });
+  ov.addEventListener('contextmenu', e => e.preventDefault()); ov.addEventListener('selectstart', e => e.preventDefault());
+  ov.addEventListener('click', e => { if (e.target.closest('[data-ovgrip]')) { e.stopPropagation(); setView(hvm === 'look' ? 'normal' : 'look'); } }, true);
   const pill = ov.querySelector('.ov-n .ov-pill'), c = ov.querySelector('.ov-c[data-ovc]'), yes = ov.querySelector('.ov-yes'), no = ov.querySelector('.ov-no');
   let t = null, x0 = null, dx = 0, lim = 60, held = false;
   const put = v => { dx = Math.max(-lim, Math.min(lim, v)); c.style.setProperty('--kx', dx + 'px'); c.classList.toggle('to-l', dx < -lim * .4); c.classList.toggle('to-r', dx > lim * .4); };
   const openYN = on => { pill.classList.toggle('ov-yn', on); yes.hidden = no.hidden = !on; };
   const pickYes = () => { openYN(false); put(0); ovYes = true; hnBarSync(); };
   const pickNo = () => { openYN(false); put(0); ovYes = false; $('#goBtn')?.click(); setTimeout(hnBarSync, 0); };
-  c.addEventListener('pointerdown', e => { if (c.disabled) return; x0 = e.clientX; held = false; lim = Math.max(40, pill.clientWidth / 2 - 56); c.setPointerCapture(e.pointerId); t = setTimeout(() => { held = true; openYN(true); c.classList.add('drag'); }, 420); e.preventDefault(); });
+  c.addEventListener('pointerdown', e => { if (c.disabled) return; x0 = e.clientX; held = false; lim = Math.max(40, pill.clientWidth / 2 - 56); c.setPointerCapture(e.pointerId); c.classList.add('press'); t = setTimeout(() => { held = true; c.classList.remove('press'); openYN(true); c.classList.add('drag'); try { navigator.vibrate && navigator.vibrate(12); } catch { /* 振動は任意 */ } }, 250); e.preventDefault(); });
   c.addEventListener('pointermove', e => { if (x0 !== null && held) put(e.clientX - x0); });
-  const end = () => { if (x0 === null) return; clearTimeout(t); x0 = null; c.classList.remove('drag');
+  const end = () => { if (x0 === null) return; clearTimeout(t); x0 = null; c.classList.remove('drag', 'press');
     if (held) { if (dx < -lim * .55) pickYes(); else if (dx > lim * .55) pickNo(); else put(0); held = false; } };
-  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', () => { clearTimeout(t); x0 = null; held = false; put(0); openYN(false); });
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', () => { clearTimeout(t); x0 = null; held = false; c.classList.remove('press'); put(0); openYN(false); });
   yes.addEventListener('click', pickYes); no.addEventListener('click', pickNo);
   c.addEventListener('keydown', e => { if (c.disabled) return; if (e.key === 'ArrowLeft') { openYN(true); setTimeout(pickYes, 0); } else if (e.key === 'ArrowRight') { pickNo(); } });
 }
@@ -3039,7 +3043,7 @@ function hnBarSync() {
   const um = $('#undoMini'), ub = q('undo'); if (um) ub.disabled = um.disabled;
   const ap = $('#autoPassBtn'), ab = q('auto'); if (ap) { ab.hidden = ap.hidden; ab.querySelector('i').textContent = ap.dataset.st === '切' ? 'OFF' : 'ON'; ab.setAttribute('aria-pressed', ap.getAttribute('aria-pressed') || 'true'); }
   const sd = $('#surrenderDock'), sg = q('surrender'); if (sd) { sg.hidden = sd.hidden; const armed = sd.classList.contains('armed'); sg.classList.toggle('armed', armed); sg.firstChild.textContent = armed ? 'AGAIN?' : 'SURRENDER'; }
-  if (BO) ovSync(root, bar, nar, look, can, asked, eb); else root.style.setProperty('--hn-b', (nar ? (bar.offsetHeight || 46) : 0) + 'px');
+  if (BO) ovSync(root, bar, nar, root.classList.contains('hv-look'), can, asked, eb); else root.style.setProperty('--hn-b', (nar ? (bar.offsetHeight || 46) : 0) + 'px');
 }
 /** CHAIN のスライドスイッチ：つまみを左へ引くとチェーンする、右へ引くとチェーンしない。印（CHAIN・PASS）を押すだけでも選べる（PCも同じ） */
 function hnSwitchWire(bar) {

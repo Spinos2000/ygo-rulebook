@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-2124-91fcd33c57';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-2141-f3a4653b6e';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -211,8 +211,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .card.sel { outline: 3px solid var(--accent); outline-offset: 2px }
 /* 使えない手札＝枠を赤く光らせる／その原因のカード＝赤い波紋が外へ広がる（先輩 12-18。文字の注意書きの代わり。理由の文は札を押した時の説明に出す） */
 .droot #hand0 .card.lockbad, .card.lockbad { box-shadow: 0 0 0 4px #ff2a2a, 0 0 18px 7px rgba(255,42,42,.95) !important }
-/* 立体の手札の絵（canvas.hand3d・z-index 4）は札の上に描かれるので、色かぶせを持つ札は canvas より上（6）に */
-#hand0 .card.lockbad { z-index: 6 !important }
+/* 立体の手札の絵（canvas.hand3d・自分の手札は z-index 9）は札の上に描かれるので、色かぶせを持つ札は canvas より上（12）に */
+#hand0 .card.lockbad { z-index: 12 !important }
 .card .lock-tint { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,24,24,.66), rgba(215,0,20,.58)); box-shadow: inset 0 0 18px 4px rgba(255,60,50,.95); pointer-events: none; z-index: 30; animation: lockTint 1.1s ease-in-out infinite }
 @keyframes lockTint { 0%, 100% { filter: brightness(.9) } 50% { filter: brightness(1.25) } }
 .card.lockbad::after { content: ""; position: absolute; inset: -5px; border-radius: 9px; border: 4px solid #ff2a2a; pointer-events: none; z-index: 5; animation: lockGlow 1.1s ease-in-out infinite }
@@ -718,6 +718,68 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @media (max-width: 860px) { .droot:has(#chain:not([hidden])) #speech { top: 118px !important; transform: translate(-50%, 0) !important } }
 /* 詳細の板が開いている間は、対象の矢印・枠を板の下に（札名に重ならない） */
 .droot:has(.sheet.open) .tg-layer { z-index: 19 }
+/* ?btn=oval：案A（細い横長の本当の楕円 縦:横≒1:3.8。正円が上下にはみ出す）。手札あり＝NEXT｜CHAIN｜END、手札を下げた時＝同じ楕円を正円のまわりで4つ（左上↶・左下⏸・右上LOG・右下SURRENDER）＋中央MENU */
+#ovBar { --ovc: 104px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent }
+#ovBar * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent }
+.droot.btn-oval #ovBar { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) }
+.ov { width: min(344px, 94vw); height: 90px }
+.ov-pill { height: 90px; border-radius: 50%; border-width: 2px; background: radial-gradient(ellipse at 50% 30%, rgba(40,90,170,.88), rgba(8,24,60,.92)) }
+.ov-pill button { display: flex; align-items: center; justify-content: center }
+.ov-pill .ov-l { padding: 0 calc(var(--ovc) / 2) 0 0 } .ov-pill .ov-r { padding: 0 0 0 calc(var(--ovc) / 2) }
+.ov-pill b { font-size: 18px }
+.ov-c b { font-size: 15px } .ov-c.ov-menu b { font-size: 15px }
+.ov-quad { height: 90px; border-radius: 50%; grid-template-rows: 1fr 1fr }
+.ov-quad button { min-height: 44px }
+.ov-quad .ov-ul, .ov-quad .ov-ll { padding: 0 calc(var(--ovc) / 2) 0 0 } .ov-quad .ov-ur { padding: 0 0 0 calc(var(--ovc) / 2) } .ov-quad .ov-lr { padding: 0 14px 0 calc(var(--ovc) / 2) }
+.ov-quad .ov-lr b { font-size: 12px; letter-spacing: .06em } .ov-quad .ov-ur b { font-size: 15px }
+.ov-quad .ov-ul b, .ov-quad .ov-ll b { font-size: 24px }
+.ov-yes { padding-left: 30px } .ov-no { padding-right: 30px }
+/* 手札の上げ下げのつまみ（▼で下げる・▲で上げる。指で払っても同じ） */
+.ov-grip { position: absolute; left: 50%; top: -38px; transform: translateX(-50%); width: 64px; height: 26px; border-radius: 13px; cursor: pointer; display: grid; place-items: center; color: #fff;
+  border: 1.5px solid rgba(170,230,255,.9); background: rgba(10,30,70,.7); box-shadow: 0 0 10px rgba(90,200,255,.7); font-family: Oswald, sans-serif; text-shadow: 0 0 6px rgba(110,215,255,.95) }
+.ov-grip::after { content: ""; position: absolute; inset: -10px -8px }
+.ov-grip b { font-size: 13px; font-weight: 700 }
+/* 長押しの反応：押した瞬間に光り、輪が0.25秒で閉じる */
+.ov-c.press { filter: brightness(1.35) } .ov-c.press::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 3px solid rgba(255,230,180,.98); box-shadow: 0 0 16px rgba(255,200,120,1); animation: ovGauge .25s linear forwards; pointer-events: none }
+@keyframes ovGauge { from { transform: scale(.62); opacity: .25 } to { transform: scale(1.08); opacity: 1 } }
+.ov-c { -webkit-touch-callout: none; touch-action: none }
+/* ?btn=oval 質の仕上げ（先輩 12-18「クオリティはもっと」）：二重の光の縁＋マットへの映りこみ／透けたガラス・走査線・流れる光の筋／立体の球の正円（反射・影・回る光の輪）／押すと沈んで光の波紋／4分割は細い光の線・押した区画だけ明るく／英語700の光のにじみ */
+.ov::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: -12px; height: 30px; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, rgba(110,210,255,.42), rgba(60,150,255,.14) 55%, transparent 72%); filter: blur(7px); pointer-events: none }
+.ov-pill { border: 1.5px solid rgba(215,246,255,.98);
+  background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 46%), radial-gradient(ellipse at 50% 20%, rgba(54,108,190,.82), rgba(8,24,62,.9) 75%);
+  box-shadow: 0 0 0 3px rgba(90,200,255,.16), 0 0 16px 3px rgba(90,200,255,.62), 0 0 42px 8px rgba(50,150,255,.26), inset 0 0 0 1px rgba(120,210,255,.5), inset 0 0 18px rgba(120,210,255,.38) }
+.ov-pill::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 1;
+  background: linear-gradient(112deg, transparent 44%, rgba(210,245,255,.20) 50%, transparent 56%) -120% 0 / 260% 100% no-repeat; animation: ovStreak 6.5s ease-in-out infinite }
+@keyframes ovStreak { 0% { background-position: -120% 0 } 60%, 100% { background-position: 120% 0 } }
+.ov-pill b { font-size: 18px; text-shadow: 0 0 2px rgba(255,255,255,.55), 0 0 8px rgba(110,215,255,1), 0 0 18px rgba(60,170,255,.85) }
+.ov-pill .ov-l b { text-shadow: 0 0 2px rgba(255,240,220,.6), 0 0 8px rgba(255,170,90,1), 0 0 18px rgba(255,120,40,.8) }
+.ov-quad .ov-lr b { text-shadow: 0 0 2px rgba(255,230,225,.6), 0 0 8px rgba(255,100,80,1), 0 0 16px rgba(255,60,40,.8) }
+.ov-pill button { position: relative; overflow: hidden; transition: background .12s, transform .12s }
+.ov-pill button:not(:disabled):active { background: radial-gradient(circle at 50% 50%, rgba(190,240,255,.38), rgba(190,240,255,.06) 70%); transform: scale(.97) translateY(1px) }
+.ov-quad button { border-color: rgba(190,240,255,.5); box-shadow: inset 0 0 0 .5px rgba(190,240,255,.35) }
+.ov-quad button:not(:disabled):active { background: radial-gradient(circle at 50% 50%, rgba(210,246,255,.5), rgba(150,225,255,.16) 75%) }
+/* 正円：立体の球（上に反射・下に影・まわりに回る細い光の輪） */
+.ov-c { border: 2px solid rgba(255,214,168,.98);
+  background: radial-gradient(ellipse 46% 26% at 38% 20%, rgba(255,255,255,.88), rgba(255,255,255,0) 72%), radial-gradient(circle at 50% 34%, rgba(255,176,96,.98), rgba(190,86,20,.98) 58%, rgba(96,36,6,.99));
+  box-shadow: 0 0 18px 3px rgba(255,150,60,.85), 0 0 36px 6px rgba(255,120,40,.35), inset 0 -12px 16px rgba(70,20,0,.6), inset 0 7px 10px rgba(255,236,205,.5); transition: transform .18s cubic-bezier(.2,.9,.25,1), scale .1s }
+.ov-c:not(:disabled):active { scale: .93 }
+.ov-c::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(220,248,255,0) 0deg, rgba(220,248,255,.95) 70deg, rgba(220,248,255,0) 140deg, rgba(220,248,255,0) 200deg, rgba(220,248,255,.6) 250deg, rgba(220,248,255,0) 320deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); animation: ovOrbit 4.2s linear infinite }
+@keyframes ovOrbit { to { transform: rotate(360deg) } }
+.ov-c:disabled::after { opacity: .35 }
+.ov-c.ov-menu { border-color: rgba(205,240,255,.98);
+  background: radial-gradient(ellipse 46% 26% at 38% 20%, rgba(255,255,255,.9), rgba(255,255,255,0) 72%), radial-gradient(circle at 50% 34%, rgba(120,196,255,.98), rgba(24,76,160,.98) 58%, rgba(6,22,70,.99));
+  box-shadow: 0 0 18px 3px rgba(110,215,255,.85), 0 0 36px 6px rgba(70,170,255,.35), inset 0 -12px 16px rgba(0,16,60,.65), inset 0 7px 10px rgba(220,245,255,.5) }
+.ov-c b { font-size: 15px; text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(30,10,0,.9), 0 0 14px rgba(255,200,130,.7) }
+.ov-c.ov-menu b { text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(0,20,60,.9), 0 0 14px rgba(120,210,255,.8) }
+.ov-c.press::before { inset: -11px; border-width: 4px }
+/* 押した時の光の波紋 */
+.ov-rip { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 2px solid rgba(220,248,255,.95); box-shadow: 0 0 10px rgba(120,215,255,.9); pointer-events: none; animation: ovRip .55s ease-out forwards; z-index: 5 }
+@keyframes ovRip { from { transform: scale(.4); opacity: 1 } to { transform: scale(7); opacity: 0 } }
+.ov-c .ov-rip { left: 50%; top: 50%; border-color: rgba(255,226,180,.98); box-shadow: 0 0 12px rgba(255,180,100,1); animation-name: ovRipC }
+@keyframes ovRipC { from { transform: scale(2.6); opacity: 1 } to { transform: scale(7.5); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .ov-pill::before, .ov-c::after, .ov-rip { animation: none } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
@@ -1471,7 +1533,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-2124</p>
+    <p class="menu-note ver">版：20261218-2141</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
