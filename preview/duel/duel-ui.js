@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-0037-a978d52c1f';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-0136-8af7e791f5';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -741,6 +741,10 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
   border: 1.5px solid rgba(170,230,255,.9); background: rgba(10,30,70,.7); box-shadow: 0 0 10px rgba(90,200,255,.7); font-family: Oswald, sans-serif; text-shadow: 0 0 6px rgba(110,215,255,.95) }
 .ov-grip::after { content: ""; position: absolute; inset: -10px -8px }
 .ov-grip b { font-size: 13px; font-weight: 700 }
+/* つまみ：点線の矢印（先輩 12-19）。箱をやめ、光る点線の矢印だけ */
+.ov-grip { width: 56px; height: 30px; border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 }
+.ov-grip svg { display: block; width: 34px; height: 26px; overflow: visible; filter: drop-shadow(0 0 1.5px #06214f) drop-shadow(0 0 2px #06214f) drop-shadow(0 0 7px rgba(70,170,255,.95)) }
+.ov-grip svg path { fill: none; stroke: #5fd0ff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 6.5 6 }
 /* 長押しの反応：押した瞬間に光り、輪が0.25秒で閉じる */
 .ov-c.press { filter: brightness(1.35) } .ov-c.press::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 3px solid rgba(255,230,180,.98); box-shadow: 0 0 16px rgba(255,200,120,1); animation: ovGauge .25s linear forwards; pointer-events: none }
 @keyframes ovGauge { from { transform: scale(.62); opacity: .25 } to { transform: scale(1.08); opacity: 1 } }
@@ -799,6 +803,10 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.b3d #ovBar .ov-rip { display: none }
 /* チェーンの確認（先輩 12-19）：下のピンクの「チェーンする」ボタンと、上の「発動したカード」枠・卓の上の説明をやめ、3Dボタンのすぐ上に、同じホログラムの帯を1つ出す */
 .droot.btn-oval:has(#chain.ch-holo:not([hidden])) .dock .act-card { display: none !important }
+/* YES のあと：チェーンに使える札を、帯の中にホログラムのボタンで並べる（場の伏せ札も手札も同じ。光る札を直接押してもよい） */
+.ch-acts { display: grid; gap: 8px; position: relative; z-index: 2 }
+.ch-acts { font: 800 15px "Zen Kaku Gothic New", sans-serif; text-align: center; color: #fff; padding-right: 0; text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(110,215,255,.95), 0 0 16px rgba(60,170,255,.6) }
+
 .droot.btn-oval:has(#chain.ch-holo:not([hidden])) #askDlg.hnb { display: none !important }
 .droot.btn-oval #chain.ch-holo:not([hidden]) { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(var(--hn-b, 96px) + 40px); width: auto; margin: 0; z-index: 40; padding: 10px 14px 10px; border: 1.5px solid rgba(215,246,255,.95); border-radius: 14px; color: #fff; overflow: hidden;
   background: linear-gradient(rgba(255,255,255,.12), rgba(255,255,255,0) 42%), radial-gradient(ellipse at 50% 0, rgba(54,108,190,.88), rgba(8,24,62,.93) 80%);
@@ -808,6 +816,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ch-holo::after { content: ""; position: absolute; inset: 5px; pointer-events: none;
   background: linear-gradient(#bfeaff, #bfeaff) 0 0 / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 0 0 / 1.5px 12px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 0 / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 0 / 1.5px 12px no-repeat,
     linear-gradient(#bfeaff, #bfeaff) 0 100% / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 0 100% / 1.5px 12px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 100% / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 100% / 1.5px 12px no-repeat; opacity: .85 }
+.droot.btn-oval #chain.ch-holo:not([hidden]) { pointer-events: auto !important }
 .ch-in { position: relative; display: grid; gap: 4px; cursor: pointer; z-index: 1 }
 .ch-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding-right: 64px }
 .ch-n { flex: none; font: 700 12px Oswald, "Zen Kaku Gothic New", sans-serif; letter-spacing: .08em; color: #ffe2c0; border: 1.5px solid rgba(255,170,100,.95); border-radius: 999px; padding: 0 9px; text-shadow: 0 0 8px rgba(255,150,60,1); box-shadow: 0 0 8px rgba(255,150,60,.55), inset 0 0 6px rgba(255,150,60,.35) }
@@ -817,7 +826,10 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ch-tx { font-size: 13px; font-weight: 700; line-height: 1.45; color: #e6f6ff; text-shadow: 0 0 6px rgba(90,190,255,.55); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px }
 #chain.ch-holo.open .ch-tx { -webkit-line-clamp: unset; max-height: 26vh; overflow: auto }
 .ch-more { position: absolute; top: 0; right: 0; font: 800 12px "Zen Kaku Gothic New", sans-serif; color: #ffd9b0; text-shadow: 0 0 8px rgba(255,150,60,.95); white-space: nowrap }
-.droot.ov-picking #chain.ch-holo { display: none !important }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
+/* YES のあと（先輩 12-19 致命的）：手札の入れ物が場の伏せ札をおおって押せなかった → 入れ物は素通りさせ、手札の札だけ押せる */
+.droot.ov-picking #hand0:not(.card) { pointer-events: none }
+.droot.ov-picking #hand0 .card.can { pointer-events: auto } .droot.ov-picking #hand0 .card:not(.can) { pointer-events: none }
+.droot.ov-picking #chain.ch-holo .ch-row, .droot.ov-picking #chain.ch-holo .ch-tx, .droot.ov-picking #chain.ch-holo .ch-more { display: none }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
 @media (prefers-reduced-motion: reduce) { .ch-holo::before { animation: none } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
@@ -1572,7 +1584,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261219-0037</p>
+    <p class="menu-note ver">版：20261219-0132</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
