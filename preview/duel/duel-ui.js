@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-1854-de492046b5';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-1915-2cf9367bfe';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -210,10 +210,12 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .card.def { transform: rotate(90deg) }
 .card.sel { outline: 3px solid var(--accent); outline-offset: 2px }
 /* 使えない手札＝枠を赤く光らせる／その原因のカード＝赤い波紋が外へ広がる（先輩 12-18。文字の注意書きの代わり。理由の文は札を押した時の説明に出す） */
-.card.lockbad { box-shadow: 0 0 0 3px #ff3b3b, 0 0 14px 4px rgba(255,59,59,.85) !important; animation: lockGlow 1.4s ease-in-out infinite }
+.droot #hand0 .card.lockbad, .card.lockbad { box-shadow: 0 0 0 3px #ff3b3b, 0 0 14px 4px rgba(255,59,59,.85) !important; animation: lockGlow 1.4s ease-in-out infinite }
 .card.locksrc { animation: lockRipple 1.5s ease-out infinite }
 @keyframes lockGlow { 0%, 100% { box-shadow: 0 0 0 3px #ff3b3b, 0 0 10px 2px rgba(255,59,59,.6) } 50% { box-shadow: 0 0 0 3px #ff6a5a, 0 0 20px 7px rgba(255,59,59,.95) } }
 @keyframes lockRipple { 0% { box-shadow: 0 0 0 3px #ff3b3b, 0 0 0 3px rgba(255,59,59,.95), 0 0 14px 4px rgba(255,59,59,.9) } 100% { box-shadow: 0 0 0 3px rgba(255,59,59,.25), 0 0 0 34px rgba(255,59,59,0), 0 0 14px 4px rgba(255,59,59,.1) } }
+/* 立体の手札（lab-hand3d）は札の枠の影を !important で消すので、同じ重さで上書きする */
+.droot #hand0 .card.card.lockbad { box-shadow: 0 0 0 3px #ff3b3b, 0 0 14px 4px rgba(255,59,59,.85) !important; animation: lockGlow 1.4s ease-in-out infinite }
 @media (prefers-reduced-motion: reduce) { .card.lockbad, .card.locksrc { animation: none } }
 .card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px }
@@ -609,21 +611,57 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @media (max-width: 860px) { .droot.hv-look .hn-ofan { top: -11% !important; scale: .55 } }   /* 狭い画面：卓が拡大されるので、扇だけ縮めて、ヘッダーの線で切れないようにする */
 .hn-oc { background: var(--back-img) center / 100% 100% no-repeat, #5e3517; border: 1.5px solid #24150b; border-radius: 5px; display: block; box-sizing: border-box } /* 「.card」にしない：立体の卓（table3d）が盤の中の .card を全部、自分の厚みと影つきで描き直してしまい、扇の下に茶色い切れはしが出るため */
 .hn-oc { position: absolute !important; transform-origin: 50% 100%; box-shadow: 0 0 0 1px rgba(255,235,200,.35); margin: 0 !important; bottom: auto !important }
-/* ?hand=new（スマホ）：一番下に細い列、その上に手札。チェーンの時はさらにその上に［チェーンする］［発動しない］ */
+/* ?hand=new：下のボタンは、窓枠なしで、マットと同じ世界に浮くホログラム（先輩 12-18。LP・タイマーの帯と同じ系統）。手札あり＝NEXT・END（チェーンできる時だけ CHAIN のスライドスイッチ）／下に払う＝記号と英語のボタンだけ */
 #hnBar { display: none }
+.droot.hn-holo #hnBar { display: block; background: none; border: 0; box-shadow: none; padding: 0; font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif }
+.droot.hn-holo #hnBar [hidden] { display: none !important }
+.droot.hn-holo #hnBar .hb-main, .droot.hn-holo #hnBar .hb-sys { display: flex; gap: 8px; margin-top: 8px } .droot.hn-holo #hnBar .hb-sys { flex-wrap: wrap }
+.hb { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 4px 10px; border-radius: 12px; border: 1.5px solid rgba(170,230,255,.92); color: #fff; cursor: pointer; overflow: hidden;
+  background: linear-gradient(rgba(26,62,116,.86), rgba(10,30,70,.8)); box-shadow: 0 0 9px rgba(90,200,255,.65), inset 0 0 9px rgba(120,210,255,.35);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1; text-shadow: 0 0 3px rgba(0,10,30,.95), 0 0 7px rgba(110,215,255,.95) }
+.hb::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.09) 0 1px, transparent 1px 3px); pointer-events: none }
+.hb b { font-family: Oswald, "Zen Kaku Gothic New", sans-serif; font-weight: 700; font-size: 17px; letter-spacing: .1em }
+.hb small, .hb i { font-style: normal; font-weight: 700; font-size: 11px; letter-spacing: .04em; opacity: .95 }
+.hb:disabled { opacity: .45; cursor: default }
+.hb:not(:disabled):active { transform: translateY(1px); box-shadow: 0 0 14px rgba(120,220,255,.95), inset 0 0 12px rgba(150,225,255,.55) }
+.hb[aria-pressed="true"][data-hn="stop"] { border-color: rgba(255,214,120,.95); box-shadow: 0 0 10px rgba(255,190,70,.8), inset 0 0 9px rgba(255,200,110,.4) }
+#hnBar .hb-sys .hb { flex: 1 1 0; min-height: 46px }
+#hnBar .hb[data-hn="stop"], #hnBar .hb[data-hn="undo"] { flex: 0 0 56px } #hnBar .hb[data-hn="stop"] b, #hnBar .hb[data-hn="undo"] b { font-size: 24px; letter-spacing: 0 }
+.hb-go { border-color: rgba(255,205,150,.96); background: linear-gradient(rgba(150,66,14,.9), rgba(96,38,8,.84)); box-shadow: 0 0 10px rgba(255,150,60,.8), inset 0 0 9px rgba(255,170,90,.4); text-shadow: 0 0 3px rgba(30,8,0,.95), 0 0 7px rgba(255,170,90,.95) }
+.hb-end { border-color: rgba(170,230,255,.95) }
+.hb-end.armed, .hb.hb-bad.armed { border-color: #ffb4a8; background: linear-gradient(rgba(170,32,24,.92), rgba(110,18,12,.88)); box-shadow: 0 0 12px rgba(255,80,60,.9), inset 0 0 9px rgba(255,120,100,.5) }
+.hb-bad { border-color: rgba(255,170,160,.95); box-shadow: 0 0 9px rgba(255,90,70,.6), inset 0 0 9px rgba(255,120,100,.3) } .hb-bad b { font-size: 14px }
+/* CHAIN のスライドスイッチ：つまみを左へ＝チェーンする、右へ＝しない。左右の印を押すだけでも選べる */
+.hb-sw { position: relative; display: flex; align-items: stretch; justify-content: space-between; height: 56px; border-radius: 999px; border: 1.5px solid rgba(170,230,255,.92); overflow: hidden; touch-action: none;
+  background: linear-gradient(rgba(26,62,116,.86), rgba(10,30,70,.8)); box-shadow: 0 0 9px rgba(90,200,255,.65), inset 0 0 9px rgba(120,210,255,.35) }
+.hb-sw::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.09) 0 1px, transparent 1px 3px); pointer-events: none }
+.hb-sl, .hb-sr { flex: 1 1 0; min-width: 0; border: 0; background: none; color: #fff; font: 700 15px Oswald, "Zen Kaku Gothic New", sans-serif; letter-spacing: .1em; cursor: pointer; padding: 0 14px; text-shadow: 0 0 7px rgba(110,215,255,.95) }
+.hb-sl { text-align: left; color: #ffd9b0; text-shadow: 0 0 7px rgba(255,170,90,.95) } .hb-sr { text-align: right }
+.hb-knob { position: absolute; left: 50%; top: 4px; width: 78px; height: 44px; margin-left: -39px; border-radius: 999px; border: 1.5px solid rgba(255,205,150,.96); cursor: grab; z-index: 2; color: #fff;
+  background: linear-gradient(rgba(176,80,20,.95), rgba(110,46,10,.9)); box-shadow: 0 0 12px rgba(255,150,60,.9), inset 0 0 9px rgba(255,170,90,.5);
+  transform: translateX(var(--kx, 0px)); transition: transform .18s cubic-bezier(.2,.9,.25,1); font: 700 13px Oswald, sans-serif; letter-spacing: .05em; touch-action: none }
+.hb-knob.drag { transition: none; cursor: grabbing } .hb-knob.to-l { box-shadow: 0 0 16px rgba(255,150,60,1), inset 0 0 12px rgba(255,190,110,.7) } .hb-knob.to-r { border-color: rgba(170,230,255,.95); background: linear-gradient(rgba(36,96,170,.95), rgba(14,44,100,.9)); box-shadow: 0 0 16px rgba(110,215,255,1) }
 @media (max-width: 860px) {
-  .droot.hn-on #hnBar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--panel); border-top: 2px solid var(--edge); padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px)) }
-  #hnBar .hn-row, #hnBar .hn-chain { display: flex; gap: 6px } #hnBar .hn-chain { margin-bottom: 6px } #hnBar .hn-chain[hidden] { display: none }
-  #hnBar .hn-go .btn { min-height: 44px; font-size: 15px }
-  #hnBar .btn { flex: 1; min-height: 40px; padding: 4px 6px; font-size: 13px; font-weight: 800; white-space: nowrap }
-  #hnBar [data-hn="menu"] { flex: 0 0 48px } #hnBar .hn-chain .btn { min-height: 46px; font-size: 15px }
-  #hnBar .btn b { background: var(--ink); color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; margin-left: 2px }
+  .droot.hn-holo #hnBar .hb-sys { display: grid; grid-template-columns: 56px 56px 1fr 1fr; gap: 8px } .droot.hn-holo #hnBar .hb-sys .hb { min-width: 0; padding: 4px 2px }
+  .droot.hn-holo #hnBar .hb-sys .hb[data-hn="menu"], .droot.hn-holo #hnBar .hb-sys .hb[data-hn="surrender"] { grid-column: span 2 }
+  .droot.hn-nar.hv-look .dock { visibility: hidden; pointer-events: none }
+  .droot.hn-holo #hnBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 4px 10px calc(8px + env(safe-area-inset-bottom, 0px)); pointer-events: auto }
+  .droot.hn-holo #hnBar .hb-main .hb { min-height: 54px }
   .droot.hn-nar .dock { bottom: var(--hn-b, 46px) }
   .droot.hn-nar .tray { bottom: var(--hn-b, 46px) }
   .droot.hn-nar .tray-handle { display: none }
   .droot.hn-nar .fan-layer:not(.cpu) { padding-bottom: calc(var(--hn-b, 46px) + 8px) }
   .droot.hn-nar .hn-info p { max-height: 4.6em }
 }
+/* PC：窓枠の箱をやめ、元のボタンは隠して（動きは新しいボタンから元のボタンを押す）、ホログラムのボタンだけ出す */
+@media (min-width: 861px) {
+  .droot.hn-holo .dock { background: none !important; border: 0 !important; box-shadow: none !important }
+  .droot.hn-holo .dock :is(#goBtn, #endBtn, #stopBtn, #logBtn, #undoMini, #menuBtn, #surrenderDock, #autoPassBtn) { display: none !important }
+  .droot.hn-holo #hnBar .hb-main .hb { min-height: 54px }
+  .droot.hn-holo #hnBar .hb-sys .hb { flex: 1 1 0 } .droot.hn-holo #hnBar .hb-sys { flex-wrap: nowrap }
+  .droot.hn-holo #hnBar .hb-sw { max-width: 520px; margin: 0 auto }
+}
+.droot.hn-holo #hnBar .hb-chain { margin-bottom: 2px }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
@@ -1377,7 +1415,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-1854</p>
+    <p class="menu-note ver">版：20261218-1915</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

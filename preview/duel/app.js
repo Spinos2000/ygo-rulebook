@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-1854-de492046b5';
-import { fullThink } from './ai/levels.js?v=20261218-1854-de492046b5';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-1854-de492046b5';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-1854-de492046b5';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-1854-de492046b5';
-import { createFxPlugin } from './fx-plugin.js?v=20261218-1854-de492046b5';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-1854-de492046b5';
-import { sigKey } from './sig.js?v=20261218-1854-de492046b5';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-1854-de492046b5';
-import { firstEntrance } from './aces.js?v=20261218-1854-de492046b5';
-import { RULINGS } from './data/rulings.js?v=20261218-1854-de492046b5';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-1854-de492046b5';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-1854-de492046b5';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-1854-de492046b5';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-1915-2cf9367bfe';
+import { fullThink } from './ai/levels.js?v=20261218-1915-2cf9367bfe';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-1915-2cf9367bfe';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-1915-2cf9367bfe';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-1915-2cf9367bfe';
+import { createFxPlugin } from './fx-plugin.js?v=20261218-1915-2cf9367bfe';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-1915-2cf9367bfe';
+import { sigKey } from './sig.js?v=20261218-1915-2cf9367bfe';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-1915-2cf9367bfe';
+import { firstEntrance } from './aces.js?v=20261218-1915-2cf9367bfe';
+import { RULINGS } from './data/rulings.js?v=20261218-1915-2cf9367bfe';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-1915-2cf9367bfe';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-1915-2cf9367bfe';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-1915-2cf9367bfe';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261218-1854-de492046b5';
+import { joinSiteRoom } from './net/site-room.js?v=20261218-1915-2cf9367bfe';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261218-1854-de492046b5';
-import { CARD_POOL } from './data/cardpool.js?v=20261218-1854-de492046b5';
-import { DECKS } from './data/decks.js?v=20261218-1854-de492046b5';
-import { SCRIPTS } from './cards/index.js?v=20261218-1854-de492046b5';
+} from './engine/game.js?v=20261218-1915-2cf9367bfe';
+import { CARD_POOL } from './data/cardpool.js?v=20261218-1915-2cf9367bfe';
+import { DECKS } from './data/decks.js?v=20261218-1915-2cf9367bfe';
+import { SCRIPTS } from './cards/index.js?v=20261218-1915-2cf9367bfe';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1252,7 +1252,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261218-1854-de492046b5', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261218-1915-2cf9367bfe', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2358,7 +2358,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261218-1854-de492046b5';
+const DUEL_BUILD = '20261218-1915-2cf9367bfe';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-068e154c31';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2934,38 +2934,69 @@ function glowPile(p) {
 // 試作版（パスに /preview/ がある所）は、何も付けなくても新しい手札。古い形は ?hand=old。本番（/preview/ が無い所）は、?hand=new の時だけ（12-18 先輩「試作版に適応して」）
 const HN = (() => { try { const v = new URLSearchParams(location.search).get('hand'); return v === 'new' || (v !== 'old' && /\/preview\//.test(location.pathname)); } catch { return false; } })();
 const HN_OPPFAN = (() => { try { return new URLSearchParams(location.search).get('oppfan') === 'left' ? 'left' : 'right'; } catch { return 'right'; } })();
-/** ?hand=new（スマホ）：画面の一番下に細い列［一時停止］［一手戻す］［自動パス］［≡］、その上に手札。チェーンを聞かれる時は、その列の上に［チェーンする］［発動しない］ */
+/** ?hand=new：下のボタン（先輩 12-18）。窓枠をやめて、マットと同じ世界に浮くホログラムのボタンにする。
+ *  手札が出ている時：［NEXT（次のフェイズへ）］［END（一気にエンド）］と、チェーンできる時だけ［CHAIN］のスライドスイッチ（左へ＝チェーンする・右へ＝しない）
+ *  下に払った時（スマホ）：手札が消えて、ボタンだけ。［⏸］［↶］［AUTO］［LOG］［MENU］［SURRENDER］と、NEXT・END・CHAIN。PCは、いつも全部を出す。
+ *  押すと、元のボタン（#goBtn・#endBtn・#stopBtn …）を押したことにする（動きは元のまま） */
 function hnBarSync() {
   if (!HN) return;
   const root = $('.droot'); if (!root) return;
+  const nar = narrow(), look = nar && root.classList.contains('hv-look');
+  root.classList.add('hn-holo'); root.classList.toggle('hn-nar', nar);
   let bar = $('#hnBar');
-  if (!narrow()) { if (bar) bar.remove(); root.style.removeProperty('--hn-b'); root.classList.remove('hn-nar'); return; }
-  root.classList.add('hn-nar');
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'hnBar';
-    bar.innerHTML = '<div class="hn-chain" hidden><button type="button" class="btn go" data-hn="chain">チェーンする</button><button type="button" class="btn" data-hn="pass">発動しない</button></div>'
-      + '<div class="hn-chain hn-go" hidden><button type="button" class="btn go" data-hn="go">次へ</button><button type="button" class="btn" data-hn="end" hidden>エンド</button></div>'
-      + '<div class="hn-row"><button type="button" class="btn" data-hn="stop">一時停止</button><button type="button" class="btn" data-hn="undo">一手戻す</button><button type="button" class="btn" data-hn="auto">自動パス</button><button type="button" class="btn" data-hn="menu" aria-label="メニュー">≡</button></div>';
-    root.appendChild(bar);
+    bar.innerHTML = '<div class="hb-chain" hidden><div class="hb-sw" role="group" aria-label="チェーンのスライドスイッチ：左へスライドでチェーンする、右へスライドでチェーンしない">'
+      + '<button type="button" class="hb-sl" data-hn="chain" aria-label="チェーンする"><span aria-hidden="true">◀</span> CHAIN</button>'
+      + '<button type="button" class="hb-knob" aria-label="つまみ：左へスライドでチェーンする、右へスライドでチェーンしない"><span aria-hidden="true">◀ ▶</span></button>'
+      + '<button type="button" class="hb-sr" data-hn="pass" aria-label="チェーンしない">PASS <span aria-hidden="true">▶</span></button></div></div>'
+      + '<div class="hb-sys">'
+      + '<button type="button" class="hb" data-hn="stop" aria-label="一時停止"><b>⏸</b></button>'
+      + '<button type="button" class="hb" data-hn="undo" aria-label="一手戻す"><b>↶</b></button>'
+      + '<button type="button" class="hb" data-hn="auto" aria-label="自動パスの入り切り"><b>AUTO</b><i>ON</i></button>'
+      + '<button type="button" class="hb" data-hn="log" aria-label="記録（ログ）"><b>LOG</b></button>'
+      + '<button type="button" class="hb" data-hn="menu" aria-label="メニュー"><b>MENU</b></button>'
+      + '<button type="button" class="hb hb-bad" data-hn="surrender" aria-label="降参" hidden><b>SURRENDER</b></button></div>'
+      + '<div class="hb-main" hidden><button type="button" class="hb hb-go" data-hn="go"><b>NEXT</b><small></small></button><button type="button" class="hb hb-end" data-hn="end" hidden><b>END</b><small></small></button></div>';
+    hnSwitchWire(bar);
   }
+  const host = nar ? root : ($('#dock') || root);
+  if (bar.parentNode !== host) host.appendChild(bar);
+  bar.dataset.view = look ? 'look' : 'normal';
   const dlg = $('#askDlg'), asked = !!(dlg && !dlg.hidden && dlg.classList.contains('hnb'));
-  const ch = bar.querySelector('.hn-chain:not(.hn-go)'); ch.hidden = !asked;
-  { // 自分の番：手札を開いたままでも、フェイズを進める［次へ］［エンド］を、下の列の上に細く出す（本物のボタンを押す）
-    const gb = $('#goBtn'), eb = $('#endBtn'), dk = $('#dock'), gw = bar.querySelector('.hn-go');
-    const can = !asked && !!gb && !gb.disabled && !gb.hidden && !!dk && dk.classList.contains('free') && !(S && (S.pending || S.winner !== null));
-    gw.hidden = !can;
-    if (can) {
-      const g = bar.querySelector('[data-hn="go"]'), e = bar.querySelector('[data-hn="end"]');
-      g.textContent = (gb.firstChild ? gb.firstChild.textContent : gb.textContent).trim() || '次へ';
-      const showEnd = !!eb && !eb.hidden; e.hidden = !showEnd; if (showEnd) e.textContent = eb.textContent.trim() || 'エンド';
-    }
+  const ch = bar.querySelector('.hb-chain'); ch.hidden = !asked;
+  const gb = $('#goBtn'), eb = $('#endBtn'), dk = $('#dock'), gw = bar.querySelector('.hb-main');
+  const can = !asked && !!gb && !gb.disabled && !gb.hidden && !!dk && dk.classList.contains('free') && !(S && (S.pending || S.winner !== null));
+  gw.hidden = !can;
+  if (can) {
+    const g = bar.querySelector('[data-hn="go"]'), e = bar.querySelector('[data-hn="end"]');
+    g.querySelector('small').textContent = (gb.firstChild ? gb.firstChild.textContent : gb.textContent).trim();
+    const showEnd = !!eb && !eb.hidden; e.hidden = !showEnd;
+    if (showEnd) { const armed = eb.classList.contains('armed'); e.classList.toggle('armed', armed); e.querySelector('small').textContent = armed ? 'もう1回押す' : 'ターンを終える'; }
   }
-  const ap = $('#autoPassBtn'), ab = bar.querySelector('[data-hn="auto"]');
-  if (ab) ab.innerHTML = '自動パス <b>' + (ap && ap.dataset.st ? ap.dataset.st : '入') + '</b>';
-  const sb = $('#stopBtn'), tb = bar.querySelector('[data-hn="stop"]');
-  if (tb && sb) { tb.setAttribute('aria-pressed', sb.getAttribute('aria-pressed') || 'false'); tb.textContent = sb.getAttribute('aria-pressed') === 'true' ? '一時停止中' : '一時停止'; }
-  const ub = bar.querySelector('[data-hn="undo"]'), um = $('#undoMini'); if (ub && um) ub.disabled = um.disabled;
-  root.style.setProperty('--hn-b', (bar.offsetHeight || 46) + 'px');
+  const sys = bar.querySelector('.hb-sys'); sys.hidden = nar && !look;
+  const q = k => bar.querySelector('[data-hn="' + k + '"]');
+  const sb = $('#stopBtn'), tb = q('stop'); if (sb) { tb.hidden = sb.hidden; tb.setAttribute('aria-pressed', sb.getAttribute('aria-pressed') || 'false'); tb.firstChild.textContent = sb.getAttribute('aria-pressed') === 'true' ? '▶' : '⏸'; tb.setAttribute('aria-label', sb.getAttribute('aria-pressed') === 'true' ? '再開（一時停止中）' : '一時停止'); }
+  const um = $('#undoMini'), ub = q('undo'); if (um) ub.disabled = um.disabled;
+  const ap = $('#autoPassBtn'), ab = q('auto'); if (ap) { ab.hidden = ap.hidden; ab.querySelector('i').textContent = ap.dataset.st === '切' ? 'OFF' : 'ON'; ab.setAttribute('aria-pressed', ap.getAttribute('aria-pressed') || 'true'); }
+  const sd = $('#surrenderDock'), sg = q('surrender'); if (sd) { sg.hidden = sd.hidden; const armed = sd.classList.contains('armed'); sg.classList.toggle('armed', armed); sg.firstChild.textContent = armed ? 'AGAIN?' : 'SURRENDER'; }
+  root.style.setProperty('--hn-b', (nar ? (bar.offsetHeight || 46) : 0) + 'px');
+}
+/** CHAIN のスライドスイッチ：つまみを左へ引くとチェーンする、右へ引くとチェーンしない。印（CHAIN・PASS）を押すだけでも選べる（PCも同じ） */
+function hnSwitchWire(bar) {
+  const sw = bar.querySelector('.hb-sw'), knob = bar.querySelector('.hb-knob'); if (!sw || !knob) return;
+  let x0 = null, dx = 0, lim = 1;
+  const put = v => { dx = Math.max(-lim, Math.min(lim, v)); knob.style.setProperty('--kx', dx + 'px'); knob.classList.toggle('to-l', dx < -lim * .35); knob.classList.toggle('to-r', dx > lim * .35); };
+  knob.addEventListener('pointerdown', e => { x0 = e.clientX; lim = Math.max(20, (sw.clientWidth - knob.offsetWidth) / 2 - 4); knob.setPointerCapture(e.pointerId); knob.classList.add('drag'); e.preventDefault(); });
+  knob.addEventListener('pointermove', e => { if (x0 !== null) put(e.clientX - x0); });
+  const end = () => {
+    if (x0 === null) return; x0 = null; knob.classList.remove('drag');
+    const pick = dx < -lim * .6 ? 'chain' : dx > lim * .6 ? 'pass' : null;
+    put(0);
+    if (pick) setTimeout(() => bar.querySelector('[data-hn="' + pick + '"]')?.click(), 120);
+  };
+  knob.addEventListener('pointerup', end); knob.addEventListener('pointercancel', end);
+  knob.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); bar.querySelector('[data-hn="chain"]')?.click(); } else if (e.key === 'ArrowRight') { e.preventDefault(); bar.querySelector('[data-hn="pass"]')?.click(); } });
 }
 /** ?hand=new：相手の手札を、卓（#board の3D）の奥の端に立てた扇にする。右端が一番手前（&oppfan=left で左端が手前）。中身は見えない（裏） */
 function hnOppFan() {
@@ -3917,7 +3948,7 @@ let hvPinned = false;    // 先輩が自分で選んだ操作の形・卓を見�
 let lefty = false;       // 左手で持つ（束とボタンの左右を入れかえる）
 function hvApply(mode) {
   const r = $('.droot'); if (!r) return;
-  r.classList.toggle('hv-ops', mode === 'ops'); r.classList.toggle('hv-look', mode === 'look');
+  r.classList.toggle('hv-look', mode === 'look'); hnBarSync();
   ROOT.querySelectorAll('#hvSwitch [data-hv]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hv === mode)));
   if (mode === hvm) return;
   hvm = mode;
@@ -3938,10 +3969,10 @@ function setTray(open, auto = false, to = null) {
   const r = $('.droot'); if (!r) return;
   r.classList.toggle('tray-closed', !open);
   if (open) hvPinned = false;
-  hvApply(open ? 'normal' : (to || (hvm === 'normal' ? 'ops' : hvm)));
+  hvApply(open ? 'normal' : (to || 'look'));
   const h = $('#trayHandle'); if (h) h.setAttribute('aria-expanded', String(open));
   const n = S ? S.players[ME()].hand.length : 0;
-  const l = $('#trayLbl'); if (l) l.textContent = open ? '左に払う＝操作　下に払う＝卓' : `上にスワイプで手札（${n}枚）`;
+  const l = $('#trayLbl'); if (l) l.textContent = open ? '下に払う＝ボタンだけ' : `上にスワイプで手札（${n}枚）`;
   measureBottom();
 }
 /** No.11（ボスの注文：プレイマットは全く動かない・伸び縮みしない）：下のボタンの欄は、チェーンの時などにボタンが増えて高くなる。
@@ -4717,7 +4748,7 @@ function trayGestureStart(x, y, target) {
 function viewAfterSwipe(dx, dy, noSide) {
   const ax = Math.abs(dx), ay = Math.abs(dy);
   if (ay >= 40 && ay >= ax * 1.2) return dy < 0 ? (hvm !== 'normal' ? 'normal' : null) : (hvm !== 'look' ? 'look' : null);
-  if (ax >= 56 && ax >= ay * 1.2 && !noSide) return dx < 0 ? (hvm !== 'ops' ? 'ops' : null) : (hvm !== 'normal' ? 'normal' : null);
+  // 先輩 12-18：横に払って手札を閉じる動き（操作の形）は削除した。横払いは何も起こさない
   return null;
 }
 function trayGestureEnd(x, y) {
@@ -4765,8 +4796,8 @@ root.addEventListener('click', e => {
     if (zp && zEl && zp.map.has(zEl.dataset.zone)) { clearZoneTip(); run({ type: 'answer', value: zp.map.get(zEl.dataset.zone) }); return; } }
   if (t.closest('[data-fanok]')) { if (fan) fanFinish(fan.sel); return; }
   { const hn = t.closest('[data-hn]'); if (hn) { const k = hn.dataset.hn;
-    if (k === 'stop') $('#stopBtn')?.click(); else if (k === 'undo') $('#undoMini')?.click(); else if (k === 'auto') $('#autoPassBtn')?.click(); else if (k === 'menu') $('#menuBtn')?.click();
-    else if (k === 'pass' || k === 'go') $('#goBtn')?.click(); else if (k === 'end') $('#endBtn')?.click(); else if (k === 'chain') $('#phaseBtns .act-card')?.click();
+    if (k === 'stop') $('#stopBtn')?.click(); else if (k === 'undo') $('#undoMini')?.click(); else if (k === 'auto') $('#autoPassBtn')?.click(); else if (k === 'menu') $('#menuBtn')?.click(); else if (k === 'log') $('#logBtn')?.click(); else if (k === 'surrender') { $('#surrenderDock')?.click(); setTimeout(hnBarSync, 0); }
+    else if (k === 'pass' || k === 'go') $('#goBtn')?.click(); else if (k === 'end') { $('#endBtn')?.click(); setTimeout(hnBarSync, 0); setTimeout(hnBarSync, 3200); } else if (k === 'chain') $('#phaseBtns .act-card')?.click();
     return; } }
   { const hb = t.closest('[data-hnbelt]'); if (hb) { const dl = $('#askDlg'); const o = dl.classList.toggle('open'); const m = hb.querySelector('.hnb-more'); if (m) m.textContent = o ? '▲ 閉じる' : '▼ 全文'; return; } }
   if (t.closest('[data-hnpick]')) { if (fan && fan.hn) fan.hn.pick(); return; }
