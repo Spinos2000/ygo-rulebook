@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261218-2223-8c3dfd856e';
-import { SCRIPTS } from '../cards/index.js?v=20261218-2223-8c3dfd856e';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261218-2254-fd999af67e';
+import { SCRIPTS } from '../cards/index.js?v=20261218-2254-fd999af67e';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -1468,7 +1468,7 @@ function activateEffect(s           , p          , uid        , effectId        
   if (eff.opt || eff.hardOpt) s.opt[`${p}:${optKey(s, uid, eff)}`] = s.turn;
   log(s, `${pl(p)}：${nameOf(s, uid)}${eff.type === 'card' && !dg ? 'を発動' : `の効果を発動`}（チェーン${s.chain.length + 1}）`);
   // 演出用：発動の手続きを始めた（このあとコスト・対象。画面は「元の場所で光る → コストのカードが動く」の順に見せる）
-  pushAnim(s, { kind: 'activate', uid, player: p, card: eff.type === 'card' && !dg });
+  pushAnim(s, { kind: 'activate', uid, player: p, card: eff.type === 'card' && !dg, at: s.cards[uid].zone === 'szone' ? s.cards[uid].index : undefined }); // at＝魔法罠ゾーンの置き場所（画面が、解決のあと墓地へ行くまで表向きで見せるため）
   // このターンに効果を発動した記録（混沌帝龍：「このカードの効果を発動するターン、自分は他の効果を発動できない」）
   (s.activatedTurn ??= {})[String(p)] = s.turn;
   if (s.activatedFirst?.[String(p)]?.turn !== s.turn) (s.activatedFirst ??= {})[String(p)] = { turn: s.turn, uid };
