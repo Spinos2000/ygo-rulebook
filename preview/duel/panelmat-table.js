@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1508-714f519138';
-import { watchSlow } from './solid.js?v=20261218-1508-714f519138';
-import { layTilt } from './board-tilt.js?v=20261218-1508-714f519138';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1544-199341c536';
+import { watchSlow } from './solid.js?v=20261218-1544-199341c536';
+import { layTilt } from './board-tilt.js?v=20261218-1544-199341c536';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270172000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270173000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -31,7 +31,7 @@ const WIDE = `
 #pmBand .lp:has(small.th) { gap: 2px; padding-left: 5px; padding-right: 5px } #pmBand small.th { max-width: none; overflow: visible; letter-spacing: -.04em; font-size: 10.5px }   /* 「考え中…」は切らずに全部出す */
 #pmBand b { font: 700 18px/1 "Oswald", "Zen Kaku Gothic New", sans-serif; letter-spacing: .02em }
 #pmBand .lp b.hit { color: #ff8a80 }
-#pmBand .clock { flex: 0 0 auto; flex-direction: column; align-items: center; gap: 0; padding: 2px 8px } #pmBand .clock b { font-size: 19px; line-height: 1.05 } #pmBand .clock .a { font: 700 11px/1.1 "Oswald", "Zen Kaku Gothic New", sans-serif }
+#pmBand .clock { flex: 0 0 66px; width: 66px; box-sizing: border-box; justify-content: center; overflow: hidden; font-variant-numeric: tabular-nums; flex-direction: column; align-items: center; gap: 0; padding: 2px 4px } #pmBand .clock b { font-variant-numeric: tabular-nums; font-size: 19px; line-height: 1.05 } #pmBand .clock .a { font: 700 11px/1.1 "Oswald", "Zen Kaku Gothic New", sans-serif }
 #board .phase-axis .pa-tick { position: static !important; left: auto !important; top: auto !important; transform: none !important; translate: none !important; width: 100% !important; min-width: 0 !important; box-sizing: border-box !important; margin: 0 !important }
 #board .phase-axis .pa-mark, #board .phase-axis .pa-line { display: none !important }
 #board .phase-axis .pa-tick { background: linear-gradient(rgba(34, 74, 130, .62), rgba(16, 40, 80, .5)) !important; color: #fff !important; border-color: rgba(170, 230, 255, .9) !important; font-weight: 700 !important }
@@ -46,8 +46,9 @@ const WIDE = `
 #board[data-tilt] > .pile:not(.opp)[data-pile$=":deck"] { translate: var(--tp, 0px) var(--dg, 0px) !important }
 #board[data-tilt] > .pile.opp[data-pile$=":extra"] { translate: var(--tp, 0px) calc(0px - var(--dg, 0px)) !important }
 #board[data-tilt] > .pile:not(.opp)[data-pile$=":extra"] { translate: calc(-1 * var(--tp, 0px)) var(--dg, 0px) !important }
+#board .pile > .card { transition: none !important }   /* 山の札を上へ寄せる位置（毎コマ計算）に、動きの遅れをつけない */
 #board .pile > .card.mini { margin-bottom: 0 !important; transform-origin: 46% 46% !important; scale: .9 !important }   /* デッキ・EXなどの札の山は、枠の真ん中に（札の厚みの分だけ右下へ少し寄る） */
-#board .pile .pl { top: 50% !important; bottom: auto !important; transform: translateY(-50%); z-index: 3; pointer-events: none }
+#board .zl, #board .pl { display: none !important }   /* 枠の中の文字（墓地・除外・デッキ・EX・フィールドなど）は出さない（先輩 12-18）。読み上げ用の名前は元のまま */
 .tg-layer .tg-line { display: none }   /* 矢印はマットの光で出すので、点線の矢印は消す（対象の枠はそのまま） */`;
 
 const txt = (el, q) => (el && el.querySelector(q) && el.querySelector(q).textContent || '').trim();
