@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-0015-d2dabc2627';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-0037-a978d52c1f';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -717,7 +717,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 
 @media (max-width: 860px) { .droot.hn-nar .sheet { bottom: var(--hn-b, 0px); max-height: calc(78vh - var(--hn-b, 0px)) } }   /* 詳細の板は、下のボタンの上に載せる（ボタンと重ならない） */
 /* 上の「発動したカード（チェーン…）」の帯が出ている間は、セリフの吹き出しをその下に出す（文が重ならない） */
-@media (max-width: 860px) { .droot:has(#chain:not([hidden])) #speech { top: 118px !important; transform: translate(-50%, 0) !important } }
+@media (max-width: 860px) { .droot:not(.btn-oval):has(#chain:not([hidden])) #speech { top: 118px !important; transform: translate(-50%, 0) !important } }
 /* 詳細の板が開いている間は、対象の矢印・枠を板の下に（札名に重ならない） */
 .droot:has(.sheet.open) .tg-layer { z-index: 19 }
 /* ?btn=oval：案A（細い横長の本当の楕円 縦:横≒1:3.8。正円が上下にはみ出す）。手札あり＝NEXT｜CHAIN｜END、手札を下げた時＝同じ楕円を正円のまわりで4つ（左上↶・左下⏸・右上LOG・右下SURRENDER）＋中央MENU */
@@ -797,6 +797,28 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.b3d #ovBar .ov-c { transform: translateX(var(--kx, 0px)) !important }
 .droot.b3d #ovBar :is(.ov-pill b, .ov-c b, .ov-yes b, .ov-no b) { opacity: 0 }
 .droot.b3d #ovBar .ov-rip { display: none }
+/* チェーンの確認（先輩 12-19）：下のピンクの「チェーンする」ボタンと、上の「発動したカード」枠・卓の上の説明をやめ、3Dボタンのすぐ上に、同じホログラムの帯を1つ出す */
+.droot.btn-oval:has(#chain.ch-holo:not([hidden])) .dock .act-card { display: none !important }
+.droot.btn-oval:has(#chain.ch-holo:not([hidden])) #askDlg.hnb { display: none !important }
+.droot.btn-oval #chain.ch-holo:not([hidden]) { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(var(--hn-b, 96px) + 40px); width: auto; margin: 0; z-index: 40; padding: 10px 14px 10px; border: 1.5px solid rgba(215,246,255,.95); border-radius: 14px; color: #fff; overflow: hidden;
+  background: linear-gradient(rgba(255,255,255,.12), rgba(255,255,255,0) 42%), radial-gradient(ellipse at 50% 0, rgba(54,108,190,.88), rgba(8,24,62,.93) 80%);
+  box-shadow: 0 0 0 3px rgba(90,200,255,.14), 0 0 16px 3px rgba(90,200,255,.55), 0 0 40px 8px rgba(50,150,255,.22), inset 0 0 18px rgba(120,210,255,.32) }
+@media (min-width: 861px) { .droot.btn-oval #chain.ch-holo:not([hidden]) { left: auto; right: 20px; top: 215px; bottom: auto; width: 360px } }
+.ch-holo::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px), linear-gradient(112deg, transparent 44%, rgba(210,245,255,.18) 50%, transparent 56%) -120% 0 / 260% 100% no-repeat; animation: ovStreak 6.5s ease-in-out infinite }
+.ch-holo::after { content: ""; position: absolute; inset: 5px; pointer-events: none;
+  background: linear-gradient(#bfeaff, #bfeaff) 0 0 / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 0 0 / 1.5px 12px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 0 / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 0 / 1.5px 12px no-repeat,
+    linear-gradient(#bfeaff, #bfeaff) 0 100% / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 0 100% / 1.5px 12px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 100% / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 100% / 1.5px 12px no-repeat; opacity: .85 }
+.ch-in { position: relative; display: grid; gap: 4px; cursor: pointer; z-index: 1 }
+.ch-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding-right: 64px }
+.ch-n { flex: none; font: 700 12px Oswald, "Zen Kaku Gothic New", sans-serif; letter-spacing: .08em; color: #ffe2c0; border: 1.5px solid rgba(255,170,100,.95); border-radius: 999px; padding: 0 9px; text-shadow: 0 0 8px rgba(255,150,60,1); box-shadow: 0 0 8px rgba(255,150,60,.55), inset 0 0 6px rgba(255,150,60,.35) }
+.ch-row b { font-weight: 800; font-size: 14px; color: #fff; text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(110,215,255,.95), 0 0 16px rgba(60,170,255,.6) }
+.ch-row.opp .ch-n { color: #ffc9c0; border-color: rgba(255,110,90,.95); text-shadow: 0 0 8px rgba(255,90,70,1) }
+.ch-tg { flex: none; font-size: 12px; font-weight: 700; color: #a8e8ff; text-shadow: 0 0 8px rgba(90,200,255,.9) }
+.ch-tx { font-size: 13px; font-weight: 700; line-height: 1.45; color: #e6f6ff; text-shadow: 0 0 6px rgba(90,190,255,.55); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px }
+#chain.ch-holo.open .ch-tx { -webkit-line-clamp: unset; max-height: 26vh; overflow: auto }
+.ch-more { position: absolute; top: 0; right: 0; font: 800 12px "Zen Kaku Gothic New", sans-serif; color: #ffd9b0; text-shadow: 0 0 8px rgba(255,150,60,.95); white-space: nowrap }
+.droot.ov-picking #chain.ch-holo { display: none !important }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
+@media (prefers-reduced-motion: reduce) { .ch-holo::before { animation: none } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
@@ -1550,7 +1572,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261219-0014</p>
+    <p class="menu-note ver">版：20261219-0037</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
