@@ -84,7 +84,7 @@ function makePiece(key, poly, color) {
 }
 {
   const L = sidePoly(-1), Rr = sidePoly(1), h = GAP / 2;
-  makePiece('NEXT', L, OR); makePiece('END', Rr, CY);
+  makePiece('NEXT', L, OR); makePiece('END', Rr, CY); makePiece('YES', L, new THREE.Color(0x5affb4)); makePiece('NO', Rr, RD);
   makePiece('UL', clip(L, 0, 1, h), CY); makePiece('LL', clip(L, 0, -1, h), CY); makePiece('UR', clip(Rr, 0, 1, h), CY); makePiece('LR', clip(Rr, 0, -1, h), RD);
 }
 // 縁の外の目盛り（HUDの刻み）
@@ -113,6 +113,8 @@ for (const [rad, z, al, dash, sp, w] of [[R + 6, 6, .6, 120, .02, 1.8], [R, 12, 
 // 経線のような縦長の輪（投影の球に見せる、ゆっくり回る）
 const meridians = [];
 for (let i = 0; i < 3; i++) { const mr = ring(orb, R - 10, (R - 10) * .32, 1.6, 22, .7, { col: OR }, 'orb'); mr.rotation.z = i * Math.PI / 3; meridians.push(mr); }
+const gaugeMat = holo('float a = mod(1.5708 - atan(v.y, v.x), 6.2832) / 6.2832; float k = step(a, prog) * (.6 + .4 * smoothstep(prog - .12, prog, a)); float a0 = k * 1.5 * fl * gain; gl_FragColor = vec4(col * a0, a0);', { prog: { value: 0 }, col: { value: new THREE.Color(0xffe2a8) }, __decl: 'uniform float prog;' }, 'orb');
+add(orb, ringGeo(R + 12, R + 12, 4), gaugeMat, 20, 3);
 const ORANGE = OR.clone(), BLUE = new THREE.Color(0x6fc4ff);
 // 目盛り（正円のまわり）
 (() => {
@@ -145,6 +147,7 @@ const ORC = '#ffc98a', ORG = 'rgba(255,140,40,1)', CYC = '#d6f5ff', CYG = 'rgba(
 const lab = {
   NEXT: mkPlane(word('NEXT', 25, ORC, ORG), 150, 44, -117, 0, Z),
   END: mkPlane(word('END', 25, CYC, CYG), 150, 44, 117, 0, Z),
+  YES: mkPlane(word('YES', 25, '#d4ffe8', 'rgba(60,255,160,1)'), 150, 44, -117, 0, Z), NO: mkPlane(word('NO', 25, RDC, RDG), 150, 44, 117, 0, Z),
   UL: mkPlane(icon('undo', CYC, CYG), 48, 40, -106, B * .5, Z), LL: mkPlane(icon('pause', CYC, CYG), 48, 40, -106, -B * .5, Z),
   UR: mkPlane(word('LOG', 21, CYC, CYG, 90, 36), 90, 36, 106, B * .5, Z), LR: mkPlane(word('SURRENDER', 14, RDC, RDG, 130, 30), 130, 30, 108, -B * .5, Z),
 };
@@ -162,14 +165,14 @@ function ripple(x, y, color, size) {
 
 /* ---- 状態 ---- */
 let mode = 'hand', m = 0, mTarget = 0;                       // m：0=手札あり、1=手札なし
-const press = { orb: 0, NEXT: 0, END: 0, UL: 0, LL: 0, UR: 0, LR: 0 }, pTarget = { ...press };
+const press = { orb: 0, YES: 0, NO: 0, NEXT: 0, END: 0, UL: 0, LL: 0, UR: 0, LR: 0 }, pTarget = { ...press };
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const names = { NEXT: 'NEXT（次のフェイズへ）', END: 'END（ターン終了）', CHAIN: 'CHAIN（チェーンを組む）', MENU: 'MENU（メニュー）', UL: '↶（ひとつ戻る）', LL: '⏸（一時停止）', UR: 'LOG（ログ）', LR: 'SURRENDER（降参）' };
 
 function hit(px, py) {                                         // 楕円の中心からのpx（右・上が正）
   if (Math.hypot(px, py) <= R + 6) return 'orb';
   if ((px / (A + 4)) ** 2 + (py / (B + 4)) ** 2 > 1) return null;
-  if (mode === 'hand') return px < 0 ? 'NEXT' : 'END';
+  if (mode === 'hand') return ask ? (px < 0 ? 'YES' : 'NO') : (px < 0 ? 'NEXT' : 'END');
   return px < 0 ? (py >= 0 ? 'UL' : 'LL') : (py >= 0 ? 'UR' : 'LR');
 }
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), hitPlane = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshBasicMaterial({ visible: false })); hitPlane.position.z = 12; root.add(hitPlane);
@@ -178,17 +181,29 @@ function local(e) {
   cam.updateMatrixWorld(); root.updateMatrixWorld(true); ray.setFromCamera(ptr, cam);
   const h = ray.intersectObject(hitPlane)[0]; return h ? root.worldToLocal(h.point.clone()) : null;
 }
-let holding = null;
-cv.addEventListener('pointerdown', (e) => { const p = local(e); if (!p) return; const k = hit(p.x, p.y); if (!k) return; holding = k; cv.setPointerCapture(e.pointerId); pTarget[k] = 1; });
-const release = (e) => { if (!holding) return; const k = holding; holding = null; pTarget[k] = 0; const p = local(e); if (p && hit(p.x, p.y) === k) fire(k, p); };
-cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', () => { if (holding) { pTarget[holding] = 0; holding = null; } });
+let holding = null, holdT = 0, ask = false, choice = null, gauge = 0;
+const HOLD = 250;                                            // 長押しの長さ（ms）。対戦の ?btn=oval と同じ
+function setChoice(c, force) { if (c === choice && !force) return; if (choice) pTarget[choice] = 0; choice = c; if (c) pTarget[c] = 1; document.body.classList.toggle('yes', c === 'YES');
+  logEl.textContent = c === 'YES' ? '左へ：YES（離すと、チェーンして発動）' : c === 'NO' ? '右へ：NO（離すと、パス）' : 'YES か NO を選んでください（左へスライド＝YES・右＝NO、押してもOK）'; }
+function closeAsk() { ask = false; gauge = 0; setChoice(null); document.body.classList.remove('yes'); }
+function decide(c) { closeAsk(); logEl.textContent = c === 'YES' ? 'YES：チェーンして発動' : 'NO：パス（チェーンしない）'; ripple(0, 0, c === 'YES' ? 0x5affb4 : 0xff5a4a, R * 2.8); }
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('pointerdown', (e) => { e.preventDefault(); const p = local(e); if (!p) return; const k = hit(p.x, p.y); if (!k) return;
+  if (k === 'orb' && ask) { closeAsk(); logEl.textContent = 'やめた（元の3つに戻りました）'; return; }
+  holding = k; cv.setPointerCapture(e.pointerId); pTarget[k] = 1; holdT = k === 'orb' && mode === 'hand' ? performance.now() : 0; });
+cv.addEventListener('pointermove', (e) => { if (holding !== 'orb' || !ask) return; const p = local(e); if (!p) return; setChoice(p.x < -34 ? 'YES' : p.x > 34 ? 'NO' : null); });
+const release = (e) => { if (!holding) return; const k = holding; holding = null; pTarget[k] = 0; const p = local(e);
+  if (k === 'orb' && holdT) { holdT = 0; if (ask) { if (choice) decide(choice); else setChoice(null, true); return; } gauge = 0; if (p && hit(p.x, p.y) === 'orb') fire('orb', p); return; }   // 開く前に離した＝ふつうのCHAIN（短押し）
+  if ((k === 'YES' || k === 'NO') && ask) { if (p && hit(p.x, p.y) === k) decide(k); return; }
+  if (p && hit(p.x, p.y) === k) fire(k, p); };
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', () => { if (holding) { pTarget[holding] = 0; holding = null; holdT = 0; if (!ask) gauge = 0; } });
 function fire(k, p) {
   const key2 = k === 'orb' ? (mode === 'hand' ? 'CHAIN' : 'MENU') : k;
   logEl.textContent = '押した：' + names[key2];
   if (k === 'orb') ripple(0, 0, mode === 'hand' ? 0xff9a3c : 0x6fc4ff, R * 2.8);
   else ripple(p.x, p.y, key2 === 'LR' ? 0xff5a4a : key2 === 'NEXT' ? 0xff9a3c : 0x58d4ff, 140);
 }
-function setMode(v) { mode = v; mTarget = v === 'hand' ? 0 : 1; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === v); logEl.textContent = v === 'hand' ? '手札あり：NEXT｜CHAIN｜END' : '手札なし：↶ ⏸ LOG SURRENDER ＋ MENU'; }
+function setMode(v) { if (typeof closeAsk === 'function') closeAsk(); mode = v; mTarget = v === 'hand' ? 0 : 1; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === v); logEl.textContent = v === 'hand' ? '手札あり：NEXT｜CHAIN｜END' : '手札なし：↶ ⏸ LOG SURRENDER ＋ MENU'; }
 for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => setMode(b.dataset.mode));
 setMode(new URLSearchParams(location.search).get('mode') === 'low' ? 'low' : 'hand'); m = mTarget;
 
@@ -205,15 +220,17 @@ function frame(now) {
   FL.value = .96 + .04 * Math.sin(T * 23) * Math.sin(T * 7.3) + (Math.sin(T * 1.3) > .985 ? -.12 : 0);   // かすかなちらつき
   m += (mTarget - m) * Math.min(1, dt * 7); if (Math.abs(mTarget - m) < .001) m = mTarget;
   for (const k in press) press[k] += (pTarget[k] - press[k]) * Math.min(1, dt * 22);
+  if (holding === 'orb' && holdT && !ask) { gauge = Math.min(1, (now - holdT) / HOLD); if (gauge >= 1) { ask = true; setChoice(null, true); navigator.vibrate?.(12); } } else if (!ask) gauge = 0;
+  gaugeMat.uniforms.prog.value = ask ? 1 : gauge;
   const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6), so = press.orb;
-  const tv = { NEXT: ho, END: ho, UL: lo, LL: lo, UR: lo, LR: lo };
+  const tv = { NEXT: ask ? 0 : ho, END: ask ? 0 : ho, YES: ask ? ho : 0, NO: ask ? ho : 0, UL: lo, LL: lo, UR: lo, LR: lo };
   for (const k in pieces) { const pc = pieces[k], tgt = tv[k]; pc.vis += (tgt - pc.vis) * Math.min(1, dt * 12); const v = pc.vis, pr = press[k];
     pc.g.visible = v > .01; pc.g.position.z = -(1 - v) * 16 - pr * 5; pc.scrim.material.opacity = .62 * v;
     for (const mm of pc.mm) { mm.uniforms.gain.value = v * (1 + pr * .4); if (mm.uniforms.hl) mm.uniforms.hl.value = pr * .15; }
     const l = lab[k]; l.material.opacity = v; l.scale.setScalar(1 - pr * .05); }
   orbLab.CHAIN.material.opacity = clamp(1 - m * 2); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
   orb.position.z = -so * 6; orb.scale.setScalar(1 - so * .035);
-  const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) mm.uniforms.col.value.copy(c);
+  const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) if (mm !== gaugeMat) mm.uniforms.col.value.copy(c);
   meridians.forEach((r, i) => { r.rotation.z = i * Math.PI / 3 + T * .25; r.scale.y = .55 + .45 * Math.abs(Math.cos(T * .6 + i * 1.05)); });
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt / .75; if (r.t >= 1) { root.remove(r.m); r.m.material.dispose(); r.m.geometry.dispose(); ripples.splice(i, 1); continue; }
     const e = 1 - (1 - r.t) ** 3, s = r.size * e + 24; r.m.scale.set(s, s * (r.size > 100 ? 1 : .5), 1); r.m.material.opacity = (1 - r.t) * .85; }
