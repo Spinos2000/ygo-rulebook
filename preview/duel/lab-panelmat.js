@@ -14,7 +14,7 @@ import { THREE, environment } from './lab-3d.js';
 
 const COL = { opp: [.16, .5, 1], own: [1, .5, .1], target: [.25, .66, 1], attack: [1, .14, .1], steel: [.78, .82, .9] };
 const HOLO = { opp: [.62, .86, 1], own: [1, .82, .6] };   // ホログラムの枠の色（相手側は青白・自分側は暖かい白）
-const BRIGHT = .95, DARK = .2, FADE_OUT = 220, GAP = 260;   // 矢印：着いて消えるまで・次の1つまでの間（ミリ秒）
+const BRIGHT = 1.2, DARK = .07, FADE_OUT = 220, GAP = 260;   // 矢印：着いて消えるまで・次の1つまでの間（ミリ秒）
 const BRIGHT_ = BRIGHT; const A_PANEL = .8;   // パネルのふだんの不透明度（下げるほど後ろが透ける。矢印・境目の光は濃く出る）   // 明るい側・暗い側の明るさ
 const COMMON = `float waveOff(float x, float t){      // 青とオレンジの境目：不規則に押したり引いたりする波（ゆっくり強くなったり弱くなったり）
     float e = .6 + .4 * sin(t * .31 + 1.3 * sin(t * .17));
@@ -22,15 +22,23 @@ const COMMON = `float waveOff(float x, float t){      // 青とオレンジの�
   float flowAt(vec2 c, float t){      // 床の上をゆっくり流れる光のゆらぎ（持ち上がり・明るさに使う）
     float fl = sin(c.x * 11. + c.y * 7. - t * .7) * sin(-c.x * 5. + c.y * 13. + t * .5 + 1.) + sin(length(c - vec2(.5 + .3 * sin(t * .21), .5 + .3 * cos(t * .17))) * 14. - t * 1.1);
     return clamp(.5 + .25 * fl, 0., 1.); }
+  float vh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(vh(i), vh(i + vec2(1., 0.)), f.x), mix(vh(i + vec2(0., 1.)), vh(i + vec2(1.)), f.x), f.y); }
+  float smokeAt(vec2 p, float t){      // 煙：ゆっくり流れ、自分の中でねじれて、立ちのぼる霧（ずらした網を重ねる）
+    vec2 q = vec2(vn(p * 1.1 + vec2(t * .05, -t * .07)), vn(p * 1.1 + vec2(5.2 - t * .06, 1.3 + t * .04)));
+    vec2 w = p + (q - .5) * 1.7 + vec2(.0, -t * .05);
+    float f = .55 * vn(w * 1.3 + t * .03) + .3 * vn(w * 2.7 - vec2(t * .07, 0.)) + .15 * vn(w * 5.4 + vec2(0., t * .1));
+    return smoothstep(.36, .82, f); }
   float sweepAt(vec2 c, float t){ return exp(-pow((fract(c.x * .55 - c.y * .3 - t * .055) - .5) * 5.5, 2.)); }      // 長く伸びた光の帯が、ときどき床をわたる
 `;
-const VERT = `varying vec3 vN; varying vec2 vU, vCell, vP; varying float vSide, vH, vFl, vSw;
+const VERT = `varying vec3 vN; varying vec2 vU, vCell, vP; varying float vSide, vH, vFl, vSw, vSm;
   uniform vec2 size; uniform float time;
   ${COMMON}
   void main(){ vec3 ip = instanceMatrix[3].xyz; vCell = (ip.xy + size * .5) / size; vP = ip.xy; vSide = ip.y / (size.y * .5); vN = normal; vU = uv; vH = position.z;
-    vFl = flowAt(vCell, time); vSw = sweepAt(vCell, time);
+    vFl = flowAt(vCell, time); vSw = sweepAt(vCell, time); vSm = smokeAt(vCell * vec2(size.x / size.y, 1.) * 2.4, time);
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
-const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP; varying float vSide, vH, vFl, vSw;
+const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP; varying float vSide, vH, vFl, vSw, vSm;
   ${COMMON}
   uniform float time, uFixed, uRad, uRound, uAlpha; uniform vec2 uLevel, size, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -41,7 +49,7 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
     float own = uFixed < 0. ? smoothstep(.07, -.07, vs) : uFixed;
     float gap = uFixed < 0. ? 1. - smoothstep(.0, .1, abs(vs)) : 0.;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .4);
-    float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .35) * (.84 + .36 * vFl + .55 * vSw);
+    float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .35) * (.8 + .34 * vFl + .5 * vSw + .6 * vSm);
     float seam = uFixed < 0. ? exp(-vs * vs / .005) : 0.;
     float h = hash(floor(vCell * grid)), tw = .88 + .12 * sin(time * (.8 + h * 1.8) + h * 40.);
     vec4 lmt = texture2D(light, vCell); vec3 lm = lmt.rgb * 1.5; float lane = lmt.a, li = max(lm.r, max(lm.g, lm.b));   // lane＝矢印のすぐわきの暗い溝（青の上の青・オレンジの上の赤でも埋もれない）
@@ -61,7 +69,7 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
       lit += lm * inner * (1.05 + 1.1 * core) + lm * .18 + vec3(.55, .3, .28) * li * li * inner * core;   // 矢印の芯は白く熱い
       lit += seam * (.6 + .4 * sin(time * 3. + vCell.x * 40. + h * 6.)) * vec3(.62, .5, 1.) * inner * (.45 + .9 * core) * (.5 * (uLevel.x + uLevel.y) + .3);   // 境目の波がしらは、青とオレンジが混ざって紫白く光る
       col = base * uAlpha + lit + area * level * .035 * (1. - lane);
-      gl_FragColor = vec4(col, clamp(uAlpha + li * 1.3 * inner + seam * .25, 0., 1.)); return;
+      gl_FragColor = vec4(col, clamp(uAlpha + .16 * (1. - smoothstep(.1, .8, level)) + li * 1.3 * inner + seam * .25, 0., 1.)); return;
     } else {
       if (uRound > .5) discard;
       float sh = .55 + .45 * (vN.y * .5 + .5);
@@ -80,7 +88,7 @@ const HALO_F = `precision highp float; varying vec2 vUv;
     float vs = vSide - (uFixed < 0. ? waveOff(vUv.x, time) : 0.);
     float own = uFixed < 0. ? smoothstep(.07, -.07, vs) : uFixed, gap = uFixed < 0. ? 1. - smoothstep(.0, .1, abs(vs)) : 0.;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .4);
-    float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .35) * (.84 + .36 * flowAt(vUv, time) + .55 * sweepAt(vUv, time));
+    float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .35) * (.8 + .34 * flowAt(vUv, time) + .5 * sweepAt(vUv, time) + .6 * smokeAt(vUv * vec2(size.x / size.y, 1.) * 2.4, time));
     float h = hash(id), tw = .88 + .12 * sin(time * (.8 + h * 1.8) + h * 40.), fade = smoothstep(.22, .55, fwidth(cg.x));
     vec2 q = f * 2.; float dot_ = mix(exp(-dot(q, q) * .85), .55, fade);
     vec2 tx = 1. / grid; vec4 acc = texture2D(light, vUv) * 2.; float wsum = 2.;
@@ -88,6 +96,9 @@ const HALO_F = `precision highp float; varying vec2 vUv;
       acc += texture2D(light, vUv + d * tx * 1.7); acc += texture2D(light, vUv + d * tx * 3.6) * .6; wsum += 1.6; }
     acc /= wsum;
     vec3 col = area * level * tw * dot_ * .2 * (1. - min(1., acc.a * 1.6)) * uHalo + acc.rgb * 1.5 * 1.1 * uHalo;      // 粒から、まわりへにじむ光（番でない側は暗いまま・矢印のわきは床のにじみを引く）
+    float sm = smokeAt(vUv * vec2(size.x / size.y, 1.) * 2.4, time), sm2 = smokeAt(vUv * vec2(size.x / size.y, 1.) * 3.7 + 9., time * 1.3 + 40.);
+    float lv = clamp(level, 0., 1.3);
+    col += mix(area, vec3(.8, .86, 1.), .45) * (sm * .55 + sm2 * .3) * lv * .55 * uHalo * (1. - min(1., acc.a * 2.));      // 煙：番の側ほど濃く立ちのぼる（暗い側はうっすら）
     gl_FragColor = vec4(col, 1.);
   }`;
 const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit; uniform vec3 c;
