@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-2254-fd999af67e';
-import { fullThink } from './ai/levels.js?v=20261218-2254-fd999af67e';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-2254-fd999af67e';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-2254-fd999af67e';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-2254-fd999af67e';
-import { createFxPlugin } from './fx-plugin.js?v=20261218-2254-fd999af67e';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-2254-fd999af67e';
-import { sigKey } from './sig.js?v=20261218-2254-fd999af67e';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-2254-fd999af67e';
-import { firstEntrance } from './aces.js?v=20261218-2254-fd999af67e';
-import { RULINGS } from './data/rulings.js?v=20261218-2254-fd999af67e';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-2254-fd999af67e';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-2254-fd999af67e';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-2254-fd999af67e';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261218-2353-7f7e2621ab';
+import { fullThink } from './ai/levels.js?v=20261218-2353-7f7e2621ab';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261218-2353-7f7e2621ab';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261218-2353-7f7e2621ab';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261218-2353-7f7e2621ab';
+import { createFxPlugin } from './fx-plugin.js?v=20261218-2353-7f7e2621ab';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261218-2353-7f7e2621ab';
+import { sigKey } from './sig.js?v=20261218-2353-7f7e2621ab';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261218-2353-7f7e2621ab';
+import { firstEntrance } from './aces.js?v=20261218-2353-7f7e2621ab';
+import { RULINGS } from './data/rulings.js?v=20261218-2353-7f7e2621ab';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261218-2353-7f7e2621ab';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261218-2353-7f7e2621ab';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261218-2353-7f7e2621ab';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261218-2254-fd999af67e';
+import { joinSiteRoom } from './net/site-room.js?v=20261218-2353-7f7e2621ab';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261218-2254-fd999af67e';
-import { CARD_POOL } from './data/cardpool.js?v=20261218-2254-fd999af67e';
-import { DECKS } from './data/decks.js?v=20261218-2254-fd999af67e';
-import { SCRIPTS } from './cards/index.js?v=20261218-2254-fd999af67e';
+} from './engine/game.js?v=20261218-2353-7f7e2621ab';
+import { CARD_POOL } from './data/cardpool.js?v=20261218-2353-7f7e2621ab';
+import { DECKS } from './data/decks.js?v=20261218-2353-7f7e2621ab';
+import { SCRIPTS } from './cards/index.js?v=20261218-2353-7f7e2621ab';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1271,7 +1271,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261218-2254-fd999af67e', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261218-2353-7f7e2621ab', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2377,7 +2377,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261218-2254-fd999af67e';
+const DUEL_BUILD = '20261218-2353-7f7e2621ab';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-82ee0be717';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2957,7 +2957,15 @@ const HN_OPPFAN = (() => { try { return new URLSearchParams(location.search).get
  *  手札が出ている時：［NEXT（次のフェイズへ）］［END（一気にエンド）］と、チェーンできる時だけ［CHAIN］のスライドスイッチ（左へ＝チェーンする・右へ＝しない）
  *  下に払った時（スマホ）：手札が消えて、ボタンだけ。［⏸］［↶］［AUTO］［LOG］［MENU］［SURRENDER］と、NEXT・END・CHAIN。PCは、いつも全部を出す。
  *  押すと、元のボタン（#goBtn・#endBtn・#stopBtn …）を押したことにする（動きは元のまま） */
-const BO = (() => { try { return new URLSearchParams(location.search).get('btn') === 'oval'; } catch { return false; } })();
+/** 下のボタン（先輩 12-18）：試作版（/preview/）では、何も付けなくてもホログラムの3Dボタン（btn3d.js）。?btn=flat＝3Dなしの楕円、?btn=hnbar＝前の帯。?btn=oval＝（試作版の外でも）3Dボタン */
+const BTN = (() => { try { return new URLSearchParams(location.search).get('btn') || ''; } catch { return ''; } })();
+const BO = HN && (BTN === 'oval' || BTN === 'flat' || (BTN !== 'hnbar' && /\/preview\//.test(location.pathname)));
+const B3D = BO && BTN !== 'flat';
+let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝出せない（楕円のまま）
+function mount3d(ov, root) {
+  if (b3dState) return; b3dState = 1;
+  import('./btn3d.js?v=20261218-2353-7f7e2621ab').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+}
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
 let ovYes = false;
@@ -2972,12 +2980,14 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
       + '<button type="button" class="ov-ll" data-hn="stop" aria-label="一時停止"><b>⏸</b></button><button type="button" class="ov-lr" data-hn="surrender" aria-label="降参（SURRENDER）"><b>SURRENDER</b></button></div>'
       + '<button type="button" class="ov-c ov-menu" data-hn="menu" aria-label="MENU"><b>MENU</b></button></div>';
     ovWire(ov);
+    if (B3D) mount3d(ov, root);
     const grid = $('#menu .menu-grid');
     if (grid && !$('#ovMenuX')) { const x = document.createElement('div'); x.id = 'ovMenuX'; x.style.cssText = 'grid-column:1/-1;display:flex;gap:8px';
       x.innerHTML = '<button type="button" class="btn" data-hn="auto" aria-pressed="true"><b>AUTO</b> <span class="ov-auto-st">ON</span></button><button type="button" class="btn" data-hn="exit" hidden><b>EXIT</b></button>'; grid.prepend(x); }
   }
   const host = nar ? root : ($('#dock') || root);
   if (ov.parentNode !== host) host.appendChild(ov);
+  ov.dataset.nx = can && bar ? ((bar.querySelector('[data-hn="go"] small') || {}).textContent || '').trim() : ''; // NEXT の下に、次のフェイズの名前（3Dボタンが読む）
   const quad = look; // 手札を上げている間＝NEXT・CHAIN・END、下げている間＝四分割＋MENU（先輩 12-18）
   ov.dataset.mode = quad ? 'q' : 'n';
   const g = ov.querySelector('[data-hn="go"]'), e = ov.querySelector('[data-hn="end"]'), c = ov.querySelector('.ov-c[data-ovc]');
