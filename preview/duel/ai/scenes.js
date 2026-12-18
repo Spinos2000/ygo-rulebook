@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-1843-0d7a911839';
-import { CARD_POOL } from '../data/cardpool.js?v=20261218-1843-0d7a911839';
-import { DECKS } from '../data/decks.js?v=20261218-1843-0d7a911839';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-1854-de492046b5';
+import { CARD_POOL } from '../data/cardpool.js?v=20261218-1854-de492046b5';
+import { DECKS } from '../data/decks.js?v=20261218-1854-de492046b5';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -38,7 +38,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                       
                                   
                                                         
-                                                            
+                                                                                                                  
                                       
                 
                 
@@ -234,9 +234,16 @@ export const SCENES          = [
   {
     id: 'hn-lock', title: '使えない手札の警告：魔法族の里（赤い枠・赤い波紋）', say: '注意書きの箱をやめて、使えない手札の枠を赤く光らせ、原因のカードから赤い波紋が出る。理由の文は、札を押した時の説明に出す',
     check: '手札の魔法カードの枠が赤く光る・魔法族の里に赤い波紋・赤い文字の箱が出ない。魔法カードを押すと、右の欄（スマホは詳細）に理由の文が出る',
-    first: 0, turn: 3, sides: [{ hand: ['4821', '5017', '5244', FILLER], fz: '7916' }, { hand: [FILLER, FILLER] }],
+    first: 0, turn: 3, sides: [{ hand: ['5017', '5244', FILLER, '4821'], fz: '7916' }, { hand: [FILLER, FILLER] }],
     cpu: [], hold: true,
-    steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }, { name: '手札抹殺を押す', spec: { do: 'tap', sel: '#hand0 .card:nth-child(1)' }, shots: [800, 2500] }],
+    steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }, { name: '手札抹殺を押す', spec: { do: 'tap', sel: '#hand0 .card:nth-child(4)' }, shots: [800, 2500] }],
+  },
+  {
+    id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',
+    check: '召喚・伏せ・伏せの3手が、0.7秒以上あいて、1枚ずつ相手の扇から置き場へ動いて置かれる。伏せは裏のまま',
+    first: 1, turn: 3, sides: [{ hand: [FILLER, FILLER] }, { hand: ['5244', '4821', '4861', FILLER, FILLER] }],
+    cpu: [{ code: '5244', act: 'normalSummon' }, { code: '4821', act: 'setSpellTrap' }, { code: '4861', act: 'setSpellTrap' }],
+    steps: [{ name: 'CPUの3手を見る', spec: { do: 'wait' }, shots: [300, 900, 1500, 2100, 2700, 3300, 3900, 4500, 5100, 5700, 6300, 7000] }],
   },
   {
     id: 'hn-deck', title: '新しい手札の動き：デッキから選ぶ（?hand=new）', say: 'デッキからの選択も扇で横スクロール、真ん中のものがメインに映る',
@@ -344,7 +351,7 @@ export function cpuDecider(sc       )                           {
       const r = sc.cpu [i];
       if (used.has(i)) continue;
       if (r.topCode && !(top && codeOf(s, top.uid) === r.topCode)) continue;
-      const a = legal.find(x => x.type === 'activate' && codeOf(s, x.card) === r.code && (!r.zone || s.cards[x.card].zone === r.zone));
+      const a = r.act ? legal.find(x => x.type === r.act && codeOf(s, x.card) === r.code) : legal.find(x => x.type === 'activate' && codeOf(s, x.card) === r.code && (!r.zone || s.cards[x.card].zone === r.zone));
       if (a) { used.add(i); return a; }
     }
     return legal.find(a => a.type === 'pass') ?? legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? legal[0];
