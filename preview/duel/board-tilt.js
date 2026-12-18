@@ -18,12 +18,17 @@ function layCells(b) {
   b.style.setProperty('--tx', (57 * u - pitch).toFixed(2) + 'px');
   const d = Math.max(164.5 * u, 114 * u + pile.offsetWidth + 4 * u);   // デッキ・墓地などの枠が、端のモンスター・魔法罠の枠と重ならない所まで離す（枠を7等分にして太くしたため）
   b.style.setProperty('--tp', (d - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px');
+  b._tpOld = (164.5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px';   // 枠を同じ大きさにする前の置き場の位置（卓の大きさ＝ズーム率を決める時だけ使う。前の版と同じ大きさにするため）
   b.style.setProperty('--ty', (20 * u).toFixed(1) + 'px');
 }
 /** 傾けた盤面の形。k＝大きさ、up＝縦のずらし、dy＝画面の真ん中との差（遠近の中心は画面の真ん中） */
 const pose = (d, k, up, dy) => `translateY(${up.toFixed(1)}px) scale(${k.toFixed(4)}) translateY(${dy.toFixed(1)}px) perspective(${P}px) translateY(${(-dy).toFixed(1)}px) rotateX(${d}deg)`;
 /** 傾けた時の大きさ：左右の列は決まった割合まで画面の外へはみ出してよいが、中央の5列は切らない */
 function fitOf(b, d, dy, out = OUT) {
+  const tp = b.style.getPropertyValue('--tp'); if (b._tpOld) b.style.setProperty('--tp', b._tpOld);
+  try { return fitOf0(b, d, dy, out); } finally { if (tp) b.style.setProperty('--tp', tp); }
+}
+function fitOf0(b, d, dy, out) {
   b.style.transform = pose(d, 1, 0, dy);
   const half = innerWidth / 2, o = b.getBoundingClientRect(), cx = o.left + o.width / 2, rc = s => [...b.querySelectorAll(s)].map(e => e.getBoundingClientRect());
   const far = Math.max(...rc('[data-pile]').map(q => Math.abs(q.left + q.width / 2 - cx) + q.width * (.5 - out)));
@@ -50,11 +55,13 @@ function hvFit(b, r, d, dy, cy) {
   if (s0 && getComputedStyle(s0).position === 'fixed') { const q = s0.getBoundingClientRect(); if (q.top > top0 + 80) bot0 = Math.min(bot0, q.top - 4); }
   const key = [hv, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(top0), Math.round(bot0)].join();
   if (hvFitC && hvFitC.key === key) return hvFitC;
+  const tp = b.style.getPropertyValue('--tp'); if (b._tpOld) b.style.setProperty('--tp', b._tpOld);   // ズーム率は、置き場を前の位置に置いて測る
   const kw0 = fitOf(b, d, dy), q = b.getBoundingClientRect(), lo = q.top - cy, hi = q.bottom - cy;
   // 操作の形・卓を見る形では、デッキ・EX・墓地の札と数字まで、卓の全部が画面の横幅に入る大きさにする
   const cx = q.left + q.width / 2;
   let far = 0;
-  for (const e of b.querySelectorAll('[data-pile], [data-zone]')) { const g = e.getBoundingClientRect(); if (g.width) far = Math.max(far, Math.abs(g.left - cx), Math.abs(g.right - cx)); }
+  for (const e of b.querySelectorAll('[data-pile], [data-zone]')) { const g = e.getBoundingClientRect(); if (g.width) if (b._tpOld && e.matches('[data-pile]')) far = Math.max(far, Math.abs((g.left + g.right) / 2 - cx) + g.width * .39); else far = Math.max(far, Math.abs(g.left - cx), Math.abs(g.right - cx)); }   // 置き場の山の幅は、前（中央の列の .74）で数える＝ズーム率が前と同じ
+  if (tp) b.style.setProperty('--tp', tp);
   const kw = far > 0 ? Math.min(kw0, (innerWidth / 2 - 6) / far) : kw0;
   const k = Math.max(.3, Math.min(kw, (bot0 - top0) / Math.max(1, hi - lo)));
   hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (lo + hi) / 2 };
