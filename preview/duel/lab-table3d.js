@@ -154,7 +154,7 @@ export function mountTable3d({ root }) {
       const pile = el.closest('[data-pile]'), count = pile ? parseInt(pile.querySelector('.cnt')?.textContent, 10) || 1 : 1;
       const thick = p.w * THICK, n = pile ? Math.min(LAYERS, count) : 0, total = n > 1 ? n * LAYER : thick;
       /* 電子パネルのマットの上の札の山：山の一番下がマットの面に乗り、枠の真ん中に立つ。札の表（DOM）は山の一番上の高さへ上げる（画面の上へ寄せる）ので、山の底の位置は枠の真ん中のまま */
-      const lift = pile && board.dataset.mat && curD, hg = lift ? (globalThis.__pmat?.hgt || 0) + 7 : 0, zl = lift ? total + hg : 0;
+      const lift = (pile || el.closest("[data-zone]")) && board.dataset.mat && curD, hg = lift ? (globalThis.__pmat?.hgt || 0) + 7 : 0, zl = lift ? total + hg : 0;
       let gx = p.x, gy = p.y; c.s ||= 0; c.sx ||= 0;
       if (lift) {
         gx = p.x - c.sx; gy = p.y - c.s;

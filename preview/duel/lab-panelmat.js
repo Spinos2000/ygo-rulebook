@@ -329,10 +329,10 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     aim(cs, left, top, origin);
     const bw = board.offsetWidth, bh = board.offsetHeight;
     /* 置き場の枠：盤の上の置き場の位置を毎コマ読む（盤の左上から → 盤の中心から）。デッキ・墓地などは盤の外へ出るので、マットは枠の全部と盤を包む大きさに広げる */
-    const raw = []; let x0 = -bw / 2, x1 = bw / 2, y0 = -bh / 2, y1 = bh / 2;
+    const fm = parseFloat(cs.getPropertyValue('--fm')) || 0, raw = []; let x0 = -bw / 2, x1 = bw / 2, y0 = -bh / 2, y1 = bh / 2;
     for (const el of board.querySelectorAll('[data-zone], [data-pile]')) {
-      const k = el.dataset.zone || el.dataset.pile, w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) continue;
-      const [ex, ey] = at(el), x = ex - bx + w / 2 - bw / 2, y = -(ey - by + h / 2 - bh / 2);
+      const k = el.dataset.zone || el.dataset.pile, w = el.offsetWidth + 2 * fm, h = el.offsetHeight + 2 * fm; if (w <= 2 * fm || h <= 2 * fm) continue;      // 枠の線は、置き場より fm ずつ外へ（札のまわりに余白が見える）
+      const [ex, ey] = at(el), x = ex - bx + el.offsetWidth / 2 - bw / 2, y = -(ey - by + el.offsetHeight / 2 - bh / 2);
       raw.push({ key: k, x, y, w, h }); x0 = Math.min(x0, x - w / 2 - 9); x1 = Math.max(x1, x + w / 2 + 9); y0 = Math.min(y0, y - h / 2 - 9); y1 = Math.max(y1, y + h / 2 + 9);
     }
     const hx = Math.max(-x0, x1), uw = Math.round(hx * 2), uh = y1 - y0, edge = uh / 2 * .3, amp = .42 * edge, mw = uw, mh = Math.round(uh + 2 * (2 * amp + 14));   // 左右の縁はまっすぐ・手前と奥の縁は波（波の幅の分だけ、上下に余白）
