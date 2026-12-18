@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261218-0902-2b128c7a5b';
-import { watchSlow } from './solid.js?v=20261218-0902-2b128c7a5b';
-import { layTilt } from './board-tilt.js?v=20261218-0902-2b128c7a5b';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261218-0912-9468f1946a';
+import { watchSlow } from './solid.js?v=20261218-0912-9468f1946a';
+import { layTilt } from './board-tilt.js?v=20261218-0912-9468f1946a';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270160000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270161000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -75,6 +75,9 @@ export async function mountPanelTable(root) {
       set('.clock .t', txt(ck, '.ck-t')); set('.clock .a', txt(ck, '.ck-a'));
     };
 
+    /* 盤が描き直されて板が消えたら、その場で入れ直す（待たずに戻す。待つと、描き直しの多い場面で板が消えたままに見える） */
+    let mo = null, moOn = null; const watchBoard = () => { const b = root.getElementById('board'); if (!b || b === moOn) return; if (mo) mo.disconnect(); moOn = b; mo = new MutationObserver(() => { if (!b.querySelector(':scope > #pmBand')) { try { band(); } catch { /* 次の周期で入る */ } } }); mo.observe(b, { childList: true }); };
+
     /* 番の側を明るく */
     const turn = () => { const d = root.querySelector('.droot'); if (!d) return; const m = d.classList.contains('turn-me') ? true : d.classList.contains('turn-opp') ? false : null; if (m !== null && m !== mine) { mine = m; api.setTurn(m); } };
 
@@ -91,8 +94,8 @@ export async function mountPanelTable(root) {
     };
     droot0.addEventListener('panelmat', onMat);
 
-    every(() => { if (!api.alive) stop(); }, 1000); every(band, 300); every(turn, 250); band(); turn();
-    const stop = () => { unwatch(); timers.forEach(clearInterval); droot0.removeEventListener('panelmat', onMat); api.stop(); style.remove(); root.getElementById('pmBand')?.remove(); mark(false); };
+    every(() => { if (!api.alive) stop(); }, 1000); every(band, 300); every(turn, 250); every(watchBoard, 300); band(); turn(); watchBoard();
+    const stop = () => { unwatch(); timers.forEach(clearInterval); if (mo) mo.disconnect(); droot0.removeEventListener('panelmat', onMat); api.stop(); style.remove(); root.getElementById('pmBand')?.remove(); mark(false); };
     const unwatch = watchSlow(root, () => { console.warn('[電子パネル] この端末では遅いので、今の卓に戻す'); stop(); });
     return { stop, api };
   } catch (e) { console.warn('[電子パネル] 出せないので、今の卓のまま', e && e.message || e); return null; }
