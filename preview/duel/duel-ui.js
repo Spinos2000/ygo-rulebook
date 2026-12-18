@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-2203-bfba81739b';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-2209-bdf7b15af5';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -783,6 +783,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @keyframes ovRipC { from { transform: scale(2.6); opacity: 1 } to { transform: scale(7.5); opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { .ov-pill::before, .ov-c::after, .ov-rip { animation: none } }
 @media (min-width: 861px) { .droot.btn-oval .dock #ovBar { margin: 48px 0 26px } .droot.btn-oval.hn-holo .dock-status { margin-left: 310px } }   /* 状態の文と、手札のつまみ（▼▲）が重ならない */
+@media (min-width: 861px) { .droot.btn-oval .dock { pointer-events: none } .droot.btn-oval .dock #ovBar, .droot.btn-oval .dock #ovBar * { pointer-events: auto } }   /* 楕円の外の箱が、左の手札を押す邪魔をしない */
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
@@ -1536,7 +1537,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-2203</p>
+    <p class="menu-note ver">版：20261218-2209</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
