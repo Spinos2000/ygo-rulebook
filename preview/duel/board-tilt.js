@@ -16,7 +16,7 @@ function layCells(b) {
   const z0 = $('.mz:not(.opp)[data-zone$=":0"]'), z4 = $('.mz:not(.opp)[data-zone$=":4"]'), pile = $('.pile:not(.opp)[data-pile$=":deck"]'); if (!z0 || !z4 || !pile) return;
   const mid = e => e.offsetLeft + e.offsetWidth / 2, pitch = (mid(z4) - mid(z0)) / 4;
   /* 枠と枠のすき間は、縦も横も、端の列（デッキ・墓地・除外・EX・フィールド）も、どこも同じ（G）にそろえる */
-  const G = Math.max(4 * u, 57 * u - z0.offsetWidth), P = z0.offsetWidth + G;
+  const G = (innerWidth <= 600 ? 8 : 12) * u, P = z0.offsetWidth + G;
   b.style.setProperty('--tx', (P - pitch).toFixed(2) + 'px');
   b.style.setProperty('--tp', (2 * P + (z0.offsetWidth + pile.offsetWidth) / 2 + G - Math.abs(mid(pile) - (mid(z0) + mid(z4)) / 2)).toFixed(2) + 'px');
   const st0 = $('.st:not(.opp)[data-zone$=":0"]'), gv = st0 ? st0.offsetTop - z0.offsetTop - z0.offsetHeight : G;
