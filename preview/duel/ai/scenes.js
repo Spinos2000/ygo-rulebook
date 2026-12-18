@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-2004-2f6bc2bb57';
-import { CARD_POOL } from '../data/cardpool.js?v=20261218-2004-2f6bc2bb57';
-import { DECKS } from '../data/decks.js?v=20261218-2004-2f6bc2bb57';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-2009-df65e3d602';
+import { CARD_POOL } from '../data/cardpool.js?v=20261218-2009-df65e3d602';
+import { DECKS } from '../data/decks.js?v=20261218-2009-df65e3d602';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -237,6 +237,13 @@ export const SCENES          = [
     first: 0, turn: 3, sides: [{ hand: ['5017', '5244', FILLER, '4821'], fz: '7916' }, { hand: [FILLER, FILLER] }],
     cpu: [], hold: true,
     steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }, { name: '手札抹殺を押す', spec: { do: 'tap', sel: '#hand0 .card.lockbad' }, shots: [800, 2500] }],
+  },
+  {
+    id: 'chain-ask', title: 'チェーンできる場面：相手の月の書に、伏せた神の宣告でチェーン', say: '相手が月の書を発動した時、自分の伏せ罠（神の宣告）でチェーンできる。楕円＋正円のデモ版（?btn=oval）では、正円を長押し→YES（光る札をタップ）／NO',
+    check: '相手の発動の確認の帯が出て、下の正円（CHAIN）が橙に光る。長押しで左YES・右NOが開く',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { hand: ['5432', FILLER] }],
+    cpu: [{ code: '5432', zone: 'hand' }], hold: true,
+    steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500, 4000] }],
   },
   {
     id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',

@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-2004-2f6bc2bb57';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261218-2009-df65e3d602';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -211,6 +211,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .card.sel { outline: 3px solid var(--accent); outline-offset: 2px }
 /* 使えない手札＝枠を赤く光らせる／その原因のカード＝赤い波紋が外へ広がる（先輩 12-18。文字の注意書きの代わり。理由の文は札を押した時の説明に出す） */
 .droot #hand0 .card.lockbad, .card.lockbad { box-shadow: 0 0 0 4px #ff2a2a, 0 0 18px 7px rgba(255,42,42,.95) !important }
+.card.lockbad::before { content: ""; position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,24,24,.50), rgba(210,0,20,.40)); box-shadow: inset 0 0 18px 4px rgba(255,60,50,.85); pointer-events: none; z-index: 4; animation: lockTint 1.1s ease-in-out infinite }
+@keyframes lockTint { 0%, 100% { opacity: .75 } 50% { opacity: 1 } }
 .card.lockbad::after { content: ""; position: absolute; inset: -5px; border-radius: 9px; border: 4px solid #ff2a2a; pointer-events: none; z-index: 5; animation: lockGlow 1.1s ease-in-out infinite }
 .droot .card.locksrc { overflow: visible !important }
 .card.locksrc::before, .card.locksrc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; border-radius: 50%; border: 3px solid rgba(255,50,40,.95); box-shadow: 0 0 10px 2px rgba(255,50,40,.7); translate: -50% -50%; scale: .5; opacity: 0; pointer-events: none; z-index: 6; animation: lockRing 1.6s ease-out infinite }
@@ -220,7 +222,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 @keyframes lockRippleOld { 0% { box-shadow: 0 0 0 3px #ff3b3b, 0 0 0 3px rgba(255,59,59,.95), 0 0 14px 4px rgba(255,59,59,.9) } 100% { box-shadow: 0 0 0 3px rgba(255,59,59,.25), 0 0 0 34px rgba(255,59,59,0), 0 0 14px 4px rgba(255,59,59,.1) } }
 /* 立体の手札（lab-hand3d）は札の枠の影を !important で消すので、同じ重さで上書きする */
 .droot #hand0 .card.card.lockbad { box-shadow: 0 0 0 4px #ff2a2a, 0 0 18px 7px rgba(255,42,42,.95) !important }
-@media (prefers-reduced-motion: reduce) { .card.lockbad::after, .card.locksrc::before, .card.locksrc::after { animation: none } }
+@media (prefers-reduced-motion: reduce) { .card.lockbad::before, .card.lockbad::after, .card.locksrc::before, .card.locksrc::after { animation: none } }
 .card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px }
 /* 裏面：面全体の渦と、中央の黒い楕円 */
@@ -623,7 +625,10 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .hb { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 4px 10px; border-radius: 12px; border: 1.5px solid rgba(170,230,255,.92); color: #fff; cursor: pointer; overflow: hidden;
   background: linear-gradient(rgba(26,62,116,.86), rgba(10,30,70,.8)); box-shadow: 0 0 9px rgba(90,200,255,.65), inset 0 0 9px rgba(120,210,255,.35);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1; text-shadow: 0 0 3px rgba(0,10,30,.95), 0 0 7px rgba(110,215,255,.95) }
-.hb::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.09) 0 1px, transparent 1px 3px); pointer-events: none }
+.hb::after, .hb-sw::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, rgba(190,240,255,.38) 50%, transparent 62%) -140% 0 / 220% 100% no-repeat, repeating-linear-gradient(0deg, rgba(255,255,255,.10) 0 1px, transparent 1px 3px); pointer-events: none; animation: holoSweep 3.6s linear infinite }
+@keyframes holoSweep { 0% { background-position: -140% 0, 0 0 } 55%, 100% { background-position: 140% 0, 0 3px } }
+.hb, .hb-sw { animation: holoFlick 5s ease-in-out infinite } @keyframes holoFlick { 0%, 100% { filter: none } 46% { filter: none } 48% { filter: brightness(1.18) } 50% { filter: brightness(.94) } 52% { filter: none } }
+@media (prefers-reduced-motion: reduce) { .hb, .hb-sw, .hb::after, .hb-sw::before { animation: none } }
 .hb b { font-family: Oswald, "Zen Kaku Gothic New", sans-serif; font-weight: 700; font-size: 17px; letter-spacing: .1em }
 .hb small, .hb i { font-style: normal; font-weight: 700; font-size: 11px; letter-spacing: .04em; opacity: .95 }
 .hb:disabled { opacity: .45; cursor: default }
@@ -667,8 +672,45 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 }
 .droot.hn-holo #hnBar .hb-chain { margin-bottom: 2px }
 .droot.hn-holo .dock :is(#exitBtn, #phaseBtns .btn:not(.act-card)) { display: none !important }
-.hb-ph { display: flex; gap: 8px; margin-top: 8px } .hb-ph[hidden] { display: none }
-@media (min-width: 861px) { .droot.hn-holo .dock-status { margin-left: 270px } }
+@media (min-width: 861px) { .droot.hn-holo .dock-status { margin-left: 270px } .droot.hn-holo #hnBar { margin-top: 16px } }
+/* 状態の文：マットの上でも読める、太い（700）ホログラムの文字（暗い下地と縁取り） */
+.droot.hn-holo .dock-status #actor, .droot.hn-holo .dock-status #actorHint, .droot.hn-holo .dock-status #oppInfo { color: #fff !important; font-weight: 700 !important; text-shadow: 0 0 3px #04122c, 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.95), 0 1px 2px #04122c !important }
+.droot.hn-holo .dock-status { background: rgba(6,20,52,.72); border-radius: 10px; padding: 4px 10px; width: fit-content; max-width: calc(100% - 280px); box-shadow: 0 0 8px rgba(90,200,255,.45) }
+.droot.hn-holo .dock-status:not(:has(:not(:empty))) { display: none }
+/* ?btn=oval（デモ版）：細い楕円＋中央の正円。手札あり＝NEXT｜CHAIN｜END、下げた形＝四分割＋MENU。英語だけ（700）、手札にかぶらない細さ */
+#ovBar { display: none }
+.droot.btn-oval #hnBar { display: none !important }
+.droot.btn-oval #ovBar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; padding: 0 10px calc(8px + env(safe-area-inset-bottom, 0px)); pointer-events: none }
+@media (min-width: 861px) { .droot.btn-oval .dock #ovBar { position: static; padding: 0; margin: 14px 0 26px } }
+.ov { position: relative; width: min(92vw, 470px); margin: 0 auto; display: none; pointer-events: auto }
+#ovBar[data-mode="n"] > .ov-n, #ovBar[data-mode="q"] > .ov-q { display: block }
+#ovBar { --ovc: 62px }
+.ov-pill { position: relative; height: 44px; border-radius: 999px; overflow: hidden; display: flex; align-items: stretch; border: 1.5px solid rgba(170,230,255,.95);
+  background: linear-gradient(rgba(26,62,116,.62), rgba(10,30,70,.55)); box-shadow: 0 0 10px rgba(90,200,255,.7), inset 0 0 10px rgba(120,210,255,.35); backdrop-filter: blur(1px) }
+.ov-pill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, rgba(190,240,255,.34) 50%, transparent 62%) -140% 0 / 220% 100% no-repeat, repeating-linear-gradient(0deg, rgba(255,255,255,.09) 0 1px, transparent 1px 3px); pointer-events: none; animation: holoSweep 3.6s linear infinite }
+.ov-pill button { flex: 1 1 0; border: 0; background: none; color: #fff; cursor: pointer; font-family: Oswald, "Zen Kaku Gothic New", sans-serif; text-shadow: 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.95) }
+.ov-pill b { font-weight: 700; font-size: 17px; letter-spacing: .12em }
+.ov-pill .ov-l { padding-right: calc(var(--ovc) / 2 + 6px); color: #ffd9b0; text-shadow: 0 0 3px #2a0c00, 0 0 8px rgba(255,170,90,.95) } .ov-pill .ov-r { padding-left: calc(var(--ovc) / 2 + 6px) }
+.ov-pill button:disabled { opacity: .4; cursor: default } .ov-pill .ov-r.armed { background: rgba(190,34,26,.7) }
+.ov-yes, .ov-no { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; z-index: 3; font-family: Oswald, sans-serif; background: rgba(6,20,52,.9) } .ov-yes { left: 0; right: 50%; padding-left: 22px; color: #ffd9b0 } .ov-no { left: 50%; right: 0; justify-content: flex-end; padding-right: 22px; color: #bfeaff }
+.ov-yes b, .ov-no b { font-weight: 700; font-size: 18px; letter-spacing: .14em; text-shadow: 0 0 8px currentColor }
+.ov-yes[hidden], .ov-no[hidden] { display: none } .ov-yn .ov-l, .ov-yn .ov-r { visibility: hidden }
+.ov-c { position: absolute; left: 50%; top: 50%; width: var(--ovc); height: var(--ovc); margin: calc(var(--ovc) / -2) 0 0 calc(var(--ovc) / -2); border-radius: 50%; z-index: 4; cursor: pointer; color: #fff; display: grid; place-items: center; touch-action: none;
+  border: 2px solid rgba(255,205,150,.98); background: radial-gradient(circle at 50% 35%, rgba(255,160,80,.9), rgba(120,48,10,.95)); box-shadow: 0 0 14px rgba(255,150,60,.95), inset 0 0 10px rgba(255,190,110,.6);
+  transform: translateX(var(--kx, 0px)); transition: transform .18s cubic-bezier(.2,.9,.25,1); font-family: Oswald, sans-serif; text-shadow: 0 0 6px #2a0c00 }
+.ov-c b { font-weight: 700; font-size: 12.5px; letter-spacing: .06em } .ov-c.drag { transition: none; cursor: grabbing }
+.ov-c:disabled { opacity: .5; filter: saturate(.55); box-shadow: 0 0 6px rgba(255,150,60,.35) } .ov-c.ov-ready { animation: ovReady 1.1s ease-in-out infinite }
+@keyframes ovReady { 0%, 100% { box-shadow: 0 0 12px rgba(255,150,60,.9), inset 0 0 10px rgba(255,190,110,.6) } 50% { box-shadow: 0 0 28px 8px rgba(255,170,80,1), inset 0 0 14px rgba(255,210,140,.85) } }
+.ov-c.to-r { border-color: rgba(170,230,255,.98); background: radial-gradient(circle at 50% 35%, rgba(110,200,255,.9), rgba(14,50,110,.95)); box-shadow: 0 0 16px rgba(110,215,255,1) }
+.ov-c.ov-menu { border-color: rgba(170,230,255,.98); background: radial-gradient(circle at 50% 35%, rgba(90,170,240,.92), rgba(14,44,100,.96)); box-shadow: 0 0 14px rgba(110,215,255,.95), inset 0 0 10px rgba(150,225,255,.55) } .ov-c.ov-menu b { font-size: 11.5px }
+.ov-quad { height: 104px; border-radius: 30px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr }
+.ov-quad button { flex: none; min-width: 0; min-height: 44px; border-bottom: 1px solid rgba(170,230,255,.4); border-right: 1px solid rgba(170,230,255,.4) }
+.ov-quad .ov-ur, .ov-quad .ov-lr { border-right: 0; padding-left: calc(var(--ovc) / 2 + 4px) } .ov-quad .ov-ul, .ov-quad .ov-ll { padding-right: calc(var(--ovc) / 2 + 4px) } .ov-quad .ov-ll, .ov-quad .ov-lr { border-bottom: 0 }
+.ov-quad b { font-size: 15px } .ov-quad .ov-ul b, .ov-quad .ov-ll b { font-size: 24px; letter-spacing: 0 } .ov-quad .ov-lr b { font-size: 13px; color: #ffc4bb } .ov-quad .ov-ll.on { background: rgba(255,190,70,.35) } .ov-quad .ov-lr.armed { background: rgba(190,34,26,.75) }
+/* YES を選んだ後：発動できる札（手札・場）を強く光らせる。タップで発動 */
+.droot.ov-yes #hand0 .card.can, .droot.ov-yes #board .card.can { animation: ovTap .8s ease-in-out infinite !important }
+@keyframes ovTap { 0%, 100% { box-shadow: 0 0 0 3px #ffe08a, 0 0 14px 4px rgba(255,224,138,.8) } 50% { box-shadow: 0 0 0 5px #fff2b8, 0 0 34px 14px rgba(255,224,138,1) } }
+
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
@@ -1422,7 +1464,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261218-2004</p>
+    <p class="menu-note ver">版：20261218-2009</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
