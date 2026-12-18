@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1223-37330c8f7a';
-import { watchSlow } from './solid.js?v=20261218-1223-37330c8f7a';
-import { layTilt } from './board-tilt.js?v=20261218-1223-37330c8f7a';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1236-81c6583cb9';
+import { watchSlow } from './solid.js?v=20261218-1236-81c6583cb9';
+import { layTilt } from './board-tilt.js?v=20261218-1236-81c6583cb9';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270163000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270164000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -20,8 +20,8 @@ const WIDE = `
 #board .fz:not(.opp), #board .pile:not(.opp)[data-pile$=":gy"] { grid-row: 9 / span 2 !important }
 #board .pile[data-pile$=":banished"] { grid-row: 6 / span 2 !important }   /* 除外ゾーンは、真ん中の段（LP・タイマー・フェイズ）と同じ高さの線に並べる */
 #board .pile:not(.opp)[data-pile$=":extra"], #board .pile:not(.opp)[data-pile$=":deck"] { grid-row: 11 / span 2 !important }
-#board .phase-axis { grid-row: 6 / span 2 !important; grid-column: 2 / 7 !important; justify-self: center !important; width: 84% !important; margin: 0 0 2px !important; align-self: end !important; min-height: 0 !important; height: 24px !important; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 4px !important; column-gap: 4px !important; --gp: 4px !important; opacity: 1; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .55)) }
-#pmBand { grid-column: 2 / 7; grid-row: 6 / span 2; justify-self: center; width: 84%; margin: 2px 0 0; align-self: start; display: flex; gap: 5px; align-items: stretch; z-index: 4; pointer-events: none; font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; filter: drop-shadow(0 7px 5px rgba(0, 0, 0, .6)) }
+#board .phase-axis { grid-row: 6 / span 2 !important; grid-column: 2 / 7 !important; justify-self: center !important; width: 97% !important; margin: 0 0 2px !important; align-self: end !important; min-height: 0 !important; height: 24px !important; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 4px !important; column-gap: 4px !important; --gp: 4px !important; opacity: 1; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .55)) }
+#pmBand { grid-column: 2 / 7; grid-row: 6 / span 2; justify-self: center; width: 97%; margin: 2px 0 0; align-self: start; display: flex; gap: 5px; align-items: stretch; z-index: 4; pointer-events: none; font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif; filter: drop-shadow(0 7px 5px rgba(0, 0, 0, .6)) }
 #pmBand > div, #board .phase-axis .pa-tick { position: relative; overflow: hidden; border: 1.5px solid rgba(170, 230, 255, .9); box-shadow: 0 0 9px rgba(90, 200, 255, .65), inset 0 0 9px rgba(120, 210, 255, .35); color: #fff; font-weight: 700; text-shadow: 0 0 3px rgba(0, 10, 30, .95), 0 0 7px rgba(110, 215, 255, .95) }
 #pmBand > div::after, #board .phase-axis .pa-tick::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 3px); pointer-events: none }
 #pmBand > div { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 3px 7px; border-radius: 9px; background: linear-gradient(rgba(34, 74, 130, .62), rgba(16, 40, 80, .5)); white-space: nowrap }

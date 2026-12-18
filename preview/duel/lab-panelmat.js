@@ -32,19 +32,20 @@ const COMMON = `float waveOff(float x, float t){      // 青とオレンジの�
     return smoothstep(.36, .82, f); }
   float sweepAt(vec2 c, float t){ return exp(-pow((fract(c.x * .55 - c.y * .3 - t * .055) - .5) * 5.5, 2.)); }      // 長く伸びた光の帯が、ときどき床をわたる
 `;
-const VERT = `varying vec3 vN; varying vec2 vU, vCell, vP; varying float vSide, vH, vFl, vSw, vSm;
+const VERT = `varying vec3 vN; varying vec2 vU, vCell, vP, vW; varying float vSide, vH, vFl, vSw, vSm;
   uniform vec2 size; uniform float time;
   ${COMMON}
-  void main(){ vec3 ip = instanceMatrix[3].xyz; vCell = (ip.xy + size * .5) / size; vP = ip.xy; vSide = ip.y / (size.y * .5); vN = normal; vU = uv; vH = position.z;
+  void main(){ vec3 ip = instanceMatrix[3].xyz; vCell = (ip.xy + size * .5) / size; vP = ip.xy; vW = (instanceMatrix * vec4(position, 1.)).xy; vSide = ip.y / (size.y * .5); vN = normal; vU = uv; vH = position.z;
     vFl = flowAt(vCell, time); vSw = sweepAt(vCell, time); vSm = smokeAt(vCell * vec2(size.x / size.y, 1.) * 2.4, time);
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
-const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP; varying float vSide, vH, vFl, vSw, vSm;
+const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP, vW; varying float vSide, vH, vFl, vSw, vSm;
   ${COMMON}
   uniform float time, uFixed, uRad, uRound, uAlpha; uniform vec2 uLevel, size, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
   void main(){
-    if (sdBox(vP, size * .5, uRad) > 0.) discard;
+    float sdw = sdBox(vW, size * .5, uRad), aw = max(fwidth(sdw), .4), cov = 1. - smoothstep(-aw, aw, sdw + 1.6);      // マットの外のふち：画面の1ドットごとに、どれだけ内側かで薄くする（階段にならない）
+    if (cov < .01) discard;
     float vs = vSide - (uFixed < 0. ? waveOff(vCell.x, time) : 0.);
     float own = uFixed < 0. ? smoothstep(.07, -.07, vs) : uFixed;
     float gap = uFixed < 0. ? 1. - smoothstep(.0, .1, abs(vs)) : 0.;
@@ -69,13 +70,13 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
       lit += lm * inner * (1.05 + 1.1 * core) + lm * .18 + vec3(.55, .3, .28) * li * li * inner * core;   // 矢印の芯は白く熱い
       lit += seam * (.6 + .4 * sin(time * 3. + vCell.x * 40. + h * 6.)) * vec3(.62, .5, 1.) * inner * (.45 + .9 * core) * (.5 * (uLevel.x + uLevel.y) + .3);   // 境目の波がしらは、青とオレンジが混ざって紫白く光る
       col = base * uAlpha + lit + area * level * .035 * (1. - lane);
-      gl_FragColor = vec4(col, clamp(uAlpha + .16 * (1. - smoothstep(.1, .8, level)) + li * 1.3 * inner + seam * .25, 0., 1.)); return;
+      gl_FragColor = vec4(col, clamp(uAlpha + .16 * (1. - smoothstep(.1, .8, level)) + li * 1.3 * inner + seam * .25, 0., 1.)) * cov; return;
     } else {
       if (uRound > .5) discard;
       float sh = .55 + .45 * (vN.y * .5 + .5);
       col = (vec3(.025, .035, .055) + area * level * .06 * vH + lm * .22 * vH) * sh;
     }
-    gl_FragColor = vec4(col * uAlpha, uAlpha);
+    gl_FragColor = vec4(col * uAlpha, uAlpha) * cov;
   }`;
 const HALO_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const HALO_F = `precision highp float; varying vec2 vUv;
@@ -83,7 +84,7 @@ const HALO_F = `precision highp float; varying vec2 vUv;
   ${COMMON}
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main(){
-    { vec2 p = (vUv - .5) * size, q = abs(p) - size * .5 + uRadH; if (length(max(q, 0.)) + min(max(q.x, q.y), 0.) - uRadH > 0.) discard; }      // 角の外（パネルのない所）には、にじみを描かない
+    float hcov; { vec2 p = (vUv - .5) * size, q = abs(p) - size * .5 + uRadH; float sdh = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - uRadH; hcov = 1. - smoothstep(-3.2, -.8, sdh); if (hcov < .01) discard; }      // 角の外（パネルのない所）には、にじみを描かない（縁はなめらかに薄くする）
     vec2 cg = vUv * grid, f = fract(cg) - .5, id = floor(cg); float vSide = (vUv.y - .5) * 2.;
     float vs = vSide - (uFixed < 0. ? waveOff(vUv.x, time) : 0.);
     float own = uFixed < 0. ? smoothstep(.07, -.07, vs) : uFixed, gap = uFixed < 0. ? 1. - smoothstep(.0, .1, abs(vs)) : 0.;
@@ -99,9 +100,9 @@ const HALO_F = `precision highp float; varying vec2 vUv;
     float sm = smokeAt(vUv * vec2(size.x / size.y, 1.) * 2.4, time), sm2 = smokeAt(vUv * vec2(size.x / size.y, 1.) * 3.7 + 9., time * 1.3 + 40.);
     float lv = clamp(level, 0., 1.3);
     col += mix(area, vec3(.8, .86, 1.), .45) * (sm * .55 + sm2 * .3) * lv * .55 * uHalo * (1. - min(1., acc.a * 2.));      // 煙：番の側ほど濃く立ちのぼる（暗い側はうっすら）
-    gl_FragColor = vec4(col, 1.);
+    gl_FragColor = vec4(col * hcov, 1.);
   }`;
-const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t; uniform vec3 c;
+const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t; uniform vec3 c, lc;
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
   void main(){ vec2 p = (v - .5) * (hf * 2. + 80.); float d = abs(sdBox(p, hf, rad));
     float sh = exp(-pow(abs(sdBox(p - vec2(2., -7.), hf, rad)) / 7., 2.)) * .55;      // 浮いた枠が床に落とす影（少し手前下へずれる）
@@ -111,8 +112,10 @@ const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t; unif
     float rim = exp(-pow(max(-sd, 0.) / 7., 2.)) * .34, body = .07 + .09 * v.y, scan = .72 + .28 * sin(p.y * 1.57);
     float bnd = exp(-pow((fract((p.x * .6 + p.y) / 260. - t * .11) - .5) * 5.5, 2.)) * .09;
     float fa = ins * (body * scan + rim + bnd) * (.8 + .6 * lit);
-    float sa = sh * (1. - lit * .5), tot = sa + gl + fa; if (tot < .004) discard;
-    vec3 cf = mix(c, vec3(1.), .28), col = (vec3(0., 0., .02) * sa + c * gl + cf * fa) / tot; gl_FragColor = vec4(col, clamp(tot, 0., 1.)); }`;
+    float aw = max(fwidth(sd), .35), ln = (1. - smoothstep(1.7 - aw, 1.7 + aw, abs(sd)));     // 枠の線：図形でなく、距離から描く＝どの角度・倍率でも縁がなめらか
+    float sa = sh * (1. - lit * .5), tb = sa + gl + fa; if (tb + ln < .004) discard;
+    vec3 cf = mix(c, vec3(1.), .28), cb = (vec3(0., 0., .02) * sa + c * gl + cf * fa) / max(tb, .0001); float ab = clamp(tb, 0., 1.);
+    float oa = ln + ab * (1. - ln); gl_FragColor = vec4((mix(lc, vec3(1.), .78) * ln + cb * ab * (1. - ln)) / max(oa, .0001), oa); }`;
 
 /* 角丸の四角の輪郭の点（曲線の枠） */
 function outline(w, h, r) {
@@ -148,7 +151,7 @@ export class PanelMat {
     const hu = { time: this.uni.time, uFixed: this.uni.uFixed, uHalo: { value: 1 }, uRadH: { value: Math.min(w, h) * .05 + this.cell * 3 }, size: this.uni.size, uLevel: this.uni.uLevel, grid: this.uni.grid, light: { value: this.tex2 }, cOpp: this.uni.cOpp, cOwn: this.uni.cOwn };
     this.haloU = hu; this.halo = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: hu, vertexShader: HALO_V, fragmentShader: HALO_F, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, depthTest: false }));
     this.halo.position.z = this.hgt + .3; this.halo.renderOrder = 2; this.g.add(this.halo);
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: { hf: { value: new THREE.Vector2(w / 2, h / 2) }, rad: { value: Math.min(w, h) * .05 + this.cell * 3 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; uniform vec2 hf; uniform float rad; void main(){ vec2 p = (v - .5) * hf * 2.; vec2 q = abs(p) - hf + rad; if (length(max(q, 0.)) + min(max(q.x, q.y), 0.) - rad > 0.) discard; gl_FragColor = vec4(vec3(.02, .03, .07) * ALPHA, ALPHA); }'.replace(/ALPHA/g, A_PANEL.toFixed(3)) }));   // パネルの下の暗い台（すきまから後ろが透けない・角はパネルより内側で丸く切る）
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: { hf: { value: new THREE.Vector2(w / 2, h / 2) }, rad: { value: Math.min(w, h) * .05 + this.cell * 3 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; uniform vec2 hf; uniform float rad; void main(){ vec2 p = (v - .5) * hf * 2.; vec2 q = abs(p) - hf + rad; float sd = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - rad, aa = max(fwidth(sd), .5), cv = 1. - smoothstep(-aa, aa, sd - .9); if (cv < .01) discard; gl_FragColor = vec4(vec3(.02, .03, .07) * ALPHA, ALPHA) * cv; }'.replace(/ALPHA/g, "1.0") }));   // パネルの下の暗い台（すきまから後ろが透けない・角はパネルより内側で丸く切る）
     plate.position.z = -.4; plate.renderOrder = -1; this.g.add(plate); this.plate = plate;
     this.steel = new THREE.MeshStandardMaterial({ color: 0x9aa2b4, metalness: .92, roughness: .3, envMapIntensity: 1.8, emissive: 0x000000 });
     this.frameGroup = new THREE.Group(); this.g.add(this.frameGroup);
@@ -173,21 +176,19 @@ export class PanelMat {
       const sig = [f.w, f.h].map(Math.round).join('x');
       if (fr && fr.sig !== sig) { this.dropFrame(fr); this.frames.delete(f.key); fr = null; }
       if (!fr) {
-        const rad = Math.min(f.w, f.h) * .2, pts = outline(f.w, f.h, rad).map(p => new THREE.Vector3(p.x, p.y, 0));
-        const hb = HOLO[String(f.key)[0] === '0' ? 'own' : 'opp'], mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...hb), transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
-        const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'centripetal'), 96, 1.25, 6, true), mat);
-        tube.renderOrder = 3;
-        const sm = new THREE.ShaderMaterial({ uniforms: { hf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, rad: { value: rad }, lit: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Vector3(...hb) } },
+        const rad = Math.min(f.w, f.h) * .2;
+        const hb = HOLO[String(f.key)[0] === '0' ? 'own' : 'opp'];
+        const sm = new THREE.ShaderMaterial({ uniforms: { hf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, rad: { value: rad }, lit: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Vector3(...hb) }, lc: { value: new THREE.Vector3(...hb) } },
           transparent: true, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: SHADOW });
         const sh = new THREE.Mesh(new THREE.PlaneGeometry(f.w + 80, f.h + 80), sm); sh.renderOrder = 1;
-        this.frameGroup.add(sh, tube);
-        fr = { key: f.key, sig, tube, mat, sh, sm, lit: 0, col: new THREE.Vector3(...hb), hb, want: null }; this.frames.set(f.key, fr);
+        this.frameGroup.add(sh);
+        fr = { key: f.key, sig, sh, sm, lit: 0, col: new THREE.Vector3(...hb), hb, want: null }; this.frames.set(f.key, fr);
       }
-      fr.tube.position.set(f.x, f.y, this.hgt + 7); fr.sh.position.set(f.x, f.y, this.hgt + .4); fr.x = f.x; fr.y = f.y;
+      fr.sh.position.set(f.x, f.y, this.hgt + 7); fr.x = f.x; fr.y = f.y;
     }
     for (const [k, fr] of this.frames) if (!seen.has(k)) { this.dropFrame(fr); this.frames.delete(k); }
   }
-  dropFrame(fr) { this.frameGroup.remove(fr.tube, fr.sh); fr.tube.geometry.dispose(); fr.mat.dispose(); fr.sh.geometry.dispose(); fr.sm.dispose(); }
+  dropFrame(fr) { this.frameGroup.remove(fr.sh); fr.sh.geometry.dispose(); fr.sm.dispose(); }
 
   /* 枠を光らせる／戻す */
   glow(key, on, kind) { const c = COL[kind] || (key && +String(key)[0] === 0 ? COL.own : COL.opp); if (on) this.litKeys.set(key, { c, t: this.now || 0 }); else this.litKeys.delete(key); }
@@ -247,7 +248,7 @@ export class PanelMat {
       const w = want.get(k), goal = w ? w.v : 0; fr.lit += (goal - fr.lit) * (goal > fr.lit ? .22 : .12);
       fr.col.set(...(w ? w.c : fr.hb));
       const pulse = .85 + .15 * Math.sin(time * 6);
-      { const l = Math.min(1, fr.lit), k = (.9 + .9 * fr.lit) * (.94 + .06 * pulse); fr.mat.color.setRGB((fr.hb[0] + (fr.col.x - fr.hb[0]) * l) * k, (fr.hb[1] + (fr.col.y - fr.hb[1]) * l) * k, (fr.hb[2] + (fr.col.z - fr.hb[2]) * l) * k); }
+      { const l = Math.min(1, fr.lit), k = (.9 + .9 * fr.lit) * (.94 + .06 * pulse); fr.sm.uniforms.lc.value.set((fr.hb[0] + (fr.col.x - fr.hb[0]) * l) * k, (fr.hb[1] + (fr.col.y - fr.hb[1]) * l) * k, (fr.hb[2] + (fr.col.z - fr.hb[2]) * l) * k); }
       fr.sm.uniforms.lit.value = fr.lit * pulse; fr.sm.uniforms.t.value = time % 600; fr.sm.uniforms.c.value.copy(fr.col);
     }
   }
