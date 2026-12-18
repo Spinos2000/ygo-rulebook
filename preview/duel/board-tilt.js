@@ -15,18 +15,22 @@ function layCells(b) {
   const w = b.offsetWidth, u = w <= 430 ? 1 : w / 412, $ = s => b.querySelector(s);
   const z0 = $('.mz:not(.opp)[data-zone$=":0"]'), z4 = $('.mz:not(.opp)[data-zone$=":4"]'), pile = $('.pile:not(.opp)[data-pile$=":deck"]'); if (!z0 || !z4 || !pile) return;
   const mid = e => e.offsetLeft + e.offsetWidth / 2, pitch = (mid(z4) - mid(z0)) / 4;
-  b.style.setProperty('--tx', (57 * u - pitch).toFixed(2) + 'px');
-  const d = Math.max(164.5 * u, 114 * u + pile.offsetWidth + 4 * u);   // デッキ・墓地などの枠が、端のモンスター・魔法罠の枠と重ならない所まで離す（枠を7等分にして太くしたため）
-  b.style.setProperty('--tp', (d - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px');
-  b._tpOld = (164.5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px';   // 枠を同じ大きさにする前の置き場の位置（卓の大きさ＝ズーム率を決める時だけ使う。前の版と同じ大きさにするため）
+  /* 枠と枠のすき間は、縦も横も、端の列（デッキ・墓地・除外・EX・フィールド）も、どこも同じ（G）にそろえる */
+  const G = 4 * u, P = z0.offsetWidth + G;
+  b.style.setProperty('--tx', (P - pitch).toFixed(2) + 'px');
+  b.style.setProperty('--tp', (2 * P + (z0.offsetWidth + pile.offsetWidth) / 2 + G - Math.abs(mid(pile) - (mid(z0) + mid(z4)) / 2)).toFixed(2) + 'px');
+  const st0 = $('.st:not(.opp)[data-zone$=":0"]'), gv = st0 ? st0.offsetTop - z0.offsetTop - z0.offsetHeight : G;
+  b.style.setProperty('--dg', (G - gv).toFixed(2) + 'px');   // 縦のすき間をGにする分だけ、魔法罠の段（と同じ段の山）を外へずらす
+  b._old = { '--tx': (57 * u - pitch).toFixed(2) + 'px', '--tp': (164.5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px', '--dg': '0px' };   // 枠のすき間をそろえる前の置き方（卓の大きさ＝ズーム率を決める時だけ使う。枠の大きさを前の版と同じにするため）
   b.style.setProperty('--ty', (20 * u).toFixed(1) + 'px');
 }
+const oldLay = b => { const o = b._old || {}, keep = Object.keys(o).map(k => [k, b.style.getPropertyValue(k)]); for (const k in o) b.style.setProperty(k, o[k]); return () => { for (const [k, v] of keep) v ? b.style.setProperty(k, v) : b.style.removeProperty(k); }; };
 /** 傾けた盤面の形。k＝大きさ、up＝縦のずらし、dy＝画面の真ん中との差（遠近の中心は画面の真ん中） */
 const pose = (d, k, up, dy) => `translateY(${up.toFixed(1)}px) scale(${k.toFixed(4)}) translateY(${dy.toFixed(1)}px) perspective(${P}px) translateY(${(-dy).toFixed(1)}px) rotateX(${d}deg)`;
 /** 傾けた時の大きさ：左右の列は決まった割合まで画面の外へはみ出してよいが、中央の5列は切らない */
 function fitOf(b, d, dy, out = OUT) {
-  const tp = b.style.getPropertyValue('--tp'); if (b._tpOld) b.style.setProperty('--tp', b._tpOld);
-  try { return fitOf0(b, d, dy, out); } finally { if (tp) b.style.setProperty('--tp', tp); }
+  const back = oldLay(b);
+  try { return fitOf0(b, d, dy, out); } finally { back(); }
 }
 function fitOf0(b, d, dy, out) {
   b.style.transform = pose(d, 1, 0, dy);
@@ -55,13 +59,13 @@ function hvFit(b, r, d, dy, cy) {
   if (s0 && getComputedStyle(s0).position === 'fixed') { const q = s0.getBoundingClientRect(); if (q.top > top0 + 80) bot0 = Math.min(bot0, q.top - 4); }
   const key = [hv, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(top0), Math.round(bot0)].join();
   if (hvFitC && hvFitC.key === key) return hvFitC;
-  const tp = b.style.getPropertyValue('--tp'); if (b._tpOld) b.style.setProperty('--tp', b._tpOld);   // ズーム率は、置き場を前の位置に置いて測る
+  const back = oldLay(b);   // ズーム率は、置き場を前の位置に置いて測る
   const kw0 = fitOf(b, d, dy), q = b.getBoundingClientRect(), lo = q.top - cy, hi = q.bottom - cy;
   // 操作の形・卓を見る形では、デッキ・EX・墓地の札と数字まで、卓の全部が画面の横幅に入る大きさにする
   const cx = q.left + q.width / 2;
   let far = 0;
-  for (const e of b.querySelectorAll('[data-pile], [data-zone]')) { const g = e.getBoundingClientRect(); if (g.width) if (b._tpOld && e.matches('[data-pile]')) far = Math.max(far, Math.abs((g.left + g.right) / 2 - cx) + g.width * .39); else far = Math.max(far, Math.abs(g.left - cx), Math.abs(g.right - cx)); }   // 置き場の山の幅は、前（中央の列の .74）で数える＝ズーム率が前と同じ
-  if (tp) b.style.setProperty('--tp', tp);
+  for (const e of b.querySelectorAll('[data-pile], [data-zone]')) { const g = e.getBoundingClientRect(); if (g.width) if (e.matches("[data-pile]")) far = Math.max(far, Math.abs((g.left + g.right) / 2 - cx) + g.width * .39); else far = Math.max(far, Math.abs(g.left - cx), Math.abs(g.right - cx)); }   // 置き場の山の幅は、前（中央の列の .74）で数える＝ズーム率が前と同じ
+  back();
   const kw = far > 0 ? Math.min(kw0, (innerWidth / 2 - 6) / far) : kw0;
   const k = Math.max(.3, Math.min(kw, (bot0 - top0) / Math.max(1, hi - lo)));
   hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (lo + hi) / 2 };
