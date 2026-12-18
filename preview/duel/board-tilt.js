@@ -67,6 +67,11 @@ function hvFit(b, r, d, dy, cy) {
   let far = 0;
   for (const e of b.querySelectorAll('[data-pile], [data-zone]')) { const g = e.getBoundingClientRect(); if (g.width) if (e.matches("[data-pile]")) far = Math.max(far, Math.abs((g.left + g.right) / 2 - cx) + g.width * .39); else far = Math.max(far, Math.abs(g.left - cx), Math.abs(g.right - cx)); }   // 置き場の山の幅は、前（中央の列の .74）で数える＝ズーム率が前と同じ
   back();
+  if (hv === 'look') {   // 卓を見る形（真上）：今の置き場（すき間・枠の余白を入れた並び）で、左右の端の山と枠の線まで全部が画面に入る大きさ
+    const fm = parseFloat(b.style.getPropertyValue('--fm')) || 0; let f2 = 0;
+    for (const e of b.querySelectorAll('[data-pile], [data-zone]')) { const g = e.getBoundingClientRect(); if (!g.width) continue; const m = g.width / Math.max(1, e.offsetWidth) * fm; f2 = Math.max(f2, Math.abs(g.left - m - cx), Math.abs(g.right + m - cx)); }
+    far = Math.max(far, f2);
+  }
   const kw = far > 0 ? Math.min(kw0, (innerWidth / 2 - 6) / far) : kw0;
   const k = Math.max(.3, Math.min(kw, (bot0 - top0) / Math.max(1, hi - lo)));
   hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (lo + hi) / 2 };

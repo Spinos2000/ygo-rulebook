@@ -261,7 +261,7 @@ export class PanelMat {
   update(now, time) {
     this.now = now; this.uni.time.value = time % 600;
     { const tt = time % 600, W = this.cols, e = this.edge, d = this.waveData;      // 波の表：今と、0.28秒ずつ前の5つ（残像のため）
-      for (let k = 0; k < 6; k++) { const t = tt - k * .28; for (let i = 0; i < W; i++) { const xn = (i + .5) / W, o = (k * W + i) * 4; d[o] = waveOff(xn, t * .6) * .6; d[o + 1] = waveOff(xn + .37, t * 1.1) * e; d[o + 2] = waveOff(xn + .71, t * .9) * e; d[o + 3] = 0; } }
+      for (let k = 0; k < 6; k++) { const t = tt - k * .28; for (let i = 0; i < W; i++) { const xn = (i + .5) / W, o = (k * W + i) * 4; d[o] = waveOff(xn, t * .3) * .3; d[o + 1] = waveOff(xn + .37, t * 1.1) * e; d[o + 2] = waveOff(xn + .71, t * .9) * e; d[o + 3] = 0; } }
       this.waveTex.needsUpdate = true; }
     const lv = this.uni.uLevel.value; lv.x += (this.target[0] - lv.x) * .12; lv.y += (this.target[1] - lv.y) * .12;     // 番が変わると、明るさがなめらかに入れ替わる
     const want = this.busy ? this.raster(now, time) : new Map();
