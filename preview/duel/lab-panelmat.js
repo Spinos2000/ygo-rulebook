@@ -14,7 +14,7 @@ import { THREE, environment } from './lab-3d.js';
 
 const COL = { opp: [.16, .5, 1], own: [1, .5, .1], target: [.25, .66, 1], attack: [1, .14, .1], steel: [.78, .82, .9] };
 const HOLO = { opp: [.62, .86, 1], own: [1, .82, .6] };   // ホログラムの枠の色（相手側は青白・自分側は暖かい白）
-const BRIGHT = 1.2, DARK = .07, FADE_OUT = 220, GAP = 260;   // 矢印：着いて消えるまで・次の1つまでの間（ミリ秒）
+const BRIGHT = .74, DARK = .07, FADE_OUT = 220, GAP = 260;   // 矢印：着いて消えるまで・次の1つまでの間（ミリ秒）
 const BRIGHT_ = BRIGHT; const A_PANEL = .8;   // パネルのふだんの不透明度（下げるほど後ろが透ける。矢印・境目の光は濃く出る）   // 明るい側・暗い側の明るさ
 const COMMON = `float waveOff(float x, float t){      // 青とオレンジの境目：不規則に押したり引いたりする波（ゆっくり強くなったり弱くなったり）
     float e = .6 + .4 * sin(t * .31 + 1.3 * sin(t * .17));
