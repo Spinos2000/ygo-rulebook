@@ -183,7 +183,8 @@ export function mountTable3d({ root }) {
     }
     /* 枚数のホログラム：山（札のない0枚の枠も）ごとに1つ。盤から立って、自分の側を向く */
     const th = curD ? Math.atan2(curD.m23, curD.m22) : 0, ang = Number.isFinite(th) ? th + (Math.PI / 2 - th) * .25 : Math.PI / 2, hseen = new Set();
-    for (const pile of board.querySelectorAll('[data-pile]')) {
+    const topView = Number.isFinite(th) && Math.abs(th) < 15 * Math.PI / 180;   // 枚数の数字は、盤を真上から見る形（卓）の時だけ。ふだんの26度・演出の45度・その途中では出さない（読み上げ用の .cnt の文字は残る）
+    if (topView) for (const pile of board.querySelectorAll('[data-pile]')) {
       const cn = pile.querySelector('.cnt'), str = cn ? cn.textContent.trim() : '', q = str ? place(pile, board, [bx, by]) : null; if (!q) continue;
       let h = holos.get(pile); if (!h) { h = { g: new THREE.Group(), num: new THREE.Mesh(geo.plane, holoMat()), beam: new THREE.Mesh(geo.plane, beamMat()), str: '' }; h.num.renderOrder = 6; h.beam.renderOrder = 5; h.num.material.uniforms.seed.value = Math.random() * 50; h.g.add(h.beam, h.num); h.num.frustumCulled = h.beam.frustumCulled = h.g.frustumCulled = false; scene.add(h.g); holos.set(pile, h); }
       hseen.add(pile); h.g.visible = true;
@@ -191,7 +192,9 @@ export function mountTable3d({ root }) {
       const cw = q.w * .9, n = Math.min(LAYERS, parseInt(str, 10) || 0), total = n > 1 ? n * LAYER : cw * THICK, zl = board.dataset.mat && curD ? total + (globalThis.__pmat?.hgt || 0) + 7 : 0, hh = cw * .6;
       /* 数字は、自分の枠の中（真ん中より盤の中央寄り）に立つ：ほかの山や枠にかからず、左右の端でも画面の外へ出ない */
       const side = q.x - origin[0] > 0 ? -1 : 1;
-      h.g.rotation.x = ang; h.g.position.set(q.x - origin[0] + side * cw * .34, -(q.y - origin[1]) - q.h * .06, zl + cw * .04);
+      let px = q.x - origin[0] + side * cw * .34;
+      { const rc = pile.getBoundingClientRect(), k = rc.width / Math.max(1, q.w), half = hh * .62 * k, cx = rc.left + rc.width / 2 + side * cw * .34 * k, lim = Math.min(Math.max(half + 4, cx), innerWidth - half - 4); if (k > 0 && Number.isFinite(lim)) px += (lim - cx) / k; }   // 画面の端の山でも、数字は全部画面の中
+      h.g.rotation.x = ang; h.g.position.set(px, -(q.y - origin[1]) - q.h * .06, zl + cw * .04);
       h.num.scale.set(hh * 2, hh, 1); h.num.position.set(0, hh * .5 + cw * .1, 0); h.beam.scale.set(hh * .5, cw * .14, 1); h.beam.position.set(0, cw * .06, 0);
       h.num.material.uniforms.time.value = t % 100; h.beam.material.uniforms.time.value = t % 100;
     }
