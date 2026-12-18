@@ -204,7 +204,7 @@ ov.addEventListener('pointerdown', (e) => {
 /* ---- 大きさ：画面に合わせて、DOM のボタン（--ovs）と3Dを同じ倍率にする ---- */
 let cw = 0, ch = 0, dpr = 0;
 function layout() {
-  const S = Math.min(1, (innerWidth - 8) / ((A + 56) * 2)); ov.style.setProperty('--ovs', S.toFixed(3));
+  const S = Math.min(1, (innerWidth - 28) / ((A + 56) * 2)); ov.style.setProperty('--ovs', S.toFixed(3));
   const host = ov.dataset.mode === 'q' ? $q('.ov-q') : $q('.ov-n'); if (!host) return false;
   const r = host.getBoundingClientRect(); if (r.width < 8) return false;
   const W = Math.round(Math.min(innerWidth, 540)), H = 240, d = Math.min(devicePixelRatio || 1, 2);
