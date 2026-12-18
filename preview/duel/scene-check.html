@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261218-1932-9107849628';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261218-1932-9107849628';
-import { cpuDecide } from './ai/cpu.js?v=20261218-1932-9107849628';
+import { mountDuel } from './embed.js?v=20261218-1948-deee6e8f96';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261218-1948-deee6e8f96';
+import { cpuDecide } from './ai/cpu.js?v=20261218-1948-deee6e8f96';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -145,7 +145,10 @@ if (!sc) {
       if (sp.do === 'wait') return { ok: true };
       if (sp.do === 'tap') { // 実際に押す：場所を返し、撮影台本が画面のその場所を押す。押す所に別の物が重なっていれば blocked に名前を入れる
         const b = root().querySelector(sp.sel); if (!b) return { ok: false, msg: 'ボタンが無い' };
-        const q = b.getBoundingClientRect(), x = Math.round(q.left + q.width / 2), y = Math.round(q.top + q.height / 2);
+        const q = b.getBoundingClientRect(); let x = Math.round(q.left + q.width / 2), y = Math.round(q.top + q.height / 2);
+        // 札が重なる扇では、真ん中が隣の札に隠れる。押せる場所（その札が一番上に見える所）が札の中にあれば、そこを押す
+        { const hit = (px, py) => { const t = root().elementFromPoint(px, py); return t && (t === b || b.contains(t)); };
+          if (!hit(x, y)) outer: for (const fy of [.5, .35, .65, .2, .8]) for (let fx = .05; fx < 1; fx += .1) { const px = Math.round(q.left + q.width * fx), py = Math.round(q.top + q.height * fy); if (hit(px, py)) { x = px; y = py; break outer; } } }
         const top = root().elementFromPoint(x, y), okHit = top && (top === b || b.contains(top)), nm = e => e ? (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/).slice(0, 2).join('.') : '')) : '何も無い';
         return { ok: true, tap: { x, y, sel: sp.sel, blocked: okHit ? '' : nm(top) } };
       }
