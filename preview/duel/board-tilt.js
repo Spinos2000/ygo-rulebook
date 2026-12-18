@@ -16,7 +16,8 @@ function layCells(b) {
   const z0 = $('.mz:not(.opp)[data-zone$=":0"]'), z4 = $('.mz:not(.opp)[data-zone$=":4"]'), pile = $('.pile:not(.opp)[data-pile$=":deck"]'); if (!z0 || !z4 || !pile) return;
   const mid = e => e.offsetLeft + e.offsetWidth / 2, pitch = (mid(z4) - mid(z0)) / 4;
   b.style.setProperty('--tx', (57 * u - pitch).toFixed(2) + 'px');
-  b.style.setProperty('--tp', (164.5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px');
+  const d = Math.max(164.5 * u, 114 * u + pile.offsetWidth + 4 * u);   // デッキ・墓地などの枠が、端のモンスター・魔法罠の枠と重ならない所まで離す（枠を7等分にして太くしたため）
+  b.style.setProperty('--tp', (d - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px');
   b.style.setProperty('--ty', (20 * u).toFixed(1) + 'px');
 }
 /** 傾けた盤面の形。k＝大きさ、up＝縦のずらし、dy＝画面の真ん中との差（遠近の中心は画面の真ん中） */

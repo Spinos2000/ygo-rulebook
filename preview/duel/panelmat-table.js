@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1243-07fb896c0f';
-import { watchSlow } from './solid.js?v=20261218-1243-07fb896c0f';
-import { layTilt } from './board-tilt.js?v=20261218-1243-07fb896c0f';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261218-1302-bc78bb7cfe';
+import { watchSlow } from './solid.js?v=20261218-1302-bc78bb7cfe';
+import { layTilt } from './board-tilt.js?v=20261218-1302-bc78bb7cfe';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270165000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270166000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -39,6 +39,7 @@ const WIDE = `
 #trayLbl { display: inline-block; padding: 2px 12px; border-radius: 9px; background: #0b1226e6; color: #fff !important; font-weight: 700 !important; text-shadow: 0 1px 2px #000; opacity: 1 !important }
 #board .zone.mz .zl, #board .zone.st .zl { display: none !important }
 #board .zl, #board .pl { opacity: 1 !important; color: #eaf9ff !important; font-weight: 700 !important; letter-spacing: .02em; text-shadow: 0 0 3px rgba(0, 10, 30, .95), 0 0 6px rgba(0, 10, 30, .9), 0 0 9px rgba(110, 215, 255, .95); filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .6)) }
+#board .pile > .card.mini { margin-bottom: 0 !important; transform-origin: 46% 46% !important; scale: .9 !important }   /* デッキ・EXなどの札の山は、枠の真ん中に（札の厚みの分だけ右下へ少し寄る） */
 #board .pile .pl { top: 50% !important; bottom: auto !important; transform: translateY(-50%); z-index: 3; pointer-events: none }
 .tg-layer .tg-line { display: none }   /* 矢印はマットの光で出すので、点線の矢印は消す（対象の枠はそのまま） */`;
 
