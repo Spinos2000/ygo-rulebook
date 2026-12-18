@@ -33,7 +33,7 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <script type="module">
 import { mountDuel } from './embed.js?v=20261217-1809-97aba2bdca';
 import { sceneOf, buildScene, cpuDecider } from './ai/scenes.js?v=20261217-1809-97aba2bdca';
-import { mountPanelMat } from './lab-panelmat.js?v=20270173000000';
+import { mountPanelMat } from './lab-panelmat.js?v=20270174000000';
 
 const host = document.getElementById('duel-host'), bar = document.getElementById('bar'), msg = document.getElementById('msg');
 // 場面の撮影台（点検）と同じ口：両方の場にモンスターがいる決まった盤面から始める。CPUは勝手に動かない（デモの間、盤面が変わらない）
@@ -118,7 +118,7 @@ const cardZone = (seat, fallback) => { const z = [...(sr?.querySelectorAll(`#boa
 btn('効果の対象', () => { mat?.clear(); mat?.arrow({ from: '0:st:2', to: cardZone(1, '1:mz:2'), kind: 'target' }); });
 btn('攻撃', () => { mat?.clear(); mat?.arrow({ from: cardZone(0, '0:mz:1'), to: cardZone(1, '1:mz:3'), kind: 'attack' }); });
 btn('消す', () => { mat?.clear(); });
-btn('見比べ', () => { open('./lab-panelmat.html?v=20270173000000', '_blank'); });
+btn('見比べ', () => { open('./lab-panelmat.html?v=20270174000000', '_blank'); });
 </script>
 </body>
 </html>

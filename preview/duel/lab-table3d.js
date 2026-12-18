@@ -84,7 +84,7 @@ export function mountTable3d({ root }) {
   catch (e) { console.warn('[卓3D] 使えないので今の札のまま', e && e.message || e); return null; }
   renderer.setClearColor(0x000000, 0);
   const canvas = renderer.domElement; canvas.className = 'table3d';
-  canvas.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1';
+  canvas.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2';
   const style = document.createElement('style'); style.textContent = HIDE;
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 1, 10);
@@ -189,7 +189,9 @@ export function mountTable3d({ root }) {
       hseen.add(pile); h.g.visible = true;
       if (h.str !== str) { h.str = str; h.num.material.uniforms.map.value = texOf(str); }
       const cw = q.w * .9, n = Math.min(LAYERS, parseInt(str, 10) || 0), total = n > 1 ? n * LAYER : cw * THICK, zl = board.dataset.mat && curD ? total + (globalThis.__pmat?.hgt || 0) + 7 : 0, hh = cw * .6;
-      h.g.rotation.x = ang; h.g.position.set(q.x - origin[0] + cw * .22, -(q.y - origin[1]) + cw * .5 * (q.h / q.w), zl + cw * .04);
+      /* 数字は、自分の枠の中（真ん中より盤の中央寄り）に立つ：ほかの山や枠にかからず、左右の端でも画面の外へ出ない */
+      const side = q.x - origin[0] > 0 ? -1 : 1;
+      h.g.rotation.x = ang; h.g.position.set(q.x - origin[0] + side * cw * .34, -(q.y - origin[1]) - q.h * .06, zl + cw * .04);
       h.num.scale.set(hh * 2, hh, 1); h.num.position.set(0, hh * .5 + cw * .1, 0); h.beam.scale.set(hh * .5, cw * .14, 1); h.beam.position.set(0, cw * .06, 0);
       h.num.material.uniforms.time.value = t; h.beam.material.uniforms.time.value = t;
     }
