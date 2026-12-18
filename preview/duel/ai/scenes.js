@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-1915-2cf9367bfe';
-import { CARD_POOL } from '../data/cardpool.js?v=20261218-1915-2cf9367bfe';
-import { DECKS } from '../data/decks.js?v=20261218-1915-2cf9367bfe';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-1932-9107849628';
+import { CARD_POOL } from '../data/cardpool.js?v=20261218-1932-9107849628';
+import { DECKS } from '../data/decks.js?v=20261218-1932-9107849628';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -236,7 +236,7 @@ export const SCENES          = [
     check: '手札の魔法カードの枠が赤く光る・魔法族の里に赤い波紋・赤い文字の箱が出ない。魔法カードを押すと、右の欄（スマホは詳細）に理由の文が出る',
     first: 0, turn: 3, sides: [{ hand: ['5017', '5244', FILLER, '4821'], fz: '7916' }, { hand: [FILLER, FILLER] }],
     cpu: [], hold: true,
-    steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }, { name: '手札抹殺を押す', spec: { do: 'tap', sel: '#hand0 .card:nth-child(4)' }, shots: [800, 2500] }],
+    steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }, { name: '手札抹殺を押す', spec: { do: 'tap', sel: '#hand0 .card.lockbad' }, shots: [800, 2500] }],
   },
   {
     id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',
