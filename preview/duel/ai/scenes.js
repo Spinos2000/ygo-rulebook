@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-1011-babaed48a7';
-import { CARD_POOL } from '../data/cardpool.js?v=20261218-1011-babaed48a7';
-import { DECKS } from '../data/decks.js?v=20261218-1011-babaed48a7';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261218-1040-6982313255';
+import { CARD_POOL } from '../data/cardpool.js?v=20261218-1040-6982313255';
+import { DECKS } from '../data/decks.js?v=20261218-1040-6982313255';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -223,6 +223,13 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER], deck: ['5017', '5244', '5503'] }, { hand: [FILLER, FILLER, '5017', '5244', '5503'], deck: ['5017', '5244', '5503'] }],
     cpu: [],
     steps: [{ name: '相手の番が終わって、自分がドローする', spec: { do: 'wait' }, shots: [800, 1500, 2100, 2700, 3300, 3700, 4100, 4500, 4900, 5300, 5700, 6100, 6500, 6900, 7300, 7700, 8400, 9200] }],
+  },
+  {
+    id: 'hn-opp5', title: '相手の手札5枚（?hand=new・デモ）', say: '相手の手札は5枚。扇型で、卓のマットに垂直に立ち、先輩から見て左の札ほど手前に重なる',
+    check: '相手の手札5枚が、卓の上に垂直に立った扇に見える。先輩から見て左の札ほど手前。LP・中央の段・除外ゾーンに重ならず、中身は見えない',
+    first: 0, turn: 3, sides: [{ hand: ['4821', FILLER, FILLER], deck: ['5017', '5244', '5503'] }, { hand: [FILLER, FILLER, '5017', '5244', '5503'], deck: ['5017', '5244', '5503'] }],
+    cpu: [], hold: true,
+    steps: [{ name: '相手の手札を見る', spec: { do: 'wait' }, shots: [3200, 4500] }],
   },
   {
     id: 'hn-deck', title: '新しい手札の動き：デッキから選ぶ（?hand=new）', say: 'デッキからの選択も扇で横スクロール、真ん中のものがメインに映る',
