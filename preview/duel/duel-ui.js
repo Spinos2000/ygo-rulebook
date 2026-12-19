@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-0925-735e7965e1';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-0958-09f10e0dd7';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -834,6 +834,16 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.ov-picking #hand0:not(.card) { pointer-events: none }
 .droot.ov-picking #hand0 .card.can { pointer-events: auto } .droot.ov-picking #hand0 .card:not(.can) { pointer-events: none }
 .ov-c.ov-ready:disabled { opacity: 1; filter: none; pointer-events: none } .ov-pill { touch-action: none }   /* チェーンの確認：真ん中の丸は飾り（押せない）。左右のタップ・フリックで選ぶ（先輩 12-19） */
+/* 中央の帯（LP・時間・フェイズ）：卓に角度がある時（26度・45度）は、卓から浮かぶホログラムに。真上（hv-look）は今のまま（先輩 12-19） */
+.droot.btn-oval:not(.hv-look) :is(.pstrip, .clock) { background: repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 1px, transparent 1px 3px), linear-gradient(rgba(26,62,116,.78), rgba(10,30,70,.7)) !important; border: 1.5px solid rgba(170,230,255,.95) !important; color: #fff !important;
+  box-shadow: 0 0 10px rgba(90,200,255,.7), inset 0 0 10px rgba(120,210,255,.35), 0 16px 14px -12px rgba(90,200,255,.55) !important; backdrop-filter: blur(1px);
+  transform: perspective(520px) rotateX(16deg); transform-origin: 50% 100%; text-shadow: 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.85) }
+.droot.btn-oval:not(.hv-look) .pstrip.me { border-left: 8px solid #ff9a3c !important } .droot.btn-oval:not(.hv-look) .pstrip.opp { border-left: 8px solid #58d4ff !important }
+.droot.btn-oval:not(.hv-look) :is(.pstrip .who, .pstrip .lp, .pstrip .meta, .pstrip .tag, .clock, .clock span) { color: #fff !important; font-weight: 700 !important }
+.droot.btn-oval:not(.hv-look) .pstrip .lp::before { color: #bfeaff !important; font-weight: 700 !important }
+.droot.btn-oval:not(.hv-look) .pstrip .who::before { border-color: #bfeaff !important }
+.droot.btn-oval:not(.hv-look) .phase-axis .pa-tick:not(.cur) { background: rgba(10,30,70,.62) !important; color: #e6f8ff !important; border-color: rgba(170,230,255,.9) !important; font-weight: 700 !important; text-shadow: 0 0 6px rgba(110,215,255,.9); box-shadow: 0 0 8px rgba(90,200,255,.6), inset 0 0 6px rgba(120,210,255,.3) }
+.droot.btn-oval:not(.hv-look) .phase-axis .pa-tick.cur { font-weight: 700 !important; box-shadow: 0 0 12px rgba(255,150,60,.95) }
 /* 効果の説明の窓は、確認が出ていて、卓を真上から見ている時だけ（手札を開くと閉じる）（先輩 12-19） */
 .droot.btn-oval:not(.ov-asking) #chain.ch-holo, .droot.btn-oval:not(.hv-look) #chain.ch-holo { display: none !important }
 .droot.ov-picking #chain.ch-holo .ch-row, .droot.ov-picking #chain.ch-holo .ch-tx, .droot.ov-picking #chain.ch-holo .ch-more { display: none }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
@@ -1591,7 +1601,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261219-0925</p>
+    <p class="menu-note ver">版：20261219-0958</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

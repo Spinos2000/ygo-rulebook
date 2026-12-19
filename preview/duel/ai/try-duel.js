@@ -1,8 +1,8 @@
 // 試し対戦（test.html?test=chain3）：決まった盤面と、決まった手を指すCPU。ふだんの対戦では使わない。
 // チェーン3の起こし方：自分が「死者蘇生」→ CPUが「神の宣告」（チェーン2）→ 自分が「神の宣告」（チェーン3）。
 // そのあと好きな順に続けると、奈落・リビングデッド・ミラーフォース・激流葬も出る。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261219-0925-735e7965e1';
-import { CARD_POOL } from '../data/cardpool.js?v=20261219-0925-735e7965e1';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261219-0958-09f10e0dd7';
+import { CARD_POOL } from '../data/cardpool.js?v=20261219-0958-09f10e0dd7';
                                                                       
 
 const REVIVE = '4842', DECREE = '4861', LIVING = '4989', MIRROR = '4887', PIT = '5400', TORRENT = '5114';
