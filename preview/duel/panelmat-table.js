@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261219-1856-92cd8bea80';
-import { watchSlow } from './solid.js?v=20261219-1856-92cd8bea80';
-import { layTilt } from './board-tilt.js?v=20261219-1856-92cd8bea80';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261219-2149-dee5f74ff5';
+import { watchSlow } from './solid.js?v=20261219-2149-dee5f74ff5';
+import { layTilt } from './board-tilt.js?v=20261219-2149-dee5f74ff5';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270190000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270190100000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -102,17 +102,14 @@ export async function mountPanelTable(root) {
       const sig = [q('.lp.opp small'), q('.lp.opp b'), q('.lp.me small'), q('.lp.me b'), q('.clock .t'), q('.clock .a'), cur, hit, hitMe, myTurn, ticks.map(t => t.textContent).join()].join('|');
       api.plateCur(cur); if (sig === psig) return; psig = sig;
       g2.clearRect(0, 0, PW, PH);
-      // 板の地：うす青い透けた板＋細かい走査線＋まわりの光る縁
-      rr(4, 4, PW - 8, PH - 8, 34); const bg = g2.createLinearGradient(0, 0, 0, PH); bg.addColorStop(0, 'rgba(30,84,150,.5)'); bg.addColorStop(1, 'rgba(12,36,82,.42)'); g2.fillStyle = bg; g2.fill();
-      g2.lineWidth = 5; g2.strokeStyle = 'rgba(170,230,255,.95)'; g2.shadowColor = 'rgba(90,200,255,.9)'; g2.shadowBlur = 16; g2.stroke(); g2.shadowBlur = 0;
-      g2.save(); rr(4, 4, PW - 8, PH - 8, 34); g2.clip(); g2.fillStyle = 'rgba(255,255,255,.06)'; for (let y = 0; y < PH; y += 6) g2.fillRect(0, y, PW, 2); g2.restore();
+      // 外を囲む大きい板は無い：1枚ずつ別の板を描く（浮き・厚み・影は3D側）
       const X = f => f * PW, Y = f => f * PH, ty0 = Y(PL.topY0), th = Y(PL.topY1) - ty0;
       const cell = (x0, x1, col, fillA, fillB, glow) => { rr(X(x0), ty0, X(x1) - X(x0), th, 24); const gr = g2.createLinearGradient(0, ty0, 0, ty0 + th); gr.addColorStop(0, fillA); gr.addColorStop(1, fillB); g2.fillStyle = gr; g2.fill(); g2.lineWidth = 4; g2.strokeStyle = col; g2.shadowColor = glow; g2.shadowBlur = 14; g2.stroke(); g2.shadowBlur = 0; };
       const text = (t, x, y, font, sz, col, align, glow) => { g2.font = font.replace('{S}', sz); g2.textAlign = align; g2.textBaseline = 'middle'; g2.shadowColor = glow || 'rgba(0,10,30,.95)'; g2.shadowBlur = glow ? 14 : 5; g2.fillStyle = col; g2.fillText(t, x, y); g2.shadowBlur = 0; g2.fillText(t, x, y); };
       // 相手のLP（左）・時間（中）・自分のLP（右）
-      cell(.05, .385, 'rgba(170,230,255,.95)', 'rgba(34,74,130,.66)', 'rgba(16,40,80,.55)', 'rgba(90,200,255,.7)');
-      cell(.405, .595, 'rgba(170,230,255,.9)', 'rgba(34,74,130,.66)', 'rgba(16,40,80,.55)', 'rgba(90,200,255,.6)');
-      cell(.615, .95, 'rgba(255,200,150,.95)', 'rgba(120,56,16,.7)', 'rgba(78,34,8,.58)', 'rgba(255,150,60,.75)');
+      cell(PL.top[0][0], PL.top[0][1], 'rgba(170,230,255,.95)', 'rgba(34,74,130,.66)', 'rgba(16,40,80,.55)', 'rgba(90,200,255,.7)');
+      cell(PL.top[1][0], PL.top[1][1], 'rgba(170,230,255,.9)', 'rgba(34,74,130,.66)', 'rgba(16,40,80,.55)', 'rgba(90,200,255,.6)');
+      cell(PL.top[2][0], PL.top[2][1], 'rgba(255,200,150,.95)', 'rgba(120,56,16,.7)', 'rgba(78,34,8,.58)', 'rgba(255,150,60,.75)');
       const cy = ty0 + th / 2;
       text(q('.lp.opp small') || 'CPU', X(.07), cy, FJ, 46, '#eaf9ff', 'left', 'rgba(110,215,255,.9)');
       text(q('.lp.opp b'), X(.365), cy + 4, FO, 112, hit ? '#ff8a80' : '#fff', 'right', 'rgba(110,215,255,.9)');
