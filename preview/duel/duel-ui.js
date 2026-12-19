@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-1303-e0f7b47e28';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-1723-69dbf236e1';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -210,14 +210,14 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .card.def { transform: rotate(90deg) }
 .card.sel { outline: 3px solid var(--accent); outline-offset: 2px }
 /* 使えない手札＝枠を赤く光らせる／その原因のカード＝赤い波紋が外へ広がる（先輩 12-18。文字の注意書きの代わり。理由の文は札を押した時の説明に出す） */
-.droot #hand0 .card.lockbad, .card.lockbad { box-shadow: 0 0 0 4px #ff2a2a, 0 0 18px 7px rgba(255,42,42,.95) !important }
+.droot #hand0 .card.lockbad, .card.lockbad { box-shadow: 0 0 0 2px #ff2a2a, 0 0 14px 5px rgba(255,42,42,.9) !important }
 /* 立体の手札の絵（canvas.hand3d・自分の手札は z-index 9）は札の上に描かれるので、色かぶせを持つ札は canvas より上（12）に */
 /* （12-19 先輩）赤い札も、ほかの札と同じ並びの順番（z-index: var(--z)）のまま。手札の絵は札の下（z8）なので持ち上げなくてよい */
 .droot #hand0 .card > .lock-tint { visibility: visible !important }   /* 立体の手札（lab-hand3d）は札の中身を hidden にする。色かぶせだけは見せる */
 .droot #tray + canvas.hand3d { z-index: 8 !important }   /* 立体の手札の絵を、手札の札（DOM・トレイ z9）の下に。色かぶせが絵の上に出る */
 .card .lock-tint { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,24,24,.66), rgba(215,0,20,.58)); box-shadow: inset 0 0 18px 4px rgba(255,60,50,.95); pointer-events: none; z-index: 30; animation: lockTint 1.1s ease-in-out infinite }
 @keyframes lockTint { 0%, 100% { filter: brightness(.9) } 50% { filter: brightness(1.25) } }
-.card.lockbad::after { content: ""; position: absolute; inset: -5px; border-radius: 9px; border: 4px solid #ff2a2a; pointer-events: none; z-index: 5; animation: lockGlow 1.1s ease-in-out infinite }
+.card.lockbad::after { content: ""; position: absolute; inset: -2px; border-radius: 7px; border: 3px solid #ff2a2a; pointer-events: none; z-index: 5; animation: lockGlow 1.1s ease-in-out infinite }
 .droot .card.locksrc { overflow: visible !important }
 .card > .lock-ring { position: absolute !important; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; border-radius: 50%; border: 3px solid rgba(255,50,40,.95); box-shadow: 0 0 10px 2px rgba(255,50,40,.7); translate: -50% -50%; scale: .5; opacity: 0; pointer-events: none; z-index: 40; visibility: visible !important; animation: lockRing 1.6s ease-out infinite; box-sizing: border-box }
 .card > .lock-ring.r2 { animation-delay: .8s }
@@ -225,7 +225,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 @keyframes lockRing { 0% { scale: .5; opacity: .95 } 100% { scale: 2.4; opacity: 0 } }
 @keyframes lockRippleOld { 0% { box-shadow: 0 0 0 3px #ff3b3b, 0 0 0 3px rgba(255,59,59,.95), 0 0 14px 4px rgba(255,59,59,.9) } 100% { box-shadow: 0 0 0 3px rgba(255,59,59,.25), 0 0 0 34px rgba(255,59,59,0), 0 0 14px 4px rgba(255,59,59,.1) } }
 /* 立体の手札（lab-hand3d）は札の枠の影を !important で消すので、同じ重さで上書きする */
-.droot #hand0 .card.card.lockbad { box-shadow: 0 0 0 4px #ff2a2a, 0 0 18px 7px rgba(255,42,42,.95) !important }
+.droot #hand0 .card.card.lockbad { box-shadow: 0 0 0 2px #ff2a2a, 0 0 14px 5px rgba(255,42,42,.9) !important }
 @media (prefers-reduced-motion: reduce) { .card .lock-tint, .card > .lock-ring { animation: none } }
 .card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px }
@@ -1601,7 +1601,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261219-1303</p>
+    <p class="menu-note ver">版：20261219-1723</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

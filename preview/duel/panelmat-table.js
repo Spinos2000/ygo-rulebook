@@ -4,9 +4,9 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261219-1303-e0f7b47e28';
-import { watchSlow } from './solid.js?v=20261219-1303-e0f7b47e28';
-import { layTilt } from './board-tilt.js?v=20261219-1303-e0f7b47e28';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261219-1723-69dbf236e1';
+import { watchSlow } from './solid.js?v=20261219-1723-69dbf236e1';
+import { layTilt } from './board-tilt.js?v=20261219-1723-69dbf236e1';
 
 const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270180000000';   // マットの部品を直した時は、日付を変える
 
@@ -37,11 +37,11 @@ const WIDE = `
 #board .phase-axis .pa-tick { background: linear-gradient(rgba(34, 74, 130, .62), rgba(16, 40, 80, .5)) !important; color: #fff !important; border-color: rgba(170, 230, 255, .9) !important; font-weight: 700 !important }
 #board .phase-axis .pa-tick.cur { background: linear-gradient(rgba(255, 130, 40, .78), rgba(190, 70, 10, .66)) !important; border-color: rgba(255, 210, 160, .95) !important; box-shadow: 0 0 11px rgba(255, 150, 60, .85), inset 0 0 8px rgba(255, 190, 120, .5) }
 /* 中央の帯（LP・時間）：卓に寝た絵ではなく、卓の縁（根元）からこちら向きに立つ板に見せる（先輩 12-19）。卓の傾きで縮んだ縦を元に戻し（--ups）、根元を軸に起こす。厚み・根元から立ち上がる光・足もとの光を付ける */
-#pmBand { transform-origin: 50% 100%; transform: translateY(-15px) scaleY(calc(var(--ups, 1.3) * 1.2)); filter: drop-shadow(0 22px 5px rgba(0, 4, 20, .85)) }   /* もっと立てる：根元の位置はそのまま、板だけ少し起こして浮かせ、卓に影を落とす（先輩 12-19） */
+#pmBand { transform-origin: 50% 100%; transform: translateY(-15px) scaleY(calc(var(--ups, 1.3) * 1.2)); filter: drop-shadow(0 22px 5px rgba(0, 4, 20, .85)) }   /* 板を少し起こして浮かせ、卓に影を落とす（影は残す：先輩 12-19） */
 #pmBand > div { box-shadow: 0 0 9px rgba(90, 200, 255, .65), inset 0 0 9px rgba(120, 210, 255, .35), 0 1px 0 #7fd3f2, 0 2px 0 #3f9fcf, 0 3px 0 #1f6a9a, 0 4px 0 #134a72, 0 5px 0 #0c3556, 0 6px 0 #082640 }
 #pmBand .lp.me { box-shadow: 0 0 9px rgba(255, 150, 60, .7), inset 0 0 9px rgba(255, 170, 90, .35), 0 1px 0 #ffc89a, 0 2px 0 #d9822f, 0 3px 0 #8f4a12, 0 4px 0 #5c2c08, 0 5px 0 #3d1c05, 0 6px 0 #2a1203 }
 #board .phase-axis { z-index: 5 }
-#pmBand::before { content: ""; position: absolute; left: 3%; right: 3%; bottom: -2px; height: 210%; z-index: -1; pointer-events: none; background: linear-gradient(to top, rgba(150, 230, 255, .85), rgba(120, 210, 255, .34) 50%, rgba(120, 210, 255, 0)); clip-path: polygon(0 100%, 4% 0, 96% 0, 100% 100%) }
+/* 帯のうしろの光の幕（::before）は無し（先輩 12-19） */
 #pmBand::after { content: ""; position: absolute; left: -2%; right: -2%; bottom: -4px; height: 7px; z-index: -1; pointer-events: none; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, rgba(190, 240, 255, .95), rgba(110, 210, 255, .5) 45%, transparent 72%); box-shadow: 0 9px 9px 4px rgba(0, 8, 30, .85) }
 #trayLbl { display: inline-block; padding: 2px 12px; border-radius: 9px; background: #0b1226e6; color: #fff !important; font-weight: 700 !important; text-shadow: 0 1px 2px #000; opacity: 1 !important }
 #board .zone.mz .zl, #board .zone.st .zl { display: none !important }

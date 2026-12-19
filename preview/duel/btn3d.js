@@ -174,7 +174,8 @@ const setLabel = (plane, key, mk) => { if (planeKey.get(plane) === key) return; 
 const JPFONT = '700 {S}px "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif';
 const nextTex = (sub, col) => tex(150, 44, (x) => { x.fillStyle = col || ORC; x.shadowColor = ORG; x.textAlign = 'center';
   const put = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 12; x.fillText(t, 75, y); x.shadowBlur = 5; x.fillText(t, 75, y); x.shadowBlur = 0; x.fillText(t, 75, y); };
-  if (sub) { put('NEXT', 11, 13, 1.5); put(sub, 36, sub.length > 2 ? 24 : 30, 1); } else put('NEXT', 23, 25, 2.5); });
+  const crisp = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 0; x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = 'rgba(70,22,0,.95)'; x.strokeText(t, 75, y); x.fillStyle = '#ffffff'; x.fillText(t, 75, y); };   /* 略称（BP・SP…）は光でにじませず、濃い縁取り＋白で、Bの穴も読めるように（先輩 12-19 BPがRPに見えた） */
+  if (sub) { put('NEXT', 11, 13, 1.5); crisp(sub, 36, sub.length > 2 ? 24 : 30, 2.5); } else put('NEXT', 23, 25, 2.5); });
 const playIcon = () => tex(48, 40, (x) => { x.fillStyle = CYC; x.shadowColor = CYG; x.shadowBlur = 10; x.beginPath(); x.moveTo(15, 8); x.lineTo(34, 20); x.lineTo(15, 32); x.closePath(); x.fill(); });
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const press = { orb: 0, YES: 0, NO: 0, NEXT: 0, END: 0, UL: 0, LL: 0, UR: 0, LR: 0 }, pTarget = { ...press };
