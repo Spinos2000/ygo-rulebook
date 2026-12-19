@@ -10,6 +10,8 @@ const D = 1400, THICK = .05, RATIO = 86 / 59;
 const HIDE = `
 #hand0 .card, #hand1 .card, .hand-hold .hh-card { background: transparent !important; border-color: transparent !important; box-shadow: none !important; outline: none !important; }
 #hand0 .card > *, #hand1 .card > *, .hand-hold .hh-card > * { visibility: hidden !important; }
+#hand0 .card > .lock-tint { display: none !important; }
+.droot #hand0 .card.lockbad.lockbad.lockbad.lockbad { box-shadow: none !important; }   /* 赤い枠・光は下の立体の面が出すので、札の箱の枠（右どなりにかぶる）は出さない */   /* 使えない札の赤は、立体の札の面そのものを赤く塗る（下の redMat・赤い光）。平らな札の時だけ DOM の色かぶせを使う */
 #hand0 .card::before, #hand0 .card::after, #hand1 .card::before, #hand1 .card::after, .hand-hold .hh-card::before, .hand-hold .hh-card::after { display: none !important; }`;
 
 function parts() {
@@ -33,6 +35,12 @@ const glossMat = () => new THREE.ShaderMaterial({ uniforms: { at: { value: 0 }, 
       vec3 rain = .5 + .5 * cos(6.2832 * (s * 1.7 - at + vec3(0., .33, .67)));
       vec3 col = mix(vec3(.9, 1., .96), rain, holo * .7);
       gl_FragColor = vec4(col, (wide * .15 + core * .13 + holo * .025 * (1. - wide)) * k); }` });
+/* 使えない札：札の面を赤く染め、縁を内側から赤く光らせる（先輩 12-19：別の層でなく札そのものを赤く） */
+const redMat = () => new THREE.ShaderMaterial({ uniforms: { k: { value: 1 } }, transparent: true, depthWrite: false, vertexShader: VERT,
+  fragmentShader: `varying vec2 v; uniform float k;
+    void main(){ vec2 d = max(abs(v - .5) * vec2(1., 1.4576) - (vec2(.5, .7288) - .068), 0.); float r = length(d); if (r > .066) discard;
+      vec2 q = abs(v - .5) * vec2(1., 1.4576); float edge = smoothstep(.0, .2, max(q.x / .5, q.y / .7288) - .72);
+      gl_FragColor = vec4(mix(vec3(.95, .06, .05), vec3(1., .32, .26), edge), (.74 + .2 * edge) * k); }` });
 const shadowMat = () => new THREE.ShaderMaterial({ uniforms: { k: { value: .4 } }, transparent: true, depthWrite: false, depthTest: false, vertexShader: VERT,
   fragmentShader: 'varying vec2 v; uniform float k; void main(){ vec2 p = (v - .5) * vec2(1.5, 1.952); vec2 d = max(abs(p) - vec2(.43, .66), 0.); gl_FragColor = vec4(0., 0., .02, k * (1. - smoothstep(0., .2, length(d)))); }' });
 /* 選んでいる札・使える札のまわりの光（本物の札の枠の光の代わり） */
@@ -93,8 +101,9 @@ function layer({ root, face, sel, anchor, top }) {
     const gloss = new THREE.Mesh(geo.plane, glossMat()); gloss.position.z = THICK / 2 + .005;
     const shadow = new THREE.Mesh(geo.wide, shadowMat()); shadow.renderOrder = -2;
     const glow = new THREE.Mesh(geo.wide, glowMat()); glow.renderOrder = -1;
-    tilt.add(edge, f, b, gloss); g.add(shadow, glow, tilt);
-    return { g, tilt, front, back, gloss, shadow, glow, rx: 0, ry: 0 };
+    const red = new THREE.Mesh(geo.plane, redMat()); red.position.z = THICK / 2 + .004; red.visible = false;
+    tilt.add(edge, f, b, gloss, red); g.add(shadow, glow, tilt);
+    return { g, tilt, front, back, gloss, red, shadow, glow, rx: 0, ry: 0 };
   };
 
   /* 指：今の位置と、動かす速さ（引っぱる向きに札がしなる） */
@@ -151,7 +160,7 @@ function layer({ root, face, sel, anchor, top }) {
     const list = [];
     let n = 0;
     for (const el of root.querySelectorAll(sel)) { const p = pose(el); if (p) list.push({ el, p, n: n++ }); }
-    for (const el of live.keys()) if (!el.isConnected) { const c = live.get(el); c.front.dispose(); c.back.dispose(); c.gloss.material.dispose(); c.shadow.material.dispose(); c.glow.material.dispose(); live.delete(el); }
+    for (const el of live.keys()) if (!el.isConnected) { const c = live.get(el); c.front.dispose(); c.back.dispose(); c.gloss.material.dispose(); c.shadow.material.dispose(); c.glow.material.dispose(); c.red.material.dispose(); live.delete(el); }
     if (!list.length) { if (!blank) { renderer.clear(); blank = true; } return 0; }
     blank = false;
     size(list);
@@ -182,9 +191,11 @@ function layer({ root, face, sel, anchor, top }) {
       const g = c.gloss.material.uniforms; g.at.value = ((s * .16 + i * .17) % 1) * 2.6 - .7 + c.ry * 1.3; g.k.value = p.alpha; g.holo.value = el.classList.contains('r-ur') || el.classList.contains('r-sec') ? 1 : 0;
       c.shadow.position.set(-c.ry * .12, -.07 + c.rx * .1, -.12); c.shadow.material.uniforms.k.value = .34 * p.alpha;
       const chosen = el.classList.contains('sel') || el.classList.contains('picked'), mine = el.closest('.hand.me');
-      const glow = chosen ? accent : !phone.matches && mine ? (el.classList.contains('newtrap') ? trap : el.classList.contains('can') ? accent : null) : null;
+      const bad = el.classList.contains('lockbad'), pulse = .78 + .22 * Math.sin(now / 1000 * 5.7);
+      c.red.visible = bad; if (bad) c.red.material.uniforms.k.value = p.alpha * pulse;
+      const glow = bad ? '#ff2a2a' : chosen ? accent : !phone.matches && mine ? (el.classList.contains('newtrap') ? trap : el.classList.contains('can') ? accent : null) : null;
       c.glow.visible = !!glow;
-      if (glow) { c.glow.material.uniforms.c.value.setStyle(glow, THREE.LinearSRGBColorSpace); c.glow.material.uniforms.k.value = p.alpha * (chosen ? 1 : .7); c.glow.position.z = -.06; }
+      if (glow) { c.glow.material.uniforms.c.value.setStyle(glow, THREE.LinearSRGBColorSpace); c.glow.material.uniforms.k.value = p.alpha * (bad ? pulse : chosen ? 1 : .7); c.glow.position.z = -.06; }
       renderer.clearDepth(); scene.add(c.g); renderer.render(scene, camera); scene.remove(c.g);
     }
     if (window.__h3dMeasure) renderer.getContext().finish();
