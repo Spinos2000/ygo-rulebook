@@ -46,7 +46,8 @@ const WAVEU = `uniform sampler2D uWave; uniform float uHex;
   float tilePulse(vec2 c, float t){ float h = vh(c * .0731 + 3.7), g = vh(c * .0517 + 9.1); float s = .5 + .5 * sin(t * (.25 + .4 * h) + g * 62.8); return s * s * (1. - .4 * s); }      // タイルごとに、ばらばらに、ゆっくり光っては消える
   float sdShape(vec2 p, float hx, float hh, vec3 w, float r){ float up = step(0., p.y); return sdB(vec2(p.x, p.y - mix(w.z, w.y, up)), vec2(hx, hh), r); }
   vec4 sideAt(vec2 p, vec2 sz){      // タイルごと：（自分の側か, 境目のタイルか, 境目が通った後の残像の強さ, 残像の元の側）
-    vec2 c = hexC(p); float xn = clamp(c.x / sz.x + .5, 0., 1.), hh = sz.y * .5, vs = c.y / hh - wv(xn, 0.).x, own = step(vs, 0.), gap = step(abs(vs * hh), uHex * 1.6), glow = 0., gown = 0.;
+    vec2 c = hexC(p); float xn = clamp(c.x / sz.x + .5, 0., 1.), hh = sz.y * .5, vs = c.y / hh - wv(xn, 0.).x, own0 = step(vs, 0.), gap = step(abs(vs * hh), uHex * 2.4), glow = 0., gown = 0.;
+    float own = gap > .5 ? step(vh(c * .1137 + 1.3), clamp(.5 - vs * hh / (4.8 * uHex), 0., 1.)) : own0;      // 境目の帯（3〜4段）：紺から砂色へ、タイルが混ざりながら移る
     for (int k = 1; k < 6; k++) { float o = step(c.y / hh - wv(xn, float(k)).x, 0.); if (abs(o - own) > .5) { float g = 1. - float(k - 1) / 5.; g *= g; if (g > glow) { glow = g; gown = o; } } }
     return vec4(own, gap, glow, gown); }
   vec2 edgeAt(vec2 p, float xn0, float hx, float hh, float r){      // タイルごと：（今の縁の中か, 縁が通った後の残像の強さ）。縁は六角形のタイルのぎざぎざ
@@ -75,7 +76,8 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
     vec2 hc = hexC(vP); float he = hexE(vP, hc), pitch = size.x / grid.x, tb = smoothstep(pitch * .3, pitch * 1.45, he), hz = vh(hc * .1137 + 1.3);      // タイルの縁（tb＝0）・中（1）・タイルごとの明るさのちがい
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .12);
     float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .1) * (.8 + .34 * vFl + .5 * vSw + .6 * vSm) * (.8 + .32 * hz);
-    float seam = tilePulse(hc, time) * gap;
+    level = mix(level, .52 * (.8 + .32 * hz), gap);      // 帯のタイルは、暗い側でも中が見えるくらい明るく
+    float seam = tilePulse(hc, time) * gap * 1.7;
     float h = hash(floor(vCell * grid)), tw = .88 + .12 * sin(time * (.8 + h * 1.8) + h * 40.);
     vec4 lmt = texture2D(light, vCell); vec3 lm = lmt.rgb * 1.5; float lane = lmt.a, li = max(lm.r, max(lm.g, lm.b));   // lane＝矢印のすぐわきの暗い溝（青の上の青・オレンジの上の赤でも埋もれない）
     vec3 col;
@@ -93,7 +95,7 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
       vec3 lit = area * level * tw * inner * (.5 + .7 * core) * glass * (1. - lane * .95) * mix(.1, 1., tb) + (area * .6 + .4) * level * spec * (.42 + .9 * vSw + .5 * vFl) * (1. - lane);
       lit += lm * inner * (1.05 + 1.1 * core) + lm * .18 + vec3(.55, .3, .28) * li * li * inner * core;   // 矢印の芯は白く熱い
       lit += mix(cOpp, cOwn, tOwn) * mix(uLevel.x, uLevel.y, tOwn) * trail * .5 * inner * (.5 + .7 * core) * glass;   // 波が通った後の残像：前の側の色が、少し暗く残る
-      lit += mix(area, vec3(1.), .6) * seam * (.4 + .6 * tb) * inner * (.55 + .8 * core) * (.5 * (uLevel.x + uLevel.y) + .55) + vec3(.85, .93, 1.) * seam * (1. - tb) * inner * .6 + area * (1. - tb) * inner * .26 * (1. - smoothstep(.2, .5, mix(uLevel.x, uLevel.y, own))) * (1. - lane);      // 暗い側のタイルは、縁がうっすら光る（明るい側は縁が暗い溝）   // 境目のタイルは、ひとつずつ、ゆっくり光っては消える（縁は白く）
+      lit += mix(area, vec3(1.), .6) * seam * (.4 + .6 * tb) * inner * (.55 + .8 * core) * (.5 * (uLevel.x + uLevel.y) + .55) + mix(area, vec3(1.), .5) * (1. - smoothstep(pitch * .35, pitch * 1.5, he)) * gap * (.45 + .9 * seam) * inner * .85 + area * (1. - tb) * inner * .26 * (1. - smoothstep(.2, .5, mix(uLevel.x, uLevel.y, own))) * (1. - lane);      // 暗い側のタイルは、縁がうっすら光る（明るい側は縁が暗い溝）   // 境目のタイルは、ひとつずつ、ゆっくり光っては消える（縁は白く）
       col = base * uAlpha + lit + area * level * .035 * (1. - lane);
       gl_FragColor = vec4(col, clamp(uAlpha + .16 * (1. - smoothstep(.1, .8, level)) + li * 1.3 * inner + seam * .25, 0., 1.)) * cov; return;
     } else {
@@ -115,7 +117,7 @@ const HALO_F = `precision highp float; varying vec2 vUv;
     vec2 pp = (cc - .5) * size; vec4 sa = uFixed < 0. ? sideAt(pp, size) : vec4(uFixed, 0., 0., 0.);
     float own = sa.x, gap = sa.y;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .12);
-    vec2 hc = hexC(pp); float tg = tilePulse(hc, time) * gap, te = smoothstep(0., uHex * .9, hexE(pp, hc));
+    vec2 hc = hexC(pp); float tg = tilePulse(hc, time) * gap * 1.7, te = smoothstep(0., uHex * .9, hexE(pp, hc));
     float level = mix(uLevel.x, uLevel.y, own) * (1. - gap * .35) * (.8 + .34 * flowAt(vUv, time) + .5 * sweepAt(vUv, time) + .6 * smokeAt(vUv * vec2(size.x / size.y, 1.) * 2.4, time));
     float h = hash(id), tw = .88 + .12 * sin(time * (.8 + h * 1.8) + h * 40.), fade = smoothstep(.22, .55, fwidth(cg.x));
     vec2 q = f * 2.; float dot_ = mix(exp(-dot(q, q) * .85), .55, fade);
@@ -346,7 +348,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
       const [ex, ey] = at(el), x = ex - bx + el.offsetWidth / 2 - bw / 2, y = -(ey - by + el.offsetHeight / 2 - bh / 2);
       raw.push({ key: k, x, y, w, h }); x0 = Math.min(x0, x - w / 2 - 9); x1 = Math.max(x1, x + w / 2 + 9); y0 = Math.min(y0, y - h / 2 - 9); y1 = Math.max(y1, y + h / 2 + 9);
     }
-    const hx = Math.max(-x0, x1), uh = y1 - y0, hexR = Math.round(Math.max(9, Math.sqrt(hx * 2 * uh / 4200)) * 1.7), uw = Math.round(hx * 2 + 2 * hexR), edge = uh / 2 * .3, amp = .42 * edge, mw = uw, mh = Math.round(uh + 2 * (2 * amp + 14));   // 左右の縁はまっすぐ・手前と奥の縁は波（波の幅の分だけ、上下に余白）
+    const hx = Math.max(-x0, x1), uh = y1 - y0, hexR = Math.round(Math.max(12, (raw.find(z => /:mz:/.test(z.key))?.w || 60) * .3)), uw = Math.round(hx * 2 + 2 * hexR), edge = uh / 2 * .3, amp = .42 * edge, mw = uw, mh = Math.round(uh + 2 * (2 * amp + 14));   // 左右の縁はまっすぐ・手前と奥の縁は波（波の幅の分だけ、上下に余白）
     const ox = 0, oy = Math.round((y0 + y1) / 2), key = mw + 'x' + mh + 'd' + detail + shape + 'h' + hexR;
     if (!mat || key !== matSize) {
       if (mat) { scene.remove(mat.g); mat.dispose(); }
