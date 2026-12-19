@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261219-1155-2f9de950fb';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261219-1155-2f9de950fb';
-import { cpuDecide } from './ai/cpu.js?v=20261219-1155-2f9de950fb';
+import { mountDuel } from './embed.js?v=20261219-1214-a83e96a9ac';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261219-1214-a83e96a9ac';
+import { cpuDecide } from './ai/cpu.js?v=20261219-1214-a83e96a9ac';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];

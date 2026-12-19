@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261219-1155-2f9de950fb';
-import { CARD_POOL } from '../data/cardpool.js?v=20261219-1155-2f9de950fb';
-import { DECKS } from '../data/decks.js?v=20261219-1155-2f9de950fb';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261219-1214-a83e96a9ac';
+import { CARD_POOL } from '../data/cardpool.js?v=20261219-1214-a83e96a9ac';
+import { DECKS } from '../data/decks.js?v=20261219-1214-a83e96a9ac';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -237,6 +237,13 @@ export const SCENES          = [
     first: 0, turn: 3, sides: [{ hand: ['5017', '5244', FILLER, '4821'], fz: '7916' }, { hand: [FILLER, FILLER] }],
     cpu: [], hold: true,
     steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }, { name: '手札抹殺を押す', spec: { do: 'tap', sel: '#hand0 .card.lockbad' }, shots: [800, 2500] }],
+  },
+  {
+    id: 'hn-lock3', title: '使えない手札が3枚：赤い札が交じる並び（重なりの順番）', say: '赤い札（使えない魔法）が3枚、ふつうの札と交じって並ぶ。重なりの順番は、ほかの札と同じ（左の札ほど後ろ）',
+    check: '赤い札が、となりの札の上に出ず、並びの順番どおりに重なる。赤い枠と光は残る',
+    first: 0, turn: 3, sides: [{ hand: ['4821', '5017', '4821', '5244', '4821', FILLER], fz: '7916' }, { hand: [FILLER, FILLER] }],
+    cpu: [], hold: true,
+    steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }],
   },
   {
     id: 'chain-ask', title: 'チェーンできる場面：相手の月の書に、伏せた神の宣告でチェーン', say: '相手が月の書を発動した時、自分の伏せ罠（神の宣告）でチェーンできる。楕円＋正円のデモ版（?btn=oval）では、正円を長押し→YES（光る札をタップ）／NO',
