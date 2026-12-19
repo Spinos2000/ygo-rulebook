@@ -1,4 +1,4 @@
-// 【点々版・ブラック・ホール（演出 12-20）】lab-hole45.js の写し（もとは触らない）。動きと流れはそのまま。空の渦・光の粒・星・筋・吹き飛ぶ粉は、電子盤の点々で描く（環境の層を真上から撮って点の光にする。lab-fxmat.js）。黒い球と札は立体のまま。
+// 【点々版・ブラック・ホール（演出 12-20）】lab-hole45m.js（lab-hole45.js の写し）の、さらに写し。動きと流れはそのまま。空の渦・光の粒・星・筋・吹き飛ぶ粉は、電子盤の点々で描く（環境の層を真上から撮って点の光にする。lab-battle45fm.js）。黒い球と札は立体のまま。
 // ブラック・ホール（作り直し2・先輩のイメージ。段階①アニメーション、効果音は次の段階）。傾く卓の見本 lab-45.html?card=hole で使う。
 // ①小刻みな揺れで札がふわふわ浮く → ②超スローになり画面が宇宙の暗さに → ③中央に真っ黒な球、盤が中心へ引き伸ばされる →
 // ④壊れるモンスターは伸びながら吸い込まれて墓地へ（割らない） → ⑤無重力が解け、残りの札がばらばらに落ちて暗さが明ける → ⑥ずれた札がスッと枠へ戻る
@@ -86,7 +86,7 @@ export function build(ctx) {
   const streaks = softMotes(scene, 640, { order: 2.5 });
   const dustFx = softMotes(scene, 400, { order: 5 });
   ENV = false;
-  const orb = ball(scene); orb.g.traverse(c => c.layers.enable(3));   // 黒い球は立体の札と同じ「物」：普通の絵にも、点々の地図にも（黒い穴として）出す
+  const orb = ball(scene); orb.g.traverse(c => c.layers.enable(3));
   const back = tex(cardBack());
 
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), back); holder.add(card); scene.add(holder); return { holder, card }; };
@@ -94,7 +94,7 @@ export function build(ctx) {
   const cards = list.map((c, i) => ({ ...c, ...make(c.face), i, k: Math.min(c.at.w, c.at.h) / CW, base: c.at.w > c.at.h ? Math.PI / 2 : 0, start: c.destroy ? FIRST + order++ * STEP : 0, r: [0, 1, 2, 3, 4, 5].map(n => H(i * 13 + n)) }));
   const cast = ctx.cast ? { ...make(ctx.cast.face), r: [.4, .7, .2, .8, .5, .3] } : null;
 
-  const C = V(0, 0, 2.1);
+  const QP = new URLSearchParams(location.search), C = V(0, 0, 2.1);   // 穴の中心：卓の真ん中（デモの位置合わせ。lab-fxmat-hole.js）
   // 超スローの時計：浮き始めは普通の速さ → 遅くなる → 落ちる時に戻る
   const STEPMS = 20, table = [0];
   const rate = t => lerp(1, .16, io(seg(t, SLOW, SLOW + 800)) * (1 - io(seg(t, FALL - 100, FALL + 400))));
@@ -141,7 +141,7 @@ export function build(ctx) {
     // 漏斗の喉は、球の真後ろに見える場所へ（目の位置と球を結んだ先）
     if (bg.m.parent) {
       bg.m.parent.updateMatrixWorld(); const cam = bg.m.parent.worldToLocal(camera.position.clone()), k = (cam.z + 1.6) / (cam.z - C.z);
-      eye.set(cam.x + (C.x - cam.x) * k, cam.y + (C.y - cam.y) * k, 0); eye.lerp(V(C.x, C.y, 0), .35); bg.m.position.set(eye.x, eye.y, 0);
+      eye.set(cam.x + (C.x - cam.x) * k, cam.y + (C.y - cam.y) * k, 0); eye.lerp(V(C.x, C.y, 0), +(QP.get('lp') ?? .12)); bg.m.position.set(eye.x, eye.y, 0);
     }
     vortex.begin();
     if (dark > .002) {
@@ -272,7 +272,7 @@ export function build(ctx) {
     st.render(Math.max(shiver, quake, .04 * land));
   };
 
-  const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + 1.55, 2.9); };
+  const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + +(QP.get('cy') ?? -4), +(QP.get('cz') ?? 2.9)); };
   return {
     // 効果音の時刻（秒）：消える・落ちる・枠へ戻る。x は左右の位置（-1〜1）
     cues: (() => {
