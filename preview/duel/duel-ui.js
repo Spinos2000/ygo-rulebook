@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-1129-91c7827667';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261219-1155-2f9de950fb';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -212,7 +212,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* 使えない手札＝枠を赤く光らせる／その原因のカード＝赤い波紋が外へ広がる（先輩 12-18。文字の注意書きの代わり。理由の文は札を押した時の説明に出す） */
 .droot #hand0 .card.lockbad, .card.lockbad { box-shadow: 0 0 0 4px #ff2a2a, 0 0 18px 7px rgba(255,42,42,.95) !important }
 /* 立体の手札の絵（canvas.hand3d・自分の手札は z-index 9）は札の上に描かれるので、色かぶせを持つ札は canvas より上（12）に */
-#hand0 .card.lockbad { z-index: 12 !important }
+/* （12-19 先輩）赤い札も、ほかの札と同じ並びの順番（z-index: var(--z)）のまま。手札の絵は札の下（z8）なので持ち上げなくてよい */
 .droot #hand0 .card > .lock-tint { visibility: visible !important }   /* 立体の手札（lab-hand3d）は札の中身を hidden にする。色かぶせだけは見せる */
 .droot #tray + canvas.hand3d { z-index: 8 !important }   /* 立体の手札の絵を、手札の札（DOM・トレイ z9）の下に。色かぶせが絵の上に出る */
 .card .lock-tint { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,24,24,.66), rgba(215,0,20,.58)); box-shadow: inset 0 0 18px 4px rgba(255,60,50,.95); pointer-events: none; z-index: 30; animation: lockTint 1.1s ease-in-out infinite }
@@ -836,8 +836,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ov-c.ov-ready:disabled { opacity: 1; filter: none; pointer-events: none } .ov-pill { touch-action: none }   /* チェーンの確認：真ん中の丸は飾り（押せない）。左右のタップ・フリックで選ぶ（先輩 12-19） */
 /* 中央の帯（LP・時間・フェイズ）：卓に角度がある時（26度・45度）は、卓から浮かぶホログラムに。真上（hv-look）は今のまま（先輩 12-19） */
 .droot.btn-oval:not(.hv-look) :is(.pstrip, .clock) { background: repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 1px, transparent 1px 3px), linear-gradient(rgba(26,62,116,.78), rgba(10,30,70,.7)) !important; border: 1.5px solid rgba(170,230,255,.95) !important; color: #fff !important;
-  box-shadow: 0 0 10px rgba(90,200,255,.7), inset 0 0 10px rgba(120,210,255,.35), 0 16px 14px -12px rgba(90,200,255,.55) !important; backdrop-filter: blur(1px);
-  transform: perspective(520px) rotateX(16deg); transform-origin: 50% 100%; text-shadow: 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.85) }
+  box-shadow: 0 0 10px rgba(90,200,255,.7), inset 0 0 10px rgba(120,210,255,.35), 0 1px 0 #7fd3f2, 0 2px 0 #3f9fcf, 0 3px 0 #1f6a9a, 0 4px 0 #134a72, 0 5px 0 #0c3556, 0 22px 14px -10px rgba(20,60,130,.55) !important; backdrop-filter: blur(1px); position: relative;
+  transform: perspective(520px) rotateX(-7deg); transform-origin: 50% 100%; text-shadow: 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.85) }
+.droot.btn-oval:not(.hv-look) :is(.pstrip, .clock)::after { content: ""; position: absolute; left: 6%; right: 6%; top: calc(100% + 5px); height: 20px; pointer-events: none; z-index: -1; background: linear-gradient(rgba(130,220,255,.6), rgba(130,220,255,0)); clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%) } /* 卓から立ち上がる光（帯の足もと） */
 .droot.btn-oval:not(.hv-look) .pstrip.me { border-left: 8px solid #ff9a3c !important } .droot.btn-oval:not(.hv-look) .pstrip.opp { border-left: 8px solid #58d4ff !important }
 .droot.btn-oval:not(.hv-look) :is(.pstrip .who, .pstrip .lp, .pstrip .meta, .pstrip .tag, .clock, .clock span) { color: #fff !important; font-weight: 700 !important }
 .droot.btn-oval:not(.hv-look) .pstrip .lp::before { color: #bfeaff !important; font-weight: 700 !important }
@@ -1601,7 +1602,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261219-1129</p>
+    <p class="menu-note ver">版：20261219-1155</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
