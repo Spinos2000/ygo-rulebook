@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>3D演出の時の卓の見せ方（案1・案2）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<style>
+/* 3D演出の時の卓の見せ方のデモ（12-20 先輩）。本物の対戦の卓（電子盤・中央の板・ボタン）に、手札の演出札を押すと本物と同じ道で演出が出る。
+   上のボタンで、演出（リビデ／ブラック・ホール）と卓の見せ方（今の対戦／案1：卓が戻る／案2：点々）を選ぶ。ファイル名が lab- で始まらないので、卓は対戦と同じに傾く */
+:root { --d-bg: #F4F5F7; --d-ink: #0F1B33 }
+html, body { overflow-x: hidden; max-width: 100vw }
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif }
+#bar { position: fixed; left: 0; top: 0; width: 100%; max-width: 100vw; box-sizing: border-box; z-index: 90; display: flex; flex-wrap: wrap; gap: 4px; padding: calc(4px + env(safe-area-inset-top, 0px)) 4px 4px; background: #0c1426 }
+#bar button { flex: 1 1 30%; min-width: 0; min-height: 30px; padding: 0 3px; border: 2px solid #f1c95b; border-radius: 10px; background: #1c2742; color: #ffe9a8; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.1; cursor: pointer }
+#bar button[data-on="1"] { background: #f1c95b; color: #1c1606 }
+#bar p { flex: 1 1 100%; margin: 0; font-size: 11px; font-weight: 700; color: #cfe3ff; line-height: 1.3 }
+#duel-host { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: var(--barh, 120px); max-width: 100vw; overflow-x: clip }
+@media (min-width: 700px) { #bar button { flex: 1 1 0 } }
+#msg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700 }
+[hidden] { display: none !important }
+</style>
+</head>
+<body>
+<nav id="bar" aria-label="演出と卓の見せ方"></nav>
+<div id="duel-host"></div>
+<p id="msg">読み込み中…</p>
+<script>
+/* 差しこみ口の表（fx-table.js）を、デモ用の写しに差しかえる（ブラック・ホールとリビデの2行だけ違う）。ほかのファイルを読み込む前に置く */
+(() => {
+  const q = new URLSearchParams(location.search), card = q.get('card') === 'hole' ? 'hole' : 'living', plan = ['0', '1', '2'].includes(q.get('plan')) ? q.get('plan') : '1';
+  if (q.get('mat') !== 'off' || q.get('card') !== card || q.get('plan') !== plan) { q.set('card', card); q.set('plan', plan); q.set('mat', 'off'); location.replace('fxmat-duel.html?' + q); return; }   // 本物の対戦の電子盤は止める（この画面が、演出つきの写しを敷く）
+  globalThis.__fxmatPlan = plan; globalThis.__fxmatCard = card;
+  const m = document.createElement('script'); m.type = 'importmap';
+  m.textContent = JSON.stringify({ imports: { [new URL('./fx-table.js', location.href).href]: './lab-fxmat-fxtable.js?v=20270197000000' } });
+  document.head.appendChild(m);
+})();
+</script>
+<script type="module">
+import { mountDuel } from './embed.js?v=20261217-1809-97aba2bdca';
+import { buildScene, cpuDecider, actionFor, answerFor } from './ai/scenes.js?v=20261217-1809-97aba2bdca';
+import { mountPanelTable } from './lab-fxmat-table.js?v=20270197000000';
+
+const plan = globalThis.__fxmatPlan, card = globalThis.__fxmatCard;
+if (plan) {
+  const host = document.getElementById('duel-host'), bar = document.getElementById('bar'), msg = document.getElementById('msg');
+  const FILLER = '4821';
+  /* 決まった盤面：自分の手札に演出の札。ブラック・ホール＝両方の場にモンスター／リビデ＝自分の墓地にモンスター4体（選んで呼び戻す） */
+  const sc = card === 'hole'
+    ? { id: 'fxmat-hole', title: 'ブラック・ホール', sides: [{ hand: ['4342', FILLER, '4909'], mzone: ['6118', '4041'] }, { mzone: ['7094', '7193'], set: ['4909'] }], steps: [], cpu: [] }
+    : { id: 'fxmat-living', title: 'リビングデッドの呼び声', sides: [{ hand: [FILLER, '4909'], set: ['4989'], mzone: ['6118'], gy: ['4041', '7094', '7193', '4007'] }, { mzone: ['6076'] }], steps: [], cpu: [] };
+  mountDuel(host, { test: { state: () => buildScene(sc), decide: cpuDecider(sc) } });
+  window.__fxmatAnswer = () => { const S = window.__duel.scene.state(); if (S.pending) { window.__duel.scene.act(answerFor(S)); return true; } return false; };   // 撮影用：選び待ちに「いちばん上」で答える
+  const go = (c, p) => { const q = new URLSearchParams(location.search); q.set('card', c); q.set('plan', p); q.set('mat', 'off'); location.href = 'fxmat-duel.html?' + q; };
+  const note = document.createElement('p'); note.textContent = card === 'hole' ? '手札の「ブラック・ホール」を使う（「▶ 発動」でもよい）' : '伏せてある「リビングデッドの呼び声」を使う（「▶ 発動」でもよい）'; bar.appendChild(note);
+  const btn = (label, on, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.on = on ? '1' : '0'; b.onclick = fn; bar.appendChild(b); return b; };
+  btn('リビデ', card === 'living', () => go('living', plan)); btn('ブラック・ホール', card === 'hole', () => go('hole', plan));
+  btn('今の対戦', plan === '0', () => go(card, '0')); btn('案1 卓が戻る', plan === '1', () => go(card, '1')); btn('案2 点々', plan === '2', () => go(card, '2'));
+  btn('▶ 発動', false, () => { try { const S = window.__duel.scene.state(), a = actionFor(S, { do: 'activate', code: card === 'hole' ? '4342' : '4989' }); if (a) window.__duel.scene.act(a); } catch (e) { console.warn('発動できません', e); } }).id = 'goBtn';
+btn('もう一度', false, () => location.reload());
+  const padTop = () => { host.style.setProperty('--barh', bar.offsetHeight + 'px'); }; padTop(); addEventListener('resize', padTop); new ResizeObserver(padTop).observe(bar);
+  const ready = setInterval(async () => {
+    const sr = host.shadowRoot, board = sr && sr.getElementById('board');
+    if (!board || !board.offsetWidth) return;
+    clearInterval(ready);
+    /* 演出の間は、手札とボタンを下へ下げる（演出に手札がかぶらない）。終わると戻る */
+    const lo = document.createElement('style'); lo.textContent = '.droot canvas.hand3d, .droot #tray, .droot #handHold, .droot #dock, .droot #ovBar { transition: transform .5s ease, opacity .4s ease }  .droot.fx-busy canvas.hand3d, .droot.fx-busy #tray, .droot.fx-busy #handHold, .droot.fx-busy #dock, .droot.fx-busy #ovBar { transform: translateY(46vh) !important; opacity: 0 !important; pointer-events: none }'; sr.appendChild(lo);
+    const tab = /[?&]nomat=1/.test(location.search) ? null : await mountPanelTable(sr); msg.hidden = true; tab && tab.api.setTurn(true);
+  }, 200);
+}
+</script>
+</body>
+</html>

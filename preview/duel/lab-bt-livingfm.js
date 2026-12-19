@@ -1,0 +1,5 @@
+// リビングデッドの呼び声（卓と演出の見せ方デモ用。lab-bt-living.js の写し）。案2の時だけ、点々版の演出（lab-living45d.js）を使う
+import * as a from './lab-living45.js?v=20261217210000';
+import * as b from './lab-living45d.js?v=20270197000000';
+import { battlePart } from './lab-battle45fm.js?v=20270197000000';
+export const { build, load } = battlePart({ code: '4989', kind: 'living', set: true, sound: 'living', spin: true, mod: globalThis.__fxmatPlan === '2' ? b : a });

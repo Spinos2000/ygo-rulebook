@@ -121,7 +121,8 @@ const HALO_F = `precision highp float; varying vec2 vUv;
     col += mix(area, vec3(.8, .86, 1.), .45) * (sm * .55 + sm2 * .3) * lv * .55 * uHalo * (1. - min(1., acc.a * 2.));      // 煙：番の側ほど濃く立ちのぼる（暗い側はうっすら）
     gl_FragColor = vec4(col * hcov, 1.);
   }`;
-const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t; uniform vec3 c, lc;
+const FRFADE = { value: 1 };   // 案1：置き場の枠（光の枠）を、点が溶ける間にすっと消す
+const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t, uFr; uniform vec3 c, lc;
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
   void main(){ vec2 p = (v - .5) * (hf * 2. + 80.); float d = abs(sdBox(p, hf, rad));
     float sh = exp(-pow(abs(sdBox(p - vec2(2., -7.), hf, rad)) / 7., 2.)) * .55;      // 浮いた枠が床に落とす影（少し手前下へずれる）
@@ -134,7 +135,7 @@ const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t; unif
     float aw = max(fwidth(sd), .35), ln = (1. - smoothstep(1.7 - aw, 1.7 + aw, abs(sd)));     // 枠の線：図形でなく、距離から描く＝どの角度・倍率でも縁がなめらか
     float sa = sh * (1. - lit * .5), tb = sa + gl + fa; if (tb + ln < .004) discard;
     vec3 cf = mix(c, vec3(1.), .28), cb = (vec3(0., 0., .02) * sa + c * gl + cf * fa) / max(tb, .0001); float ab = clamp(tb, 0., 1.);
-    float oa = ln + ab * (1. - ln); gl_FragColor = vec4((mix(lc, vec3(1.), .78) * ln + cb * ab * (1. - ln)) / max(oa, .0001), oa); }`;
+    float oa = ln + ab * (1. - ln); gl_FragColor = vec4((mix(lc, vec3(1.), .78) * ln + cb * ab * (1. - ln)) / max(oa, .0001), oa * uFr); }`;
 
 /* 角丸の四角の輪郭の点（曲線の枠） */
 function outline(w, h, r) {
@@ -200,7 +201,7 @@ export class PanelMat {
       if (!fr) {
         const rad = Math.min(f.w, f.h) * .2;
         const hb = HOLO[String(f.key)[0] === '0' ? 'own' : 'opp'];
-        const sm = new THREE.ShaderMaterial({ uniforms: { hf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, rad: { value: rad }, lit: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Vector3(...hb) }, lc: { value: new THREE.Vector3(...hb) } },
+        const sm = new THREE.ShaderMaterial({ uniforms: { uFr: FRFADE, hf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, rad: { value: rad }, lit: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Vector3(...hb) }, lc: { value: new THREE.Vector3(...hb) } },
           transparent: true, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: SHADOW });
         const sh = new THREE.Mesh(new THREE.PlaneGeometry(f.w + 80, f.h + 80), sm); sh.renderOrder = 1;
         this.frameGroup.add(sh);
@@ -386,6 +387,12 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
       for (const f of pending.splice(0)) f(mat);
     }
     mat.g.position.set(bw / 2 - origin[0] + ox, -(bh / 2 - origin[1]) + oy, 0); mat.oy = oy; mat.bw = bw; mat.bh = bh;
+    if (!mat.old) {   // 今までの卓の地（案1：点が消えた所に現れる。点々と同じ3Dの中に敷くので、傾き・形が合う）
+      const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#1B2E57'); gr.addColorStop(1, '#0F1B33'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+      mat.old = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); mat.old.renderOrder = -5; mat.g.add(mat.old);
+    }
+    mat.old.position.set(0, -oy, -4); mat.old.scale.set(bw, bh, 1);
     const list = []; zonePos = new Map();
     for (const f of raw) { const x = f.x - ox, y = f.y - oy; list.push({ key: f.key, x, y, w: f.w * .98, h: f.h * .98 }); zonePos.set(f.key, { x, y, r: Math.min(f.w, f.h) / 2 }); }
     mat.setFrames(list); mat.zonePos = zonePos;
@@ -442,7 +449,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     setDetail(k) { detail = k; },                                  // パネルの細かさ（1＝はじめ・2＝半分・3＝3分の1）
     get detail() { return detail; }, get fps() { return fps; },
     setTurn(m) { mine = !!m; ready(x => x.setTurn(mine)); },
-    setDis(p) { ready(x => { x.uni.uDis.value = p; }); canvas.style.opacity = String(1 - Math.max(0, Math.min(1, (p - .55) / .45))); },     // 案1：0＝電子盤／1＝今までの卓（点が1つずつ消え、最後に枠の光がすっと消える）
+    setDis(p) { FRFADE.value = 1 - Math.max(0, Math.min(1, p * 1.8)); ready(x => { x.uni.uDis.value = p; if (x.old) { x.old.material.opacity = Math.min(1, p * 1.6); x.old.visible = p > .005; } if (x.plate) x.plate.visible = p < .62; }); },     // 案1：0＝電子盤／1＝今までの卓（点が1つずつ消え、最後に枠の光がすっと消える）
     setFx(buf, amt) { ready(x => { x.fxData = buf; x.fxAmtV = amt; x.uni.uFxA.value = amt; }); },     // 案2：演出の絵（点の数ぶんの RGBA）を、点の光の地図へ入れる。amt＝ふだんの光を消す割合
     info() { const x = globalThis.__pmat; return x ? { cols: x.cols, rows: x.rows, W: x.W, H: x.H, oy: x.oy || 0, bw: x.bw || 0, bh: x.bh || 0 } : null; },
     arrow({ from, to, kind = 'target' }) { ready(x => { const a = pos(from), b = pos(to); if (!a || !b) return; const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, ra = Math.min((a.r || 0) * .9, L * .3), rb = Math.min((b.r || 0) * 1.05, L * .3);   // 矢印は置き場の真ん中でなく、札のふちから始まり、相手の札のふちで先が見える
