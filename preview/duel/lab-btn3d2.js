@@ -1,4 +1,4 @@
-// 画面下の楕円ボタン（案A）3Dデモ：ホログラム磨き版（演出 12-20）
+// 画面下の楕円ボタン（案A）3Dデモ：ホログラム磨き版（演出 12-20）。もと：web/btn3d.js（対戦の今の形：BACK｜NEXT(略称)｜END／YES｜CHAIN｜NO・長押しなし／5つ）
 // 先輩「いい感じだ　ボタンのクオリティ上げれる？」→ 形はそのまま、ホログラムを映画のように磨く。web/btn3d.js（対戦）は触らない。
 // 素材の割り当て（docs/3d-rules.md）
 //  メイン背景＝ボタンの下の暗い台（暗い楕円の床・床の細い線・輪と目盛り）
@@ -11,10 +11,13 @@
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
 
 const A = 172, B = 43, R = 52;          // 楕円の半幅・半高（縦:横＝1:4）、正円の半径（px）
+
+export async function mountBtn3d(ov) {
+  try { await document.fonts.load('700 22px Oswald'); await document.fonts.load('700 12px "Zen Kaku Gothic New"'); } catch {}
 const TILT = 26 * Math.PI / 180;        // 卓のふだんの角度
 const FONT = '700 {S}px Oswald, "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 
-const stage = document.getElementById('stage'), cv = document.getElementById('cv'), logEl = document.getElementById('log');
+const cv = document.createElement('canvas'); cv.id = 'ovCv3d'; cv.setAttribute('aria-hidden', 'true'); ov.insertBefore(cv, ov.firstChild);
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -201,84 +204,107 @@ function ripple1(x, y, color, size) {
   m.position.set(x, y, 20); m.renderOrder = 4; m.visible = false; root.add(m); ripples.push({ m, t: ripples.length % 2 ? -.2 : 0, size: size * (ripples.length % 2 ? .78 : 1) });
 }
 
-/* ---- 状態 ---- */
-let mode = 'hand', m = 0, mTarget = 0;                       // m：0=手札あり、1=手札なし
-const pv = {}; const press = { orb: 0, YES: 0, NO: 0, NEXT: 0, END: 0, UL: 0, LL: 0, UR: 0, LR: 0 }, pTarget = { ...press };
-for (const k in press) pv[k] = 0;
+/* ---- 対戦につなぐ：DOM のボタン（押す・長押し・YES/NO・押せない）は上に透明で残し、その状態を毎コマ読んで描く ---- */
+const lblCache = new Map(), planeKey = new WeakMap();
+const cached = (key, mk) => { let t = lblCache.get(key); if (!t) { t = mk(); lblCache.set(key, t); } return t; };
+const setLabel = (plane, key, mk) => { key += fontsOk() ? '' : '|nf'; if (planeKey.get(plane) === key) return;   /* 字体が読めた時にも描き直す（読めない間に別の字体で描いた絵を覚えたままにしない） */ planeKey.set(plane, key); plane.material.map = cached(key, mk); plane.material.needsUpdate = true; };
+const JPFONT = '700 {S}px "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif';
+const fontsOk = () => { try { return document.fonts.check('700 30px Oswald') && document.fonts.check('700 30px "Zen Kaku Gothic New"'); } catch { return true; } };   /* Oswald が読めてから描き直す（読めない間に別の字体で描いて覚えてしまうと、iPhoneでBがRに見える） */
+const nextTex = (sub, col) => tex(130 + PAD, 44 + PAD, (x) => { x.translate((130 + PAD) / 2 - 75, PAD / 2); x.fillStyle = col || ORC; x.shadowColor = ORG; x.textAlign = 'center';
+  const put = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 12; x.fillText(t, 75, y); x.shadowBlur = 5; x.fillText(t, 75, y); x.shadowBlur = 0; x.fillText(t, 75, y); };
+  const crisp = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 0; x.lineJoin = 'round'; x.lineWidth = 3.2; x.strokeStyle = 'rgba(60,18,0,.95)'; x.strokeText(t, 75, y); x.fillStyle = '#ffffff'; x.fillText(t, 75, y); x.lineWidth = 1.3; x.strokeStyle = 'rgba(90,30,0,.9)'; x.strokeText(t, 75, y); };   /* 略称（BP・SP…）は光でにじませず、濃い縁取り＋白で、Bの穴も読めるように（先輩 12-19 BPがRPに見えた） */
+  if (sub) { put('NEXT', 11, 13, 1.5); crisp(sub, 35, sub.length > 2 ? 26 : 38, 3.5); } else put('NEXT', 23, 25, 2.5); });
+const playIcon = () => tex(48, 40, (x) => { x.fillStyle = CYC; x.shadowColor = CYG; x.shadowBlur = 10; x.beginPath(); x.moveTo(15, 8); x.lineTo(34, 20); x.lineTo(15, 32); x.closePath(); x.fill(); });
 const clamp = (v) => Math.min(1, Math.max(0, v));
-const names = { NEXT: 'NEXT（次のフェイズへ）', END: 'END（ターン終了）', CHAIN: 'CHAIN（チェーンを組む）', MENU: 'MENU（メニュー）', UL: '↶（ひとつ戻る）', LL: '⏸（一時停止）', UR: 'LOG（ログ）', LR: 'SURRENDER（降参）' };
+const pv = {}; const press = { orb: 0, YES: 0, NO: 0, NEXT: 0, END: 0, UL: 0, LL: 0, UR: 0, LR: 0 }, pTarget = { ...press }; for (const k in press) pv[k] = 0;
+let mode = 'hand', m = 0, mTarget = 0, ask = false, choice = null, gauge = 0, pressT = 0, wasPress = false;
+const HOLD = 250;
+const $q = (s) => ov.querySelector(s);
+const dom = () => ({ go: $q('[data-hn="go"]'), end: $q('[data-hn="end"]'), c: $q('.ov-c[data-ovc]'), menu: $q('.ov-menu'), back: $q('.ov-l'), undo: $q('.ov-ul'), stop: $q('[data-hn="stop"]'), log: $q('[data-hn="log"]'), sur: $q('[data-hn="surrender"]'), yes: $q('.ov-yes'), no: $q('.ov-no'), pill: $q('.ov-n .ov-pill') });
+const act = (el) => !!el && !el.disabled && el.matches(':active');
+const txt = (el, d) => { const t = el && el.firstChild ? String(el.firstChild.textContent || '').trim() : ''; return t || d; };
 
-function hit(px, py) {                                         // 楕円の中心からのpx（右・上が正）
-  if (Math.hypot(px, py) <= R + 6) return 'orb';
-  if ((px / (A + 4)) ** 2 + (py / (B + 4)) ** 2 > 1) return null;
-  if (mode === 'hand') return ask ? (px < 0 ? 'YES' : 'NO') : (px < 0 ? 'NEXT' : 'END');
-  return px < 0 ? (py >= 0 ? 'UL' : 'LL') : (py >= 0 ? 'UR' : 'LR');
-}
-const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), hitPlane = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshBasicMaterial({ visible: false })); hitPlane.position.z = 12; root.add(hitPlane);
+/* ---- 押した時の光の輪（押した場所） ---- */
 function local(e) {
-  const r = cv.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-  cam.updateMatrixWorld(); root.updateMatrixWorld(true); ray.setFromCamera(ptr, cam);
-  const h = ray.intersectObject(hitPlane)[0]; return h ? root.worldToLocal(h.point.clone()) : null;
+  const r = cv.getBoundingClientRect(); if (!r.width) return null;
+  const p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  cam.updateMatrixWorld(); root.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(); ray.setFromCamera(p, cam);
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshBasicMaterial({ visible: false })); pl.position.z = 12; root.add(pl); pl.updateMatrixWorld(true);
+  const h = ray.intersectObject(pl)[0]; root.remove(pl); pl.geometry.dispose(); return h ? root.worldToLocal(h.point.clone()) : null;
 }
-let holding = null, holdT = 0, ask = false, choice = null, gauge = 0;
-const HOLD = 250;                                            // 長押しの長さ（ms）。対戦の ?btn=oval と同じ
-function setChoice(c, force) { if (c === choice && !force) return; if (choice) pTarget[choice] = 0; choice = c; if (c) pTarget[c] = 1; document.body.classList.toggle('yes', c === 'YES');
-  logEl.textContent = c === 'YES' ? '左へ：YES（離すと、チェーンして発動）' : c === 'NO' ? '右へ：NO（離すと、パス）' : 'YES か NO を選んでください（左へスライド＝YES・右＝NO、押してもOK）'; }
-function closeAsk() { ask = false; gauge = 0; setChoice(null); document.body.classList.remove('yes'); }
-function decide(c) { if (pieces[c]) pieces[c].wp = 0; closeAsk(); logEl.textContent = c === 'YES' ? 'YES：チェーンして発動' : 'NO：パス（チェーンしない）'; ripple(0, 0, c === 'YES' ? 0x5affb4 : 0xff5a4a, R * 2.8); }
-cv.addEventListener('contextmenu', (e) => e.preventDefault());
-cv.addEventListener('pointerdown', (e) => { e.preventDefault(); const p = local(e); if (!p) return; const k = hit(p.x, p.y); if (!k) return;
-  if (k === 'orb' && ask) { closeAsk(); logEl.textContent = 'やめた（元の3つに戻りました）'; return; }
-  holding = k; cv.setPointerCapture(e.pointerId); pTarget[k] = 1; holdT = k === 'orb' && mode === 'hand' ? performance.now() : 0; });
-cv.addEventListener('pointermove', (e) => { if (holding !== 'orb' || !ask) return; const p = local(e); if (!p) return; setChoice(p.x < -34 ? 'YES' : p.x > 34 ? 'NO' : null); });
-const release = (e) => { if (!holding) return; const k = holding; holding = null; pTarget[k] = 0; const p = local(e);
-  if (k === 'orb' && holdT) { holdT = 0; if (ask) { if (choice) decide(choice); else setChoice(null, true); return; } gauge = 0; if (p && hit(p.x, p.y) === 'orb') fire('orb', p); return; }   // 開く前に離した＝ふつうのCHAIN（短押し）
-  if ((k === 'YES' || k === 'NO') && ask) { if (p && hit(p.x, p.y) === k) decide(k); return; }
-  if (p && hit(p.x, p.y) === k) fire(k, p); };
-cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', () => { if (holding) { pTarget[holding] = 0; holding = null; holdT = 0; if (!ask) gauge = 0; } });
-function fire(k, p) {
-  const key2 = k === 'orb' ? (mode === 'hand' ? 'CHAIN' : 'MENU') : k;
-  logEl.textContent = '押した：' + names[key2]; if (pieces[key2]) pieces[key2].wp = 0;
-  if (k === 'orb') ripple(0, 0, mode === 'hand' ? 0xff9a3c : 0x6fc4ff, R * 2.8);
-  else ripple(p.x, p.y, key2 === 'LR' ? 0xff5a4a : key2 === 'NEXT' ? 0xff9a3c : 0x58d4ff, 140);
-}
-function setMode(v) { if (typeof closeAsk === 'function') closeAsk(); mode = v; mTarget = v === 'hand' ? 0 : 1; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === v); logEl.textContent = v === 'hand' ? '手札あり：NEXT｜CHAIN｜END' : '手札なし：↶ ⏸ LOG SURRENDER ＋ MENU'; }
-for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => setMode(b.dataset.mode));
-setMode(new URLSearchParams(location.search).get('mode') === 'low' ? 'low' : 'hand'); m = mTarget;
+ov.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.ov-pill button, .ov-c, .ov-yes, .ov-no'); if (!b || b.disabled) return;
+  if (b.classList.contains('ov-c')) { ripple(0, 0, b.classList.contains('ov-menu') ? 0x6fc4ff : 0xff9a3c, R * 2.8); return; }
+  const p = local(e); if (!p) return; const k = b.dataset.hn;
+  { const pk = b.classList.contains('ov-l') ? 'NEXT' : b.classList.contains('ov-r') ? 'END' : b.classList.contains('ov-yes') ? 'YES' : b.classList.contains('ov-no') ? 'NO' : b.classList.contains('ov-ul') ? 'UL' : b.classList.contains('ov-ll') ? 'LL' : b.classList.contains('ov-ur') ? 'UR' : b.classList.contains('ov-lr') ? 'LR' : ''; if (pieces[pk]) pieces[pk].wp = 0; }
+  ripple(p.x, p.y, k === 'surrender' ? 0xff5a4a : k === 'go' || b.classList.contains('ov-yes') ? (b.classList.contains('ov-yes') ? 0x5affb4 : 0xff9a3c) : b.classList.contains('ov-no') ? 0xff5a4a : 0x58d4ff, 140);
+}, true);
 
-/* ---- 大きさと描画 ---- */
-function resize() {
-  const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
-  const dist = (h / 2) / Math.tan(cam.fov * Math.PI / 360); cam.position.set(0, 0, dist); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
-  const s = Math.min(1, (w - 8) / ((A + 56) * 2)); root.scale.setScalar(s); root.position.y = -4;
+/* ---- 大きさ：画面に合わせて、DOM のボタン（--ovs）と3Dを同じ倍率にする ---- */
+let cw = 0, ch = 0, dpr = 0;
+function layout() {
+  const S = Math.min(1, (innerWidth - 28) / ((A + 56) * 2)); ov.style.setProperty('--ovs', S.toFixed(3));
+  const host = ov.dataset.mode === 'q' ? $q('.ov-q') : $q('.ov-n'); if (!host) return false;
+  const r = host.getBoundingClientRect(); if (r.width < 8) return false;
+  const W = Math.round(Math.min(innerWidth, 540)), H = 240, d = Math.min(devicePixelRatio || 1, 2);
+  if (W !== cw || H !== ch || d !== dpr) { cw = W; ch = H; dpr = d; renderer.setPixelRatio(d); renderer.setSize(W, H, false); cam.aspect = W / H;
+    const dist = (H / 2) / Math.tan(cam.fov * Math.PI / 360); cam.position.set(0, 0, dist); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  cv.style.left = Math.round(r.left + r.width / 2 - W / 2) + 'px'; cv.style.top = Math.round(r.top + r.height / 2 - H / 2) + 'px';
+  root.scale.setScalar(r.width / (2 * A)); root.position.y = 0;
+  return true;
 }
-addEventListener('resize', resize); resize();
-let last = performance.now(), T = 0, nextG = 1.5, glT = 0;
+let nextG = 1.5, glT = 0; let last = performance.now(), T = 0, pAsk = false, pChoice = null, alive = true;
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt; T0.value = T;
+  if (!alive) return; requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (document.hidden || !ov.isConnected || getComputedStyle(ov).display === 'none') { cv.style.visibility = 'hidden'; return; }
+  if (!layout()) { cv.style.visibility = 'hidden'; return; } cv.style.visibility = '';
+  T += dt; T0.value = T;
   if (T > nextG) { glT = .13; GY.value = (Math.random() - .5) * 70; nextG = T + 2.2 + Math.random() * 3.5; } GL.value = glT > 0 ? 1 : 0; glT -= dt;
-  FL.value = .96 + .04 * Math.sin(T * 23) * Math.sin(T * 7.3) + (Math.sin(T * 1.3) > .985 ? -.12 : 0);   // かすかなちらつき
+  FL.value = .96 + .04 * Math.sin(T * 23) * Math.sin(T * 7.3) + (Math.sin(T * 1.3) > .985 ? -.12 : 0);
+  /* DOM の今の状態を読む */
+  const d = dom(); mode = ov.dataset.mode === 'q' ? 'low' : 'hand'; mTarget = mode === 'hand' ? 0 : 1;
+  ask = !!(d.pill && d.pill.classList.contains('ov-yn') && d.yes && !d.yes.hidden);
+  choice = ask && d.c ? (d.c.classList.contains('to-l') ? 'YES' : d.c.classList.contains('to-r') ? 'NO' : null) : null;
+  if (pAsk && !ask && pChoice) { ripple(0, 0, pChoice === 'YES' ? 0x5affb4 : 0xff5a4a, R * 2.8); if (pieces[pChoice]) pieces[pChoice].wp = 0; }
+  pAsk = ask; pChoice = choice;
+  const isPress = !!(d.c && d.c.classList.contains('press'));
+  if (isPress && !wasPress) pressT = now; wasPress = isPress;
+  gauge = ask ? 1 : isPress ? Math.min(1, (now - pressT) / HOLD) : 0;
+  gaugeMat.uniforms.prog.value = gauge;
   m += (mTarget - m) * Math.min(1, dt * 7); if (Math.abs(mTarget - m) < .001) m = mTarget;
+  const want = { orb: act(d.c) || act(d.menu) || isPress, YES: ask && (choice === 'YES' || act(d.yes)), NO: ask && (choice === 'NO' || act(d.no)), NEXT: act(d.back), END: act(d.end), UL: act(d.undo), LL: act(d.stop), UR: act(d.log), LR: act(d.sur) };
+  for (const k in pTarget) pTarget[k] = want[k] ? 1 : 0;
   for (const k in press) { pv[k] += ((pTarget[k] - press[k]) * 520 - pv[k] * 26) * dt; press[k] += pv[k] * dt; }     // ばね：少し沈んでから戻る
-  if (holding === 'orb' && holdT && !ask) { gauge = Math.min(1, (now - holdT) / HOLD); if (gauge >= 1) { ask = true; setChoice(null, true); navigator.vibrate?.(12); } } else if (!ask) gauge = 0;
-  gaugeMat.uniforms.prog.value = ask ? 1 : gauge;
+  const off = { NEXT: !!(d.back && d.back.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
   const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6), so = press.orb;
   const tv = { NEXT: ask ? 0 : ho, END: ask ? 0 : ho, YES: ask ? ho : 0, NO: ask ? ho : 0, UL: lo, LL: lo, UR: lo, LR: lo };
-  for (const k in pieces) { const pc = pieces[k], tgt = tv[k]; pc.vis += (tgt - pc.vis) * Math.min(1, dt * 12); const v = pc.vis, pr = press[k];
+  /* 文字（今の言葉に合わせる） */
+  setLabel(lab.YES, 'YES', () => word('YES', 25, '#d4ffe8', 'rgba(60,255,160,1)')); setLabel(lab.NO, 'NO', () => word('NO', 25, RDC, RDG));
+  setLabel(lab.UR, 'LOG', () => word('LOG', 21, CYC, CYG, 90, 36)); setLabel(orbLab.MENU, 'MENU', () => word('MENU', 22, CYC, CYG, 130, 44));
+  setLabel(lab.NEXT, 'BACK', () => word('BACK', 25, CYC, CYG));
+  const eAgain = txt(d.end, 'END') !== 'END', sAgain = txt(d.sur, 'SURRENDER') !== 'SURRENDER', paused = txt(d.stop, '⏸') === '▶';
+  setLabel(lab.END, eAgain ? 'AGAIN' : 'END', () => word(eAgain ? 'AGAIN?' : 'END', eAgain ? 19 : 25, CYC, CYG));
+  setLabel(lab.LR, sAgain ? 'sAGAIN' : 'SUR', () => word(sAgain ? 'AGAIN?' : 'SURRENDER', sAgain ? 16 : 14, RDC, RDG, 130, 30));
+  setLabel(lab.LL, paused ? 'play' : 'pause', () => paused ? playIcon() : icon('pause', CYC, CYG));
+  const oT = txt(d.c, 'NEXT'), nxs = oT === 'NEXT' && !(d.c && d.c.disabled) ? (ov.dataset.nx || '') : ''; setLabel(orbLab.CHAIN, oT === 'NEXT' ? 'oNEXT|' + nxs : oT, () => oT === 'NEXT' ? nextTex(nxs, '#fff1de') : word(oT, 22, '#fff1de', ORG, 130, 44));
+  for (const k in pieces) { const pc = pieces[k], tgt = tv[k]; pc.vis += (tgt - pc.vis) * Math.min(1, dt * 12); const v = pc.vis, pr = press[k], dim = off[k] ? .38 : 1;
     pc.g.visible = v > .01; pc.g.position.z = -(1 - v) * 16 - pr * 9; pc.scrim.material.opacity = .62 * v;
-    for (const mm of pc.mm) { mm.uniforms.gain.value = v * (1 + Math.max(0, pr) * .5); if (mm.uniforms.hl) mm.uniforms.hl.value = Math.max(0, pr) * .2; }
-    const l = lab[k]; l.material.opacity = v; l.scale.setScalar(1 - pr * .06);
+    for (const mm of pc.mm) { mm.uniforms.gain.value = v * dim * (1 + Math.max(0, pr) * .5); if (mm.uniforms.hl) mm.uniforms.hl.value = Math.max(0, pr) * .2; }
+    const l = lab[k]; l.material.opacity = v * (off[k] ? .5 : 1); l.scale.setScalar(1 - pr * .06);
     if (pc.wp >= 0) { pc.wp += dt / .65; if (pc.wp >= 1) pc.wp = -1; } pc.fm.uniforms.wv.value = pc.wp;
     if (pc.g.visible) { const d0 = (T * 44 + pc.off) % pc.per[pc.per.length - 1]; pc.run.forEach((q, j) => { let d = ((d0 - j * 7) % pc.per[pc.per.length - 1] + pc.per[pc.per.length - 1]) % pc.per[pc.per.length - 1], i = 0; while (i < pc.poly.length - 1 && pc.per[i + 1] < d) i++;
       const P = pc.poly[i], Q = pc.poly[(i + 1) % pc.poly.length], k2 = (d - pc.per[i]) / ((pc.per[i + 1] - pc.per[i]) || 1); q.position.set(P.x + (Q.x - P.x) * k2, P.y + (Q.y - P.y) * k2, 24); q.material.color.copy(pc.fm.uniforms.col.value).lerp(WH, .55); q.material.opacity = q.userData.o * v * .95; }); } }
-  orbLab.CHAIN.material.opacity = clamp(1 - m * 2); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
+  const orbOff = mode === 'hand' && !ask && !!(d.c && d.c.disabled), ready = !!(d.c && d.c.classList.contains('ov-ready')) && !ask, od = orbOff ? .42 : 1;
+  orbLab.CHAIN.material.opacity = clamp(1 - m * 2) * (orbOff ? .55 : 1); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
   orb.position.z = -so * 8; orb.scale.setScalar(1 - so * .045); dust.material.uniforms.mx.value = m;
-  const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) if (mm !== gaugeMat) mm.uniforms.col.value.copy(c);
+  const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) if (mm !== gaugeMat) { mm.uniforms.col.value.copy(c); mm.uniforms.gain.value = od * (ready ? 1 + .22 * (.5 + .5 * Math.sin(T * 5.5)) : 1); }
   meridians.forEach((r, i) => { r.rotation.z = i * Math.PI / 3 + T * .25; r.scale.y = .55 + .45 * Math.abs(Math.cos(T * .6 + i * 1.05)); });
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt / .75; if (r.t < 0) continue; r.m.visible = true; if (r.t >= 1) { root.remove(r.m); r.m.material.dispose(); r.m.geometry.dispose(); ripples.splice(i, 1); continue; }
     const e = 1 - (1 - r.t) ** 3, s = r.size * e + 24; r.m.scale.set(s, s * (r.size > 100 ? 1 : .5), 1); r.m.material.opacity = (1 - r.t) * .85; }
-  renderer.render(scene, cam); requestAnimationFrame(frame);
+  renderer.render(scene, cam);
 }
 requestAnimationFrame(frame);
-document.fonts?.load('700 22px Oswald').catch(() => {});
-window.__btn3d = { setMode, fire, press: (k) => { pTarget[k] = 1; }, release: (k) => { pTarget[k] = 0; }, get mode() { return mode; } };
+return { stop() { alive = false; cv.remove(); renderer.dispose(); } };
+}
