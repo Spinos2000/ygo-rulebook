@@ -278,6 +278,32 @@ export class PanelMat {
   dispose() { this.panels.geometry.dispose(); this.panels.material.dispose(); this.panels.dispose(); this.tex.dispose(); this.tex2.dispose(); this.waveTex.dispose(); this.halo.geometry.dispose(); this.halo.material.dispose(); for (const fr of this.frames.values()) this.dropFrame(fr); this.plate.geometry.dispose(); this.plate.material.dispose(); this.steel.dispose(); }
 }
 
+/* ---------- 中央の光の板（LP・時間・フェイズ）：卓の上に、すき間を空けて浮いて立つ。傾きの行列は卓と同じなので、角度が変わってもずれない（12-19） ----------
+ * 絵（字・枠）は呼ぶ側が canvas に描いて渡す（PLATE の割り付けに合わせる）。ここは置く・立てる・影・今のフェイズの光る印だけ */
+export const PLATE = { ratio: 4.4, cols: 6, x0: .035, x1: .965, topY0: .06, topY1: .56, phY0: .63, phY1: .93, gap: .012 };   // 板の縦横比と、絵の割り付け（0〜1。上が0）
+const markMat = () => new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, asp: { value: 1.6 }, k: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: VERT_P,
+  fragmentShader: `varying vec2 v; uniform float t, asp, k; void main(){ vec2 p = (v - .5) * vec2(asp, 1.); float r = .34; float d = length(max(abs(p) - (vec2(asp, 1.) * .5 - r), 0.)) - r;
+    float fill = (1. - smoothstep(-.03, .02, d)) * (.34 + .12 * sin(t * 5.)); float edge = exp(-abs(d + .02) * 22.) * (.8 + .2 * sin(t * 5.)); float halo = exp(-max(d, 0.) * 7.) * .22;
+    gl_FragColor = vec4(vec3(1., .5, .16) * (fill + edge + halo), 1.) * k; }` });
+const VERT_P = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const softMat = (c, a) => new THREE.ShaderMaterial({ uniforms: { k: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, vertexShader: VERT_P,
+  fragmentShader: `varying vec2 v; uniform float k; void main(){ vec2 d = max(abs(v - .5) * 2. - vec2(.86, .5), 0.); float a = 1. - smoothstep(0., .9, length(d)); gl_FragColor = vec4(vec3(${c}), a * ${a} * k); }` });
+function plateMake(canvas) {
+  const root = new THREE.Group(), tilt = new THREE.Group(), body = new THREE.Group();
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const T = 10;   // 板の厚み（px）
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x1f78b4, transparent: true, opacity: .5, depthWrite: false }));
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+  const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat());
+  slab.renderOrder = 10; glass.renderOrder = 11; mark.renderOrder = 12;
+  body.add(slab, glass, mark); tilt.add(body); root.add(tilt);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), softMat('0.,0.,.015', .85)); shadow.renderOrder = 1;
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: VERT_P,
+    fragmentShader: 'varying vec2 v; void main(){ vec2 d = abs(v - .5) * 2.; float a = (1. - smoothstep(.0, 1., d.x)) * exp(-d.y * 3.2); gl_FragColor = vec4(.35, .78, 1., a * .55); }' }));
+  glow.renderOrder = 2; root.add(shadow, glow);
+  return { root, tilt, body, slab, glass, mark, shadow, glow, tex, T, dispose() { tex.dispose(); for (const m of [slab, glass, mark, shadow, glow]) { m.geometry.dispose(); m.material.dispose(); } } };
+}
+
 /* ---------- 本物の卓に敷く（lab-table3d.js と同じ作り方：盤の傾きの行列を毎コマ読んで、同じカメラで描く） ---------- */
 const DEPTH = 4000, E = 2000;
 /* 枠の位置＝札のいる場所：マスは CSS の translate（列の間隔・左右の置き場の間）で動くので、その分も足す */
@@ -310,6 +336,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   };
   let detail = detail0, shape = shape0, mat = null, matSize = '', raf = 0, dead = false, size = '', mine = true, zonePos = new Map(), boardNow = null;
   const pending = [];   // 作る前に呼ばれた操作
+  const plate = { canvas: null, p: null, rev: 0, seen: 0, cur: 0, shown: 0, op: 1 };   // 中央の光の板
 
   let fps = 0, fN = 0, fT = 0;
   function frame(now) {
@@ -348,11 +375,40 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     for (const f of raw) { const x = f.x - ox, y = f.y - oy; list.push({ key: f.key, x, y, w: f.w * .98, h: f.h * .98 }); zonePos.set(f.key, { x, y, r: Math.min(f.w, f.h) / 2 }); }
     mat.setFrames(list); mat.zonePos = zonePos;
     mat.update(now, now / 1000);
+    plateDraw(now, board, droot, cs, origin, bw, bh, raw);
     renderer.render(scene, camera);
+  }
+  /* 中央の光の板：相手の手前の列と自分の列の真ん中に、卓から少し浮かせて置く。立てる角度は卓の傾きに合わせる */
+  function plateDraw(now, board, droot, cs, origin, bw, bh, raw) {
+    if (!plate.canvas) { if (plate.p) plate.p.root.visible = false; return; }
+    if (!plate.p) { plate.p = plateMake(plate.canvas); scene.add(plate.p.root); }
+    const P = plate.p;
+    const bandEl = board.querySelector('#pmBand'), op = bandEl ? parseFloat(getComputedStyle(bandEl).opacity) : 1;   // 演出の間は消える（fx-plugin が帯の透明度を下げる）
+    const over = !!droot.querySelector('#result:not([hidden])');
+    const opp = raw.filter(f => /^1:mz:/.test(f.key)), own = raw.filter(f => /^0:mz:/.test(f.key));
+    if (!opp.length || !own.length || over || !(op > .02)) { P.root.visible = false; return; }
+    const oppLow = Math.min(...opp.map(f => f.y - f.h / 2)), ownTop = Math.max(...own.map(f => f.y + f.h / 2)), avail = oppLow - ownTop;
+    const x0 = Math.min(...own.map(f => f.x - f.w / 2)), x1 = Math.max(...own.map(f => f.x + f.w / 2));
+    const m5 = (cs.transform.match(/matrix3d\(([^)]+)\)/) || [])[1], mm = m5 ? m5.split(',').map(Number) : null, th0 = mm ? Math.abs(Math.atan2(mm[6], mm[5])) : 0, th = Math.min(1.1, th0 * 1.6);   // 卓の傾き。th0＝本当の角度、th＝板の置き方に使う値（26度で約0.72）   // 卓の傾き（ラジアン）
+    const w = .96 * Math.min(x1 - x0, avail * .94 * PLATE.ratio / Math.max(.5, Math.cos(th))), h = w / PLATE.ratio;
+    const lift = 14 + 44 * Math.min(1, th / .72), cx = (x0 + x1) / 2, yBase = ownTop + (avail - h * Math.max(.5, Math.cos(th))) / 2 - lift * Math.tan(th) * .9;   // 浮かせた分、画面で上へずれて見えるので、手前へ戻す
+    const ox = bw / 2 - origin[0], oy = -(bh / 2 - origin[1]);
+    P.root.visible = true; P.root.position.set(cx + ox, yBase + oy, lift);
+    P.tilt.rotation.x = Math.max(.32, th * .75 + .1);
+    P.body.position.y = h / 2; P.slab.scale.set(w, h, P.T); P.slab.position.z = -P.T / 2 - .3; P.glass.scale.set(w, h, 1); P.glass.position.z = .4;
+    if (plate.seen !== plate.rev) { plate.seen = plate.rev; P.tex.needsUpdate = true; }
+    plate.shown += (plate.cur - plate.shown) * Math.min(1, .16);
+    const L = PLATE, cw = (L.x1 - L.x0 - L.gap * (L.cols - 1)) / L.cols, mx = L.x0 + (plate.shown + .5) * cw + plate.shown * L.gap;
+    P.mark.scale.set(cw * w * 1.02, (L.phY1 - L.phY0) * h * 1.04, 1); P.mark.position.set((mx - .5) * w, (.5 - (L.phY0 + L.phY1) / 2) * h, 1.2);
+    P.mark.material.uniforms.asp.value = (cw * w) / ((L.phY1 - L.phY0) * h); P.mark.material.uniforms.t.value = now / 1000; P.mark.material.uniforms.k.value = op;
+    P.glass.material.opacity = op; P.slab.material.opacity = .5 * op;
+    const dy = h * Math.cos(P.tilt.rotation.x);   // 立てた板の、卓の上での前後の幅
+    P.shadow.position.set(0, dy * .2, -lift + .6); P.shadow.scale.set(w * 1.08, dy * .6 + 16, 1); P.shadow.material.uniforms.k.value = op;
+    P.glow.position.set(0, -4, -lift + .8); P.glow.scale.set(w * 1.02, 20, 1); P.glow.material.opacity = op;
   }
   const ready = f => { if (mat) f(mat); else pending.push(f); };
   const pos = p => typeof p === 'string' ? zonePos.get(p) || null : p || null;
-  function stop() { if (dead) return; dead = true; cancelAnimationFrame(raf); style.remove(); canvas.remove(); if (mat) { scene.remove(mat.g); mat.dispose(); mat = null; } renderer.dispose(); const b = root.getElementById?.('board'); if (b) b.style.zIndex = ''; }
+  function stop() { if (dead) return; dead = true; if (plate.p) { scene.remove(plate.p.root); plate.p.dispose(); plate.p = null; } cancelAnimationFrame(raf); style.remove(); canvas.remove(); if (mat) { scene.remove(mat.g); mat.dispose(); mat = null; } renderer.dispose(); const b = root.getElementById?.('board'); if (b) b.style.zIndex = ''; }
   canvas.addEventListener('webglcontextlost', () => { console.warn('[電子パネル] 描く面が失われた'); stop(); });
   raf = requestAnimationFrame(frame);
   return {
@@ -365,6 +421,8 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     x.arrow({ ax: a.x + dx / L * ra, ay: a.y + dy / L * ra, bx: b.x - dx / L * rb, by: b.y - dy / L * rb, kind, from: typeof from === 'string' ? from : null, to: typeof to === 'string' ? to : null }); }); },
     glow(key, on = true, kind) { ready(x => x.glow(key, on, kind)); },
     clear() { ready(x => x.clear()); },
+    setPlate(canvas) { plate.canvas = canvas || null; plate.rev++; },   // 中央の板の絵（PLATE の割り付けに合わせて描いた canvas）。描き直したら plateTouch()
+    plateTouch() { plate.rev++; }, plateCur(k) { plate.cur = k; },
   };
 }
 

@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261219-1813-4502e6ac59';
-import { watchSlow } from './solid.js?v=20261219-1813-4502e6ac59';
-import { layTilt } from './board-tilt.js?v=20261219-1813-4502e6ac59';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261219-1856-92cd8bea80';
+import { watchSlow } from './solid.js?v=20261219-1856-92cd8bea80';
+import { layTilt } from './board-tilt.js?v=20261219-1856-92cd8bea80';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270180000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270190000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -36,13 +36,8 @@ const WIDE = `
 #board .phase-axis .pa-mark, #board .phase-axis .pa-line { display: none !important }
 #board .phase-axis .pa-tick { background: linear-gradient(rgba(34, 74, 130, .62), rgba(16, 40, 80, .5)) !important; color: #fff !important; border-color: rgba(170, 230, 255, .9) !important; font-weight: 700 !important }
 #board .phase-axis .pa-tick.cur { background: linear-gradient(rgba(255, 130, 40, .78), rgba(190, 70, 10, .66)) !important; border-color: rgba(255, 210, 160, .95) !important; box-shadow: 0 0 11px rgba(255, 150, 60, .85), inset 0 0 8px rgba(255, 190, 120, .5) }
-/* 中央の帯（LP・時間）：卓に寝た絵ではなく、卓の縁（根元）からこちら向きに立つ板に見せる（先輩 12-19）。卓の傾きで縮んだ縦を元に戻し（--ups）、根元を軸に起こす。厚み・根元から立ち上がる光・足もとの光を付ける */
-#pmBand { transform-origin: 50% 100%; transform: translateY(-15px) scaleY(calc(var(--ups, 1.3) * 1.2)); filter: drop-shadow(0 22px 5px rgba(0, 4, 20, .85)) }   /* 板を少し起こして浮かせ、卓に影を落とす（影は残す：先輩 12-19） */
-#pmBand > div { box-shadow: 0 0 9px rgba(90, 200, 255, .65), inset 0 0 9px rgba(120, 210, 255, .35), 0 1px 0 #7fd3f2, 0 2px 0 #3f9fcf, 0 3px 0 #1f6a9a, 0 4px 0 #134a72, 0 5px 0 #0c3556, 0 6px 0 #082640 }
-#pmBand .lp.me { box-shadow: 0 0 9px rgba(255, 150, 60, .7), inset 0 0 9px rgba(255, 170, 90, .35), 0 1px 0 #ffc89a, 0 2px 0 #d9822f, 0 3px 0 #8f4a12, 0 4px 0 #5c2c08, 0 5px 0 #3d1c05, 0 6px 0 #2a1203 }
-#board .phase-axis { z-index: 5 }
-/* 帯のうしろの光の幕（::before）は無し（先輩 12-19） */
-#pmBand::after { content: ""; position: absolute; left: -2%; right: -2%; bottom: -4px; height: 7px; z-index: -1; pointer-events: none; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, rgba(190, 240, 255, .95), rgba(110, 210, 255, .5) 45%, transparent 72%); box-shadow: 0 9px 9px 4px rgba(0, 8, 30, .85) }
+/* 中央の帯（LP・時間・フェイズ）は、マットの3D（lab-panelmat.js の光の板）が描く（先輩 12-19）。ここの DOM は数字を読む元と、演出の透明度の合図としてだけ残し、見えなくする */
+#pmBand, #board .phase-axis { visibility: hidden !important }
 #trayLbl { display: inline-block; padding: 2px 12px; border-radius: 9px; background: #0b1226e6; color: #fff !important; font-weight: 700 !important; text-shadow: 0 1px 2px #000; opacity: 1 !important }
 #board .zone.mz .zl, #board .zone.st .zl { display: none !important }
 #board .zl, #board .pl { opacity: 1 !important; color: #eaf9ff !important; font-weight: 700 !important; letter-spacing: .02em; text-shadow: 0 0 3px rgba(0, 10, 30, .95), 0 0 6px rgba(0, 10, 30, .9), 0 0 9px rgba(110, 215, 255, .95); filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .6)) }
@@ -93,6 +88,49 @@ export async function mountPanelTable(root) {
       { const m = (getComputedStyle(board).transform.match(/matrix3d\(([^)]+)\)/) || [])[1]; const c = m && Number(m.split(',')[5]); const u = c > .3 ? Math.min(1.6, 1 / c) : 1.3; if (el.dataset.ups !== u.toFixed(2)) { el.dataset.ups = u.toFixed(2); el.style.setProperty('--ups', u.toFixed(3)); } } // 卓の傾きで縮んだ縦の分だけ起こす
     };
 
+    /* 中央の光の板の絵（canvas）：数字・名前・時間・フェイズの字を、DOMの欄から読んで描く。変わった時だけ描き直す（時間は毎秒1回） */
+    const PL = mod.PLATE, PW = 1280, PH = Math.round(PW / PL.ratio), cv = root.ownerDocument.createElement('canvas'); cv.width = PW; cv.height = PH;
+    const g2 = cv.getContext('2d'); let psig = '';
+    const rr = (x, y, w, h, r) => { g2.beginPath(); g2.moveTo(x + r, y); g2.arcTo(x + w, y, x + w, y + h, r); g2.arcTo(x + w, y + h, x, y + h, r); g2.arcTo(x, y + h, x, y, r); g2.arcTo(x, y, x + w, y, r); g2.closePath(); };
+    const FJ = '700 {S}px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif', FO = '700 {S}px Oswald, "Zen Kaku Gothic New", sans-serif';
+    const paint = () => {
+      const board = root.getElementById('board'); if (!board) return;
+      const el = board.querySelector('#pmBand'), ax = board.querySelector('.phase-axis'); if (!el) return;
+      const q = s => (el.querySelector(s) && el.querySelector(s).textContent || '').trim();
+      const ticks = ax ? [...ax.querySelectorAll('.pa-tick')] : [], cur = Math.max(0, ticks.findIndex(t => t.classList.contains('cur'))), hit = !!el.querySelector('.lp.opp b.hit'), hitMe = !!el.querySelector('.lp.me b.hit');
+      const d = root.querySelector('.droot'), myTurn = d && d.classList.contains('turn-me');
+      const sig = [q('.lp.opp small'), q('.lp.opp b'), q('.lp.me small'), q('.lp.me b'), q('.clock .t'), q('.clock .a'), cur, hit, hitMe, myTurn, ticks.map(t => t.textContent).join()].join('|');
+      api.plateCur(cur); if (sig === psig) return; psig = sig;
+      g2.clearRect(0, 0, PW, PH);
+      // 板の地：うす青い透けた板＋細かい走査線＋まわりの光る縁
+      rr(4, 4, PW - 8, PH - 8, 34); const bg = g2.createLinearGradient(0, 0, 0, PH); bg.addColorStop(0, 'rgba(30,84,150,.5)'); bg.addColorStop(1, 'rgba(12,36,82,.42)'); g2.fillStyle = bg; g2.fill();
+      g2.lineWidth = 5; g2.strokeStyle = 'rgba(170,230,255,.95)'; g2.shadowColor = 'rgba(90,200,255,.9)'; g2.shadowBlur = 16; g2.stroke(); g2.shadowBlur = 0;
+      g2.save(); rr(4, 4, PW - 8, PH - 8, 34); g2.clip(); g2.fillStyle = 'rgba(255,255,255,.06)'; for (let y = 0; y < PH; y += 6) g2.fillRect(0, y, PW, 2); g2.restore();
+      const X = f => f * PW, Y = f => f * PH, ty0 = Y(PL.topY0), th = Y(PL.topY1) - ty0;
+      const cell = (x0, x1, col, fillA, fillB, glow) => { rr(X(x0), ty0, X(x1) - X(x0), th, 24); const gr = g2.createLinearGradient(0, ty0, 0, ty0 + th); gr.addColorStop(0, fillA); gr.addColorStop(1, fillB); g2.fillStyle = gr; g2.fill(); g2.lineWidth = 4; g2.strokeStyle = col; g2.shadowColor = glow; g2.shadowBlur = 14; g2.stroke(); g2.shadowBlur = 0; };
+      const text = (t, x, y, font, sz, col, align, glow) => { g2.font = font.replace('{S}', sz); g2.textAlign = align; g2.textBaseline = 'middle'; g2.shadowColor = glow || 'rgba(0,10,30,.95)'; g2.shadowBlur = glow ? 14 : 5; g2.fillStyle = col; g2.fillText(t, x, y); g2.shadowBlur = 0; g2.fillText(t, x, y); };
+      // 相手のLP（左）・時間（中）・自分のLP（右）
+      cell(.05, .385, 'rgba(170,230,255,.95)', 'rgba(34,74,130,.66)', 'rgba(16,40,80,.55)', 'rgba(90,200,255,.7)');
+      cell(.405, .595, 'rgba(170,230,255,.9)', 'rgba(34,74,130,.66)', 'rgba(16,40,80,.55)', 'rgba(90,200,255,.6)');
+      cell(.615, .95, 'rgba(255,200,150,.95)', 'rgba(120,56,16,.7)', 'rgba(78,34,8,.58)', 'rgba(255,150,60,.75)');
+      const cy = ty0 + th / 2;
+      text(q('.lp.opp small') || 'CPU', X(.07), cy, FJ, 46, '#eaf9ff', 'left', 'rgba(110,215,255,.9)');
+      text(q('.lp.opp b'), X(.365), cy + 4, FO, 112, hit ? '#ff8a80' : '#fff', 'right', 'rgba(110,215,255,.9)');
+      text(q('.clock .t'), X(.5), cy - 20, FO, 64, '#fff', 'center', 'rgba(110,215,255,.9)');
+      text(q('.clock .a'), X(.5), cy + 36, FO, 40, '#dff4ff', 'center', 'rgba(110,215,255,.8)');
+      text(q('.lp.me small') || 'YOU', X(.635), cy, FJ, 46, '#fff3e4', 'left', 'rgba(255,170,90,.9)');
+      text(q('.lp.me b'), X(.93), cy + 4, FO, 112, hitMe ? '#ff8a80' : '#fff', 'right', 'rgba(255,170,90,.9)');
+      // フェイズの列（今のフェイズの光る印は、3D側の板が滑って光らせる）
+      const cw = (PL.x1 - PL.x0 - PL.gap * (PL.cols - 1)) / PL.cols, py0 = Y(PL.phY0), ph = Y(PL.phY1) - py0, names = ticks.length ? ticks.map(t => t.textContent.trim()) : ['DP', 'SP', 'M1', 'BP', 'M2', 'EP'];
+      for (let k = 0; k < PL.cols; k++) {
+        const x0 = PL.x0 + k * (cw + PL.gap); rr(X(x0), py0, X(cw), ph, 22); g2.fillStyle = k === cur ? 'rgba(255,130,40,.5)' : 'rgba(10,30,70,.62)'; g2.fill(); g2.lineWidth = 3.5; g2.strokeStyle = k === cur ? 'rgba(255,210,160,.95)' : 'rgba(170,230,255,.8)'; g2.stroke();
+        text(names[k] || '', X(x0 + cw / 2), py0 + ph / 2 + 2, FO, 62, k === cur ? '#fff' : k < cur ? '#b9d7ee' : '#e6f8ff', 'center', k === cur ? 'rgba(255,160,70,.95)' : 'rgba(110,215,255,.8)');
+      }
+      api.plateTouch();
+    };
+    api.setPlate(cv);
+    try { root.ownerDocument.fonts.load(FO.replace('{S}', 40)); root.ownerDocument.fonts.load(FJ.replace('{S}', 40)); root.ownerDocument.fonts.ready.then(() => { psig = ''; }); } catch { /* 字体が無くても描く */ }
+
     /* 盤が描き直されて板が消えたら、その場で入れ直す（待たずに戻す。待つと、描き直しの多い場面で板が消えたままに見える） */
     let mo = null, moOn = null; const watchBoard = () => { const b = root.getElementById('board'); if (!b || b === moOn) return; if (mo) mo.disconnect(); moOn = b; mo = new MutationObserver(() => { if (!b.querySelector(':scope > #pmBand')) { try { band(); } catch { /* 次の周期で入る */ } } }); mo.observe(b, { childList: true }); };
 
@@ -112,7 +150,7 @@ export async function mountPanelTable(root) {
     };
     droot0.addEventListener('panelmat', onMat);
 
-    every(() => { if (!api.alive) stop(); }, 1000); every(band, 300); every(turn, 250); every(watchBoard, 300); band(); turn(); watchBoard();
+    every(() => { if (!api.alive) stop(); }, 1000); every(band, 300); every(paint, 250); every(turn, 250); every(watchBoard, 300); band(); turn(); watchBoard();
     const stop = () => { unwatch(); timers.forEach(clearInterval); if (mo) mo.disconnect(); droot0.removeEventListener('panelmat', onMat); api.stop(); style.remove(); root.getElementById('pmBand')?.remove(); mark(false); };
     const unwatch = watchSlow(root, () => { console.warn('[電子パネル] この端末では遅いので、今の卓に戻す'); stop(); });
     return { stop, api };
