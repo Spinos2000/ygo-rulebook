@@ -347,28 +347,38 @@ export class PanelMat {
 
 /* ---------- 中央の光の板（LP・時間・フェイズ）：卓の上に、すき間を空けて浮いて立つ。傾きの行列は卓と同じなので、角度が変わってもずれない（12-19） ----------
  * 絵（字・枠）は呼ぶ側が canvas に描いて渡す（PLATE の割り付けに合わせる）。ここは置く・立てる・影・今のフェイズの光る印だけ */
-export const PLATE = { ratio: 4.4, cols: 6, x0: .035, x1: .965, topY0: .06, topY1: .56, phY0: .63, phY1: .93, gap: .012 };   // 板の縦横比と、絵の割り付け（0〜1。上が0）
+export const PLATE = { ratio: 4.4, cols: 6, x0: .035, x1: .965, topY0: .06, topY1: .56, phY0: .63, phY1: .93, gap: .02, top: [[.05, .385, 0], [.405, .595, 0], [.615, .95, 1]], pad: 20 };   // 板の縦横比と、絵の割り付け（0〜1。上が0）。top＝LP・時間・LP の横の幅（3つ目は橙）
+/** 独立して浮く板の一覧：{x0,x1,y0,y1,warm}（0〜1・上が0）。LP・時間・LP と フェイズ6つ（外を囲む大きい板は無い） */
+export const plateCells = () => { const L = PLATE, cw = (L.x1 - L.x0 - L.gap * (L.cols - 1)) / L.cols, out = [];
+  for (const [x0, x1, warm] of L.top) out.push({ x0, x1, y0: L.topY0, y1: L.topY1, warm });
+  for (let k = 0; k < L.cols; k++) { const x0 = L.x0 + k * (cw + L.gap); out.push({ x0, x1: x0 + cw, y0: L.phY0, y1: L.phY1, warm: 0, ph: k }); } return out; };
 const markMat = () => new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, asp: { value: 1.6 }, k: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: VERT_P,
   fragmentShader: `varying vec2 v; uniform float t, asp, k; void main(){ vec2 p = (v - .5) * vec2(asp, 1.); float r = .34; float d = length(max(abs(p) - (vec2(asp, 1.) * .5 - r), 0.)) - r;
     float fill = (1. - smoothstep(-.03, .02, d)) * (.34 + .12 * sin(t * 5.)); float edge = exp(-abs(d + .02) * 22.) * (.8 + .2 * sin(t * 5.)); float halo = exp(-max(d, 0.) * 7.) * .22;
     gl_FragColor = vec4(vec3(1., .5, .16) * (fill + edge + halo), 1.) * k; }` });
 const VERT_P = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 const softMat = (c, a) => new THREE.ShaderMaterial({ uniforms: { k: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, vertexShader: VERT_P,
-  fragmentShader: `varying vec2 v; uniform float k; void main(){ vec2 d = max(abs(v - .5) * 2. - vec2(.86, .5), 0.); float a = 1. - smoothstep(0., .9, length(d)); gl_FragColor = vec4(vec3(${c}), a * ${a} * k); }` });
+  fragmentShader: `varying vec2 v; uniform float k; void main(){ vec2 d = max(abs(v - .5) * 2. - vec2(.7, .4), 0.); float a = 1. - smoothstep(0., .9, length(d)); gl_FragColor = vec4(vec3(${c}), a * ${a} * k); }` });
+const glowMat = () => new THREE.ShaderMaterial({ uniforms: { k: { value: 1 }, c: { value: new THREE.Color(.35, .78, 1) } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: VERT_P,
+  fragmentShader: 'varying vec2 v; uniform float k; uniform vec3 c; void main(){ vec2 d = abs(v - .5) * 2.; float a = (1. - smoothstep(.0, 1., d.x)) * exp(-d.y * 3.2); gl_FragColor = vec4(c, a * .7 * k); }' });
+const rrShape = (w, h, r) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; r = Math.min(r, x, y); s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s; };
 function plateMake(canvas) {
-  const root = new THREE.Group(), tilt = new THREE.Group(), body = new THREE.Group();
+  const L = PLATE, root = new THREE.Group(), tilt = new THREE.Group(), body = new THREE.Group();
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const T = 10;   // 板の厚み（px）
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x1f78b4, transparent: true, opacity: .5, depthWrite: false }));
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
-  const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat());
-  slab.renderOrder = 10; glass.renderOrder = 11; mark.renderOrder = 12;
-  body.add(slab, glass, mark); tilt.add(body); root.add(tilt);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), softMat('0.,0.,.015', .85)); shadow.renderOrder = 1;
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: VERT_P,
-    fragmentShader: 'varying vec2 v; void main(){ vec2 d = abs(v - .5) * 2.; float a = (1. - smoothstep(.0, 1., d.x)) * exp(-d.y * 3.2); gl_FragColor = vec4(.35, .78, 1., a * .55); }' }));
-  glow.renderOrder = 2; root.add(shadow, glow);
-  return { root, tilt, body, slab, glass, mark, shadow, glow, tex, T, dispose() { tex.dispose(); for (const m of [slab, glass, mark, shadow, glow]) { m.geometry.dispose(); m.material.dispose(); } } };
+  const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat()); mark.renderOrder = 12;
+  body.add(mark); tilt.add(body); root.add(tilt);
+  const px = L.pad / 1280, py = L.pad / (1280 / L.ratio);
+  const cells = plateCells().map(c => {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })); g.renderOrder = 11;
+    const u0 = c.x0 - px, u1 = c.x1 + px, v0 = 1 - (c.y1 + py), v1 = 1 - (c.y0 - py), uv = g.geometry.attributes.uv;   // 光る縁の分まで、この板の絵を切り出す
+    uv.setXY(0, u0, v1); uv.setXY(1, u1, v1); uv.setXY(2, u0, v0); uv.setXY(3, u1, v0); uv.needsUpdate = true;
+    const slab = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: c.warm ? 0xb4601f : 0x1f78b4, transparent: true, opacity: .5, depthWrite: false })); slab.renderOrder = 10;
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), softMat('0.,0.,.015', .85)); shadow.renderOrder = 1;
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat()); glow.renderOrder = 2; if (c.warm) glow.material.uniforms.c.value.set(1, .62, .26);
+    body.add(slab, g); root.add(shadow, glow); return { c, g, slab, shadow, glow, key: '' };
+  });
+  return { root, tilt, body, cells, mark, tex, T, dispose() { tex.dispose(); mark.geometry.dispose(); mark.material.dispose(); for (const k of cells) for (const m of [k.g, k.slab, k.shadow, k.glow]) { m.geometry.dispose(); m.material.dispose(); } } };
 }
 
 /* ---------- 本物の卓に敷く（lab-table3d.js と同じ作り方：盤の傾きの行列を毎コマ読んで、同じカメラで描く） ---------- */
@@ -462,16 +472,22 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     const ox = bw / 2 - origin[0], oy = -(bh / 2 - origin[1]);
     P.root.visible = true; P.root.position.set(cx + ox, yBase + oy, lift);
     P.tilt.rotation.x = Math.max(.32, th * .75 + .1);
-    P.body.position.y = h / 2; P.slab.scale.set(w, h, P.T); P.slab.position.z = -P.T / 2 - .3; P.glass.scale.set(w, h, 1); P.glass.position.z = .4;
+    P.body.position.y = h / 2;
     if (plate.seen !== plate.rev) { plate.seen = plate.rev; P.tex.needsUpdate = true; }
     plate.shown += (plate.cur - plate.shown) * Math.min(1, .16);
     const L = PLATE, cw = (L.x1 - L.x0 - L.gap * (L.cols - 1)) / L.cols, mx = L.x0 + (plate.shown + .5) * cw + plate.shown * L.gap;
     P.mark.scale.set(cw * w * 1.02, (L.phY1 - L.phY0) * h * 1.04, 1); P.mark.position.set((mx - .5) * w, (.5 - (L.phY0 + L.phY1) / 2) * h, 1.2);
     P.mark.material.uniforms.asp.value = (cw * w) / ((L.phY1 - L.phY0) * h); P.mark.material.uniforms.t.value = now / 1000; P.mark.material.uniforms.k.value = op;
-    P.glass.material.opacity = op; P.slab.material.opacity = .5 * op;
-    const dy = h * Math.cos(P.tilt.rotation.x);   // 立てた板の、卓の上での前後の幅
-    P.shadow.position.set(0, dy * .2, -lift + .6); P.shadow.scale.set(w * 1.08, dy * .6 + 16, 1); P.shadow.material.uniforms.k.value = op;
-    P.glow.position.set(0, -4, -lift + .8); P.glow.scale.set(w * 1.02, 20, 1); P.glow.material.opacity = op;
+    const rx = P.tilt.rotation.x, dy = h * Math.cos(rx), pk = Math.round(w) + '', padx = L.pad / 1280 * w, pady = L.pad / (1280 / L.ratio) * h;
+    for (const k of P.cells) {   // 板は1枚ずつ別。それぞれに厚み・影・下の光の筋がある
+      const c = k.c, bw2 = (c.x1 - c.x0) * w, bh2 = (c.y1 - c.y0) * h, cxp = ((c.x0 + c.x1) / 2 - .5) * w, cyp = (.5 - (c.y0 + c.y1) / 2) * h;
+      if (k.key !== pk) { k.key = pk; k.slab.geometry.dispose(); k.slab.geometry = new THREE.ExtrudeGeometry(rrShape(bw2, bh2, 22 / 1280 * w), { depth: P.T, bevelEnabled: false, curveSegments: 6 }); }
+      k.slab.position.set(cxp, cyp, -P.T - .3); k.g.scale.set(bw2 + 2 * padx, bh2 + 2 * pady, 1); k.g.position.set(cxp, cyp, .4);
+      k.g.material.opacity = op; k.slab.material.opacity = .5 * op;
+      const v0 = 1 - c.y1, v1 = 1 - c.y0;   // 板の下の縁・上の縁（板の高さに対する割合）
+      k.shadow.position.set(cxp, (v0 + v1) / 2 * dy, -lift + .6); k.shadow.scale.set(bw2 * 1.1, (v1 - v0) * dy * .9 + 16, 1); k.shadow.material.uniforms.k.value = op;
+      k.glow.position.set(cxp, v0 * dy - 5, -lift + .8); k.glow.scale.set(bw2 * 1.04, 22, 1); k.glow.material.uniforms.k.value = op;
+    }
   }
   const ready = f => { if (mat) f(mat); else pending.push(f); };
   const pos = p => typeof p === 'string' ? zonePos.get(p) || null : p || null;
