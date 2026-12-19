@@ -285,10 +285,10 @@ export const PLATE = { ratio: 4.4, cols: 6, x0: .035, x1: .965, topY0: .06, topY
 export const plateCells = () => { const L = PLATE, cw = (L.x1 - L.x0 - L.gap * (L.cols - 1)) / L.cols, out = [];
   for (const [x0, x1, warm] of L.top) out.push({ x0, x1, y0: L.topY0, y1: L.topY1, warm });
   for (let k = 0; k < L.cols; k++) { const x0 = L.x0 + k * (cw + L.gap); out.push({ x0, x1: x0 + cw, y0: L.phY0, y1: L.phY1, warm: 0, ph: k }); } return out; };
-const markMat = () => new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, asp: { value: 1.6 }, k: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: VERT_P,
-  fragmentShader: `varying vec2 v; uniform float t, asp, k; void main(){ vec2 p = (v - .5) * vec2(asp, 1.); float r = .34; float d = length(max(abs(p) - (vec2(asp, 1.) * .5 - r), 0.)) - r;
+const markMat = () => new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, asp: { value: 1.6 }, k: { value: 1 }, col: { value: new THREE.Color(1, .5, .16) } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: VERT_P,
+  fragmentShader: `varying vec2 v; uniform float t, asp, k; uniform vec3 col; void main(){ vec2 p = (v - .5) * vec2(asp, 1.); float r = .34; float d = length(max(abs(p) - (vec2(asp, 1.) * .5 - r), 0.)) - r;
     float fill = (1. - smoothstep(-.03, .02, d)) * (.34 + .12 * sin(t * 5.)); float edge = exp(-abs(d + .02) * 22.) * (.8 + .2 * sin(t * 5.)); float halo = exp(-max(d, 0.) * 7.) * .22;
-    gl_FragColor = vec4(vec3(1., .5, .16) * (fill + edge + halo), 1.) * k; }` });
+    gl_FragColor = vec4(col * (fill + edge + halo), 1.) * k; }` });
 const VERT_P = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 const softMat = (c, a) => new THREE.ShaderMaterial({ uniforms: { k: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, vertexShader: VERT_P,
   fragmentShader: `varying vec2 v; uniform float k; void main(){ vec2 d = max(abs(v - .5) * 2. - vec2(.7, .4), 0.); float a = 1. - smoothstep(0., .9, length(d)); gl_FragColor = vec4(vec3(${c}), a * ${a} * k); }` });
@@ -346,7 +346,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   };
   let detail = detail0, shape = shape0, mat = null, matSize = '', raf = 0, dead = false, size = '', mine = true, zonePos = new Map(), boardNow = null;
   const pending = [];   // 作る前に呼ばれた操作
-  const plate = { canvas: null, p: null, rev: 0, seen: 0, cur: 0, shown: 0, op: 1 };   // 中央の光の板
+  const plate = { canvas: null, p: null, rev: 0, seen: 0, cur: 0, shown: 0, trail: 0, op: 1, last: -1, t0: -9e9, up: [0, 0, 0, 0, 0, 0] };   // 中央の光の板
 
   let fps = 0, fN = 0, fT = 0;
   function frame(now) {
@@ -407,15 +407,19 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     P.tilt.rotation.x = Math.max(.32, th * .75 + .1);
     P.body.position.y = h / 2;
     if (plate.seen !== plate.rev) { plate.seen = plate.rev; P.tex.needsUpdate = true; }
-    plate.shown += (plate.cur - plate.shown) * Math.min(1, .16);
-    const L = PLATE, cw = (L.x1 - L.x0 - L.gap * (L.cols - 1)) / L.cols, mx = L.x0 + (plate.shown + .5) * cw + plate.shown * L.gap;
-    P.mark.scale.set(cw * w * 1.02, (L.phY1 - L.phY0) * h * 1.04, 1); P.mark.position.set((mx - .5) * w, (.5 - (L.phY0 + L.phY1) / 2) * h, 1.2);
-    P.mark.material.uniforms.asp.value = (cw * w) / ((L.phY1 - L.phY0) * h); P.mark.material.uniforms.t.value = now / 1000; P.mark.material.uniforms.k.value = op;
+    if (plate.last !== plate.cur) { if (plate.last >= 0) plate.t0 = now; plate.last = plate.cur; }   // フェイズが進んだ：光が流れて、次の板が浮いてふわっと強く光る
+    plate.shown += (plate.cur - plate.shown) * Math.min(1, .16); plate.trail += (plate.shown - plate.trail) * Math.min(1, .07);
+    const L = PLATE, cw = (L.x1 - L.x0 - L.gap * (L.cols - 1)) / L.cols, step = cw + L.gap, fl = Math.max(0, 1 - Math.max(0, now - plate.t0 - 250) / 650), lead = plate.shown, tail = Math.min(plate.trail, lead);
+    const mx0 = L.x0 + tail * step + cw / 2, mx1 = L.x0 + lead * step + cw / 2, span = (mx1 - mx0) + cw * 1.02;   // 光の筋：前の板から今の位置まで伸びて、追いついて縮む
+    P.mark.scale.set(span * w, (L.phY1 - L.phY0) * h * 1.04, 1); P.mark.position.set(((mx0 + mx1) / 2 - .5) * w, (.5 - (L.phY0 + L.phY1) / 2) * h, 1.2 + 7);
+    P.mark.material.uniforms.asp.value = (span * w) / ((L.phY1 - L.phY0) * h); P.mark.material.uniforms.t.value = now / 1000; P.mark.material.uniforms.k.value = op * (1 + 1.1 * fl);
+    P.mark.material.uniforms.col.value.set(mine ? 1 : .3, mine ? .5 : .72, mine ? .16 : 1);   // 自分の番は橙・相手の番は青
     const rx = P.tilt.rotation.x, dy = h * Math.cos(rx), pk = Math.round(w) + '', padx = L.pad / 1280 * w, pady = L.pad / (1280 / L.ratio) * h;
     for (const k of P.cells) {   // 板は1枚ずつ別。それぞれに厚み・影・下の光の筋がある
       const c = k.c, bw2 = (c.x1 - c.x0) * w, bh2 = (c.y1 - c.y0) * h, cxp = ((c.x0 + c.x1) / 2 - .5) * w, cyp = (.5 - (c.y0 + c.y1) / 2) * h;
       if (k.key !== pk) { k.key = pk; k.slab.geometry.dispose(); k.slab.geometry = new THREE.ExtrudeGeometry(rrShape(bw2, bh2, 22 / 1280 * w), { depth: P.T, bevelEnabled: false, curveSegments: 6 }); }
-      k.slab.position.set(cxp, cyp, -P.T - .3); k.g.scale.set(bw2 + 2 * padx, bh2 + 2 * pady, 1); k.g.position.set(cxp, cyp, .4);
+      let up = 0; if (c.ph != null) { const tg = c.ph === plate.cur ? 1 : 0; plate.up[c.ph] += (tg - plate.up[c.ph]) * .14; up = plate.up[c.ph] * 7; }   // 今のフェイズの板は少し浮く
+      k.slab.position.set(cxp, cyp, -P.T - .3 + up); k.g.scale.set(bw2 + 2 * padx, bh2 + 2 * pady, 1); k.g.position.set(cxp, cyp, .4 + up);
       k.g.material.opacity = op; k.slab.material.opacity = .5 * op;
       const v0 = 1 - c.y1, v1 = 1 - c.y0;   // 板の下の縁・上の縁（板の高さに対する割合）
       k.shadow.position.set(cxp, (v0 + v1) / 2 * dy, -lift + .6); k.shadow.scale.set(bw2 * 1.1, (v1 - v0) * dy * .9 + 16, 1); k.shadow.material.uniforms.k.value = op;

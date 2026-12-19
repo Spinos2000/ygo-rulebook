@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261219-2315-2e96acae0d';
-import { fullThink } from './ai/levels.js?v=20261219-2315-2e96acae0d';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261219-2315-2e96acae0d';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261219-2315-2e96acae0d';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261219-2315-2e96acae0d';
-import { createFxPlugin } from './fx-plugin.js?v=20261219-2315-2e96acae0d';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261219-2315-2e96acae0d';
-import { sigKey } from './sig.js?v=20261219-2315-2e96acae0d';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261219-2315-2e96acae0d';
-import { firstEntrance } from './aces.js?v=20261219-2315-2e96acae0d';
-import { RULINGS } from './data/rulings.js?v=20261219-2315-2e96acae0d';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261219-2315-2e96acae0d';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261219-2315-2e96acae0d';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261219-2315-2e96acae0d';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261219-2332-181752cbdc';
+import { fullThink } from './ai/levels.js?v=20261219-2332-181752cbdc';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261219-2332-181752cbdc';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261219-2332-181752cbdc';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261219-2332-181752cbdc';
+import { createFxPlugin } from './fx-plugin.js?v=20261219-2332-181752cbdc';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261219-2332-181752cbdc';
+import { sigKey } from './sig.js?v=20261219-2332-181752cbdc';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261219-2332-181752cbdc';
+import { firstEntrance } from './aces.js?v=20261219-2332-181752cbdc';
+import { RULINGS } from './data/rulings.js?v=20261219-2332-181752cbdc';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261219-2332-181752cbdc';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261219-2332-181752cbdc';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261219-2332-181752cbdc';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261219-2315-2e96acae0d';
+import { joinSiteRoom } from './net/site-room.js?v=20261219-2332-181752cbdc';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261219-2315-2e96acae0d';
-import { CARD_POOL } from './data/cardpool.js?v=20261219-2315-2e96acae0d';
-import { DECKS } from './data/decks.js?v=20261219-2315-2e96acae0d';
-import { SCRIPTS } from './cards/index.js?v=20261219-2315-2e96acae0d';
+} from './engine/game.js?v=20261219-2332-181752cbdc';
+import { CARD_POOL } from './data/cardpool.js?v=20261219-2332-181752cbdc';
+import { DECKS } from './data/decks.js?v=20261219-2332-181752cbdc';
+import { SCRIPTS } from './cards/index.js?v=20261219-2332-181752cbdc';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1271,7 +1271,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261219-2315-2e96acae0d', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261219-2332-181752cbdc', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1770,7 +1770,7 @@ function startCue() {
   (async () => {
     try {
       await wait(250);
-      await banner(S.turnPlayer === 0 ? 'あなたの先攻' : 'CPUの先攻', S.turnPlayer === 0 ? 'me' : 'opp', 1100);
+      if (!HN) await banner(S.turnPlayer === 0 ? 'あなたの先攻' : 'CPUの先攻', S.turnPlayer === 0 ? 'me' : 'opp', 1100);
       if (S === g) { const t = lineFor(persona, S.turnPlayer === CPU ? 'first' : 'second'); speak(t); await new Promise(r => setTimeout(r, readMs(t) + 600)); }
     } catch (e) { console.error(e); }
     fxN = Math.max(0, fxN - 1); fxBlock();
@@ -2263,7 +2263,7 @@ function renderDock() {
   if (isRemote(actorOf(S)) || oppWaiting()) {
     actor.textContent = netMode() ? `${NAME(OPP())}が${S.pending ? '選んでいます' : '考え中'}` : 'CPUが考え中';
     actor.classList.add('thinking');
-    hint.textContent = !isRemote(actorOf(S)) ? (oppWait.act ? `${PHASE_LABEL[S.phase]}` : 'チェーン1に応答するか考え中') : S.window.kind === 'priority' && S.chain.length ? `チェーン${S.chain.length}に応答するか考え中` : S.pending ? '何を選ぶか考え中' : `${PHASE_LABEL[S.phase]}`;
+    hint.textContent = !isRemote(actorOf(S)) ? (oppWait.act ? (HN ? '' : `${PHASE_LABEL[S.phase]}`) : 'チェーン1に応答するか考え中') : S.window.kind === 'priority' && S.chain.length ? `チェーン${S.chain.length}に応答するか考え中` : S.pending ? '何を選ぶか考え中' : `${PHASE_LABEL[S.phase]}`;
     setGo(netMode() ? `${NAME(OPP())}の番` : 'CPUの番', '考え中…', null, { disabled: true });
     return;
   }
@@ -2296,7 +2296,8 @@ function renderDock() {
   const me = S.turnPlayer;
   dock.classList.add('free');
   if (eb) eb.hidden = !legal.some(x => x.type === 'endTurn' || (x.type === 'nextPhase' && x.to === 'end'));
-  actor.innerHTML = `<span class="who">${esc(cpuMode() ? 'あなた' : NAME(me))}の</span>${esc(PHASE_LABEL[S.phase])}`; // 狭い画面（360以下）では「あなたの」を出さない（欠けて読めないので）
+  actor.innerHTML = HN ? '' : `<span class="who">${esc(cpuMode() ? 'あなた' : NAME(me))}の</span>${esc(PHASE_LABEL[S.phase])}`;   // 試作版：フェイズ名は中央の板が見せる（ここには出さない）
+  // // 狭い画面（360以下）では「あなたの」を出さない（欠けて読めないので）
   hint.textContent = S.turn === 1 && S.phase === 'main1' ? '先攻1ターン目はバトルフェイズに入れません' : S.phase === 'battle' ? '攻撃するモンスターを押す' : 'カードを押すと、できる操作が出ます';
   const others = [];
   if (S.phase === 'main1') { others.push({ l: 'バトルへ', a: { type: 'nextPhase', to: 'battle' } }, { l: 'エンドへ', a: { type: 'nextPhase', to: 'end' } }); }
@@ -2386,7 +2387,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261219-2315-2e96acae0d';
+const DUEL_BUILD = '20261219-2332-181752cbdc';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-82ee0be717';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2642,7 +2643,7 @@ function netEvent(u, e) {
     // 読み直して同じ部屋に入り直した時（resumed）：開始の帯は出さず、「つなぎ直しました」を少し出す（MEMEの知らせの形）
     if (e.resumed && u.link && u.link.giveUpPending) netNote('<b>🏳 降参しています…</b><span>相手の画面に届くと決着します</span><button type="button" class="btn small ghost" data-net="quit">やめてCPU戦へ</button>'); // 降参を送ったあとに読み直した
     else if (e.resumed) { netNote('<b>📡 つなぎ直しました。続きから再開します</b>'); const nt = net; setTimeout(() => { if (net === nt && $('#netNote') && /つなぎ直しました/.test($('#netNote').textContent)) netNote(''); }, 3000); }
-    else banner(S.turnPlayer === ME() ? 'あなたの先攻' : `${NAME(OPP())}の先攻`, S.turnPlayer === ME() ? 'me' : 'opp', 1100);
+    else if (!HN) banner(S.turnPlayer === ME() ? 'あなたの先攻' : `${NAME(OPP())}の先攻`, S.turnPlayer === ME() ? 'me' : 'opp', 1100);
   } else if (e.type === 'remote') { if (net) { u.lastSeen = Date.now(); commit(e.state); render(); } }
   else if (e.type === 'end') { netForget(); if (net) netEndNote(e.winner); }
   else if (e.type === 'rematchAsked') { if (net) net.oppAsked = true; if (net && S && S.winner !== null) renderDock(); if (net && S && S.winner !== null) netNote(`<b>${esc(net.oppName)}さんが、もう一度を申し込んでいます</b><button type="button" class="btn small primary" data-net="ask">受ける</button><button type="button" class="btn small ghost" data-net="quit">やめる</button>`); }
@@ -2973,7 +2974,7 @@ const B3D = BO && BTN !== 'flat';
 let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝出せない（楕円のまま）
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
-  import('./btn3d.js?v=20261219-2315-2e96acae0d').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  import('./btn3d.js?v=20261219-2332-181752cbdc').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -3861,8 +3862,8 @@ function playPendingMoves() {
         const text = cpuMode() ? (P.turn === 0 ? 'あなたのターン' : 'CPUのターン') : `${NAME(P.turn)}のターン`;
         const drawing = pendingSummons.some(j => j && j.handAdd && j.p === P.turn && sortsHand(P.turn));
         await seqStep('banner', drawing ? 1 : 1000); // ドローと続けて出す帯は、ドローの列に合わせる
-        if (drawing) banner(text, (P.turn === 0 ? 'me' : 'opp') + ' with-draw', 1600, $('.droot')); // 待たずに、すぐドローの演出へ
-        else await banner(text, P.turn === 0 ? 'me' : 'opp', 1000);
+        if (drawing) { if (!HN) banner(text, (P.turn === 0 ? 'me' : 'opp') + ' with-draw', 1600, $('.droot')); } // 待たずに、すぐドローの演出へ
+        else if (!HN) await banner(text, P.turn === 0 ? 'me' : 'opp', 1000);   // 試作版：ターンの表示は中央の板が見せる
       }
     } catch (e) { console.error(e); }
     const l = $('.fly-layer'); if (l) l.innerHTML = '';
