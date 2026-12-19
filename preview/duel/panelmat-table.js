@@ -4,11 +4,11 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261219-2149-dee5f74ff5';
-import { watchSlow } from './solid.js?v=20261219-2149-dee5f74ff5';
-import { layTilt } from './board-tilt.js?v=20261219-2149-dee5f74ff5';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261219-2315-2e96acae0d';
+import { watchSlow } from './solid.js?v=20261219-2315-2e96acae0d';
+import { layTilt } from './board-tilt.js?v=20261219-2315-2e96acae0d';
 
-const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270190100000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-panelmat.js', MAT_V = '20270190300000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
@@ -126,7 +126,7 @@ export async function mountPanelTable(root) {
       api.plateTouch();
     };
     api.setPlate(cv);
-    try { root.ownerDocument.fonts.load(FO.replace('{S}', 40)); root.ownerDocument.fonts.load(FJ.replace('{S}', 40)); root.ownerDocument.fonts.ready.then(() => { psig = ''; }); } catch { /* 字体が無くても描く */ }
+    try { root.ownerDocument.fonts.load(FO.replace('{S}', 40)); root.ownerDocument.fonts.load(FJ.replace('{S}', 40)); root.ownerDocument.fonts.ready.then(() => { psig = ''; }); root.ownerDocument.fonts.addEventListener('loadingdone', () => { psig = ''; }); } catch { /* 字体が無くても描く */ }
 
     /* 盤が描き直されて板が消えたら、その場で入れ直す（待たずに戻す。待つと、描き直しの多い場面で板が消えたままに見える） */
     let mo = null, moOn = null; const watchBoard = () => { const b = root.getElementById('board'); if (!b || b === moOn) return; if (mo) mo.disconnect(); moOn = b; mo = new MutationObserver(() => { if (!b.querySelector(':scope > #pmBand')) { try { band(); } catch { /* 次の周期で入る */ } } }); mo.observe(b, { childList: true }); };

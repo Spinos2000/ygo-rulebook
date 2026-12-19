@@ -170,12 +170,13 @@ function ripple(x, y, color, size) {
 /* ---- 対戦につなぐ：DOM のボタン（押す・長押し・YES/NO・押せない）は上に透明で残し、その状態を毎コマ読んで描く ---- */
 const lblCache = new Map(), planeKey = new WeakMap();
 const cached = (key, mk) => { let t = lblCache.get(key); if (!t) { t = mk(); lblCache.set(key, t); } return t; };
-const setLabel = (plane, key, mk) => { if (planeKey.get(plane) === key) return; planeKey.set(plane, key); plane.material.map = cached(key, mk); plane.material.needsUpdate = true; };
+const setLabel = (plane, key, mk) => { key += fontsOk() ? '' : '|nf'; if (planeKey.get(plane) === key) return;   /* 字体が読めた時にも描き直す（読めない間に別の字体で描いた絵を覚えたままにしない） */ planeKey.set(plane, key); plane.material.map = cached(key, mk); plane.material.needsUpdate = true; };
 const JPFONT = '700 {S}px "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif';
+const fontsOk = () => { try { return document.fonts.check('700 30px Oswald') && document.fonts.check('700 30px "Zen Kaku Gothic New"'); } catch { return true; } };   /* Oswald が読めてから描き直す（読めない間に別の字体で描いて覚えてしまうと、iPhoneでBがRに見える） */
 const nextTex = (sub, col) => tex(150, 44, (x) => { x.fillStyle = col || ORC; x.shadowColor = ORG; x.textAlign = 'center';
   const put = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 12; x.fillText(t, 75, y); x.shadowBlur = 5; x.fillText(t, 75, y); x.shadowBlur = 0; x.fillText(t, 75, y); };
-  const crisp = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 0; x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = 'rgba(70,22,0,.95)'; x.strokeText(t, 75, y); x.fillStyle = '#ffffff'; x.fillText(t, 75, y); };   /* 略称（BP・SP…）は光でにじませず、濃い縁取り＋白で、Bの穴も読めるように（先輩 12-19 BPがRPに見えた） */
-  if (sub) { put('NEXT', 11, 13, 1.5); crisp(sub, 36, sub.length > 2 ? 24 : 30, 2.5); } else put('NEXT', 23, 25, 2.5); });
+  const crisp = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 0; x.lineJoin = 'round'; x.lineWidth = 3.2; x.strokeStyle = 'rgba(60,18,0,.95)'; x.strokeText(t, 75, y); x.fillStyle = '#ffffff'; x.fillText(t, 75, y); x.lineWidth = 1.3; x.strokeStyle = 'rgba(90,30,0,.9)'; x.strokeText(t, 75, y); };   /* 略称（BP・SP…）は光でにじませず、濃い縁取り＋白で、Bの穴も読めるように（先輩 12-19 BPがRPに見えた） */
+  if (sub) { put('NEXT', 11, 13, 1.5); crisp(sub, 35, sub.length > 2 ? 26 : 38, 3.5); } else put('NEXT', 23, 25, 2.5); });
 const playIcon = () => tex(48, 40, (x) => { x.fillStyle = CYC; x.shadowColor = CYG; x.shadowBlur = 10; x.beginPath(); x.moveTo(15, 8); x.lineTo(34, 20); x.lineTo(15, 32); x.closePath(); x.fill(); });
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const press = { orb: 0, YES: 0, NO: 0, NEXT: 0, END: 0, UL: 0, LL: 0, UR: 0, LR: 0 }, pTarget = { ...press };
@@ -241,6 +242,8 @@ function frame(now) {
   const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6), so = press.orb;
   const tv = { NEXT: ask ? 0 : ho, END: ask ? 0 : ho, YES: ask ? ho : 0, NO: ask ? ho : 0, UL: lo, LL: lo, UR: lo, LR: lo };
   /* 文字（今の言葉に合わせる） */
+  setLabel(lab.YES, 'YES', () => word('YES', 25, '#d4ffe8', 'rgba(60,255,160,1)')); setLabel(lab.NO, 'NO', () => word('NO', 25, RDC, RDG));
+  setLabel(lab.UR, 'LOG', () => word('LOG', 21, CYC, CYG, 90, 36)); setLabel(orbLab.MENU, 'MENU', () => word('MENU', 22, CYC, CYG, 130, 44));
   setLabel(lab.NEXT, 'BACK', () => word('BACK', 25, CYC, CYG));
   const eAgain = txt(d.end, 'END') !== 'END', sAgain = txt(d.sur, 'SURRENDER') !== 'SURRENDER', paused = txt(d.stop, '⏸') === '▶';
   setLabel(lab.END, eAgain ? 'AGAIN' : 'END', () => word(eAgain ? 'AGAIN?' : 'END', eAgain ? 19 : 25, CYC, CYG));

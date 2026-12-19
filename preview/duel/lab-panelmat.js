@@ -400,8 +400,8 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     const oppLow = Math.min(...opp.map(f => f.y - f.h / 2)), ownTop = Math.max(...own.map(f => f.y + f.h / 2)), avail = oppLow - ownTop;
     const x0 = Math.min(...own.map(f => f.x - f.w / 2)), x1 = Math.max(...own.map(f => f.x + f.w / 2));
     const m5 = (cs.transform.match(/matrix3d\(([^)]+)\)/) || [])[1], mm = m5 ? m5.split(',').map(Number) : null, th0 = mm ? Math.abs(Math.atan2(mm[6], mm[5])) : 0, th = Math.min(1.1, th0 * 1.6);   // 卓の傾き。th0＝本当の角度、th＝板の置き方に使う値（26度で約0.72）   // 卓の傾き（ラジアン）
-    const w = .96 * Math.min(x1 - x0, avail * .94 * PLATE.ratio / Math.max(.5, Math.cos(th))), h = w / PLATE.ratio;
-    const lift = 14 + 44 * Math.min(1, th / .72), cx = (x0 + x1) / 2, yBase = ownTop + (avail - h * Math.max(.5, Math.cos(th))) / 2 - lift * Math.tan(th) * .9;   // 浮かせた分、画面で上へずれて見えるので、手前へ戻す
+    const w = .672 * Math.min(x1 - x0, avail * .94 * PLATE.ratio / Math.max(.5, Math.cos(th))), h = w / PLATE.ratio;
+    const lift = 5 + 9 * Math.min(1, th / .72), cx = (x0 + x1) / 2, yBase = ownTop + (avail - h * Math.max(.5, Math.cos(th))) / 2 - lift * Math.tan(th) * .9;   // 浮かせた分、画面で上へずれて見えるので、手前へ戻す
     const ox = bw / 2 - origin[0], oy = -(bh / 2 - origin[1]);
     P.root.visible = true; P.root.position.set(cx + ox, yBase + oy, lift);
     P.tilt.rotation.x = Math.max(.32, th * .75 + .1);
