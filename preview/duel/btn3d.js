@@ -172,7 +172,7 @@ const lblCache = new Map(), planeKey = new WeakMap();
 const cached = (key, mk) => { let t = lblCache.get(key); if (!t) { t = mk(); lblCache.set(key, t); } return t; };
 const setLabel = (plane, key, mk) => { if (planeKey.get(plane) === key) return; planeKey.set(plane, key); plane.material.map = cached(key, mk); plane.material.needsUpdate = true; };
 const JPFONT = '700 {S}px "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif';
-const nextTex = (sub) => tex(150, 44, (x) => { x.font = FONT.replace('{S}', sub ? 21 : 25); x.letterSpacing = (sub ? 2.1 : 2.5) + 'px'; x.fillStyle = ORC; x.shadowColor = ORG;
+const nextTex = (sub, col) => tex(150, 44, (x) => { x.font = FONT.replace('{S}', sub ? 21 : 25); x.letterSpacing = (sub ? 2.1 : 2.5) + 'px'; x.fillStyle = col || ORC; x.shadowColor = ORG;
   const y = sub ? 15 : 23; x.shadowBlur = 12; x.fillText('NEXT', 75, y); x.shadowBlur = 5; x.fillText('NEXT', 75, y); x.shadowBlur = 0; x.fillText('NEXT', 75, y);
   if (sub) { x.font = JPFONT.replace('{S}', 12); x.letterSpacing = '0px'; x.shadowBlur = 8; x.fillStyle = '#ffe6c4'; x.fillText(sub, 75, 35); x.shadowBlur = 0; x.fillText(sub, 75, 35); } });
 const playIcon = () => tex(48, 40, (x) => { x.fillStyle = CYC; x.shadowColor = CYG; x.shadowBlur = 10; x.beginPath(); x.moveTo(15, 8); x.lineTo(34, 20); x.lineTo(15, 32); x.closePath(); x.fill(); });
@@ -181,7 +181,7 @@ const press = { orb: 0, YES: 0, NO: 0, NEXT: 0, END: 0, UL: 0, LL: 0, UR: 0, LR:
 let mode = 'hand', m = 0, mTarget = 0, ask = false, choice = null, gauge = 0, pressT = 0, wasPress = false;
 const HOLD = 250;
 const $q = (s) => ov.querySelector(s);
-const dom = () => ({ go: $q('[data-hn="go"]'), end: $q('[data-hn="end"]'), c: $q('.ov-c[data-ovc]'), menu: $q('.ov-menu'), undo: $q('[data-hn="undo"]'), stop: $q('[data-hn="stop"]'), log: $q('[data-hn="log"]'), sur: $q('[data-hn="surrender"]'), yes: $q('.ov-yes'), no: $q('.ov-no'), pill: $q('.ov-n .ov-pill') });
+const dom = () => ({ go: $q('[data-hn="go"]'), end: $q('[data-hn="end"]'), c: $q('.ov-c[data-ovc]'), menu: $q('.ov-menu'), back: $q('.ov-l'), undo: $q('.ov-ul'), stop: $q('[data-hn="stop"]'), log: $q('[data-hn="log"]'), sur: $q('[data-hn="surrender"]'), yes: $q('.ov-yes'), no: $q('.ov-no'), pill: $q('.ov-n .ov-pill') });
 const act = (el) => !!el && !el.disabled && el.matches(':active');
 const txt = (el, d) => { const t = el && el.firstChild ? String(el.firstChild.textContent || '').trim() : ''; return t || d; };
 
@@ -233,19 +233,19 @@ function frame(now) {
   gauge = ask ? 1 : isPress ? Math.min(1, (now - pressT) / HOLD) : 0;
   gaugeMat.uniforms.prog.value = gauge;
   m += (mTarget - m) * Math.min(1, dt * 7); if (Math.abs(mTarget - m) < .001) m = mTarget;
-  const want = { orb: act(d.c) || act(d.menu) || isPress, YES: ask && (choice === 'YES' || act(d.yes)), NO: ask && (choice === 'NO' || act(d.no)), NEXT: act(d.go), END: act(d.end), UL: act(d.undo), LL: act(d.stop), UR: act(d.log), LR: act(d.sur) };
+  const want = { orb: act(d.c) || act(d.menu) || isPress, YES: ask && (choice === 'YES' || act(d.yes)), NO: ask && (choice === 'NO' || act(d.no)), NEXT: act(d.back), END: act(d.end), UL: act(d.undo), LL: act(d.stop), UR: act(d.log), LR: act(d.sur) };
   for (const k in pTarget) pTarget[k] = want[k] ? 1 : 0;
   for (const k in press) press[k] += (pTarget[k] - press[k]) * Math.min(1, dt * 22);
-  const off = { NEXT: !!(d.go && d.go.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
+  const off = { NEXT: !!(d.back && d.back.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
   const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6), so = press.orb;
   const tv = { NEXT: ask ? 0 : ho, END: ask ? 0 : ho, YES: ask ? ho : 0, NO: ask ? ho : 0, UL: lo, LL: lo, UR: lo, LR: lo };
   /* 文字（今の言葉に合わせる） */
-  setLabel(lab.NEXT, 'NEXT|' + (off.NEXT ? '' : (ov.dataset.nx || '')), () => nextTex(off.NEXT ? '' : (ov.dataset.nx || '')));
+  setLabel(lab.NEXT, 'BACK', () => word('BACK', 25, CYC, CYG));
   const eAgain = txt(d.end, 'END') !== 'END', sAgain = txt(d.sur, 'SURRENDER') !== 'SURRENDER', paused = txt(d.stop, '⏸') === '▶';
   setLabel(lab.END, eAgain ? 'AGAIN' : 'END', () => word(eAgain ? 'AGAIN?' : 'END', eAgain ? 19 : 25, CYC, CYG));
   setLabel(lab.LR, sAgain ? 'sAGAIN' : 'SUR', () => word(sAgain ? 'AGAIN?' : 'SURRENDER', sAgain ? 16 : 14, RDC, RDG, 130, 30));
   setLabel(lab.LL, paused ? 'play' : 'pause', () => paused ? playIcon() : icon('pause', CYC, CYG));
-  const tap = !!(d.c && txt(d.c, 'CHAIN') === 'TAP'); setLabel(orbLab.CHAIN, tap ? 'TAP' : 'CHAIN', () => word(tap ? 'TAP' : 'CHAIN', 22, '#fff1de', ORG, 130, 44));
+  const oT = txt(d.c, 'NEXT'), nxs = oT === 'NEXT' && !(d.c && d.c.disabled) ? (ov.dataset.nx || '') : ''; setLabel(orbLab.CHAIN, oT === 'NEXT' ? 'oNEXT|' + nxs : oT, () => oT === 'NEXT' ? nextTex(nxs, '#fff1de') : word(oT, 22, '#fff1de', ORG, 130, 44));
   for (const k in pieces) { const pc = pieces[k], tgt = tv[k]; pc.vis += (tgt - pc.vis) * Math.min(1, dt * 12); const v = pc.vis, pr = press[k], dim = off[k] ? .38 : 1;
     pc.g.visible = v > .01; pc.g.position.z = -(1 - v) * 16 - pr * 5; pc.scrim.material.opacity = .62 * v;
     for (const mm of pc.mm) { mm.uniforms.gain.value = v * dim * (1 + pr * .4); if (mm.uniforms.hl) mm.uniforms.hl.value = pr * .15; }

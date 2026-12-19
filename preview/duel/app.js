@@ -1,29 +1,29 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261219-0303-d30c54b3a0';
-import { fullThink } from './ai/levels.js?v=20261219-0303-d30c54b3a0';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261219-0303-d30c54b3a0';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261219-0303-d30c54b3a0';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261219-0303-d30c54b3a0';
-import { createFxPlugin } from './fx-plugin.js?v=20261219-0303-d30c54b3a0';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261219-0303-d30c54b3a0';
-import { sigKey } from './sig.js?v=20261219-0303-d30c54b3a0';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261219-0303-d30c54b3a0';
-import { firstEntrance } from './aces.js?v=20261219-0303-d30c54b3a0';
-import { RULINGS } from './data/rulings.js?v=20261219-0303-d30c54b3a0';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261219-0303-d30c54b3a0';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261219-0303-d30c54b3a0';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261219-0303-d30c54b3a0';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261219-0925-735e7965e1';
+import { fullThink } from './ai/levels.js?v=20261219-0925-735e7965e1';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261219-0925-735e7965e1';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261219-0925-735e7965e1';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261219-0925-735e7965e1';
+import { createFxPlugin } from './fx-plugin.js?v=20261219-0925-735e7965e1';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261219-0925-735e7965e1';
+import { sigKey } from './sig.js?v=20261219-0925-735e7965e1';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261219-0925-735e7965e1';
+import { firstEntrance } from './aces.js?v=20261219-0925-735e7965e1';
+import { RULINGS } from './data/rulings.js?v=20261219-0925-735e7965e1';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261219-0925-735e7965e1';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261219-0925-735e7965e1';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261219-0925-735e7965e1';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261219-0303-d30c54b3a0';
+import { joinSiteRoom } from './net/site-room.js?v=20261219-0925-735e7965e1';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261219-0303-d30c54b3a0';
-import { CARD_POOL } from './data/cardpool.js?v=20261219-0303-d30c54b3a0';
-import { DECKS } from './data/decks.js?v=20261219-0303-d30c54b3a0';
-import { SCRIPTS } from './cards/index.js?v=20261219-0303-d30c54b3a0';
+} from './engine/game.js?v=20261219-0925-735e7965e1';
+import { CARD_POOL } from './data/cardpool.js?v=20261219-0925-735e7965e1';
+import { DECKS } from './data/decks.js?v=20261219-0925-735e7965e1';
+import { SCRIPTS } from './cards/index.js?v=20261219-0925-735e7965e1';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1271,7 +1271,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261219-0303-d30c54b3a0', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261219-0925-735e7965e1', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2386,7 +2386,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261219-0303-d30c54b3a0';
+const DUEL_BUILD = '20261219-0925-735e7965e1';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-82ee0be717';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2973,7 +2973,7 @@ const B3D = BO && BTN !== 'flat';
 let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝出せない（楕円のまま）
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
-  import('./btn3d.js?v=20261219-0303-d30c54b3a0').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  import('./btn3d.js?v=20261219-0925-735e7965e1').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -2984,8 +2984,8 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   let ov = $('#ovBar');
   if (!ov) {
     ov = document.createElement('div'); ov.id = 'ovBar';
-    ov.innerHTML = '<div class="ov ov-n"><button type="button" class="ov-grip" data-ovgrip="1" aria-label="手札をしまう（下へ）"><b data-k="d">' + ovArrow(false) + '</b></button><div class="ov-pill"><button type="button" class="ov-l" data-hn="go"><b>NEXT</b></button><button type="button" class="ov-r" data-hn="end"><b>END</b></button><span class="ov-yes" hidden><b>YES</b></span><span class="ov-no" hidden><b>NO</b></span></div>'
-      + '<button type="button" class="ov-c" data-ovc="1" aria-label="CHAIN：長押しして、左へスライドでチェーンする（YES）、右へスライドでしない（NO）"><b>CHAIN</b></button></div>'
+    ov.innerHTML = '<div class="ov ov-n"><button type="button" class="ov-grip" data-ovgrip="1" aria-label="手札をしまう（下へ）"><b data-k="d">' + ovArrow(false) + '</b></button><div class="ov-pill"><button type="button" class="ov-l" data-hn="undo" aria-label="BACK：ひとつ前に戻す"><b>BACK</b></button><button type="button" class="ov-r" data-hn="end"><b>END</b></button><span class="ov-yes" hidden><b>YES</b></span><span class="ov-no" hidden><b>NO</b></span></div>'
+      + '<button type="button" class="ov-c" data-ovc="1" data-hn="go" aria-label="NEXT：次のフェイズへ"><b>NEXT</b></button></div>'
       + '<div class="ov ov-q"><button type="button" class="ov-grip" data-ovgrip="1" aria-label="手札を出す（上へ）"><b data-k="u">' + ovArrow(true) + '</b></button><div class="ov-pill ov-quad"><button type="button" class="ov-ul" data-hn="undo" aria-label="一手戻す"><b>↶</b></button><button type="button" class="ov-ur" data-hn="log" aria-label="記録（LOG）"><b>LOG</b></button>'
       + '<button type="button" class="ov-ll" data-hn="stop" aria-label="一時停止"><b>⏸</b></button><button type="button" class="ov-lr" data-hn="surrender" aria-label="降参（SURRENDER）"><b>SURRENDER</b></button></div>'
       + '<button type="button" class="ov-c ov-menu" data-hn="menu" aria-label="MENU"><b>MENU</b></button></div>';
@@ -3003,46 +3003,47 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   // 手札の扇とチェーンの説明の帯がかぶらないよう、確認が出たら手札を下げ（スマホ）、終わったら戻す
   const askStart = asked && !ovAsked, askEnd = !asked && ovAsked; ovAsked = asked; // （先に覚える：切り替えで、この関数がもう一度呼ばれる）
   if (askStart && hvm === 'normal') { ovAuto = true; setView('look'); } // 先輩 12-19：確認が始まったら、手札を下げて卓を真上から（選び終えるまで）
-  else if (askEnd && ovAuto) { ovAuto = false; if (hvm === 'look') setView('normal'); } // 終わったらふだんの26度へ
+  else if (askEnd) { ovAuto = false; if (hvm === 'look') setView('normal'); } // 先輩 12-19：チェーンが全部終わったら手札が自動で出る // 終わったらふだんの26度へ
   // 手札を上げている間＝NEXT・CHAIN・END、下げている間＝四分割＋MENU（先輩 12-18）
   ov.dataset.mode = quad ? 'q' : 'n';
-  const g = ov.querySelector('[data-hn="go"]'), e = ov.querySelector('[data-hn="end"]'), c = ov.querySelector('.ov-c[data-ovc]');
-  g.disabled = !can; e.disabled = !(can && eb && !eb.hidden); e.classList.toggle('armed', !!(eb && eb.classList.contains('armed')));
+  const e = ov.querySelector('[data-hn="end"]'), c = ov.querySelector('.ov-c[data-ovc]'), bk = ov.querySelector('.ov-l');
+  c.disabled = asked || !can; e.disabled = !(can && eb && !eb.hidden); e.classList.toggle('armed', !!(eb && eb.classList.contains('armed')));
   e.firstChild.textContent = eb && eb.classList.contains('armed') ? 'AGAIN?' : 'END';
-  c.disabled = !asked; c.classList.toggle('ov-ready', !!asked);
+  c.classList.toggle('ov-ready', !!asked); root.classList.toggle('ov-asking', !!asked);
+  { const um0 = $('#undoMini'); bk.disabled = asked || !um0 || um0.disabled || netMode() || !history.length || history[history.length - 1].turn !== S.turn || !!(S && S.winner === null && isRemote(actorOf(S))); } // BACK：自分の操作の記録がある時だけ（先輩 12-19）
   if (!asked) { ovYes = false; ov.querySelector('.ov-pill').classList.remove('ov-yn'); }
   { const pl = ov.querySelector('.ov-n .ov-pill'), yy = ov.querySelector('.ov-yes'), nn = ov.querySelector('.ov-no'), on = !!(asked && !ovYes); // チェーンの確認の間は、左右が長押しなしでそのまま YES・NO（先輩 12-19）
     pl.classList.toggle('ov-yn', on); pl.classList.toggle('ov-direct', on); if (yy) yy.hidden = !on; if (nn) nn.hidden = !on; }
   root.classList.toggle('ov-picking', ovYes && asked);
   { const ch = $('#chain'); // YES のあと：帯は「光っている札を押して発動」の1行だけ（ボタンは出さない。光る札を直接押す）
     if (ch && ch.classList.contains('ch-holo')) { let bx = ch.querySelector('.ch-acts'); if (!(ovYes && asked)) { if (bx) bx.remove(); } else if (!bx) { bx = document.createElement('div'); bx.className = 'ch-acts'; bx.textContent = '光っている札を押して発動'; ch.appendChild(bx); } } }
-  c.firstChild.textContent = ovYes && asked ? 'TAP' : 'CHAIN';
-  const um = $('#undoMini'), ub = ov.querySelector('[data-hn="undo"]'); if (um && ub) ub.disabled = um.disabled;
+  c.firstChild.textContent = asked ? (ovYes ? 'TAP' : 'CHAIN') : 'NEXT';
+  const um = $('#undoMini'), ub = ov.querySelector('.ov-ul'); if (um && ub) ub.disabled = um.disabled;
   const sb = $('#stopBtn'), tb = ov.querySelector('[data-hn="stop"]'); if (sb && tb) { tb.disabled = sb.hidden; tb.firstChild.textContent = sb.getAttribute('aria-pressed') === 'true' ? '▶' : '⏸'; tb.classList.toggle('on', sb.getAttribute('aria-pressed') === 'true'); }
   const sd = $('#surrenderDock'), sg = ov.querySelector('[data-hn="surrender"]'); if (sd && sg) { sg.disabled = sd.hidden; const armed = sd.classList.contains('armed'); sg.classList.toggle('armed', armed); sg.firstChild.textContent = armed ? 'AGAIN?' : 'SURRENDER'; }
   const ap = $('#autoPassBtn'), ab = $('#ovMenuX [data-hn="auto"]'); if (ap && ab) { ab.setAttribute('aria-pressed', ap.getAttribute('aria-pressed') || 'true'); ab.querySelector('.ov-auto-st').textContent = ap.dataset.st === '切' ? 'OFF' : 'ON'; }
   const xb = $('#exitBtn'), xe = $('#ovMenuX [data-hn="exit"]'); if (xb && xe) xe.hidden = xb.hidden;
   { const vo = ov.querySelector(ov.dataset.mode === 'q' ? '.ov-q' : '.ov-n'); const oh = (vo && vo.offsetHeight) || 71; root.style.setProperty('--hn-b', nar ? 'calc(' + (oh + 26) + 'px + env(safe-area-inset-bottom, 0px))' : '0px'); } // ボタンは下の端へ、手札はそのすぐ上
 }
-/** 正円（CHAIN）：長押し→左がYES・右がNO。正円を左右へスライド、または YES・NO を押して選ぶ。YES＝光る札（手札・場）をタップして発動、NO＝発動しない */
+/** チェーンの確認（先輩 12-19）：長押しはなし。左（YES）・右（NO）を押す、または左右へフリックして、チェーンする／しないだけを選ぶ。YES＝光る札（手札・場）をタップして発動、NO＝発動しない */
 function ovWire(ov) {
   ov.addEventListener('pointerdown', e => { const b = e.target.closest('.ov-pill button, .ov-c'); if (!b || b.disabled) return; const r = b.getBoundingClientRect(), w = document.createElement('span'); w.className = 'ov-rip';
     if (!b.classList.contains('ov-c')) { w.style.left = (e.clientX - r.left) + 'px'; w.style.top = (e.clientY - r.top) + 'px'; } b.appendChild(w); setTimeout(() => w.remove(), 600); });
   ov.addEventListener('contextmenu', e => e.preventDefault()); ov.addEventListener('selectstart', e => e.preventDefault());
   ov.addEventListener('click', e => { if (e.target.closest('[data-ovgrip]')) { e.stopPropagation(); setView(hvm === 'look' ? 'normal' : 'look'); } }, true);
-  const pill = ov.querySelector('.ov-n .ov-pill'), c = ov.querySelector('.ov-c[data-ovc]'), yes = ov.querySelector('.ov-yes'), no = ov.querySelector('.ov-no');
-  let t = null, x0 = null, dx = 0, lim = 60, held = false;
+  const pill = ov.querySelector('.ov-n .ov-pill'), c = ov.querySelector('.ov-c[data-ovc]');
+  let x0 = null, dx = 0, lim = 60;
   const put = v => { dx = Math.max(-lim, Math.min(lim, v)); c.style.setProperty('--kx', dx + 'px'); c.classList.toggle('to-l', dx < -lim * .4); c.classList.toggle('to-r', dx > lim * .4); };
-  const openYN = on => { pill.classList.toggle('ov-yn', on); yes.hidden = no.hidden = !on; };
-  const pickYes = () => { openYN(false); put(0); ovYes = true; if (ROOT.querySelector('#hand0 .card.can') && hvm === 'look') setView('normal'); hnBarSync(); }; // 使える札が手札にある時だけ手札を上げる（場の伏せ札なら、真上のまま光る札を押す） // 光る手札も押せるよう、手札を上げる
-  const pickNo = () => { openYN(false); put(0); ovYes = false; $('#goBtn')?.click(); setTimeout(hnBarSync, 0); };
-  c.addEventListener('pointerdown', e => { if (c.disabled || pill.classList.contains('ov-direct')) return; x0 = e.clientX; held = false; lim = Math.max(40, pill.clientWidth / 2 - 56); c.setPointerCapture(e.pointerId); c.classList.add('press'); t = setTimeout(() => { held = true; c.classList.remove('press'); openYN(true); c.classList.add('drag'); try { navigator.vibrate && navigator.vibrate(12); } catch { /* 振動は任意 */ } }, 250); e.preventDefault(); });
-  c.addEventListener('pointermove', e => { if (x0 !== null && held) put(e.clientX - x0); });
-  const end = () => { if (x0 === null) return; clearTimeout(t); x0 = null; c.classList.remove('drag', 'press');
-    if (held) { if (dx < -lim * .55) pickYes(); else if (dx > lim * .55) pickNo(); else put(0); held = false; } };
-  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', () => { clearTimeout(t); x0 = null; held = false; c.classList.remove('press'); put(0); openYN(false); });
-  yes.addEventListener('click', pickYes); no.addEventListener('click', pickNo);
-  c.addEventListener('keydown', e => { if (c.disabled) return; if (e.key === 'ArrowLeft') { openYN(true); setTimeout(pickYes, 0); } else if (e.key === 'ArrowRight') { pickNo(); } });
+  const pickYes = () => { put(0); ovYes = true; if (ROOT.querySelector('#hand0 .card.can') && hvm === 'look') setView('normal'); hnBarSync(); }; // 使える札が手札にある時だけ手札を上げる（場の伏せ札なら、真上のまま光る札を押す）
+  const pickNo = () => { put(0); ovYes = false; $('#goBtn')?.click(); setTimeout(hnBarSync, 0); };
+  pill.addEventListener('pointerdown', e => { if (!pill.classList.contains('ov-direct')) return; x0 = e.clientX; lim = Math.max(40, pill.clientWidth / 2 - 56); pill.setPointerCapture(e.pointerId); c.classList.add('drag'); e.preventDefault(); });
+  pill.addEventListener('pointermove', e => { if (x0 !== null) put(e.clientX - x0); });
+  pill.addEventListener('pointerup', e => { if (x0 === null) return; const mv = e.clientX - x0, r = pill.getBoundingClientRect(); x0 = null; c.classList.remove('drag');
+    const yes = Math.abs(mv) < 10 ? e.clientX < r.left + r.width / 2 : mv < 0; // タップ＝押した側、フリック＝動かした向き（左＝YES・右＝NO）
+    if (Math.abs(mv) >= 10 && Math.abs(mv) < 24) { put(0); return; }
+    if (yes) pickYes(); else pickNo(); });
+  pill.addEventListener('pointercancel', () => { x0 = null; c.classList.remove('drag'); put(0); });
+  c.addEventListener('keydown', e => { if (!pill.classList.contains('ov-direct')) return; if (e.key === 'ArrowLeft') pickYes(); else if (e.key === 'ArrowRight') pickNo(); });
 }
 function hnBarSync() {
   if (!HN) return;
