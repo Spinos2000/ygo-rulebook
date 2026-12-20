@@ -173,7 +173,7 @@ const CHAINS = [   // 4本の黒い鎖：×の斜め2本と、胴をまわる2�
 /** 机の面に這う霧：濃淡のある雲の層を高さを変えて重ね、風にゆっくり流す（粒の寄せ集めにしない）。下の描画面 */
 function fogSheets(scene, board, K) {
   // 机の面に這う霧：体積（レイマーチ）。盤の上の低い箱の中を、視線に沿って濃さを積算する。奥行き・濃淡・流れがあり、見る角度で形が変わる（板や粒の寄せ集めにしない）
-  const Hf = 1.25 * K, bmin = new THREE.Vector3(board.x - board.w * .5, board.y - board.h * .47, .02), bmax = new THREE.Vector3(board.x + board.w * .5, board.y + board.h * .47, .02 + Hf);
+  const Hf = 1.25 * K, bmin = new THREE.Vector3(board.x - board.w * .57, board.y - board.h * .53, .02), bmax = new THREE.Vector3(board.x + board.w * .57, board.y + board.h * .53, .02 + Hf);
   const u = { time: { value: 0 }, k: { value: 0 }, bmin: { value: bmin }, bmax: { value: bmax }, K: { value: K }, c1: { value: new THREE.Vector2(99, 99) }, c2: { value: new THREE.Vector2(99, 99) }, g1: { value: 0 }, g2: { value: 0 } };
   const STEPS = LIGHT ? 7 : 11;
   const m = new THREE.Mesh(new THREE.BoxGeometry(bmax.x - bmin.x, bmax.y - bmin.y, Hf), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.FrontSide,
@@ -188,9 +188,10 @@ function fogSheets(scene, board, K) {
         vec3 s = p / (K * vec3(2.3, 2.3, 1.2));
         float n = n3(s + w / K) * .55 + n3(s * 2.1 - w / K * 1.4 + 7.3) * .3 + n3(s * 4.3 + w / K * .6 + 2.1) * .15;
         float shape = smoothstep(.5, .65, n);
-        float vert = exp(-hg * 2.3) * (1. - smoothstep(.8, 1., hg)) * (.35 + .65 * smoothstep(.0, .12, hg));
-        float edge = smoothstep(.04, .3, min(min(q.x, 1. - q.x), min(q.y, 1. - q.y)));
-        return shape * vert * edge;
+        float hgw = hg + (n3(s * 1.3 + 4.) - .5) * .35; float vert = exp(-hg * 2.3) * (1. - smoothstep(.55, .98, hgw)) * (.35 + .65 * smoothstep(.0, .12, hg));
+        // 外形：盤の四角ではなく、ゆがんだ丸い形で不規則に消える（箱の面に届く前に0）。上も崩れながら薄れる
+        vec2 cc = (q.xy - .5) * 2.; vec2 wv = vec2(n3(vec3(cc * 1.7 + 3., time * .03 * K)), n3(vec3(cc * 1.7 + 11., time * .026 * K))) - .5; float rr = length((cc + wv * .3) * vec2(1., .95)), edge = 1. - smoothstep(.3, .76 + (n3(vec3(cc * 2.6, 5.)) - .5) * .06, rr);
+        return shape * vert * edge * smoothstep(0., .5, edge + n * .3 - .1);
       }
       void main(){
         vec3 ro = cameraPosition, rd = normalize(wp - ro);
@@ -212,7 +213,7 @@ function fogSheets(scene, board, K) {
           tt += dt;
         }
         if (A < .004) discard;
-        vec3 qe = (ro + rd * ta - bmin) / (bmax - bmin); float fe = smoothstep(.02, .45, min(min(qe.x, 1. - qe.x), min(qe.y, 1. - qe.y)));
+        vec3 qe = (ro + rd * ta - bmin) / (bmax - bmin); float fe = 1.;
         gl_FragColor = vec4(acc / A, smoothstep(.1, .75, A) * .95 * k * fe);
       }`.replaceAll('${STEPS}', String(STEPS)) }));
   m.position.set(board.x, board.y, .02 + Hf / 2); m.renderOrder = -1.3; m.frustumCulled = false; m.visible = false; scene.add(m);
