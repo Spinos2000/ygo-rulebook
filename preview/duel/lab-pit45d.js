@@ -213,6 +213,7 @@ export function build(ctx) {
   bg.u.hc.value.set(foeAt.x - board.x, foeAt.y - board.y); bg.u.sc.value = S;
   const hole = pit(scene, S, foeAt.x, foeAt.y, board); lows.push(hole.mesh);
   const deep = shaft(scene, S, D, foeAt.x, foeAt.y, board, { open: hole.u.open, wid: hole.u.wid, hwM: hole.u.hwM, rcM: hole.u.rcM, arm: hole.u.arm, grow: hole.u.grow }); lows.push(deep.mesh);
+  hole.mesh.layers.set(0); deep.mesh.layers.set(0);   // 穴（縁のひびと、深い立体の筒）は、今までの奈落と同じ立体のまま。点々の床の上に、そのまま描く（筒の壁にモンスターが隠れながら落ちる）
   const NA = 7, NBR = 6, SLPER = LIGHT ? 2 : 3, NSL = NA * SLPER, NS = LIGHT ? 24 : 40, NDB = LIGHT ? 14 : 26;
   const slabs = solids(scene, new THREE.BoxGeometry(1, 1, 1), NSL, { alpha: 1, rim: [1, .08, .1], rimK: 1.6, order: -1.6 });
   const orbs = ENVW(softMotes)(scene, LIGHT ? 300 : 520, { order: -1.3 });
