@@ -3,7 +3,7 @@
 // CPU対戦の卓で、3Dデモ（lab-45.html）と同じ見え方の演出を出す土台（lab-stage.js の部品の形）。12-12 MOMO
 // 演出の部品（lab-○○45.js）は中身を変えずに使う。盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dMount・fx3dHide・fx3dLook・fx3dCard・fx3dBack）だけで知る
 // 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
-globalThis.__fxplan = '3';   // 案2（点々）が標準。?fxplan=0 で今までの演出（見比べ用）
+// （中間版は __fxplan を触らない：点々版の部品と同じ画面に出ても、お互いの切り替えが乱れないように）
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
 import { battleDealTable } from './lab-dealing-battle.js?v=20261218130000';
@@ -334,7 +334,7 @@ export function battlePart(cfg) {
     }
 
     /* ---- 卓の見せ方デモ（演出 12-20）：案1＝演出の間だけ電子盤の点が溶けて今までの卓へ／案2＝電子盤のまま、環境の層（空・渦・光の粒・煙）を真上から撮って点の光にする／0＝今の対戦 ---- */
-    const FMP = globalThis.__fxplan || '2', fmIo = x => x * x * (3 - 2 * x);
+    const FMP = new URLSearchParams(location.search).get('fxplan') === '0' ? '0' : '3', fmIo = x => x * x * (3 - 2 * x);
     let fmRt = null, fmBuf = null, fmCam = null, fmLut = null;
     const fmPage = k => { const c = [244, 245, 247].map((v, i) => Math.round(v + ([8, 12, 22][i] - v) * Math.max(0, Math.min(1, k)))).join(','); const bg = k > .004 ? 'rgb(' + c + ')' : ''; document.documentElement.style.background = document.body.style.background = bg; const dr = host?.fx3dRoot?.()?.querySelector?.('.droot'); if (dr) dr.style.setProperty('background', bg, bg ? 'important' : ''); };   // 電子盤の外の画面も、演出の間は暗くする（演出の上の黒い球などが、白い地に浮かないように）
     const fmReset = () => { fmPage(0); const pm = globalThis.__fxmatApi; if (!pm) return; try { pm.setDis(0); pm.setFx(null, 0); } catch { /* 無くてもよい */ } globalThis.__fxAmt = 0; globalThis.__fxLift = 0; };
