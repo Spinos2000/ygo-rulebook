@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-0934-869cffb349';
-import { CARD_POOL } from '../data/cardpool.js?v=20261220-0934-869cffb349';
-import { DECKS } from '../data/decks.js?v=20261220-0934-869cffb349';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-0956-0943420410';
+import { CARD_POOL } from '../data/cardpool.js?v=20261220-0956-0943420410';
+import { DECKS } from '../data/decks.js?v=20261220-0956-0943420410';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -263,6 +263,32 @@ export const SCENES          = [
     check: '煙と空が点々で流れ、卓の真ん中からずれない。終わりで元の卓に戻る',
     sides: [{ hand: [FILLER, '4909'], set: ['4989'], mzone: ['6118'], gy: ['4041', '7094', '7193', '4007'] }, { mzone: ['6076'] }],
     steps: [{ name: 'リビングデッドの呼び声を発動', spec: { do: 'activate', code: '4989' }, shots: [300, 4500, 6500, 8000, 9500, 11000, 12500, 14000, 15500, 17000] }],
+  },
+  {
+    id: 'fx-pit', title: '演出（案2）：奈落の落とし穴（電子盤の点々）', say: '相手の伏せた奈落の落とし穴が、こちらの召喚に発動する。電子盤の卓のまま、渦と光が点々で流れる',
+    check: '渦の中心が卓の真ん中からずれない・始まりで卓が暗くなり終わりで戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4041', FILLER], mzone: ['6118', '7094'] }, { set: ['5400'], hand: [FILLER] }],
+    cpu: [{ code: '5400', zone: 'szone' }],
+    steps: [{ name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-mirror', title: '演出（案2）：ミラーフォース（電子盤の点々）', say: '相手の伏せたミラーフォースが、こちらの攻撃に発動する',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['7094'], set: ['4887'], hand: [FILLER] }],
+    cpu: [{ code: '4887', zone: 'szone' }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '7094' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-cyclone', title: '演出（案2）：サイクロン（電子盤の点々）', say: '手札のサイクロンで相手の伏せ札を壊す',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る',
+    sides: [{ hand: ['4909', FILLER] }, { set: ['4355'], hand: [FILLER] }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-reborn', title: '演出（案2）：死者蘇生（電子盤の点々）', say: '手札の死者蘇生で墓地のモンスターを呼び戻す',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る',
+    sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { hand: [FILLER] }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
   },
   {
     id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',
