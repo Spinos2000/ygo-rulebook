@@ -93,13 +93,13 @@ function space(scene, o) {
 function veil(scene, board) {
   const u = { k: { value: 0 }, c1: { value: new THREE.Vector2() }, c2: { value: new THREE.Vector2() }, w1: { value: 0 }, w2: { value: 0 }, time: { value: 0 }, S: { value: 2 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 wp; uniform vec2 c1, c2; uniform float k, w1, w2, time, S; ${NOISE}
+    vertexShader: 'varying vec2 wp, vq; void main(){ vq = uv; wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 wp, vq; uniform vec2 c1, c2; uniform float k, w1, w2, time, S; ${NOISE}
       void main(){ float r1 = length(wp - c1) / S, r2 = length(wp - c2) / S, r = min(r1 * (1.15 - w1 * .15), r2 * (1.15 - w2 * .15) + (1. - w2) * 9.);
         float dk = smoothstep(.15, 1.1, r); float n = fbm(wp * .9 + vec2(time * .1, 0.));
         vec3 col = vec3(.0, .0, .004) + vec3(.014, .0, .006) * n;
         vec3 glow = vec3(.2, .015, .03) * exp(-r1 * 4.5) * w1 + vec3(.07, .008, .05) * exp(-r1 * 3.) * w1 + vec3(.2, .015, .03) * exp(-r2 * 4.5) * w2 + vec3(.07, .008, .05) * exp(-r2 * 3.) * w2;
-        col += glow; float al = min(.93, (.62 + .31 * dk) * k) ; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
+        col += glow; float al = min(.93, (.62 + .31 * dk) * k) ; al *= 1. - smoothstep(.42, 1., length((vq - .5) * 2.)); if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
   m.position.set(board.x, board.y, .012); m.renderOrder = -1.9; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }

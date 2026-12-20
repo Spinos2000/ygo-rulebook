@@ -63,6 +63,7 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
   void main(){
     vec2 ea = edgeAt(vP, vCell.x, size.x * .5, uHH, uRad); float cov = ea.x > .5 ? 1. : ea.y * .3;      // マットの外のふち：点のオン・オフ（縁が通った後は、暗い残像の点がしばらく残る）
     if (cov < .01) discard;
+    { vec2 ed2 = min(vCell, 1. - vCell) * size / (size.y * vec2(.3, .3)); float ee = smoothstep(0., 1., min(ed2.x, ed2.y)); cov *= mix(1., ee * ee, uFxA); if (cov < .01) discard; }      // 演出の間：電子盤のふちは、四角く切れずに、卓へ溶けて消える
     if (uDis > .001) { float dth = hash(floor(vCell * grid) + vec2(3.7, 1.3)); if (dth < uDis * 1.3 - .14 + .14 * vSw) discard; }      // 案1：点が1つずつ消えて、今までの卓が現れる
     vec4 sa = uFixed < 0. ? sideAt(vCell.x, vSide, 2. / grid.y) : vec4(uFixed, 0., 0., 0.);
     float own = sa.x, gap = sa.y, trail = sa.z, tOwn = sa.w;
@@ -104,7 +105,7 @@ const HALO_F = `precision highp float; varying vec2 vUv;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main(){
     vec2 cg = vUv * grid, f = fract(cg) - .5, id = floor(cg), cc = (id + .5) / grid;
-    float hcov; { vec2 ea = edgeAt((cc - .5) * size, cc.x, size.x * .5, uHH, uRadH); hcov = ea.x > .5 ? 1. : ea.y * .3; if (hcov < .01) discard; }      // 角の外（パネルのない所）には、にじみを描かない（点のオン・オフ）
+    float hcov; { vec2 ea = edgeAt((cc - .5) * size, cc.x, size.x * .5, uHH, uRadH); hcov = ea.x > .5 ? 1. : ea.y * .3; { vec2 ed2 = min(vUv, 1. - vUv) * size / (size.y * vec2(.3, .3)); float ee = smoothstep(0., 1., min(ed2.x, ed2.y)); hcov *= mix(1., ee * ee, uFxA); } if (hcov < .01) discard; }      // 角の外（パネルのない所）には、にじみを描かない（点のオン・オフ）
     vec4 sa = uFixed < 0. ? sideAt(cc.x, (cc.y - .5) * 2., 2. / grid.y) : vec4(uFixed, 0., 0., 0.);
     float own = sa.x, gap = sa.y;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .4);

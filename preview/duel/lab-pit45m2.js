@@ -159,10 +159,10 @@ function shaft(scene, S, D, cx, cy, board, shared) {
 function veil(scene, S, cx, cy, board) {
   const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, inw: { value: 0 }, eat: { value: 0 }, sink: { value: 0 }, flow: { value: 0 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, inw, eat, sink, flow; ${NOISE} ${SWIRL}
+    vertexShader: 'varying vec2 wp, vq; void main(){ vq = uv; wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 wp, vq; uniform vec2 c; uniform float k, S, time, spin, inw, eat, sink, flow; ${NOISE} ${SWIRL}
       void main(){ float r = length(wp - c) / S; float dk = smoothstep(.1, .95, r) * 1.0, rg = exp(-r * 6.) * (.8 + .2 * sin(time * 3.));
-        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); float Rv = 1.5 * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); vec3 sw = swirl(wp - c, S * .5, time, spin, inw, sink, 0.) * .3 * em; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .3)) * k; if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
+        vec3 col = mix(vec3(0., 0., .008), vec3(.55, .03, .03), clamp(rg * 1.2, 0., 1.)); float Rv = 1.5 * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); vec3 sw = swirl(wp - c, S * .5, time, spin, inw, sink, 0.) * .3 * em; col = min(col + sw * (1. - rg) * 1.5, vec3(1.)); float al = min(.97, max(dk, rg * .3)) * k; al *= 1. - smoothstep(.42, 1., length((vq - .5) * 2.)); if (al < .01) discard; gl_FragColor = vec4(col, al); }` }));
   m.position.set(board.x, board.y, .012); m.renderOrder = -1.9; m.frustumCulled = false; m.visible = false; scene.add(m);
   return { m, u };
 }
@@ -173,9 +173,9 @@ function vortex(scene, S, cx, cy, board) {
   const mk = lay => {
     const u = { k: { value: 0 }, c: { value: new THREE.Vector2(cx, cy) }, S: { value: S }, time: { value: 0 }, spin: { value: 0 }, inw: { value: 0 }, eat: { value: 0 }, sink: { value: 0 }, lay: { value: lay } };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(board.w * .96, board.h * .88), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-      vertexShader: 'varying vec2 wp; void main(){ wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec2 wp; uniform vec2 c; uniform float k, S, time, spin, inw, eat, sink, lay; ${NOISE} ${SWIRL}
-        void main(){ float r = length(wp - c) / S; float Rv = 1.5 * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); float win = em * smoothstep(.03, .2, r) * (1. - smoothstep(.55, 1.25 + .35 * lay, r)); vec4 v = vortex(wp - c, S * .5 * (1. + .35 * lay), time * (1. - .25 * lay) + lay * 3., spin * (1. - .3 * lay) - lay * .5, inw * (1. - .2 * lay), sink); float al = v.a * win * k * mix(.8, .38, lay); if (al < .01) discard; gl_FragColor = vec4(v.rgb * mix(1., 1.35, lay), al); }` }));
+      vertexShader: 'varying vec2 wp, vq; void main(){ vq = uv; wp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 wp, vq; uniform vec2 c; uniform float k, S, time, spin, inw, eat, sink, lay; ${NOISE} ${SWIRL}
+        void main(){ float r = length(wp - c) / S; float Rv = 1.5 * pow(1. - eat, 1.2), em = 1. - smoothstep(Rv * .7 - .02, Rv + .02, r); float win = em * smoothstep(.03, .2, r) * (1. - smoothstep(.55, 1.25 + .35 * lay, r)); vec4 v = vortex(wp - c, S * .5 * (1. + .35 * lay), time * (1. - .25 * lay) + lay * 3., spin * (1. - .3 * lay) - lay * .5, inw * (1. - .2 * lay), sink); float al = v.a * win * k * mix(.8, .38, lay); al *= 1. - smoothstep(.42, 1., length((vq - .5) * 2.)); if (al < .01) discard; gl_FragColor = vec4(v.rgb * mix(1., 1.35, lay), al); }` }));
     m.position.set(board.x, board.y, lay ? .55 : .03); m.renderOrder = lay ? -1.55 : -1.6; m.frustumCulled = false; m.visible = false; scene.add(m);
     return { m, u };
   };
