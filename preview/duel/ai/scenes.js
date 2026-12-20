@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-1158-b46c8f49c0';
-import { CARD_POOL } from '../data/cardpool.js?v=20261220-1158-b46c8f49c0';
-import { DECKS } from '../data/decks.js?v=20261220-1158-b46c8f49c0';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-2343-deaf5b65de';
+import { CARD_POOL } from '../data/cardpool.js?v=20261220-2343-deaf5b65de';
+import { DECKS } from '../data/decks.js?v=20261220-2343-deaf5b65de';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -301,7 +301,8 @@ export const SCENES          = [
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
     sides: [{ hand: ['5752', '4041'], mzone: ['4041'] }, { hand: [FILLER], mzone: ['6118'] }],
     auto: Array.from({ length: 6 }, () => ({ do: 'answer'         , pick: ['6118'], yes: true })), // どの質問にも「はい」。札を選ぶ時は相手の6118（合わなければ一番上）＝リリースは自分の4041・壊すのは相手の6118
-    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 1200, 2000, 2800, 3600, 4400, 5200, 6000, 7000, 8500] }, { name: '出すマスを選ぶ', spec: { do: 'tap', sel: '[data-zone="0:mz:2"]' }, shots: [300, 900, 1500, 2100, 2700, 3300, 3900, 4500, 5100, 5700, 6500, 7500, 9000, 11000, 13000] }],
+    // 出すマス・壊す相手は auto が自動で答える。途中で手を足して押すと、演出が途中で切れる（棺・鎖の前に終わる）ので、発動の1手だけを長く撮る（部品を初めて読む時は、始まるまで約8秒）
+    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 1200, 2400, 4000, 6000, 8000, 9500, 11000, 12500, 14000, 15500, 17000, 18500, 20000, 22000, 24000, 26000, 28000, 30000] }],
   },
   {
     id: 'fx-foolish', title: '演出（案2）：おろかな埋葬（電子盤の点々）', say: '手札のおろかな埋葬で、デッキのモンスターを墓地へ送る',
