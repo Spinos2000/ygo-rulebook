@@ -251,7 +251,7 @@ export function build(ctx) {
   const draw0 = t => {
     const time = Math.max(0, t) / 1000;
     const spinT = rotPh(t), inwT = inflowPh(t), eatK = io(seg(t, VANISH - 700, VANISH + 200)), suck = seg(t, PULL - 300, VANISH), pullIn = .82 * Math.pow(suck, 1.8) * (1 - io(seg(t, VANISH, VANISH + 300)) * 0); // 粒・カケラが穴へ吸い込まれる割合
-    const dark = io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))); globalThis.__fxAmt = dark;
+    const dark = io(seg(t, DARK, 900)) * (1 - io(seg(t, END - 1500, END - 300))); globalThis.__fxAmt = dark; globalThis.__fxLift = .62;
     bg.u.spin.value = spinT; bg.u.inw.value = inwT; bg.u.eat.value = eatK; bg.u.sink.value = Math.pow(suck, 1.4) * (1 - io(seg(t, VANISH, VANISH + 700))); bg.u.flow.value = Math.min(.9, (inwT - time) * .035) * (1 - io(seg(t, CLOSE, CLOSE + 1000))); bg.u.time.value = time; bg.u.alpha.value = .98 * dark; bg.u.fill.value = io(seg(t, 300, 1400)); bg.m.visible = dark > .002; bg.m.position.set(board.x, board.y, 0);
     const open = io(seg(t, OPEN0, OPEN + 100)) * (1 - io(seg(t, CLOSE, CLOSE + 520))); // 穴の開き具合
     const cr = io(seg(t, CRACK, OPEN)) * (1 - io(seg(t, CLOSE, CLOSE + 450)));

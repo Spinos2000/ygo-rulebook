@@ -2,6 +2,7 @@
 // CPU対戦の卓で、3Dデモ（lab-45.html）と同じ見え方の演出を出す土台（lab-stage.js の部品の形）。12-12 MOMO
 // 演出の部品（lab-○○45.js）は中身を変えずに使う。盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dMount・fx3dHide・fx3dLook・fx3dCard・fx3dBack）だけで知る
 // 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
+globalThis.__fxplan = new URLSearchParams(location.search).get('fxplan') ?? globalThis.__fxmatPlan ?? '2';   // 案2（点々）が標準。?fxplan=0 で今までの演出（見比べ用）
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
 import { battleDealTable } from './lab-dealing-battle.js?v=20261218130000';
@@ -332,10 +333,10 @@ export function battlePart(cfg) {
     }
 
     /* ---- 卓の見せ方デモ（演出 12-20）：案1＝演出の間だけ電子盤の点が溶けて今までの卓へ／案2＝電子盤のまま、環境の層（空・渦・光の粒・煙）を真上から撮って点の光にする／0＝今の対戦 ---- */
-    const FMP = globalThis.__fxmatPlan || '2', fmIo = x => x * x * (3 - 2 * x);
-    let fmRt = null, fmBuf = null, fmCam = null;
+    const FMP = globalThis.__fxplan || '2', fmIo = x => x * x * (3 - 2 * x);
+    let fmRt = null, fmBuf = null, fmCam = null, fmLut = null;
     const fmPage = k => { const c = [244, 245, 247].map((v, i) => Math.round(v + ([8, 12, 22][i] - v) * Math.max(0, Math.min(1, k)))).join(','); const bg = k > .004 ? 'rgb(' + c + ')' : ''; document.documentElement.style.background = document.body.style.background = bg; const dr = host?.fx3dRoot?.()?.querySelector?.('.droot'); if (dr) dr.style.setProperty('background', bg, bg ? 'important' : ''); };   // 電子盤の外の画面も、演出の間は暗くする（演出の上の黒い球などが、白い地に浮かないように）
-    const fmReset = () => { fmPage(0); const pm = globalThis.__fxmatApi; if (!pm) return; try { pm.setDis(0); pm.setFx(null, 0); } catch { /* 無くてもよい */ } globalThis.__fxAmt = 0; };
+    const fmReset = () => { fmPage(0); const pm = globalThis.__fxmatApi; if (!pm) return; try { pm.setDis(0); pm.setFx(null, 0); } catch { /* 無くてもよい */ } globalThis.__fxAmt = 0; globalThis.__fxLift = 0; };
     const fmLower = () => { const r = host?.fx3dRoot?.(); if (!r || r.getElementById?.('fxmat-lower')) return; const s = r.ownerDocument.createElement('style'); s.id = 'fxmat-lower'; s.textContent = '.droot canvas.hand3d, #tray, #handHold, #dock, #ovBar { transition: transform .5s ease, opacity .4s ease; } .droot.fx-busy canvas.hand3d, .droot.fx-busy #tray, .droot.fx-busy #handHold, .droot.fx-busy #dock, .droot.fx-busy #ovBar { transform: translateY(46vh) !important; opacity: 0 !important; pointer-events: none !important; }'; r.appendChild(s); };   // 演出の間は、手札とボタンを下へ下げる（演出にかぶらないように）
     const blendMat = (t, on) => {
       const pm = globalThis.__fxmatApi; if (!pm || FMP === '0') return; fmLower();
@@ -351,6 +352,7 @@ export function battlePart(cfg) {
       world.rotation.x = 0; world.updateMatrixWorld(true); scene.environment = null; R.toneMapping = THREE.NoToneMapping;
       R.setRenderTarget(fmRt); R.setClearColor(0x000000, 1); R.autoClear = true; R.clear(); R.render(scene, fmCam);
       R.readRenderTargetPixels(fmRt, 0, 0, inf.cols, inf.rows, fmBuf);
+      const lift = globalThis.__fxLift; if (lift) { if (!fmLut || fmLut.k !== lift) { fmLut = new Uint8Array(256); fmLut.k = lift; for (let i = 0; i < 256; i++) fmLut[i] = Math.round(255 * Math.pow(i / 255, lift)); } for (let i = 0; i < fmBuf.length; i += 4) { fmBuf[i] = fmLut[fmBuf[i]]; fmBuf[i + 1] = fmLut[fmBuf[i + 1]]; fmBuf[i + 2] = fmLut[fmBuf[i + 2]]; } }   // 暗い背景（奈落の渦など）は、点にすると消えてしまうので、暗い所を持ち上げる
       R.setRenderTarget(null); R.setClearColor(0x000000, 0); R.autoClear = ac; R.toneMapping = tm; scene.environment = env0; world.rotation.x = rot; world.updateMatrixWorld(true);
       pm.setFx(fmBuf, amt);
     };

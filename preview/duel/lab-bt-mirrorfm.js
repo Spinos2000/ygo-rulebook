@@ -2,5 +2,5 @@
 import * as a from './lab-mirror45.js?v=20261217210000';
 import * as b from './lab-mirror45d.js?v=20270202000000';
 import { battlePart } from './lab-battle45fm.js?v=20270202000000';
-const pick = () => ((globalThis.__fxmatPlan ?? '2') === '2' && globalThis.__fxmatApi ? b : a);
+const pick = () => ((globalThis.__fxplan ?? '2') === '2' && globalThis.__fxmatApi ? b : a);
 export const { build, load } = battlePart({ code: '4887', kind: 'aimed', set: true, sound: 'mirror', spin: true, mod: { get build() { return pick().build; }, get load() { return pick().load; }, get loadExt() { return pick().loadExt; } } });
