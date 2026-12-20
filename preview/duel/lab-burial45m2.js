@@ -385,7 +385,7 @@ export function build(ctx) {
   const heaps = [mound(scene, 1.7), mound(scene, 4.2)], foot = mound(scene, 2.9);
   const hole = pit(scene, R, DEPTH), armSoil = mound(scene, 5.3), fill = filling(scene, R);
   const grave = cross(scene), spade = shovel(scene);
-  const arm = B.arm ? B.arm('right') : null, reach = new THREE.Group();   // 地面から出る腕（右手。親指は刃の側から指の手前へ）
+  const arm = B.arm ? B.arm('right') : null, reach = new THREE.Group(), crossAt = V(0, 0, 0);   // 地面から出る腕（右手。親指は刃の側から指の手前へ）
   if (arm) { arm.armLength?.(330); arm.set(0, 1); arm.scale.setScalar(HAND); reach.add(arm); reach.visible = false; scene.add(reach); }
   const lamp = new THREE.PointLight(0x8fc4ff, 0, 9, 1.5), back_ = new THREE.PointLight(0xbfd6ff, 0, 8, 1.4), rig = new THREE.Group(); rig.add(lamp, back_); scene.add(rig);
   const backTex = tex(cardBack());
@@ -620,13 +620,16 @@ export function build(ctx) {
       else if (t < BURST) floor.put(spade.group.position.x, spade.group.position.y, .06, .36, .27, COLD, .22);
     }
     if (arm) {
-      reach.visible = t > BURST - 20 && sink < 1;
+      reach.visible = t > BURST - 20 && sink < 1; if (!reach.visible) arm.ground.on.value = 0;
       if (reach.visible) {
         const k = emerge - 1, back = 1 + k * k * (2.4 * k + 1.4);   // 勢いよく出て、少し行き過ぎて戻る
         reach.position.copy(handP); reach.position.z += -1.75 * (1 - back) + gone + hover;
         reach.position.x += Math.sin(t / 34) * .018 * (1 - emerge);
         reach.quaternion.copy(handQ).premultiply(Qa.setFromAxisAngle(AZ, (1 - emerge) * .5));
         const open_ = [.3, .12, .16, .22, .3], shut = [1.5, 1.3, 1.31, 1.32, 1.33];
+        { const g = arm.ground; scene.updateMatrixWorld(true); ctx.camera.updateMatrixWorld(); g.m.value.copy(scene.matrixWorld).invert().multiply(ctx.camera.matrixWorld); g.z.value = .02; g.on.value = 1; reach.updateMatrixWorld(true);
+          /* 腕が地面を貫く所（腕の向きをたどって地面の高さと交わる点）：そこに土の盛り上がりを置く */
+          const dir = V(0, -1, 0).applyQuaternion(reach.quaternion); const tt = dir.z < -.05 ? Math.max(0, (reach.position.z - .02) / -dir.z) : 0; crossAt.copy(reach.position).addScaledVector(dir, tt); crossAt.z = 0; }
         arm.pose({ curl: open_.map((v, i) => lerp(v, shut[i], grip) + clench * .05), spread: (1 - grip) * .9, thumbIn: lerp(0, .62, grip) });
       }
     }
@@ -641,7 +644,7 @@ export function build(ctx) {
     const broke = arm ? out(seg(t, BURST - 90, BURST + 160)) * (1 - ease(seg(t, SINK + 500, SINK + 950))) : 0;
     armSoil.visible = broke > .02;
     if (armSoil.visible) {
-      armSoil.position.set(ROOT.x, ROOT.y, -.03); armSoil.scale.set(.4 * broke, .3 * broke, .12 * broke);
+      armSoil.position.set(crossAt.x, crossAt.y, -.04); armSoil.scale.set(.52 * broke, .44 * broke, .2 * broke);
       dark.put(ROOT.x, ROOT.y, .035, .55, .42, [.001, .002, .008], broke * .75);
       for (let n = 0; n < 34; n++) { const a = H(n + 201) * 6.2832, r = .2 + H(n + 202) * .2; soil.put(ROOT.x + Math.cos(a) * r, ROOT.y + Math.sin(a) * r * .75, .02 + H(n + 203) * .06, (.02 + H(n + 204) ** 2 * .056) * broke, n * 1.6); }
     }

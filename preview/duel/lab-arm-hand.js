@@ -131,15 +131,21 @@ function rimmed(material, color, power, strength) {
   return material;
 }
 
+/** 地面の高さの切り面（腕が地面から生えて見えるように、地面より下は描かない）。uGM＝画面の座標→場の座標、z＝地面の高さ、on＝使う時だけ1 */
+export const GROUND = { m: { value: new THREE.Matrix4() }, z: { value: 0 }, on: { value: 0 } };
+
 /** 土を掘る腕の肌：濃淡・赤み・土の汚れ。unit＝形の座標を px にする倍率。low＝手首より下ほど泥が多い（腕の管だけ） */
 function soiled(unit, low) {
   const m = new THREE.MeshStandardMaterial({ color: 0xa8714b, roughness: .7, metalness: 0, emissive: 0x170803, emissiveIntensity: .6 });
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      varying vec3 vSk;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-      vSk = position * ${unit.toFixed(1)};`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vSk;
+      varying vec3 vSk; varying float vGz; uniform mat4 uGM;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSk = position * ${unit.toFixed(1)};`).replace('#include <project_vertex>', `#include <project_vertex>
+      vGz = (uGM * mvPosition).z;`);
+    s.uniforms.uGM = GROUND.m; s.uniforms.uGz = GROUND.z; s.uniforms.uGon = GROUND.on;
+    s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (uGon > .5 && vGz < uGz) discard;`).replace('#include <common>', `#include <common>
+      varying vec3 vSk; varying float vGz; uniform float uGz, uGon;
       float skH(vec3 p){ p = fract(p * .3183099 + vec3(.11, .27, .43)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float skN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
         return mix(mix(mix(skH(i), skH(i + vec3(1,0,0)), f.x), mix(skH(i + vec3(0,1,0)), skH(i + vec3(1,1,0)), f.x), f.y),
@@ -153,7 +159,7 @@ function soiled(unit, low) {
       .replace('#include <opaque_fragment>', `outgoingLight += vec3(.36, .55, 1.) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.6) * .3;
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `soiled${unit}${low}`;
+  m.customProgramCacheKey = () => `soiled2${unit}${low}`;
   return m;
 }
 
@@ -210,6 +216,7 @@ export function makeHand(kind, side) {
     const plate = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), gold); plate.scale.set(15, 20, 4.5); plate.position.set(cx, -12, -20); add(plate);
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(7.5), keep(new THREE.MeshStandardMaterial({ color: 0x35d6b0, emissive: 0x108a6a, metalness: .4, roughness: .15 }))); gem.position.set(cx, -12, -25); gem.scale.z = .6; add(gem);
   }
+  g.ground = GROUND;
   g.pose = p => hand.pose(p);
   g.point = name => {
     const bone = hand.bones[hand.index[name === 'thumb' ? 'thumb-tip' : 'index-finger-tip']];
