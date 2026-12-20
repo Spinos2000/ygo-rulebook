@@ -317,6 +317,7 @@ export function build(ctx) {
   const floor = pools(scene, 48, -1.5), dark = pools(scene, 24, -1.56, false), lift = pools(scene, 24, 3.05);
   const beam = shafts(scene, 24, 3.15);
   const fume = smoke(scene, LIGHT ? 150 : 210, 3.2);
+  for (const o of [fume, floor, dark, lift, beam]) digi((o.mesh || o.m).material, 1, .3);   // 紫の煙・地面の光と影は、ふちを点にほどけにくくして、前の3Dの量を保つ
   const motes = softMotes(scene, LIGHT ? 90 : 150, { order: 3.5 }), halo = softMotes(scene, 8, { order: 3.42 });
   ENV = false;
   const soil = rocks(scene, LIGHT ? 90 : 150);
