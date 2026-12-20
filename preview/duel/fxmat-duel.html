@@ -13,13 +13,12 @@
 :root { --d-bg: #F4F5F7; --d-ink: #0F1B33 }
 html, body { overflow-x: hidden; max-width: 100vw }
 body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif }
-#bar { position: fixed; left: 0; top: 0; width: 100%; max-width: 100vw; box-sizing: border-box; z-index: 90; display: flex; flex-wrap: wrap; gap: 4px; padding: calc(4px + env(safe-area-inset-top, 0px)) 4px 4px; background: #0c1426 }
-#bar button { flex: 1 1 30%; min-width: 0; min-height: 30px; padding: 2px 3px; border: 2px solid #f1c95b; border-radius: 10px; background: #1c2742; color: #ffe9a8; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.15; cursor: pointer }
-#bar button[data-on="1"] { background: #f1c95b; color: #1c1606 }
-#bar button.again { border-color: #7fe0a8; color: #c8ffe0; flex-basis: 100% }
-#bar p { flex: 1 1 100%; margin: 0; font-size: 11px; font-weight: 700; color: #cfe3ff; line-height: 1.3 }
+#bar { position: fixed; left: 0; top: 0; width: 100%; max-width: 100vw; box-sizing: border-box; z-index: 90; display: flex; align-items: center; gap: 4px; padding: calc(4px + env(safe-area-inset-top, 0px)) 4px 4px; background: #0c1426 }
+#bar button, #bar select { min-width: 0; height: 44px; border: 2px solid #f1c95b; border-radius: 10px; background: #1c2742; color: #ffe9a8; font-family: inherit; font-size: 16px; font-weight: 700; line-height: 1.1; cursor: pointer }
+#bar button { flex: 0 0 44px; padding: 0 }
+#bar button.again { flex: 0 0 auto; padding: 0 10px; border-color: #7fe0a8; color: #c8ffe0; font-size: 15px }
+#bar select { flex: 1 1 0; padding: 0 6px }
 #duel-host { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: var(--barh, 120px); max-width: 100vw; overflow-x: clip }
-@media (min-width: 700px) { #bar button { flex: 1 1 15% } #bar button.again { flex-basis: 15% } }
 #msg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 80; padding: 10px 16px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700 }
 [hidden] { display: none !important }
 </style>
@@ -51,8 +50,12 @@ if (card) {
   const api = () => window.__duel && window.__duel.scene, root = () => host.shadowRoot;
   const go = c => { const q = new URLSearchParams(location.search); q.set('card', c); q.set('mat', 'off'); location.href = 'fxmat-duel.html?' + q; };
   const btn = (label, on, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.on = on ? '1' : '0'; if (cls) b.className = cls; b.onclick = fn; bar.appendChild(b); return b; };
-  LIST.forEach(([c, n]) => btn(n, c === card, () => go(c)));
-  btn('もう一度（同じ演出）', false, () => location.reload(), 'again');
+  const idx = LIST.findIndex(x => x[0] === card), prev = LIST[(idx + LIST.length - 1) % LIST.length][0], next = LIST[(idx + 1) % LIST.length][0];
+  const arrow = (t, label, c) => { const b = btn(t, false, () => go(c)); b.setAttribute('aria-label', label); return b; };
+  arrow('◀', '前のカード', prev);
+  const sel = document.createElement('select'); sel.setAttribute('aria-label', 'カードを選ぶ'); LIST.forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; o.selected = c === card; sel.appendChild(o); }); sel.onchange = () => go(sel.value); bar.appendChild(sel);
+  arrow('▶', '次のカード', next);
+  btn('もう一度', false, () => location.reload(), 'again');
   const padTop = () => host.style.setProperty('--barh', bar.offsetHeight + 'px'); padTop(); addEventListener('resize', padTop); new ResizeObserver(padTop).observe(bar);
 
   /* 場面の手を、人の代わりに順に出す。選び待ち・確認の窓には、場面の決めた答えを出す */
