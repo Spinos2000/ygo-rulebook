@@ -23,7 +23,7 @@ export default {
   __cast: { part: 'lab-castwait.js', v: '20261218010000' },
   // 伏せた罠の発動（魔法の発動の色ちがい）。下の行に無い罠でも出る。切る時は off:true
   __trap: {},
-  '暗黒界の取引': { part: 'lab-bt-dealingmid.js', v: '20270208010000', slow: 6000, cast: true },
+  '暗黒界の取引': { part: 'lab-bt-dealingmid.js', v: '20270208020000', slow: 6000, cast: true },
   'サイクロン': { part: 'lab-bt-cyclonefm.js', v: '20270207000000', slow: 6000, cast: true },
   'ハーピィの羽根帚': { part: 'lab-bt-harpiefm.js', v: '20270207000000', cast: true },
   '神の宣告': { part: 'lab-bt-decreefm.js', v: '20270207000000' },

@@ -15,19 +15,20 @@
 import { THREE, LIGHT } from './lab-3d.js';
 /* 電子の質感：描く式の最後に、LEDの点の窓（丸い点とすき間）と走査線を足す。画面の座標で、その物の色と透け方に直接かける（DOMは重ねない）。
    fmDig＝(点の大きさ[画面のpx], 入り切り, 時刻, 0)。土台（lab-battle45mid.js）が毎コマ入れる。真上から撮って卓の点にする時は切る */
-const DIG = (globalThis.__fxDig ||= { value: new THREE.Vector4(10, 1, 0, 0) });
+const DIG = (globalThis.__fxDig ||= { value: new THREE.Vector4(10, 1, 0, 900) });
 const WRAP = `
-uniform vec4 fmDig;
+uniform vec4 fmDig; varying float fmW;
 void main(){ fmMain0();
   if (fmDig.y > .5) {
-    vec2 g = gl_FragCoord.xy / fmDig.x; vec2 f = fract(g) - .5; float dm = smoothstep(.5, .2, length(f));
+    vec2 g = gl_FragCoord.xy * (fmW / fmDig.w) / fmDig.x;   /* 点の大きさは奥行きに比例（奥は小さく、手前は大きく） */ vec2 f = fract(g) - .5; float dm = smoothstep(.5, .2, length(f));
     float sc = .7 + .3 * sin(g.y * 6.2832 + fmDig.z * 2.2), bd = smoothstep(.0, .03, fract(g.y * .045 - fmDig.z * .12) - .94) ;   // 走査線と、ゆっくり流れる明るい帯
     vec3 c = gl_FragColor.rgb; float L = dot(c, vec3(.33)); c = mix(c, L * vec3(.5, .85, 1.7), .6);   // 灰を電子の青紫へ
     c = floor(c * 6. + .5) / 6.; c *= mix(.35, 1.9, dm) * sc * (1. + bd * .5);   // 明るさを段にして、点は芯まで光らせる
     gl_FragColor.rgb = c; gl_FragColor.a = floor(gl_FragColor.a * 7. + .5) / 7. * mix(.12, 1., dm) * sc;
   } }`;
 const digi = m => { if (!m || !m.isShaderMaterial || m.userData.digi) return; m.userData.digi = 1; const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); if (!/void\s+main\s*\(\s*\)\s*\{/.test(sh.fragmentShader)) return; sh.uniforms.fmDig = DIG; sh.fragmentShader = sh.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, 'void fmMain0(){') + WRAP; };
+  m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); if (!/void\s+main\s*\(\s*\)\s*\{/.test(sh.fragmentShader)) return; sh.uniforms.fmDig = DIG; sh.fragmentShader = sh.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, 'void fmMain0(){') + WRAP;
+    sh.vertexShader = sh.vertexShader.replace(/void\s+main\s*\(\s*\)\s*\{/, 'varying float fmW; void fmVMain0(){') + 'void main(){ fmVMain0(); fmW = gl_Position.w; }'; };
   m.customProgramCacheKey = () => 'fmdig'; m.needsUpdate = true; };
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';

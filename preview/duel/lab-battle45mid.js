@@ -341,7 +341,7 @@ export function battlePart(cfg) {
     const fmLower = () => { const r = host?.fx3dRoot?.(); if (!r || r.getElementById?.('fxmat-lower')) return; const s = r.ownerDocument.createElement('style'); s.id = 'fxmat-lower'; s.textContent = '.droot canvas.hand3d, #tray, #handHold, #dock, #ovBar { transition: transform .5s ease, opacity .4s ease; } .droot.fx-busy canvas.hand3d, .droot.fx-busy #tray, .droot.fx-busy #handHold, .droot.fx-busy #dock, .droot.fx-busy #ovBar { transform: translateY(46vh) !important; opacity: 0 !important; pointer-events: none !important; }'; r.appendChild(s); };   // 演出の間は、手札とボタンを下へ下げる（演出にかぶらないように）
     const blendMat = (t, on) => {
       const pm = globalThis.__fxmatApi; if (!pm || FMP === '0') return; fmLower();
-      { const dg = globalThis.__fxDig, i0 = pm.info(), br0 = host.fx3dRoot?.()?.getElementById?.('board'); if (dg) { if (i0 && i0.cols && br0) dg.value.x = Math.max(5, br0.offsetWidth / i0.cols * 1.5 * low.r.getPixelRatio()); dg.value.y = 1; dg.value.z = t / 1000; } }   // 電子の質感の点の大きさ（卓の点の1.5倍）
+      { const dg = globalThis.__fxDig, i0 = pm.info(), br0 = host.fx3dRoot?.()?.getElementById?.('board'); if (dg) { if (i0 && i0.cols && br0) dg.value.x = Math.max(5, br0.offsetWidth / i0.cols * 1.5 * low.r.getPixelRatio()); dg.value.y = 1; dg.value.z = t / 1000; dg.value.w = camera.position.length() || 900; } }   // 電子の質感の点の大きさ（卓の点の1.5倍）
       const p = FMP === '1' && t > -LEAD ? fmIo(clamp((t + 1100) / 1300)) * (1 - fmIo(clamp((t - fx.end + 1100) / 1000))) : 0;
       low.r.domElement.style.zIndex = '1';   // 下の面（今までの卓の枠）は、電子盤の面（0）より手前に
       pm.setDis(p); frames.visible = FMP === '1' && p > .02; frameMat.opacity = .9 * Math.min(1, p * 1.4);
