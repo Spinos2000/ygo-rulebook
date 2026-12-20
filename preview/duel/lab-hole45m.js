@@ -269,7 +269,7 @@ export function build(ctx) {
     st.render(Math.max(shiver, quake, .04 * land));
   };
 
-  const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(camera.position.x, camera.position.y + +(QP.get('cy') ?? -4), +(QP.get('cz') ?? 2.9)); };
+  const layout = (W, H_, buf) => { st.layout(W, H_, buf); C.set(board.x, board.y + +(QP.get('cy') ?? -4), +(QP.get('cz') ?? 2.9)); };
   return {
     // 効果音の時刻（秒）：消える・落ちる・枠へ戻る。x は左右の位置（-1〜1）
     cues: (() => {

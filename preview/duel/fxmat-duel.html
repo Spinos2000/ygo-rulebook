@@ -33,14 +33,14 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
   if (q.get('mat') !== 'off' || q.get('card') !== card || q.get('plan') !== plan) { q.set('card', card); q.set('plan', plan); q.set('mat', 'off'); location.replace('fxmat-duel.html?' + q); return; }   // 本物の対戦の電子盤は止める（この画面が、演出つきの写しを敷く）
   globalThis.__fxmatPlan = plan; globalThis.__fxmatCard = card;
   const m = document.createElement('script'); m.type = 'importmap';
-  m.textContent = JSON.stringify({ imports: { [new URL('./fx-table.js', location.href).href]: './lab-fxmat-fxtable.js?v=20270199000000' } });
+  m.textContent = JSON.stringify({ imports: { [new URL('./fx-table.js', location.href).href]: './lab-fxmat-fxtable.js?v=20270201000000' } });
   document.head.appendChild(m);
 })();
 </script>
 <script type="module">
 import { mountDuel } from './embed.js?v=20261217-1809-97aba2bdca';
 import { buildScene, cpuDecider, actionFor, answerFor } from './ai/scenes.js?v=20261217-1809-97aba2bdca';
-import { mountPanelTable } from './lab-fxmat-table.js?v=20270199000000';
+import { mountPanelTable } from './lab-fxmat-table.js?v=20270201000000';
 
 const plan = globalThis.__fxmatPlan, card = globalThis.__fxmatCard;
 if (plan) {

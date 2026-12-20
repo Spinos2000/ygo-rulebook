@@ -9,7 +9,7 @@ import { deviceCanPlugin } from './fx-plugin.js';
 import { watchSlow } from './solid.js';
 import { layTilt } from './board-tilt.js';
 
-const MAT_FILE = 'lab-fxmat-mat.js', MAT_V = '20270199000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-fxmat-mat.js', MAT_V = '20270201000000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `

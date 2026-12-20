@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-0101-4913f90afb';
-import { CARD_POOL } from '../data/cardpool.js?v=20261220-0101-4913f90afb';
-import { DECKS } from '../data/decks.js?v=20261220-0101-4913f90afb';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-0934-869cffb349';
+import { CARD_POOL } from '../data/cardpool.js?v=20261220-0934-869cffb349';
+import { DECKS } from '../data/decks.js?v=20261220-0934-869cffb349';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -251,6 +251,18 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { hand: ['5432', FILLER] }],
     cpu: [{ code: '5432', zone: 'hand' }], hold: true,
     steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500, 4000] }],
+  },
+  {
+    id: 'fx-hole', title: '演出（案2）：ブラック・ホール（電子盤の点々）', say: '手札のブラック・ホールを発動。電子盤の卓のまま、渦と光が点々で流れ、黒い穴が卓の真ん中に出る（手札とボタンは下がる）',
+    check: '穴が全部見える・中心が卓の真ん中・上の端に切れない。始まりで卓が暗くなり、終わりで元の卓に戻る。手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4342', FILLER, '4909'], mzone: ['6118', '4041'] }, { mzone: ['7094', '7193'], set: ['4909'] }],
+    steps: [{ name: 'ブラック・ホールを発動', spec: { do: 'activate', code: '4342' }, shots: [300, 4500, 6500, 8000, 9500, 11000, 12500, 14000, 15500, 17000] }],
+  },
+  {
+    id: 'fx-living', title: '演出（案2）：リビングデッドの呼び声（電子盤の点々）', say: '伏せたリビングデッドの呼び声を発動。電子盤の卓のまま、紫の煙と空が点々で流れる',
+    check: '煙と空が点々で流れ、卓の真ん中からずれない。終わりで元の卓に戻る',
+    sides: [{ hand: [FILLER, '4909'], set: ['4989'], mzone: ['6118'], gy: ['4041', '7094', '7193', '4007'] }, { mzone: ['6076'] }],
+    steps: [{ name: 'リビングデッドの呼び声を発動', spec: { do: 'activate', code: '4989' }, shots: [300, 4500, 6500, 8000, 9500, 11000, 12500, 14000, 15500, 17000] }],
   },
   {
     id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',

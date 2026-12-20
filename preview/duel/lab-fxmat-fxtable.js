@@ -31,11 +31,11 @@ export default {
   '奈落の落とし穴': { part: 'lab-bt-pit.js', v: '20261218010000' },
   'ディメンション・マジック': { part: 'lab-bt-dimension.js', v: '20261218010000', cast: true },
   '死者蘇生': { part: 'lab-bt-reborn.js', v: '20261218010000', cast: true },
-  'リビングデッドの呼び声': { stays: true, part: 'lab-bt-livingfm.js', v: '20270199000000' },
+  'リビングデッドの呼び声': { stays: true, part: 'lab-bt-livingfm.js', v: '20270201000000' },
   '早すぎた埋葬': { stays: true, part: 'lab-bt-premature.js', v: '20261218010000', cast: true },
   'テラ・フォーミング': { part: 'lab-bt-terra.js', v: '20261218010000', slow: 6000, cast: true },
   'おろかな埋葬': { part: 'lab-bt-foolish.js', v: '20261218010000', slow: 6000, cast: true },
   '光の護封剣': { part: 'lab-bt-sword.js', v: '20261218010000', hold: true, slow: 8000, cast: true },
-  'ブラック・ホール': { part: 'lab-bt-holefm.js', v: '20270199000000', cast: true },
+  'ブラック・ホール': { part: 'lab-bt-holefm.js', v: '20270201000000', cast: true },
   '激流葬': { part: 'lab-bt-torrent.js', v: '20261218010000', slow: 6000 },
 };
