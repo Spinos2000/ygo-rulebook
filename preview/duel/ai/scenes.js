@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-1124-f626060961';
-import { CARD_POOL } from '../data/cardpool.js?v=20261220-1124-f626060961';
-import { DECKS } from '../data/decks.js?v=20261220-1124-f626060961';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-1158-b46c8f49c0';
+import { CARD_POOL } from '../data/cardpool.js?v=20261220-1158-b46c8f49c0';
+import { DECKS } from '../data/decks.js?v=20261220-1158-b46c8f49c0';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -299,8 +299,9 @@ export const SCENES          = [
   {
     id: 'fx-dimension', title: '演出（案2）：ディメンション・マジック（電子盤の点々）', say: '場のモンスターがいる時に、手札のディメンション・マジックを発動する',
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
-    sides: [{ hand: ['5752', '4041'], mzone: ['4041'] }, { hand: [FILLER] }],
-    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 1200, 2000, 2800, 3600, 4400, 5200, 6000, 7000, 8500] }, { name: '出すマスを選ぶ', spec: { do: 'tap', sel: '[data-zone="0:mz:2"]' }, shots: [300, 1500] }],
+    sides: [{ hand: ['5752', '4041'], mzone: ['4041'] }, { hand: [FILLER], mzone: ['6118'] }],
+    auto: Array.from({ length: 6 }, () => ({ do: 'answer'         , pick: ['6118'], yes: true })), // どの質問にも「はい」。札を選ぶ時は相手の6118（合わなければ一番上）＝リリースは自分の4041・壊すのは相手の6118
+    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 1200, 2000, 2800, 3600, 4400, 5200, 6000, 7000, 8500] }, { name: '出すマスを選ぶ', spec: { do: 'tap', sel: '[data-zone="0:mz:2"]' }, shots: [300, 900, 1500, 2100, 2700, 3300, 3900, 4500, 5100, 5700, 6500, 7500, 9000, 11000, 13000] }],
   },
   {
     id: 'fx-foolish', title: '演出（案2）：おろかな埋葬（電子盤の点々）', say: '手札のおろかな埋葬で、デッキのモンスターを墓地へ送る',
@@ -313,6 +314,12 @@ export const SCENES          = [
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
     sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
     steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-sword', title: '演出（案2）：光の護封剣（電子盤・卓に残る）', say: '手札の光の護封剣を発動する。剣が卓に残る',
+    check: '電子盤の卓の上に、立体の剣が出て残る・卓の背景が元の卓に戻らない・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4354', FILLER] }, { hand: [FILLER], mzone: ['6118'] }],
+    steps: [{ name: '光の護封剣を発動', spec: { do: 'activate', code: '4354' }, shots: [300, 6000, 9000, 11000, 13000, 15000, 17000, 19000, 21000, 24000, 27000, 30000] }],
   },
   {
     id: 'fx-premature', title: '演出（案2）：早すぎた埋葬（電子盤の点々）', say: '手札の早すぎた埋葬で、墓地のモンスターを呼び戻す',
