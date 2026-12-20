@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-0956-0943420410';
-import { CARD_POOL } from '../data/cardpool.js?v=20261220-0956-0943420410';
-import { DECKS } from '../data/decks.js?v=20261220-0956-0943420410';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261220-1019-29ecbc32a7';
+import { CARD_POOL } from '../data/cardpool.js?v=20261220-1019-29ecbc32a7';
+import { DECKS } from '../data/decks.js?v=20261220-1019-29ecbc32a7';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -288,6 +288,32 @@ export const SCENES          = [
     id: 'fx-reborn', title: '演出（案2）：死者蘇生（電子盤の点々）', say: '手札の死者蘇生で墓地のモンスターを呼び戻す',
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る',
     sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { hand: [FILLER] }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-premature', title: '演出（案2）：早すぎた埋葬（電子盤の点々）', say: '手札の早すぎた埋葬で、墓地のモンスターを呼び戻す',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4966', FILLER], gy: ['4041'] }, { hand: [FILLER] }],
+    steps: [{ name: '早すぎた埋葬を発動', spec: { do: 'activate', code: '4966' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-torrent', title: '演出（案2）：激流葬（電子盤の点々）', say: '相手の伏せた激流葬が、こちらの召喚に発動する',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4041', FILLER], mzone: ['6118', '7094'] }, { set: ['5114'], hand: [FILLER] }],
+    cpu: [{ code: '5114', zone: 'szone' }],
+    steps: [{ name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-harpie', title: '演出（案2）：ハーピィの羽根帚（電子盤の点々）', say: '手札のハーピィの羽根帚で、相手の伏せ札を全部壊す',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4678', FILLER] }, { set: ['4355', '4861'], hand: [FILLER] }],
+    steps: [{ name: 'ハーピィの羽根帚を発動', spec: { do: 'activate', code: '4678' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-decree', title: '演出（案2）：神の宣告（電子盤の点々）', say: '相手の伏せた神の宣告が、こちらの死者蘇生にチェーンする',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { set: ['4861'], hand: [FILLER] }],
+    cpu: [{ code: '4861', zone: 'szone', topCode: '4842' }],
     steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
   },
   {
