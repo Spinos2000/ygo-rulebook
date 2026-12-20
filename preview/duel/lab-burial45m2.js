@@ -386,7 +386,7 @@ export function build(ctx) {
   const hole = pit(scene, R, DEPTH), armSoil = mound(scene, 5.3), fill = filling(scene, R);
   const grave = cross(scene), spade = shovel(scene);
   const arm = B.arm ? B.arm('right') : null, reach = new THREE.Group();   // 地面から出る腕（右手。親指は刃の側から指の手前へ）
-  if (arm) { arm.set(0, 1); arm.scale.setScalar(HAND); reach.add(arm); reach.visible = false; scene.add(reach); }
+  if (arm) { arm.armLength?.(330); arm.set(0, 1); arm.scale.setScalar(HAND); reach.add(arm); reach.visible = false; scene.add(reach); }
   const lamp = new THREE.PointLight(0x8fc4ff, 0, 9, 1.5), back_ = new THREE.PointLight(0xbfd6ff, 0, 8, 1.4), rig = new THREE.Group(); rig.add(lamp, back_); scene.add(rig);
   const backTex = tex(cardBack());
   const make = face => { const holder = new THREE.Group(), card = makeCard(tex(face), backTex); holder.add(card); holder.visible = false; scene.add(holder); return { holder, card }; };

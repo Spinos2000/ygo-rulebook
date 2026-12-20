@@ -189,7 +189,11 @@ export function makeHand(kind, side) {
   // 腕：手首の太さに合わせて始め、画面の下まで伸ばす
   const arm = (y0, r) => [[V(cx, y0, 0), V(cx, -130, -2), V(cx - 3 * sx, -300, -16), V(cx - 14 * sx, -1000, -60)], r];
   if (light) add(tube(skin, ...arm(-70, [[26.5, 14.5], [31, 22], [42, 34], [50, 42]])));
-  else if (dig) add(tube(keep(soiled(1, true)), ...arm(-62, [[27, 16], [34, 25], [47, 38], [56, 46]]), 60, 32));
+  else if (dig) {
+    const dm = keep(soiled(1, true)), mk = len => { const k = len / 1000; return tube(dm, [V(cx, -62, 0), V(cx, -130, -2), V(cx - 3 * sx, -62 - 238 * k, -16 * k), V(cx - 14 * sx, -62 - 938 * k, -60 * k)], [[27, 16], [34, 25], [47, 38], [56, 46]], 60, 32); };
+    let armMesh = add(mk(1000));
+    g.armLength = len => { const old = armMesh.geometry; armMesh.geometry = mk(len).geometry; old.dispose(); };   // 腕の長さ（初めは1000。短くすると手首から先が自然な前腕の長さになる）
+  }
   else {
     if (kind === 'bare') add(tube(skin, ...arm(-66, [[27, 15], [32, 22], [40, 33], [48, 40]]), 40, 28));
     else add(tube(skin, [V(cx, -64, 0), V(cx, -84, 0), V(cx, -102, 0)], [[28, 16], [29, 18], [30, 20]], 8));

@@ -160,7 +160,7 @@ export function battlePart(cfg) {
   let physics = null; // サイクロン：砕けた札が跳ねる動きの部品（読めない時や遅い時は、はね返りの無い放物線）
   async function load() {
     await cfg.mod.load?.();
-    if (cfg.kind === 'burial') await Promise.race([import('./lab-arm-hand.js?v=20261209810000').then(async kit => { await kit.loadHands(); arms = side => kit.makeHand('dig', side); }).catch(e => console.warn('[演出] 手の模型を使えません', e)), new Promise(ok => setTimeout(ok, 1500))]);
+    if (cfg.kind === 'burial') await Promise.race([import('./lab-arm-hand.js?v=20261221100000').then(async kit => { await kit.loadHands(); arms = side => kit.makeHand('dig', side); }).catch(e => console.warn('[演出] 手の模型を使えません', e)), new Promise(ok => setTimeout(ok, 1500))]);
     if (storm) {
       addNames();
       const ph = await import('./lab-physics.js?v=20261209413000');
