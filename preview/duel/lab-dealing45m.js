@@ -21,10 +21,10 @@ uniform vec4 fmDig; varying float fmW;
 void main(){ fmMain0();
   if (fmDig.y > .5) {
     vec2 g = gl_FragCoord.xy * (fmW / fmDig.w) / fmDig.x;   /* 点の大きさは奥行きに比例（奥は小さく、手前は大きく） */ vec2 f = fract(g) - .5; float dm = smoothstep(.5, .2, length(f));
-    float sc = .7 + .3 * sin(g.y * 6.2832 + fmDig.z * 2.2), bd = smoothstep(.0, .03, fract(g.y * .045 - fmDig.z * .12) - .94) ;   // 走査線と、ゆっくり流れる明るい帯
-    vec3 c = gl_FragColor.rgb; float L = dot(c, vec3(.33)); c = mix(c, L * vec3(.5, .85, 1.7), .6);   // 灰を電子の青紫へ
-    c = floor(c * 6. + .5) / 6.; c *= mix(.35, 1.9, dm) * sc * (1. + bd * .5);   // 明るさを段にして、点は芯まで光らせる
-    gl_FragColor.rgb = c; gl_FragColor.a = floor(gl_FragColor.a * 7. + .5) / 7. * mix(.12, 1., dm) * sc;
+    float sc = .9 + .1 * sin(g.y * 6.2832 + fmDig.z * 2.2), bd = smoothstep(.0, .03, fract(g.y * .045 - fmDig.z * .12) - .94);   // 薄い走査線と、ゆっくり流れる明るい帯
+    float a0 = gl_FragColor.a, ed = 1. - smoothstep(.02, .2, a0);   // ed＝煙のふち（薄い所）。煙の厚い所は、もとの白〜灰の柔らかさのまま
+    gl_FragColor.a = min(1., a0 * 1.25) * mix(1., mix(.1, 1., dm), ed * .9) * sc;   // ふちだけ点にほどける
+    gl_FragColor.rgb = gl_FragColor.rgb * (1.4 + bd * .25) + vec3(.45, .75, 1.3) * dm * (ed * .55 + .06) * step(.01, a0);   // 煙の上に足す光の点（ふちほど強い）
   } }`;
 const digi = m => { if (!m || !m.isShaderMaterial || m.userData.digi) return; m.userData.digi = 1; const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r); if (!/void\s+main\s*\(\s*\)\s*\{/.test(sh.fragmentShader)) return; sh.uniforms.fmDig = DIG; sh.fragmentShader = sh.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, 'void fmMain0(){') + WRAP;
@@ -177,7 +177,7 @@ export function fogLow(scene, board, K, kind, order) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(bmax.x - bmin.x, bmax.y - bmin.y, Hf), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, side: THREE.FrontSide,
     vertexShader: VERT_WP,
     fragmentShader: `varying vec3 wp; uniform mat4 uW; uniform vec3 bmin, bmax, SG[3], SW[3], SP; uniform vec4 VC, FB[3]; uniform vec2 VS; uniform float time, k, K, FLG, hum2; vec3 gRo; float gWall, gSh; ${N3}
-      float dens(vec3 p){ p = (floor(p / (K * .27)) + .5) * (K * .27);   /* 霧をボクセル（四角い粒）の立体にする */
+      float dens(vec3 p){ p = (floor(p / (K * .1)) + .5) * (K * .1);   /* 霧をボクセル（四角い粒）の立体にする */
         float boost = 0.;
         vec2 vv = p.xy - VC.xy; float vr = length(vv) / K, R0 = VC.z / K;
         float dAx = length(p.xy - VC.xy) / K;   // 雲の目：盤面に垂直な筒。目のまわりの雲は低くおさえて（すり鉢状）、穴が盤面に水平な楕円として見える

@@ -345,7 +345,7 @@ export function battlePart(cfg) {
       const p = FMP === '1' && t > -LEAD ? fmIo(clamp((t + 1100) / 1300)) * (1 - fmIo(clamp((t - fx.end + 1100) / 1000))) : 0;
       low.r.domElement.style.zIndex = '1';   // 下の面（今までの卓の枠）は、電子盤の面（0）より手前に
       pm.setDis(p); frames.visible = FMP === '1' && p > .02; frameMat.opacity = .9 * Math.min(1, p * 1.4);
-      const amt = on ? Math.min(1, globalThis.__fxAmt || 0) * .4 : 0, inf = pm.info(); fmPage(on ? Math.min(1, globalThis.__fxAmt || 0) * .9 : 0);   // 中間版：卓の点には立体の真上の姿を4割だけ。画面は少し暗く
+      const amt = on ? Math.min(1, globalThis.__fxAmt || 0) * .85 : 0, inf = pm.info(); fmPage(on ? Math.min(1, globalThis.__fxAmt || 0) * .9 : 0);   // 中間版：卓の点には立体の真上の姿を8割半だけ。画面は少し暗く
       if (!inf || !inf.cols || amt < .003) { pm.setFx(null, 0); return; }
       if (!fmRt || fmRt.width !== inf.cols || fmRt.height !== inf.rows) { fmRt?.dispose(); fmRt = new THREE.WebGLRenderTarget(inf.cols, inf.rows, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); fmBuf = new Uint8Array(inf.cols * inf.rows * 4); fmCam ||= new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50); fmCam.layers.set(3); }
       const bw = at(G.board), brd = host.fx3dRoot?.()?.getElementById?.('board'), s = (brd?.offsetWidth || G.board.width) / bw.w, hw = inf.W / 2 / s, hh = inf.H / 2 / s;
