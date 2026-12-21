@@ -224,6 +224,8 @@ export function start(root, o) {
       if (items.some(x => x.face)) api.choose(items, i => { pickOff = null; onDone?.(i); });
       return true;
     },
+    /** 選び終わった（画面の押しで答えた）時：案内の帯と選びの待ちを片づける（光と霧は続く） */
+    chooseCancel() { const o = pickOff; pickOff = null; try { o?.(); } catch { /* 消えた */ } try { api?.chooseOff?.(); } catch { /* 選びの無い時 */ } },
     get alive() { return !done; },
   };
   owner = handle;
