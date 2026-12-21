@@ -386,13 +386,13 @@ function grains(scene) {
 function panel(T, pick) {
   const box = document.createElement('div'); box.id = 'terra-ui'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;display:none;perspective:900px';
   const style = document.createElement('style');
-  style.textContent = '#terra-ui button,#terra-ui .fly{position:absolute;left:0;top:0;padding:0;border:0;background:transparent;border-radius:6px;transform-style:preserve-3d;touch-action:manipulation;cursor:pointer}'
+  style.textContent = '#terra-ui button .n{position:absolute;right:-3px;bottom:-5px;min-width:26px;padding:1px 6px 2px;border-radius:10px;background:rgba(24,10,44,.94);border:2px solid #c9b3ff;color:#fff;font-size:14px;font-weight:900;line-height:1.25;text-align:center;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.6)}#terra-ui button,#terra-ui .fly{position:absolute;left:0;top:0;padding:0;border:0;background:transparent;border-radius:6px;transform-style:preserve-3d;touch-action:manipulation;cursor:pointer}'
     + '#terra-ui img{display:block;width:100%;height:100%;border-radius:6px;box-shadow:0 0 14px 3px rgba(70,170,255,.85),0 6px 14px rgba(0,0,0,.6)}'
     + '#terra-ui p{position:absolute;left:0;right:0;margin:0;text-align:center;color:#eaffff;font-weight:800;font-size:15px;text-shadow:0 0 6px #003a55,0 2px 4px #000}'
     + '#terra-ui p small{display:block;font-weight:700;font-size:12px;color:#b8e6ff}';
   document.head.append(style); T.ui.append(box);
   const img = face => { const e = document.createElement('img'); e.src = face.toDataURL(); e.alt = ''; return e; };
-  const cards = T.fields.map((f, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', f.name + 'を手札に加える'); b.append(img(f.face)); b.addEventListener('click', () => pick(i)); box.append(b); return b; });
+  const cards = T.fields.map((f, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', f.name + 'を手札に加える'); b.append(img(f.face)); if (f.n > 1) { const n = document.createElement('span'); n.className = 'n'; n.textContent = '×' + f.n; n.setAttribute('aria-hidden', 'true'); b.append(n); } b.addEventListener('click', () => pick(i)); box.append(b); return b; });
   const fly = document.createElement('div'); fly.className = 'fly'; fly.style.pointerEvents = 'none'; box.append(fly);
   const say = document.createElement('p'); say.innerHTML = '手札に加えるフィールド魔法をタップ<small>デッキから1枚</small>'; box.append(say);
   const set = (el, w, h, x, y, rz, ry, s, a) => {

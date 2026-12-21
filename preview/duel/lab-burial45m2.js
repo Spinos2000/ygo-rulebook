@@ -352,12 +352,12 @@ function shovel(scene) {
 function panel(B, pick) {
   const box = document.createElement('div'); box.id = 'burial-ui'; box.style.cssText = 'position:fixed;inset:0;pointer-events:none;display:none;perspective:900px';
   const style = document.createElement('style');
-  style.textContent = '#burial-ui button{position:absolute;left:0;top:0;padding:0;border:0;background:transparent;min-height:0;border-radius:6px;transform-style:preserve-3d;touch-action:manipulation;cursor:pointer}'
+  style.textContent = '#burial-ui button .n{position:absolute;right:-3px;bottom:-5px;min-width:26px;padding:1px 6px 2px;border-radius:10px;background:rgba(24,10,44,.94);border:2px solid #c9b3ff;color:#fff;font-size:14px;font-weight:900;line-height:1.25;text-align:center;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.6)}#burial-ui button{position:absolute;left:0;top:0;padding:0;border:0;background:transparent;min-height:0;border-radius:6px;transform-style:preserve-3d;touch-action:manipulation;cursor:pointer}'
     + '#burial-ui img{display:block;width:100%;height:100%;border-radius:6px;box-shadow:0 0 14px 3px rgba(190,220,255,.8),0 6px 14px rgba(0,0,0,.65)}'
     + '#burial-ui p{position:absolute;left:0;right:0;margin:0;text-align:center;color:#f2f7ff;font-weight:800;font-size:15px;text-shadow:0 0 6px #001440,0 2px 4px #000}'
     + '#burial-ui p small{display:block;font-weight:700;font-size:12px;color:#cfe0ff}';
   document.head.append(style); B.ui.append(box);
-  const cards = B.monsters.map((m, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', m.name + 'を墓地へ送る'); const img = document.createElement('img'); img.src = m.face.toDataURL(); img.alt = ''; b.append(img); b.addEventListener('click', () => pick(i)); box.append(b); return b; });
+  const cards = B.monsters.map((m, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', m.name + 'を墓地へ送る'); const img = document.createElement('img'); img.src = m.face.toDataURL(); img.alt = ''; b.append(img); if (m.n > 1) { const n = document.createElement('span'); n.className = 'n'; n.textContent = '×' + m.n; n.setAttribute('aria-hidden', 'true'); b.append(n); } b.addEventListener('click', () => pick(i)); box.append(b); return b; });
   const say = document.createElement('p'); say.innerHTML = '墓地へ送るモンスターをタップ<small>デッキから1体</small>'; box.append(say);
   const set = (el, w, h, x, y, rz, ry, s, a) => {
     el.style.width = w + 'px'; el.style.height = h + 'px';
@@ -432,10 +432,10 @@ export function build(ctx) {
     }
     /* 候補が多い時（デッキのモンスターを全部並べる）：扇ではなく、画面に収まる格子（列と行を、札がいちばん大きくなるように選ぶ）。先輩 12-21「札が小さく下に散って見えない」 */
     let grid = null;
-    if (n > 7) {
+    if (n > 4) {
       const hTop = Math.min(Hh * .8, top - 14), y0 = W > 860 ? 96 : 92, availH = Math.max(120, hTop - y0 - 46), availW = (W > 860 ? Math.min(W - 40, ctx.board.width) : W - 16);
       let best = null;
-      for (let cols = 1; cols <= n; cols++) { const rows = Math.ceil(n / cols), c = Math.min(92, availW / (cols * 1.06), availH / (rows * 1.06) * 236 / 344); if (!best || c > best.c) best = { cols, rows, c }; }
+      for (let cols = 1; cols <= n; cols++) { const rows = Math.ceil(n / cols), c = Math.min(100, availW / (cols * 1.06), availH / (rows * 1.06) * 236 / 344); if (!best || c > best.c) best = { cols, rows, c }; }
       cw = best.c; ch = cw * 344 / 236;
       const gh = best.rows * ch * 1.06, gy = y0 + (availH - gh) / 2;
       grid = { cols: best.cols, rows: best.rows, gy, sayY: gy + gh + 8 };
