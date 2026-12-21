@@ -335,7 +335,8 @@ export function battlePart(cfg) {
 
     /* ---- 卓の見せ方デモ（演出 12-20）：案1＝演出の間だけ電子盤の点が溶けて今までの卓へ／案2＝電子盤のまま、環境の層（空・渦・光の粒・煙）を真上から撮って点の光にする／0＝今の対戦 ---- */
     const FMP = new URLSearchParams(location.search).get('fxplan') === '0' ? '0' : '3', fmIo = x => x * x * (3 - 2 * x);
-    let fmRt = null, fmBuf = null, fmCam = null, fmLut = null;
+    let fmRt = null, fmBuf = null, fmCam = null, fmLut = null, fmK0 = 0, fmUp = true;
+    const fmPageK = k => { if (Math.abs(k - fmK0) > .004) { fmUp = k > fmK0; fmK0 = k; } return fmUp ? 1 - (1 - k) * (1 - k) : k * k; };   // 入り（暗くする）は 1-(1-k)^2、出（明るくする）は k^2
     const fmPage = k => { const c = [244, 245, 247].map((v, i) => Math.round(v + ([8, 12, 22][i] - v) * Math.max(0, Math.min(1, k)))).join(','); const bg = k > .004 ? 'rgb(' + c + ')' : ''; document.documentElement.style.background = document.body.style.background = bg; const dr = host?.fx3dRoot?.()?.querySelector?.('.droot'); if (dr) dr.style.setProperty('background', bg, bg ? 'important' : ''); };   // 電子盤の外の画面も、演出の間は暗くする（演出の上の黒い球などが、白い地に浮かないように）
     const fmReset = () => { fmPage(0); const pm = globalThis.__fxmatApi; if (!pm) return; try { pm.setDis(0); pm.setFx(null, 0); } catch { /* 無くてもよい */ } globalThis.__fxAmt = 0; globalThis.__fxLift = 0; };
     const fmLower = () => { const r = host?.fx3dRoot?.(); if (!r || r.getElementById?.('fxmat-lower')) return; const s = r.ownerDocument.createElement('style'); s.id = 'fxmat-lower'; s.textContent = '.droot canvas.hand3d, #tray, #handHold, #dock, #ovBar { transition: transform .5s ease, opacity .4s ease; } .droot.fx-busy canvas.hand3d, .droot.fx-busy #tray, .droot.fx-busy #handHold, .droot.fx-busy #dock, .droot.fx-busy #ovBar { transform: translateY(46vh) !important; opacity: 0 !important; pointer-events: none !important; }'; r.appendChild(s); };   // 演出の間は、手札とボタンを下へ下げる（演出にかぶらないように）
@@ -345,7 +346,7 @@ export function battlePart(cfg) {
       const p = FMP === '1' && t > -LEAD ? fmIo(clamp((t + 1100) / 1300)) * (1 - fmIo(clamp((t - fx.end + 1100) / 1000))) : 0;
       low.r.domElement.style.zIndex = '1';   // 下の面（今までの卓の枠）は、電子盤の面（0）より手前に
       pm.setDis(p); frames.visible = FMP === '1' && p > .02; frameMat.opacity = .9 * Math.min(1, p * 1.4);
-      const amt = on ? Math.min(1, globalThis.__fxAmt || 0) * .85 : 0, inf = pm.info(); fmPage(on ? Math.min(1, globalThis.__fxAmt || 0) * .9 : 0);   // 中間版：卓の点には立体の真上の姿を8割半だけ。画面は少し暗く
+      const amt = on ? Math.min(1, globalThis.__fxAmt || 0) * .85 : 0, inf = pm.info(); fmPage(on ? fmPageK(Math.min(1, globalThis.__fxAmt || 0)) * .9 : 0);   // 画面の地の色：入りは早く暗く・出は遅くまで暗く（灰色のベールの時間を縮める）   // 中間版：卓の点には立体の真上の姿を8割半だけ。画面は少し暗く
       if (!inf || !inf.cols || amt < .003) { pm.setFx(null, 0); return; }
       if (!fmRt || fmRt.width !== inf.cols || fmRt.height !== inf.rows) { fmRt?.dispose(); fmRt = new THREE.WebGLRenderTarget(inf.cols, inf.rows, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); fmBuf = new Uint8Array(inf.cols * inf.rows * 4); fmCam ||= new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50); fmCam.layers.set(3); }
       const bw = at(G.board), brd = host.fx3dRoot?.()?.getElementById?.('board'), s = (brd?.offsetWidth || G.board.width) / bw.w, hw = inf.W / 2 / s, hh = inf.H / 2 / s;
