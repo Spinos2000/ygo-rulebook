@@ -201,7 +201,7 @@ export function start(root, o) {
   const handle = {
     landed, end,
     wait(on) { if (waiting === !!on) return; waiting = !!on; paintLabel(); },
-    ask() { asked = true; high.r.domElement.style.zIndex = '3'; unwatch?.(); unwatch = null; }, // 選ぶ番の時は、ダブルタップで飛ばす聞き手を外して、卓・手札の指をそのまま通す
+    ask() { asked = true; stageAt ||= performance.now(); stageOff = 0; high.r.domElement.style.zIndex = '3'; unwatch?.(); unwatch = null; }, // 選ぶ番の時は、ダブルタップで飛ばす聞き手を外して、卓・手札の指をそのまま通す
     /** 発動の光と霧が動いたまま、その中で対象を選ぶ（12-21）。items＝[{ rect（盤の札の四角）| face（墓地などの札の絵）, side:'own'|'foe' }]、onDone(i)＝選ばれた番号（1回だけ）、text＝案内。選び終わるまで光と霧は流れ続ける */
     choose(items, onDone, text, marks) {   // 盤の札（items[i].el）のダイヤは marks={ sync(Map 要素→'on'|'sel'), clear() }（web/pickmark.js の syncMarks・clearMarks を呼ぶ側が渡す）で札の子として付ける。3Dで出すのは face の札だけ
       if (done || !api?.choose) return false;
