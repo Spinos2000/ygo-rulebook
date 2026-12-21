@@ -31,7 +31,7 @@ export function watchSlow(root, onSlow, env = globalThis) {
     gaps.sort((a, b) => a - b);
     bad = gaps[FRAMES >> 1] > SLOW_MS ? bad + 1 : 0;
     gaps = [];
-    if (bad >= 4) { done = true; /* 一時的な重さ（霧・演出）で平らな札に戻さない：中央値が遅い状態が続いた時だけ（先輩 12-21「途中から切れる」） */ env.cancelAnimationFrame(id); onSlow(); }
+    if (bad >= 2) { done = true; env.cancelAnimationFrame(id); onSlow(); }
   };
   id = env.requestAnimationFrame(tick);
   return () => { done = true; env.cancelAnimationFrame(id); };
