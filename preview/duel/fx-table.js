@@ -28,7 +28,7 @@ export default {
   '神の宣告': { part: 'lab-bt-decreemid.js', v: '20270227000000' },
   '聖なるバリア －ミラーフォース－': { part: 'lab-bt-mirrormid.js', v: '20270227000000' },
   '奈落の落とし穴': { part: 'lab-bt-pitmid.js', v: '20270227000000' },
-  'ディメンション・マジック': { part: 'lab-bt-dimensionmid.js', v: '20270227000000', cast: true },
+  'ディメンション・マジック': { part: 'lab-bt-dimensionmid.js', v: '20270228000000', cast: true },
   '死者蘇生': { part: 'lab-bt-rebornmid.js', v: '20270227000000', cast: true },
   'リビングデッドの呼び声': { stays: true, part: 'lab-bt-livingmid.js', v: '20270227000000' },
   '早すぎた埋葬': { stays: true, part: 'lab-bt-prematuremid.js', v: '20270227000000', cast: true },

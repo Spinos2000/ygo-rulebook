@@ -730,7 +730,7 @@ export function build(ctx) {
     REL.forEach((G, k) => { const kk = sel.s[0] === k ? (t >= T.LIFT1 - 100 || SK ? 0 : 1) : (step() === 0 ? pickK : 0); pm.show(k, { at: G.at, w: G.w, side: 'own' }, kk, clock); });
     FOE.forEach((G, k) => { const kk = sel.s[2] === k ? (t >= T.LIFT2 - 100 || SK ? 0 : 1) : (step() === 2 ? pickK : 0); pm.show(REL.length + k, { at: G.at, w: G.w, side: 'foe' }, kk, clock); });
     ZONES.forEach((G, k) => { const kk = sel.s[3] === k ? (t >= T.LIFT1 - 100 ? 0 : 1) : (step() === 3 ? pickK : 0); pm.show(REL.length + FOE.length + k, { at: G.at, w: G.w, side: 'own' }, kk, clock); });
-    if (MAN) HAND.forEach((T_, k) => { const b = liveRect(C.hand[k].el), kk = sel.pre === k || step() === 1 ? pickK : 0, a = onScreen(b.left + b.width / 2, b.top - 14, .3, PmH).clone(); pm.show(REL.length + FOE.length + ZONES.length + k, { at: a, w: Wc * .8, side: 'own' }, sel.s[1] === k ? (t >= T.LIFT1 - 100 ? 0 : 1) : kk, clock); });
+    if (MAN) HAND.forEach((T_, k) => { const b = liveRect(C.hand[k].el), kk = sel.pre === k || step() === 1 ? pickK : 0, a = onScreen(b.left + b.width / 2, b.top - 50, .3, PmH).clone(); pm.show(REL.length + FOE.length + ZONES.length + k, { at: a, w: Wc * .8, side: 'own' }, sel.s[1] === k ? (t >= T.LIFT1 - 100 ? 0 : 1) : kk, clock); });
 
     /* 卓の札の入れ替え（動き始める瞬間に同じ場所・同じ向きの立体の札へ） */
     REL.forEach((G, k) => { G.el.style.display = k === ri && t >= T.LIFT1 - 50 ? 'none' : ''; });
