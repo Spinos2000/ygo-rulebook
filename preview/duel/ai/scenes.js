@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1126-d881f80723';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1126-d881f80723';
-import { DECKS } from '../data/decks.js?v=20261221-1126-d881f80723';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1137-50730c26bf';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1137-50730c26bf';
+import { DECKS } from '../data/decks.js?v=20261221-1137-50730c26bf';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -28,7 +28,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                
+                                                                                 
                                                                    
                         
                                                                     
@@ -367,6 +367,26 @@ export const SCENES          = [
     steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 1500, 3500] }],
   },
   {
+    id: 'pick-tribute', title: '選ぶ所（ダイヤ）：アドバンス召喚の生け贄を盤の札で選ぶ', say: 'ブラック・マジシャンをアドバンス召喚する。生け贄を、場の札を押して選ぶ',
+    check: '生け贄にできる場の札の上にダイヤが浮く。押すと青に変わり、そろうと出すマスを選ぶ。説明欄の「リリース：…」の名前も残る',
+    hold: true, sides: [{ hand: ['4041'], mzone: ['6118', '7094'] }, { hand: [FILLER] }],
+    steps: [
+      { name: '手札のブラック・マジシャンを選ぶ', spec: { do: 'select', code: '4041' }, shots: [1200] },
+      { name: '「召喚する（リリース…）」を押す', spec: { do: 'tap', sel: '[data-act*="normalSummon"]' }, shots: [900] },
+      { name: '1体目を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"] [data-uid]' }, shots: [700] },
+      { name: '2体目を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:1"] [data-uid]' }, shots: [900] },
+    ],
+  },
+  {
+    id: 'pick-zone', title: '選ぶ所（ダイヤ）：召喚するマスを選ぶ', say: '手札のモンスターを召喚する。置くマスを押して選ぶ',
+    check: '置けるマスそれぞれの上にダイヤが浮き、吹き出しと点線の光も残る',
+    hold: true, sides: [{ hand: [FILLER] }, { hand: [FILLER] }],
+    steps: [
+      { name: '手札のモンスターを選ぶ', spec: { do: 'select', code: FILLER }, shots: [1200] },
+      { name: '「召喚する」を押す', spec: { do: 'tap', sel: '[data-act*="normalSummon"]' }, shots: [900] },
+    ],
+  },
+  {
     id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',
     check: '召喚・伏せ・伏せの3手が、0.7秒以上あいて、1枚ずつ相手の扇から置き場へ動いて置かれる。伏せは裏のまま',
     first: 1, turn: 3, sides: [{ hand: [FILLER, FILLER] }, { hand: ['5244', '4821', '4861', FILLER, FILLER] }],
@@ -441,7 +461,7 @@ export function buildScene(sc       )            {
 const codeOf = (s           , uid        ) => s.cards[uid].code;
 /** 手（Spec）を、いま出せる行動の中から探す。無ければ null */
 export function actionFor(s           , spec      )                {
-  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait' || spec.do === 'pile' || spec.do === 'tap') return null;
+  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait' || spec.do === 'pile' || spec.do === 'tap' || spec.do === 'select') return null;
   const legal = legalActions(s);
   if (spec.do === 'pass') return legal.find(a => a.type === 'pass') ?? null;
   if (spec.do === 'endTurn') return legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? null; // メインからは、エンドフェイズへ→ターン終了の2手

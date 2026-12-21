@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261221-1126-d881f80723';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261221-1126-d881f80723';
-import { cpuDecide } from './ai/cpu.js?v=20261221-1126-d881f80723';
+import { mountDuel } from './embed.js?v=20261221-1137-50730c26bf';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261221-1137-50730c26bf';
+import { cpuDecide } from './ai/cpu.js?v=20261221-1137-50730c26bf';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -152,6 +152,7 @@ if (!sc) {
         const top = root().elementFromPoint(x, y), okHit = top && (top === b || b.contains(top)), nm = e => e ? (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/).slice(0, 2).join('.') : '')) : '何も無い';
         return { ok: true, tap: { x, y, sel: sp.sel, blocked: okHit ? '' : nm(top) } };
       }
+      if (sp.do === 'select') { const S = a.state(), u = S.players[0].hand.find(x => S.cards[x].code === sp.code); if (u === undefined) return { ok: false, msg: '手札に無い' }; a.select(u); return { ok: true }; } // 手札の札を選んだ形にする（説明欄が開く）
       if (sp.do === 'pile') { a.pile(sp.who, sp.kind); return { ok: true }; }
       if (sp.do === 'view') { const b = root().querySelector(`#hvSwitch [data-hv="${sp.mode}"]`); if (!b) return { ok: false, msg: '見え方のボタンが無い' }; b.click(); return { ok: true }; }
       const act = actionFor(a.state(), sp);
