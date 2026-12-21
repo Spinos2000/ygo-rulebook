@@ -587,6 +587,8 @@ export function createFxPlugin(deps = {}) {
   const castEnd = () => { const c = cast; cast = null; try { c?.h.end(); } catch (e) { log('発動の演出の片付けに失敗', e && e.message); } };
   const castWait = on => { try { cast?.h.wait(on); } catch { /* 任意 */ } };
   const castAsk = () => { try { cast?.h.ask?.(); } catch { /* 任意 */ } };
+  /** 発動の光と霧の中で対象を選ぶ（12-21）。items＝[{ el, side }]、onDone(i)、text＝案内、marks＝{ sync, clear }。使えなければ false（画面上のダイヤで選ぶ） */
+  const castChoose = (items, onDone, text, marks) => { try { return !!cast?.h.choose?.(items, onDone, text, marks); } catch (e) { log('発動の演出の中で選べない', e && e.message); return false; } };
   const casting = () => (cast && cast.h.alive ? { uid: cast.uid, player: cast.player } : null);
   /** o：{ uid, player, me, code, d, kind, zone, from, fromSet, speed }。返り値は、置き終わったら解ける Promise */
   function castStart(root, o) {
@@ -766,7 +768,7 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  const api = { lockWatch, setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
+  const api = { lockWatch, setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castChoose, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
   globalThis.__fxPlugin = api;   // 電子パネルの卓（panelmat-table.js）が、使えない手札の原因の波紋を付けるための口
   return api;
 }

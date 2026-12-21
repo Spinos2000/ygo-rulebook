@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1454-be4d9e0451';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1454-be4d9e0451';
-import { DECKS } from '../data/decks.js?v=20261221-1454-be4d9e0451';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1520-f22960c7e8';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1520-f22960c7e8';
+import { DECKS } from '../data/decks.js?v=20261221-1520-f22960c7e8';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -352,7 +352,8 @@ export const SCENES          = [
     id: 'pick-field', title: '選ぶ所（ダイヤ）：場の札を選ぶ（サイクロン）', say: '手札のサイクロンで、相手の伏せ札を選んで壊す',
     check: '選べる相手の伏せ札それぞれの上にダイヤの印が浮く。吹き出しと光る枠も残る。相手の伏せ札の中身は見えない',
     hold: true, sides: [{ hand: ['4909', FILLER] }, { set: ['4355', '4861'], hand: [FILLER] }],
-    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [300, 1500, 3500] }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [300, 1500, 3500, 6000] },
+      { name: '壊す相手の伏せ札を、発動の光の中で押す', spec: { do: 'tap', sel: '#board [data-zone^="1:st:"] [data-uid]', three: true }, shots: [600, 2000, 4000, 7000] }],
   },
   {
     id: 'pick-gy', title: '選ぶ所（ダイヤ）：墓地から選ぶ（死者蘇生）', say: '手札の死者蘇生で、墓地のモンスターを選ぶ',
