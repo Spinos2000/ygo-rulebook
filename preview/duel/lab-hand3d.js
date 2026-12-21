@@ -193,7 +193,7 @@ function layer({ root, face, sel, anchor, top }) {
       const chosen = el.classList.contains('sel') || el.classList.contains('picked'), mine = el.closest('.hand.me');
       const bad = el.classList.contains('lockbad'), pulse = .78 + .22 * Math.sin(now / 1000 * 5.7);
       c.red.visible = bad; if (bad) c.red.material.uniforms.k.value = p.alpha * pulse;
-      const glow = bad ? '#ff2a2a' : chosen ? accent : !phone.matches && mine ? (el.classList.contains('newtrap') ? trap : el.classList.contains('can') ? accent : null) : null;
+      const glow = bad ? '#ff2a2a' : chosen ? accent : mine ? (el.classList.contains('newtrap') ? trap : el.classList.contains('can') ? accent : null) : null;
       c.glow.visible = !!glow;
       if (glow) { c.glow.material.uniforms.c.value.setStyle(glow, THREE.LinearSRGBColorSpace); c.glow.material.uniforms.k.value = p.alpha * (bad ? pulse : chosen ? 1 : .7); c.glow.position.z = -.06; }
       renderer.clearDepth(); scene.add(c.g); renderer.render(scene, camera); scene.remove(c.g);
