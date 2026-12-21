@@ -7,12 +7,12 @@ import {
   negateActivation, negateSummon, targetValid, addLingering, newStep, log, pl, currentAtk, FIELD_ZONES, sameCard,
   placeCounters, scriptOf, removeCounters, counterHolders, counterRoom, addStatMod, drawCards, gainLp, effectDamage, negateAttack,
   banish, isOnField, isImmune, emit, millTop, randomOf, freeMZones, moveCard, currentDef, targetable, swapControl, advanceSummonNow, pushAnim, pickMZone, releasable, paysCost, normalSummonNow, createTokens, takeControl, setFaceDown, changePositionByEffect, isToken, summonedThisTurn, shuffleDeck, specialSummonedThisTurn, tributesFor, freeSZones, advanceTributeSets, extraSummonedThisTurn,
-} from '../engine/game.js?v=20261221-1151-55420734ae';
+} from '../engine/game.js?v=20261221-1209-bbf14334c5';
                                                               
 import {
   target, countDragons, ritualCan, ritualSummon, fusionCan, fusionSummon, isNormal, isRitualMonster, level, deckOf, handOf, gyOf, oppMonsters,
   deckMaterialSet, sendDeckMaterials,
-} from './common.js?v=20261221-1151-55420734ae';
+} from './common.js?v=20261221-1209-bbf14334c5';
                                               
 
 /* ---------- サクリファイス系：相手モンスターを装備する ---------- */
@@ -221,7 +221,7 @@ export const SCRIPTS                             = {
       resolve: x => { destroy(x.s, spellTrapsOf(x.s, opp(x.player)), 'effect'); },
     }],
   },
-  /* ディメンション・マジック */
+  /* ディメンション・マジック（先輩 12-21：本物の効果に合わせる。対象を取らず、リリースする札は処理の時に選ぶ） */
   '5752': {
     effects: [{
       id: 'e1', label: '自分のモンスターをリリースし、手札の魔法使い族を特殊召喚', type: 'card', ss: 2,
@@ -230,20 +230,21 @@ export const SCRIPTS                             = {
         if (!monstersOf(s, p).some(u => isFaceUpMonster(s, u) && defOf(s, u).race === '魔法使い族')) return false;
         return monstersOf(s, p).some(t => handOf(s, p).some(h => defOf(s, h).race === '魔法使い族' && canSpecialSummon(s, h, p, 'special', [t])));
       },
-      activate: x => { target(x, 'リリースする自分のモンスターを選んでください', relMons(x.s, x.player)); },
       resolve: x => {
-        const s = x.s, p = x.player, t = x.link .targets[0];
-        if (!targetValid(s, x.link ) || !isMonsterZone(s.cards[t]) || s.cards[t].controller !== p) return;
+        const s = x.s, p = x.player;
+        // 発動から処理の間に札が変わっても不発にしない：処理の時に、いま出せる組み合わせの中から選ぶ
+        const rels = relMons(s, p).filter(t => handOf(s, p).some(h => defOf(s, h).race === '魔法使い族' && canSpecialSummon(s, h, p, 'special', [t])));
+        const t = chooseOne(x, 'リリースする自分のモンスターを選んでください', rels);
+        if (t === null) return;
         release(s, [t], 'release');
         // リリースと特殊召喚は同時に行われる扱い
         const u = chooseOne(x, '手札から特殊召喚する魔法使い族モンスターを選んでください', handOf(s, p).filter(h => defOf(s, h).race === '魔法使い族' && canSpecialSummon(s, h, p)));
         if (u === null) return;
         if (!specialSummon(x, [u]).length) return;
         const all = allMonsters(s);
-        if (all.length && choose(x, { kind: 'yesno', prompt: 'フィールドのモンスター1体を破壊しますか？' })) {
-          newStep(s); // その後（特殊召喚と破壊は同時に行われない）
-          const d = chooseOne(x, '破壊するモンスターを選んでください', all) ;
-          destroy(s, [d], 'effect');
+        if (all.length) {
+          const [d] = choose(x, { kind: 'cards', prompt: '破壊するフィールドのモンスターを選んでください（選ばないこともできます）', options: all, min: 0, max: 1 });
+          if (d !== undefined) { newStep(s); destroy(s, [d], 'effect'); } // その後（特殊召喚と破壊は同時に行われない）
         }
       },
     }],
