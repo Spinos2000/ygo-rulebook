@@ -31,7 +31,9 @@ export function snapshotOf(info) {
     self: card(info.self), selfAt: info.selfAt ? String(info.selfAt) : null, dest: list(info.dest), target: card(info.target), att: card(info.att),
     mons: list(info.mons), opp: list(info.opp), traps: list(info.traps),
     dim: info.dim ? { rel: { ...card(info.dim.rel), atk: info.dim.rel.atk, def: info.dim.rel.def, zone: String(info.dim.rel.zone) }, hand: info.dim.hand.map(c => ({ ...card(c), atk: c.atk, def: c.def })),
-      foes: info.dim.foes.map(c => ({ ...card(c), atk: c.atk, def: c.def, zone: String(c.zone) })), pick: info.dim.pick, zone: String(info.dim.zone), def: !!info.dim.def, foe: info.dim.foe } : null, // ディメンション・マジック：選んだ札
+      foes: info.dim.foes.map(c => ({ ...card(c), atk: c.atk, def: c.def, zone: String(c.zone) })), pick: info.dim.pick, zone: String(info.dim.zone), def: !!info.dim.def, foe: info.dim.foe,
+      choose: info.dim.choose ? { rels: info.dim.choose.rels.map(c => ({ ...card(c), atk: c.atk, def: c.def, zone: String(c.zone) })), hand: info.dim.choose.hand.map(c => ({ ...card(c), atk: c.atk, def: c.def })), zones: info.dim.choose.zones.map(String),
+        foes: info.dim.choose.foes.map(c => ({ ...card(c), atk: c.atk, def: c.def, zone: String(c.zone) })), def: !!info.dim.choose.def, onDone: info.dim.choose.onDone } : null } : null, // ディメンション・マジック：選んだ札
     deal: info.deal ? { phase: info.deal.phase, hand: list(info.deal.hand), draw: card(info.deal.draw), discard: card(info.deal.discard), oppDraw: !!info.deal.oppDraw, oppDiscard: card(info.deal.oppDiscard) } : null, // 暗黒界の取引：引いた札・捨てた札（相手が引いた札は渡さない）
     deckPick: info.deckPick ? { list: info.deckPick.list.map(c => ({ ...card(c), atk: c.atk, def: c.def })), pick: info.deckPick.pick, count: info.deckPick.count } : null, // テラ・フォーミング／おろかな埋葬：デッキの候補と選んだ札
     graves: info.graves ? info.graves.map(a => a.map(c => ({ ...card(c), kind: c.d.kind, atk: c.atk, def: c.def }))) : null, want: info.tgtUid ?? null, land: info.landAt ? { zone: String(info.landAt.zone), def: !!info.landAt.def, self: info.selfAt ? String(info.selfAt) : null } : null, // 蘇生の演出が使う（両方の墓地の札・降りるマス・発動した札が残るマス）
@@ -698,7 +700,8 @@ export function createFxPlugin(deps = {}) {
           const used = ok && spend ? grave(root, { kind: 'spent', cards: [spend] }) : null; // 同じコマの中で続けて描く（間があかない）
           if (ok) Promise.resolve(used).then(() => showBars(bars)).then(() => resolve(ok)); else { bars(); resolve(ok); }
         };
-        const guard = setTimeout(() => { log(`${name}：${maxPlayMs}ms 経っても終わらない→切り上げ`); finish(true); }, maxPlayMs);
+        const playMs = snap && snap.dim && snap.dim.choose ? Math.max(maxPlayMs, 600000) : maxPlayMs; // 人が3Dの中で選ぶ間は、30秒で切らない（選び終わるまで待つ）
+        const guard = setTimeout(() => { log(`${name}：${playMs}ms 経っても終わらない→切り上げ`); finish(true); }, playMs);
         let after = 0;
         try {
           handle = got.stage.play(got.file, got.mod, host, () => { after = setTimeout(() => finish(true), 60); }, skipLead ? castMod.LEAD : 0);

@@ -3,7 +3,7 @@
 // 盤の見た目は自分の <style> と data-fxw の印だけで変える（style の覚え戻しはしない。選ぶマスの光はそのまま見える）。
 // 使うのは対戦の差しこみ口（fx-plugin.js）だけ。盤面は渡された view（boardWindow の view()）と root で知る。長さはこちらで足さない
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
-import * as cast from './lab-cast.js?v=20261218010000';
+import * as cast from './lab-cast.js?v=20270227000000';
 import { LEAD } from './lab-activate.js?v=20261207010000';
 import { watchSkip } from './lab-skip.js';
 
@@ -103,7 +103,7 @@ export function start(root, o) {
     fx3dHide: u => { if (!hidden.has(u)) { hidden.add(u); paintStyle(); } },
   };
 
-  let api = null, size = '', raf = 0, t0 = null, tLand = 0, last = 0, skipped = false, done = false, waiting = false, landedOk = null, unwatch = null, asked = false;
+  let api = null, size = '', raf = 0, t0 = null, tLand = 0, last = 0, skipped = false, done = false, waiting = false, landedOk = null, unwatch = null, asked = false, pickOff = null;
   const landed = new Promise(ok => { landedOk = ok; });
   const sizeOf = v => [env.innerWidth, env.innerHeight, Math.round(v.w), Math.round(v.h)].join();
   const build = () => { api?.dispose(); api = cast.build({ host, chain: chainOpt(), trap }); size = sizeOf(o.view()); };
@@ -122,7 +122,7 @@ export function start(root, o) {
 
   const end = () => {
     if (done) return;
-    done = true; env.cancelAnimationFrame(raf); unwatch?.(); unwatch = null;
+    done = true; pickOff?.(); pickOff = null; env.cancelAnimationFrame(raf); unwatch?.(); unwatch = null;
     try { api?.bare(); } catch { /* 消せなくても片づけは続ける */ } // 薄れていくのは光と霧だけ（札は本物か、次の効果の演出が描く）
     label.remove();
     // 盤の見た目を先に戻し、光と霧は一番手前に重ねたまま消す（この後に始まる効果の演出と重ねる）
@@ -172,6 +172,27 @@ export function start(root, o) {
     landed, end,
     wait(on) { if (waiting === !!on) return; waiting = !!on; paintLabel(); },
     ask() { asked = true; high.r.domElement.style.zIndex = '3'; unwatch?.(); unwatch = null; }, // 選ぶ番の時は、ダブルタップで飛ばす聞き手を外して、卓・手札の指をそのまま通す
+    /** 発動の光と霧が動いたまま、その中で対象を選ぶ（12-21）。items＝[{ rect（盤の札の四角）| face（墓地などの札の絵）, side:'own'|'foe' }]、onDone(i)＝選ばれた番号（1回だけ）、text＝案内。選び終わるまで光と霧は流れ続ける */
+    choose(items, onDone, text, marks) {   // 盤の札（items[i].el）のダイヤは marks={ sync(Map 要素→'on'|'sel'), clear() }（web/pickmark.js の syncMarks・clearMarks を呼ぶ側が渡す）で札の子として付ける。3Dで出すのは face の札だけ
+      if (done || !api?.choose) return false;
+      handle.ask();
+      const banner = doc.createElement('div');
+      banner.textContent = text || '対象を選ぶ';
+      banner.style.cssText = 'position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:34;width:max-content;padding:8px 18px;border-radius:14px;background:#000c;border:1.5px solid #c8a8ff;color:#fff;font-size:15px;line-height:1.3;font-weight:800;white-space:nowrap;pointer-events:none;max-width:94vw;overflow:hidden;text-overflow:ellipsis';
+      (root.appendChild ? root : doc.body).appendChild(banner);
+      const off = () => { env.removeEventListener('pointerdown', onDown, true); banner.remove(); try { marks?.clear(); } catch { /* 消えた札 */ } };
+      const onDown = e => {
+        const t = e.target;
+        let i = items.findIndex(x => x.el && (x.el.contains(t) || x.el.closest?.('#board .zone')?.contains(t)));
+        if (i < 0) i = api?.pickAt(e.clientX, e.clientY) ?? -1;
+        if (i >= 0) { e.stopPropagation(); e.preventDefault(); off(); if (items[i].face) api.take(i); else { pickOff = null; api.chooseOff(); onDone?.(i); } }
+      };
+      if (marks) marks.sync(new Map(items.filter(x => x.el).map(x => [x.el, 'on'])));
+      env.addEventListener('pointerdown', onDown, true);
+      pickOff = off;
+      if (items.some(x => x.face)) api.choose(items, i => { pickOff = null; onDone?.(i); });
+      return true;
+    },
     get alive() { return !done; },
   };
   owner = handle;

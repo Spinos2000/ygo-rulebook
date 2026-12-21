@@ -9,6 +9,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+import { chooser } from './lab-pickmark.js?v=20270227000000';
 import { digi } from './lab-mid-kit.js?v=20270211000000';
 const SKYK = .85;   // 大きな背景（空・地面・水）は、卓の点が透けて見える程度に立体でも残す（前の3Dの量を保つ）
 const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
@@ -321,6 +322,10 @@ export function build(ctx) {
   for (const r of revived) for (const m of r.card.children) m.material.clippingPlanes = [clip];
 
   /* ---- 選ぶ ---- */
+  // R.skipPick＝{card, zone, def}：対戦で選び終えている時。扇が開いたらすぐ、選んだ札が選んだマスへ進む（選び直す場面・自動の指は無し）。R.onDone({card, zone, def})＝人が選び終えた時に返す
+  const SKIP = !!R.skipPick, HUMAN = SKIP && R.skipPick.zone === undefined, T1 = FAN + 900, SKW = HOLD - T1;   // HUMAN＝札は決まっていて、出すマスと向きは人が3Dの中で選ぶ（R.skipPick に zone が無い時）
+  const tb = t0 => (SKIP ? t0 + SKW * io(seg(t0, T1, T1 + 400)) : t0);
+  let H0 = 0; if (HUMAN) { let lo = T1, hi = T1 + 400; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (m + SKW * io(seg(m, T1, T1 + 400)) < HOLD) lo = m; else hi = m; } H0 = lo; }   // 選ぶ所で待つ時刻（早送りの後に、部品の時刻が HOLD になる所）
   const sel = { card: -1, zone: -1, def: false, at: 0, turnFrom: 0, turnAt: 0, left: null, moved: 0 };
   let waitFrom = 0, idle = 0, cur = 0;
   const now = () => performance.now();
@@ -338,11 +343,12 @@ export function build(ctx) {
   const turned = () => lerp(sel.turnFrom, sel.def ? 1 : 0, smoother(Math.min(1, (now() - sel.turnAt) / 240)));   // 浮いている札の向き（0＝縦／1＝横）
   let onUi = () => {};   // 操作の反応音（lab-sfxreborn.js）
   const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; upright(); light(sel.card < 0 ? 0 : 1); sel.at = now(); onUi(sel.card < 0 ? 'back' : 'pick'); render(); },
-    i => { if (!choosing() || sel.card < 0) return; sel.left = lampNow(); sel.moved = smoother(Math.min(1, (now() - sel.at) / 420)); sel.zone = i; sel.at = now(); onUi('place'); render(); },
+    i => { if (!choosing() || sel.card < 0) return; if (HUMAN && !defDone) { pendZone = i; return; }   // 人が選ぶ時は、マスの次に向き（ダイヤ2つ）
+      sel.left = lampNow(); sel.moved = smoother(Math.min(1, (now() - sel.at) / 420)); sel.zone = i; sel.at = now(); onUi('place'); R.onDone?.({ card: sel.card, zone: i, def: sel.def }); render(); },
     () => { if (!choosing() || sel.card < 0) return; sel.card = -1; upright(); light(0); sel.at = now(); onUi('back'); render(); },
     () => { if (!choosing() || sel.card < 0) return; sel.turnFrom = turned(); sel.def = !sel.def; sel.turnAt = now(); onUi(sel.def ? 'def' : 'atk'); render(); });
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.zone < 0;
-  const defaults = () => ({ card: sel.card >= 0 ? sel.card : 0, zone: sel.zone >= 0 ? sel.zone : Math.floor((ZONES.length - 1) / 2), def: sel.def });
+  const defaults = () => ({ card: sel.card >= 0 ? sel.card : SKIP ? R.skipPick.card : 0, zone: sel.zone >= 0 ? sel.zone : SKIP && !HUMAN ? R.skipPick.zone : Math.floor((ZONES.length - 1) / 2), def: sel.zone >= 0 || !SKIP || HUMAN ? sel.def : !!R.skipPick.def });
   const render = () => ctx.redraw?.();   // 動いている間は次のコマで描かれる
 
   /* ---- 扇の置き場所（画面の px）。部品の位置は画面の大きさごとに1回だけ測る（毎コマ測ると重い）。卓が傾き終わった後に呼ぶ ---- */
@@ -436,12 +442,35 @@ export function build(ctx) {
   /* ---- 3D ---- */
   const A = V(0, 0, 0), B = V(0, 0, 0), Q = new THREE.Quaternion(), Qx = new THREE.Quaternion(), AX = V(1, 0, 0), AZ = V(0, 0, 1);
   const home = V(to.x, to.y + .15, 1.75), high = V(bx, by - bh * .1, 2.45);
-  const draw = t => {
-    cur = t;
+  /* ---- 人が出すマスと向きを選ぶ：空きマスの上にダイヤ。盤の面の座標で置くので盤と一緒に傾く（lab-pickmark.js の chooser） ---- */
+  const ch = chooser(scene, ctx.camera, { max: Math.max(ZONES.length, 2) });
+  let chMode = '', chAt = 0, pendZone = -1, defDone = false;
+  const defPick = d => { sel.turnFrom = turned(); sel.def = d; sel.turnAt = now(); defDone = true; const z = pendZone; pendZone = -1; ui.spots[z].click(); };
+  const onPress3d = e => {
+    if (!HUMAN || !choosing() || sel.card < 0 || !chMode) return;
+    const i = ch.hit(e.clientX, e.clientY); if (i < 0) return;
+    e.stopPropagation(); e.preventDefault();
+    if (chMode === 'def') defPick(i === 1); else ui.spots[i].click();
+  };
+  addEventListener('pointerdown', onPress3d, true);
+  const paintChooser = () => {
+    const want = !HUMAN || !choosing() || sel.card < 0 ? '' : pendZone >= 0 ? 'def' : 'zone';
+    if (want !== chMode) {
+      chMode = want; chAt = now();
+      if (!want) ch.clear();
+      else if (want === 'zone') ch.set(ZONES.map(z => ({ at: { x: z.at.x, y: z.at.y }, w: sample.w })));
+      else { const z = ZONES[pendZone].at, d = sample.w * 1.2; ch.set([{ at: { x: z.x - d, y: z.y }, w: sample.w, label: '表側攻撃' }, { at: { x: z.x + d, y: z.y }, w: sample.w, label: '守備' }]); }
+    }
+    if (want) ch.draw(io(seg(now() - chAt, 0, 450)), now() / 1000);
+  };
+  const draw = t0 => {
+    const t = tb(t0); cur = t;
+    if (HUMAN) { if (sel.card < 0 && t >= HOLD - 1) { sel.card = R.skipPick.card; light(1); sel.at = now(); } paintChooser(); }   // 札は決まっている：扇からすぐ札が浮いて、出すマスのダイヤを待つ
+    else if (SKIP && sel.zone < 0 && t >= HOLD - 1) { Object.assign(sel, { card: R.skipPick.card, zone: R.skipPick.zone, def: !!R.skipPick.def, left: { k: 0, a: 0 }, moved: 0, at: now() }); }   // 選び終えている：光らせずに、すぐ札がマスへ
     if (t >= HOLD - 1 && t <= HOLD + 1 && sel.zone < 0) { if (!waitFrom) waitFrom = now(); idle = (now() - waitFrom) / 1000; }
     else if (t < HOLD - 1) { waitFrom = 0; idle = 0; }
     const clock = Math.max(0, t) / 1000 + idle, pickNow = defaults(), zone = ZONES[pickNow.zone], mon = revived[pickNow.card];
-    const dim = io(seg(t, 0, 650)) * (1 - io(seg(t, END - 1200, END - 250))); globalThis.__fxAmt = dim;
+    const dim = io(seg(t0, 0, 650)) * (1 - io(seg(t, END - 1200, END - 250))); globalThis.__fxAmt = dim;
     const waiting = t >= HOLD - 1 && t <= HOLD + 1;
     const after = io(seg(t, HIT, HIT + 300));                    // 召喚の瞬間より後
     const zl = zoneLight(t), pickK = zl.k * zl.a;   // 出せるマスの光の強さ（アンクがよける量も同じ）
@@ -651,15 +680,15 @@ export function build(ctx) {
   st.render(0); cross.g.traverse(o => { o.castShadow = false; });   // アンクは盤に影を落とさない（光る物の下の黒い染みになるので）
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
   return {
-    end: END, hold: HOLD, layout, draw,
+    end: END - (SKIP ? SKW : 0), hold: HUMAN ? H0 : SKIP ? 0 : HOLD, layout, draw,
     low: [bg.m, mFar.mesh, mMid.mesh, ...aura.meshes, motes.mesh, floor.mesh, dark.mesh, low.mesh],
-    light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, HIT, HIT + 300)), done = io(seg(t, END - 1200, END - 250)), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, CRACK, EMERGE)); return 1 - dim * (.84 - .22 * pick - .4 * back) * (1 - done); },
+    light: t0 => { const t = tb(t0), dim = io(seg(t0, 0, 700)), back = io(seg(t, HIT, HIT + 300)), done = io(seg(t, END - 1200, END - 250)), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, CRACK, EMERGE)); return 1 - dim * (.84 - .22 * pick - .4 * back) * (1 - done); },
     chosen: () => sel.zone >= 0,
     times: { ANKH, BLOOM, GY, FAN, HOLD, CRACK, EMERGE, SPIN, SLAM, HIT, CAST, END },
     listen(f) { onUi = f; },
     tune: K,
-    reset() { sel.card = -1; sel.zone = -1; lamp = { from: 0, on: 0, at: 0 }; upright(); waitFrom = 0; idle = 0; ui.say.dataset.k = ''; },
-    close() { ui.box.style.display = 'none'; ui.tag.style.visibility = 'hidden'; },
+    reset() { pendZone = -1; defDone = false; chMode = ''; ch.clear(); sel.card = -1; sel.zone = -1; lamp = { from: 0, on: 0, at: 0 }; upright(); waitFrom = 0; idle = 0; ui.say.dataset.k = ''; },
+    close() { removeEventListener('pointerdown', onPress3d, true); ch.clear(); ui.box.style.display = 'none'; ui.tag.style.visibility = 'hidden'; },
     result: () => { const d = defaults(); return R.monsters[d.card]; },
     warm: [300, 900, 1500, 2600, 3500, HOLD, CRACK + 500, EMERGE + 700, SPIN + 400, HIT + 200, HIT + 900],
     cues: [], breaks: [], arrive: [],

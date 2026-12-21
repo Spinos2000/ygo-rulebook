@@ -33,6 +33,7 @@ const digi = m => { if (!m || !m.isShaderMaterial || m.userData.digi) return; m.
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
+import { cardDiamonds } from './lab-pickmark.js?v=20270227000000';
 import { bolts, stroke } from './lab-bolt45.js?v=20261212090000';
 const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
@@ -356,7 +357,7 @@ export function build(ctx) {
     if (!choosing()) return; const list = C.list();
     if (i < 0) { if (sel.pre >= 0) { sel.pre = -1; applyPre(list); } onUi('back'); ctx.redraw?.(); return; }   // 選び直し：拡大をやめる
     if (sel.pre !== i) { sel.pre = i; applyPre(list); onUi('pick'); ctx.redraw?.(); return; }   // 1回目のタップ：その札を大きくする。2回目で確定
-    sel.k = i; confirmed = list[i].el; sel.pre = -1; applyPre(list); onUi('place'); ctx.redraw?.(); });
+    sel.k = i; confirmed = list[i].el; sel.pre = -1; applyPre(list); onUi('place'); C.onDone?.(i, list[i]); ctx.redraw?.(); });   // C.onDone(i, 札)＝人が捨てる札を決めた時（対戦：3Dの中で選ぶ）
   const dflt = list => Math.min(list.length - 1, sel.k >= 0 ? sel.k : list.length > 2 ? 1 : 0);
   // 手札を選ぶ間は、手札の列を引き上げて全部見えるようにする（選び終わったら元に戻す）
   const raiseHand = want => {
@@ -369,7 +370,7 @@ export function build(ctx) {
     if (ui.box.style.display !== (showing ? '' : 'none')) ui.box.style.display = showing ? '' : 'none';
     ui.sync(list);
     if (!showing) { return; }
-    const waiting = choosing(); raiseHand(waiting);
+    const waiting = choosing(); raiseHand(waiting); cardDiamonds(list.map(x => x.el), waiting);   // 捨てられる手札の上にダイヤ（札の子）
     const a = seg(t, HOLD - 600, HOLD - 200) * (1 - seg(t, HOLD, HOLD + 250));
     ui.ask.style.opacity = waiting ? 1 : a; ui.ask.textContent = ''; ui.ask.append('捨てる手札を1枚選ぶ'); { const i = document.createElement('i'); i.textContent = sel.pre >= 0 ? 'もう1回タップで決定' : 'タップで大きく'; ui.ask.append(i); }
     const canBack = waiting && sel.pre >= 0; ui.back.style.display = canBack ? '' : 'none'; ui.back.style.pointerEvents = canBack ? 'auto' : 'none';
@@ -463,6 +464,7 @@ export function build(ctx) {
   let idle = 0, idleSpin = 0, lastW = 0;   // 手札を選んで待つ間も、渦・雲・雷は止めない（待った時間だけ時計を進める）
   const draw = t => {
     cur = t;
+    if (C.skipPick && sel.k < 0 && t >= HOLD - 1) { const l = C.list(); const k = Math.max(0, Math.min(l.length - 1, C.skipPick.index)); sel.k = k; confirmed = l[k]?.el || null; }   // 対戦で捨てる札が決まっている：選び直す場面なしで、すぐその札へ
     { const w = performance.now(), dw = Math.min(100, w - (lastW || w)); lastW = w; if (choosing()) { idle += dw; idleSpin += (.3 + 1.25 * holeOpen(HOLD)) * dw / 1000; } }
     const ta = Math.max(0, t) + idle, clock = ta / 1000;
     const list = C.list(), n = list.length;

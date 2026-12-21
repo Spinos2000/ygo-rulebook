@@ -18,6 +18,7 @@ import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
 import { digi } from './lab-mid-kit.js?v=20270212000000';
+import { pickMarks } from './lab-pickmark.js?v=20270227000000';
 const SKYK = .85;   // 大きな背景（空・地面・水）は、卓の点が透けて見える程度に立体でも残す（前の3Dの量を保つ）
 const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 
@@ -116,23 +117,6 @@ function dome(scene, half) {
 }
 
 /* ---------- 選べる札の縁（厚みのある立体の枠）。単位は札の幅＝1 ---------- */
-function frames(scene, count, color, emissive) {
-  const rrect = (hw, hh, r, p) => {
-    p.moveTo(-hw + r, -hh); p.lineTo(hw - r, -hh); p.absarc(hw - r, -hh + r, r, -PI2, 0); p.lineTo(hw, hh - r); p.absarc(hw - r, hh - r, r, 0, PI2);
-    p.lineTo(-hw + r, hh); p.absarc(-hw + r, hh - r, r, PI2, Math.PI); p.lineTo(-hw, -hh + r); p.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5); return p;
-  };
-  const shape = rrect(.555, CR / 2 + .055, .11, new THREE.Shape());
-  shape.holes.push(rrect(.51, CR / 2 + .01, .07, new THREE.Path()));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: .05, bevelThickness: .025, bevelSize: .02, bevelSegments: 2, curveSegments: 6 });
-  const mat = new THREE.MeshStandardMaterial({ color, metalness: .45, roughness: .22, emissive, emissiveIntensity: 1, transparent: true });
-  const list = Array.from({ length: count }, () => { const f = new THREE.Mesh(geo, mat); f.renderOrder = 3.42; f.frustumCulled = false; f.visible = false; scene.add(f); return f; });
-  return (i, at, w, k, clock) => {
-    const f = list[i]; f.visible = k > .004; if (!f.visible) return;
-    const size = w * (1 + .14 * (1 - k)), beat = .5 + .5 * Math.sin(clock * 5);
-    f.position.set(at.x, at.y, .075); f.scale.set(size, size, w); mat.opacity = k; mat.emissiveIntensity = .55 + .4 * beat;
-  };
-}
-
 /* ---------- 砕ける破片 ---------- */
 /** 多角形（反時計回り）に厚みを付ける。面の組：0＝上、1＝下、2＝割れ口。中心は原点 */
 function prism(poly, t, scaleUv = 1) {
@@ -473,6 +457,7 @@ function panel(C, pick) {
 #dimension button.back{left:50%;top:96px;transform:translateX(-50%);padding:6px 16px 7px;min-height:44px;border-radius:12px;background:rgba(24,10,44,.92);border:2px solid #c9b3ff;color:#fff;font-size:14px;font-weight:800;line-height:1.3;white-space:nowrap;box-shadow:0 0 14px rgba(120,70,255,.5)}`;
   box.appendChild(css);
   const ask = document.createElement('div'); ask.className = 'ask'; box.appendChild(ask);
+  const skip = document.createElement('button'); skip.type = 'button'; skip.className = 'back'; skip.dataset.s = 2; skip.dataset.i = -2; skip.textContent = '壊さない'; skip.setAttribute('aria-label', '相手のモンスターを壊さない'); skip.style.display = 'none'; skip.style.top = '140px'; box.appendChild(skip);
   const back = document.createElement('button'); back.type = 'button'; back.className = 'back'; back.dataset.s = -1; back.dataset.i = 0; back.textContent = '↩ 選び直す'; back.setAttribute('aria-label', '1つ前の選択に戻って選び直す'); back.style.display = 'none'; box.appendChild(back);
   const mk = (s, i, label, opp, text) => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.s = s; b.dataset.i = i; b.setAttribute('aria-label', label);
@@ -487,7 +472,7 @@ function panel(C, pick) {
   box.addEventListener('pointerdown', e => { const el = e.target.closest('button'); if (el && e.isPrimary && !(e.button > 0)) pick(+el.dataset.s, +el.dataset.i); });
   box.addEventListener('click', e => { const el = e.target.closest('button'); if (el && e.detail === 0) pick(+el.dataset.s, +el.dataset.i); });
   C.ui.appendChild(box);
-  return { box, spots, ask, back };
+  return { box, spots, ask, back, skip };
 }
 
 /** ctx.dimension：lab-dimension-table.js の prepare の戻り値／cast：{ face, from, to, gy } */
@@ -503,9 +488,10 @@ export function build(ctx) {
 
   // 選べる札の場所（盤の面。傾ける前に測る）
   const at = list => list.map(T => { const a = at3d(T.el.getBoundingClientRect()); return { ...T, at: a, w: Math.min(a.w, a.h / CR) }; });
-  const REL = at(C.rel), FOE = at(C.foes), HAND = C.hand.map(T => ({ ...T }));
+  const MAN = !!C.manual, SK = C.skipPick ? HOLD : 0;   // C.skipPick＝{rel,hand,foe}（対戦で選び終えている時）：選ぶ場面（HOLD）と自動の指を飛ばして、すぐ棺・鎖へ。時間を HOLD だけ進めて始める   // 対戦で人が3Dの中で選ぶ（C.zones＝出せる空きマス、C.onDone＝選び終えた時に答えを返す）
+  const REL = at(C.rel), FOE = at(C.foes), ZONES = at(C.zones || []), HAND = C.hand.map(T => ({ ...T }));
   const gyAt = C.piles.map(e => at3d(e.getBoundingClientRect()));
-  const landAt = C.landAt ? at3d(C.landAt.getBoundingClientRect()) : null; // 呼び出した札を置くマス（対戦で、リリースしたマスと違う時）
+  const landAt0 = C.landAt ? at3d(C.landAt.getBoundingClientRect()) : null; // 呼び出した札を置くマス（対戦で、リリースしたマスと違う時）
   const Wc = REL[0].w;   // 札の横幅（盤の座標）。棺の大きさのもと
   const K = Wc * .9, kc = Wc / CW;   // 棺はゾーンの枠より少しはみ出るくらい
   const env = goldEnv(ctx.renderer);
@@ -561,21 +547,30 @@ export function build(ctx) {
   const faceTex = new Map(), faceOf = i => { let t = faceTex.get(i); if (!t) faceTex.set(i, t = tex(FOE[i].face)); return t; };
 
   /* 選べる札の縁と目印 */
-  const rimRel = frames(scene, REL.length, 0xa8c6ff, 0x1a4cff), rimFoe = frames(scene, FOE.length, 0xffb0b8, 0xff2040);
-  const gemMat = new THREE.MeshStandardMaterial({ color: 0xe0d0ff, metalness: .6, roughness: .15, emissive: 0x8a4cff, emissiveIntensity: .9, flatShading: true, transparent: true });
-  const gems = [...REL, ...FOE].map(() => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), gemMat); m.renderOrder = 3.45; m.visible = false; scene.add(m); return m; });
+  const pm = pickMarks(scene, camera);   // 共通の部品（lab-pickmark.js）：縁とダイヤの印＋押された所の判定
 
   /* ---- 選ぶ ---- */
-  const sel = { s: [-1, -1, -1], pre: -1 };
+  const ORDER = [0, 1, 3, 2];   // 選ぶ順：リリース → 手札 → 出すマス（人が選ぶ時だけ）→ 壊す相手。s=3＝出すマス。-1＝まだ、-2（s=2のみ）＝壊さない
+  const newSel = () => C.skipPick ? ({ s: [C.skipPick.rel || 0, C.skipPick.hand || 0, FOE.length ? (C.skipPick.foe ?? 0) : -2, 0], pre: -1 }) : ({ s: [-1, -1, FOE.length || !MAN ? -1 : -2, MAN ? -1 : 0], pre: -1 });
+  const sel = newSel();
+  let doneSent = false;
   const applyPre = () => C.hand.forEach((h, k) => { const on = k === sel.pre, e = h.el; e.style.transition = 'scale .2s ease, translate .2s ease'; let dx = 0; if (on) { const had = e.style.translate; e.style.translate = ''; const r = e.getBoundingClientRect(), g = r.width * .09; dx = Math.min(0, innerWidth - 8 - (r.right + g)) + Math.max(0, 8 - (r.left - g)); if (had !== undefined) e.style.translate = had; } e.style.scale = on ? '1.18' : ''; e.style.translate = on ? dx.toFixed(1) + 'px -18px' : ''; e.style.zIndex = on ? '60' : ''; });
   let onUi = () => {}, cur = 0;
-  const step = () => sel.s.findIndex(v => v < 0);   // 次に選ぶもの（全部選んだら -1）
+  const step = () => { const k = ORDER.find(v => sel.s[v] === -1); return k === undefined ? -1 : k; };
+  const picked = () => sel.s.some((v, k) => v !== -1 && !(k === 3 && !MAN) && !(k === 2 && v === -2 && !FOE.length));   // 次に選ぶもの（全部選んだら -1）
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && step() >= 0;
   const dflt = k => (sel.s[k] >= 0 ? sel.s[k] : 0);
   const ui = panel(C, (s, i) => {
-    if (s < 0) { if (!choosing()) return; if (sel.pre >= 0) { sel.pre = -1; applyPre(); } else { const k = sel.s.map(v => v >= 0).lastIndexOf(true); if (k >= 0) sel.s[k] = -1; } onUi('pick'); ctx.redraw?.(); return; }   // 選び直し：拡大中の札があれば拡大をやめ、なければ1つ前の選択を取り消す（演出が始まる前だけ）
+    if (s < 0) { if (!choosing()) return; if (sel.pre >= 0) { sel.pre = -1; applyPre(); } else { const k = [...ORDER].reverse().find(v => sel.s[v] !== -1 && !(v === 3 && !MAN) && !(v === 2 && !FOE.length && MAN)); if (k !== undefined) sel.s[k] = -1; } onUi('pick'); ctx.redraw?.(); return; }   // 選び直し：拡大中の札があれば拡大をやめ、なければ1つ前の選択を取り消す（演出が始まる前だけ）
     if (!choosing() || s !== step()) return; if (s === 1 && sel.pre !== i) { sel.pre = i; applyPre(); ctx.redraw?.(); return; }   // 1回目のタップ：その札を大きくする。2回目で確定
     sel.s[s] = i; if (sel.pre >= 0) { sel.pre = -1; applyPre(); } onUi('pick'); ctx.redraw?.(); });
+  // ダイヤ・札の上を直接押した時（3Dの中の光線で判定）。リリースする魔法使い（s=0）と壊す相手（s=2）
+  const onPress3d = e => {
+    if (!choosing() || !e.isPrimary || e.button > 0) return; const cs = step(); if (cs !== 0 && cs !== 2 && !(cs === 3 && MAN)) return;
+    const list = [...REL.map(G => cs === 0 ? { at: G.at, w: G.w } : null), ...FOE.map(G => cs === 2 ? { at: G.at, w: G.w } : null), ...ZONES.map(G => cs === 3 ? { at: G.at, w: G.w } : null)], i = pm.hit(e.clientX, e.clientY, list, ctx.renderer.domElement);
+    if (i >= 0) { const k = cs === 0 ? i : cs === 2 ? i - REL.length : i - REL.length - FOE.length; sel.s[cs] = k; onUi('pick'); ctx.redraw?.(); e.stopPropagation(); }
+  };
+  addEventListener('pointerdown', onPress3d, true);
   let measured = null;
   // 札の位置は毎コマ測り直す（斜め盤面は傾きが26度↔45度で変わるので、測りおきだとずれる）。マスから札が外れて隠れた後は、最後に見えた位置を使う
   const lastR = new Map(), liveRect = el => { const b = el.getBoundingClientRect(); if (b.width > 2 && b.height > 2) { const o = { left: b.left, top: b.top, width: b.width, height: b.height, bottom: b.bottom }; lastR.set(el, o); return o; } return lastR.get(el) || b; };
@@ -588,16 +583,16 @@ export function build(ctx) {
     else if (!want && handShift) { hb.style.transition = 'transform .35s ease'; hb.style.transform = ''; handShift = 0; }
     if (!want && sel.pre >= 0) { sel.pre = -1; applyPre(); }
   };
-  const ASK = ['① リリースする自分の魔法使いを選ぶ', '② 特殊召喚する手札の魔法使いを選ぶ', '③ 破壊する相手のモンスターを選ぶ'];
+  const ASK = ['リリースする自分の魔法使いを選ぶ', '特殊召喚する手札の魔法使いを選ぶ', '破壊する相手のモンスターを選ぶ', '特殊召喚するマスを選ぶ'], NUM = '①②③④';
   const drawPanel = t => {
-    const showing = t >= HOLD - 600 && t < HOLD + 300 || sel.s.some(v => v >= 0) && t < T.END;
+    const showing = t >= HOLD - 600 && t < HOLD + 300 || picked() && t < T.END;
     if (ui.box.style.display !== (showing ? '' : 'none')) ui.box.style.display = showing ? '' : 'none';
     if (!showing) { clearGlow(); return; }
     const cs = step(), waiting = choosing(); raiseHand(waiting && cs === 1);
     const a = seg(t, HOLD - 450, HOLD - 80) * (1 - seg(t, HOLD, HOLD + 200));
-    ui.ask.style.opacity = waiting ? 1 : a * (cs >= 0 ? 1 : 0); ui.ask.textContent = ''; if (cs >= 0) { ui.ask.append(ASK[cs]); const i = document.createElement('i'); i.textContent = (cs + 1) + '/3'; ui.ask.append(i); }
+    ui.ask.style.opacity = waiting ? 1 : a * (cs >= 0 ? 1 : 0); ui.ask.textContent = ''; if (cs >= 0) { const pos = (MAN ? ORDER : [0, 1, 2]).indexOf(cs); ui.ask.append(NUM[pos] + ' ' + (MAN ? ASK[cs] : ASK[cs])); const i = document.createElement('i'); i.textContent = (pos + 1) + '/' + (MAN ? ORDER.length - (FOE.length ? 0 : 1) : 3); ui.ask.append(i); }
     ui.ask.style.display = cs >= 0 ? '' : 'none';
-    const canBack = waiting && (sel.pre >= 0 || sel.s.some(v => v >= 0)); ui.back.style.display = canBack ? '' : 'none'; ui.back.style.pointerEvents = canBack ? 'auto' : 'none';
+    const canBack = waiting && (sel.pre >= 0 || picked()); ui.skip.style.display = MAN && waiting && cs === 2 && FOE.length ? '' : 'none'; ui.skip.style.pointerEvents = ui.skip.style.display === '' ? 'auto' : 'none'; ui.back.style.display = canBack ? '' : 'none'; ui.back.style.pointerEvents = canBack ? 'auto' : 'none';
     const rects = [REL.map(G => liveRect(G.el)), C.hand.map(T => liveRect(T.el)), FOE.map(G => liveRect(G.el))];
     ui.spots.forEach((row, s) => row.forEach(({ b, cap }, i) => {
       const chosen = sel.s[s] === i, mine = cs === s || chosen, r = rects[s][i];
@@ -626,7 +621,7 @@ export function build(ctx) {
     plane.constant = -z; return ray.ray.intersectPlane(plane, out_) || out_.set(bx, by - bh * .5, z);
   };
 
-  const P0 = V(0, 0, 0), P1 = V(0, 0, 0), E = new THREE.Euler(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QR = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI);
+  const PmH = V(0, 0, 0), P0 = V(0, 0, 0), P1 = V(0, 0, 0), E = new THREE.Euler(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QR = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI);
   const zRest = .46 * K, zHide = -1.05 * K;
   const DEPTH = 2.1 * K, RZc = .1 * K;   // 棺が裂け目の下に隠れている深さ／裂け目の高さ（棺の真下、地面のすぐ上）
   const riftFx = (RG, dA, dB, c, op, slide, clock, roll) => {
@@ -681,10 +676,11 @@ export function build(ctx) {
   };
 
   let shake = 0;
-  const draw = t => {
-    cur = t; const clock = performance.now() / 1000;
-    const dim = io(seg(t, 0, 700)) * (1 - io(seg(t, T.END - 900, T.END - 150))); globalThis.__fxAmt = dim;
-    const raw1 = CX1(), raw2 = FOE.length ? CX2() : raw1, R1c = { ...raw1, x: lim(raw1.x) }, R2c = { ...raw2, x: lim(raw2.x) }; R1.cx = R1c.x; R1.cy = R1c.y; R2.cx = R2c.x; R2.cy = R2c.y; const pickK = seg(t, HOLD - 500, HOLD) * (1 - seg(t, HOLD, HOLD + 220));
+  const noFoeNow = () => !FOE.length || sel.s[2] === -2, WARP = 2900;   // 壊す相手が無い時は、相手の棺の場面（約3秒）を飛ばす（時間をなめらかに早送り）
+  const draw = t0 => {
+    const tb = t0 + SK; cur = tb; let t = noFoeNow() ? tb + WARP * io(seg(tb, T.WRAP_END + 300, T.WRAP_END + 3400)) : tb; const clock = performance.now() / 1000;
+    const dim = io(seg(t - SK, 0, SK ? 500 : 700)) * (1 - io(seg(t, T.END - 900, T.END - 150))); globalThis.__fxAmt = dim;
+    const noFoe = !FOE.length || sel.s[2] === -2, raw1 = CX1(), raw2 = !noFoe ? CX2() : raw1, R1c = { ...raw1, x: lim(raw1.x) }, R2c = { ...raw2, x: lim(raw2.x) }; R1.cx = R1c.x; R1.cy = R1c.y; R2.cx = R2c.x; R2.cy = R2c.y; const pickK = seg(t, HOLD - 500, HOLD) * (1 - seg(t, HOLD, HOLD + 220));
     shake = 0;
     const parent = R1.holder.parent; if (parent) { parent.updateMatrixWorld(); clip.copy(clipBase).applyMatrix4(parent.matrixWorld); }
     const ri = dflt(0), hi = dflt(1), fi = dflt(2), rc = relCards[ri], hc = handCards[hi], fc = foeCards[fi];
@@ -698,7 +694,7 @@ export function build(ctx) {
       u.pulse.value = seg(t, T.LEAK, T.BURST) * (.5 + .5 * Math.sin(clock * 14)) * .6 + phase2 * .15;
       u.p1.value.set(R1c.x - bx, R1c.y - by); u.p2.value.set(R2c.x - bx, R2c.y - by);
       u.g1.value = leakK * .9 + (t >= T.BURST ? Math.exp(-(t - T.BURST) / 400) * .3 : 0);
-      u.g2.value = seg(t, T.WRAP2_END, T.SHATTER) * .5 + (t >= T.SHATTER ? Math.exp(-(t - T.SHATTER) / 260) * .5 : 0);
+      u.g2.value = noFoe ? 0 : seg(t, T.WRAP2_END, T.SHATTER) * .5 + (t >= T.SHATTER ? Math.exp(-(t - T.SHATTER) / 260) * .5 : 0);
       u.flash.value = (t >= T.SHATTER ? Math.exp(-(t - T.SHATTER) / 220) * .2 : 0) + (t >= T.SHUT_END ? Math.exp(-(t - T.SHUT_END) / 120) * .2 : 0);
     }
     // 盤の暗転：奥へ行くほど闇、棺のまわりだけ赤と青。相手を引きずり込む時は一段と暗く
@@ -731,19 +727,16 @@ export function build(ctx) {
     }
 
     /* 選ぶ：札の縁・目印の結晶 */
-    const gemsAt = (i, G, kk, clk) => {
-      const m = gems[i]; m.visible = kk > .004; if (!m.visible) return;
-      const w = G.w, pulse = .8 + .2 * Math.sin(clk * 5 + i * 1.7), bob = Math.sin(clk * 3.2 + i * 1.7) * .08;
-      m.position.set(G.at.x, G.at.y, .95 * Wc / .7 + bob); m.scale.set(w * .13, w * .13, w * .27 * kk); m.rotation.set(0, 0, clk * 2.2 + i); gemMat.opacity = kk * pulse; m.material.emissiveIntensity = .9;
-    };
-    REL.forEach((G, k) => { const kk = sel.s[0] === k ? (t >= T.LIFT1 - 100 ? 0 : 1) : (step() === 0 ? pickK : 0); rimRel(k, G.at, G.w, kk, clock); gemsAt(k, G, kk, clock); });
-    FOE.forEach((G, k) => { const kk = sel.s[2] === k ? (t >= T.LIFT2 - 100 ? 0 : 1) : (step() === 2 ? pickK : 0); rimFoe(k, G.at, G.w, kk, clock); gemsAt(REL.length + k, G, kk, clock); });
+    REL.forEach((G, k) => { const kk = sel.s[0] === k ? (t >= T.LIFT1 - 100 || SK ? 0 : 1) : (step() === 0 ? pickK : 0); pm.show(k, { at: G.at, w: G.w, side: 'own' }, kk, clock); });
+    FOE.forEach((G, k) => { const kk = sel.s[2] === k ? (t >= T.LIFT2 - 100 || SK ? 0 : 1) : (step() === 2 ? pickK : 0); pm.show(REL.length + k, { at: G.at, w: G.w, side: 'foe' }, kk, clock); });
+    ZONES.forEach((G, k) => { const kk = sel.s[3] === k ? (t >= T.LIFT1 - 100 ? 0 : 1) : (step() === 3 ? pickK : 0); pm.show(REL.length + FOE.length + k, { at: G.at, w: G.w, side: 'own' }, kk, clock); });
+    if (MAN) HAND.forEach((T_, k) => { const b = liveRect(C.hand[k].el), kk = sel.pre === k || step() === 1 ? pickK : 0, a = onScreen(b.left + b.width / 2, b.top - 14, .3, PmH).clone(); pm.show(REL.length + FOE.length + ZONES.length + k, { at: a, w: Wc * .8, side: 'own' }, sel.s[1] === k ? (t >= T.LIFT1 - 100 ? 0 : 1) : kk, clock); });
 
     /* 卓の札の入れ替え（動き始める瞬間に同じ場所・同じ向きの立体の札へ） */
     REL.forEach((G, k) => { G.el.style.display = k === ri && t >= T.LIFT1 - 50 ? 'none' : ''; });
     FOE.forEach((G, k) => { G.el.style.visibility = k === fi && t >= T.LIFT2 - 50 ? 'hidden' : ''; });
     HAND.forEach((G, k) => { const hide = k === hi ? t >= T.HFLY + 250 : false; if (G.el.style.visibility !== (hide ? 'hidden' : '')) G.el.style.visibility = hide ? 'hidden' : ''; G.el.style.opacity = k === hi ? String(1 - seg(t, T.HFLY, T.HFLY + 250)) : ''; });
-    C.land(t >= T.EMERGE_END, hi, ri);   // 演出のあとも、特殊召喚された魔法使いはマスに残す
+    C.land(t >= T.EMERGE_END, hi, ri, sel.s[3]);   // 演出のあとも、特殊召喚された魔法使いはマスに残す
 
     fine.begin(); dust.begin();
     { let w = 0; if (t >= T.SHATTER) w += Math.exp(-(t - T.SHATTER) / 120) * .5; if (t >= T.EMERGE_END) w += Math.exp(-(t - T.EMERGE_END) / 130) * .22; w = Math.min(.8, w); flashU.a.value = w; flashM.visible = w > .01; }
@@ -851,7 +844,7 @@ export function build(ctx) {
       } else if (hc.visible) {
         // 棺の中で仰向けに寝た札が、裏側をこちら（自分側）に向けて起き上がり、起ききると回って表が出る。そのあとマスへ降りる
         const ch = CR * Wc, sc1 = kc * lerp(.62, 1.05, out(seg(t, T.EMERGE, T.EMERGE + 700))), hh = ch * .5 * (sc1 / kc);
-        const S = V(R1c.x, R1c.y, zRest + .05 * K), U = V(R1c.x, R1c.y + .15 * ch, zRest + hh + .45 * K), Ee = landAt ? V(landAt.x, landAt.y, .03) : V(raw1.x, R1c.y, .03);
+        const S = V(R1c.x, R1c.y, zRest + .05 * K), U = V(R1c.x, R1c.y + .15 * ch, zRest + hh + .45 * K), landAt = MAN && sel.s[3] >= 0 ? ZONES[sel.s[3]].at : landAt0, Ee = landAt ? V(landAt.x, landAt.y, .03) : V(raw1.x, R1c.y, .03);
         const A = io(seg(t, T.EMERGE, T.EMERGE + 570)), Cc = io(seg(t, LAND, T.EMERGE_END)), Bs = io(seg(t, LAND, LAND + 560));   // 棺が沈みきるまで宙に浮いたまま、そのあとマスへ   // 起き上がる → 裏を見せたまま少し間 → 回りながらマスへ降りる
         hc.rotation.order = 'ZXY'; hc.rotation.set(t < LAND ? A * Math.PI / 2 : lerp(Math.PI / 2, 0, Cc), 0, Math.PI + Math.PI * Bs);
         if (t < LAND) hc.position.set(lerp(S.x, U.x, A), lerp(S.y, U.y, A), lerp(S.z, U.z, A) + (t > T.EMERGE + 570 ? Math.sin((t - T.EMERGE - 570) / 160) * .04 * K : 0)); else hc.position.set(lerp(U.x, Ee.x, Cc), lerp(U.y, Ee.y, Cc), lerp(U.z, Ee.z, Cc));
@@ -921,7 +914,7 @@ export function build(ctx) {
       const sh = (t - T.SHUT_END) / 520, bs = (t - T.BURST) / 900;
       const s2 = (t - T.SHUT2_END) / 520;
       if (sh > 0 && sh < 1) domeA.show(R1c.x, R1c.y, 0, K * lerp(.7, 3.4, out(sh)), (1 - sh) * (1 - sh) * .5, BONE, clock);
-      else if (s2 > 0 && s2 < 1) domeA.show(R2c.x, R2c.y, 0, K * lerp(.7, 3.4, out(s2)), (1 - s2) * (1 - s2) * .6, [.8, 1.1, 2.6], clock);
+      else if (s2 > 0 && s2 < 1 && !noFoe) domeA.show(R2c.x, R2c.y, 0, K * lerp(.7, 3.4, out(s2)), (1 - s2) * (1 - s2) * .6, [.8, 1.1, 2.6], clock);
       else domeA.show(0, 0, 0, 0, 0, WHITE, 0);
       domeC.show(0, 0, 0, 0, 0, WHITE, 0);
       const lt = (t - T.EMERGE_END) / 650; if (lt > 0 && lt < 1) domeA.show(raw1.x, R1c.y, 0, K * lerp(.4, 3, out(lt)), (1 - lt) * (1 - lt) * .45, [1.3, .8, .6], clock);
@@ -929,7 +922,7 @@ export function build(ctx) {
     }
 
     /* ========== 棺2：相手のモンスターを引きずり込む ========== */
-    {
+    if (!noFoe) {
       const up = io(seg(t, T.RISE2, T.RISE2_END)), sh2 = inn(seg(t, T.SHUT2, T.SHUT2_END)), glass = 0, burn = Math.pow(seg(t, T.SHATTER - 2300, T.SHATTER), 1.0) * (1 - seg(t, T.SHATTER, T.SHATTER + 700)) * (.9 + .1 * Math.sin(clock * 19)), sunk = 0, broke = t >= T.SHATTER, gone = broke;
       R2.holder.visible = t >= T.RISE2 - 20 && !gone;
       const riftOp2 = io(seg(t, T.RISE2 - 100, T.RISE2 + 400)) * (1 - io(seg(t, T.RISE2_END + 50, T.RISE2_END + 520))), slide2 = 1 - io(seg(t, T.RISE2 + 250, T.RISE2_END));
@@ -1012,7 +1005,7 @@ export function build(ctx) {
     {
       const R2c_ = R2c, pre = 0;
       if (pre > .01) for (let n = 0; n < 24; n++) { const f = (H(n + 71) + clock * .5) % 1, a = H(n + 72) * TAU; fine.put(R2c_.x + Math.cos(a) * (.4 + f) * K, R2c_.y + Math.sin(a) * (.4 + f) * K * .7, .1 + f * 1.4 * K, (.07 + H(n + 73) * .07) * K, n % 2 ? RED : BLUE, pre * (1 - f) * .6); }
-      const dk2 = Math.max(0, t >= T.SHUT2_END ? Math.exp(-(t - T.SHUT2_END) / 320) : 0) * (t < T.SHATTER ? 1 : 0);
+      const dk2 = noFoe ? 0 : Math.max(0, t >= T.SHUT2_END ? Math.exp(-(t - T.SHUT2_END) / 320) : 0) * (t < T.SHATTER ? 1 : 0);
       if (dk2 > .01) for (let n = 0; n < 50; n++) { const a = H(n + 121) * TAU, r = (.5 + H(n + 122) * 1.2) * K * (1 + (1 - dk2) * .5); dust.put(R2c_.x + Math.cos(a) * r, R2c_.y + Math.sin(a) * r * .8, .05 + H(n + 123) * .5 * K, (.22 + H(n + 124) * .34) * K, n % 3 ? DRED : DBLUE, dk2 * .55 * (.4 + .6 * H(n + 125))); }
     }
     fine.end(); dust.end();
@@ -1029,6 +1022,7 @@ export function build(ctx) {
       [own, opp].forEach((add, o) => { const n = C.counts[o]; if (n) { const s = String(C.base[o] + add); if (n.textContent !== s) n.textContent = s; } });
     }
 
+    if (MAN && !doneSent && step() < 0) { doneSent = true; C.onDone?.({ rel: sel.s[0], hand: sel.s[1], zone: sel.s[3], foe: noFoe ? null : sel.s[2] }); }
     drawPanel(t);
     st.render(shake);
   };
@@ -1036,14 +1030,14 @@ export function build(ctx) {
   st.render(0);
   const flashAt = [T.BURST, T.SHATTER];
   return {
-    end: T.END, hold: HOLD, layout: (W_, H_, buf) => { st.layout(W_, H_, buf); measured = null; }, draw,
+    end: T.END - SK, hold: SK ? 0 : HOLD, layout: (W_, H_, buf) => { st.layout(W_, H_, buf); measured = null; }, draw,
     low: lows,
-    light: t => { const dim = io(seg(t, 0, 700)) * (1 - io(seg(t, T.END - 1000, T.END - 150))), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, HOLD, HOLD + 300)), p2 = seg(t, T.RISE2 - 200, T.RISE2_END) * (1 - seg(t, T.SHATTER, T.SHATTER + 500)); let hit = 0; for (const f of flashAt) if (t >= f) hit += Math.exp(-(t - f) / 160) * .4; if (t >= T.SHUT_END) hit += Math.exp(-(t - T.SHUT_END) / 110) * .12; return 1 - dim * (.9 - .3 * pick + .06 * p2) + hit; },
+    light: t0 => { const t = t0 + SK, dim = io(seg(t0, 0, SK ? 500 : 700)) * (1 - io(seg(t, T.END - 1000, T.END - 150))), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, HOLD, HOLD + 300)), p2 = seg(t, T.RISE2 - 200, T.RISE2_END) * (1 - seg(t, T.SHATTER, T.SHATTER + 500)); let hit = 0; for (const f of flashAt) if (t >= f) hit += Math.exp(-(t - f) / 160) * .4; if (t >= T.SHUT_END) hit += Math.exp(-(t - T.SHUT_END) / 110) * .12; return 1 - dim * (.9 - .3 * pick + .06 * p2) + hit; },
     chosen: () => step() < 0,
     times: { HOLD, ...T },
     listen(f) { onUi = f; },
-    reset() { sel.s = [-1, -1, -1]; sel.pre = -1; applyPre(); raiseHand(false); clearGlow(); C.land(false, 0, 0); },
-    close() { REL.forEach(G => { G.el.style.display = ''; }); FOE.forEach(G => { G.el.style.visibility = ''; }); HAND.forEach(G => { G.el.style.visibility = ''; G.el.style.opacity = ''; }); ui.box.style.display = 'none'; sel.pre = -1; applyPre(); raiseHand(false); clearGlow(); C.land(false, 0, 0); },
+    reset() { Object.assign(sel, newSel()); doneSent = false; applyPre(); raiseHand(false); clearGlow(); C.land(false, 0, 0); },
+    close() { removeEventListener('pointerdown', onPress3d, true); REL.forEach(G => { G.el.style.display = ''; }); FOE.forEach(G => { G.el.style.visibility = ''; }); HAND.forEach(G => { G.el.style.visibility = ''; G.el.style.opacity = ''; }); ui.box.style.display = 'none'; sel.pre = -1; applyPre(); raiseHand(false); clearGlow(); C.land(false, 0, 0); },
     warm: [300, 900, HOLD, T.LIFT1 + 400, T.RISE1 + 400, T.ENTER + 200, T.SHUT_END + 50, T.WRAP + 500, T.LEAK + 600, T.BURST + 80, T.EMERGE + 500, T.RISE2 + 400, T.PULL + 400, T.SHATTER + 80, T.SHATTER + 700, T.CASTGO + 400],
     cues: [], breaks: [], arrive: [],
   };

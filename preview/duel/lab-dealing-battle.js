@@ -1,7 +1,7 @@
 // 暗黒界の取引の「対戦の卓」：見ている人の手札と同じ札を画面の下に並べる。引いた札・捨てた札は対戦の実際の結果（写しの deal）で、見ている人の分だけ（相手の札は出さない・12-14）。
 // 変えるのは見た目だけ（style と、足した仮の札）。restore() で全部もとに戻る。見本の卓は lab-dealing-table.js
 // phase：'draw'＝引く所だけ（選ぶ前）／'discard'＝捨てる所だけ（決まった後）／'full'＝通し（選ぶことが無かった時）
-export function battleDealTable({ root, ui, deal, self, seat, casterIsMe, face, back }) {
+export function battleDealTable({ root, ui, deal, self, seat, casterIsMe, face, back, choose = false }) {   // choose＝捨てる札は人が3Dの中で選ぶ（決まっていない）。通し（phase 'full'）で使う：札の絵はそれぞれの札の絵
   const doc = root.ownerDocument, undo = [];
   const keep = e => { const st = e.getAttribute('style'); undo.push(() => { st == null ? e.removeAttribute('style') : e.setAttribute('style', st); }); };
 
@@ -14,11 +14,14 @@ export function battleDealTable({ root, ui, deal, self, seat, casterIsMe, face, 
   row.style.cssText = 'position:fixed;left:0;right:0;bottom:12px;z-index:1;pointer-events:none;transition:transform .35s ease';
   const held = (deal.hand || []).length + (drawsHere ? 1 : 0);
   const width = () => Math.round(Math.min(84, Math.max(40, (innerWidth - 32) / Math.max(3.6, held * .9))));
+  const faces = new Map();
   const card = (src, uid, name) => {
-    const c = doc.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
-    c.dataset.uid = String(uid); c.setAttribute('aria-label', name || 'カード');
+    const cv = doc.createElement('canvas'); cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
+    cv.style.cssText = 'display:block;width:100%;height:100%;border-radius:5px';
+    const c = doc.createElement('div');   // 札は箱＋絵：箱を子の「ダイヤ」の付け先にする（canvas は子を持てない）
+    c.dataset.uid = String(uid); c.setAttribute('aria-label', name || 'カード'); c.appendChild(cv);
     c.style.cssText = 'position:absolute;bottom:0;border-radius:5px;box-shadow:0 3px 8px rgba(0,0,0,.45);transition:left .25s ease,transform .25s ease';
-    row.appendChild(c); return c;
+    faces.set(c, src); row.appendChild(c); return c;
   };
   const cards = (deal.hand || []).map(c => card(c.code ? face(c.code) : back(), c.uid, c.name));
   let extra = null, gone = null;
@@ -35,7 +38,7 @@ export function battleDealTable({ root, ui, deal, self, seat, casterIsMe, face, 
   ui.appendChild(row);
   const small = root.querySelector('#handHold'); if (small) { keep(small); small.style.visibility = 'hidden'; } // 閉じた手札の小さい扇は、重なるので演出の間は隠す
   const isDrawn = e => (drawsHere ? e === extra : Number(e.dataset.uid) === deal.draw?.uid);
-  const isPicked = e => Number(e.dataset.uid) === deal.discard?.uid;
+  const isPicked = e => !choose && Number(e.dataset.uid) === deal.discard?.uid;
 
   /* ---------- 相手の側：引いた札・捨てた札は、演出に出さない（出すのは見ている人の札だけ・先輩 12-14）。相手の手札から使った発動の札だけ隠す ---------- */
   for (const e of root.querySelectorAll(`#hand1 > [data-uid="${self}"]`)) { keep(e); e.style.visibility = 'hidden'; }
@@ -55,7 +58,7 @@ export function battleDealTable({ root, ui, deal, self, seat, casterIsMe, face, 
   const gyEl = root.querySelector(`[data-pile="${seat}:gy"]`);
   return {
     phase: deal.phase, hand: row, piles: gyEl ? [gyEl] : [], drawn: { face: drawnFace, name: deal.draw?.name || '手札', def: null },
-    list: all => list(all).map(e => ({ el: e, face: isPicked(e) ? discardFace : drawnFace, drawn: isDrawn(e) })),
+    list: all => list(all).map(e => ({ el: e, face: choose ? (faces.get(e) || drawnFace) : isPicked(e) ? discardFace : drawnFace, drawn: isDrawn(e) })),
     add(on) {
       if (!drawsHere) return cards.find(isDrawn) || null;
       if (on && !extra) { extra = card(drawnFace, deal.draw?.uid, deal.draw?.name); fit(); }

@@ -9,6 +9,7 @@
 import { THREE } from './lab-3d.js';
 import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
+import { pickMarks } from './lab-pickmark.js?v=20270227000000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
 export const LIFT = 620, SHOW = 1220, LAND = 1640, END = 3100;
@@ -323,7 +324,7 @@ export function build(ctx) {
     const time = t / 1000, o = pose(t), tt = chain ? Math.min(t, HOLD) : t; // tt＝消えていく流れの時刻（待ちの間は止めて保つ）
     const amp = chain ? io(seg(t, LAND + 200, LAND + 1000)) : 0; // 置いた後、少しずつ浮き始める
     if (amp) { o.p.z += amp * (.13 + .05 * Math.sin(t / 430)); o.rx += amp * .07 * Math.sin(t / 610); o.ry += amp * .1 * Math.sin(t / 830); o.rz += amp * .02 * Math.sin(t / 990); }
-    drawRising(t, amp);
+    drawRising(t, amp); paintPick(time);
     card.g.position.copy(o.p); card.g.scale.setScalar(o.s); card.g.rotation.set(o.rx, o.ry, o.rz);
     dressHand?.(1 - io(seg(t, SHOW + 40, LAND - 60))); // 手札の絵 → 卓の札の絵
     card.gloss(lerp(-.35, 1.55, io(seg(t, LIFT - 140, SHOW - 40))), t < SHOW + 100 ? 1 : 0);
@@ -339,6 +340,19 @@ export function build(ctx) {
     light.set(cx, cy, R, k, time);
     const push = out(seg(tt, LAND, LAND + 650)) * 1.1, fk = seg(t, 250, 900) * (1 - io(seg(tt, LAND + 620, END - 40)));
     for (const [i, f] of fogs.entries()) f.set(cx, cy, lerp(.8, 3.4, out(seg(tt, 250, LAND))) + out(seg(tt, LAND, LAND + 800)) * 4.2, push * (i ? 1.3 : 1), fk, time);
+  };
+  /* ---- 発動の中で対象を選ぶ（12-21 先輩：発動の光と霧が動いたまま、その中にダイヤを出して1回だけ選ぶ）----
+   * api.choose(items, onDone)：3Dで出すのは盤に無い札（墓地など）だけ。items[i]＝{ face（並べて見せる札の絵）, side:'own'|'foe' }。盤の札（el を持つ物）はここでは扱わない（ダイヤは札の子として呼ぶ側が付ける。画面の四角に合わせて重ねない）
+   * 候補が選ばれたら onDone(i) を1回だけ呼ぶ。api.pickAt(clientX, clientY)＝画面の点が候補のどれか（無ければ -1）。api.chooseOff()＝印を消す */
+  const pm = chain ? pickMarks(highW, camera, { max: 16 }) : null, rowG = new THREE.Group(); highW.add(rowG);
+  let pick = null;
+  const frameCard = (face, w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * CH / CW), new THREE.MeshBasicMaterial({ map: tex(face), transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = 3.4; return m; };
+  const paintPick = (time) => {
+    if (!pick) return;
+    const now = performance.now(), k = io(clamp((now - pick.at0) / 450)) * (pick.doneAt ? 1 - clamp((now - pick.doneAt) / 300) : 1);
+    pick.list.forEach((G, i) => { if (G) pm.show(i, G, k, time); });
+    pick.meshes.forEach((m, i) => { if (!m) return; m.visible = k > .004; m.material.opacity = k; m.position.z = .16 + Math.sin(time * 2.4 + i) * .03; });
+    if (pick.doneAt && k <= 0) { pm.hideAll(); rowG.clear(); pick = null; }
   };
   const render = () => { low.post.render(lowScene, camera); high.post.render(highScene, camera); };
 
@@ -389,6 +403,21 @@ export function build(ctx) {
       }
     },
     /** 札だけ消して描き直す（光と霧は残る）。効果の演出が札を描き始める時に、2枚に見えないように */
+    choose(items, onDone) {
+      if (!pm || pick) return;
+      const rowless = items.map((x, i) => (x.face ? i : -1)).filter(i => i >= 0), n = rowless.length, cols = n > 6 ? Math.ceil(n / 2) : n, rows = n > 6 ? 2 : 1;
+      const w0 = Math.min(.9, half[0] * 1.7 / Math.max(1, cols) * .92), meshes = [];
+      const list = items.map((x, i) => {
+        if (!x.face) return null;
+        const j = rowless.indexOf(i), c = j % cols, rr = Math.floor(j / cols), m = frameCard(x.face, w0); meshes[i] = m; rowG.add(m);
+        const at0 = { x: (c - (cols - 1) / 2) * w0 * 1.2, y: .55 + ((rows - 1) / 2 - rr) * w0 * (CH / CW) * 1.12 }; m.position.set(at0.x, at0.y, .16); return { at: at0, w: w0, side: x.side };
+      });
+      pick = { list, meshes, at0: performance.now(), doneAt: 0, onDone, finished: false };
+    },
+    pickAt(cx, cy) { return pick && !pick.doneAt ? pm.hit(cx, cy, pick.list) : -1; },
+    take(i) { if (!pick || pick.doneAt) return; pick.doneAt = performance.now(); pick.onDone?.(i); },
+    chooseOff() { if (pick) pick.doneAt = pick.doneAt || performance.now(); },
+    get picking() { return !!pick && !pick.doneAt; },
     bare() { if (!mounted || failed) return; card.g.visible = false; render(); },
     dispose() {
       for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); x.r.domElement.style.translate = ''; }

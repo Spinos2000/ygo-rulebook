@@ -6,7 +6,7 @@
 // （中間版は __fxplan を触らない：点々版の部品と同じ画面に出ても、お互いの切り替えが乱れないように）
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
-import { battleDealTable } from './lab-dealing-battle.js?v=20261218130000';
+import { battleDealTable } from './lab-dealing-battle.js?v=20270227000000';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import { shakeOf } from './lab-deck.js?v=20261205233405';
@@ -494,8 +494,9 @@ export function battlePart(cfg) {
    * 見本（host.fx3dChoose がある時）：場の魔法・罠を全部渡し、指で選ぶまで待つ（選べない札は沈める）
    */
   function storming({ snap, host, view, G, mineSeat, caster, partHost, isBuilt }) {
-    const manual = typeof host?.fx3dChoose === 'function';
-    const list = !snap ? [{ uid: 1, code: cfg.code, name: '', faceUp: false }] : manual ? snap.traps : [snap.dest[0] || snap.target].filter(Boolean);
+    /* 口：人が3Dの中で選ぶ時は snap.choose = { targets:[{uid,code,name,faceUp}], onDone(uid) }（従来の host.fx3dChoose でも手動）。対戦で選び終えている時は、選ぶ場面を飛ばす（skipPick。snap.skipPick===false か __cycSkipPick=false で従来の自動の指） */
+    const CHS = snap?.choose || null, manual = typeof host?.fx3dChoose === 'function' || !!CHS, skip = !CHS && !!globalThis.__fxmatApi && (manual ? snap?.skipPick === true || globalThis.__cycSkipPick === true : snap?.skipPick !== false && globalThis.__cycSkipPick !== false);   // 飛ばせるのは中間版の部品（電子盤の卓がある時）だけ
+    const list = !snap ? [{ uid: 1, code: cfg.code, name: '', faceUp: false }] : CHS ? CHS.targets : manual ? snap.traps : [snap.dest[0] || snap.target].filter(Boolean);
     if (!list.length) throw new Error('壊す札が無い');
     /* 傾ける前の場所は、画面の場所から戻して測る（組み立ての間）。組み立てた後は画面の場所 */
     const spot = now => ({ getBoundingClientRect: () => (isBuilt() ? now() : G.flat(now())) });
@@ -523,14 +524,14 @@ export function battlePart(cfg) {
     if (host) document.body.appendChild(box);
     let asked = false;
     return {
-      box, ui: box, targets, others, manual,
+      box, ui: box, targets, others, manual, skipPick: skip ? { i: Math.max(0, list.findIndex(c => c.uid === (snap?.dest?.[0] || snap?.target)?.uid)) } : undefined, onDone: CHS ? i => CHS.onDone?.(list[i].uid) : undefined,
       piles: [mineSeat, 1 - mineSeat].map(p => spot(() => view.piles[`${p}:gy`])), counts: [null, null], base: [0, 0],
-      steps: manual ? [] : [[450, () => box.querySelector('button[data-t="0"]')?.click()], [450, () => {}]],
-      ask(on) { if (on === asked) return; asked = on; host.fx3dChoose(on); },
+      steps: manual && !skip || skip ? [] : [[450, () => box.querySelector('button[data-t="0"]')?.click()], [450, () => {}]],
+      ask(on) { if (skip || on === asked) return; asked = on; host?.fx3dChoose?.(on); },
       done() {
         for (const el of copies.splice(0)) host.fx3dUnplace(el);
         for (const e of others) e.style.filter = '';
-        if (asked) host.fx3dChoose(asked = false);
+        if (asked) host?.fx3dChoose?.(asked = false);
       },
     };
   }
@@ -539,13 +540,15 @@ export function battlePart(cfg) {
    * 墓地の扇・出せるマス・選んだ札は対戦と同じ。指の操作（札→向き→マス）は tapCard・turn・tapZone で自動で行う
    */
   function revival({ snap, host, view, G, caster, mineSeat, selfZone, self, partHost, cast, isBuilt }) {
+    /* 口：snap.choose = { card: 蘇る札の uid（発動時に cast で選び済み）, onDone({uid, zone, def}) } で、出すマスと向き（リビング・早すぎたは向き無し）だけ、人が本体の3Dの中でダイヤで選ぶ（選ぶまで待つ・霧と背景は動いたまま）。choose が無く選び終えている時は、選ぶ場面を飛ばして進む（snap.skipPick===false か __rebSkipPick=false で従来の自動の指） */
+    const CH = snap?.choose || globalThis.__rebChoose?.(snap) || null;   // __rebChoose＝試験用の差しこみ口
     const land = snap ? snap.land : { zone: `${caster}:mz:2`, def: false };
-    if (!land) throw new Error('降りるマスが無い');
+    if (!land && !CH) throw new Error('降りるマスが無い');
     const own = cfg.kind !== 'reborn';
     const seats = own ? [caster] : [mineSeat, 1 - mineSeat]; // 死者蘇生は両方の墓地、リビングデッド・早すぎた埋葬は使った側の墓地だけ
     let monsters = seats.flatMap(seat => (snap ? snap.graves?.[seat] || [] : [{ uid: 1, code: cfg.code, kind: 'monster', name: '', atk: 0, def: 0 }])
       .filter(c => c.kind === 'monster').map(c => ({ code: c.code, uid: c.uid, owner: seat === mineSeat ? 0 : 1, def: { name: c.name, atk: c.atk, def: c.def } })));
-    const want = snap ? snap.want : 1;
+    const want = CH?.card ?? (snap ? snap.want : 1);
     if (!monsters.some(m => m.uid === want)) throw new Error('蘇る札が墓地に見つからない');
     if (monsters.length > 12) { const keep = new Set([want, ...monsters.filter(m => m.uid !== want).slice(-11).map(m => m.uid)]); monsters = monsters.filter(m => keep.has(m.uid)); } // 扇が細かくなりすぎないように
     for (const m of monsters) m.face = partHost.fx3dCard(m.code);
@@ -553,34 +556,37 @@ export function battlePart(cfg) {
 
     const taken = new Set(Object.values(view.cards).map(c => c.zone));
     const keys = [0, 1, 2, 3, 4].map(i => `${caster}:mz:${i}`).filter(k => view.zones[k] && !taken.has(k)).sort((a, b) => view.zones[a].left - view.zones[b].left);
-    const landIdx = keys.indexOf(land.zone);
-    if (landIdx < 0) throw new Error('降りるマスが空いていない');
+    const landIdx = CH ? -1 : keys.indexOf(land.zone);
+    if (!CH && landIdx < 0) throw new Error('降りるマスが空いていない');
+    const SKIPR = !CH && !!globalThis.__fxmatApi && snap?.skipPick !== false && globalThis.__rebSkipPick !== false;
 
     /* 見本は、組み立ての時は傾ける前の場所・その後は画面の場所を測る */
     const spot = q => ({ getBoundingClientRect: () => (isBuilt() ? q() : G.flat(q())), querySelector: () => null });
-    const sampleRect = () => { const f = G.flat(view.zones[land.zone]), w = (view.size?.w || f.width) * .72, h = w * 86 / 59, l = f.left + (f.width - w) / 2, t = f.top + (f.height - h) / 2; return { left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }; };
+    const sampleRect = () => { const f = G.flat(view.zones[land?.zone || keys[0]]), w = (view.size?.w || f.width) * .72, h = w * 86 / 59, l = f.left + (f.width - w) / 2, t = f.top + (f.height - h) / 2; return { left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }; };
     let placed = null, trap = null;
     const sample = {
       getBoundingClientRect: sampleRect,
       getRootNode: () => ({ querySelector: () => placed, querySelectorAll: () => [0, 1, 2, 3, 4].map(i => `${caster}:mz:${i}`).filter(k => view.zones[k]).map(k => spot(() => view.zones[k])) }),
     };
     const piles = seats.map(seat => spot(() => view.piles[`${seat}:gy`]));
+    const zoneObjs = keys.map(k => ({ el: spot(() => view.zones[k]), col: Number(k.split(':')[2]) })), ZI = z => Math.max(0, zoneObjs.findIndex(o => o.col === z?.col));
     const box = document.createElement('div');
-    box.className = 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
-    const css = document.createElement('style'); // 自動で進むので、押す案内は出さない・指は受けない
-    css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto .say{display:none!important}';
-    box.appendChild(css);
+    box.className = CH ? '' : 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
+    if (!CH) { const css = document.createElement('style'); // 自動で進むので、押す案内は出さない・指は受けない
+      css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto .say{display:none!important}';
+      box.appendChild(css); }
     if (host) document.body.appendChild(box);
     const tap = q => box.querySelector(q)?.click(); // 部品はキーボードの押下（click）でも同じに動く
     const turn = () => { const pad = box.querySelector('.pad'), o = { bubbles: true, isPrimary: true, pointerId: 7, button: 0, clientY: 200 }; pad?.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 100 })); pad?.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: 170 })); }; // 横に滑らせる＝守備表示
     return {
-      box, foe: caster !== mineSeat,
-      steps: [[450, () => tap(`[data-card="${chosenIdx}"]`)],
+      box, foe: caster !== mineSeat, manual: !!CH, ask() {}, skipPick: CH ? { card: chosenIdx } : SKIPR ? { card: chosenIdx, zone: landIdx, def: !!land.def } : undefined,
+      onDone: CH ? ({ card, zone, def }) => CH.onDone?.({ uid: monsters[card].uid, zone: keys[zone], def: !!def }) : undefined,
+      steps: CH || SKIPR ? [] : [[450, () => tap(`[data-card="${chosenIdx}"]`)],
         ...(land.def ? [[900, () => turn()]] : []), [land.def ? 1900 : 1400, () => tap(`[data-zone="${landIdx}"]`)]],
       ui: box, defRatio: 1, monsters, sample, piles,
-      zones: keys.map(k => ({ el: spot(() => view.zones[k]), col: Number(k.split(':')[2]) })),
+      zones: zoneObjs,
       counts: [null, null], base: seats.map(seat => snap?.graves?.[seat]?.length || 0),
-      put(z, m, def) { if (!placed && host) placed = host.fx3dPlace(land.zone, m.face, def, m.uid); },
+      put(z, m, def) { if (!placed && host) placed = host.fx3dPlace(CH ? keys[ZI(z)] : land.zone, m.face, def, m.uid); },
       clear() { if (placed) { host.fx3dUnplace(placed); placed = null; } },
       live() { if (!trap && host && self) trap = host.fx3dPlace(selfZone, cast.face, false, self.uid); return trap; },
       unlive() { if (trap) { host.fx3dUnplace(trap); trap = null; } },
@@ -590,19 +596,23 @@ export function battlePart(cfg) {
    * テラ・フォーミング（ctx.terra）・おろかな埋葬（ctx.burial）の「卓」。デッキの候補と選んだ札は対戦の写しから。指は選んだ札を自動で押す
    */
   function decking({ snap, host, view, G, caster, mineSeat, partHost, isBuilt }) {
-    const d = snap ? snap.deckPick : { list: [{ uid: 1, code: cfg.code, name: '' }], pick: 1, count: 20 };
+    /* 口：snap.choose = { list:[{uid,code,name}]（自分のデッキから選べる札を全部・同じ名前もまとめない）, count?, onDone(uid) } で、人が3Dの中で選ぶ（選ぶまで待つ・霧と背景は動いたまま）。
+       choose が無く選び終えている時は、選ぶ場面を飛ばして進む（snap.skipPick===false か __deckSkipPick=false で従来の自動の指） */
+    const CH = snap?.choose || globalThis.__deckChoose?.(snap) || null;   // __deckChoose＝試験用の差しこみ口
+    const d = CH ? { list: CH.list, pick: null, count: CH.count ?? snap.deckPick?.count ?? CH.list.length } : snap ? snap.deckPick : { list: [{ uid: 1, code: cfg.code, name: '' }], pick: 1, count: 20 };
     if (!d) throw new Error('選んだ札が無い');
-    const at = d.list.findIndex(c => c.uid === d.pick);
-    if (at < 0) throw new Error('選んだ札が候補に無い');
+    const at = CH ? -1 : d.list.findIndex(c => c.uid === d.pick);
+    if (!CH && at < 0) throw new Error('選んだ札が候補に無い');
+    const SKIPD = !CH && !!globalThis.__fxmatApi && snap?.skipPick !== false && globalThis.__deckSkipPick !== false;
     const list = d.list.map(c => ({ code: c.code, name: c.name || '', face: c.code ? partHost.fx3dCard(c.code) : partHost.fx3dBack() })); // code の無い札＝相手の山札の、伏せたままの候補
     const count = { textContent: String(d.count) };
     const spot = key => ({ getBoundingClientRect: () => (isBuilt() ? view.piles[key] : G.flat(view.piles[key])), querySelector: q => (q === '.cnt' ? count : null) });
     if (!view.piles[`${caster}:deck`] || !view.piles[`${caster}:gy`]) throw new Error('デッキか墓地の置き場が見つからない');
     const box = document.createElement('div');
-    box.className = 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
-    const css = document.createElement('style');
-    css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto p{display:none!important}'; // 自動で進むので、押す案内は出さない
-    box.appendChild(css);
+    box.className = CH ? '' : 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
+    if (!CH) { const css = document.createElement('style');
+      css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto p{display:none!important}'; // 自動で進むので、押す案内は出さない
+      box.appendChild(css); }
     if (host) document.body.appendChild(box);
     const area = view.hand0 || view.hand1 || { left: innerWidth / 2 - 30, top: innerHeight - 110, width: 60, height: 90, right: innerWidth / 2 + 30, bottom: innerHeight - 20 };
     const hand = { querySelectorAll: () => [{ getBoundingClientRect: () => area }], getBoundingClientRect: () => area };
@@ -610,7 +620,8 @@ export function battlePart(cfg) {
     const to = (caster === mineSeat ? view.hand0 : view.hand1) || area; // 選んだ札が降りる手札
     const tap = () => box.querySelectorAll('button')[at]?.click();
     return {
-      box, ui: box, foe: caster !== mineSeat, hand, deck: spot(`${caster}:deck`), grave: spot(`${caster}:gy`), arm: arms, fields: list, monsters: list, graves: [[], []],
+      box, ui: box, manual: !!CH, ask() {}, skipPick: SKIPD ? { card: at } : undefined, onDone: CH ? i => CH.onDone?.(list[i].uid) : undefined,
+      foe: caster !== mineSeat, hand, deck: spot(`${caster}:deck`), grave: spot(`${caster}:gy`), arm: arms, fields: list, monsters: list, graves: [[], []],
       add(i) { // テラ・フォーミング：選んだ札が手札へ降りる先
         added?.remove();
         const face = list[i].face, w = Math.min(70, to.height * .7 || 60), h = w * 86 / 59;
@@ -620,7 +631,7 @@ export function battlePart(cfg) {
       },
       remove() { added?.remove(); added = null; },
       counts() {}, // 枚数の表示は、演出の後で卓が描き直す
-      steps: [[500, tap], [560, () => {}]],
+      steps: CH || SKIPD ? [] : [[500, tap], [560, () => {}]],
     };
   }
   /**
@@ -636,16 +647,22 @@ export function battlePart(cfg) {
     if (host) document.body.appendChild(box);
     let table = host?.fx3dDealing?.();
     const deal = !table && host ? snap?.deal : null;
-    if (deal) table = battleDealTable({ root: host.fx3dRoot(), ui: box, deal, self: snap.uid, seat: mineSeat, casterIsMe: caster === mineSeat, face: partHost.fx3dCard, back: partHost.fx3dBack });
+    /* 口：snap.choose = { onDone(uid) }（deal.phase は 'full'・deal.discard は無しでよい）で、引く所から捨てる所まで途切れず流し、捨てる札は人が3Dの中で選ぶ（選ぶまで待つ・霧と背景は動いたまま）。
+       choose が無く deal.discard が決まっている時は、捨てる所で選び直す場面を飛ばす（snap.skipPick===false か __dealSkipPick=false で従来の自動の指） */
+    const CH = deal ? snap.choose || globalThis.__dealChoose?.(snap) || null : null, SKIPD = !CH && !!deal && !!globalThis.__fxmatApi && deal.phase !== 'draw' && snap.skipPick !== false && globalThis.__dealSkipPick !== false;
+    if (CH) box.className = '';
+    if (deal) table = battleDealTable({ root: host.fx3dRoot(), ui: box, deal, self: snap.uid, seat: mineSeat, casterIsMe: caster === mineSeat, face: partHost.fx3dCard, back: partHost.fx3dBack, choose: !!CH });
     if (host && !table) throw new Error('取引の手札の窓口が無い');
     const spot = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 46, height: 66, right: 46, bottom: 66 }), querySelector: () => null, children: [], style: {} };
     const none = () => spot.getBoundingClientRect(); // 描く準備（host なし）。相手の分の札も用意しておく
     const stub = { hand: spot, piles: [spot], drawn: { face: partHost.fx3dCard(cfg.code), name: '', def: null }, list: () => [], add: () => null, discard() {}, restore() {}, counts() {},
       foe: host ? null : { draw: true, back: partHost.fx3dBack(), discard: { face: partHost.fx3dCard(cfg.code) }, add: () => null, slot: none, from: none, width: () => 30, take() {} } };
     const C = { ...(table || stub), ui: box };
+    if (SKIPD) C.skipPick = { index: Math.max(0, C.pickIndex()) };
+    if (CH) C.onDone = (_i, e) => CH.onDone?.(Number(e.el.dataset.uid));
     const tap = () => { const n = C.list(true).length; (deal ? box.querySelector(`button[data-i="${Math.max(0, C.pickIndex())}"]`) : box.querySelectorAll('button[data-i]')[n > 2 ? 1 : 0])?.click(); };   // 対戦は番号で押す（「選び直す」も data-i を持つので、並びで押すと1つ左になる）
     const steps = !deal ? [[500, tap], [1100, tap], [1180, () => {}]] : deal.phase === 'draw' ? [] : [[200, tap], [750, tap], [830, () => {}]];
-    return { ...C, box, steps, done: deal ? () => C.restore() : undefined };
+    return { ...C, box, steps: CH || SKIPD ? [] : steps, manual: !!CH, ask() {}, done: deal ? () => C.restore() : undefined };
   }
   /**
    * ディメンション・マジックの見本が使う「卓」（ctx.dimension）を、対戦の写しから作る。
@@ -655,9 +672,12 @@ export function battlePart(cfg) {
   function sealing({ snap, host, view, G, caster, mineSeat, partHost, isBuilt }) {
     const d = snap ? snap.dim : { rel: { uid: 1, code: cfg.code, name: '', zone: `${caster}:mz:2` }, hand: [{ uid: 2, code: cfg.code, name: '' }], foes: [{ uid: 3, code: cfg.code, name: '', zone: `${1 - caster}:mz:2` }], pick: 2, zone: `${caster}:mz:2`, def: false, foe: 3 };
     if (!d) throw new Error('この形（壊さない・自分の札を壊す）は見本に無い');
-    const hi = d.hand.findIndex(c => c.uid === d.pick), fi = d.foes.findIndex(c => c.uid === d.foe);
-    if (hi < 0 || fi < 0) throw new Error('選んだ札が見つからない');
-    for (const k of [d.rel.zone, d.zone, ...d.foes.map(c => c.zone)]) if (!view.zones[k]) throw new Error(`マスが見つからない：${k}`);
+    /* 人が3Dの中で選ぶ形（d.choose）：{ rels:[{uid,code,name,zone}], hand:[…], zones:[マスの名前…], foes:[{uid,code,name,zone}]（空でもよい）, def, onDone({rel,hand,zone,foe|null}) }（返すのは uid とマスの名前） */
+    const CH = d.choose || globalThis.__dimChoose?.(d, view, caster) || null, MANUAL = !!(CH && host);   // __dimChoose＝点検・試し用の差しこみ口
+    const rels = CH ? CH.rels : [d.rel], foeList = CH ? CH.foes : d.foes, zoneList = CH ? CH.zones : [];
+    const hi = CH ? -1 : d.hand.findIndex(c => c.uid === d.pick), fi = CH ? -1 : d.foes.findIndex(c => c.uid === d.foe);
+    if (!CH && (hi < 0 || fi < 0)) throw new Error('選んだ札が見つからない');
+    for (const k of [...rels.map(c => c.zone), ...(CH ? zoneList : [d.zone]), ...foeList.map(c => c.zone)]) if (!view.zones[k]) throw new Error(`マスが見つからない：${k}`);
 
     /* 盤の上の札の大きさ（傾ける前）。部品は組み立ての時に傾ける前の場所を測る */
     const flatCard = k => { const f = G.flat(view.zones[k]), w = (view.size?.w || f.width) * .72, h = w * 86 / 59, l = f.left + (f.width - w) / 2, t = f.top + (f.height - h) / 2; return { left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }; };
@@ -666,19 +686,19 @@ export function battlePart(cfg) {
     const onBoard = (key, canvas, uid) => { const el = host ? host.fx3dPlace(key, canvas, false, uid) : null; if (el) placed.push(el); return el; };
     const rectOn = (el, key) => () => (isBuilt() && el ? el.getBoundingClientRect() : flatCard(key));
 
-    const relFace = partHost.fx3dCard(d.rel.code), relEl = onBoard(d.rel.zone, relFace, d.rel.uid);
-    const rel = [{ el: { getBoundingClientRect: rectOn(relEl, d.rel.zone), style: relEl ? relEl.style : {} }, side: 0, col: Number(d.rel.zone.split(':')[2]), code: d.rel.code, name: d.rel.name, face: relFace }];
-    const foes = d.foes.map(c => {
+    const rel = rels.map(rc => { const relFace = partHost.fx3dCard(rc.code), relEl = onBoard(rc.zone, relFace, rc.uid); return { el: { getBoundingClientRect: rectOn(relEl, rc.zone), style: relEl ? relEl.style : {} }, side: 0, col: Number(rc.zone.split(':')[2]), code: rc.code, name: rc.name, face: relFace }; });
+    const zones = zoneList.map(k => ({ el: { getBoundingClientRect: () => flatCard(k), style: {} }, side: 0, col: Number(k.split(':')[2]), key: k }));
+    const foes = foeList.map(c => {
       const mark = onBoard(c.zone, blank(), `mark-${c.uid}`), own = mark ? mark.style : {};
       const style = new Proxy({}, { get: (_, k) => own[k], set: (_, k, v) => { if (k === 'visibility') { if (v === 'hidden') host?.fx3dHide(c.uid, false); } else own[k] = v; return true; } });
       return { el: { getBoundingClientRect: rectOn(mark, c.zone), style }, side: 1, col: Number(c.zone.split(':')[2]), code: c.code, name: c.name, face: partHost.fx3dCard(c.code) };
     });
 
     const box = document.createElement('div');
-    box.className = 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
-    const css = document.createElement('style'); // 自動で進むので、押す案内は出さない・指は受けない
-    css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto .ask,.fx3d-auto .back{display:none!important}';
-    box.appendChild(css);
+    box.className = MANUAL ? '' : 'fx3d-auto'; box.style.cssText = 'position:fixed;inset:0;z-index:48;pointer-events:none';
+    if (!MANUAL) { const css = document.createElement('style'); // 自動で進むので、押す案内は出さない・指は受けない
+      css.textContent = '.fx3d-auto *{pointer-events:none!important}.fx3d-auto .ask,.fx3d-auto .back{display:none!important}';
+      box.appendChild(css); }
     if (host) document.body.appendChild(box);
     /* 手札の魔法使い：手札の場所に並べる */
     const away = caster !== mineSeat, area = (away ? view.hand1 : view.hand0) || view.hand0 || view.hand1, cw = Math.min(84, innerWidth / (d.hand.length + 1)), ch = cw * 86 / 59;
@@ -693,13 +713,16 @@ export function battlePart(cfg) {
     let landed = null;
     const tap = (row, i) => box.querySelector(`button[data-s="${row}"][data-i="${i}"]`)?.click();
     return {
-      box, ui: box, away, rel, hand, foes, handBox: null, piles: [gy(caster), gy(1 - caster)], counts: [null, null], base: [0, 0],
-      landAt: d.zone === d.rel.zone ? null : { getBoundingClientRect: () => flatCard(d.zone) },
-      land(on) {
-        if (on && !landed && host) landed = host.fx3dPlace(d.zone, hand[hi].face, d.def, d.pick);
+      box, ui: box, away, rel, hand, foes, zones, manual: MANUAL, skipPick: !CH && !!globalThis.__fxmatApi && globalThis.__dimSkipPick !== false && d.skipPick !== false ? { rel: 0, hand: hi, foe: fi } : undefined,   // 対戦では選び終えているので、選ぶ場面（HOLD）と自動の指は飛ばす（d.skipPick===false か __dimSkipPick=false で従来の自動の指）
+       ask() {}, handBox: null, piles: [gy(caster), gy(1 - caster)], counts: [null, null], base: [0, 0],
+      landAt: CH ? null : d.zone === d.rel.zone ? null : { getBoundingClientRect: () => flatCard(d.zone) },
+      onDone: MANUAL ? a => CH.onDone?.({ rel: rels[a.rel].uid, hand: d.hand[a.hand].uid, zone: zoneList[a.zone], foe: a.foe == null ? null : foeList[a.foe].uid }) : undefined,
+      land(on, h, _r, z) {
+        const hh = CH ? h : hi, zk = CH ? zoneList[z] : d.zone;
+        if (on && !landed && host && zk && hh >= 0) landed = host.fx3dPlace(zk, hand[hh].face, CH ? !!CH.def : d.def, d.hand[hh].uid);
         else if (!on && landed) { host.fx3dUnplace(landed); landed = null; }
       },
-      steps: [[450, () => tap(0, 0)], [950, () => tap(1, hi)], [1600, () => tap(1, hi)], [2150, () => tap(2, fi)], [2500, () => {}]],
+      steps: MANUAL || (!CH && !!globalThis.__fxmatApi && globalThis.__dimSkipPick !== false && d.skipPick !== false) ? [] : [[450, () => tap(0, 0)], [950, () => tap(1, hi)], [1600, () => tap(1, hi)], [2150, () => tap(2, fi)], [2500, () => {}]],
       done() { for (const el of placed.splice(0)) host.fx3dUnplace(el); },
     };
   }

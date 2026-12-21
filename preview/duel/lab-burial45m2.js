@@ -12,6 +12,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, inn, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+import { cardDiamonds } from './lab-pickmark.js?v=20270227000000';
 import { digi } from './lab-mid-kit.js?v=20270211000000';
 const SKYK = .85;   // 大きな背景（空・地面・水）は、卓の点が透けて見える程度に立体でも残す（前の3Dの量を保つ）
 const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
@@ -399,11 +400,14 @@ export function build(ctx) {
   if (B.foe && castCard) castCard.card.rotation.z = Math.PI; // 部品ごと半回転しているので、発動した札はこちらから読める向きに
 
   /* ---- 選ぶ ---- */
+  // B.skipPick＝{card}：対戦で選び終えている時。扇が開いたらすぐ、選んだ札へ進む（選び直す場面・自動の指は無し）。B.onDone(i)＝人が選び終えた時に選んだ番号を返す（候補は全部・同じ名前もまとめない）
+  const SKIP = !!B.skipPick, T1 = FAN + 650, SKW = HOLD - T1;
+  const tb = t0 => (SKIP ? t0 + SKW * io(seg(t0, T1, T1 + 350)) : t0);
   const sel = { card: -1 };
   let cur = 0, onUi = () => {}, start = null, waitFrom = 0, idle = 0;
   const now = () => performance.now();
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.card < 0;
-  const ui = panel(B, i => { if (!choosing()) return; sel.card = i; start = null; onUi('pick'); ctx.redraw?.(); });
+  const ui = panel(B, i => { if (!choosing()) return; sel.card = i; B.onDone?.(i); start = null; onUi('pick'); ctx.redraw?.(); });
 
   let measured = null;
   const layoutFan = () => {
@@ -508,13 +512,15 @@ export function build(ctx) {
   };
   const cp = { p: V(0, 0, 0), q: new THREE.Quaternion(), s: 1, dark: 1, a: 1 }, tr = { p: V(0, 0, 0), q: new THREE.Quaternion(), s: 1, dark: 1, a: 1 };
 
-  const draw = t => {
+  const draw = t0 => {
+    const t = tb(t0);
     cur = t;
     if (t >= HOLD - 1 && t <= HOLD + 1 && sel.card < 0) { if (!waitFrom) waitFrom = now(); idle = (now() - waitFrom) / 1000; }
     else if (t < HOLD - 1) { waitFrom = 0; idle = 0; }
     const clock = Math.max(0, t) / 1000 + idle;
-    const chosen = sel.card >= 0 ? sel.card : t > HOLD + 1 ? Math.min(1, B.monsters.length - 1) : -1;
-    const dim = ease(seg(t, 0, 620)), done = ease(seg(t, SINK + 350, END - 120)), air = dim * (1 - done); globalThis.__fxAmt = air;
+    if (SKIP && sel.card < 0 && t >= HOLD - 1) sel.card = B.skipPick.card;   // 選び終えている：すぐ選んだ札へ
+    const chosen = sel.card >= 0 ? sel.card : t > HOLD + 1 ? (SKIP ? B.skipPick.card : Math.min(1, B.monsters.length - 1)) : -1;
+    const dim = ease(seg(t0, 0, 620)), done = ease(seg(t, SINK + 350, END - 120)), air = dim * (1 - done); globalThis.__fxAmt = air;
     let shake = 0;
     const read = choosingLight(t);
 
@@ -722,6 +728,7 @@ export function build(ctx) {
     if (showing) {
       const L = layoutFan();
       const waiting = t >= HOLD - 1 && t <= HOLD + 1 && sel.card < 0;
+      cardDiamonds(ui.cards, waiting);   // 選べる札の上にダイヤ（札の子。札と一緒に傾く）
       ui.cards.forEach((b, i) => {
         const s = L.slots[i], p = ease(seg(t, FAN + i * 100, FAN + i * 100 + 600));
         let x = lerp(L.deck.x, s.x, p), y = lerp(L.deck.y, s.y, p) - Math.sin(p * Math.PI) * 55 + Math.sin(clock * 1.7 + i * 1.4) * 3 * p, rz = s.rz * p, ry = s.ry * p - 110 * (1 - p), sc = lerp(.25, 1, p), a = Math.min(1, p * 3);
@@ -793,9 +800,9 @@ export function build(ctx) {
   };
   st.render(0);
   return {
-    end: END, hold: HOLD, layout: (W, H_, buf) => st.layout(W, H_, buf), draw,
+    end: END - (SKIP ? SKW : 0), hold: SKIP ? 0 : HOLD, layout: (W, H_, buf) => st.layout(W, H_, buf), draw,
     low: [bg.m, floor.mesh, dark.mesh],
-    light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, SINK + 350, END - 120)); return 1 - dim * .66 * (1 - back) + .3 * choosingLight(t); },
+    light: t0 => { const t = tb(t0), dim = io(seg(t0, 0, 700)), back = io(seg(t, SINK + 350, END - 120)); return 1 - dim * .66 * (1 - back) + .3 * choosingLight(t); },
     chosen: () => sel.card >= 0,
     times: { RISE, UP, OPEN, OPENED, STAB, FAN, HOLD, DIVE, GONE, LIFT, SCOOP, EACH, FILLED, BURST, REACH, HELD, SINK, CAST, END },
     listen(f) { onUi = f; },

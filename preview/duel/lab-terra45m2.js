@@ -11,6 +11,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+import { cardDiamonds } from './lab-pickmark.js?v=20270227000000';
 import { digi } from './lab-mid-kit.js?v=20270212000000';
 const SKYK = .85;   // 大きな背景（空・地面・水）は、卓の点が透けて見える程度に立体でも残す（前の3Dの量を保つ）
 const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
@@ -432,11 +433,14 @@ export function build(ctx) {
   const castCard = cc ? (() => { const holder = new THREE.Group(), card = makeCard(tex(cc.face), backTex); holder.add(card); holder.visible = false; scene.add(holder); return { holder, card }; })() : null;
 
   /* ---- 選ぶ ---- */
+  // T.skipPick＝{card}：対戦で選び終えている時。扇が開いたらすぐ、選んだ札へ進む（選び直す場面・自動の指は無し）。T.onDone(i)＝人が選び終えた時に選んだ番号を返す（候補は全部・同じ名前もまとめない）
+  const SKIP = !!T.skipPick, T1 = FAN + 650, SKW = HOLD - T1;
+  const tb = t0 => (SKIP ? t0 + SKW * io(seg(t0, T1, T1 + 350)) : t0);
   const sel = { card: -1, at: 0 };
   let cur = 0, added = null, onUi = () => {};
   const now = () => performance.now();
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.card < 0;
-  const ui = panel(T, i => { if (!choosing()) return; sel.card = i; sel.at = now(); onUi('pick'); ctx.redraw?.(); });
+  const ui = panel(T, i => { if (!choosing()) return; sel.card = i; T.onDone?.(i); sel.at = now(); onUi('pick'); ctx.redraw?.(); });
 
   let measured = null;
   const layoutFan = () => {
@@ -467,10 +471,12 @@ export function build(ctx) {
 
   const smooth01 = r => Math.min(1, r * 3);
   const smoothstep_ = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-  const draw = t => {
+  const draw = t0 => {
+    const t = tb(t0);
     cur = t;
-    const clock = now() / 1000, chosen = sel.card >= 0 ? sel.card : t > HOLD + 1 ? Math.floor(T.fields.length / 2) : -1;
-    const dim = ease(seg(t, 0, 650)), done = ease(seg(t, END - 1000, END - 150)), veil = dim * (1 - done); globalThis.__fxAmt = veil;
+    if (SKIP && sel.card < 0 && t >= HOLD - 1) { sel.card = T.skipPick.card; sel.at = now(); }   // 選び終えている：すぐ選んだ札へ
+    const clock = now() / 1000, chosen = sel.card >= 0 ? sel.card : t > HOLD + 1 ? (SKIP ? T.skipPick.card : Math.floor(T.fields.length / 2)) : -1;
+    const dim = ease(seg(t0, 0, 650)), done = ease(seg(t, END - 1000, END - 150)), veil = dim * (1 - done); globalThis.__fxAmt = veil;
     const lum = ease(seg(t, ORB, ORB + 340)), shrink = io(seg(t, ORB + 50, ORBED)), swap = ease(seg(t, ORB + 240, ORB + 450));   // 地球→光→縮んでオーブ
     const hush = seg(t, BREAK - 200, BREAK + 100) * (1 - seg(t, SHAPE, FACE + 100)) * .8;
     sky.u.alpha.value = .985 * veil; sky.u.time.value = clock; sky.u.hush.value = hush;
@@ -568,11 +574,12 @@ export function build(ctx) {
     if (showing) {
       const L = layoutFan(), since = sel.card >= 0 ? (now() - sel.at) / 1000 : 9;
       const waiting = t >= HOLD - 1 && t <= HOLD + 1 && sel.card < 0;
+      cardDiamonds(ui.cards, waiting);   // 選べる札の上にダイヤ（札の子。札と一緒に傾く）
       ui.cards.forEach((b, i) => {
         const s = L.slots[i], p = ease(seg(t, FAN + i * 120, FAN + i * 120 + 650));
         let x = lerp(L.deck.x, s.x, p), y = lerp(L.deck.y, s.y, p) - Math.sin(p * Math.PI) * 60 + Math.sin(clock * 1.7 + i * 1.4) * 3 * p, rz = s.rz * p, ry = s.ry * p - 110 * (1 - p), sc = lerp(.25, 1, p), a = Math.min(1, p * 3);
         if (chosen >= 0) {
-          const k = t <= HOLD + 1 ? ease(since / .45) : 1;
+          const k = SKIP ? ease(seg(t, HOLD - 1, HOLD + 350)) : t <= HOLD + 1 ? ease(since / .45) : 1;
           if (i === chosen) { // 選んだ札は、その場で少し浮いて光り、消える
             const go = seg(t, HOLD + 60, HOLD + 380);
             y -= 16 * k; sc *= 1 + .08 * k + .07 * go; rz = lerp(rz, 0, k); ry = lerp(ry, 0, k); a *= 1 - ease(go);
@@ -643,9 +650,9 @@ export function build(ctx) {
   };
   st.render(0);
   return {
-    end: END, hold: HOLD, layout: (W, H_, buf) => st.layout(W, H_, buf), draw,
+    end: END - (SKIP ? SKW : 0), hold: SKIP ? 0 : HOLD, layout: (W, H_, buf) => st.layout(W, H_, buf), draw,
     low: [sky.m, stars.mesh, red.m, striped.m],
-    light: t => { const dim = io(seg(t, 0, 700)), back = io(seg(t, END - 1100, END - 200)), pop = Math.max(Math.exp(-(((t - BURST - 200) / 300) ** 2)), Math.exp(-(((t - FULL) / 320) ** 2)), .7 * Math.exp(-(((t - BREAK - 100) / 350) ** 2)), .6 * Math.exp(-(((t - SHAPE) / 300) ** 2))); return 1 - dim * (.66 - .24 * pop) * (1 - back); },
+    light: t0 => { const t = tb(t0), dim = io(seg(t0, 0, 700)), back = io(seg(t, END - 1100, END - 200)), pop = Math.max(Math.exp(-(((t - BURST - 200) / 300) ** 2)), Math.exp(-(((t - FULL) / 320) ** 2)), .7 * Math.exp(-(((t - BREAK - 100) / 350) ** 2)), .6 * Math.exp(-(((t - SHAPE) / 300) ** 2))); return 1 - dim * (.66 - .24 * pop) * (1 - back); },
     chosen: () => sel.card >= 0,
     times: { BORN, SEED, BURST, SPREAD, DECK, FAN, HOLD, FULL, ORB, ORBED, BREAK, GATHER, SHAPE, FACE, LEAVE, ARRIVE, CAST, END },
     listen(f) { onUi = f; },

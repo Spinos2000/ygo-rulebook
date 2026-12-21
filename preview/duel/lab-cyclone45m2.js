@@ -463,13 +463,15 @@ export function build(ctx) {
   const rim = frames(scene, TG.length);
 
   /* ---- 選ぶ ---- */
-  const sel = { i: -1 };
+  // 対戦で選び終えている時（C.skipPick＝{i}）：選ぶ場面（HOLD）と自動の指を飛ばす。最初の0.7秒（嵐が立ち上がる所）は早送りで、すぐ雷へ
+  const SKIP = !!C.skipPick, SKT = SKIP ? HOLD - 1000 : 0, tb = t0 => (!SKIP ? t0 : t0 < 700 ? t0 * (HOLD - 300) / 700 : t0 + SKT);
+  const sel = { i: SKIP ? (C.skipPick.i | 0) : -1 };
   let waitFrom = 0, idle = 0, cur = 0, onUi = () => {};
   const now = () => performance.now();
   const firstOpp = Math.max(0, TG.findIndex(T => T.owner === 1));
   const chosen = () => (sel.i >= 0 ? sel.i : firstOpp);
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.i < 0;
-  const ui = panel(C, i => { if (!choosing()) return; sel.i = i; onUi('pick'); ctx.redraw?.(); });
+  const ui = panel(C, i => { if (!choosing()) return; sel.i = i; onUi('pick'); C.onDone?.(i); ctx.redraw?.(); });   // C.onDone(i)＝選んだ候補の番号を返す（人が3Dの中で選んだ時）
 
   let measured = null;
   const layout2d = () => {   // 札の画面の位置（卓が傾き終わった後に、画面の大きさごとに1回だけ測る）
@@ -477,7 +479,7 @@ export function build(ctx) {
     return measured = { W: innerWidth, Hh: innerHeight, rects: TG.map(T => T.el.getBoundingClientRect()) };
   };
   const drawPanel = (t, pickK) => {
-    const showing = t >= HOLD - 600 && t < HOLD + 200;
+    const showing = !SKIP && t >= HOLD - 600 && t < HOLD + 200;
     if (ui.box.style.display !== (showing ? '' : 'none')) ui.box.style.display = showing ? '' : 'none';
     if (!showing) return;
     const L = layout2d(), waiting = choosing(), a = seg(t, HOLD - 450, HOLD - 80) * (1 - seg(t, HOLD, HOLD + 150));
@@ -590,14 +592,14 @@ export function build(ctx) {
 
   /* ---- 描く ---- */
   const P = V(0, 0, 0), D = V(0, 0, 0), Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), Qx = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2), E = new THREE.Euler();
-  const draw = t => {
-    cur = t;
+  const draw = t0 => {
+    const t = tb(t0); cur = t;
     if (choosing()) { if (!waitFrom) waitFrom = now(); idle = (now() - waitFrom) / 1000; }
     else if (t < HOLD - 1) { waitFrom = 0; idle = 0; }
     const clock = Math.max(0, t) / 1000 + idle, i = chosen(), T = TG[i];
-    const dim = io(seg(t, 0, 550)) * (1 - io(seg(t, END - 1000, END - 150))); globalThis.__fxAmt = dim;
+    const dim = io(seg(t0, 0, 550)) * (1 - io(seg(t, END - 1000, END - 150))); globalThis.__fxAmt = dim;
     const rise = out(seg(t, RISE, RISE + 1000)), calm = io(seg(t, CALM, CALM + 1350));
-    const pickK = seg(t, HOLD - 550, HOLD - 100) * (1 - seg(t, HOLD, HOLD + 150));
+    const pickK = SKIP ? 0 : seg(t, HOLD - 550, HOLD - 100) * (1 - seg(t, HOLD, HOLD + 150));
     const hitT = (t - IMPACT) / 1000;                    // 雷が当たってからの秒
     const flash = t >= STRIKE ? Math.exp(-Math.max(0, t - IMPACT) / 170) * (t < IMPACT ? seg(t, STRIKE, IMPACT) : 1) : 0;
     const charge = seg(t, HOLD + 20, STRIKE) * (1 - seg(t, STRIKE, IMPACT));
@@ -764,10 +766,10 @@ export function build(ctx) {
 
   st.render(0);
   return {
-    end: END, hold: HOLD, layout: (W_, H_, buf) => { st.layout(W_, H_, buf); built = ''; measured = null; }, draw,
+    end: END - SKT, hold: SKIP ? 0 : HOLD, layout: (W_, H_, buf) => { st.layout(W_, H_, buf); built = ''; measured = null; }, draw,
     low: [bg.m, far, cloudLow.mesh, floor.mesh, shade.mesh],
     // 盤の明るさ：嵐の間は暗く、選ぶ間は少し戻し、雷が当たる瞬間だけまわりが照る
-    light: t => { const dim = io(seg(t, 0, 600)) * (1 - io(seg(t, END - 1000, END - 150))), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, HOLD, STRIKE)), hit = t >= IMPACT ? Math.exp(-(t - IMPACT) / 140) : 0, kick = t >= RISE + 60 ? Math.exp(-(t - RISE - 60) / 170) : 0; return 1 - dim * (.62 - .3 * pick) + hit * .32 + kick * .22; },
+    light: t0 => { const t = tb(t0), dim = io(seg(t0, 0, 600)) * (1 - io(seg(t, END - 1000, END - 150))), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, HOLD, STRIKE)), hit = t >= IMPACT ? Math.exp(-(t - IMPACT) / 140) : 0, kick = t >= RISE + 60 ? Math.exp(-(t - RISE - 60) / 170) : 0; return 1 - dim * (.62 - .3 * pick) + hit * .32 + kick * .22; },
     chosen: () => sel.i >= 0,
     times: { RISE, HOLD, STRIKE, IMPACT, CALM, GYGO, CAST, END },
     listen(f) { onUi = f; },

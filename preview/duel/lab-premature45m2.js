@@ -14,6 +14,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
+import { chooser } from './lab-pickmark.js?v=20270227000000';
 import { digi } from './lab-mid-kit.js?v=20270211000000';
 const SKYK = .85;   // 大きな背景（空・地面・水）は、卓の点が透けて見える程度に立体でも残す（前の3Dの量を保つ）
 
@@ -404,6 +405,10 @@ export function build(ctx) {
   for (const r of revived) for (const m of r.card.children) { m.material.clippingPlanes = [cardClip]; }
 
   /* ---- 選ぶ ---- */
+  // R.skipPick＝{card, zone}：対戦で選び終えている時。扇が開いたらすぐ、選んだ札が選んだマスへ進む（選び直す場面・自動の指は無し）。R.onDone({card, zone})＝人が選び終えた時に返す
+  const SKIP = !!R.skipPick, HUMAN = SKIP && R.skipPick.zone === undefined, T1 = FAN + 900, SKW = HOLD - T1;   // HUMAN＝札は決まっていて、出すマスは人が3Dの中で選ぶ（R.skipPick に zone が無い時）
+  const tb = t0 => (SKIP ? t0 + SKW * io(seg(t0, T1, T1 + 400)) : t0);
+  let H0 = 0; if (HUMAN) { let lo = T1, hi = T1 + 400; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (m + SKW * io(seg(m, T1, T1 + 400)) < HOLD) lo = m; else hi = m; } H0 = lo; }   // 選ぶ所で待つ時刻（早送りの後に、部品の時刻が HOLD になる所）
   const sel = { card: -1, zone: -1, at: 0, left: null, moved: 0 };
   let waitFrom = 0, idle = 0, cur = 0;
   const now = () => performance.now();
@@ -420,9 +425,9 @@ export function build(ctx) {
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.zone < 0;
   const render = () => ctx.redraw?.();
   const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; light(sel.card < 0 ? 0 : 1); sel.at = now(); onUi(sel.card < 0 ? 'back' : 'pick'); render(); },
-    i => { if (!choosing() || sel.card < 0) return; sel.left = lampNow(); sel.moved = smoother(Math.min(1, (now() - sel.at) / 420)); sel.zone = i; sel.at = now(); onUi('place'); render(); },
+    i => { if (!choosing() || sel.card < 0) return; sel.left = lampNow(); sel.moved = smoother(Math.min(1, (now() - sel.at) / 420)); sel.zone = i; sel.at = now(); onUi('place'); R.onDone?.({ card: sel.card, zone: i }); render(); },
     () => { if (!choosing() || sel.card < 0) return; sel.card = -1; light(0); sel.at = now(); onUi('back'); render(); });
-  const defaults = () => ({ card: sel.card >= 0 ? sel.card : 0, zone: sel.zone >= 0 ? sel.zone : Math.floor((ZONES.length - 1) / 2) });
+  const defaults = () => ({ card: sel.card >= 0 ? sel.card : SKIP ? R.skipPick.card : 0, zone: sel.zone >= 0 ? sel.zone : SKIP && !HUMAN ? R.skipPick.zone : Math.floor((ZONES.length - 1) / 2) });
 
   let measured = null;
   const layoutFan = () => {
@@ -504,13 +509,36 @@ export function build(ctx) {
   /* ---- 3D ---- */
   const A = V(0, 0, 0), B = V(0, 0, 0), AX = V(1, 0, 0), AY = V(0, 1, 0), AZ = V(0, 0, 1), Qx = new THREE.Quaternion(), Qc = new THREE.Quaternion(), cmat = new THREE.Matrix3(), vx = V(0, 0, 0), vy = V(0, 0, 0), vn = V(0, 0, 0);
   const lights = (i, x, y, a) => { bg.u.GL.value[i].set(x - bx, y - by, a, i === 2 ? .22 : .2); fog.u.SG.value[i].set(x, y, a); };
-  const draw = t => {
-    cur = t;
+  /* ---- 人が出すマスを選ぶ：空きマスの上にダイヤ。盤の面の座標で置くので盤と一緒に傾く（lab-pickmark.js の chooser） ---- */
+  const ch = chooser(scene, ctx.camera, { max: Math.max(ZONES.length, 2) });
+  let chMode = '', chAt = 0, pendZone = -1, defDone = false;
+  
+  const onPress3d = e => {
+    if (!HUMAN || !choosing() || sel.card < 0 || !chMode) return;
+    const i = ch.hit(e.clientX, e.clientY); if (i < 0) return;
+    e.stopPropagation(); e.preventDefault();
+    ui.spots[i].click();
+  };
+  addEventListener('pointerdown', onPress3d, true);
+  const paintChooser = () => {
+    const want = !HUMAN || !choosing() || sel.card < 0 ? '' : 'zone';
+    if (want !== chMode) {
+      chMode = want; chAt = now();
+      if (!want) ch.clear();
+      else if (want === 'zone') ch.set(ZONES.map(z => ({ at: { x: z.at.x, y: z.at.y }, w: sample.w })));
+      
+    }
+    if (want) ch.draw(io(seg(now() - chAt, 0, 450)), now() / 1000);
+  };
+  const draw = t0 => {
+    const t = tb(t0); cur = t;
+    if (HUMAN) { if (sel.card < 0 && t >= HOLD - 1) { sel.card = R.skipPick.card; light(1); sel.at = now(); } paintChooser(); }   // 札は決まっている：扇からすぐ札が浮いて、出すマスのダイヤを待つ
+    else if (SKIP && sel.zone < 0 && t >= HOLD - 1) Object.assign(sel, { card: R.skipPick.card, zone: R.skipPick.zone, left: { k: 0, a: 0 }, moved: 0, at: now() });   // 選び終えている：光らせずに、すぐ札がマスへ
     if (t >= HOLD - 1 && t <= HOLD + 1 && sel.zone < 0) { if (!waitFrom) waitFrom = now(); idle = (now() - waitFrom) / 1000; }
     else if (t < HOLD - 1) { waitFrom = 0; idle = 0; }
     const clock = Math.max(0, t) / 1000 + idle, pickNow = defaults(), zone = ZONES[pickNow.zone], mon = revived[pickNow.card];
     const zx = zone.at.x, zy = zone.at.y;
-    const dim = io(seg(t, 0, 750)) * (1 - io(seg(t, END - 900, END - 100))); globalThis.__fxAmt = dim;
+    const dim = io(seg(t0, 0, 750)) * (1 - io(seg(t, END - 900, END - 100))); globalThis.__fxAmt = dim;
     const zl = zoneLight(t), pickK = zl.k * zl.a;
     let shake = 0;
     { const parent = bg.m.parent; if (parent) { parent.updateMatrixWorld(); clip.copy(CLIP0).applyMatrix4(parent.matrixWorld); inv.copy(parent.matrixWorld).invert(); fog.u.uW.value.copy(inv); flame.u.uW.value.copy(inv); cut.u.uW.value.copy(inv); } }
@@ -672,14 +700,14 @@ export function build(ctx) {
   st.render(0);
   const layout = (W_, H_, buf) => st.layout(W_, H_, buf);
   return {
-    end: END, hold: HOLD, layout, draw,
+    end: END - (SKIP ? SKW : 0), hold: HUMAN ? H0 : SKIP ? 0 : HOLD, layout, draw,
     low: [bg.m, fog.m, cut.m],
-    light: t => { const dim = io(seg(t, 0, 750)), show = io(seg(t, RISE, UP)), done = io(seg(t, END - 900, END - 100)), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, CUT1, CUT1 + 600)); return 1 - dim * (.72 - .2 * pick - .2 * show) * (1 - done); },
+    light: t0 => { const t = tb(t0), dim = io(seg(t0, 0, 750)), show = io(seg(t, RISE, UP)), done = io(seg(t, END - 900, END - 100)), pick = seg(t, HOLD - 600, HOLD) * (1 - seg(t, CUT1, CUT1 + 600)); return 1 - dim * (.72 - .2 * pick - .2 * show) * (1 - done); },
     chosen: () => sel.zone >= 0,
     times: { GY, FAN, HOLD, CUT1, CUT2, RISE, UP, TURN, LAY, FIT, SWAP, END },
     listen(f) { onUi = f; },
-    reset() { sel.card = -1; sel.zone = -1; lamp = { from: 0, on: 0, at: 0 }; waitFrom = 0; idle = 0; ui.say.dataset.k = ''; ui.mode.dataset.k = ''; measured = null; R.lp?.(8000); },
-    close() { ui.box.style.display = 'none'; },
+    reset() { pendZone = -1; defDone = false; chMode = ''; ch.clear(); sel.card = -1; sel.zone = -1; lamp = { from: 0, on: 0, at: 0 }; waitFrom = 0; idle = 0; ui.say.dataset.k = ''; ui.mode.dataset.k = ''; measured = null; R.lp?.(8000); },
+    close() { removeEventListener('pointerdown', onPress3d, true); ch.clear(); ui.box.style.display = 'none'; },
     result: () => R.monsters[defaults().card],
     warm: [300, 900, 2000, HOLD, CUT1 + 100, CUT2 + 400, RISE + 700, UP + 300, LAY + 300],
     cues: [], breaks: [], arrive: [],
