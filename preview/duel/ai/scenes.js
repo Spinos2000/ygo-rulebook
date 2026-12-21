@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-0827-dd5e27a86f';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-0827-dd5e27a86f';
-import { DECKS } from '../data/decks.js?v=20261221-0827-dd5e27a86f';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1126-d881f80723';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1126-d881f80723';
+import { DECKS } from '../data/decks.js?v=20261221-1126-d881f80723';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -347,6 +347,24 @@ export const SCENES          = [
     sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { set: ['4861'], hand: [FILLER] }],
     cpu: [{ code: '4861', zone: 'szone', topCode: '4842' }],
     steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'pick-field', title: '選ぶ所（ダイヤ）：場の札を選ぶ（サイクロン）', say: '手札のサイクロンで、相手の伏せ札を選んで壊す',
+    check: '選べる相手の伏せ札それぞれの上にダイヤの印が浮く。吹き出しと光る枠も残る。相手の伏せ札の中身は見えない',
+    hold: true, sides: [{ hand: ['4909', FILLER] }, { set: ['4355', '4861'], hand: [FILLER] }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [300, 1500, 3500] }],
+  },
+  {
+    id: 'pick-gy', title: '選ぶ所（ダイヤ）：墓地から選ぶ（死者蘇生）', say: '手札の死者蘇生で、墓地のモンスターを選ぶ',
+    check: '扇の選べる札それぞれの上にダイヤの印が浮く。タップすると色が変わる',
+    hold: true, sides: [{ hand: ['4842', FILLER], gy: ['4041', '6118'] }, { hand: [FILLER], gy: ['7094'] }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [2500, 4500] }, { name: '1枚目を押す', spec: { do: 'tap', sel: '.fan-area .card:not(.dim)' }, shots: [800] }],
+  },
+  {
+    id: 'pick-dim', title: '選ぶ所（ダイヤ）：リリースする自分のモンスター（ディメンション・マジック）', say: '手札のディメンション・マジックで、リリースする自分のモンスターを選ぶ',
+    check: '場の選べる自分のモンスターの上にダイヤの印が浮く',
+    hold: true, sides: [{ hand: ['5752', '4041'], mzone: ['4041', '6118'] }, { hand: [FILLER], mzone: ['7094'] }],
+    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 1500, 3500] }],
   },
   {
     id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',
