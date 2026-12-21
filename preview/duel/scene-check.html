@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261221-1326-a719569efd';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261221-1326-a719569efd';
-import { cpuDecide } from './ai/cpu.js?v=20261221-1326-a719569efd';
+import { mountDuel } from './embed.js?v=20261221-1402-0965a03eaa';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261221-1402-0965a03eaa';
+import { cpuDecide } from './ai/cpu.js?v=20261221-1402-0965a03eaa';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -149,7 +149,8 @@ if (!sc) {
         // 札が重なる扇では、真ん中が隣の札に隠れる。押せる場所（その札が一番上に見える所）が札の中にあれば、そこを押す
         { const hit = (px, py) => { const t = root().elementFromPoint(px, py); return t && (t === b || b.contains(t)); };
           if (!hit(x, y)) outer: for (const fy of [.5, .35, .65, .2, .8]) for (let fx = .05; fx < 1; fx += .1) { const px = Math.round(q.left + q.width * fx), py = Math.round(q.top + q.height * fy); if (hit(px, py)) { x = px; y = py; break outer; } } }
-        const top = root().elementFromPoint(x, y), okHit = top && (top === b || b.contains(top)), nm = e => e ? (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/).slice(0, 2).join('.') : '')) : '何も無い';
+        const top = root().elementFromPoint(x, y), okHit = (top && (top === b || b.contains(top))) || (sp.three && (!top || top.tagName === 'BODY' || top.tagName === 'BUTTON' || !!(top.closest && top.closest('#dimension')))), // three＝3Dの面が押しを受けて選ぶ札（盤のDOMの札の場所を押す）：3Dの案内・面の上なら、押せたとみなす
+           nm = e => e ? (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/).slice(0, 2).join('.') : '')) : '何も無い';
         return { ok: true, tap: { x, y, sel: sp.sel, blocked: okHit ? '' : nm(top) } };
       }
       if (sp.do === 'click') { const x = Math.round(innerWidth * sp.fx), y = Math.round(innerHeight * sp.fy); let t = document.elementFromPoint(x, y); const sr = host.shadowRoot && host.shadowRoot.elementFromPoint(x, y); const hit = t && (t.tagName === 'BUTTON' || (t.closest && t.closest('#dimension'))); return { ok: true, tap: { x, y, sel: '(画面の' + Math.round(sp.fx * 100) + '%,' + Math.round(sp.fy * 100) + '%)', blocked: hit ? '' : ((t ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') + '.' + String(t.className && t.className.baseVal === undefined ? t.className : '').trim().split(/\s+/).slice(0, 2).join('.') : '無し') + ' / 中:' + (sr ? sr.tagName.toLowerCase() + '.' + String(sr.className && sr.className.baseVal === undefined ? sr.className : '').trim().split(/\s+/).slice(0, 2).join('.') : '無し')) } }; } // 画面の割合の場所を、そのまま押す（3Dの中の札など）

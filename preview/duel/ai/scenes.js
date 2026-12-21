@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1326-a719569efd';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1326-a719569efd';
-import { DECKS } from '../data/decks.js?v=20261221-1326-a719569efd';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1402-0965a03eaa';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1402-0965a03eaa';
+import { DECKS } from '../data/decks.js?v=20261221-1402-0965a03eaa';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -28,7 +28,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                               
+                                                                                                                                                                
                                                                    
                         
                                                                     
@@ -365,11 +365,11 @@ export const SCENES          = [
     check: '場の選べる自分のモンスターの上にダイヤの印が浮く',
     hold: true, sides: [{ hand: ['5752', '4041'], mzone: ['4041', '6118'] }, { hand: [FILLER], mzone: ['7094'] }],
     steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 3500, 8000] },
-      { name: '①リリースするモンスターを、3Dの中のダイヤで押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"] [data-uid]' }, shots: [700, 1800] },
-      { name: '②手札の魔法使いを押す（1回目：大きく）', spec: { do: 'tap', sel: 'button[data-s="1"][data-i="0"]' }, shots: [700] },
-      { name: '②もう一度押して決める', spec: { do: 'tap', sel: 'button[data-s="1"][data-i="0"]' }, shots: [900, 1800] },
-      { name: '③出すマスを押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 1800] },
-      { name: '④壊す相手を、3Dの中のダイヤで押す', spec: { do: 'tap', sel: '#board [data-zone^="1:mz:"] [data-uid]' }, shots: [900, 2500, 4500, 6500, 9000, 12000] }],
+      { name: '①リリースするモンスターを、3Dの中のダイヤで押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"] [data-uid]', three: true }, shots: [1200] },
+      { name: '②手札の魔法使いを押す（1回目：大きく）', spec: { do: 'tap', sel: 'button[data-s="1"][data-i="0"]', three: true }, shots: [500] },
+      { name: '②もう一度押して決める', spec: { do: 'tap', sel: 'button[data-s="1"][data-i="0"]', three: true }, shots: [900] },
+      { name: '③出すマスを押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]', three: true }, shots: [900] },
+      { name: '④壊す相手を、3Dの中のダイヤで押す', spec: { do: 'tap', sel: '#board [data-zone^="1:mz:"] [data-uid]', three: true }, shots: [900, 3500, 6500, 10000] }],
   },
   {
     id: 'pick-tribute', title: '選ぶ所（ダイヤ）：アドバンス召喚の生け贄を盤の札で選ぶ', say: 'ブラック・マジシャンをアドバンス召喚する。生け贄を、場の札を押して選ぶ',
