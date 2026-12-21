@@ -613,7 +613,7 @@ export function battlePart(cfg) {
     const at = CH ? -1 : d.list.findIndex(c => c.uid === d.pick);
     if (!CH && at < 0) throw new Error('選んだ札が候補に無い');
     const SKIPD = !CH && !!globalThis.__fxmatApi && snap?.skipPick !== false && globalThis.__deckSkipPick !== false;
-    const list = d.list.map(c => ({ code: c.code, name: c.name || '', face: c.code ? partHost.fx3dCard(c.code) : partHost.fx3dBack() })); // code の無い札＝相手の山札の、伏せたままの候補
+    const list = d.list.map(c => ({ uid: c.uid, code: c.code, name: c.name || '', face: c.code ? partHost.fx3dCard(c.code) : partHost.fx3dBack() })); // code の無い札＝相手の山札の、伏せたままの候補
     const count = { textContent: String(d.count) };
     const spot = key => ({ getBoundingClientRect: () => (isBuilt() ? view.piles[key] : G.flat(view.piles[key])), querySelector: q => (q === '.cnt' ? count : null) });
     if (!view.piles[`${caster}:deck`] || !view.piles[`${caster}:gy`]) throw new Error('デッキか墓地の置き場が見つからない');
