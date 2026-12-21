@@ -37,14 +37,15 @@ const shadowMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite
 /* 札の、傾けていない盤面の上の位置と大きさ（px。盤面の左上から） */
 const at = el => { let x = 0, y = 0; for (let n = el; n; n = n.offsetParent) { x += n.offsetLeft + (n.offsetParent?.clientLeft || 0); y += n.offsetTop + (n.offsetParent?.clientTop || 0); } return [x, y]; };
 const shift = (cs, w, h) => { if (!cs.translate || cs.translate === 'none') return [0, 0]; const [a, b = '0px'] = cs.translate.split(' '); return [a.endsWith('%') ? parseFloat(a) / 100 * w : parseFloat(a), b.endsWith('%') ? parseFloat(b) / 100 * h : parseFloat(b)]; };
-function place(el, board, origin) {
+/* force：見えていない（visibility:hidden・opacity≈0）札でも、位置だけは求める（持ち上げの計算用。3Dの絵は描かない）。display:none や大きさ0は、force でも null */
+function place(el, board, origin, force) {
   const cs = getComputedStyle(el);
-  if (cs.visibility === 'hidden' || cs.display === 'none' || !(parseFloat(cs.opacity) > .02)) return null;
+  if (cs.display === 'none' || (!force && (cs.visibility === 'hidden' || !(parseFloat(cs.opacity) > .02)))) return null;
   const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return null;
   const [ex, ey] = at(el);
   let x = ex - origin[0], y = ey - origin[1], alpha = parseFloat(cs.opacity);
   for (let n = el.parentElement; n && n !== board; n = n.parentElement) {
-    const s = getComputedStyle(n), o = parseFloat(s.opacity); if (!(o > .02) || s.visibility === 'hidden') return null;
+    const s = getComputedStyle(n), o = parseFloat(s.opacity); if (!force && (!(o > .02) || s.visibility === 'hidden')) return null;
     alpha *= o; const [tx, ty] = shift(s, n.offsetWidth, n.offsetHeight); x += tx; y += ty;
   }
   const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat), [tx, ty] = shift(cs, w, h);
@@ -128,9 +129,39 @@ export function mountTable3d({ root }) {
   };
 
   let raf = 0, dead = false, size = '';
-  const stop = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); style.remove(); canvas.remove(); renderer.dispose(); };
+  const stop = () => { if (dead) return; dead = true; early.disconnect(); cancelAnimationFrame(raf); style.remove(); canvas.remove(); renderer.dispose(); };
   canvas.addEventListener('webglcontextlost', () => { console.warn('[卓3D] 描く面が失われたので今の札に戻す'); stop(); });
 
+  /* 札の持ち上げ（style.translate）：その札の厚み・山の高さと、持ち上げを付けた後の置き場所を返す。見えていない札・今描いていない札にも使う */
+  const liftOf = (el, c, p, origin, board) => {
+    const pile = el.closest('[data-pile]'), count = pile ? parseInt(pile.querySelector('.cnt')?.textContent, 10) || 1 : 1;
+    const thick = p.w * THICK, n = pile ? Math.min(LAYERS, count) : 0, total = n > 1 ? n * LAYER : thick;
+    /* 電子パネルのマットの上の札の山：山の一番下がマットの面に乗り、枠の真ん中に立つ。札の表（DOM）は山の一番上の高さへ上げる（画面の上へ寄せる）ので、山の底の位置は枠の真ん中のまま */
+    const lift = (pile || el.closest("[data-zone]")) && board.dataset.mat && curD, hg = lift ? (globalThis.__pmat?.hgt || 0) + 7 : 0, zl = lift ? total + hg : 0;
+    let gx = p.x, gy = p.y; c.s ||= 0; c.sx ||= 0;
+    if (lift) {
+      gx = p.x - c.sx; gy = p.y - c.s;
+      /* 山の一番上（高さ zl）の位置を画面に映した点へ、盤の面（高さ0）の札の表を動かす：縦も横も（遠近で横にもずれる）。どの角度でも山の底が枠の真ん中に立つ */
+      const x = gx - origin[0], y = gy - origin[1], m = curD, W0 = m.m14 * x + m.m24 * y + m.m34 * zl + m.m44;
+      const Tx = (m.m11 * x + m.m21 * y + m.m31 * zl + m.m41) / W0, Ty = (m.m12 * x + m.m22 * y + m.m32 * zl + m.m42) / W0;
+      const a11 = m.m11 - Tx * m.m14, a12 = m.m21 - Tx * m.m24, b1 = Tx * m.m44 - m.m41, a21 = m.m12 - Ty * m.m14, a22 = m.m22 - Ty * m.m24, b2 = Ty * m.m44 - m.m42, det = a11 * a22 - a12 * a21;
+      let sx2 = 0, s2 = 0; if (Math.abs(det) > 1e-9) { sx2 = (b1 * a22 - a12 * b2) / det - x; s2 = (a11 * b2 - a21 * b1) / det - y; }
+      if (!Number.isFinite(sx2) || !Number.isFinite(s2) || Math.abs(sx2) > 400 || Math.abs(s2) > 400) { sx2 = 0; s2 = 0; }
+      if (Math.abs(s2 - c.s) > .02 || Math.abs(sx2 - c.sx) > .02) { el.style.setProperty('translate', sx2.toFixed(2) + 'px ' + s2.toFixed(2) + 'px', 'important'); c.s = s2; c.sx = sx2; }
+    } else if (c.s || c.sx) { el.style.removeProperty('translate'); c.s = 0; c.sx = 0; }
+    return { n, total, thick, zl, hg, lift, gx, gy };
+  };
+
+  /* 新しく置かれた札は、DOM に入った直後（描く前・色を塗る前）に持ち上げを付ける。描くのは次の rAF の中でも、別の rAF で札が入った時は、その回の描きより後になって、1コマ低く見えるため（先輩 12-21「置いた札が毎回沈む」） */
+  let last = null, obsBoard = null;
+  const early = new MutationObserver(() => {
+    if (!last || !last.board.isConnected) return;
+    for (const el of last.board.querySelectorAll('.card, canvas.placed3d')) {
+      if (live.has(el)) continue;
+      const p = place(el, last.board, [last.bx, last.by], true); if (!p) continue;
+      const c = make(); live.set(el, c); c.g.visible = false; liftOf(el, c, p, last.origin, last.board);
+    }
+  });
   function draw(now) {
     globalThis.__tiltStep?.(now);   // 傾ける動きを、このコマの分まで進めてから読む（床の面と同じ値になる）
     const board = root.getElementById('board'), droot = board?.closest('.droot');
@@ -144,28 +175,17 @@ export function mountTable3d({ root }) {
     const cs = getComputedStyle(board), origin = cs.transformOrigin.split(' ').map(parseFloat);
     const base = droot.getBoundingClientRect(), [bx, by] = at(board), [rx, ry] = at(droot), left = base.left + bx - rx, top = base.top + by - ry;
     aim(cs, left, top, origin);
+    last = { board, bx, by, origin }; if (obsBoard !== board) { early.disconnect(); early.observe(board, { childList: true, subtree: true }); obsBoard = board; }
 
     const seen = new Set(), t = still ? 0 : now / 1000;
     let i = 0;
     for (const el of board.querySelectorAll('.card, canvas.placed3d')) {
-      const p = place(el, board, [bx, by]); if (!p) continue;
+      let p = place(el, board, [bx, by]), unseen = false;
+      if (!p) { p = place(el, board, [bx, by], true); if (!p) continue; unseen = true; }   // 隠れている間も持ち上げだけは付ける（出た最初のコマから最後の高さ。先輩 12-21「置いた札が毎回沈む」）
       let c = live.get(el); if (!c) live.set(el, c = make());
-      seen.add(el);
-      const pile = el.closest('[data-pile]'), count = pile ? parseInt(pile.querySelector('.cnt')?.textContent, 10) || 1 : 1;
-      const thick = p.w * THICK, n = pile ? Math.min(LAYERS, count) : 0, total = n > 1 ? n * LAYER : thick;
-      /* 電子パネルのマットの上の札の山：山の一番下がマットの面に乗り、枠の真ん中に立つ。札の表（DOM）は山の一番上の高さへ上げる（画面の上へ寄せる）ので、山の底の位置は枠の真ん中のまま */
-      const lift = (pile || el.closest("[data-zone]")) && board.dataset.mat && curD, hg = lift ? (globalThis.__pmat?.hgt || 0) + 7 : 0, zl = lift ? total + hg : 0;
-      let gx = p.x, gy = p.y; c.s ||= 0; c.sx ||= 0;
-      if (lift) {
-        gx = p.x - c.sx; gy = p.y - c.s;
-        /* 山の一番上（高さ zl）の位置を画面に映した点へ、盤の面（高さ0）の札の表を動かす：縦も横も（遠近で横にもずれる）。どの角度でも山の底が枠の真ん中に立つ */
-        const x = gx - origin[0], y = gy - origin[1], m = curD, W0 = m.m14 * x + m.m24 * y + m.m34 * zl + m.m44;
-        const Tx = (m.m11 * x + m.m21 * y + m.m31 * zl + m.m41) / W0, Ty = (m.m12 * x + m.m22 * y + m.m32 * zl + m.m42) / W0;
-        const a11 = m.m11 - Tx * m.m14, a12 = m.m21 - Tx * m.m24, b1 = Tx * m.m44 - m.m41, a21 = m.m12 - Ty * m.m14, a22 = m.m22 - Ty * m.m24, b2 = Ty * m.m44 - m.m42, det = a11 * a22 - a12 * a21;
-        let sx2 = 0, s2 = 0; if (Math.abs(det) > 1e-9) { sx2 = (b1 * a22 - a12 * b2) / det - x; s2 = (a11 * b2 - a21 * b1) / det - y; }
-        if (!Number.isFinite(sx2) || !Number.isFinite(s2) || Math.abs(sx2) > 400 || Math.abs(s2) > 400) { sx2 = 0; s2 = 0; }
-        if (Math.abs(s2 - c.s) > .02 || Math.abs(sx2 - c.sx) > .02) { el.style.setProperty('translate', sx2.toFixed(2) + 'px ' + s2.toFixed(2) + 'px', 'important'); c.s = s2; c.sx = sx2; }
-      } else if (c.s || c.sx) { el.style.removeProperty('translate'); c.s = 0; c.sx = 0; }
+      if (!unseen) seen.add(el);
+      const { n, total, thick, zl, hg, lift, gx, gy } = liftOf(el, c, p, origin, board);
+      if (unseen) continue;
       c.g.position.set(gx - origin[0], -(gy - origin[1]), zl); c.g.rotation.z = -p.angle;
       const flat = (m, z, depth) => { m.scale.set(p.w, p.h, depth); m.position.z = z; };
       flat(c.cap, 0, 1);
