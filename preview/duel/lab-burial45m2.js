@@ -24,7 +24,7 @@ const RISE = 150, UP = 850, STAB = 1050, OPEN = 500, OPENED = 1250, FAN = 1400, 
 // 選んだ後：札が穴の上へ → DIVE から渦へ吸い込まれ GONE で消える → LIFT でスコップが浮き、SCOOP から2回すくって埋めきる（FILLED）
 //          → BURST で腕が飛び出し、REACH で伸びきって HELD で握り終える → SINK で全部いっしょに沈む
 const DIVE = HOLD + 800, GONE = HOLD + 1500, LIFT = HOLD + 1240, SCOOP = HOLD + 1700, EACH = 720, FILLED = SCOOP + EACH * 2;
-const BURST = FILLED + 180, REACH = BURST + 480, HELD = BURST + 820, SINK = HELD + 1000, CAST = SINK + 150, END = SINK + 1550;
+const BURST = FILLED + 180, REACH = BURST + 480, HELD = BURST + 820, SINK = HELD + 1000, SNK = 620, CAST = SINK + 150, END = SINK + 1550;
 const CROSS = .72, SPADE = .86, HAND = .0048;   // 十字架・スコップ・手の大きさ
 const N3 = `
 float h3(vec3 p){ p = fract(p * .3183099 + vec3(.11, .27, .43)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -173,7 +173,10 @@ const SOILFRAG = `varying vec3 vp, ve; ${N3}
     float lit = max(dot(n, normalize(vec3(-.35, .6, .72))), 0.);
     gl_FragColor = vec4(col * (.34 + 1.15 * lit) + vec3(.004, .012, .035) * (1. - lit), 1.);
   }`;
-const soilMat = () => new THREE.ShaderMaterial({ vertexShader: 'varying vec3 vp, ve; void main(){ vp = (modelMatrix * vec4(position, 1.)).xyz; vec4 mv = modelViewMatrix * vec4(position, 1.); ve = mv.xyz; gl_Position = projectionMatrix * mv; }', fragmentShader: SOILFRAG });
+const GV = { value: new THREE.Matrix4() }, GZ = { value: .02 };   // 地面より下は描かない（3Dの中で破棄する。重ねて隠す作りではない）
+const clipG = m => { const pk = m.customProgramCacheKey, pb = m.onBeforeCompile; m.onBeforeCompile = (sh, rd) => { pb && pb.call(m, sh, rd); sh.uniforms.uGV = GV; sh.uniforms.uGZ = GZ; sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if ((uGV * vec4(-vViewPosition, 1.)).z < uGZ) discard;').replace('#include <common>', '#include <common>\nuniform mat4 uGV; uniform float uGZ;'); }; m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + 'G'; return m; };
+const SOILFRAG_G = SOILFRAG.replace('void main(){', 'uniform mat4 uGV; uniform float uGZ;\n  void main(){ if ((uGV * vec4(ve, 1.)).z < uGZ) discard;');
+const soilMat = () => new THREE.ShaderMaterial({ uniforms: { uGV: GV, uGZ: GZ }, vertexShader: 'varying vec3 vp, ve; void main(){ vp = (modelMatrix * vec4(position, 1.)).xyz; vec4 mv = modelViewMatrix * vec4(position, 1.); ve = mv.xyz; gl_Position = projectionMatrix * mv; }', fragmentShader: SOILFRAG_G });
 function mound(scene, seed) {
   const geo = new THREE.SphereGeometry(1, 30, 12, 0, Math.PI * 2, 0, Math.PI / 2); geo.rotateX(Math.PI / 2);
   const p = geo.attributes.position;
@@ -190,7 +193,7 @@ function filling(scene, R) {
       void main(){
         float rho = length(position.xy), a = atan(position.y, position.x);
         vec2 q = position.xy * rimOf(a) * rad;
-        float lump = sin(q.x * 11. + sin(q.y * 7.)) * sin(q.y * 13. + sin(q.x * 9.)) * .045 + sin(q.x * 23. - q.y * 19.) * .018;
+        float lump = sin(q.x * 11. + sin(q.y * 7.)) * sin(q.y * 13. + sin(q.x * 9.)) * .085 + sin(q.x * 23. - q.y * 19.) * .03;
         vec3 p = at + vec3(q, (1. - rho * rho) * heap + lump * (1. - smoothstep(.82, 1., rho)));
         vp = p; vec4 mv = modelViewMatrix * vec4(p, 1.); ve = mv.xyz; gl_Position = projectionMatrix * mv;
       }`,
@@ -304,7 +307,7 @@ function cross(scene) {
           float damp = 1. - smoothstep(0., .8, vL.y + (g1 - .5) * .6);
           diffuseColor.rgb *= mix(vec3(1.), vec3(.36, .34, .30), damp); }`);
     };
-    return m;
+    return clipG(m);
   };
   const group = new THREE.Group(), body = new THREE.Mesh(geo, stone(0xaab8cc)); group.add(body);
   // 角の欠けた石片（足元にころがる）
@@ -319,9 +322,9 @@ function cross(scene) {
 /* ---------- サブオブジェクト：スコップ（原点＝刃先、+y＝柄の先、+z＝刃のくぼみ側） ---------- */
 function shovel(scene) {
   const group = new THREE.Group(); scene.add(group); group.visible = false;
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc3ccd8, metalness: .88, roughness: .3, side: THREE.DoubleSide, emissive: 0x070b14 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x5d6470, metalness: .7, roughness: .42 });
-  const wood = new THREE.MeshStandardMaterial({ color: 0x6a4a31, metalness: .05, roughness: .66 });
+  const steel = clipG(new THREE.MeshStandardMaterial({ color: 0xc3ccd8, metalness: .88, roughness: .3, side: THREE.DoubleSide, emissive: 0x070b14 }));
+  const dark = clipG(new THREE.MeshStandardMaterial({ color: 0x5d6470, metalness: .7, roughness: .42 }));
+  const wood = clipG(new THREE.MeshStandardMaterial({ color: 0x6a4a31, metalness: .05, roughness: .66 }));
   const L = .66, wide = v => .29 * Math.pow(Math.sin(Math.min(1, v * 1.25) * Math.PI / 2), .85) * (1 - .06 * v);
   const dish = (u, v) => -(1 - u * u) * .085 * Math.sin(Math.min(1, v * 1.1) * Math.PI * .75 + .2);
   const blade = new THREE.PlaneGeometry(1, 1, 16, 16), p = blade.attributes.position;
@@ -533,20 +536,20 @@ export function build(ctx) {
     plate.full.visible = air * whole > .004; plate.full.position.set(bx, by, .045); plate.full.material.opacity = .6 * air * whole;
     hole.wall.visible = showHole; hole.u.rad.value = rad; hole.u.at.value.set(O.x, O.y, 0);
     // 埋める土の面
-    const level = lerp(.5, 0, filled), flat = ease(seg(t, SINK + 120, SINK + 1000));
-    fill.m.visible = filled > .004 && t < SINK + 1050;
+    const level = lerp(.5, 0, filled), flat = ease(seg(t, SINK + 40, SINK + SNK - 60));
+    fill.m.visible = filled > .004 && t < SINK + SNK + 20;
     if (fill.m.visible) {
-      depthAt(level, A); fill.u.at.value.set(A.x, A.y, closed ? .012 - flat * .42 : A.z);
+      depthAt(level, A); fill.u.at.value.set(A.x, A.y, closed ? .012 - flat * .8 : A.z);
       fill.u.rad.value = rad * (1 - .16 * level) * (closed ? 1.03 : 1.0);
       // 埋めきった土が、腕の出る直前にぐっと盛り上がる
       const bulge = Math.exp(-(((t - BURST + 60) / 110) ** 2));
-      fill.u.heap.value = ease(seg(filled, .72, 1)) * .13 + bulge * .14;
+      fill.u.heap.value = ease(seg(filled, .72, 1)) * .27 + bulge * .2;
     }
 
     // 穴の中にたまった土の粒（1回目で半分、2回目で口まで）
     if (filled > .02 && t < SINK + 600) {
       depthAt(level, A);
-      const rr = rad * (1 - .16 * level), down = ease(seg(t, SINK + 120, SINK + 600));
+      const rr = rad * (1 - .16 * level), down = ease(seg(t, SINK + 40, SINK + SNK - 60));
       for (let n = 0; n < 70; n++) { const a = n * 2.39996, r = Math.sqrt((n + .5) / 70) * rr * .94; soil.put(A.x + Math.cos(a) * r, A.y + Math.sin(a) * r, (closed ? .02 + (1 - r / rr) * .08 : A.z + .03) - down * .3, (.022 + H(n + 221) ** 2 * .05) * Math.min(1, filled * 4), n * 1.7); }
     }
     // 穴の縁の土くれと、奥からのぼる冷たい光
@@ -570,9 +573,9 @@ export function build(ctx) {
     const piled = ease(seg(t, OPEN + 220, OPENED + 120));
     HEAP.forEach((h, i) => {
       const k = piled * (1 - taken[i]), m = heaps[i];
-      m.visible = k > .02 && t < SINK + 1000; if (!m.visible) return;
+      m.visible = k > .02 && t < SINK + SNK; if (!m.visible) return;
       const s = .42 + .58 * k;
-      m.position.set(h.x, h.y, -flat * .3); m.scale.set(.32 * s, .27 * s, .24 * k);
+      m.position.set(h.x, h.y, -flat * .5); m.scale.set(.32 * s, .27 * s, .36 * k);
       dark.put(h.x, h.y - .02, .028, .52 * s, .42 * s, [.002, .003, .008], .7 * piled * (1 - flat));
       for (let n = 0; n < 26; n++) {
         const a = H(n + 41 + i * 90) * 6.2832, r = Math.sqrt(H(n + 42 + i * 90)) * 1.12, q = Math.max(0, 1 - r * r);
@@ -587,7 +590,8 @@ export function build(ctx) {
     }
 
     // メインオブジェクト：お墓が地面から迫り上がり、最後はもぐる
-    const rise = out(seg(t, RISE, UP)), sink = ease(seg(t, SINK, SINK + 1050));
+    scene.updateMatrixWorld(true); ctx.camera.updateMatrixWorld(); GV.value.copy(scene.matrixWorld).invert().multiply(ctx.camera.matrixWorld);
+    const rise = out(seg(t, RISE, UP)), sink = ease(seg(t, SINK, SINK + SNK));
     grave.root.visible = t > RISE && sink < 1;
     const tremble = (rise < 1 && rise > 0 ? 1 - rise : 0) + Math.sin(sink * Math.PI) * .8;
     grave.root.position.set(G.x + Math.sin(t / 21) * .02 * tremble, G.y + Math.cos(t / 27) * .01 * tremble, -1.9 * (1 - rise) - 2.1 * sink);
@@ -601,7 +605,7 @@ export function build(ctx) {
       }
     }
     if (t > RISE && t < UP + 200) shake = Math.max(shake, .016 * (1 - seg(t, UP - 200, UP + 200)));
-    if (t > SINK && t < SINK + 1050) shake = Math.max(shake, .011 * Math.sin(sink * Math.PI));
+    if (t > SINK && t < SINK + SNK) shake = Math.max(shake, .011 * Math.sin(sink * Math.PI));
 
     // スコップ：落ちてきて刺さる → 浮かんで2回すくう → 横になって腕に握られる → 一緒に沈む
     const drop = inn(seg(t, STAB - 300, STAB)), wob = t > STAB && t < STAB + 480 ? Math.sin((t - STAB) / 38) * (1 - seg(t, STAB, STAB + 480)) : 0;

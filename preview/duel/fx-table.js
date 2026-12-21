@@ -33,7 +33,7 @@ export default {
   'リビングデッドの呼び声': { stays: true, part: 'lab-bt-livingmid.js', v: '20270211000000' },
   '早すぎた埋葬': { stays: true, part: 'lab-bt-prematuremid.js', v: '20270211000000', cast: true },
   'テラ・フォーミング': { part: 'lab-bt-terramid.js', v: '20270212000000', slow: 6000, cast: true },
-  'おろかな埋葬': { part: 'lab-bt-foolishmid.js', v: '20270216000000', slow: 6000, cast: true },
+  'おろかな埋葬': { part: 'lab-bt-foolishmid.js', v: '20270217000000', slow: 6000, cast: true },
   '光の護封剣': { part: 'lab-bt-swordmid.js', v: '20270212000000', hold: true, slow: 8000, cast: true },
   'ブラック・ホール': { part: 'lab-bt-holemid.js', v: '20270210000000', cast: true },
   '激流葬': { part: 'lab-bt-torrentmid.js', v: '20270212000000', slow: 6000 },
