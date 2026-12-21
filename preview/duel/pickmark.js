@@ -16,7 +16,7 @@ export function prepareGems() {
   if (sheets) return sheets;
   return sheets = (async () => {
     try {
-      const { THREE, environment } = await import('./lab-3d.js?v=20261222-0724-64b0e9431d');
+      const { THREE, environment } = await import('./lab-3d.js?v=20261222-0827-b28205d6f6');
       const cv = document.createElement('canvas'); cv.width = FW * PX; cv.height = FH * PX;
       const renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, premultipliedAlpha: true }); renderer.setPixelRatio(1); renderer.setSize(FW * PX, FH * PX, false); renderer.setClearColor(0x000000, 0);
       const scene = new THREE.Scene(); scene.environment = environment(renderer);
