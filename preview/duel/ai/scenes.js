@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-0009-779ef72e1a';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-0009-779ef72e1a';
-import { DECKS } from '../data/decks.js?v=20261222-0009-779ef72e1a';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-0724-64b0e9431d';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-0724-64b0e9431d';
+import { DECKS } from '../data/decks.js?v=20261222-0724-64b0e9431d';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -29,7 +29,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                    
                                                                  
                                                                                                                                                                                                                                                                                                                 
-                                                                   
+                                                                                   
                         
                                                                     
                          
@@ -306,7 +306,7 @@ export const SCENES          = [
     steps: [{ name: 'リビングデッドの呼び声を発動', spec: { do: 'activate', code: '4989' }, shots: [300, 4500, 6500, 8000, 9500] },
       { name: '3Dの中の札を押して選ぶ（1回目）', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000] },
       { name: '3Dの中の候補（左端のブラック・マジシャン）を押す', spec: { do: 'click', fx: 0.28, fy: 0.34, n: { fx: 0.27, fy: 0.36 }, three: true, optional: true }, shots: [900, 2000] },
-      { name: '出すマス（左から3番目）を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
+      { name: '出すマス（左から3番目）を押す', soft: true, spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
       { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.293, fy: 0.54, n: { fx: 0.4, fy: 0.52 }, three: true }, shots: [900, 3000, 6000, 9000, 12000] }],
   },
   {
@@ -336,7 +336,7 @@ export const SCENES          = [
     hold: true,
     steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 8000, 11000, 13000] },
       { name: '3Dの中の札を押して選ぶ（1回目）', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000] },
-      { name: '出すマス（左から3番目）を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
+      { name: '出すマス（左から3番目）を押す', soft: true, spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
       { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.293, fy: 0.54, n: { fx: 0.4, fy: 0.52 }, three: true }, shots: [900, 3000, 6000, 9000, 12000] }],
   },
   {
@@ -397,7 +397,7 @@ export const SCENES          = [
     hold: true,
     steps: [{ name: '早すぎた埋葬を発動', spec: { do: 'activate', code: '4966' }, shots: [300, 8000, 11000, 13000] },
       { name: '3Dの中の札を押して選ぶ（1回目）', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000] },
-      { name: '出すマス（左から3番目）を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
+      { name: '出すマス（左から3番目）を押す', soft: true, spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
       { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.293, fy: 0.54, n: { fx: 0.4, fy: 0.52 }, three: true }, shots: [900, 3000, 6000, 9000, 12000] }],
   },
   {

@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261222-0009-779ef72e1a';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261222-0009-779ef72e1a';
-import { cpuDecide } from './ai/cpu.js?v=20261222-0009-779ef72e1a';
+import { mountDuel } from './embed.js?v=20261222-0724-64b0e9431d';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261222-0724-64b0e9431d';
+import { cpuDecide } from './ai/cpu.js?v=20261222-0724-64b0e9431d';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -134,7 +134,7 @@ if (!sc) {
     return { out };
   })();
   window.__scene = {
-    id: sc.id, title: sc.title, say: sc.say, check: sc.check, steps: sc.steps.map(s => ({ name: s.name, shots: s.shots })), errors,
+    id: sc.id, title: sc.title, say: sc.say, check: sc.check, steps: sc.steps.map(s => ({ name: s.name, shots: s.shots, soft: s.soft })), errors,
     ready: () => !!(api() && api().state()),
     start() { if (!pilot) pilot = setInterval(tick, 200); },
     /** 1手進める。出せなければ { ok:false }（撮影は続ける） */
@@ -179,7 +179,7 @@ if (!sc) {
     /** 手札の扇が閉じた回数（先輩 12-17）：毎フレーム、両者の手札の各札の位置を測り、扇の幅が（同じ枚数で）開いた時の8割より小さいコマを「閉じた」と数える。
      *  自分で払った形（操作・卓を見る形・しまった）の間は数えない */
     handStats() { return hand.out(); },
-    info() { const a = api(), S = a && a.state(); return S ? { turn: S.turn, phase: S.phase, chain: S.chain.length, winner: S.winner, lp: S.players.map(p => p.lp), log: S.log.slice(-14).map(x => x.text) } : null; },
+    info() { const a = api(), S = a && a.state(); return S ? { turn: S.turn, phase: S.phase, chain: S.chain.length, winner: S.winner, lp: S.players.map(p => p.lp), log: S.log.slice(-14).map(x => x.text), seq: ((window.__seq && window.__seq.log) || []).slice(-30).map(e => `${Math.round(e.s)} ${e.k} ${e.e === null ? "-" : Math.round(e.e - e.s)}`), fx: ((window.__duel && window.__duel.fxLog) || []).slice(-40).map(x => [Math.round(x.t), x.kind, x.uid, x.key || ''].join(' ')) } : null; },
   };
   // 試し対戦と同じ口：決まった盤面・決まったCPU。戦績・保存はしない
   mountDuel(host, { test: { state: () => buildScene(sc), decide: cpu } });
