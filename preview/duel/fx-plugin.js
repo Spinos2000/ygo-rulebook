@@ -580,10 +580,10 @@ export function createFxPlugin(deps = {}) {
   const chainHide = on => { chainHidden = !!on; if (chainCur?.canvas) chainCur.canvas.style.visibility = chainHidden ? 'hidden' : ''; };
   const chainOn = () => !!chainCur && !chainCur.stopped;
   const trapOn = () => !!table && !!table.__trap && !table.__trap.off; // 伏せた罠は、カードの行が無くても発動の場面を出す
-  const castReady = (name, kind) => {
+  const castReady = (name, kind, wait = false) => { // wait＝まだ読み込み中でも「出す」と答える（castStart が、待つ間の光を付けて読み終わるまで待つ。先輩 12-21：始めてすぐの死者蘇生が2Dに落ちた）
     try {
       if (!canPlugin() || !table || table.__off === true || table[name]?.off || !(kind === 'trap' ? trapOn() : (kind === 'spell' || kind === 'monster') && table[name]?.cast !== false)) return false; // 魔法は、表に cast:true が無くても「置く→発動時エフェクト」を出す（切る時は cast:false）
-      if (!castMod) { loadCast(); return false; }
+      if (!castMod) { loadCast(); return !!wait; }
       return true;
     } catch { return false; }
   };
@@ -595,6 +595,10 @@ export function createFxPlugin(deps = {}) {
   const casting = () => (cast && cast.h.alive ? { uid: cast.uid, player: cast.player } : null);
   /** o：{ uid, player, me, code, d, kind, zone, from, fromSet, speed }。返り値は、置き終わったら解ける Promise */
   function castStart(root, o) {
+    if (!castMod) { // 未読込：待つ間の光を付けて、読み終わるまで待ってから始める（loadMs で間に合わなければ、その回だけ今の演出＝2D）
+      const off = waitGlow(root, { cards: [{ uid: o.uid }] });
+      return withTimeout(loadCast(), loadMs, '発動の演出の読み込み').then(() => { off(); return castMod ? castStart(root, o) : undefined; }, e => { off(); log(`${e && e.message}→今回は今の演出`); });
+    }
     castEnd();
     try {
       const view = boardWindow(root, deps.global || globalThis), bars = hideBars(root);
@@ -643,10 +647,11 @@ export function createFxPlugin(deps = {}) {
       if (!list.length && !needCast && !needGrave && !needSummon && !needGlow && !needLink && !needChain) return;
       const early = Math.min(warmDelayMs, 1000); // 召喚・墓地の演出は、どの対戦でも最初の数手で使う（アドバンス召喚が約4秒止まった・先輩 12-21）ので、一番先に、少し早く読む
       await sleep(early);
+      if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出（霧の中で選ぶ死者蘇生・サイクロンなど）も、最初の数手で使う：遅れると2Dの選びに落ちる（先輩 12-21）
       if (needSummon) { await loadSummon(); await sleep(warmGapMs); }
       if (needGrave) { await loadGrave(); await sleep(warmGapMs); }
       await sleep(Math.max(0, warmDelayMs - early)); // 残りは盤が落ち着いてから（開いた直後の固まりを重ねない）
-      if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
+
       if (needGlow) { await loadGlow(); await sleep(warmGapMs); } // 効果発動の光もどの対戦でも使う
       if (needChain) { await loadChain(); await sleep(warmGapMs); } // チェーンの演出（2つ以上積まれた時）もどの対戦でも使う
       if (needLink) { await loadLink(); await sleep(warmGapMs); } // つながりの光（装備・ユニオン・永続罠）もどの対戦でも使う
