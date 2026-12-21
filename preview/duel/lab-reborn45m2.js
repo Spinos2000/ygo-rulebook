@@ -9,7 +9,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
-import { chooser } from './lab-pickmark.js?v=20270227000000';
+import { chooser } from './lab-pickmark.js?v=20270303000000';
 import { digi } from './lab-mid-kit.js?v=20270211000000';
 const SKYK = .85;   // 大きな背景（空・地面・水）は、卓の点が透けて見える程度に立体でも残す（前の3Dの量を保つ）
 const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
@@ -214,9 +214,9 @@ function panel(R, pick, place, back_, turn) {
 #reborn .c canvas{display:block;width:100%;height:100%;border-radius:5px;box-shadow:1px 1px 0 #cdbb92,2px 2px 0 #a8966f,3px 3px 0 #7c6d4d,0 10px 22px rgba(0,0,0,.65),0 0 20px rgba(70,255,214,.5)}
 #reborn .c .cap{position:absolute;left:50%;top:calc(100% + 5px);transform:translateX(-50%);padding:2px 9px 3px;border-radius:9px;background:#2f52a8;color:#fff;font-size:11px;font-weight:800;line-height:1.35;white-space:nowrap}
 #reborn .c.opp .cap{background:#a63f47}
-#reborn .say{position:absolute;left:50%;transform:translateX(-50%);max-width:92vw;width:max-content;padding:8px 14px;border-radius:14px;border:2px solid #59e7c6;background:rgba(3,24,26,.9);color:#eafff9;font-size:15px;font-weight:800;text-align:center;line-height:1.45;box-shadow:0 0 22px rgba(70,255,214,.4)}
-#reborn .say small{display:block;font-size:12px;font-weight:700;color:#9ff5de}
-#reborn .say b span{display:inline-block}
+#reborn .say{position:absolute;left:50%;top:54px;transform:translateX(-50%);max-width:94vw;padding:5px 14px 6px;border-radius:12px;background:rgba(24,10,44,.88);border:2px solid #c9b3ff;color:#fff;font-size:15px;font-weight:800;line-height:1.35;white-space:nowrap;box-shadow:0 0 18px rgba(120,70,255,.6);pointer-events:none}
+#reborn .say i{font-style:normal;font-size:12px;opacity:.8;margin-left:8px}
+#reborn button.back{left:50%;top:96px;transform:translateX(-50%);padding:6px 16px 7px;min-height:44px;border-radius:12px;background:rgba(24,10,44,.92);border:2px solid #c9b3ff;color:#fff;font-size:14px;font-weight:800;line-height:1.3;white-space:nowrap;box-shadow:0 0 14px rgba(120,70,255,.5)}
 #reborn .z{background:transparent}
 #reborn .mode{position:absolute;left:0;top:0;transform:translate(-50%,0);white-space:nowrap;padding:2px 12px 3px;border-radius:11px;border:2px solid #ffb45c;background:rgba(52,22,4,.95);color:#fff2e2;font-size:13px;font-weight:800;line-height:1.5;box-shadow:0 0 16px rgba(255,170,80,.55);font-variant-numeric:tabular-nums}
 #reborn .mode b{font-size:15px;font-weight:900;margin-right:8px}
@@ -239,10 +239,11 @@ function panel(R, pick, place, back_, turn) {
     const b = doc.createElement('button'); b.type = 'button'; b.className = 'z'; b.dataset.zone = i;
     box.appendChild(b); return b;
   });
+  const backBtn = doc.createElement('button'); backBtn.type = 'button'; backBtn.className = 'back'; backBtn.dataset.back = '1'; backBtn.textContent = '↩ 選び直す'; backBtn.setAttribute('aria-label', '墓地の札を選び直す'); backBtn.style.display = 'none'; box.appendChild(backBtn);
   const mode = doc.createElement('div'); mode.className = 'mode'; mode.setAttribute('role', 'status'); mode.style.visibility = 'hidden'; box.appendChild(mode);
   // 指（マウス）の動きは、扇の札・出すマス・背景の分をここ1か所で受ける。区切りは卓の「置いた後の切り替え」と同じ：
   // 横に30pxより大きく滑らせる＝攻撃表示⇔守備表示（召喚はしない）／30px以内で離す＝押した／下に40pxより大きく払う＝やめて扇に戻る
-  const tap = el => { if (el.dataset.card !== undefined) pick(+el.dataset.card); else if (el.dataset.zone !== undefined) place(+el.dataset.zone); };
+  const tap = el => { if (el.dataset.back) back_(); else if (el.dataset.card !== undefined) pick(+el.dataset.card); else if (el.dataset.zone !== undefined) place(+el.dataset.zone); };
   let from = null;
   box.addEventListener('pointerdown', e => {
     const el = e.target.closest('button, .pad'); if (!el || !e.isPrimary || e.button > 0) return;
@@ -262,7 +263,7 @@ function panel(R, pick, place, back_, turn) {
   const tag = doc.createElement('div'); tag.id = 'reborn-def';
   tag.style.cssText = 'position:fixed;left:0;top:0;z-index:8;pointer-events:none;visibility:hidden;transform:translate(-50%,-100%);white-space:nowrap;padding:4px 11px 5px;border-radius:10px;border:2px solid #7fc4ff;background:rgba(5,22,38,.93);color:#eaf6ff;font-size:14px;font-weight:800;box-shadow:0 0 18px rgba(110,190,255,.5);font-variant-numeric:tabular-nums';
   R.ui.appendChild(tag);
-  return { box, pad, say, cards, spots, mode, tag };
+  return { box, pad, say, cards, spots, mode, tag, backBtn };
 }
 
 /** ctx.reborn：{ ui, monsters:[{code, owner, def, face}], zones:[{el, col}], sample（場の札の大きさの要素）, defRatio（守備の札の大きさ÷攻撃の札の大きさ）, piles:[自分の墓地, 相手の墓地], counts:[数字の要素, 数字の要素], base:[枚数, 枚数], put(zone, monster, 守備か), clear() }／cast：{ face, from, to, gy } */
@@ -345,7 +346,7 @@ export function build(ctx) {
   const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; upright(); light(sel.card < 0 ? 0 : 1); sel.at = now(); onUi(sel.card < 0 ? 'back' : 'pick'); render(); },
     i => { if (!choosing() || sel.card < 0) return; if (HUMAN && !defDone) { pendZone = i; return; }   // 人が選ぶ時は、マスの次に向き（ダイヤ2つ）
       sel.left = lampNow(); sel.moved = smoother(Math.min(1, (now() - sel.at) / 420)); sel.zone = i; sel.at = now(); onUi('place'); R.onDone?.({ card: sel.card, zone: i, def: sel.def }); render(); },
-    () => { if (!choosing() || sel.card < 0) return; sel.card = -1; upright(); light(0); sel.at = now(); onUi('back'); render(); },
+    () => { if (!choosing() || sel.card < 0) return; pendZone = -1; sel.card = -1; upright(); light(0); sel.at = now(); onUi('back'); render(); },
     () => { if (!choosing() || sel.card < 0) return; sel.turnFrom = turned(); sel.def = !sel.def; sel.turnAt = now(); onUi(sel.def ? 'def' : 'atk'); render(); });
   const choosing = () => cur >= HOLD - 1 && cur <= HOLD + 1 && sel.zone < 0;
   const defaults = () => ({ card: sel.card >= 0 ? sel.card : SKIP ? R.skipPick.card : 0, zone: sel.zone >= 0 ? sel.zone : SKIP && !HUMAN ? R.skipPick.zone : Math.floor((ZONES.length - 1) / 2), def: sel.zone >= 0 || !SKIP || HUMAN ? sel.def : !!R.skipPick.def });
@@ -409,11 +410,11 @@ export function build(ctx) {
       b.style.display = on ? '' : 'none';
       if (on) { b.style.width = r.width + 'px'; b.style.height = r.height + 'px'; b.style.transform = `translate(${r.left}px,${r.top}px)`; }
     });
-    const text = sel.card < 0 ? '<b>墓地から蘇らせるモンスターをタップ</b><small>自分と相手の墓地のモンスターから1体</small>' : '<b><span>横にスライドで守備表示⇔攻撃表示／</span><span>光るマスをタップで召喚</span></b><small>札をもう一度タップで選び直し</small>';
-    if (ui.say.dataset.k !== String(sel.card < 0)) { ui.say.dataset.k = String(sel.card < 0); ui.say.innerHTML = text; }
+    const text = sel.card < 0 ? '① 蘇らせるモンスターを選ぶ 1/2<i>自分と相手の墓地から1体</i>' : pendZone >= 0 ? '② 向きを選ぶ 2/2<i>攻撃 か 守備</i>' : '② 出すマスを選ぶ 2/2<i>横にスライドで守備⇔攻撃</i>';
+    const sk = sel.card < 0 ? 'a' : pendZone >= 0 ? 'c' : 'b'; if (ui.say.dataset.k !== sk) { ui.say.dataset.k = sk; ui.say.innerHTML = text; }
     const sa = seg(t, HOLD - 500, HOLD - 100) * (1 - seg(t, HOLD, HOLD + 200));
     ui.say.style.opacity = sa; ui.say.style.visibility = sa > .02 ? 'visible' : 'hidden';
-    ui.say.style.top = (sel.card < 0 ? L.sayY : L.say2) + 'px';
+    ui.backBtn.style.display = waiting && sel.card >= 0 && sa > .5 ? '' : 'none';
   };
 
   /* ---- 画面の位置 → 卓の上の高さ z の点（控えるアンクを、扇の上の空いた所に置くため） ---- */
@@ -443,7 +444,7 @@ export function build(ctx) {
   const A = V(0, 0, 0), B = V(0, 0, 0), Q = new THREE.Quaternion(), Qx = new THREE.Quaternion(), AX = V(1, 0, 0), AZ = V(0, 0, 1);
   const home = V(to.x, to.y + .15, 1.75), high = V(bx, by - bh * .1, 2.45);
   /* ---- 人が出すマスと向きを選ぶ：空きマスの上にダイヤ。盤の面の座標で置くので盤と一緒に傾く（lab-pickmark.js の chooser） ---- */
-  const ch = chooser(scene, ctx.camera, { max: Math.max(ZONES.length, 2) });
+  const ch = chooser(scene, ctx.camera, { max: Math.max(ZONES.length, 2), gemScale: 1.7, zScale: 1.15 });
   let chMode = '', chAt = 0, pendZone = -1, defDone = false;
   const defPick = d => { sel.turnFrom = turned(); sel.def = d; sel.turnAt = now(); defDone = true; const z = pendZone; pendZone = -1; ui.spots[z].click(); };
   const onPress3d = e => {

@@ -28,7 +28,7 @@ export function frames(scene, count, color, emissive) {
   };
 }
 
-export function pickMarks(scene, camera, { max = 24, zScale = 1 } = {}) {
+export function pickMarks(scene, camera, { max = 24, zScale = 1, gemScale = 1 } = {}) {
   const gemMat = new THREE.MeshStandardMaterial({ color: 0xe0d0ff, metalness: .6, roughness: .15, emissive: 0x8a4cff, emissiveIntensity: .9, flatShading: true, transparent: true });
   const gems = Array.from({ length: max }, () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), gemMat); m.renderOrder = 3.45; m.visible = false; m.frustumCulled = false; scene.add(m); return m; });
   const rims = { own: frames(scene, max, ...SIDE.own), foe: frames(scene, max, ...SIDE.foe) };
@@ -39,7 +39,7 @@ export function pickMarks(scene, camera, { max = 24, zScale = 1 } = {}) {
     (rims[G.side === 'foe' ? 'foe' : 'own'])(i, G.at, G.w, k, clock);
     const m = gems[i]; m.visible = k > .004; if (!m.visible) return;
     const pulse = .8 + .2 * Math.sin(clock * 5 + i * 1.7), bob = Math.sin(clock * 3.2 + i * 1.7) * .08, z = .42 * (G.w / .7) * zScale + bob;
-    m.position.set(G.at.x, G.at.y, z); m.scale.set(G.w * .2, G.w * .2, G.w * .38 * k); m.rotation.set(0, 0, clock * 2.2 + i); gemMat.opacity = k * pulse; lastZ = z;
+    m.position.set(G.at.x, G.at.y, z); m.scale.set(G.w * .2 * gemScale, G.w * .2 * gemScale, G.w * .38 * gemScale * k); m.rotation.set(0, 0, clock * 2.2 + i); gemMat.opacity = k * pulse; lastZ = z;
   };
   /** 画面の点（clientX/Y）が、候補（G の配列）のどれの上か。ダイヤの真下から札の枠まで。外れは -1 */
   const hit = (cx, cy, list, el) => {
@@ -61,8 +61,9 @@ export function pickMarks(scene, camera, { max = 24, zScale = 1 } = {}) {
  * 場所・向きを選ぶ時の印の束ね役（12-21：出すマスの上と「表側攻撃／守備」にダイヤを浮かせる）。盤の面の座標（札の横幅が 1 の長さ）で置くので、盤と一緒に傾く。
  * set(items)：items[i]＝{ at:{x,y}, w（印の大きさの基準＝札の横幅）, label?（ダイヤの上に出す文字）, side? }。draw(k, clock)＝k（0〜1）で出す。hit(cx,cy)＝押された所の番号（外れは -1）。clear()＝全部消す
  */
-export function chooser(scene, camera, { max = 8 } = {}) {
-  const pm = pickMarks(scene, camera, { max });
+export function chooser(scene, camera, opt = {}) {
+  const max = opt.max || 8;
+  const pm = pickMarks(scene, camera, { max, gemScale: opt.gemScale || 1, zScale: opt.zScale || 1 });
   const lab = Array.from({ length: max }, () => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 80;
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;

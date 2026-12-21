@@ -9,7 +9,7 @@
 import { THREE } from './lab-3d.js';
 import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
-import { pickMarks } from './lab-pickmark.js?v=20270227000000';
+import { pickMarks } from './lab-pickmark.js?v=20270303000000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
 export const LIFT = 620, SHOW = 1220, LAND = 1640, END = 3100;

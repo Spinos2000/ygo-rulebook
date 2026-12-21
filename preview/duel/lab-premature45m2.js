@@ -14,7 +14,7 @@ import { THREE, LIGHT } from './lab-3d.js';
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js';
-import { chooser } from './lab-pickmark.js?v=20270227000000';
+import { chooser } from './lab-pickmark.js?v=20270303000000';
 import { digi } from './lab-mid-kit.js?v=20270211000000';
 const SKYK = .85;   // 大きな背景（空・地面・水）は、卓の点が透けて見える程度に立体でも残す（前の3Dの量を保つ）
 
@@ -328,8 +328,9 @@ function panel(R, pick, place, back_) {
 #premature .pad{position:absolute;inset:0;pointer-events:auto;touch-action:none}
 #premature .c canvas{display:block;width:100%;height:100%;border-radius:5px;box-shadow:1px 1px 0 #cdbb92,2px 2px 0 #a8966f,3px 3px 0 #7c6d4d,0 10px 22px rgba(0,0,0,.65),0 0 20px rgba(70,110,255,.65)}
 #premature .c .cap{position:absolute;left:50%;top:calc(100% + 5px);transform:translateX(-50%);padding:2px 9px 3px;border-radius:9px;background:#2f52a8;color:#fff;font-size:11px;font-weight:800;line-height:1.35;white-space:nowrap}
-#premature .say{position:absolute;left:50%;transform:translateX(-50%);max-width:92vw;width:max-content;padding:8px 14px;border-radius:14px;border:2px solid #6f8cff;background:rgba(6,10,36,.92);color:#eef2ff;font-size:15px;font-weight:800;text-align:center;line-height:1.45;box-shadow:0 0 22px rgba(70,110,255,.5)}
-#premature .say small{display:block;font-size:12px;font-weight:700;color:#bccaff}
+#premature .say{position:absolute;left:50%;top:54px;transform:translateX(-50%);max-width:94vw;padding:5px 14px 6px;border-radius:12px;background:rgba(24,10,44,.88);border:2px solid #c9b3ff;color:#fff;font-size:15px;font-weight:800;line-height:1.35;white-space:nowrap;box-shadow:0 0 18px rgba(120,70,255,.6);pointer-events:none}
+#premature .say i{font-style:normal;font-size:12px;opacity:.8;margin-left:8px}
+#premature button.back{left:50%;top:96px;transform:translateX(-50%);padding:6px 16px 7px;min-height:44px;border-radius:12px;background:rgba(24,10,44,.92);border:2px solid #c9b3ff;color:#fff;font-size:14px;font-weight:800;line-height:1.3;white-space:nowrap;box-shadow:0 0 14px rgba(120,70,255,.5)}
 #premature .mode{position:absolute;left:0;top:0;transform:translate(-50%,0);white-space:nowrap;padding:2px 12px 3px;border-radius:11px;border:2px solid #ffb45c;background:rgba(52,22,4,.95);color:#fff2e2;font-size:13px;font-weight:800;line-height:1.5;box-shadow:0 0 16px rgba(255,170,80,.55);font-variant-numeric:tabular-nums}
 #premature .mode b{font-size:15px;font-weight:900;margin-right:8px}`;
   box.appendChild(css);
@@ -346,9 +347,10 @@ function panel(R, pick, place, back_) {
     const b = doc.createElement('button'); b.type = 'button'; b.dataset.zone = i; b.setAttribute('aria-label', `左から${z.col + 1}番目のモンスターゾーンに攻撃表示で特殊召喚`);
     box.appendChild(b); return b;
   });
+  const backBtn = doc.createElement('button'); backBtn.type = 'button'; backBtn.className = 'back'; backBtn.dataset.back = '1'; backBtn.textContent = '↩ 選び直す'; backBtn.setAttribute('aria-label', '墓地の札を選び直す'); backBtn.style.display = 'none'; box.appendChild(backBtn);
   const mode = doc.createElement('div'); mode.className = 'mode'; mode.setAttribute('role', 'status'); mode.style.visibility = 'hidden'; box.appendChild(mode);
   // 指の動きは1か所で受ける：30px以内で離す＝押した／下に40pxより大きく払う＝やめて扇に戻る
-  const tap = el => { if (el.dataset.card !== undefined) pick(+el.dataset.card); else if (el.dataset.zone !== undefined) place(+el.dataset.zone); };
+  const tap = el => { if (el.dataset.back) back_(); else if (el.dataset.card !== undefined) pick(+el.dataset.card); else if (el.dataset.zone !== undefined) place(+el.dataset.zone); };
   let from = null;
   box.addEventListener('pointerdown', e => {
     const el = e.target.closest('button, .pad'); if (!el || !e.isPrimary || e.button > 0) return;
@@ -363,7 +365,7 @@ function panel(R, pick, place, back_) {
   });
   box.addEventListener('click', e => { const el = e.target.closest('button'); if (el && e.detail === 0) tap(el); });   // キーボードで押した時
   R.ui.appendChild(box);
-  return { box, pad, say, cards, spots, mode };
+  return { box, pad, say, cards, spots, mode, backBtn };
 }
 
 /** ctx.reborn：{ ui, monsters:[{code, owner, def, face}], zones:[{el, col}], stZones:[{el, col}]（自分の空いている魔法・罠ゾーン）, sample（場の札の大きさの要素）, piles, counts, base,
@@ -426,7 +428,7 @@ export function build(ctx) {
   const render = () => ctx.redraw?.();
   const ui = panel(R, i => { if (!choosing()) return; sel.card = sel.card === i ? -1 : i; light(sel.card < 0 ? 0 : 1); sel.at = now(); onUi(sel.card < 0 ? 'back' : 'pick'); render(); },
     i => { if (!choosing() || sel.card < 0) return; sel.left = lampNow(); sel.moved = smoother(Math.min(1, (now() - sel.at) / 420)); sel.zone = i; sel.at = now(); onUi('place'); R.onDone?.({ card: sel.card, zone: i }); render(); },
-    () => { if (!choosing() || sel.card < 0) return; sel.card = -1; light(0); sel.at = now(); onUi('back'); render(); });
+    () => { if (!choosing() || sel.card < 0) return; pendZone = -1; sel.card = -1; light(0); sel.at = now(); onUi('back'); render(); });
   const defaults = () => ({ card: sel.card >= 0 ? sel.card : SKIP ? R.skipPick.card : 0, zone: sel.zone >= 0 ? sel.zone : SKIP && !HUMAN ? R.skipPick.zone : Math.floor((ZONES.length - 1) / 2) });
 
   let measured = null;
@@ -482,11 +484,11 @@ export function build(ctx) {
       b.style.display = on ? '' : 'none';
       if (on) { b.style.width = r.width + 'px'; b.style.height = r.height + 'px'; b.style.transform = `translate(${r.left}px,${r.top}px)`; }
     });
-    const key = String(sel.card < 0);
-    if (ui.say.dataset.k !== key) { ui.say.dataset.k = key; ui.say.innerHTML = sel.card < 0 ? '<b>墓地から呼び戻すモンスターをタップ</b><small>800LPを払い、自分の墓地のモンスターから1体</small>' : '<b>光るマスをタップで特殊召喚</b><small>札をもう一度タップで選び直し</small>'; }
+    const key = sel.card < 0 ? 'a' : pendZone >= 0 ? 'c' : 'b';
+    if (ui.say.dataset.k !== key) { ui.say.dataset.k = key; ui.say.innerHTML = key === 'a' ? '① 呼び戻すモンスターを選ぶ 1/2<i>800LPを払い、自分の墓地から1体</i>' : key === 'c' ? '② 向きを選ぶ 2/2<i>攻撃 か 守備</i>' : '② 出すマスを選ぶ 2/2<i>札をもう一度タップで選び直し</i>'; }
     const sa = seg(t, HOLD - 500, HOLD - 100) * (1 - seg(t, HOLD, HOLD + 200));
     ui.say.style.opacity = sa; ui.say.style.visibility = sa > .02 ? 'visible' : 'hidden';
-    ui.say.style.top = (sel.card < 0 ? L.sayY : L.say2) + 'px';
+    ui.backBtn.style.display = waiting && sel.card >= 0 && sa > .5 ? '' : 'none';
   };
 
   /* ---- 3Dの札を、盤に置いた札の画面の位置と大きさへ k の割合で合わせる ---- */
@@ -510,7 +512,7 @@ export function build(ctx) {
   const A = V(0, 0, 0), B = V(0, 0, 0), AX = V(1, 0, 0), AY = V(0, 1, 0), AZ = V(0, 0, 1), Qx = new THREE.Quaternion(), Qc = new THREE.Quaternion(), cmat = new THREE.Matrix3(), vx = V(0, 0, 0), vy = V(0, 0, 0), vn = V(0, 0, 0);
   const lights = (i, x, y, a) => { bg.u.GL.value[i].set(x - bx, y - by, a, i === 2 ? .22 : .2); fog.u.SG.value[i].set(x, y, a); };
   /* ---- 人が出すマスを選ぶ：空きマスの上にダイヤ。盤の面の座標で置くので盤と一緒に傾く（lab-pickmark.js の chooser） ---- */
-  const ch = chooser(scene, ctx.camera, { max: Math.max(ZONES.length, 2) });
+  const ch = chooser(scene, ctx.camera, { max: Math.max(ZONES.length, 2), gemScale: 1.7, zScale: 1.15 });
   let chMode = '', chAt = 0, pendZone = -1, defDone = false;
   
   const onPress3d = e => {
