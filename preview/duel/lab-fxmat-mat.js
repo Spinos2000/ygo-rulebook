@@ -228,7 +228,7 @@ export class PanelMat {
     this.litKeys.clear();
   }
   get busy() { return this.arrows.length > 0; }
-  spec(a) { const c = this.unit, sl = Math.max(1, globalThis.__panelSlow || 1); return a.kind === 'attack' ? { sw: c * 4.4, hw: c * 11, hl: c * 8.5, Ls: c * 15, col: COL.attack, spd: 380 / sl } : { sw: c * 2.2, hw: c * 7, hl: c * 6.5, Ls: c * 11, col: COL.target, spd: 330 / sl }; }
+  spec(a) { const c = this.unit, sl = Math.max(1, globalThis.__panelSlow || 1); return a.kind === 'attack' ? { sw: c * 2.3, hw: c * 6.4, hl: c * 12, Ls: c * 36, col: COL.attack, spd: 380 / sl } : { sw: c * 1.4, hw: c * 4.6, hl: c * 9.5, Ls: c * 28, col: COL.target, spd: 330 / sl }; }
   cycle(a) { const K = this.spec(a), L = Math.hypot(a.bx - a.ax, a.by - a.ay) || 1; a.T = Math.max(650, L / K.spd * 1000); return a.T + FADE_OUT + GAP; }
 
   /* いま飛んでいる矢印の形を、パネルの光の地図に描く */
@@ -241,19 +241,19 @@ export class PanelMat {
       if (ph > T + FADE_OUT) continue;                                   // 着いて消えたあと、次の1つまでの間
       const dx = a.bx - a.ax, dy = a.by - a.ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
       const fly = Math.min(1, ph / T), tip = L * Math.pow(fly, 1.25), out = ph <= T ? 1 : 1 - (ph - T) / FADE_OUT;      // 飛ぶ間は明るく、着いたら消える
-      const Ls = Math.min(K.Ls, L * .7), tail = tip - Ls;
+      const Ls = Math.min(K.Ls, L * .9), tail = tip - Ls;
       const pad = K.hw / 2 + u * 3, x0 = Math.min(a.ax, a.bx) - pad, x1 = Math.max(a.ax, a.bx) + pad, y0 = Math.min(a.ay, a.by) - pad, y1 = Math.max(a.ay, a.by) + pad;
       const i0 = Math.max(0, Math.floor((x0 + this.W / 2) / sx)), i1 = Math.min(cols - 1, Math.ceil((x1 + this.W / 2) / sx)), j0 = Math.max(0, Math.floor((y0 + this.H / 2) / sy)), j1 = Math.min(rows - 1, Math.ceil((y1 + this.H / 2) / sy));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const cx = (i + .5) * sx - this.W / 2 - a.ax, cy = (j + .5) * sy - this.H / 2 - a.ay, s = cx * ux + cy * uy, d = cx * nx + cy * ny;
-        if (s < tail - u || s > tip + u * .5) continue;
+        if (s < Math.min(tail - u, -u) || s > tip + u * .5) continue;
         const headStart = tip - K.hl, half = s < headStart ? K.sw / 2 : K.hw / 2 * Math.max(0, (tip - s) / K.hl), dist = Math.abs(d) - half;
         const inside = 1 - smooth(-cell * .15, cell * .65, dist), halo = Math.exp(-Math.max(dist, 0) / (u * 1.4)) * .3;
         const along = Math.min(1, Math.max(0, (s - tail) / Ls)), body = .5 + .5 * Math.pow(along, 1.4) * (s <= tip ? 1 : 0), head = Math.exp(-(((tip - s) / (u * 2.4)) ** 2)) * .8;   // 後ろほど薄く、先頭ほど明るい
         const gate = smooth(tail - u, tail + u * 1.5, s) * (1 - smooth(tip - u * .2, tip + u * .6, s));
         const lane = (1 - smooth(u * .8, u * 3.2, dist)) * gate * out, v = (inside * (body + head) + halo * .5 * gate) * out;
-        if (v < .01 && lane < .02) continue;
-        const k = (j * cols + i) * 4; for (let c = 0; c < 3; c++) data[k + c] = Math.min(255, data[k + c] + K.col[c] * v / 1.5 * 255); data[k + 3] = Math.max(data[k + 3], lane * 255);
+        const trail = s >= 0 && s < tail ? (1 - smooth(-cell * .15, cell * .55, Math.abs(d) - K.sw * .16)) * .24 * out : 0;   // 出発点から先頭まで、細い筋が残る（どこからどこへ飛ぶかが分かる）
+        const k = (j * cols + i) * 4; for (let c = 0; c < 3; c++) data[k + c] = Math.min(255, data[k + c] + K.col[c] * (v + trail) / 1.5 * 255); data[k + 3] = Math.max(data[k + 3], lane * 255, trail * 255);
       }
       if (a.from && ph < T * .6) frameWant.set(a.from, { c: K.col, v: 1 - ph / (T * .6) * .6 });                // 飛び立つ置き場の枠が光る
       if (a.to && ph >= T * .85) frameWant.set(a.to, { c: K.col, v: out });                                      // 着いた置き場の枠が光って消える
