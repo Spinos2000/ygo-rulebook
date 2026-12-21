@@ -430,10 +430,21 @@ export function build(ctx) {
       const half = n * cw * 1.08 / 2 + 8, b = ctx.board;
       mid = Math.min(W - half, Math.max(half, b.left + b.width / 2));
     }
+    /* 候補が多い時（デッキのモンスターを全部並べる）：扇ではなく、画面に収まる格子（列と行を、札がいちばん大きくなるように選ぶ）。先輩 12-21「札が小さく下に散って見えない」 */
+    let grid = null;
+    if (n > 7) {
+      const hTop = Math.min(Hh * .8, top - 14), y0 = W > 860 ? 96 : 92, availH = Math.max(120, hTop - y0 - 46), availW = (W > 860 ? Math.min(W - 40, ctx.board.width) : W - 16);
+      let best = null;
+      for (let cols = 1; cols <= n; cols++) { const rows = Math.ceil(n / cols), c = Math.min(92, availW / (cols * 1.06), availH / (rows * 1.06) * 236 / 344); if (!best || c > best.c) best = { cols, rows, c }; }
+      cw = best.c; ch = cw * 344 / 236;
+      const gh = best.rows * ch * 1.06, gy = y0 + (availH - gh) / 2;
+      grid = { cols: best.cols, rows: best.rows, gy, sayY: gy + gh + 8 };
+      mid = W > 860 ? Math.min(W - availW / 2, Math.max(availW / 2, ctx.board.left + ctx.board.width / 2)) : W / 2; y = gy + gh / 2;
+    }
     const was = old && (B.foe ? old.Hh - old.y : old.y); // 相手が使った時は、上下を入れ替える前の高さと比べる
     if (old && Math.abs(y - was) > .5) y = was + (y - was) * .6;
-    measured = { at: now(), W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, slots: B.monsters.map((_, i) => { const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.08, y: y + k * k * 4, rz: k * 4, ry: -k * 6 }; }) };
-    if (B.foe) { measured.y = measured.Hh - measured.y; for (const q of measured.slots) { q.y = measured.Hh - q.y; q.rz = -q.rz; } } // 相手が使った時：候補は相手側（上）に並べる
+    measured = { at: now(), W, Hh, cw, ch, y, mid, deck: { x: Math.min(W - 24, Math.max(24, d.left + d.width / 2)), y: d.top + d.height / 2 }, sayY: grid ? grid.sayY : null, slots: B.monsters.map((_, i) => { if (grid) { const row = Math.floor(i / grid.cols), inRow = row === grid.rows - 1 ? n - row * grid.cols : grid.cols, col = i - row * grid.cols; return { x: mid + (col - (inRow - 1) / 2) * cw * 1.06, y: grid.gy + (row + .5) * ch * 1.06, rz: 0, ry: 0 }; } const k = i - (n - 1) / 2; return { x: mid + k * cw * 1.08, y: y + k * k * 4, rz: k * 4, ry: -k * 6 }; }) };
+    if (B.foe) { measured.y = measured.Hh - measured.y; if (measured.sayY != null) measured.sayY = measured.Hh - measured.sayY; for (const q of measured.slots) { q.y = measured.Hh - q.y; q.rz = -q.rz; } } // 相手が使った時：候補は相手側（上）に並べる
     return measured;
   };
 
@@ -730,7 +741,7 @@ export function build(ctx) {
       const waiting = t >= HOLD - 1 && t <= HOLD + 1 && sel.card < 0;
       cardDiamonds(ui.cards, waiting);   // 選べる札の上にダイヤ（札の子。札と一緒に傾く）
       ui.cards.forEach((b, i) => {
-        const s = L.slots[i], p = ease(seg(t, FAN + i * 100, FAN + i * 100 + 600));
+        const st = Math.min(100, 280 / Math.max(1, ui.cards.length - 1)), s = L.slots[i], p = ease(seg(t, FAN + i * st, FAN + i * st + 600));   // 候補が多くても、選ぶ待ちの時刻（HOLD）までに全部並び終える
         let x = lerp(L.deck.x, s.x, p), y = lerp(L.deck.y, s.y, p) - Math.sin(p * Math.PI) * 55 + Math.sin(clock * 1.7 + i * 1.4) * 3 * p, rz = s.rz * p, ry = s.ry * p - 110 * (1 - p), sc = lerp(.25, 1, p), a = Math.min(1, p * 3);
         if (chosen >= 0) {
           const k = ease(seg(t, HOLD, HOLD + 400));   // 選ばなかった札は山札へ戻っていく
@@ -740,7 +751,7 @@ export function build(ctx) {
         b.style.pointerEvents = waiting ? 'auto' : 'none';
         ui.set(b, L.cw, L.ch, x, y, rz, ry, sc, a);
       });
-      ui.say.style.top = (L.y + L.ch / 2 + 16) + 'px'; ui.say.style.transform = `translateX(${L.mid - L.W / 2}px)`; ui.say.style.opacity = waiting ? ease(seg(t, HOLD - 450, HOLD)) : 0;
+      ui.say.style.top = (L.sayY ?? (L.y + L.ch / 2 + 16)) + 'px'; ui.say.style.transform = `translateX(${L.mid - L.W / 2}px)`; ui.say.style.opacity = waiting ? ease(seg(t, HOLD - 450, HOLD)) : 0;
     }
 
     // 選んだ札：白い煙をまとって穴の上へ → 渦を巻いて吸い込まれる

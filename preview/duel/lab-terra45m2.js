@@ -576,7 +576,7 @@ export function build(ctx) {
       const waiting = t >= HOLD - 1 && t <= HOLD + 1 && sel.card < 0;
       cardDiamonds(ui.cards, waiting);   // 選べる札の上にダイヤ（札の子。札と一緒に傾く）
       ui.cards.forEach((b, i) => {
-        const s = L.slots[i], p = ease(seg(t, FAN + i * 120, FAN + i * 120 + 650));
+        const st = Math.min(120, 380 / Math.max(1, ui.cards.length - 1)), s = L.slots[i], p = ease(seg(t, FAN + i * st, FAN + i * st + 650));   // 候補が多くても、選ぶ待ちの時刻（HOLD）までに全部並び終える
         let x = lerp(L.deck.x, s.x, p), y = lerp(L.deck.y, s.y, p) - Math.sin(p * Math.PI) * 60 + Math.sin(clock * 1.7 + i * 1.4) * 3 * p, rz = s.rz * p, ry = s.ry * p - 110 * (1 - p), sc = lerp(.25, 1, p), a = Math.min(1, p * 3);
         if (chosen >= 0) {
           const k = SKIP ? ease(seg(t, HOLD - 1, HOLD + 350)) : t <= HOLD + 1 ? ease(since / .45) : 1;
