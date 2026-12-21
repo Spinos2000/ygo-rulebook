@@ -335,7 +335,7 @@ export function battlePart(cfg) {
 
     /* ---- 卓の見せ方デモ（演出 12-20）：案1＝演出の間だけ電子盤の点が溶けて今までの卓へ／案2＝電子盤のまま、環境の層（空・渦・光の粒・煙）を真上から撮って点の光にする／0＝今の対戦 ---- */
     const FMP = new URLSearchParams(location.search).get('fxplan') === '0' ? '0' : '3', fmIo = x => x * x * (3 - 2 * x);
-    let fmRt = null, fmBuf = null, fmCam = null, fmLut = null, fmK0 = 0, fmUp = true;
+    let fmRt = null, fmBuf = null, fmCam = null, fmLut = null, fmK0 = 0, fmUp = true, castT0 = null;
     const fmPageK = k => { if (Math.abs(k - fmK0) > .004) { fmUp = k > fmK0; fmK0 = k; } return fmUp ? 1 - (1 - k) * (1 - k) : k * k; };   // 入り（暗くする）は 1-(1-k)^2、出（明るくする）は k^2
     const fmPage = k => { const c = [244, 245, 247].map((v, i) => Math.round(v + ([8, 12, 22][i] - v) * Math.max(0, Math.min(1, k)))).join(','); const bg = k > .004 ? 'rgb(' + c + ')' : ''; document.documentElement.style.background = document.body.style.background = bg; const dr = host?.fx3dRoot?.()?.querySelector?.('.droot'); if (dr) dr.style.setProperty('background', bg, bg ? 'important' : ''); };   // 電子盤の外の画面も、演出の間は暗くする（演出の上の黒い球などが、白い地に浮かないように）
     const fmReset = () => { fmPage(0); const pm = globalThis.__fxmatApi; if (!pm) return; try { pm.setDis(0); pm.setFx(null, 0); } catch { /* 無くてもよい */ } globalThis.__fxAmt = 0; globalThis.__fxLift = 0; };
@@ -346,8 +346,15 @@ export function battlePart(cfg) {
       const p = FMP === '1' && t > -LEAD ? fmIo(clamp((t + 1100) / 1300)) * (1 - fmIo(clamp((t - fx.end + 1100) / 1000))) : 0;
       low.r.domElement.style.zIndex = '1';   // 下の面（今までの卓の枠）は、電子盤の面（0）より手前に
       pm.setDis(p); frames.visible = FMP === '1' && p > .02; frameMat.opacity = .9 * Math.min(1, p * 1.4);
-      const amt = on ? Math.min(1, globalThis.__fxAmt || 0) * .85 : 0, inf = pm.info(); fmPage(on ? fmPageK(Math.min(1, globalThis.__fxAmt || 0)) * .9 : 0);   // 画面の地の色：入りは早く暗く・出は遅くまで暗く（灰色のベールの時間を縮める）   // 中間版：卓の点には立体の真上の姿を8割半だけ。画面は少し暗く
+      /* 発動の中で選んでいた時（lab-castwait.js の舞台）：その最後の姿と地の色から、0.8秒かけて自分の姿へ混ぜて引き継ぐ（一度消えて、また出る、にしない） */
+      globalThis.__fxBodyTs = performance.now();
+      const cb = globalThis.__fxCastBuf; let cw = 0;
+      if (cb) { castT0 ??= performance.now(); cw = 1 - fmIo(clamp((performance.now() - castT0) / 800)); if (cw < .003) { globalThis.__fxCastBuf = null; cw = 0; castT0 = null; } }
+      const amt0 = on ? Math.min(1, globalThis.__fxAmt || 0) * .85 : 0, inf = pm.info();
+      const amt = Math.max(amt0, cw * (globalThis.__fxCastAmt || 0));
+      fmPage(Math.max(on ? fmPageK(Math.min(1, globalThis.__fxAmt || 0)) * .9 : 0, (cw > 0 ? 1 : 0) * (globalThis.__fxCastPage || 0) * .9));   // 画面の地の色：入りは早く暗く・出は遅くまで暗く（灰色のベールの時間を縮める）   // 中間版：卓の点には立体の真上の姿を8割半だけ。画面は少し暗く
       if (!inf || !inf.cols || amt < .003) { pm.setFx(null, 0); return; }
+      if (cw > 0 && cb && cb.length === inf.cols * inf.rows * 4 && amt0 < .003) { pm.setFx(cb, amt); return; }   // 自分の姿がまだ無い間は、発動の舞台の姿のまま
       if (!fmRt || fmRt.width !== inf.cols || fmRt.height !== inf.rows) { fmRt?.dispose(); fmRt = new THREE.WebGLRenderTarget(inf.cols, inf.rows, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); fmBuf = new Uint8Array(inf.cols * inf.rows * 4); fmCam ||= new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50); fmCam.layers.set(3); }
       const bw = at(G.board), brd = host.fx3dRoot?.()?.getElementById?.('board'), s = (brd?.offsetWidth || G.board.width) / bw.w, hw = inf.W / 2 / s, hh = inf.H / 2 / s;
       fmCam.left = -hw; fmCam.right = hw; fmCam.top = hh; fmCam.bottom = -hh; fmCam.position.set(bw.x, bw.y + inf.oy / s, 10); fmCam.updateProjectionMatrix(); fmCam.updateMatrixWorld();
@@ -359,6 +366,7 @@ export function battlePart(cfg) {
       R.readRenderTargetPixels(fmRt, 0, 0, inf.cols, inf.rows, fmBuf);
       const lift = globalThis.__fxLift; if (lift) { if (!fmLut || fmLut.k !== lift) { fmLut = new Uint8Array(256); fmLut.k = lift; for (let i = 0; i < 256; i++) fmLut[i] = Math.round(255 * Math.pow(i / 255, lift)); } for (let i = 0; i < fmBuf.length; i += 4) { fmBuf[i] = fmLut[fmBuf[i]]; fmBuf[i + 1] = fmLut[fmBuf[i + 1]]; fmBuf[i + 2] = fmLut[fmBuf[i + 2]]; } }   // 暗い背景（奈落の渦など）は、点にすると消えてしまうので、暗い所を持ち上げる
       R.setRenderTarget(null); R.setClearColor(0x000000, 0); R.autoClear = ac; R.toneMapping = tm; scene.environment = env0; world.rotation.x = rot; world.updateMatrixWorld(true);
+      if (cw > 0 && cb && cb.length === fmBuf.length) { const own = amt0 / Math.max(.001, amt), a = cw * (globalThis.__fxCastAmt || 0) / Math.max(.001, amt); for (let i = 0; i < fmBuf.length; i += 4) { fmBuf[i] = Math.min(255, fmBuf[i] * own + cb[i] * a); fmBuf[i + 1] = Math.min(255, fmBuf[i + 1] * own + cb[i + 1] * a); fmBuf[i + 2] = Math.min(255, fmBuf[i + 2] * own + cb[i + 2] * a); } }
       pm.setFx(fmBuf, amt);
     };
     const prepared = soundFor(fx); // 描く準備（host なし）の時に作っておくと、発動の時に遅れない

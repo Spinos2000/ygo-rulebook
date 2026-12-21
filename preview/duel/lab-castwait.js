@@ -3,7 +3,7 @@
 // 盤の見た目は自分の <style> と data-fxw の印だけで変える（style の覚え戻しはしない。選ぶマスの光はそのまま見える）。
 // 使うのは対戦の差しこみ口（fx-plugin.js）だけ。盤面は渡された view（boardWindow の view()）と root で知る。長さはこちらで足さない
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
-import * as cast from './lab-cast.js?v=20270227000000';
+import * as cast from './lab-cast.js?v=20270302000000';
 import { LEAD } from './lab-activate.js?v=20261207010000';
 import { watchSkip } from './lab-skip.js';
 
@@ -24,8 +24,8 @@ const chainOpt = () => ({ surfaces: surfaces(), fit: .91, frames: false }); // �
 
 /** 発動の前に、描く部品（シェーダー）を裏で作っておく */
 export async function prepare() {
-  for (const trap of [false, true]) { // 魔法の色と罠の色の両方
-    const api = cast.build({ host: null, chain: chainOpt(), trap });
+  for (const k of [{ trap: false }, { trap: true }, { dark: true }]) { // 魔法の色・罠の色・闇の色（早すぎた埋葬）
+    const api = cast.build({ host: null, chain: chainOpt(), ...k });
     try { await api.compile(() => !!owner); if (!owner) api.draw(0); }
     finally { api.dispose(); }
   }
@@ -38,7 +38,7 @@ export async function prepare() {
  */
 export function start(root, o) {
   owner?.end();
-  const trap = o.kind === 'trap', LANDED = cast.LAND + 450; // ここで置き終わり（見本で「相手が考え中…」が出る所と同じ）
+  const trap = o.kind === 'trap', darkTone = !trap && String(o.code) === '4966', LANDED = cast.LAND + 450; // ここで置き終わり（見本で「相手が考え中…」が出る所と同じ）
   const doc = root.ownerDocument, env = doc.defaultView, $ = q => root.querySelector(q);
   const { low, high } = surfaces(), layers = [low.r.domElement, high.r.domElement];
   const style = doc.createElement('style'), mat = doc.createElement('div'), label = doc.createElement('div');
@@ -106,7 +106,7 @@ export function start(root, o) {
   let api = null, size = '', raf = 0, t0 = null, tLand = 0, last = 0, skipped = false, done = false, waiting = false, landedOk = null, unwatch = null, asked = false, pickOff = null;
   const landed = new Promise(ok => { landedOk = ok; });
   const sizeOf = v => [env.innerWidth, env.innerHeight, Math.round(v.w), Math.round(v.h)].join();
-  const build = () => { api?.dispose(); api = cast.build({ host, chain: chainOpt(), trap }); size = sizeOf(o.view()); };
+  const build = () => { api?.dispose(); api = cast.build({ host, chain: chainOpt(), trap, dark: darkTone }); size = sizeOf(o.view()); };
 
   label.textContent = '相手が考え中…';
   label.style.cssText = 'position:fixed;z-index:33;transform:translate(-50%,0);padding:8px 18px;border-radius:14px;background:#000c;color:#fff;font-size:15px;font-weight:800;white-space:nowrap;pointer-events:none;animation:fxwthink 1s ease-in-out infinite alternate;display:none';
@@ -122,6 +122,8 @@ export function start(root, o) {
 
   const end = () => {
     if (done) return;
+    const keepStage = stageAt && stageK > .02 && pmApi();
+    if (keepStage) { globalThis.__fxCastBuf = lastBuf; globalThis.__fxCastAmt = .85 * stageK; globalThis.__fxCastPage = 1 - (1 - stageK) * (1 - stageK); stageOff = 0; tail = env.requestAnimationFrame(stageTail); } else if (stageAt) stageDone();
     done = true; pickOff?.(); pickOff = null; env.cancelAnimationFrame(raf); unwatch?.(); unwatch = null;
     try { api?.bare(); } catch { /* 消せなくても片づけは続ける */ } // 薄れていくのは光と霧だけ（札は本物か、次の効果の演出が描く）
     label.remove();
@@ -161,11 +163,39 @@ export function start(root, o) {
       const v = o.view();
       if (sizeOf(v) !== size) build(); // 画面や卓の大きさが変わった
       if (mat.isConnected) follow(v);
-      api.aim(v); api.draw(t);
+      api.aim(v); api.draw(t); stageStep();
       if (!o.me || asked) high.r.domElement.style.zIndex = '3'; // 相手の発動・こちらが選ぶ番：窓や手札より手前に出さない
       if (api.end === 0) return end(); // 途中で描けなくなった
       if (tLand) paintLabel();
     } catch (e) { console.warn('[演出] 発動の演出を切り上げ', e && e.message || e); end(); }
+  };
+
+  /* ---- 選ぶ間の舞台（12-21 先輩）：卓全体が札の色の霧・光に包まれる。電子盤の点に光と霧の真上の姿を渡し、画面の地も暗くする。
+   * 選び終わって効果の演出（lab-battle45mid.js）へ移る時は、最後の姿を globalThis.__fxCastBuf に渡し、効果の演出がそれと自分の姿を混ぜながら引き継ぐ（一度消えて、また出る、にしない） ---- */
+  let stageAt = 0, stageOff = 0, stageK = 0, lastBuf = null, tail = 0;
+  const pmApi = () => globalThis.__fxmatApi || null;
+  const dark = k => { const c = [244, 245, 247].map((v, i) => Math.round(v + ([8, 12, 22][i] - v) * Math.max(0, Math.min(1, k)))).join(','), bg = k > .004 ? 'rgb(' + c + ')' : ''; doc.documentElement.style.background = doc.body.style.background = bg; const dr = root.querySelector?.('.droot'); if (dr) dr.style.setProperty('background', bg, bg ? 'important' : ''); };
+  const bodyOn = () => performance.now() - (globalThis.__fxBodyTs || 0) < 160;   // 効果の演出が点の面を引き継いだ
+  const stageStep = () => {
+    const pm = pmApi(); if (!pm || !stageAt) return false;
+    const now = performance.now(), inn = Math.min(1, (now - stageAt) / 600), k = (inn * inn * (3 - 2 * inn)) * (stageOff ? Math.max(0, 1 - (now - stageOff) / 700) : 1);
+    if (bodyOn()) return false;   // 引き継がれた後は、こちらは何も書かない
+    stageK = k; dark(1 - (1 - k) * (1 - k));
+    if (api && !done) { const b = api.feed(pm.info()); if (b) { lastBuf = lastBuf && lastBuf.length === b.length ? lastBuf : new Uint8Array(b.length); lastBuf.set(b); } }
+    if (lastBuf) pm.setFx(lastBuf, .85 * k); else pm.setFx(null, 0);
+    return true;
+  };
+  const stageDone = () => { stageAt = stageOff = stageK = 0; lastBuf = null; dark(0); try { pmApi()?.setFx(null, 0); } catch { /* 無くてもよい */ } };
+  /** 選び終わった後も、効果の演出が点の面を引き継ぐまで（最大9秒。待っている間は暗さを保つ）最後の姿を保つ。引き継がれなければ薄れて戻す */
+  const stageTail = () => {
+    if (!stageAt) return;
+    if (bodyOn()) { stageAt = 0; return; }   // 引き継ぎ済み：地の色・点は効果の演出が持つ
+    const now = performance.now(); stageOff ||= now + 9000;
+    const left = (stageOff - now) / 700;
+    if (now > stageOff) { globalThis.__fxCastBuf = null; stageDone(); return; }
+    const pm = pmApi(), k = Math.min(1, Math.max(0, left));
+    if (pm && lastBuf) { globalThis.__fxCastBuf = lastBuf; globalThis.__fxCastAmt = .85 * stageK; globalThis.__fxCastPage = 1 - (1 - stageK) * (1 - stageK); pm.setFx(lastBuf, .85 * stageK * k); dark((1 - (1 - stageK) * (1 - stageK)) * k); }
+    tail = env.requestAnimationFrame(stageTail);
   };
 
   const handle = {
@@ -176,6 +206,7 @@ export function start(root, o) {
     choose(items, onDone, text, marks) {   // 盤の札（items[i].el）のダイヤは marks={ sync(Map 要素→'on'|'sel'), clear() }（web/pickmark.js の syncMarks・clearMarks を呼ぶ側が渡す）で札の子として付ける。3Dで出すのは face の札だけ
       if (done || !api?.choose) return false;
       handle.ask();
+      stageAt ||= performance.now(); stageOff = 0;
       const banner = doc.createElement('div');
       banner.textContent = text || '対象を選ぶ';
       banner.style.cssText = 'position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:34;width:max-content;padding:8px 18px;border-radius:14px;background:#000c;border:1.5px solid #c8a8ff;color:#fff;font-size:15px;line-height:1.3;font-weight:800;white-space:nowrap;pointer-events:none;max-width:94vw;overflow:hidden;text-overflow:ellipsis';
