@@ -5,7 +5,7 @@
 globalThis.__fxplan = new URLSearchParams(location.search).get('fxplan') ?? globalThis.__fxmatPlan ?? '2';   // 案2（点々）が標準。?fxplan=0 で今までの演出（見比べ用）
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
-import { battleDealTable } from './lab-dealing-battle.js?v=20261218130000';
+import { battleDealTable } from './lab-dealing-battle.js?v=20270227000000';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import { shakeOf } from './lab-deck.js?v=20261205233405';
