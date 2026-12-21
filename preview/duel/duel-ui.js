@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1712-2fe18ea896';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1723-021ecd34d1';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -325,6 +325,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fan-layer.behind { background: rgba(6,20,14,.16); transition: background .5s }
 .fan-layer.behind .fan-head { background: rgba(0,0,0,.55); border-radius: 10px; padding: 6px 12px; text-shadow: 0 1px 3px #000 }
 .fan-layer.hand-add { background: rgba(6,20,14,.55) }
+.fx-wait { animation: fxWait .9s ease-in-out infinite } /* 演出の読み込みを待つ間、動く札そのものが光る */
+@keyframes fxWait { 0%,100% { box-shadow: 0 0 0 2px rgba(255,220,120,.85), 0 0 10px 2px rgba(255,200,90,.6) } 50% { box-shadow: 0 0 0 3px rgba(255,235,150,1), 0 0 22px 7px rgba(255,200,90,.95) } }
 .card.gy-glow { animation: gyGlow 1.1s ease-in-out infinite; z-index: 3 } /* 墓地で発動する札：札そのものが光る（魔法＝緑・罠＝赤紫・モンスター＝橙） */
 .card.gy-glow.k-spell { --gg: 70,255,170 } .card.gy-glow.k-trap { --gg: 230,80,200 } .card.gy-glow.k-mon { --gg: 255,150,50 }
 @keyframes gyGlow { 0%,100% { box-shadow: 0 0 0 2px rgba(var(--gg),.9), 0 0 10px 2px rgba(var(--gg),.7) } 50% { box-shadow: 0 0 0 3px rgba(var(--gg),1), 0 0 22px 7px rgba(var(--gg),.95) } }
@@ -1630,7 +1632,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261221-1712</p>
+    <p class="menu-note ver">版：20261221-1723</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

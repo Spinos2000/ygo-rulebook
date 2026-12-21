@@ -236,10 +236,12 @@ export function createFxPlugin(deps = {}) {
     }
     return a;
   };
+  /** 読み込みを待つ間、動く札そのものに光を付ける（止まって見えない。先輩 12-21）。返り値＝消す関数 */
+  const waitGlow = (root, o) => { const els = []; console.warn('[wait]', (o.cards || []).length); try { for (const c of o.cards || []) for (const e of root.querySelectorAll?.(`#board [data-uid="${c.uid}"], #hand0 [data-uid="${c.uid}"], #hand1 [data-uid="${c.uid}"]`) || []) { e.classList.add('fx-wait'); els.push(e); } } catch { /* 光は任意 */ } return () => els.forEach(e => e.classList.remove('fx-wait')); };
   function grave(root, o) {
     try {
       if (!o || !GRAVE.includes(o.kind) || !o.cards?.length || !canPlugin()) return Promise.resolve(false);
-      if (!graveMod) return withTimeout(loadGrave(), loadMs, '墓地の演出の読み込み').then(() => (graveMod ? grave(root, o) : false), () => false); // 読み込み前なら、少し待ってから出す（間に合わなければ今回だけ飛ばす。false＝何も描かない）
+      if (!graveMod) { const off = waitGlow(root, o); return withTimeout(loadGrave(), loadMs, '墓地の演出の読み込み').then(() => { off(); return graveMod ? grave(root, o) : false; }, () => { off(); return false; }); } // 読み込み前なら、少し待ってから出す（間に合わなければ今回だけ飛ばす。false＝何も描かない）
       const env = deps.global || globalThis;
       for (const a of root.querySelector?.('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } } // 傾きの途中で測ると場所がずれる
       const view = boardWindow(root, env), now = view.view(), defs = new Map();
@@ -288,7 +290,7 @@ export function createFxPlugin(deps = {}) {
   async function summon(root, o) {
     try {
       if (!o || !SUMMON.includes(o.kind) || !o.cards?.length || !canPlugin()) return false;
-      if (!summonMod) return withTimeout(loadSummon(), loadMs, '召喚の演出の読み込み').then(() => (summonMod ? summon(root, o) : false), () => false); // 読み込み前なら、少し待ってから出す（アドバンス召喚の演出が飛ぶ件・先輩 12-21）
+      if (!summonMod) { const off = waitGlow(root, o); return withTimeout(loadSummon(), loadMs, '召喚の演出の読み込み').then(() => { off(); return summonMod ? summon(root, o) : false; }, () => { off(); return false; }); } // 読み込み前なら、少し待ってから出す（アドバンス召喚の演出が飛ぶ件・先輩 12-21）
       const env = deps.global || globalThis;
       for (const a of root.querySelector?.('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
       const view = boardWindow(root, env), now = view.view(), defs = new Map();
@@ -639,10 +641,12 @@ export function createFxPlugin(deps = {}) {
       const needLink = !!linkRow() && !!names?.length && !linkMod;
       const needChain = !!chainRow() && !!names?.length && !chainMod;
       if (!list.length && !needCast && !needGrave && !needSummon && !needGlow && !needLink && !needChain) return;
-      await sleep(warmDelayMs); // 盤が出て落ち着いてから始める（開いた直後の固まりを重ねない）
+      const early = Math.min(warmDelayMs, 1000); // 召喚・墓地の演出は、どの対戦でも最初の数手で使う（アドバンス召喚が約4秒止まった・先輩 12-21）ので、一番先に、少し早く読む
+      await sleep(early);
+      if (needSummon) { await loadSummon(); await sleep(warmGapMs); }
+      if (needGrave) { await loadGrave(); await sleep(warmGapMs); }
+      await sleep(Math.max(0, warmDelayMs - early)); // 残りは盤が落ち着いてから（開いた直後の固まりを重ねない）
       if (needCast) { await loadCast(); await sleep(warmGapMs); } // 発動の演出はどの魔法でも使うので、一番先に
-      if (needGrave) { await loadGrave(); await sleep(warmGapMs); } // 墓地へ行く演出はどの対戦でも使う
-      if (needSummon) { await loadSummon(); await sleep(warmGapMs); } // 召喚もどの対戦でも使う
       if (needGlow) { await loadGlow(); await sleep(warmGapMs); } // 効果発動の光もどの対戦でも使う
       if (needChain) { await loadChain(); await sleep(warmGapMs); } // チェーンの演出（2つ以上積まれた時）もどの対戦でも使う
       if (needLink) { await loadLink(); await sleep(warmGapMs); } // つながりの光（装備・ユニオン・永続罠）もどの対戦でも使う
