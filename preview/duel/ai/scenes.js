@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1921-6e89f3cd45';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1921-6e89f3cd45';
-import { DECKS } from '../data/decks.js?v=20261221-1921-6e89f3cd45';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1940-3da479ae50';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1940-3da479ae50';
+import { DECKS } from '../data/decks.js?v=20261221-1940-3da479ae50';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -333,8 +333,9 @@ export const SCENES          = [
   {
     id: 'fx-terra', title: '演出（案2）：テラ・フォーミング（電子盤の点々）', say: '手札のテラ・フォーミングを発動する',
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
-    sides: [{ hand: ['5537', FILLER], deck: ['7916', '4739'] }, { hand: [FILLER] }],
-    steps: [{ name: 'テラ・フォーミングを発動', spec: { do: 'activate', code: '5537' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+    hold: true, sides: [{ hand: ['5537', FILLER], deck: ['7916', '4739'] }, { hand: [FILLER] }],
+    steps: [{ name: 'テラ・フォーミングを発動', spec: { do: 'activate', code: '5537' }, shots: [300, 4000, 8000, 11000] },
+      { name: '3Dの中の札を押して選ぶ（出た時だけ）', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000] }],
   },
   {
     id: 'fx-dimension', title: '演出（案2）：ディメンション・マジック（電子盤の点々）', say: '場のモンスターがいる時に、手札のディメンション・マジックを発動する',
@@ -347,8 +348,9 @@ export const SCENES          = [
   {
     id: 'fx-foolish', title: '演出（案2）：おろかな埋葬（電子盤の点々）', say: '手札のおろかな埋葬で、デッキのモンスターを墓地へ送る',
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
-    sides: [{ hand: ['5236', FILLER], deck: ['4041', '4739'] }, { hand: [FILLER] }],
-    steps: [{ name: 'おろかな埋葬を発動', spec: { do: 'activate', code: '5236' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+    hold: true, sides: [{ hand: ['5236', FILLER], deck: ['4041', '4739'] }, { hand: [FILLER] }],
+    steps: [{ name: 'おろかな埋葬を発動', spec: { do: 'activate', code: '5236' }, shots: [300, 4000, 8000, 11000] },
+      { name: '3Dの中の札を押して選ぶ', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000] }],
   },
   {
     id: 'pick-foolish', title: '選ぶ所（ダイヤ）：デッキから選ぶ（おろかな埋葬）', say: '手札のおろかな埋葬で、デッキのモンスターを3Dの中でダイヤで選ぶ（背景の演出は止まらない）',
@@ -368,8 +370,10 @@ export const SCENES          = [
   {
     id: 'fx-dealing', title: '演出（案2）：暗黒界の取引（電子盤の点々）', say: '手札の暗黒界の取引を発動する',
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
-    sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
-    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+    hold: true, sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
+    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [300, 4000, 8000, 11000] },
+      { name: '捨てる札を押す（1回目：大きく）', spec: { do: 'click', sel: 'body > div [data-uid]', optional: true }, shots: [700, 1500] },
+      { name: 'もう一度押して決める', spec: { do: 'click', sel: 'body > div [data-uid]', optional: true }, shots: [900, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000] }],
   },
   {
     id: 'fx-sword', title: '演出（案2）：光の護封剣（電子盤・卓に残る）', say: '手札の光の護封剣を発動する。剣が卓に残る',
