@@ -10,7 +10,10 @@ const KEEP_GLOW = `
 #hand1 + canvas.hand3d { z-index: 4 !important; }
 /* PC：自分の手札の面は、下の操作欄（z-index 7）と名札（5）より下に（文字とボタンを隠さない） */
 @media (min-width: 861px) { #tray + canvas.hand3d { z-index: 4 !important; } }
-/* （12-21 先輩）スマホでも、使える札・新しい罠の枠は立体の札の絵そのものが出す（lab-hand3d の glow）。札の箱の枠を絵の上に重ねると、手前の札の上に枠が出る */`;
+@media (max-width: 860px) {
+  #hand0 .card.can, .hand-hold .hh-card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) !important; }
+  #hand0 .card.newtrap { box-shadow: 0 0 0 2px var(--trap, #c2558f), 0 0 14px var(--trap, #c2558f) !important; }
+}`;
 
 /* 遅い時に戻す目安：コマの間隔の真ん中が45ms超（約22コマ/秒より遅い）が、2回続いた時 */
 const SLOW_MS = 45, FRAMES = 90;
