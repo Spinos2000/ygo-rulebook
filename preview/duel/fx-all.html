@@ -92,10 +92,10 @@ if (card) {
     clearInterval(ready);
     /* 演出の間は、手札とボタンを下へ下げる（演出に手札がかぶらない）。終わると戻る */
     const lo = document.createElement('style'); lo.textContent = '.droot canvas.hand3d, .droot #tray, .droot #handHold, .droot #dock, .droot #ovBar { transition: transform .5s ease, opacity .4s ease }  .droot.fx-busy canvas.hand3d, .droot.fx-busy #tray, .droot.fx-busy #handHold, .droot.fx-busy #dock, .droot.fx-busy #ovBar { transform: translateY(46vh) !important; opacity: 0 !important; pointer-events: none }'; sr.appendChild(lo);
-    msg.hidden = true;
+    msg.textContent = "演出の準備中…";   /* 演出の部品を読み終わる前に手を始めると、その手は演出が出ない（差しこみ口は2.5秒だけ待つ）。点検の --warm と同じく、読み終わるまで待ってから始める */
     window.__fxmatDemo = { card, started: performance.now() };
     setInterval(tick, 250);
-    setTimeout(run, 2500);
+    setTimeout(() => { msg.hidden = true; run(); }, 10000);
   }, 200);
 }
 </script>
