@@ -33,7 +33,7 @@ const digi = m => { if (!m || !m.isShaderMaterial || m.userData.digi) return; m.
 import { seg, io, out, lerp } from './lab-common.js';
 import { begin, stage, tex, makeCard, CW, CH, cardBack, at3d, V } from './lab-momo.js?v=20261205230933';
 import { softMotes } from './lab-soft.js?v=20261205230933';
-import { cardDiamonds } from './lab-pickmark.js?v=20270303000000';
+import { cardDiamonds } from './lab-pickmark.js?v=20270304000000';
 import { bolts, stroke } from './lab-bolt45.js?v=20261212090000';
 const STAY = () => !!globalThis.__fx3d?.stay; // 見本だけ：墓地（除外）の置き場へ運ぶ所を止める（共通の墓地の演出 lab-grave45.js に置きかえる・12-14）
 

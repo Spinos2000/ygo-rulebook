@@ -9,7 +9,7 @@
 import { THREE } from './lab-3d.js';
 import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
-import { pickMarks } from './lab-pickmark.js?v=20270303000000';
+import { pickMarks } from './lab-pickmark.js?v=20270304000000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
 export const LIFT = 620, SHOW = 1220, LAND = 1640, END = 3100;
@@ -353,7 +353,7 @@ export function build(ctx) {
   const paintPick = (time) => {
     if (!pick) return;
     const now = performance.now(), k = io(clamp((now - pick.at0) / 450)) * (pick.doneAt ? 1 - clamp((now - pick.doneAt) / 300) : 1);
-    pick.list.forEach((G, i) => { if (G) pm.show(i, G, k, time); });
+    pick.list.forEach((G, i) => { if (G) pm.show(i, { ...G, noGem: true }, k, time); });
     pick.meshes.forEach((m, i) => { if (!m) return; m.visible = k > .004; m.material.opacity = k; m.position.z = .16 + Math.sin(time * 2.4 + i) * .03; });
     if (pick.doneAt && k <= 0) { pm.hideAll(); rowG.clear(); pick = null; }
   };

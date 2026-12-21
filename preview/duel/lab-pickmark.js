@@ -33,11 +33,12 @@ export function pickMarks(scene, camera, { max = 24, zScale = 1, gemScale = 1 } 
   const gems = Array.from({ length: max }, () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), gemMat); m.renderOrder = 3.45; m.visible = false; m.frustumCulled = false; scene.add(m); return m; });
   const rims = { own: frames(scene, max, ...SIDE.own), foe: frames(scene, max, ...SIDE.foe) };
   const ray = new THREE.Raycaster(), inv = new THREE.Matrix4(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), p = new THREE.Vector3();
-  let host = null, lastZ = 0;
+  let host = null, lastZ = 0; const shown = [];
   /** 候補 i の印を出す。G＝{ at:{x,y}（盤の面の中心）, w（札の横幅）, side } */
   const show = (i, G, k, clock) => {
     (rims[G.side === 'foe' ? 'foe' : 'own'])(i, G.at, G.w, k, clock);
-    const m = gems[i]; m.visible = k > .004; if (!m.visible) return;
+    shown[i] = k > .004;
+    const m = gems[i]; m.visible = k > .004 && !G.noGem; if (!m.visible) return;
     const pulse = .8 + .2 * Math.sin(clock * 5 + i * 1.7), bob = Math.sin(clock * 3.2 + i * 1.7) * .08, z = .42 * (G.w / .7) * zScale + bob;
     m.position.set(G.at.x, G.at.y, z); m.scale.set(G.w * .2 * gemScale, G.w * .2 * gemScale, G.w * .38 * gemScale * k); m.rotation.set(0, 0, clock * 2.2 + i); gemMat.opacity = k * pulse; lastZ = z;
   };
@@ -50,11 +51,11 @@ export function pickMarks(scene, camera, { max = 24, zScale = 1, gemScale = 1 } 
     let best = -1, bd = 1e9;
     for (const zz of [0, lastZ]) {   // 札の面と、ダイヤの高さの2つの面で測る
       plane.constant = -zz; if (!ray.ray.intersectPlane(plane, p)) continue;
-      list.forEach((G, i) => { if (!G || !gems[i].visible) return; const dx = Math.abs(p.x - G.at.x), dy = Math.abs(p.y - G.at.y), ok = zz === 0 ? dx < G.w * .56 && dy < G.w * CR * .56 : dx < G.w * .3 && dy < G.w * .3; if (ok) { const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } } });
+      list.forEach((G, i) => { if (!G || !shown[i]) return; const dx = Math.abs(p.x - G.at.x), dy = Math.abs(p.y - G.at.y), ok = zz === 0 ? dx < G.w * .56 && dy < G.w * CR * .56 : dx < G.w * .3 && dy < G.w * .3; if (ok) { const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } } });
     }
     return best;
   };
-  return { show, hit, gems, setHost(el) { host = el; }, hideAll() { for (const g of gems) g.visible = false; for (const s of ['own', 'foe']) for (let i = 0; i < max; i++) rims[s](i, { x: 0, y: 0 }, 1, 0, 0); } };
+  return { show, hit, gems, setHost(el) { host = el; }, hideAll() { shown.fill(false); for (const g of gems) g.visible = false; for (const s of ['own', 'foe']) for (let i = 0; i < max; i++) rims[s](i, { x: 0, y: 0 }, 1, 0, 0); } };
 }
 
 /**
@@ -94,14 +95,13 @@ export function chooser(scene, camera, opt = {}) {
 }
 
 /** 扇・手札の札（DOM）にダイヤを付け外しする。ダイヤは札そのものの子なので、札と一緒に傾き・動く（別の層に重ねない）。見た目は web/duel-ui.js の .pm と同じ。els は要素の配列（canvas は子を持てないので不可） */
-const PM_CSS = '.lab-pm{position:absolute;left:50%;top:-18px;width:24px;height:31px;margin-left:-12px;z-index:7;pointer-events:none;filter:drop-shadow(0 0 5px #8a4cff) drop-shadow(0 2px 2px rgba(0,0,0,.55));animation:labPmBob 1.1s ease-in-out infinite}.lab-pm>i{display:block;width:100%;height:100%;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:linear-gradient(135deg,#fff 0%,#ffe08a 28%,#a67bff 62%,#6a3bd6 100%)}@keyframes labPmBob{50%{transform:translateY(-4px)}}@media (prefers-reduced-motion:reduce){.lab-pm{animation:none}}';
+/* 札を横に並べて選ぶ画面（12-21 先輩「この画面はダイヤいらない」）：ダイヤは出さず、選べる札そのものの縁が光る（札の持ち物。別の層は重ねない）。名前は今までのまま */
+const PM_CSS = '.lab-pm-glow>canvas,canvas.lab-pm-glow{animation:labPmGlow 1.1s ease-in-out infinite}@keyframes labPmGlow{0%,100%{filter:drop-shadow(0 0 3px #d9c8ff) drop-shadow(0 0 7px #8a4cff)}50%{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 15px #a67bff)}}@media (prefers-reduced-motion:reduce){.lab-pm-glow>canvas,canvas.lab-pm-glow{animation:none;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #8a4cff)}}';
 export function cardDiamonds(els, on) {
   for (const e of els) {
     if (!e || !e.ownerDocument) continue;
     const doc = e.ownerDocument;
     if (on && !doc.getElementById('lab-pm-css')) { const s = doc.createElement('style'); s.id = 'lab-pm-css'; s.textContent = PM_CSS; doc.head.appendChild(s); }
-    const have = e.querySelector(':scope > .lab-pm');
-    if (on && !have) { const m = doc.createElement('span'); m.className = 'lab-pm'; m.setAttribute('aria-hidden', 'true'); m.innerHTML = '<i></i>'; e.appendChild(m); }
-    else if (!on && have) have.remove();
+    e.classList.toggle('lab-pm-glow', !!on);
   }
 }
