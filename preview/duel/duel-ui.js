@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1913-bbe160cb6b';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1921-6e89f3cd45';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -692,6 +692,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.hn-holo .dock-status #actor, .droot.hn-holo .dock-status #actorHint, .droot.hn-holo .dock-status #oppInfo { color: #fff !important; font-weight: 700 !important; text-shadow: 0 0 3px #04122c, 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.95), 0 1px 2px #04122c !important }
 .droot.hn-holo .dock-status { background: rgba(6,20,52,.72); border-radius: 10px; padding: 4px 10px; width: fit-content; max-width: calc(100% - 280px); box-shadow: 0 0 8px rgba(90,200,255,.45) }
 .droot.hn-holo .dock-status:not(:has(:not(:empty))) { display: none }
+@media (min-width: 861px) { .droot.hn-holo .dock-status { box-sizing: border-box; min-height: 30px } }
+@media (max-width: 860px) { .droot.hn-holo .dock-status { box-sizing: border-box; min-height: 39px } .droot.hn-holo .dock-status:not(:has(:not(:empty))) { display: block; visibility: hidden } } /* 先輩 12-21：状態の文が1行になる（自分の番）と欄が19px低くなり、卓が3.5pxずれる。空でも同じ高さを取る（見えないだけ） */
 /* ?btn=oval（デモ版）：細い楕円＋中央の正円。手札あり＝NEXT｜CHAIN｜END、下げた形＝四分割＋MENU。英語だけ（700）、手札にかぶらない細さ */
 #ovBar { display: none }
 .droot.btn-oval #hnBar { display: none !important }
@@ -1634,7 +1636,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261221-1913</p>
+    <p class="menu-note ver">版：20261221-1921</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

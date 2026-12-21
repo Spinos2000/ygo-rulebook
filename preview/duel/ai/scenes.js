@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1913-bbe160cb6b';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1913-bbe160cb6b';
-import { DECKS } from '../data/decks.js?v=20261221-1913-bbe160cb6b';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1921-6e89f3cd45';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1921-6e89f3cd45';
+import { DECKS } from '../data/decks.js?v=20261221-1921-6e89f3cd45';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -11,7 +11,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                    
                        
                   
-                                                             
+                                                                                              
                                                
                                     
                                     
@@ -151,6 +151,12 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER] }, { hand: [FILLER, FILLER] }],
     cpu: [],
     steps: [{ name: '操作の形にする', spec: { do: 'view', mode: 'ops' }, shots: [300] }, { name: '自分の番になる', spec: { do: 'wait' }, shots: [1500, 3500, 6000] }],
+  },
+  {
+    id: 'flip-metamorpot', title: 'リバース効果：メタモルポット（戦闘でリバース）', say: '自分が攻撃 → 相手の裏守備のメタモルポットがリバース → お互い手札を全部捨てて5枚引く',
+    check: '①メタモルポットが光り、名前と効果がセリフ欄に出る ②お互いの手札が墓地へ ③5枚引く、が順に見える。終わった画面に飛ばない',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER, FILLER] }, { mzone: [{ code: '4597', down: true }], hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '4597' }, shots: [300, 700, 1000, 1250, 1500, 1750, 2000, 2300, 2700, 3200, 4000, 5500, 8000] }],
   },
   {
     id: 'attack-break', title: '攻撃が通って割れる', say: '攻撃宣言のあと、間を置いてから割れるように（先輩 12-17）',
@@ -514,7 +520,7 @@ export function buildScene(sc       )            {
     for (const code of side.hand || []) moveCard(s, take(code), 'hand');
     (side.mzone || []).forEach((m, i) => {
       const code = typeof m === 'string' ? m : m.code, u = take(code);
-      moveCard(s, u, 'mzone', { index: i, faceUp: true, position: typeof m === 'string' ? 'atk' : m.pos || 'atk', controller: p });
+      moveCard(s, u, 'mzone', { index: i, faceUp: typeof m === 'string' ? true : !m.down, position: typeof m === 'string' ? 'atk' : m.down ? 'def' : m.pos || 'atk', controller: p });
       s.cards[u].enteredTurn = -1;
     });
     (side.set || []).forEach((code, i) => { const u = take(code); moveCard(s, u, 'szone', { index: i, faceUp: false, controller: p }); s.cards[u].enteredTurn = -1; });
