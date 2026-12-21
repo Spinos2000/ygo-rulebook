@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1743-864b18e62b';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1743-864b18e62b';
-import { DECKS } from '../data/decks.js?v=20261221-1743-864b18e62b';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1802-917a67b054';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1802-917a67b054';
+import { DECKS } from '../data/decks.js?v=20261221-1802-917a67b054';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -28,7 +28,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                                                                                                                                                            
+                                                                                                                                                                                                                                                                                                                
                                                                    
                         
                                                                     
@@ -331,6 +331,21 @@ export const SCENES          = [
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
     sides: [{ hand: ['5236', FILLER], deck: ['4041', '4739'] }, { hand: [FILLER] }],
     steps: [{ name: 'おろかな埋葬を発動', spec: { do: 'activate', code: '5236' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'pick-foolish', title: '選ぶ所（ダイヤ）：デッキから選ぶ（おろかな埋葬）', say: '手札のおろかな埋葬で、デッキのモンスターを3Dの中でダイヤで選ぶ（背景の演出は止まらない）',
+    check: 'デッキの候補が3Dの中に並び、ダイヤで選べる。選ぶと墓地へ送られる',
+    hold: true, sides: [{ hand: ['5236', FILLER], deck: ['4041', '6118', '7094', '4739'] }, { hand: [FILLER] }],
+    steps: [{ name: 'おろかな埋葬を発動', spec: { do: 'activate', code: '5236' }, shots: [2500, 5000, 8000] },
+      { name: '3Dの中の札を押して選ぶ', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 2500, 5000, 8000] }],
+  },
+  {
+    id: 'pick-dealing', title: '選ぶ所：暗黒界の取引（引く→卓に戻る→捨てる札を3Dの中で選ぶ）', say: '手札の暗黒界の取引を発動。引いたあと、捨てる札を3Dの中で選ぶ（途切れず1回で流れる）',
+    check: '引く→卓に戻る→捨てる札を選ぶ、が途切れず続く。選んだ札が墓地へ行く',
+    hold: true, sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
+    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [3000, 7000, 11000] },
+      { name: '捨てる札を押す（1回目：大きく）', spec: { do: 'click', sel: 'body > div [data-uid]' }, shots: [700, 1500] },
+      { name: 'もう一度押して決める', spec: { do: 'click', sel: 'body > div [data-uid]' }, shots: [900, 3000, 6000] }],
   },
   {
     id: 'fx-dealing', title: '演出（案2）：暗黒界の取引（電子盤の点々）', say: '手札の暗黒界の取引を発動する',
