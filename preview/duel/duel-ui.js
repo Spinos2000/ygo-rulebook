@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1723-021ecd34d1';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1743-864b18e62b';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1119,7 +1119,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 }
 .aim-layer { position: fixed; inset: 0; z-index: 35; touch-action: none }
 .aim-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible }
-.aim-layer svg path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 6; filter: drop-shadow(0 0 4px rgba(0,0,0,.6)); animation: aimDash .6s linear infinite }
+/* 先輩 12-21：矢印は細く長く、分かりやすく（置く・攻撃・対象の3つとも）。細い線＋長い点線＋白いふち＋細長い矢じり */
+.aim-layer svg path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 14 7; filter: drop-shadow(0 0 1.5px rgba(255,255,255,.95)) drop-shadow(0 0 5px rgba(0,0,0,.75)); animation: aimDashL .7s linear infinite }
+@keyframes aimDashL { to { stroke-dashoffset: -21 } }
 .aim-layer svg marker path { fill: var(--accent); stroke: none; animation: none }
 @keyframes aimDash { to { stroke-dashoffset: -13 } }
 .aim-tip { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: rgba(10,14,20,.82); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; white-space: nowrap; pointer-events: none }
@@ -1148,7 +1150,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .phase-cue b { font-family: var(--display); font-size: clamp(1.2rem, 5.5vw, 1.8rem); white-space: nowrap }
 @keyframes phaseCue { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.9) } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, -60%) } }
 .tg-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 33; pointer-events: none; overflow: visible }
-.tg-line { fill: none; stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; animation: aimDash .6s linear infinite; filter: drop-shadow(0 0 4px rgba(0,0,0,.6)) }
+.tg-line { fill: none; stroke-width: 2; stroke-dasharray: 14 7; stroke-linecap: round; animation: aimDashL .7s linear infinite; filter: drop-shadow(0 0 1.5px rgba(255,255,255,.95)) drop-shadow(0 0 5px rgba(0,0,0,.75)) }
 .tg-line.opp, .tg-ring.opp { stroke: #ff6b6b } .tg-head.opp { fill: #ff6b6b }
 .tg-line.me, .tg-ring.me { stroke: var(--accent) } .tg-head.me { fill: var(--accent) }
 .tg-ring { fill: none; stroke-width: 3; stroke-dasharray: 6 4; animation: aimDash .6s linear infinite }
@@ -1632,7 +1634,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261221-1723</p>
+    <p class="menu-note ver">版：20261221-1743</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
