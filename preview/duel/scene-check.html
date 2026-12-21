@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261221-1619-8ed0dafe3d';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261221-1619-8ed0dafe3d';
-import { cpuDecide } from './ai/cpu.js?v=20261221-1619-8ed0dafe3d';
+import { mountDuel } from './embed.js?v=20261221-1649-727cde092f';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261221-1649-727cde092f';
+import { cpuDecide } from './ai/cpu.js?v=20261221-1649-727cde092f';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -154,6 +154,7 @@ if (!sc) {
         return { ok: true, tap: { x, y, sel: sp.sel, blocked: okHit ? '' : nm(top) } };
       }
       if (sp.do === 'click') { const f = innerWidth < 600 && sp.n ? sp.n : sp, x = Math.round(innerWidth * f.fx), y = Math.round(innerHeight * f.fy); let t = document.elementFromPoint(x, y); const sr = host.shadowRoot && host.shadowRoot.elementFromPoint(x, y); const hit = t && (t.tagName === 'BUTTON' || (t.closest && t.closest('#dimension'))); return { ok: true, tap: { x, y, sel: '(画面の' + Math.round(sp.fx * 100) + '%,' + Math.round(sp.fy * 100) + '%)', blocked: hit ? '' : ((t ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') + '.' + String(t.className && t.className.baseVal === undefined ? t.className : '').trim().split(/\s+/).slice(0, 2).join('.') : '無し') + ' / 中:' + (sr ? sr.tagName.toLowerCase() + '.' + String(sr.className && sr.className.baseVal === undefined ? sr.className : '').trim().split(/\s+/).slice(0, 2).join('.') : '無し')) } }; } // 画面の割合の場所を、そのまま押す（3Dの中の札など）
+      if (sp.do === 'asksay') return a.askSay() ? { ok: true } : { ok: false, msg: '相手の場に札が無い' };
       if (sp.do === 'dimpick') return a.dimPick() || sp.optional ? { ok: true } : { ok: false, msg: '3Dの選びが出ていない' }; // 3Dの選びを、先頭の候補で選び終える（点検用）
       if (sp.do === 'select') { const S = a.state(), u = S.players[0].hand.find(x => S.cards[x].code === sp.code); if (u === undefined) return { ok: false, msg: '手札に無い' }; a.select(u); return { ok: true }; } // 手札の札を選んだ形にする（説明欄が開く）
       if (sp.do === 'pile') { a.pile(sp.who, sp.kind); return { ok: true }; }

@@ -342,10 +342,11 @@ export function createFxPlugin(deps = {}) {
    * 描く面は画面に貼りついているので、光を出した後に画面が動く（スクロール・盤の伸び縮み）と、枠だけ元の場所に残っていた。
    * attach(描く面)＝出した時の盤と札の位置を覚える／step(時刻)＝毎コマ、盤が動いた分だけ描く面もずらす。大きさや札の並びが変わって落ち着いたら true（呼んだ側が作り直す）
    * hand＝手札の札（盤ではなく、その札について行く） */
-  function follower(root, env, uids, { hand = false } = {}) {
+  function follower(root, env, uids, { hand = false, pile = null } = {}) {
+    if (pile) hand = true; // 墓地の束の光：束の四角そのものに付けて動かす（束が動いても、枠が右隣へずれて残らない。先輩 12-21）
     let canvas = null, base = null, pend = null, since = 0, shifted = false;
     const read = () => {
-      const card = u => root.querySelector(`#board [data-uid="${u}"]`) || root.querySelector(`#hand0 [data-uid="${u}"], #hand1 [data-uid="${u}"]`);
+      const card = u => (pile ? root.querySelector(`#board [data-pile="${pile}"]`) : null) || root.querySelector(`#board [data-uid="${u}"]`) || root.querySelector(`#hand0 [data-uid="${u}"], #hand1 [data-uid="${u}"]`);
       const a = (hand ? card(uids[0]) : root.querySelector('#board'))?.getBoundingClientRect();
       if (!a || !a.width) return null;
       const H = env.innerHeight || 0, geo = [a.width, a.height]; let cut = false, box = null, n = 0; // box＝結んでいる札をまとめて囲む四角（札が全部ある時だけ使う）
@@ -402,9 +403,9 @@ export function createFxPlugin(deps = {}) {
       const zone = o.at === 'hand' || o.at === 'grave' ? o.at : inPlay; // 手札・墓地で発動する効果は、その場所で光らせる（部品が手札の札の形・墓地の束の一番上に合わせる。相手の手札は縁だけ）
       if (!zone) return false;
       const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
-      const follow = follower(root, env, [o.uid], { hand: zone === 'hand' });
+      const follow = follower(root, env, [o.uid], { hand: zone === 'hand', pile: zone === 'grave' ? `${o.owner ?? 0}:gy` : null });
       const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { canvas.style.zIndex = '20'; root.appendChild(canvas); follow.attach(canvas); } };
-      const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone, ...(zone === 'grave' ? { owner: (o.owner ?? 0) === bottom ? 0 : 1 } : {}) }] });
+      const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone, ...(zone === 'grave' ? { owner: o.owner ?? 0 } : {}) }] }); // 墓地の束の名前は「持ち主の番号:gy」（画面の上下の番号ではない）。自分が後攻の時、自分の墓地の光が相手の墓地に付いていた（先輩 12-21）
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }
       const g = { api, stopped: false }; glows.set(o.uid, g);
       const raf = env.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));

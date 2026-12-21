@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261221-1619-8ed0dafe3d';
-import { SCRIPTS } from '../cards/index.js?v=20261221-1619-8ed0dafe3d';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261221-1649-727cde092f';
+import { SCRIPTS } from '../cards/index.js?v=20261221-1649-727cde092f';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -237,7 +237,8 @@ export function createTokens(x     , code        , n        , position          
     const uid = s.nextUid++;
     s.cards[uid] = { uid, code, owner: player, controller: player, zone: 'none', index: 0, serial: 0, faceUp: true, position: null, enteredTurn: null, positionChangedTurn: null,
       attackedTurn: null, counters: {}, equippedTo: null, equipSerial: null, equipBy: null, link: null, linkSerial: null, proper: false, summoning: false, noAttack: false, pub: false }            ;
-    moveCard(s, uid, 'mzone', { index: z[0], faceUp: true, position, controller: player });
+    const zi = pickMZone(x, uid, player); // 出すマスは、空きが2つ以上ある時は自分で選ぶ（先輩 12-21：トークンも）
+    moveCard(s, uid, 'mzone', { index: zi, faceUp: true, position, controller: player });
     const c = s.cards[uid]; c.summonedHow = 'special'; c.summonedTurn = s.turn;
     res.push(uid);
   }

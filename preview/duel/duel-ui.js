@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1619-8ed0dafe3d';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1649-727cde092f';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -365,6 +365,13 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 /* ロマンの台詞：画面の中央に大きく */
 /* 「考え中…」は相手のキャラのセリフ欄（上の端）に出す。中央のLP・タイマーの帯には出さない（先輩 12-18）。セリフが出ている間は、セリフを優先 */
 #thinkSay { position: fixed; left: 50%; top: max(4px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 44; pointer-events: none; text-align: center; width: min(96vw, 640px); max-height: 46px; overflow: hidden }
+/* 相手が使った札（先輩 12-21：卓の上の帯をやめて、相手のセリフ欄へ。名前と効果の全文） */
+#askSay { position: fixed; left: 50%; top: max(4px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 44; width: min(96vw, 640px); box-sizing: border-box; padding: 6px 12px 8px; border-radius: 12px; background: rgba(20,12,8,.92); color: #fff; text-align: left; pointer-events: none }
+#askSay .speech-who { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--edge); border-radius: 999px; padding: 0 6px; margin: 0 6px 0 0; vertical-align: middle }
+#askSay .as-name { display: inline; font-family: var(--display); font-size: clamp(.9rem, 3.8vw, 1.1rem); font-weight: 800; line-height: 1.3 }
+#askSay .as-text { margin-top: 3px; font-size: clamp(.8rem, 3.4vw, .95rem); font-weight: 600; line-height: 1.45; max-height: 28vh; overflow: auto; pointer-events: auto; overscroll-behavior: contain }
+#askSay[hidden], .droot:has(.overlay:not([hidden])) #askSay { display: none }
+.droot #askDlg.hnb { display: none !important }
 #thinkSay .speech-who { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--edge); border-radius: 999px; padding: 0 6px; margin: 0 6px 0 0; vertical-align: middle }
 #thinkSay .speech-text { display: inline; padding: 3px 10px; border-radius: 10px; background: rgba(20,12,8,.9); color: #fff; font-family: var(--display); font-size: clamp(.82rem, 3.6vw, 1.05rem); font-weight: 800; line-height: 1.3 }
 #thinkSay .speech-text::after { content: ""; display: inline-block; width: 0; overflow: hidden; vertical-align: bottom; animation: dots 1.2s steps(4) infinite }
@@ -1613,7 +1620,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261221-1619</p>
+    <p class="menu-note ver">版：20261221-1649</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
@@ -1630,6 +1637,7 @@ ${HV_MARKUP}
 <div id="toast" role="status" hidden></div>
 <div id="speech" hidden aria-live="polite"><div class="speech-who"></div><div class="speech-text"></div></div>
 <div id="thinkSay" hidden aria-live="polite"><div class="speech-who"></div><div class="speech-text">考え中…</div></div>
+<div id="askSay" hidden aria-live="polite"><div class="speech-who"></div><div class="as-name"></div><div class="as-text" tabindex="0"></div></div>
 <div class="overlay ask" id="askDlg" hidden role="dialog" aria-modal="true" aria-labelledby="askTitle"><div class="box ask-box" id="askBox"></div></div>
 <div class="overlay" id="reviewDlg" hidden role="dialog" aria-modal="true" aria-labelledby="reviewTitle"><div class="box" id="reviewBox"></div></div>
 </div>

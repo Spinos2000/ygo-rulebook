@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1619-8ed0dafe3d';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1619-8ed0dafe3d';
-import { DECKS } from '../data/decks.js?v=20261221-1619-8ed0dafe3d';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1649-727cde092f';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1649-727cde092f';
+import { DECKS } from '../data/decks.js?v=20261221-1649-727cde092f';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -28,7 +28,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                                                                                                                        
+                                                                                                                                                                                                                                                           
                                                                    
                         
                                                                     
@@ -246,6 +246,26 @@ export const SCENES          = [
     steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }],
   },
   {
+    id: 'ask-opp-say', title: '相手が召喚した札を、相手のセリフ欄に（卓の上の帯・緑の発動ボタンは出さない）', say: '相手がボマー・ドラゴンを召喚。自分は伏せた神の宣告で返せる。札の名前と効果の全文が、相手のセリフ欄に出る',
+    check: '卓の上に［確認］の帯が出ない。画面下に緑の「〜を発動」ボタンが出ない。上に相手の名前＋「ボマー・ドラゴン」＋効果の全文（長ければ中で動かして読める）',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { mzone: ['5511'], hand: [FILLER] }],
+    hold: true,
+    steps: [{ name: '相手の札を、相手のセリフ欄に出す（点検用）', spec: { do: 'asksay' }, shots: [300, 1500, 3000] }],
+  },
+  {
+    id: 'ask-long-text', title: '長い効果の板が、下のボタンの後ろに隠れない（デビルズ・サンクチュアリ）', say: '相手がデビルズ・サンクチュアリを発動。長い文の板の最後の行まで、下の楕円ボタンの上に全部見える',
+    check: '紺色の板の最後の行「または、LPを払わずにこのトークンを破壊する。」と板の下の端が、下のボタン（正円・輪を含む）の上に見える',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { hand: ['5632', FILLER] }],
+    cpu: [{ code: '5632', zone: 'hand' }], hold: true,
+    steps: [{ name: 'CPUの発動を待つ', spec: { do: 'wait' }, shots: [2500, 4000] }, { name: '板の「▼」を押して全文にする', spec: { do: 'tap', sel: '#chain .ch-more', optional: true }, shots: [600, 1800] }],
+  },
+  {
+    id: 'sheet-long', title: '詳細の板：長い文の最後の行と発動ボタンが、下のボタンの上に全部見える（デビルズ・サンクチュアリ）', say: '手札のデビルズ・サンクチュアリを選ぶ。説明の板の最後の行と［発動］が、下の楕円ボタンに隠れない',
+    check: '板の最後の行「または、LPを払わずにこのトークンを破壊する。」と下の端が、下のボタン（正円・輪を含む）の上に見える',
+    hold: true, sides: [{ hand: ['5632', FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: '手札のデビルズ・サンクチュアリを選ぶ', spec: { do: 'select', code: '5632' }, shots: [800, 2000] }],
+  },
+  {
     id: 'chain-ask', title: 'チェーンできる場面：相手の月の書に、伏せた神の宣告でチェーン', say: '相手が月の書を発動した時、自分の伏せ罠（神の宣告）でチェーンできる。楕円＋正円のデモ版（?btn=oval）では、正円を長押し→YES（光る札をタップ）／NO',
     check: '相手の発動の確認の帯が出て、下の正円（CHAIN）が橙に光る。長押しで左YES・右NOが開く',
     first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { hand: ['5432', FILLER] }],
@@ -359,10 +379,24 @@ export const SCENES          = [
     id: 'pick-gy', title: '選ぶ所（ダイヤ）：墓地から選ぶ（死者蘇生）', say: '手札の死者蘇生で、墓地のモンスターを選ぶ',
     check: '扇の選べる札それぞれの上にダイヤの印が浮く。タップすると色が変わる',
     hold: true, sides: [{ hand: ['4842', FILLER], gy: ['4041', '6118'] }, { hand: [FILLER], gy: ['7094'] }],
-    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [2500, 4500] }, { name: '1枚目を押す', spec: { do: 'tap', sel: '.fan-area .card:not(.dim)' }, shots: [800] },
-      { name: '（スマホは）もう一度押して決める', spec: { do: 'tap', sel: '.fan-area .card:not(.dim)', optional: true }, shots: [3000, 6000, 9000] },
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [2500, 4500, 7000] }, { name: '墓地の1枚目を、発動の光の中で押す', spec: { do: 'click', fx: 0.285, fy: 0.38, n: { fx: 0.32, fy: 0.38 } }, shots: [900, 2500] },
       { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 } }, shots: [900, 1800] },
       { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.18, fy: 0.59, n: { fx: 0.245, fy: 0.526 } }, shots: [900, 3000, 6000, 9000] }],
+  },
+  {
+    id: 'pick-prem', title: '選ぶ所（ダイヤ）：出すマスを3Dの中で選ぶ（早すぎた埋葬）', say: '手札の早すぎた埋葬で、墓地のモンスターを選び、出すマスを3Dの中で選ぶ',
+    check: '扇で選ぶ→3Dの中の空きマスのダイヤを押す→選んだマスに降りる。向きは選ばない（攻撃表示）',
+    hold: true, sides: [{ hand: ['4966', FILLER], gy: ['4041', '6118'] }, { hand: [FILLER], gy: ['7094'] }],
+    steps: [{ name: '早すぎた埋葬を発動', spec: { do: 'activate', code: '4966' }, shots: [2500, 4500] }, { name: '墓地の1枚目を、発動の光の中で押す', spec: { do: 'click', fx: 0.32, fy: 0.38, n: { fx: 0.4, fy: 0.38 } }, shots: [900, 2500] },
+      { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 } }, shots: [900, 3000, 6000, 9000] }],
+  },
+  {
+    id: 'pick-token', title: '選ぶ所（ダイヤ）：トークンを出すマスを選ぶ（デビルズ・サンクチュアリ）', say: '手札のデビルズ・サンクチュアリを発動。メタルデビル・トークンの向きを選び、出すマスをダイヤで選ぶ',
+    check: '向きを選んだあと、空きマスにダイヤが浮く。押したマスにトークンが出る',
+    hold: true, sides: [{ hand: ['5632', FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'デビルズ・サンクチュアリを発動', spec: { do: 'activate', code: '5632' }, shots: [1500, 3500] },
+      { name: '向き（表側攻撃表示）を押す', spec: { do: 'tap', sel: 'button[data-ans="0"]' }, shots: [1200, 2500] },
+      { name: '出すマスを押す（左から3番目）', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [1500, 3500] }],
   },
   {
     id: 'pick-dim', title: '選ぶ所（ダイヤ）：リリースする自分のモンスター（ディメンション・マジック）', say: '手札のディメンション・マジックで、リリースする自分のモンスターを選ぶ',
@@ -398,7 +432,7 @@ export const SCENES          = [
   {
     id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',
     check: '召喚・伏せ・伏せの3手が、0.7秒以上あいて、1枚ずつ相手の扇から置き場へ動いて置かれる。伏せは裏のまま',
-    first: 1, turn: 3, sides: [{ hand: [FILLER, FILLER] }, { hand: ['5244', '4821', '4861', FILLER, FILLER] }],
+    first: 1, turn: 3, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER] }, { hand: ['5244', '4821', '4861', FILLER, FILLER] }],
     cpu: [{ code: '5244', act: 'normalSummon' }, { code: '4821', act: 'setSpellTrap' }, { code: '4861', act: 'setSpellTrap' }],
     steps: [{ name: 'CPUの3手を見る', spec: { do: 'wait' }, shots: [300, 900, 1500, 2100, 2700, 3300, 3900, 4500, 5100, 5700, 6300, 7000] }],
   },
