@@ -239,7 +239,7 @@ export function createFxPlugin(deps = {}) {
   function grave(root, o) {
     try {
       if (!o || !GRAVE.includes(o.kind) || !o.cards?.length || !canPlugin()) return Promise.resolve(false);
-      if (!graveMod) { loadGrave(); return Promise.resolve(false); }
+      if (!graveMod) return withTimeout(loadGrave(), loadMs, '墓地の演出の読み込み').then(() => (graveMod ? grave(root, o) : false), () => false); // 読み込み前なら、少し待ってから出す（間に合わなければ今回だけ飛ばす。false＝何も描かない）
       const env = deps.global || globalThis;
       for (const a of root.querySelector?.('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } } // 傾きの途中で測ると場所がずれる
       const view = boardWindow(root, env), now = view.view(), defs = new Map();
@@ -288,7 +288,7 @@ export function createFxPlugin(deps = {}) {
   async function summon(root, o) {
     try {
       if (!o || !SUMMON.includes(o.kind) || !o.cards?.length || !canPlugin()) return false;
-      if (!summonMod) { loadSummon(); return false; }
+      if (!summonMod) return withTimeout(loadSummon(), loadMs, '召喚の演出の読み込み').then(() => (summonMod ? summon(root, o) : false), () => false); // 読み込み前なら、少し待ってから出す（アドバンス召喚の演出が飛ぶ件・先輩 12-21）
       const env = deps.global || globalThis;
       for (const a of root.querySelector?.('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
       const view = boardWindow(root, env), now = view.view(), defs = new Map();
@@ -403,7 +403,7 @@ export function createFxPlugin(deps = {}) {
       const zone = o.at === 'hand' || o.at === 'grave' ? o.at : inPlay; // 手札・墓地で発動する効果は、その場所で光らせる（部品が手札の札の形・墓地の束の一番上に合わせる。相手の手札は縁だけ）
       if (!zone) return false;
       const bottom = (now.zones['0:st:2']?.top ?? 1) >= (now.zones['1:st:2']?.top ?? 0) ? 0 : 1;
-      const follow = follower(root, env, [o.uid], { hand: zone === 'hand', pile: zone === 'grave' ? `${o.owner ?? 0}:gy` : null });
+      const follow = follower(root, env, [o.uid], { hand: zone === 'hand' });
       const host = { fx3dRoot: () => root, fx3dView: () => view.view(), fx3dBack: () => deps.backImg(), fx3dCard: () => deps.backImg(), fx3dHide: () => {}, fx3dOverlay: canvas => { canvas.style.zIndex = '20'; root.appendChild(canvas); follow.attach(canvas); } };
       const api = glowMod.build({ host, kind, cards: [{ uid: o.uid, code: null, seat: (o.owner ?? 0) === bottom ? 0 : 1, zone, ...(zone === 'grave' ? { owner: o.owner ?? 0 } : {}) }] }); // 墓地の束の名前は「持ち主の番号:gy」（画面の上下の番号ではない）。自分が後攻の時、自分の墓地の光が相手の墓地に付いていた（先輩 12-21）
       try { api.draw(0); } catch (e) { api.dispose(); throw e; }

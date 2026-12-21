@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1649-727cde092f';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1649-727cde092f';
-import { DECKS } from '../data/decks.js?v=20261221-1649-727cde092f';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1712-2fe18ea896';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1712-2fe18ea896';
+import { DECKS } from '../data/decks.js?v=20261221-1712-2fe18ea896';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -28,7 +28,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                                                                                                                                           
+                                                                                                                                                                                                                                                                            
                                                                    
                         
                                                                     
@@ -270,7 +270,9 @@ export const SCENES          = [
     check: '相手の発動の確認の帯が出て、下の正円（CHAIN）が橙に光る。長押しで左YES・右NOが開く',
     first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { hand: ['5432', FILLER] }],
     cpu: [{ code: '5432', zone: 'hand' }], hold: true,
-    steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500, 4000] }],
+    steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500, 4000] },
+      { name: '窓を押して開く（全文）', spec: { do: 'tap', sel: '#chain .ch-more' }, shots: [800, 1800] },
+      { name: 'もう一度押して閉じる', spec: { do: 'tap', sel: '#chain .ch-more' }, shots: [800] }],
   },
   {
     id: 'fx-hole', title: '演出（案2）：ブラック・ホール（電子盤の点々）', say: '手札のブラック・ホールを発動。電子盤の卓のまま、渦と光が点々で流れ、黒い穴が卓の真ん中に出る（手札とボタンは下がる）',
@@ -379,16 +381,16 @@ export const SCENES          = [
     id: 'pick-gy', title: '選ぶ所（ダイヤ）：墓地から選ぶ（死者蘇生）', say: '手札の死者蘇生で、墓地のモンスターを選ぶ',
     check: '扇の選べる札それぞれの上にダイヤの印が浮く。タップすると色が変わる',
     hold: true, sides: [{ hand: ['4842', FILLER], gy: ['4041', '6118'] }, { hand: [FILLER], gy: ['7094'] }],
-    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [2500, 4500, 7000] }, { name: '墓地の1枚目を、発動の光の中で押す', spec: { do: 'click', fx: 0.285, fy: 0.38, n: { fx: 0.32, fy: 0.38 } }, shots: [900, 2500] },
-      { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 } }, shots: [900, 1800] },
-      { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.18, fy: 0.59, n: { fx: 0.245, fy: 0.526 } }, shots: [900, 3000, 6000, 9000] }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [2500, 4500, 7000] }, { name: '墓地の1枚目を、発動の光の中で押す', spec: { do: 'click', fx: 0.285, fy: 0.38, n: { fx: 0.32, fy: 0.38 }, three: true }, shots: [900, 2500] },
+      { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 }, three: true }, shots: [900, 1800] },
+      { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.18, fy: 0.59, n: { fx: 0.245, fy: 0.526 }, three: true }, shots: [900, 3000, 6000, 9000] }],
   },
   {
     id: 'pick-prem', title: '選ぶ所（ダイヤ）：出すマスを3Dの中で選ぶ（早すぎた埋葬）', say: '手札の早すぎた埋葬で、墓地のモンスターを選び、出すマスを3Dの中で選ぶ',
     check: '扇で選ぶ→3Dの中の空きマスのダイヤを押す→選んだマスに降りる。向きは選ばない（攻撃表示）',
     hold: true, sides: [{ hand: ['4966', FILLER], gy: ['4041', '6118'] }, { hand: [FILLER], gy: ['7094'] }],
-    steps: [{ name: '早すぎた埋葬を発動', spec: { do: 'activate', code: '4966' }, shots: [2500, 4500] }, { name: '墓地の1枚目を、発動の光の中で押す', spec: { do: 'click', fx: 0.32, fy: 0.38, n: { fx: 0.4, fy: 0.38 } }, shots: [900, 2500] },
-      { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 } }, shots: [900, 3000, 6000, 9000] }],
+    steps: [{ name: '早すぎた埋葬を発動', spec: { do: 'activate', code: '4966' }, shots: [2500, 4500] }, { name: '墓地の1枚目を、発動の光の中で押す', spec: { do: 'click', fx: 0.32, fy: 0.38, n: { fx: 0.4, fy: 0.38 }, three: true }, shots: [900, 2500] },
+      { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 }, three: true }, shots: [900, 3000, 6000, 9000] }],
   },
   {
     id: 'pick-token', title: '選ぶ所（ダイヤ）：トークンを出すマスを選ぶ（デビルズ・サンクチュアリ）', say: '手札のデビルズ・サンクチュアリを発動。メタルデビル・トークンの向きを選び、出すマスをダイヤで選ぶ',

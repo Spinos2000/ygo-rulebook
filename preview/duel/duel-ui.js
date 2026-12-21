@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1649-727cde092f';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261221-1712-2fe18ea896';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -124,7 +124,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 
 /* ---------- 手札 ---------- */
 /* 手札はトランプアプリのように扇形に重ねる。位置（--tx・--ty・--rot）は app.js の fanOut() が決める */
-.hand { position: relative; isolation: isolate; overflow-x: clip; --cw: 84px; --ch: calc(var(--cw) * 86 / 59); height: calc(var(--ch) * .84 + 28px); margin-bottom: calc(var(--ch) * -.16) }
+.hand { position: relative; isolation: isolate; clip-path: inset(-100vh 0 -100vh 0); /* 横だけ切る。iPhone の Safari は overflow-x: clip で縦も切ってしまい、持ち上げた札の上と扇の下が横一直線に切れた（先輩 12-21） */ --cw: 84px; --ch: calc(var(--cw) * 86 / 59); height: calc(var(--ch) * .84 + 28px); margin-bottom: calc(var(--ch) * -.16) }
 .hand .card { position: absolute; left: 50%; bottom: 0; width: var(--cw); margin-left: calc(var(--cw) / -2); font-size: 10px; z-index: var(--z, 1);
   transform-origin: 50% 160%; transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--rot, 0deg)); transition: transform .18s ease-out, box-shadow .12s }
 .hand.me .card:not(.sel):not(.picked):hover { transform: translate(var(--tx, 0px), calc(var(--ty, 0px) - 10px)) rotate(var(--rot, 0deg)) }
@@ -325,6 +325,9 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fan-layer.behind { background: rgba(6,20,14,.16); transition: background .5s }
 .fan-layer.behind .fan-head { background: rgba(0,0,0,.55); border-radius: 10px; padding: 6px 12px; text-shadow: 0 1px 3px #000 }
 .fan-layer.hand-add { background: rgba(6,20,14,.55) }
+.card.gy-glow { animation: gyGlow 1.1s ease-in-out infinite; z-index: 3 } /* 墓地で発動する札：札そのものが光る（魔法＝緑・罠＝赤紫・モンスター＝橙） */
+.card.gy-glow.k-spell { --gg: 70,255,170 } .card.gy-glow.k-trap { --gg: 230,80,200 } .card.gy-glow.k-mon { --gg: 255,150,50 }
+@keyframes gyGlow { 0%,100% { box-shadow: 0 0 0 2px rgba(var(--gg),.9), 0 0 10px 2px rgba(var(--gg),.7) } 50% { box-shadow: 0 0 0 3px rgba(var(--gg),1), 0 0 22px 7px rgba(var(--gg),.95) } }
 .fan-area .card.new { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px 6px rgba(255,224,138,.65) }
 .fan-head { color: #fff; text-align: center; display: flex; flex-direction: column; gap: 2px; margin: 6px 0 4px; max-width: 640px }
 .fan-head b { font-family: var(--display); font-weight: 700; font-size: 16px; line-height: 1.4 }
@@ -532,7 +535,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
   /* 狭いので、空いているモンスター・魔法＆罠ゾーンの文字は出さない（並びで分かる） */
   .zone.mz .zl, .zone.st .zl, .zone.fz .zl { display: none }
   /* カード詳細・選択とログは下から出るシート */
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-height: 78vh; overflow: auto; border-radius: 18px 18px 0 0; border-bottom: none; box-shadow: var(--shadow);
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 26; max-height: 78vh; overflow: auto; border-radius: 18px 18px 0 0; border-bottom: none; box-shadow: var(--shadow);
     padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     transform: translateY(105%); transition: transform .22s ease-out; visibility: hidden }
   .sheet.open { transform: none; visibility: visible }
@@ -834,7 +837,14 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ch-row.opp .ch-n { color: #ffc9c0; border-color: rgba(255,110,90,.95); text-shadow: 0 0 8px rgba(255,90,70,1) }
 .ch-tg { flex: none; font-size: 12px; font-weight: 700; color: #a8e8ff; text-shadow: 0 0 8px rgba(90,200,255,.9) }
 .ch-tx { font-size: 13px; font-weight: 700; line-height: 1.45; color: #e6f6ff; text-shadow: 0 0 6px rgba(90,190,255,.55); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px }
-#chain.ch-holo.open .ch-tx { -webkit-line-clamp: unset; max-height: 26vh; overflow: auto }
+#chain.ch-holo.open .ch-tx { -webkit-line-clamp: unset; max-height: 60vh; overflow: auto }
+/* 開いた時は、効果を読むために、下のボタンのすぐ上から画面の上の方まで広げる（先輩 12-21。卓・手札は隠れてよい） */
+@media (max-width: 860px) {
+  .droot.btn-oval #chain.ch-holo:not([hidden]) { bottom: calc(var(--hn-b, 96px) + var(--hn-t, 0px) + 8px) }
+  .droot.btn-oval #chain.ch-holo.open:not([hidden]) { top: 96px; max-height: none; height: calc(100dvh - 96px - var(--hn-b, 96px) - var(--hn-t, 0px) - 8px); box-sizing: border-box; display: flex; flex-direction: column }
+  .droot.btn-oval #chain.ch-holo.open .ch-in { flex: 1; min-height: 0; display: flex; flex-direction: column }
+  .droot.btn-oval #chain.ch-holo.open .ch-tx { flex: 1; min-height: 0; max-height: none; font-size: 15px; padding-bottom: 6px }
+}
 .ch-more { position: absolute; top: 0; right: 0; font: 800 12px "Zen Kaku Gothic New", sans-serif; color: #ffd9b0; text-shadow: 0 0 8px rgba(255,150,60,.95); white-space: nowrap }
 /* YES のあと（先輩 12-19 致命的）：手札の入れ物が場の伏せ札をおおって押せなかった → 入れ物は素通りさせ、手札の札だけ押せる */
 .droot.ov-picking #hand0:not(.card) { pointer-events: none }
@@ -851,7 +861,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.btn-oval:not(.hv-look) .phase-axis .pa-tick:not(.cur) { background: rgba(10,30,70,.62) !important; color: #e6f8ff !important; border-color: rgba(170,230,255,.9) !important; font-weight: 700 !important; text-shadow: 0 0 6px rgba(110,215,255,.9); box-shadow: 0 0 8px rgba(90,200,255,.6), inset 0 0 6px rgba(120,210,255,.3) }
 .droot.btn-oval:not(.hv-look) .phase-axis .pa-tick.cur { font-weight: 700 !important; box-shadow: 0 0 12px rgba(255,150,60,.95) }
 /* 効果の説明の窓は、確認が出ていて、卓を真上から見ている時だけ（手札を開くと閉じる）（先輩 12-19） */
-.droot.btn-oval:not(.ov-asking) #chain.ch-holo, .droot.btn-oval:not(.hv-look) #chain.ch-holo { display: none !important }
+.droot.btn-oval:not(.ov-asking) #chain.ch-holo { display: none !important }
 .droot.ov-picking #chain.ch-holo .ch-row, .droot.ov-picking #chain.ch-holo .ch-tx, .droot.ov-picking #chain.ch-holo .ch-more { display: none }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
 @media (prefers-reduced-motion: reduce) { .ch-holo::before { animation: none } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
@@ -1620,7 +1630,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261221-1649</p>
+    <p class="menu-note ver">版：20261221-1712</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
