@@ -7,12 +7,12 @@ import {
   negateActivation, negateSummon, targetValid, addLingering, newStep, log, pl, currentAtk, FIELD_ZONES, sameCard,
   placeCounters, scriptOf, removeCounters, counterHolders, counterRoom, addStatMod, drawCards, gainLp, effectDamage, negateAttack,
   banish, isOnField, isImmune, emit, millTop, randomOf, freeMZones, moveCard, currentDef, targetable, swapControl, advanceSummonNow, pushAnim, pickMZone, releasable, paysCost, normalSummonNow, createTokens, takeControl, setFaceDown, changePositionByEffect, isToken, summonedThisTurn, shuffleDeck, specialSummonedThisTurn, tributesFor, freeSZones, advanceTributeSets, extraSummonedThisTurn,
-} from '../engine/game.js?v=20261216-0746-626b7a9829';
+} from '../engine/game.js?v=20261222-0009-779ef72e1a';
                                                               
 import {
   target, countDragons, ritualCan, ritualSummon, fusionCan, fusionSummon, isNormal, isRitualMonster, level, deckOf, handOf, gyOf, oppMonsters,
   deckMaterialSet, sendDeckMaterials,
-} from './common.js?v=20261216-0746-626b7a9829';
+} from './common.js?v=20261222-0009-779ef72e1a';
                                               
 
 /* ---------- サクリファイス系：相手モンスターを装備する ---------- */
@@ -221,7 +221,7 @@ export const SCRIPTS                             = {
       resolve: x => { destroy(x.s, spellTrapsOf(x.s, opp(x.player)), 'effect'); },
     }],
   },
-  /* ディメンション・マジック */
+  /* ディメンション・マジック（先輩 12-21：本物の効果に合わせる。対象を取らず、リリースする札は処理の時に選ぶ） */
   '5752': {
     effects: [{
       id: 'e1', label: '自分のモンスターをリリースし、手札の魔法使い族を特殊召喚', type: 'card', ss: 2,
@@ -230,20 +230,21 @@ export const SCRIPTS                             = {
         if (!monstersOf(s, p).some(u => isFaceUpMonster(s, u) && defOf(s, u).race === '魔法使い族')) return false;
         return monstersOf(s, p).some(t => handOf(s, p).some(h => defOf(s, h).race === '魔法使い族' && canSpecialSummon(s, h, p, 'special', [t])));
       },
-      activate: x => { target(x, 'リリースする自分のモンスターを選んでください', relMons(x.s, x.player)); },
       resolve: x => {
-        const s = x.s, p = x.player, t = x.link .targets[0];
-        if (!targetValid(s, x.link ) || !isMonsterZone(s.cards[t]) || s.cards[t].controller !== p) return;
+        const s = x.s, p = x.player;
+        // 発動から処理の間に札が変わっても不発にしない：処理の時に、いま出せる組み合わせの中から選ぶ
+        const rels = relMons(s, p).filter(t => handOf(s, p).some(h => defOf(s, h).race === '魔法使い族' && canSpecialSummon(s, h, p, 'special', [t])));
+        const t = chooseOne(x, 'リリースする自分のモンスターを選んでください', rels);
+        if (t === null) return;
         release(s, [t], 'release');
         // リリースと特殊召喚は同時に行われる扱い
         const u = chooseOne(x, '手札から特殊召喚する魔法使い族モンスターを選んでください', handOf(s, p).filter(h => defOf(s, h).race === '魔法使い族' && canSpecialSummon(s, h, p)));
         if (u === null) return;
         if (!specialSummon(x, [u]).length) return;
         const all = allMonsters(s);
-        if (all.length && choose(x, { kind: 'yesno', prompt: 'フィールドのモンスター1体を破壊しますか？' })) {
-          newStep(s); // その後（特殊召喚と破壊は同時に行われない）
-          const d = chooseOne(x, '破壊するモンスターを選んでください', all) ;
-          destroy(s, [d], 'effect');
+        if (all.length) {
+          const [d] = choose(x, { kind: 'cards', prompt: '破壊するフィールドのモンスターを選んでください（選ばないこともできます）', options: all, min: 0, max: 1 });
+          if (d !== undefined) { newStep(s); destroy(s, [d], 'effect'); } // その後（特殊召喚と破壊は同時に行われない）
         }
       },
     }],
@@ -3466,3 +3467,189 @@ const destroysSpellTrap = (s           , u        ) => /魔法・罠カード[^�
 /** 効果モンスターか（儀式・融合でも効果を持つものは効果モンスター。サクリファイス・F・G・Dなど） */
 const isEffectMonster = (s           , u        ) => defOf(s, u).frame === 'effect' || (defOf(s, u).monsterTypes ?? []).includes('効果');
 const anubisTargets = (s           ) => allMonsters(s).filter(u => isFaceUpMonster(s, u) && s.cards[u].position === 'atk' && isEffectMonster(s, u));
+
+/* =====================================================================
+ * レベル制限トゥーン（dno15）：トゥーン・ワールドとトゥーンモンスター、罠・魔法
+ * ===================================================================== */
+const TOON_WORLD = '4798';
+const isToonMon = (s           , u        ) => defOf(s, u).kind === 'monster' && defOf(s, u).name.includes('トゥーン');
+const faceUpToons = (s           , p          ) => monstersOf(s, p).filter(u => isFaceUpMonster(s, u) && isToonMon(s, u));
+const worldOn = (s           , p          ) => spellTrapsOf(s, p).some(u => s.cards[u].faceUp && s.cards[u].code === TOON_WORLD);
+const ctrlOf = (s           , self        ) => s.cards[self].controller;
+/** トゥーンモンスターの共通：通常召喚できない・出したターンは攻撃できない */
+const toonBase = ()             => ({
+  cannotNormalSummon: true,
+  // 決められた手順（procSummon）か、墓地・除外からの蘇生（正規の手順で出した物だけ）以外では特殊召喚できない
+  specialSummonOk: (s, self) => { const c = s.cards[self]; return (c.zone === 'gy' || c.zone === 'banished') && c.proper; },
+  cannotAttack: (s, self) => s.cards[self].summonedTurn === s.turn,
+});
+/** 「トゥーン」の攻撃の約束：相手にトゥーンがいなければ直接攻撃でき、いればトゥーンしか攻撃対象にできない。攻撃宣言の際に500LP */
+const toonAttack = ()             => ({
+  attackLpCost: 500,
+  canDirectAttack: (s, self) => faceUpToons(s, opp(ctrlOf(s, self))).length === 0,
+  attackTargetOk: (s, self, t) => faceUpToons(s, opp(ctrlOf(s, self))).length === 0 || (isFaceUpMonster(s, t) && isToonMon(s, t)),
+});
+/** 自分フィールドの「トゥーン・ワールド」が存在する状態で、モンスター n 体をリリースして手札から特殊召喚する */
+const toonProc = (n        , label        )                           => ({
+  zones: ['hand'], label,
+  can: (s, _self, p) => worldOn(s, p) && monstersOf(s, p).filter(u => releasable(s, u)).length >= n && (n > 0 || freeMZones(s, p).length > 0),
+  pay: x => {
+    if (n === 0) return;
+    const list = choose(x, { kind: 'cards', prompt: `リリースするモンスターを${n}体選んでください`, options: monstersOf(x.s, x.player).filter(u => releasable(x.s, u)), min: n, max: n });
+    release(x.s, list, 'cost');
+    newStep(x.s); // リリースと特殊召喚は同時に行われない
+  },
+});
+const blackMagicians = (s           ) => [0, 1].reduce((a, p) => a + gyOf(s, p            ).filter(u => ['ブラック・マジシャン', 'マジシャン・オブ・ブラックカオス'].includes(defOf(s, u).name)).length, 0);
+/** 「相手の攻撃宣言の前（バトルフェイズ開始時）か攻撃宣言の時」に発動できる罠（威嚇する咆哮・和睦の使者）。ダメージステップ・メイン2・エンドには発動できない */
+const oppBattleTrapCan = (x     ) => x.s.phase === 'battle' && x.s.turnPlayer === opp(x.player) && (!x.s.battle || x.s.battle.step === 'declared');
+/** フィールドの魔法・罠カード（表側・裏側）で、魔法カードか表側の魔法 */
+const faceUpSpells = (s           , p          ) => spellTrapsOf(s, p).filter(u => s.cards[u].faceUp && defOf(s, u).kind === 'spell');
+
+Object.assign(SCRIPTS, {
+  /* トゥーン・ワールド（永続魔法） */
+  [TOON_WORLD]: {
+    effects: [{
+      id: 'e1', label: '1000LPを払って発動する', type: 'card', ss: 1,
+      can: x => x.s.players[x.player].lp >= 1000,
+      activate: x => { payLp(x.s, x.player, 1000); },
+      resolve: () => {},
+    }],
+    // フィールドの「トゥーン・ワールド」が破壊される時、トゥーンモンスターは破壊される（カードの発動が無効になって破壊された場合は、フィールドで破壊されたことにならない）
+    onDestroyed: (s, before) => {
+      if (before.code !== TOON_WORLD || !before.faceUp || before.zone !== 'szone') return;
+      const toons = [0, 1].flatMap(p => faceUpToons(s, p            ));
+      if (!toons.length) return;
+      log(s, 'トゥーン・ワールドが破壊されたので、トゥーンモンスターは破壊される');
+      destroy(s, toons, 'rule');
+    },
+  }              ,
+  /* トゥーン・ゴブリン突撃部隊 */
+  '5478': {
+    noDirectAttack: (s, self) => !worldOn(s, ctrlOf(s, self)) && faceUpToons(s, opp(ctrlOf(s, self))).length === 0 && monstersOf(s, opp(ctrlOf(s, self))).length === 0,
+    cannotAttack: (s, self) => s.cards[self].summonedTurn === s.turn,
+    canDirectAttack: (s, self) => worldOn(s, ctrlOf(s, self)) && faceUpToons(s, opp(ctrlOf(s, self))).length === 0,
+    defAfterAttack: true, defAfterAttackLock: true,
+  }              ,
+  /* トゥーン・ヂェミナイ・エルフ */
+  '5476': {
+    noDirectAttack: (s, self) => !worldOn(s, ctrlOf(s, self)) && faceUpToons(s, opp(ctrlOf(s, self))).length === 0 && monstersOf(s, opp(ctrlOf(s, self))).length === 0,
+    cannotAttack: (s, self) => s.cards[self].summonedTurn === s.turn,
+    canDirectAttack: (s, self) => worldOn(s, ctrlOf(s, self)) && faceUpToons(s, opp(ctrlOf(s, self))).length === 0,
+    effects: [{
+      id: 'e1', label: '③：戦闘ダメージを与えた時、相手の手札をランダムに1枚捨てる', type: 'trigger', ss: 1, damageStep: true,
+      trigger: { mandatory: false, when: true, match: (s, self, ev) => ev.type === 'damage' && !!ev.battle && ev.src === self && ev.player === opp(ctrlOf(s, self)) },
+      can: x => handOf(x.s, opp(x.player)).length > 0,
+      resolve: x => {
+        const o = opp(x.player), u = randomOf(x.s, handOf(x.s, o));
+        if (u !== null) { log(x.s, `${nameOf(x.s, x.self)}の効果：相手の手札をランダムに1枚捨てる`); sendToGy(x.s, [u], 'discard', o); }
+      },
+    }],
+  }              ,
+  /* トゥーン・デーモン */
+  '4735': { ...toonBase(), ...toonAttack(), procSummon: toonProc(1, '「トゥーン・ワールド」がある状態で、自分のモンスター1体をリリースして手札から特殊召喚') }              ,
+  /* トゥーン・ブラック・マジシャン・ガール */
+  '5450': {
+    cannotNormalSummon: true,
+    specialSummonOk: (s, self) => { const c = s.cards[self]; return (c.zone === 'gy' || c.zone === 'banished') && c.proper; },
+    statAdd: s => ({ atk: blackMagicians(s) * 300, def: 0 }),
+    canDirectAttack: (s, self) => faceUpToons(s, opp(ctrlOf(s, self))).length === 0,
+    attackTargetOk: (s, self, t) => faceUpToons(s, opp(ctrlOf(s, self))).length === 0 || (isFaceUpMonster(s, t) && isToonMon(s, t)),
+    procSummon: toonProc(1, '「トゥーン・ワールド」がある状態で、自分のモンスター1体をリリースして手札から特殊召喚'),
+  }              ,
+  /* トゥーン・マーメイド */
+  '4734': { ...toonBase(), ...toonAttack(), procSummon: toonProc(0, '「トゥーン・ワールド」がある状態で、手札から特殊召喚') }              ,
+  /* ブルーアイズ・トゥーン・ドラゴン */
+  '4773': { ...toonBase(), ...toonAttack(), procSummon: toonProc(2, '「トゥーン・ワールド」がある状態で、自分のモンスター2体をリリースして手札から特殊召喚') }              ,
+  /* トゥーンのもくじ */
+  '5474': {
+    effects: [{
+      id: 'e1', label: 'デッキから「トゥーン」カード1枚を手札に加える', type: 'card', ss: 1,
+      can: x => deckOf(x.s, x.player).some(u => defOf(x.s, u).name.includes('トゥーン')),
+      resolve: x => {
+        const u = chooseOne(x, '手札に加える「トゥーン」カードを選んでください（デッキ）', deckOf(x.s, x.player).filter(c => defOf(x.s, c).name.includes('トゥーン')));
+        if (u === null) return;
+        addToHand(x.s, [u]);
+        shuffleDeck(x.s, x.player);
+      },
+    }],
+  }              ,
+  /* マジック・ガードナー */
+  '5395': {
+    effects: [{
+      id: 'e1', label: '自分の表側表示の魔法カード1枚にカウンターを置く', type: 'card', ss: 1,
+      can: x => faceUpSpells(x.s, x.player).length > 0,
+      activate: x => { target(x, 'カウンターを置く魔法カードを選んでください', faceUpSpells(x.s, x.player)); },
+      resolve: x => {
+        const s = x.s;
+        if (!targetValid(s, x.link )) return;
+        const t = x.link .targets[0], c = s.cards[t];
+        if (!isOnField(c) || !c.faceUp) return;
+        c.counters.guard = (c.counters.guard ?? 0) + 1;
+        log(s, `${nameOf(s, t)}にカウンターを1つ置く（${c.counters.guard}）`);
+      },
+    }],
+  }              ,
+  /* 魔法効果の矢 */
+  '5290': {
+    effects: [{
+      id: 'e1', label: '相手の表側表示の魔法カードを全て破壊し、破壊した数×500ダメージを与える', type: 'card', ss: 2,
+      can: x => oppFaceUpSpells(x.s, x.player).length > 0 && !x.s.battle?.step?.startsWith('ds'),
+      resolve: x => {
+        const s = x.s, list = oppFaceUpSpells(s, x.player);
+        if (!list.length) return;
+        destroy(s, list, 'effect');
+        // 先輩 12-21：マジック・ガードナーで身代わりになった魔法も、数に入れる（破壊と同時にダメージ）
+        effectDamage(s, opp(x.player), list.length * 500);
+      },
+    }],
+  }              ,
+  /* レベル制限B地区（永続魔法） */
+  '6054': {
+    effects: [{ id: 'e1', label: '発動する', type: 'card', ss: 1, resolve: () => {} }],
+    forcesDefense: (s, _self, m) => isFaceUpMonster(s, m) && (defOf(s, m).level ?? 0) >= 4,
+    forbidsPositionChange: (s, _self, m) => isFaceUpMonster(s, m) && (defOf(s, m).level ?? 0) >= 4,
+  }              ,
+  /* 威嚇する咆哮 */
+  '6278': {
+    effects: [{
+      id: 'e1', label: 'このターン、相手は攻撃宣言できない', type: 'card', ss: 2,
+      can: x => oppBattleTrapCan(x),
+      resolve: x => { addLingering(x.s, { type: 'noAttackDecl', player: opp(x.player), turn: x.s.turn }); log(x.s, 'このターン、相手は攻撃宣言できない'); },
+    }],
+  }              ,
+  /* 和睦の使者 */
+  '4886': {
+    effects: [{
+      id: 'e1', label: 'このターン、自分のモンスターは戦闘では破壊されず、自分が受ける戦闘ダメージは0になる', type: 'card', ss: 2,
+      can: x => oppBattleTrapCan(x),
+      resolve: x => { addLingering(x.s, { type: 'peace', player: x.player, turn: x.s.turn }); log(x.s, 'このターン、自分のモンスターは戦闘では破壊されず、戦闘ダメージは0になる'); },
+    }],
+  }              ,
+  /* 悪魔の手鏡 */
+  '5913': {
+    effects: [{
+      id: 'e1', label: '魔法・罠カードを対象にした相手の魔法の対象を、別の正しい対象に移し替える', type: 'card', ss: 2,
+      can: x => mirrorLink(x.s, x.player) !== null,
+      resolve: x => {
+        const s = x.s, lk = mirrorLink(s, x.player, true);
+        if (!lk) return;
+        const cands = stCards(s).filter(u => u !== lk.uid && u !== lk.targets[0] && u !== x.self && targetable(s, u));
+        // 自分のこのカードは、処理の時には場を離れる前（場に残っている）ので対象に選べるが、公式の裁定が無いため外す
+        const t = chooseOne(x, '移し替える先のカードを選んでください', cands);
+        if (t === null) return;
+        lk.targets = [t]; lk.targetSerials = [s.cards[t].serial];
+        log(s, `${nameOf(s, lk.uid)}の対象を${nameOf(s, t)}に移し替えた`);
+      },
+    }],
+  }              ,
+});
+const oppFaceUpSpells = (s           , p          ) => faceUpSpells(s, opp(p));
+/** 悪魔の手鏡で移し替えられる、相手の魔法カードの発動（直接チェーンしたもの）。魔法・罠カードを対象にしていること */
+function mirrorLink(s           , p          , resolving = false)                   {
+  const lk = s.chain[s.chain.length - (resolving ? 2 : 1)]; // 処理の時は、自分のチェーンブロックのすぐ下
+  if (!lk || lk.negated || lk.player === p) return null;
+  if (defOf(s, lk.uid).kind !== 'spell' || !lk.targets.length) return null;
+  const t = s.cards[lk.targets[0]];
+  return t && isOnField(t) && (defOf(s, lk.targets[0]).kind === 'spell' || defOf(s, lk.targets[0]).kind === 'trap') ? lk : null;
+}

@@ -205,13 +205,8 @@ export function build(ctx) {
     high(o, t) {
       const u = o.card.u, B = o.B, w = CW * o.sB, HIT = 1200;
       const lift = out(seg(t, 0, 260)), e = io(seg(t, 120, 700)), wind = io(seg(t, 1040, 1120)), fall = inn(seg(t, 1120, HIT)), land = t >= HIT;
-      // ため：置き場の暗がりと、渦を巻いて集まる光
+      // ため：置き場の暗がり（先輩 12-16「キラキラはいらない」で、集まる光と回る間の火花の尾はなし）
       o.dark.set(Math.min(1, seg(t, 0, 420)) * (1 - seg(t, 1550, 1900)) * (.85 + .15 * bump(t, HIT - 20, HIT + 260)), .25 + .35 * out(seg(t, 0, 900)) + .25 * out(seg(t, HIT, HIT + 300)));
-      for (let n = 0; n < 120; n++) {
-        const q = seg(t, hash(n) * 520, 640 + hash(n + 1) * 520); if (q <= 0 || q >= 1) continue;
-        const a = hash(n + 2) * 6.283 + q * 4.2, d = (1 - io(q)) * (.45 + hash(n + 3) * .6) * o.sB, z = .05 + q * q * (.3 + hash(n + 4) * .9);
-        motes.put(B.x + Math.cos(a) * d * 1.1, B.y + Math.sin(a) * d * 1.3, z, .02 + hash(n + 5) ** 2 * .07, n % 5 ? [2.5, 1.75, .55] : [2.4, 2.2, 1.7], Math.sin(q * Math.PI));
-      }
       // 札：出発点から置き場の上へ（手札・墓地などの四角がある時はそこから。無い時は置き場の真上に現れる）。回り終わりに少し上へためてから、真下へ
       const top = 1.25;
       if (o.fromAbove) P0.set(B.x, B.y + .1, lerp(top + .6, top, out(seg(t, 0, 700))));
@@ -225,12 +220,6 @@ export function build(ctx) {
       const flipIn = o.startBack ? Math.PI * (1 - io(seg(t, 150, 650))) : 0;
       const tiltBack = G.deg * (1 - io(seg(t, 100, 700))) + .22 * wind * (1 - fall); // ためる間、少しこちらへ起き上がる
       set(o, P0, s, tiltBack, flipIn + spin, lerp(o.startTurn, 0, io(seg(t, 100, 650))), seg(t, 120, 360));
-      // 回る間：札のまわりに金の火花の尾
-      const sp = seg(t, 200, 1080);
-      if (sp > 0 && sp < 1) for (let n = 0; n < 36; n++) {
-        const a = spin - hash(n + 90) * 1.6, r = w * .62 * s / o.sB, h = (hash(n + 91) - .5) * CH * s * .9;
-        motes.put(P0.x + Math.cos(a) * r, P0.y + h * Math.cos(G.deg), P0.z + Math.sin(a) * r * .5 + h * Math.sin(G.deg), .012 + hash(n + 92) * .03, n % 4 ? [2.7, 1.85, .55] : [2.4, 2.3, 1.9], Math.sin(sp * Math.PI) * (1 - hash(n + 93) * .5));
-      }
       // ため：表を光がなでる。着地：表に閃光
       u.sheen.value = lerp(-.25, 1.25, seg(t, 1000, 1180)); u.shine.value = Math.max(bump(t, 1000, 1180) * .9, bump(t, HIT - 10, HIT + 220) * 1.6);
       u.rimC.value.set(1.15, .78, .25); u.rim.value = Math.max(bump(t, 900, 1150) * .6, bump(t, HIT, 1850) * 1.1);
@@ -240,7 +229,7 @@ export function build(ctx) {
       o.dust.set((1 - seg(t, HIT + 20, 1800)) * seg(t, HIT - 5, HIT + 15) * 1.2, .05 + out(seg(t, HIT, 1800)) * 1.05);
       const q = seg(t, HIT, 1750);
       if (q > 0 && q < 1) for (let n = 0; n < 110; n++) {
-        const a = hash(n + 60) * 6.283, d = out(q) * (.12 + hash(n + 61) * .7), up = n % 3 === 0;
+        const a = hash(n + 60) * 6.283, d = out(q) * (.12 + hash(n + 61) * .7), up = false; // 先輩 12-16「キラキラはいらない」：金の火花はなし、土ぼこりだけ
         motes.put(B.x + Math.cos(a) * (w * .5 + d), B.y + Math.sin(a) * (w * .73 + d), up ? .05 + Math.sin(q * Math.PI) * hash(n + 62) * .8 : .02 + hash(n + 62) * .07,
           up ? .018 + hash(n + 63) * .045 : .03 + hash(n + 63) * .06, up ? [3, 2, .65] : [1.3, 1, .6], (1 - q) * (up ? 1 : .75));
       }

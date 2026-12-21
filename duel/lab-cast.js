@@ -9,6 +9,7 @@
 import { THREE } from './lab-3d.js';
 import { geometry, dummyView, surfaces, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
+import { pickMarks } from './lab-pickmark.js?v=20270304000000';
 
 const P = 900, CW = .9, CH = CW * 344 / 236, THICK = .065;
 export const LIFT = 620, SHOW = 1220, LAND = 1640, END = 3100;
@@ -29,6 +30,9 @@ const NOISE = `
 export const TONE = {
   spell: { lightA: [.015, .22, .15], lightB: [.1, .8, .52], water: [.45, .75, .6], fogA: [.03, .16, .12], fogB: [.36, .72, .58], edge: 0x14392a, gloss: [.75, 1, .9], halo: [.35, 1.3, .85], flakeA: [.25, 1.25, .7], flakeB: [1.5, 1.9, 1.6], lamp: 0x58ffb0,
     riseBig: [.2, .75, .5], rise: [.8, 1.55, 1.2], tailBig: [.25, .9, .6], tail: [.75, 1.5, 1.15], dustBig: [.2, .75, .5], dust: [.9, 1.6, 1.25], shade: [0, .02, .015], blank: '#1d9e74' },
+  /* 闇（早すぎた埋葬：墓から引きずり出す、青黒い紫の霧）：ctx.dark で選ぶ */
+  dark: { lightA: [.05, .025, .22], lightB: [.3, .14, .7], water: [.5, .38, .95], fogA: [.08, .05, .24], fogB: [.34, .24, .7], edge: 0x1a1238, gloss: [.85, .8, 1], halo: [.55, .35, 1.3], flakeA: [.5, .3, 1.2], flakeB: [1.2, 1.2, 1.9], lamp: 0x8a6aff,
+    riseBig: [.35, .2, .8], rise: [.9, .8, 1.6], tailBig: [.4, .25, .9], tail: [.95, .8, 1.5], dustBig: [.35, .2, .8], dust: [1, .9, 1.6], shade: [0, 0, .025], blank: '#3a2a7a' },
   trap: { lightA: [.17, .012, .16], lightB: [.78, .1, .55], water: [.8, .45, .75], fogA: [.1, .02, .14], fogB: [.66, .34, .74], edge: 0x3a1238, gloss: [1, .78, .95], halo: [1.3, .3, 1.05], flakeA: [1.2, .22, .9], flakeB: [1.9, 1.4, 1.9], lamp: 0xff4fd0,
     riseBig: [.7, .12, .55], rise: [1.5, .8, 1.45], tailBig: [.85, .16, .65], tail: [1.5, .7, 1.35], dustBig: [.7, .12, .55], dust: [1.55, .85, 1.45], shade: [.015, 0, .02], blank: '#b0286f' },
 };
@@ -140,8 +144,8 @@ export function shards(n, tone) {
 }
 
 export function build(ctx) {
-  const tone = ctx.trap ? TONE.trap : TONE.spell;
   const host = ctx.host || null, snap = host ? host.fx3dSnapshot() : null;
+  const tone = ctx.trap ? TONE.trap : (ctx.dark || String(snap?.self?.code ?? snap?.code) === '4966') ? TONE.dark : TONE.spell;
   const view = host ? host.fx3dView() : dummyView(), G = geometry(view), chain = ctx.chain || null, { low, high, env } = chain?.surfaces || surfaces();
   const W = innerWidth, H = innerHeight, deg = G.deg;
   const K = Math.min(G.board.width / 5.8, G.board.height / 7.6); // 画面の何px が 1（札の横幅くらい）か
@@ -323,7 +327,7 @@ export function build(ctx) {
     const time = t / 1000, o = pose(t), tt = chain ? Math.min(t, HOLD) : t; // tt＝消えていく流れの時刻（待ちの間は止めて保つ）
     const amp = chain ? io(seg(t, LAND + 200, LAND + 1000)) : 0; // 置いた後、少しずつ浮き始める
     if (amp) { o.p.z += amp * (.13 + .05 * Math.sin(t / 430)); o.rx += amp * .07 * Math.sin(t / 610); o.ry += amp * .1 * Math.sin(t / 830); o.rz += amp * .02 * Math.sin(t / 990); }
-    drawRising(t, amp);
+    drawRising(t, amp); paintPick(time);
     card.g.position.copy(o.p); card.g.scale.setScalar(o.s); card.g.rotation.set(o.rx, o.ry, o.rz);
     dressHand?.(1 - io(seg(t, SHOW + 40, LAND - 60))); // 手札の絵 → 卓の札の絵
     card.gloss(lerp(-.35, 1.55, io(seg(t, LIFT - 140, SHOW - 40))), t < SHOW + 100 ? 1 : 0);
@@ -340,6 +344,19 @@ export function build(ctx) {
     const push = out(seg(tt, LAND, LAND + 650)) * 1.1, fk = seg(t, 250, 900) * (1 - io(seg(tt, LAND + 620, END - 40)));
     for (const [i, f] of fogs.entries()) f.set(cx, cy, lerp(.8, 3.4, out(seg(tt, 250, LAND))) + out(seg(tt, LAND, LAND + 800)) * 4.2, push * (i ? 1.3 : 1), fk, time);
   };
+  /* ---- 発動の中で対象を選ぶ（12-21 先輩：発動の光と霧が動いたまま、その中にダイヤを出して1回だけ選ぶ）----
+   * api.choose(items, onDone)：3Dで出すのは盤に無い札（墓地など）だけ。items[i]＝{ face（並べて見せる札の絵）, side:'own'|'foe' }。盤の札（el を持つ物）はここでは扱わない（ダイヤは札の子として呼ぶ側が付ける。画面の四角に合わせて重ねない）
+   * 候補が選ばれたら onDone(i) を1回だけ呼ぶ。api.pickAt(clientX, clientY)＝画面の点が候補のどれか（無ければ -1）。api.chooseOff()＝印を消す */
+  const pm = chain ? pickMarks(highW, camera, { max: 16 }) : null, rowG = new THREE.Group(); highW.add(rowG);
+  let pick = null;
+  const frameCard = (face, w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * CH / CW), new THREE.MeshBasicMaterial({ map: tex(face), transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = 3.4; return m; };
+  const paintPick = (time) => {
+    if (!pick) return;
+    const now = performance.now(), k = io(clamp((now - pick.at0) / 450)) * (pick.doneAt ? 1 - clamp((now - pick.doneAt) / 300) : 1);
+    pick.list.forEach((G, i) => { if (G) pm.show(i, { ...G, noGem: true }, k, time); });
+    pick.meshes.forEach((m, i) => { if (!m) return; m.visible = k > .004; m.material.opacity = k; m.position.z = .16 + Math.sin(time * 2.4 + i) * .03; });
+    if (pick.doneAt && k <= 0) { pm.hideAll(); rowG.clear(); pick = null; }
+  };
   const render = () => { low.post.render(lowScene, camera); high.post.render(highScene, camera); };
 
   /* 盤の傾きが変わっても付いていく（待ちの演出から効果の演出へ移る時に、卓が45度へ起きる） */
@@ -351,11 +368,27 @@ export function build(ctx) {
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   };
 
+  /* 卓の電子盤（点の面）へ、光と霧の真上の姿を渡す（対象を選ぶ間、卓全体が札の色に包まれて見えるように）。点の面の大きさ inf（panelmat の info()）に合わせて描き、画素の列を返す。呼ぶ側（lab-castwait.js）が pm.setFx へ渡す */
+  let fRt = null, fBuf = null, fCam = null, fLut = null;
+  const feed = inf => {
+    if (!inf || !inf.cols || !inf.rows) return null;
+    if (!fRt || fRt.width !== inf.cols || fRt.height !== inf.rows) { fRt?.dispose(); fRt = new THREE.WebGLRenderTarget(inf.cols, inf.rows, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); fBuf = new Uint8Array(inf.cols * inf.rows * 4); fCam ||= new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50); }
+    const hw = inf.W / 2 / K, hh = inf.H / 2 / K;
+    fCam.left = -hw; fCam.right = hw; fCam.top = hh; fCam.bottom = -hh; fCam.position.set(0, inf.oy / K, 10); fCam.updateProjectionMatrix(); fCam.updateMatrixWorld();
+    const R = low.r, rot = lowW.rotation.x, ac = R.autoClear;
+    lowW.rotation.x = 0; lowW.updateMatrixWorld(true);
+    R.setRenderTarget(fRt); R.setClearColor(0x000000, 1); R.autoClear = true; R.clear(); R.render(lowScene, fCam);
+    R.readRenderTargetPixels(fRt, 0, 0, inf.cols, inf.rows, fBuf);
+    R.setRenderTarget(null); R.setClearColor(0x000000, 0); R.autoClear = ac; lowW.rotation.x = rot; lowW.updateMatrixWorld(true);
+    if (tone === TONE.dark) { if (!fLut) { fLut = new Uint8Array(256); for (let i = 0; i < 256; i++) fLut[i] = Math.round(255 * Math.pow(i / 255, .62)); } for (let i = 0; i < fBuf.length; i += 4) { fBuf[i] = fLut[fBuf[i]]; fBuf[i + 1] = fLut[fBuf[i + 1]]; fBuf[i + 2] = fLut[fBuf[i + 2]]; } }   // 暗い色は点にすると消えるので持ち上げる
+    return fBuf;
+  };
+
   let mounted = false, failed = false, ended = false, shook = '';
   const api = {
     end: chain ? Infinity : END,
     quiet: false,
-    aim,
+    aim, feed,
     layout() {},
     /** 描く前に、シェーダーを裏で用意する（lab-battle45.js の compileBit。対戦の卓だけが使う） */
     async compile(stopped) {
@@ -389,8 +422,24 @@ export function build(ctx) {
       }
     },
     /** 札だけ消して描き直す（光と霧は残る）。効果の演出が札を描き始める時に、2枚に見えないように */
+    choose(items, onDone) {
+      if (!pm || pick) return;
+      const rowless = items.map((x, i) => (x.face ? i : -1)).filter(i => i >= 0), n = rowless.length, cols = n > 6 ? Math.ceil(n / 2) : n, rows = n > 6 ? 2 : 1;
+      const w0 = Math.min(.9, half[0] * 1.7 / Math.max(1, cols) * .92), meshes = [];
+      const list = items.map((x, i) => {
+        if (!x.face) return null;
+        const j = rowless.indexOf(i), c = j % cols, rr = Math.floor(j / cols), m = frameCard(x.face, w0); meshes[i] = m; rowG.add(m);
+        const at0 = { x: (c - (cols - 1) / 2) * w0 * 1.2, y: .55 + ((rows - 1) / 2 - rr) * w0 * (CH / CW) * 1.12 }; m.position.set(at0.x, at0.y, .16); return { at: at0, w: w0, side: x.side };
+      });
+      pick = { list, meshes, at0: performance.now(), doneAt: 0, onDone, finished: false };
+    },
+    pickAt(cx, cy) { return pick && !pick.doneAt ? pm.hit(cx, cy, pick.list) : -1; },
+    take(i) { if (!pick || pick.doneAt) return; pick.doneAt = performance.now(); pick.onDone?.(i); },
+    chooseOff() { if (pick) pick.doneAt = pick.doneAt || performance.now(); },
+    get picking() { return !!pick && !pick.doneAt; },
     bare() { if (!mounted || failed) return; card.g.visible = false; render(); },
     dispose() {
+      fRt?.dispose(); fRt = null;
       for (const x of [low, high]) { x.r.setRenderTarget(null); x.r.clear(); x.r.domElement.style.translate = ''; }
       for (const s of [lowScene, highScene]) s.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); } });
     },

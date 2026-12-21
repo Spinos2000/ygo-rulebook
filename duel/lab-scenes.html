@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>共通の演出の見本</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap">
+<style>
+/* 対戦の卓と同じ色（cpu-demo.html と同じ） */
+:root {
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
+  --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+}
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif }
+/* 場面を切り替えるボタン（今後の場面もここに並ぶ） */
+#scenes { position: fixed; left: 0; right: 0; top: 0; z-index: 60; display: flex; gap: 6px; align-items: center; overflow-x: auto; padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px; background: rgba(12, 18, 34, .96); color: #fff }
+#scenes { flex-wrap: wrap; overflow: visible; gap: 4px; padding-left: 4px; padding-right: 4px }
+#scenes button, #scenes .counts button { min-height: 40px; min-width: 40px; padding: 0 7px; font-size: 13px; border-radius: 10px }
+#scenes > .gv, #scenes > .sm, #scenes > .lv, #scenes > .rc, #scenes > .gl, #scenes > .lk, #scenes > .cn, #scenes > .pn { display: none }
+#scenes[data-page="glow"] > :not(.gl) { display: none }
+#scenes[data-page="glow"] > .gl { display: inline-block }
+#scenes[data-page="link"] > :not(.lk) { display: none }
+#scenes[data-page="link"] > .lk { display: inline-block }
+#scenes[data-page="panel"] > :not(.pn) { display: none }
+#scenes[data-page="panel"] > .pn { display: inline-block }
+#scenes[data-page="chain"] > :not(.cn) { display: none }
+#scenes[data-page="chain"] > .cn { display: inline-block }
+#scenes[data-page="race"] > :not(.rc) { display: none }
+#scenes[data-page="race"] > .rc { display: inline-block }
+#scenes[data-page="race"] { gap: 3px }
+#scenes[data-page="race"] > button.rc { min-width: 40px; padding: 0 3px; font-size: 12.5px }
+#scenes[data-page="race"] > select.rc { font-size: 12.5px; padding: 0 }
+#scenes select.rc { flex: none; min-height: 44px; padding: 0 4px; border: 2px solid #f1c95b; border-radius: 12px; background: #1c2742; color: #ffe9a8; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer }
+#scenes[data-page="summon"] > :not(.sm) { display: none }
+#scenes[data-page="summon"] > .sm { display: inline-block }
+  #scenes[data-page="lv5"] > :not(.lv) { display: none }
+  #scenes[data-page="lv5"] > .lv { display: inline-block }
+  #scenes[data-page="lv5"] { flex-wrap: wrap; overflow: visible }   /* 組は折り返して全部見せる */
+  #scenes.playing { animation: scenes-fade 2.6s ease both }
+  @keyframes scenes-fade { 0%, 100% { opacity: 1 } 8%, 84% { opacity: .12 } }
+  #scenes[data-page="lv5"] > button.lv { min-height: 40px; padding: 0 4px; font-size: 13px; border-radius: 10px }
+#scenes[data-page="grave"] > :not(.gv) { display: none }
+#scenes[data-page="grave"] > .gv { display: inline-block }
+#scenes b { flex: none; font-size: 13px; font-weight: 700 }
+#scenes button { flex: none; min-height: 44px; padding: 0 14px; border: 2px solid #f1c95b; border-radius: 12px; background: #1c2742; color: #ffe9a8; font: 700 15px/1 inherit; font-family: inherit; cursor: pointer }
+#scenes button[aria-pressed="true"] { background: #f1c95b; color: #1c1606 }
+#scenes .counts { display: flex; flex: none; gap: 4px; align-items: center; margin-left: auto }
+#scenes button { padding: 0 8px }
+#scenes .counts button { min-width: 44px }
+#scenes small { flex: none; font-size: 12px; font-weight: 700; color: #b9c2da }
+#wait { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 70; max-width: 86vw; padding: 12px 18px; border-radius: 12px; background: #000d; color: #fff; font-weight: 700; line-height: 1.6 }
+/* 準備が済むまでは画面ごと隠す（準備の数秒は描き直しが止まるので、途中の盤を見せない） */
+#wait.cover { inset: 0; transform: none; max-width: none; border-radius: 0; background: var(--d-bg); color: var(--d-ink); display: grid; place-items: center }
+/* 下の操作：発動・もう一度（手札の少し上）と、その上の短い案内 */
+#act { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; min-height: 46px; max-width: 92vw; padding: 0 22px; border: 2px solid #f1c95b; border-radius: 14px; background: #1c2742; color: #ffe9a8; font: 700 16px/1.2 "Zen Kaku Gothic New", sans-serif; white-space: nowrap }
+#act:disabled { opacity: .7 }
+#hint { position: fixed; left: 50%; bottom: calc(202px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; margin: 0; max-width: 92vw; padding: 3px 10px; border-radius: 9px; background: #000c; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none }
+#hint:empty { display: none }
+/* 相手が考え中（ボタンの代わり） */
+#hint.think { bottom: calc(154px + env(safe-area-inset-bottom, 0px)); padding: 9px 20px; border-radius: 14px; font-size: 16px; animation: think 1s ease-in-out infinite alternate }
+@keyframes think { from { opacity: .55 } to { opacity: 1 } }
+[hidden] { display: none !important }
+</style>
+</head>
+<body>
+<div id="duel-host"></div>
+<nav id="scenes"></nav>
+<div id="wait" class="cover">読み込み中…</div>
+<p id="hint" role="status"></p>
+<button id="act" type="button" hidden></button>
+<script type="module" src="./lab-scenes.js?v=20270180000000"></script>
+</body>
+</html>

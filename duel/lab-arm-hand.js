@@ -131,15 +131,21 @@ function rimmed(material, color, power, strength) {
   return material;
 }
 
+/** 地面の高さの切り面（腕が地面から生えて見えるように、地面より下は描かない）。uGM＝画面の座標→場の座標、z＝地面の高さ、on＝使う時だけ1 */
+export const GROUND = { m: { value: new THREE.Matrix4() }, z: { value: 0 }, on: { value: 0 } };
+
 /** 土を掘る腕の肌：濃淡・赤み・土の汚れ。unit＝形の座標を px にする倍率。low＝手首より下ほど泥が多い（腕の管だけ） */
 function soiled(unit, low) {
   const m = new THREE.MeshStandardMaterial({ color: 0xa8714b, roughness: .7, metalness: 0, emissive: 0x170803, emissiveIntensity: .6 });
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      varying vec3 vSk;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-      vSk = position * ${unit.toFixed(1)};`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vSk;
+      varying vec3 vSk; varying float vGz; uniform mat4 uGM;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSk = position * ${unit.toFixed(1)};`).replace('#include <project_vertex>', `#include <project_vertex>
+      vGz = (uGM * mvPosition).z;`);
+    s.uniforms.uGM = GROUND.m; s.uniforms.uGz = GROUND.z; s.uniforms.uGon = GROUND.on;
+    s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (uGon > .5 && vGz < uGz) discard;`).replace('#include <common>', `#include <common>
+      varying vec3 vSk; varying float vGz; uniform float uGz, uGon;
       float skH(vec3 p){ p = fract(p * .3183099 + vec3(.11, .27, .43)); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float skN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
         return mix(mix(mix(skH(i), skH(i + vec3(1,0,0)), f.x), mix(skH(i + vec3(0,1,0)), skH(i + vec3(1,1,0)), f.x), f.y),
@@ -153,7 +159,7 @@ function soiled(unit, low) {
       .replace('#include <opaque_fragment>', `outgoingLight += vec3(.36, .55, 1.) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.6) * .3;
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `soiled${unit}${low}`;
+  m.customProgramCacheKey = () => `soiled2${unit}${low}`;
   return m;
 }
 
@@ -189,7 +195,11 @@ export function makeHand(kind, side) {
   // 腕：手首の太さに合わせて始め、画面の下まで伸ばす
   const arm = (y0, r) => [[V(cx, y0, 0), V(cx, -130, -2), V(cx - 3 * sx, -300, -16), V(cx - 14 * sx, -1000, -60)], r];
   if (light) add(tube(skin, ...arm(-70, [[26.5, 14.5], [31, 22], [42, 34], [50, 42]])));
-  else if (dig) add(tube(keep(soiled(1, true)), ...arm(-62, [[27, 16], [34, 25], [47, 38], [56, 46]]), 60, 32));
+  else if (dig) {
+    const dm = keep(soiled(1, true)), mk = len => { const k = len / 1000; return tube(dm, [V(cx, -62, 0), V(cx, -130, -2), V(cx - 3 * sx, -62 - 238 * k, -16 * k), V(cx - 14 * sx, -62 - 938 * k, -60 * k)], [[27, 16], [34, 25], [47, 38], [56, 46]], 60, 32); };
+    let armMesh = add(mk(1000));
+    g.armLength = len => { const old = armMesh.geometry; armMesh.geometry = mk(len).geometry; old.dispose(); };   // 腕の長さ（初めは1000。短くすると手首から先が自然な前腕の長さになる）
+  }
   else {
     if (kind === 'bare') add(tube(skin, ...arm(-66, [[27, 15], [32, 22], [40, 33], [48, 40]]), 40, 28));
     else add(tube(skin, [V(cx, -64, 0), V(cx, -84, 0), V(cx, -102, 0)], [[28, 16], [29, 18], [30, 20]], 8));
@@ -206,6 +216,7 @@ export function makeHand(kind, side) {
     const plate = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), gold); plate.scale.set(15, 20, 4.5); plate.position.set(cx, -12, -20); add(plate);
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(7.5), keep(new THREE.MeshStandardMaterial({ color: 0x35d6b0, emissive: 0x108a6a, metalness: .4, roughness: .15 }))); gem.position.set(cx, -12, -25); gem.scale.z = .6; add(gem);
   }
+  g.ground = GROUND;
   g.pose = p => hand.pose(p);
   g.point = name => {
     const bone = hand.bones[hand.index[name === 'thumb' ? 'thumb-tip' : 'index-finger-tip']];

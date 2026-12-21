@@ -1,5 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261222-0009-779ef72e1a';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -123,7 +124,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 
 /* ---------- 手札 ---------- */
 /* 手札はトランプアプリのように扇形に重ねる。位置（--tx・--ty・--rot）は app.js の fanOut() が決める */
-.hand { position: relative; isolation: isolate; overflow-x: clip; --cw: 84px; --ch: calc(var(--cw) * 86 / 59); height: calc(var(--ch) * .84 + 28px); margin-bottom: calc(var(--ch) * -.16) }
+.hand { position: relative; isolation: isolate; clip-path: inset(-100vh 0 -100vh 0); /* 横だけ切る。iPhone の Safari は overflow-x: clip で縦も切ってしまい、持ち上げた札の上と扇の下が横一直線に切れた（先輩 12-21） */ --cw: 84px; --ch: calc(var(--cw) * 86 / 59); height: calc(var(--ch) * .84 + 28px); margin-bottom: calc(var(--ch) * -.16) }
 .hand .card { position: absolute; left: 50%; bottom: 0; width: var(--cw); margin-left: calc(var(--cw) / -2); font-size: 10px; z-index: var(--z, 1);
   transform-origin: 50% 160%; transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--rot, 0deg)); transition: transform .18s ease-out, box-shadow .12s }
 .hand.me .card:not(.sel):not(.picked):hover { transform: translate(var(--tx, 0px), calc(var(--ty, 0px) - 10px)) rotate(var(--rot, 0deg)) }
@@ -132,7 +133,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .hand .empty { position: absolute; left: 0; right: 0; top: 35%; text-align: center }
 /* 相手の手札：画面の上に、裏面を逆向きの扇形で小さく */
 .hand.opp { --cw: 40px; height: calc(var(--ch) * .62); margin-bottom: 0 }
-.hand.opp .card { bottom: auto; top: calc(var(--ch) * -.38); font-size: 0; transform-origin: 50% -60%; transform: translate(var(--tx, 0px), calc(var(--ty, 0px) * -1)) rotate(calc(var(--rot, 0deg) * -1)) }
+.hand.opp .card { bottom: auto; top: calc(var(--ch) * -.38); font-size: 0; transform-origin: 50% 160%; transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--rot, 0deg)) }
 .pstrip.me, .pstrip.opp { position: relative; z-index: 5 }
 .empty { font-size: 12px; color: var(--sub); align-self: center; padding: 4px }
 
@@ -208,6 +209,23 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 @media (prefers-reduced-motion: reduce) { .card.r-rare .top .n, .card.r-ur .top .n, .card.r-sec .top .n, .card.r-ur .art::before, .card.r-sec .art::before, .card.r-ur .art::after, .card.r-sec .art::after, .card.r-ur::after, .card.r-sec::after { animation: none } }
 .card.def { transform: rotate(90deg) }
 .card.sel { outline: 3px solid var(--accent); outline-offset: 2px }
+/* 使えない手札＝枠を赤く光らせる／その原因のカード＝赤い波紋が外へ広がる（先輩 12-18。文字の注意書きの代わり。理由の文は札を押した時の説明に出す） */
+.droot #hand0 .card.lockbad, .card.lockbad { box-shadow: 0 0 0 2px #ff2a2a, 0 0 14px 5px rgba(255,42,42,.9) !important }
+/* 立体の手札の絵（canvas.hand3d・自分の手札は z-index 9）は札の上に描かれるので、色かぶせを持つ札は canvas より上（12）に */
+/* （12-19 先輩）赤い札も、ほかの札と同じ並びの順番（z-index: var(--z)）のまま。手札の絵は札の下（z8）なので持ち上げなくてよい */
+.droot #tray + canvas.hand3d { z-index: 8 !important }   /* 立体の手札の絵を、手札の札（DOM・トレイ z9）の下に。色かぶせが絵の上に出る */
+.card .lock-tint { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,24,24,.66), rgba(215,0,20,.58)); box-shadow: inset 0 0 18px 4px rgba(255,60,50,.95); pointer-events: none; z-index: 30; animation: lockTint 1.1s ease-in-out infinite }
+@keyframes lockTint { 0%, 100% { filter: brightness(.9) } 50% { filter: brightness(1.25) } }
+.card.lockbad::after { content: ""; position: absolute; inset: -2px; border-radius: 7px; border: 3px solid #ff2a2a; pointer-events: none; z-index: 5; animation: lockGlow 1.1s ease-in-out infinite }
+.droot .card.locksrc { overflow: visible !important }
+.card > .lock-ring { position: absolute !important; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; border-radius: 50%; border: 3px solid rgba(255,50,40,.95); box-shadow: 0 0 10px 2px rgba(255,50,40,.7); translate: -50% -50%; scale: .5; opacity: 0; pointer-events: none; z-index: 40; visibility: visible !important; animation: lockRing 1.6s ease-out infinite; box-sizing: border-box }
+.card > .lock-ring.r2 { animation-delay: .8s }
+@keyframes lockGlow { 0%, 100% { border-color: #ff2a2a; box-shadow: 0 0 10px 3px rgba(255,42,42,.7), inset 0 0 8px 2px rgba(255,42,42,.5) } 50% { border-color: #ff8a7a; box-shadow: 0 0 30px 12px rgba(255,42,42,1), inset 0 0 18px 6px rgba(255,60,50,.85) } }
+@keyframes lockRing { 0% { scale: .5; opacity: .95 } 100% { scale: 2.4; opacity: 0 } }
+@keyframes lockRippleOld { 0% { box-shadow: 0 0 0 3px #ff3b3b, 0 0 0 3px rgba(255,59,59,.95), 0 0 14px 4px rgba(255,59,59,.9) } 100% { box-shadow: 0 0 0 3px rgba(255,59,59,.25), 0 0 0 34px rgba(255,59,59,0), 0 0 14px 4px rgba(255,59,59,.1) } }
+/* 立体の手札（lab-hand3d）は札の枠の影を !important で消すので、同じ重さで上書きする */
+.droot #hand0 .card.card.lockbad { box-shadow: 0 0 0 2px #ff2a2a, 0 0 14px 5px rgba(255,42,42,.9) !important }
+@media (prefers-reduced-motion: reduce) { .card .lock-tint, .card > .lock-ring { animation: none } }
 .card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px }
 /* 裏面：面全体の渦と、中央の黒い楕円 */
@@ -307,6 +325,11 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fan-layer.behind { background: rgba(6,20,14,.16); transition: background .5s }
 .fan-layer.behind .fan-head { background: rgba(0,0,0,.55); border-radius: 10px; padding: 6px 12px; text-shadow: 0 1px 3px #000 }
 .fan-layer.hand-add { background: rgba(6,20,14,.55) }
+.fx-wait { animation: fxWait .9s ease-in-out infinite } /* 演出の読み込みを待つ間、動く札そのものが光る */
+@keyframes fxWait { 0%,100% { box-shadow: 0 0 0 2px rgba(255,220,120,.85), 0 0 10px 2px rgba(255,200,90,.6) } 50% { box-shadow: 0 0 0 3px rgba(255,235,150,1), 0 0 22px 7px rgba(255,200,90,.95) } }
+.card.gy-glow { animation: gyGlow 1.1s ease-in-out infinite; z-index: 3 } /* 墓地で発動する札：札そのものが光る（魔法＝緑・罠＝赤紫・モンスター＝橙） */
+.card.gy-glow.k-spell { --gg: 70,255,170 } .card.gy-glow.k-trap { --gg: 230,80,200 } .card.gy-glow.k-mon { --gg: 255,150,50 }
+@keyframes gyGlow { 0%,100% { box-shadow: 0 0 0 2px rgba(var(--gg),.9), 0 0 10px 2px rgba(var(--gg),.7) } 50% { box-shadow: 0 0 0 3px rgba(var(--gg),1), 0 0 22px 7px rgba(var(--gg),.95) } }
 .fan-area .card.new { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px 6px rgba(255,224,138,.65) }
 .fan-head { color: #fff; text-align: center; display: flex; flex-direction: column; gap: 2px; margin: 6px 0 4px; max-width: 640px }
 .fan-head b { font-family: var(--display); font-weight: 700; font-size: 16px; line-height: 1.4 }
@@ -345,6 +368,20 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .pstrip .think.deep { color: var(--ink) }
 @keyframes thinkPulse { 50% { opacity: .35 } }
 /* ロマンの台詞：画面の中央に大きく */
+/* 「考え中…」は相手のキャラのセリフ欄（上の端）に出す。中央のLP・タイマーの帯には出さない（先輩 12-18）。セリフが出ている間は、セリフを優先 */
+#thinkSay { position: fixed; left: 50%; top: max(4px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 44; pointer-events: none; text-align: center; width: min(96vw, 640px); max-height: 46px; overflow: hidden }
+/* 相手が使った札（先輩 12-21：卓の上の帯をやめて、相手のセリフ欄へ。名前と効果の全文） */
+#askSay { position: fixed; left: 50%; top: max(4px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 44; width: min(96vw, 640px); box-sizing: border-box; padding: 6px 12px 8px; border-radius: 12px; background: rgba(20,12,8,.92); color: #fff; text-align: left; pointer-events: none }
+#askSay .speech-who { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--edge); border-radius: 999px; padding: 0 6px; margin: 0 6px 0 0; vertical-align: middle }
+#askSay .as-name { display: inline; font-family: var(--display); font-size: clamp(.9rem, 3.8vw, 1.1rem); font-weight: 800; line-height: 1.3 }
+#askSay .as-text { margin-top: 3px; font-size: clamp(.8rem, 3.4vw, .95rem); font-weight: 600; line-height: 1.45; max-height: 28vh; overflow: auto; pointer-events: auto; overscroll-behavior: contain }
+#askSay[hidden], .droot:has(.overlay:not([hidden])) #askSay { display: none }
+.droot #askDlg.hnb { display: none !important }
+#thinkSay .speech-who { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--edge); border-radius: 999px; padding: 0 6px; margin: 0 6px 0 0; vertical-align: middle }
+#thinkSay .speech-text { display: inline; padding: 3px 10px; border-radius: 10px; background: rgba(20,12,8,.9); color: #fff; font-family: var(--display); font-size: clamp(.82rem, 3.6vw, 1.05rem); font-weight: 800; line-height: 1.3 }
+#thinkSay .speech-text::after { content: ""; display: inline-block; width: 0; overflow: hidden; vertical-align: bottom; animation: dots 1.2s steps(4) infinite }
+#speech:not([hidden]) ~ #thinkSay, .droot:has(.overlay:not([hidden])) #thinkSay { display: none }
+#side1 .think, #cpuThink { display: none !important }
 #speech { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 45; pointer-events: none; text-align: center; width: min(92vw, 620px);
   animation: speechIn 2.8s ease forwards }
 /* 演出の間のセリフは、上の端に小さく出す（召喚・発動の場面に重ねない） */
@@ -360,7 +397,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @media (hover: none) { .pc-only { display: none } }
 /* 演出の間は、透明な幕で画面全体をおおって、どこを押しても何も起きないようにする */
 /* スマホを横にした時：召喚・攻撃・カードの演出の間だけ、盤面にかぶる手札を下へしまう（盤面は動かさない） */
-@media (max-width: 860px) and (orientation: landscape) { .droot.fx-stage .tray { transform: translateY(115%) !important; transition: transform .25s ease } }
+
 /* スマホを横にした時（指で触る画面で、横向き・高さ500以下）：盤面と下の欄が収まらず重なるので、卓の上に「縦にしてください」を全面に出す（先輩の決定C 11-26）。
    見た目だけ。対戦・タイマー・オンラインの接続はそのまま動き続け、縦に戻せば続きから遊べる。PC・タブレット・縦は変えない */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
@@ -500,7 +537,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
   /* 狭いので、空いているモンスター・魔法＆罠ゾーンの文字は出さない（並びで分かる） */
   .zone.mz .zl, .zone.st .zl, .zone.fz .zl { display: none }
   /* カード詳細・選択とログは下から出るシート */
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-height: 78vh; overflow: auto; border-radius: 18px 18px 0 0; border-bottom: none; box-shadow: var(--shadow);
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 26; max-height: 78vh; overflow: auto; border-radius: 18px 18px 0 0; border-bottom: none; box-shadow: var(--shadow);
     padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     transform: translateY(105%); transition: transform .22s ease-out; visibility: hidden }
   .sheet.open { transform: none; visibility: visible }
@@ -565,6 +602,283 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .fan-pick .card { position: relative; flex: 0 0 auto; width: 84px; font-size: 10.5px; cursor: pointer; scroll-snap-align: center; box-shadow: 0 0 0 2px #fff, 0 8px 18px rgba(0, 0, 0, .5); transition: transform .18s ease-out, box-shadow .18s }
 .fan-pick .card.peek, .fan-area .card.peek { transform: translateY(-12px) scale(1.08); box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px color-mix(in srgb, var(--accent) 70%, transparent); z-index: 80 !important }
 .fan-pick .card.picked { transform: translateY(-16px) scale(1.12); box-shadow: 0 0 0 3px var(--accent), 0 0 22px 6px color-mix(in srgb, var(--accent) 70%, transparent) }
+/* ?hand=new：PCで、自分の手札の下半分が下のボタンの欄に隠れない・「発動したカード」の欄が盤の後ろに隠れない */
+@media (min-width: 861px) { .droot.hn-on #board { max-width: max(300px, calc((100vh - 395px) / 1.14)) } }
+@media (min-width: 861px) { .droot.hn-on .dock { padding-top: 6px; padding-bottom: 6px; row-gap: 4px } .droot.hn-on #goBtn { min-height: 44px } .droot.hn-on .dock-extra .btn { min-height: 34px } }
+@media (min-width: 861px) { .droot.hn-on #hand0 { margin-bottom: 14px } }
+.droot.hn-on #chain { position: relative; z-index: 9 }
+/* ?hand=new：チェーンの確認は、細い帯だけ（窓で盤を隠さない）。押すのは下のボタン */
+.droot #askDlg.hnb:not([hidden]) { display: block; inset: auto; left: 8px; right: 8px; top: 112px; padding: 0; background: none; pointer-events: none; z-index: 31 }
+.droot #askDlg.hnb .ask-box { width: auto; max-height: none; padding: 8px 12px; gap: 2px; pointer-events: auto; cursor: pointer; border: 2px solid var(--accent); box-shadow: 3px 3px 0 var(--edge) }
+.hnb-h { display: flex; align-items: center; gap: 8px } .hnb-h b { flex: 1; min-width: 0; font-size: 14px; font-weight: 800 }
+.hnb-ch { background: var(--accent); color: #fff; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 1px 8px; flex: none }
+.hnb-more { flex: none; font-size: 12px; font-weight: 800; color: var(--accent); white-space: nowrap }
+.hnb-tx { font-size: 13px; font-weight: 600; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px }
+.droot #askDlg.hnb.open .hnb-tx { -webkit-line-clamp: unset; max-height: 40vh; overflow: auto }
+@media (min-width: 861px) { .droot.hn-on #chain:not([hidden]) { position: fixed; right: 20px; top: 215px; width: 360px; margin: 0; z-index: 8 } .droot.hn-on:has(#chain:not([hidden])) #logSheet { margin-top: 125px } .droot.hn-on:has(#chain:not([hidden])):not(:has(#askDlg.hnb:not([hidden]))) #chain { top: 272px } .droot.hn-on:has(#chain:not([hidden])):not(:has(#askDlg.hnb:not([hidden]))) #logSheet { margin-top: 165px } .droot #askDlg.hnb:not([hidden]) { left: auto; right: 20px; top: 127px; width: 360px } .droot.hn-on:has(#askDlg.hnb:not([hidden])) #detailSheet { visibility: hidden } }
+/* ?hand=new：ドローで手札の段が1段上がる／相手のドローは相手の扇が盤のほうへせり上がる */
+.droot.hn-on #hand0, .droot.hn-on #hand1 { transition: translate .38s cubic-bezier(.2,.9,.25,1) }
+.droot.hn-on #hand0.hn-rise { translate: 0 -96px; position: relative; z-index: 12 }
+.droot.hn-on #hand1.hn-orise { translate: 0 74px; position: relative; z-index: 12 }
+.droot.hn-on #hand0.hn-rise .card { transition: transform .42s cubic-bezier(.2,.9,.25,1) !important }
+.droot.hn-on #hand0 .card.hn-new { transform: translate(var(--tx, 0px), calc(var(--ty, 0px) - 64px)) rotate(0deg) scale(1.22) !important; z-index: 40 }
+.droot.hn-on #hand0.hn-close .card, .droot.hn-on #hand0.hn-close .card.hn-new { transform: translate(0px, 0px) rotate(0deg) scale(.94) !important }
+.droot.hn-on .hn-new { box-shadow: 0 0 0 3px #ffe08a, 0 0 22px 8px rgba(255,224,138,.9) !important }
+/* ?hand=new：相手の手札は卓の奥の端に立てた扇（平らな扇は隠す） */
+.droot.hn-on #board { transform-style: preserve-3d; overflow: visible }
+.droot.hn-on #hand1 .card { display: none !important } .droot.hn-on #hand1 + canvas.hand3d { display: none !important } /* 立体の面（table3d・hand3d）が、隠した相手の手札を札の四角から描いて、茶色い切れはしが出るのを防ぐ */
+.hn-ofan { position: absolute; left: 50%; top: -1%; width: 0; height: 0; transform-style: preserve-3d; pointer-events: none; z-index: 30; transition: top .45s cubic-bezier(.2,.9,.25,1) }
+.droot.hv-look .hn-ofan { top: calc(-16% + 52px) !important }   /* 卓を見る形（ほぼ真上）：卓が枠いっぱいに広がり、上に空きがないので、扇はマットの奥の空いた帯に置く */
+@media (max-width: 860px) { .droot.hv-look .hn-ofan { top: -11% !important; scale: .55 } }   /* 狭い画面：卓が拡大されるので、扇だけ縮めて、ヘッダーの線で切れないようにする */
+.hn-oc { background: var(--back-img) center / 100% 100% no-repeat, #5e3517; border: 1.5px solid #24150b; border-radius: 5px; display: block; box-sizing: border-box } /* 「.card」にしない：立体の卓（table3d）が盤の中の .card を全部、自分の厚みと影つきで描き直してしまい、扇の下に茶色い切れはしが出るため */
+.hn-oc { position: absolute !important; transform-origin: 50% 100%; box-shadow: 0 0 0 1px rgba(255,235,200,.35); margin: 0 !important; bottom: auto !important }
+/* ?hand=new：下のボタンは、窓枠なしで、マットと同じ世界に浮くホログラム（先輩 12-18。LP・タイマーの帯と同じ系統）。手札あり＝NEXT・END（チェーンできる時だけ CHAIN のスライドスイッチ）／下に払う＝記号と英語のボタンだけ */
+#hnBar { display: none }
+.droot.hn-holo #hnBar { display: block; background: none; border: 0; box-shadow: none; padding: 0; font-family: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif }
+.droot.hn-holo #hnBar [hidden] { display: none !important }
+.droot.hn-holo #hnBar .hb-main, .droot.hn-holo #hnBar .hb-sys { display: flex; gap: 8px; margin-top: 8px } .droot.hn-holo #hnBar .hb-sys { flex-wrap: wrap }
+.hb { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 4px 10px; border-radius: 12px; border: 1.5px solid rgba(170,230,255,.92); color: #fff; cursor: pointer; overflow: hidden;
+  background: linear-gradient(rgba(26,62,116,.86), rgba(10,30,70,.8)); box-shadow: 0 0 9px rgba(90,200,255,.65), inset 0 0 9px rgba(120,210,255,.35);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1; text-shadow: 0 0 3px rgba(0,10,30,.95), 0 0 7px rgba(110,215,255,.95) }
+.hb::after, .hb-sw::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, rgba(190,240,255,.38) 50%, transparent 62%) -140% 0 / 220% 100% no-repeat, repeating-linear-gradient(0deg, rgba(255,255,255,.10) 0 1px, transparent 1px 3px); pointer-events: none; animation: holoSweep 3.6s linear infinite }
+@keyframes holoSweep { 0% { background-position: -140% 0, 0 0 } 55%, 100% { background-position: 140% 0, 0 3px } }
+.hb, .hb-sw { animation: holoFlick 5s ease-in-out infinite } @keyframes holoFlick { 0%, 100% { filter: none } 46% { filter: none } 48% { filter: brightness(1.18) } 50% { filter: brightness(.94) } 52% { filter: none } }
+@media (prefers-reduced-motion: reduce) { .hb, .hb-sw, .hb::after, .hb-sw::before { animation: none } }
+.hb b { font-family: Oswald, "Zen Kaku Gothic New", sans-serif; font-weight: 700; font-size: 17px; letter-spacing: .1em }
+.hb small, .hb i { font-style: normal; font-weight: 700; font-size: 11px; letter-spacing: .04em; opacity: .95 }
+.hb:disabled { opacity: .45; cursor: default }
+.hb:not(:disabled):active { transform: translateY(1px); box-shadow: 0 0 14px rgba(120,220,255,.95), inset 0 0 12px rgba(150,225,255,.55) }
+.hb[aria-pressed="true"][data-hn="stop"] { border-color: rgba(255,214,120,.95); box-shadow: 0 0 10px rgba(255,190,70,.8), inset 0 0 9px rgba(255,200,110,.4) }
+#hnBar .hb-sys .hb { flex: 1 1 0; min-height: 46px }
+#hnBar .hb[data-hn="stop"], #hnBar .hb[data-hn="undo"] { flex: 0 0 56px } #hnBar .hb[data-hn="stop"] b, #hnBar .hb[data-hn="undo"] b { font-size: 24px; letter-spacing: 0 }
+.hb-go { border-color: rgba(255,205,150,.96); background: linear-gradient(rgba(150,66,14,.9), rgba(96,38,8,.84)); box-shadow: 0 0 10px rgba(255,150,60,.8), inset 0 0 9px rgba(255,170,90,.4); text-shadow: 0 0 3px rgba(30,8,0,.95), 0 0 7px rgba(255,170,90,.95) }
+.hb-end { border-color: rgba(170,230,255,.95) }
+.hb-end.armed, .hb.hb-bad.armed { border-color: #ffb4a8; background: linear-gradient(rgba(170,32,24,.92), rgba(110,18,12,.88)); box-shadow: 0 0 12px rgba(255,80,60,.9), inset 0 0 9px rgba(255,120,100,.5) }
+.hb-bad { border-color: rgba(255,170,160,.95); box-shadow: 0 0 9px rgba(255,90,70,.6), inset 0 0 9px rgba(255,120,100,.3) } .hb-bad b { font-size: 14px }
+/* CHAIN のスライドスイッチ：つまみを左へ＝チェーンする、右へ＝しない。左右の印を押すだけでも選べる */
+.hb-sw { position: relative; display: flex; align-items: stretch; justify-content: space-between; height: 56px; border-radius: 999px; border: 1.5px solid rgba(170,230,255,.92); overflow: hidden; touch-action: none;
+  background: linear-gradient(rgba(26,62,116,.86), rgba(10,30,70,.8)); box-shadow: 0 0 9px rgba(90,200,255,.65), inset 0 0 9px rgba(120,210,255,.35) }
+.hb-sw::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.09) 0 1px, transparent 1px 3px); pointer-events: none }
+.hb-sl, .hb-sr { flex: 1 1 0; min-width: 0; border: 0; background: none; color: #fff; font: 700 15px Oswald, "Zen Kaku Gothic New", sans-serif; letter-spacing: .1em; cursor: pointer; padding: 0 14px; text-shadow: 0 0 7px rgba(110,215,255,.95) }
+.hb-sl { text-align: left; color: #ffd9b0; text-shadow: 0 0 7px rgba(255,170,90,.95) } .hb-sr { text-align: right }
+.hb-knob { position: absolute; left: 50%; top: 4px; width: 78px; height: 44px; margin-left: -39px; border-radius: 999px; border: 1.5px solid rgba(255,205,150,.96); cursor: grab; z-index: 2; color: #fff;
+  background: linear-gradient(rgba(176,80,20,.95), rgba(110,46,10,.9)); box-shadow: 0 0 12px rgba(255,150,60,.9), inset 0 0 9px rgba(255,170,90,.5);
+  transform: translateX(var(--kx, 0px)); transition: transform .18s cubic-bezier(.2,.9,.25,1); font: 700 13px Oswald, sans-serif; letter-spacing: .05em; touch-action: none }
+.hb-knob.drag { transition: none; cursor: grabbing } .hb-knob.to-l { box-shadow: 0 0 16px rgba(255,150,60,1), inset 0 0 12px rgba(255,190,110,.7) } .hb-knob.to-r { border-color: rgba(170,230,255,.95); background: linear-gradient(rgba(36,96,170,.95), rgba(14,44,100,.9)); box-shadow: 0 0 16px rgba(110,215,255,1) }
+@media (max-width: 860px) {
+  .droot.hn-holo #hnBar .hb-sys { display: grid; grid-template-columns: 56px 56px 1fr 1fr; gap: 8px } .droot.hn-holo #hnBar .hb-sys .hb { min-width: 0; padding: 4px 2px }
+  .droot.hn-holo #hnBar .hb-sys .hb[data-hn="menu"], .droot.hn-holo #hnBar .hb-sys .hb[data-hn="surrender"] { grid-column: span 2 }
+  .droot.hn-nar.hv-look .dock { visibility: hidden; pointer-events: none }
+  .droot.hn-holo #hnBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 4px 10px calc(8px + env(safe-area-inset-bottom, 0px)); pointer-events: auto }
+  .droot.hn-holo #hnBar .hb-main .hb { min-height: 54px }
+  .droot.hn-nar .dock { bottom: var(--hn-b, 46px) }
+  .droot.hn-nar .tray { bottom: var(--hn-b, 46px) }
+  .droot.hn-nar .tray-handle { display: none }
+  .droot.hn-nar .fan-layer:not(.cpu) { padding-bottom: calc(var(--hn-b, 46px) + 8px) }
+  .droot.hn-nar .hn-info p { max-height: 4.6em }
+}
+/* PC：窓枠の箱をやめ、元のボタンは隠して（動きは新しいボタンから元のボタンを押す）、ホログラムのボタンだけ出す */
+@media (min-width: 861px) {
+  .droot.hn-holo .dock { background: none !important; border: 0 !important; box-shadow: none !important }
+  .droot.hn-holo .dock :is(#goBtn, #endBtn, #stopBtn, #logBtn, #undoMini, #menuBtn, #surrenderDock, #autoPassBtn) { display: none !important }
+  .droot.hn-holo #hnBar .hb-main .hb { min-height: 54px }
+  .droot.hn-holo #hnBar .hb-sys .hb { flex: 1 1 0 } .droot.hn-holo #hnBar .hb-sys { flex-wrap: nowrap }
+  .droot.hn-holo #hnBar .hb-sw { max-width: 520px; margin: 0 auto }
+}
+.droot.hn-holo #hnBar .hb-chain { margin-bottom: 2px }
+.droot.hn-holo .dock :is(#exitBtn, #phaseBtns .btn:not(.act-card)) { display: none !important }
+@media (min-width: 861px) { .droot.hn-holo .dock-status { margin-left: 270px } .droot.hn-holo #hnBar { margin-top: 16px } }
+/* 状態の文：マットの上でも読める、太い（700）ホログラムの文字（暗い下地と縁取り） */
+.droot.hn-holo .dock-status #actor, .droot.hn-holo .dock-status #actorHint, .droot.hn-holo .dock-status #oppInfo { color: #fff !important; font-weight: 700 !important; text-shadow: 0 0 3px #04122c, 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.95), 0 1px 2px #04122c !important }
+.droot.hn-holo .dock-status { background: rgba(6,20,52,.72); border-radius: 10px; padding: 4px 10px; width: fit-content; max-width: calc(100% - 280px); box-shadow: 0 0 8px rgba(90,200,255,.45) }
+.droot.hn-holo .dock-status:not(:has(:not(:empty))) { display: none }
+@media (min-width: 861px) { .droot.hn-holo .dock-status { box-sizing: border-box; min-height: 30px } }
+@media (max-width: 860px) { .droot.hn-holo .dock-status { box-sizing: border-box; min-height: 39px } .droot.hn-holo .dock-status:not(:has(:not(:empty))) { display: block; visibility: hidden } } /* 先輩 12-21：状態の文が1行になる（自分の番）と欄が19px低くなり、卓が3.5pxずれる。空でも同じ高さを取る（見えないだけ） */
+/* ?btn=oval（デモ版）：細い楕円＋中央の正円。手札あり＝NEXT｜CHAIN｜END、下げた形＝四分割＋MENU。英語だけ（700）、手札にかぶらない細さ */
+#ovBar { display: none }
+.droot.btn-oval #hnBar { display: none !important }
+.droot.btn-oval #ovBar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; padding: 0 10px calc(8px + env(safe-area-inset-bottom, 0px)); pointer-events: none }
+@media (min-width: 861px) { .droot.btn-oval .dock #ovBar { position: static; padding: 0; margin: 14px 0 26px } }
+.ov { position: relative; width: min(92vw, 470px); margin: 0 auto; display: none; pointer-events: auto }
+#ovBar[data-mode="n"] > .ov-n, #ovBar[data-mode="q"] > .ov-q { display: block }
+#ovBar { --ovc: 62px }
+.ov-pill { position: relative; height: 44px; border-radius: 999px; overflow: hidden; display: flex; align-items: stretch; border: 1.5px solid rgba(170,230,255,.95);
+  background: linear-gradient(rgba(26,62,116,.62), rgba(10,30,70,.55)); box-shadow: 0 0 10px rgba(90,200,255,.7), inset 0 0 10px rgba(120,210,255,.35); backdrop-filter: blur(1px) }
+.ov-pill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, rgba(190,240,255,.34) 50%, transparent 62%) -140% 0 / 220% 100% no-repeat, repeating-linear-gradient(0deg, rgba(255,255,255,.09) 0 1px, transparent 1px 3px); pointer-events: none; animation: holoSweep 3.6s linear infinite }
+.ov-pill button { flex: 1 1 0; border: 0; background: none; color: #fff; cursor: pointer; font-family: Oswald, "Zen Kaku Gothic New", sans-serif; text-shadow: 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.95) }
+.ov-pill b { font-weight: 700; font-size: 17px; letter-spacing: .12em }
+.ov-pill .ov-l { padding-right: calc(var(--ovc) / 2 + 6px); color: #ffd9b0; text-shadow: 0 0 3px #2a0c00, 0 0 8px rgba(255,170,90,.95) } .ov-pill .ov-r { padding-left: calc(var(--ovc) / 2 + 6px) }
+.ov-pill button:disabled { opacity: .4; cursor: default } .ov-pill .ov-r.armed { background: rgba(190,34,26,.7) }
+.ov-yes, .ov-no { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; z-index: 3; font-family: Oswald, sans-serif; background: rgba(6,20,52,.9) } .ov-yes { left: 0; right: 50%; padding-left: 22px; color: #ffd9b0 } .ov-no { left: 50%; right: 0; justify-content: flex-end; padding-right: 22px; color: #bfeaff }
+.ov-yes b, .ov-no b { font-weight: 700; font-size: 18px; letter-spacing: .14em; text-shadow: 0 0 8px currentColor }
+.ov-yes[hidden], .ov-no[hidden] { display: none } .ov-yn .ov-l, .ov-yn .ov-r { visibility: hidden }
+.ov-c { position: absolute; left: 50%; top: 50%; width: var(--ovc); height: var(--ovc); margin: calc(var(--ovc) / -2) 0 0 calc(var(--ovc) / -2); border-radius: 50%; z-index: 4; cursor: pointer; color: #fff; display: grid; place-items: center; touch-action: none;
+  border: 2px solid rgba(255,205,150,.98); background: radial-gradient(circle at 50% 35%, rgba(255,160,80,.9), rgba(120,48,10,.95)); box-shadow: 0 0 14px rgba(255,150,60,.95), inset 0 0 10px rgba(255,190,110,.6);
+  transform: translateX(var(--kx, 0px)); transition: transform .18s cubic-bezier(.2,.9,.25,1); font-family: Oswald, sans-serif; text-shadow: 0 0 6px #2a0c00 }
+.ov-c b { font-weight: 700; font-size: 12.5px; letter-spacing: .06em } .ov-c.drag { transition: none; cursor: grabbing }
+.ov-c:disabled { opacity: .5; filter: saturate(.55); box-shadow: 0 0 6px rgba(255,150,60,.35) } .ov-c.ov-ready { animation: ovReady 1.1s ease-in-out infinite }
+@keyframes ovReady { 0%, 100% { box-shadow: 0 0 12px rgba(255,150,60,.9), inset 0 0 10px rgba(255,190,110,.6) } 50% { box-shadow: 0 0 28px 8px rgba(255,170,80,1), inset 0 0 14px rgba(255,210,140,.85) } }
+.ov-c.to-r { border-color: rgba(170,230,255,.98); background: radial-gradient(circle at 50% 35%, rgba(110,200,255,.9), rgba(14,50,110,.95)); box-shadow: 0 0 16px rgba(110,215,255,1) }
+.ov-c.ov-menu { border-color: rgba(170,230,255,.98); background: radial-gradient(circle at 50% 35%, rgba(90,170,240,.92), rgba(14,44,100,.96)); box-shadow: 0 0 14px rgba(110,215,255,.95), inset 0 0 10px rgba(150,225,255,.55) } .ov-c.ov-menu b { font-size: 11.5px }
+.ov-quad { height: 104px; border-radius: 30px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr }
+.ov-quad button { flex: none; min-width: 0; min-height: 44px; border-bottom: 1px solid rgba(170,230,255,.4); border-right: 1px solid rgba(170,230,255,.4) }
+.ov-quad .ov-ur, .ov-quad .ov-lr { border-right: 0; padding-left: calc(var(--ovc) / 2 + 4px) } .ov-quad .ov-ul, .ov-quad .ov-ll { padding-right: calc(var(--ovc) / 2 + 4px) } .ov-quad .ov-ll, .ov-quad .ov-lr { border-bottom: 0 }
+.ov-quad b { font-size: 15px } .ov-quad .ov-ul b, .ov-quad .ov-ll b { font-size: 24px; letter-spacing: 0 } .ov-quad .ov-lr b { font-size: 13px; color: #ffc4bb } .ov-quad .ov-ll.on { background: rgba(255,190,70,.35) } .ov-quad .ov-lr.armed { background: rgba(190,34,26,.75) }
+/* YES を選んだ後：発動できる札（手札・場）を強く光らせる。タップで発動 */
+.droot.ov-picking #hand0 .card.can, .droot.ov-picking #board .card.can { animation: ovTap .8s ease-in-out infinite !important }
+@keyframes ovTap { 0%, 100% { box-shadow: 0 0 0 3px #ffe08a, 0 0 14px 4px rgba(255,224,138,.8) } 50% { box-shadow: 0 0 0 5px #fff2b8, 0 0 34px 14px rgba(255,224,138,1) } }
+
+@media (max-width: 860px) { .droot.hn-nar .sheet { bottom: var(--hn-b, 0px); max-height: calc(78vh - var(--hn-b, 0px)) } }   /* 詳細の板は、下のボタンの上に載せる（ボタンと重ならない） */
+/* 上の「発動したカード（チェーン…）」の帯が出ている間は、セリフの吹き出しをその下に出す（文が重ならない） */
+@media (max-width: 860px) { .droot:not(.btn-oval):has(#chain:not([hidden])) #speech { top: 118px !important; transform: translate(-50%, 0) !important } }
+/* 詳細の板が開いている間は、対象の矢印・枠を板の下に（札名に重ならない） */
+.droot:has(.sheet.open) .tg-layer { z-index: 19 }
+/* ?btn=oval：案A（細い横長の本当の楕円 縦:横≒1:3.8。正円が上下にはみ出す）。手札あり＝NEXT｜CHAIN｜END、手札を下げた時＝同じ楕円を正円のまわりで4つ（左上↶・左下⏸・右上LOG・右下SURRENDER）＋中央MENU */
+#ovBar { --ovc: 104px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent }
+#ovBar * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent }
+.droot.btn-oval #ovBar { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) }
+.ov { width: min(344px, 94vw); height: 90px }
+.ov-pill { height: 90px; border-radius: 50%; border-width: 2px; background: radial-gradient(ellipse at 50% 30%, rgba(40,90,170,.88), rgba(8,24,60,.92)) }
+.ov-pill button { display: flex; align-items: center; justify-content: center }
+.ov-pill .ov-l { padding: 0 calc(var(--ovc) / 2) 0 0 } .ov-pill .ov-r { padding: 0 0 0 calc(var(--ovc) / 2) }
+.ov-pill b { font-size: 18px }
+.ov-c b { font-size: 15px } .ov-c.ov-menu b { font-size: 15px }
+.ov-quad { height: 90px; border-radius: 50%; grid-template-rows: 1fr 1fr }
+.ov-quad button { min-height: 44px }
+.ov-quad .ov-ul, .ov-quad .ov-ll { padding: 0 calc(var(--ovc) / 2) 0 0 } .ov-quad .ov-ur { padding: 0 0 0 calc(var(--ovc) / 2) } .ov-quad .ov-lr { padding: 0 14px 0 calc(var(--ovc) / 2) }
+.ov-quad .ov-lr b { font-size: 12px; letter-spacing: .06em } .ov-quad .ov-ur b { font-size: 15px }
+.ov-quad .ov-ul b, .ov-quad .ov-ll b { font-size: 24px }
+.ov-yes { padding-left: 30px } .ov-no { padding-right: 30px }
+/* 手札の上げ下げのつまみ（▼で下げる・▲で上げる。指で払っても同じ） */
+.ov-grip { position: absolute; left: 50%; top: -38px; transform: translateX(-50%); width: 64px; height: 26px; border-radius: 13px; cursor: pointer; display: grid; place-items: center; color: #fff;
+  border: 1.5px solid rgba(170,230,255,.9); background: rgba(10,30,70,.7); box-shadow: 0 0 10px rgba(90,200,255,.7); font-family: Oswald, sans-serif; text-shadow: 0 0 6px rgba(110,215,255,.95) }
+.ov-grip::after { content: ""; position: absolute; inset: -10px -8px }
+.ov-grip b { font-size: 13px; font-weight: 700 }
+/* つまみ：点線の矢印（先輩 12-19）。箱をやめ、光る点線の矢印だけ */
+.ov-grip { width: 56px; height: 30px; border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 }
+.droot.btn-oval .ov-grip { display: none !important }   /* 矢印は無し。手札は上下に払って上げ下げ（先輩 12-19） */
+.ov-grip svg { display: block; width: 34px; height: 26px; overflow: visible; filter: drop-shadow(0 0 1.5px #06214f) drop-shadow(0 0 2px #06214f) drop-shadow(0 0 7px rgba(70,170,255,.95)) }
+.ov-grip svg path { fill: none; stroke: #5fd0ff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 6.5 6 }
+/* 長押しの反応：押した瞬間に光り、輪が0.25秒で閉じる */
+.ov-c.press { filter: brightness(1.35) } .ov-c.press::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 3px solid rgba(255,230,180,.98); box-shadow: 0 0 16px rgba(255,200,120,1); animation: ovGauge .25s linear forwards; pointer-events: none }
+@keyframes ovGauge { from { transform: scale(.62); opacity: .25 } to { transform: scale(1.08); opacity: 1 } }
+.ov-c { -webkit-touch-callout: none; touch-action: none }
+/* ?btn=oval 質の仕上げ（先輩 12-18「クオリティはもっと」）：二重の光の縁＋マットへの映りこみ／透けたガラス・走査線・流れる光の筋／立体の球の正円（反射・影・回る光の輪）／押すと沈んで光の波紋／4分割は細い光の線・押した区画だけ明るく／英語700の光のにじみ */
+.ov::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: -12px; height: 30px; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, rgba(110,210,255,.42), rgba(60,150,255,.14) 55%, transparent 72%); filter: blur(7px); pointer-events: none }
+.ov-pill { border: 1.5px solid rgba(215,246,255,.98);
+  background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 46%), radial-gradient(ellipse at 50% 20%, rgba(54,108,190,.82), rgba(8,24,62,.9) 75%);
+  box-shadow: 0 0 0 3px rgba(90,200,255,.16), 0 0 16px 3px rgba(90,200,255,.62), 0 0 42px 8px rgba(50,150,255,.26), inset 0 0 0 1px rgba(120,210,255,.5), inset 0 0 18px rgba(120,210,255,.38) }
+.ov-pill::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 1;
+  background: linear-gradient(112deg, transparent 44%, rgba(210,245,255,.20) 50%, transparent 56%) -120% 0 / 260% 100% no-repeat; animation: ovStreak 6.5s ease-in-out infinite }
+@keyframes ovStreak { 0% { background-position: -120% 0 } 60%, 100% { background-position: 120% 0 } }
+.ov-pill b { font-size: 18px; text-shadow: 0 0 2px rgba(255,255,255,.55), 0 0 8px rgba(110,215,255,1), 0 0 18px rgba(60,170,255,.85) }
+.ov-pill .ov-l b { text-shadow: 0 0 2px rgba(255,240,220,.6), 0 0 8px rgba(255,170,90,1), 0 0 18px rgba(255,120,40,.8) }
+.ov-quad .ov-lr b { text-shadow: 0 0 2px rgba(255,230,225,.6), 0 0 8px rgba(255,100,80,1), 0 0 16px rgba(255,60,40,.8) }
+.ov-pill button { position: relative; overflow: hidden; transition: background .12s, transform .12s }
+.ov-pill button:not(:disabled):active { background: radial-gradient(circle at 50% 50%, rgba(190,240,255,.38), rgba(190,240,255,.06) 70%); transform: scale(.97) translateY(1px) }
+.ov-quad button { border-color: rgba(190,240,255,.5); box-shadow: inset 0 0 0 .5px rgba(190,240,255,.35) }
+.ov-quad button:not(:disabled):active { background: radial-gradient(circle at 50% 50%, rgba(210,246,255,.5), rgba(150,225,255,.16) 75%) }
+/* 正円：立体の球（上に反射・下に影・まわりに回る細い光の輪） */
+.ov-c { border: 2px solid rgba(255,214,168,.98);
+  background: radial-gradient(ellipse 46% 26% at 38% 20%, rgba(255,255,255,.88), rgba(255,255,255,0) 72%), radial-gradient(circle at 50% 34%, rgba(255,176,96,.98), rgba(190,86,20,.98) 58%, rgba(96,36,6,.99));
+  box-shadow: 0 0 18px 3px rgba(255,150,60,.85), 0 0 36px 6px rgba(255,120,40,.35), inset 0 -12px 16px rgba(70,20,0,.6), inset 0 7px 10px rgba(255,236,205,.5); transition: transform .18s cubic-bezier(.2,.9,.25,1), scale .1s }
+.ov-c:not(:disabled):active { scale: .93 }
+.ov-c::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(220,248,255,0) 0deg, rgba(220,248,255,.95) 70deg, rgba(220,248,255,0) 140deg, rgba(220,248,255,0) 200deg, rgba(220,248,255,.6) 250deg, rgba(220,248,255,0) 320deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); animation: ovOrbit 4.2s linear infinite }
+@keyframes ovOrbit { to { transform: rotate(360deg) } }
+.ov-c:disabled::after { opacity: .35 }
+.ov-c.ov-menu { border-color: rgba(205,240,255,.98);
+  background: radial-gradient(ellipse 46% 26% at 38% 20%, rgba(255,255,255,.9), rgba(255,255,255,0) 72%), radial-gradient(circle at 50% 34%, rgba(120,196,255,.98), rgba(24,76,160,.98) 58%, rgba(6,22,70,.99));
+  box-shadow: 0 0 18px 3px rgba(110,215,255,.85), 0 0 36px 6px rgba(70,170,255,.35), inset 0 -12px 16px rgba(0,16,60,.65), inset 0 7px 10px rgba(220,245,255,.5) }
+.ov-c b { font-size: 15px; text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(30,10,0,.9), 0 0 14px rgba(255,200,130,.7) }
+.ov-c.ov-menu b { text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(0,20,60,.9), 0 0 14px rgba(120,210,255,.8) }
+.ov-c.press::before { inset: -11px; border-width: 4px }
+/* 押した時の光の波紋 */
+.ov-rip { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 2px solid rgba(220,248,255,.95); box-shadow: 0 0 10px rgba(120,215,255,.9); pointer-events: none; animation: ovRip .55s ease-out forwards; z-index: 5 }
+@keyframes ovRip { from { transform: scale(.4); opacity: 1 } to { transform: scale(7); opacity: 0 } }
+.ov-c .ov-rip { left: 50%; top: 50%; border-color: rgba(255,226,180,.98); box-shadow: 0 0 12px rgba(255,180,100,1); animation-name: ovRipC }
+@keyframes ovRipC { from { transform: scale(2.6); opacity: 1 } to { transform: scale(7.5); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .ov-pill::before, .ov-c::after, .ov-rip { animation: none } }
+@media (min-width: 861px) { .droot.btn-oval .dock #ovBar { margin: 48px 0 26px } .droot.btn-oval.hn-holo .dock-status { margin-left: 310px } }   /* 状態の文と、手札のつまみ（▼▲）が重ならない */
+@media (min-width: 861px) { .droot.btn-oval .dock { pointer-events: none } .droot.btn-oval .dock #ovBar, .droot.btn-oval .dock #ovBar * { pointer-events: auto } }   /* 楕円の外の箱が、左の手札を押す邪魔をしない */
+.droot.hn-on #hand0 { z-index: 9 }   /* PC：トレイが static で、手札の札が立体の手札の絵(z8)の下に回っていた。色かぶせを絵の上に出す */
+/* ホログラムの3Dボタン（btn3d.js）：DOM のボタンは透明のまま上に残して押す・長押し・YES/NO を受け持ち、見た目は3Dの絵が描く。大きさは --ovs（画面に合わせた倍率）で3Dと揃える */
+#ovBar { --ovs: 1 }
+.droot.b3d.btn-oval #ovBar { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) }   /* 目盛りの輪が下の端で切れない */
+#ovBar #ovCv3d { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none !important; -webkit-touch-callout: none; user-select: none }
+.droot.b3d #ovBar { --ovc: calc(104px * var(--ovs)) }
+.droot.b3d #ovBar .ov { width: calc(344px * var(--ovs)); height: calc(90px * var(--ovs)); z-index: 2 }
+.droot.b3d #ovBar :is(.ov-pill, .ov-quad) { height: calc(90px * var(--ovs)); background: none !important; border-color: transparent !important; box-shadow: none !important; backdrop-filter: none !important; overflow: visible }
+.droot.b3d #ovBar .ov::before, .droot.b3d #ovBar .ov-pill::before, .droot.b3d #ovBar .ov-pill::after, .droot.b3d #ovBar .ov-c::before, .droot.b3d #ovBar .ov-c::after { display: none !important }
+.droot.b3d #ovBar :is(.ov-pill button, .ov-quad button, .ov-yes, .ov-no, .ov-c) { background: none !important; border-color: transparent !important; box-shadow: none !important; animation: none !important; filter: none !important; transform: none !important; scale: none !important }
+.droot.b3d #ovBar .ov-c { transform: translateX(var(--kx, 0px)) !important }
+.droot.b3d #ovBar :is(.ov-pill b, .ov-c b, .ov-yes b, .ov-no b) { opacity: 0 }
+.droot.b3d #ovBar .ov-rip { display: none }
+/* チェーンの確認（先輩 12-19）：下のピンクの「チェーンする」ボタンと、上の「発動したカード」枠・卓の上の説明をやめ、3Dボタンのすぐ上に、同じホログラムの帯を1つ出す */
+.droot.btn-oval:has(#chain.ch-holo:not([hidden])) .dock .act-card { display: none !important }
+/* PC：卓を真上にした時（hv-look）の下の欄が、ボタン（3Dの絵）を切り取らないように（先輩 12-19） */
+@media (min-width: 861px) { .droot.btn-oval.hv-look .dock { animation: none !important; overflow: visible !important; background: none !important; box-shadow: none !important; border: 0 !important; padding: 0 12px 12px; left: 16px; right: auto; width: 864px; max-height: none; display: flex !important; justify-content: center } .droot.btn-oval.hv-look .dock #ovBar { margin: 48px 0 26px 248px !important } .droot.btn-oval.hv-look .dock .dock-status, .droot.btn-oval.hv-look .dock .dock-extra { display: none !important } }
+
+/* YES のあと：チェーンに使える札を、帯の中にホログラムのボタンで並べる（場の伏せ札も手札も同じ。光る札を直接押してもよい） */
+.ch-acts { display: grid; gap: 8px; position: relative; z-index: 2 }
+.ch-acts { font: 800 15px "Zen Kaku Gothic New", sans-serif; text-align: center; color: #fff; padding-right: 0; text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(110,215,255,.95), 0 0 16px rgba(60,170,255,.6) }
+
+.droot.btn-oval:has(#chain.ch-holo:not([hidden])) #askDlg.hnb { display: none !important }
+.droot.btn-oval #chain.ch-holo:not([hidden]) { position: fixed; left: 12px; right: 12px; top: auto; bottom: calc(var(--hn-b, 96px) + 8px); width: auto; margin: 0; z-index: 40; padding: 10px 14px 10px; border: 1.5px solid rgba(215,246,255,.95); border-radius: 14px; color: #fff; overflow: hidden;
+  background: linear-gradient(rgba(255,255,255,.12), rgba(255,255,255,0) 42%), radial-gradient(ellipse at 50% 0, rgba(54,108,190,.88), rgba(8,24,62,.93) 80%);
+  box-shadow: 0 0 0 3px rgba(90,200,255,.14), 0 0 16px 3px rgba(90,200,255,.55), 0 0 40px 8px rgba(50,150,255,.22), inset 0 0 18px rgba(120,210,255,.32) }
+@media (min-width: 861px) { .droot.btn-oval #chain.ch-holo:not([hidden]) { left: auto; right: 20px; top: 215px; bottom: auto; width: 360px } }
+.ch-holo::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px), linear-gradient(112deg, transparent 44%, rgba(210,245,255,.18) 50%, transparent 56%) -120% 0 / 260% 100% no-repeat; animation: ovStreak 6.5s ease-in-out infinite }
+.ch-holo::after { content: ""; position: absolute; inset: 5px; pointer-events: none;
+  background: linear-gradient(#bfeaff, #bfeaff) 0 0 / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 0 0 / 1.5px 12px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 0 / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 0 / 1.5px 12px no-repeat,
+    linear-gradient(#bfeaff, #bfeaff) 0 100% / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 0 100% / 1.5px 12px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 100% / 12px 1.5px no-repeat, linear-gradient(#bfeaff, #bfeaff) 100% 100% / 1.5px 12px no-repeat; opacity: .85 }
+.droot.btn-oval #chain.ch-holo:not([hidden]) { pointer-events: auto !important }
+.ch-in { position: relative; display: grid; gap: 4px; cursor: pointer; z-index: 1 }
+.ch-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding-right: 64px }
+.ch-n { flex: none; font: 700 12px Oswald, "Zen Kaku Gothic New", sans-serif; letter-spacing: .08em; color: #ffe2c0; border: 1.5px solid rgba(255,170,100,.95); border-radius: 999px; padding: 0 9px; text-shadow: 0 0 8px rgba(255,150,60,1); box-shadow: 0 0 8px rgba(255,150,60,.55), inset 0 0 6px rgba(255,150,60,.35) }
+.ch-row b { font-weight: 800; font-size: 14px; color: #fff; text-shadow: 0 0 2px rgba(255,255,255,.5), 0 0 8px rgba(110,215,255,.95), 0 0 16px rgba(60,170,255,.6) }
+.ch-row.opp .ch-n { color: #ffc9c0; border-color: rgba(255,110,90,.95); text-shadow: 0 0 8px rgba(255,90,70,1) }
+.ch-tg { flex: none; font-size: 12px; font-weight: 700; color: #a8e8ff; text-shadow: 0 0 8px rgba(90,200,255,.9) }
+.ch-tx { font-size: 13px; font-weight: 700; line-height: 1.45; color: #e6f6ff; text-shadow: 0 0 6px rgba(90,190,255,.55); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px }
+#chain.ch-holo.open .ch-tx { -webkit-line-clamp: unset; max-height: 60vh; overflow: auto }
+/* 開いた時は、効果を読むために、下のボタンのすぐ上から画面の上の方まで広げる（先輩 12-21。卓・手札は隠れてよい） */
+@media (max-width: 860px) {
+  .droot.btn-oval #chain.ch-holo:not([hidden]) { bottom: calc(var(--hn-b, 96px) + var(--hn-t, 0px) + 8px) }
+  .droot.btn-oval #chain.ch-holo.open:not([hidden]) { top: 96px; max-height: none; height: calc(100dvh - 96px - var(--hn-b, 96px) - var(--hn-t, 0px) - 8px); box-sizing: border-box; display: flex; flex-direction: column }
+  .droot.btn-oval #chain.ch-holo.open .ch-in { flex: 1; min-height: 0; display: flex; flex-direction: column }
+  .droot.btn-oval #chain.ch-holo.open .ch-tx { flex: 1; min-height: 0; max-height: none; font-size: 15px; padding-bottom: 6px }
+}
+.ch-more { position: absolute; top: 0; right: 0; font: 800 12px "Zen Kaku Gothic New", sans-serif; color: #ffd9b0; text-shadow: 0 0 8px rgba(255,150,60,.95); white-space: nowrap }
+/* YES のあと（先輩 12-19 致命的）：手札の入れ物が場の伏せ札をおおって押せなかった → 入れ物は素通りさせ、手札の札だけ押せる */
+.droot.ov-picking #hand0:not(.card) { pointer-events: none }
+.droot.ov-picking #hand0 .card.can { pointer-events: auto } .droot.ov-picking #hand0 .card:not(.can) { pointer-events: none }
+.ov-c.ov-ready:disabled { opacity: 1; filter: none; pointer-events: none } .ov-pill { touch-action: none }   /* チェーンの確認：真ん中の丸は飾り（押せない）。左右のタップ・フリックで選ぶ（先輩 12-19） */
+/* 中央の帯（LP・時間・フェイズ）：卓に角度がある時（26度・45度）は、卓から浮かぶホログラムに。真上（hv-look）は今のまま（先輩 12-19） */
+.droot.btn-oval:not(.hv-look) :is(.pstrip, .clock) { background: repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 1px, transparent 1px 3px), linear-gradient(rgba(26,62,116,.78), rgba(10,30,70,.7)) !important; border: 1.5px solid rgba(170,230,255,.95) !important; color: #fff !important;
+  box-shadow: 0 0 10px rgba(90,200,255,.7), inset 0 0 10px rgba(120,210,255,.35), 0 1px 0 #7fd3f2, 0 2px 0 #3f9fcf, 0 3px 0 #1f6a9a, 0 4px 0 #134a72, 0 5px 0 #0c3556, 0 22px 14px -10px rgba(20,60,130,.55) !important; backdrop-filter: blur(1px); position: relative;
+  transform: perspective(900px) rotateX(-3deg); transform-origin: 50% 100%; text-shadow: 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.85) }
+.droot.btn-oval:not(.hv-look) .pstrip.me { border-left: 8px solid #ff9a3c !important } .droot.btn-oval:not(.hv-look) .pstrip.opp { border-left: 8px solid #58d4ff !important }
+.droot.btn-oval:not(.hv-look) :is(.pstrip .who, .pstrip .lp, .pstrip .meta, .pstrip .tag, .clock, .clock span) { color: #fff !important; font-weight: 700 !important }
+.droot.btn-oval:not(.hv-look) .pstrip .lp::before { color: #bfeaff !important; font-weight: 700 !important }
+.droot.btn-oval:not(.hv-look) .pstrip .who::before { border-color: #bfeaff !important }
+.droot.btn-oval:not(.hv-look) .phase-axis .pa-tick:not(.cur) { background: rgba(10,30,70,.62) !important; color: #e6f8ff !important; border-color: rgba(170,230,255,.9) !important; font-weight: 700 !important; text-shadow: 0 0 6px rgba(110,215,255,.9); box-shadow: 0 0 8px rgba(90,200,255,.6), inset 0 0 6px rgba(120,210,255,.3) }
+.droot.btn-oval:not(.hv-look) .phase-axis .pa-tick.cur { font-weight: 700 !important; box-shadow: 0 0 12px rgba(255,150,60,.95) }
+/* 効果の説明の窓は、確認が出ていて、卓を真上から見ている時だけ（手札を開くと閉じる）（先輩 12-19） */
+.droot.btn-oval:not(.ov-asking) #chain.ch-holo { display: none !important }
+.droot.ov-picking #chain.ch-holo .ch-row, .droot.ov-picking #chain.ch-holo .ch-tx, .droot.ov-picking #chain.ch-holo .ch-more { display: none }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
+@media (prefers-reduced-motion: reduce) { .ch-holo::before { animation: none } }
+/* ?hand=new：扇のまま横に送る選ぶ窓 */
+.fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
+.fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
+.fan-layer.hn .fan-area.drag .card { transition: none }
+.fan-layer.hn .fan-area .card.picked { box-shadow: 0 0 0 4px var(--accent), 0 0 24px 8px color-mix(in srgb, var(--accent) 70%, transparent) }
+.fan-layer.hn .fan-area .card.dim { filter: grayscale(.8) brightness(.55) }
+.hn-info { width: min(620px, calc(100% - 24px)); background: var(--panel); color: var(--ink); border: 2px solid var(--edge); border-radius: 14px; box-shadow: 3px 3px 0 var(--edge); padding: 8px 12px; display: grid; gap: 2px; flex: none; margin-top: 4px }
+.hn-info b { font-family: var(--display); font-weight: 700; font-size: 16px }
+.hn-info small { color: var(--sub); font-size: 12px; font-weight: 700 }
+.hn-info p { margin: 2px 0 0; font-size: 13px; font-weight: 600; line-height: 1.5; max-height: 6.2em; overflow: auto }
+.fan-layer.hn .fan-btns .btn { min-height: 44px; min-width: 120px; font-weight: 800 }
 /* 押したカードの効果 */
 .fan-info { width: min(560px, calc(100% - 24px)); background: var(--panel); color: var(--ink); border: 2px solid var(--edge); border-radius: 14px; box-shadow: 3px 3px 0 var(--edge); padding: 8px 12px; display: grid; gap: 2px; flex: none; margin-top: 6px }
 .fan-info b { font-family: var(--display); font-size: 15px }
@@ -783,8 +1097,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 #board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":4"], .opp[data-zone$=":0"]) { --c: 2 }
 #board[data-tilt] > :is(.pile.opp:not([data-pile$=":extra"]), .pile:not(.opp)[data-pile$=":extra"], .fz:not(.opp)) { translate: calc(-1 * var(--tp, 0px)) 0 }
 #board[data-tilt] > :is(.pile:not(.opp):not([data-pile$=":extra"]), .pile.opp[data-pile$=":extra"], .fz.opp) { translate: var(--tp, 0px) 0 }
-/* フィールド魔法の枠：デモと同じく、何も置いていない時は見せない（置く時・選ぶ時は出す） */
-#board[data-tilt] > [data-zone*=":fz:"]:not(:has(.card)):not(.aim-ok):not(.aim-hover):not(.zone-pick) { opacity: 0 }
+/* フィールド魔法の枠：何も置いていない時も、ほかの枠と同じに見せる（先輩 12-16） */
 #board > .zone.opp:not(.pile) { border-color: color-mix(in srgb, var(--mat-line) 60%, var(--opp) 40%) }
 @media (max-width: 860px) {
   /* スマホ：盤面は手札の開け閉めに関係なく、画面の端から端まで、上のLPから下のボタンまで（手札は盤面の下の方に重ねて出す） */
@@ -808,7 +1121,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 }
 .aim-layer { position: fixed; inset: 0; z-index: 35; touch-action: none }
 .aim-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible }
-.aim-layer svg path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 6; filter: drop-shadow(0 0 4px rgba(0,0,0,.6)); animation: aimDash .6s linear infinite }
+/* 先輩 12-21：矢印は細く長く、分かりやすく（置く・攻撃・対象の3つとも）。細い線＋長い点線＋白いふち＋細長い矢じり */
+.aim-layer svg path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 14 7; filter: drop-shadow(0 0 1.5px rgba(255,255,255,.95)) drop-shadow(0 0 5px rgba(0,0,0,.75)); animation: aimDashL .7s linear infinite }
+@keyframes aimDashL { to { stroke-dashoffset: -21 } }
 .aim-layer svg marker path { fill: var(--accent); stroke: none; animation: none }
 @keyframes aimDash { to { stroke-dashoffset: -13 } }
 .aim-tip { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: rgba(10,14,20,.82); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; white-space: nowrap; pointer-events: none }
@@ -837,7 +1152,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .phase-cue b { font-family: var(--display); font-size: clamp(1.2rem, 5.5vw, 1.8rem); white-space: nowrap }
 @keyframes phaseCue { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.9) } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, -60%) } }
 .tg-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 33; pointer-events: none; overflow: visible }
-.tg-line { fill: none; stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; animation: aimDash .6s linear infinite; filter: drop-shadow(0 0 4px rgba(0,0,0,.6)) }
+.tg-line { fill: none; stroke-width: 2; stroke-dasharray: 14 7; stroke-linecap: round; animation: aimDashL .7s linear infinite; filter: drop-shadow(0 0 1.5px rgba(255,255,255,.95)) drop-shadow(0 0 5px rgba(0,0,0,.75)) }
 .tg-line.opp, .tg-ring.opp { stroke: #ff6b6b } .tg-head.opp { fill: #ff6b6b }
 .tg-line.me, .tg-ring.me { stroke: var(--accent) } .tg-head.me { fill: var(--accent) }
 .tg-ring { fill: none; stroke-width: 3; stroke-dasharray: 6 4; animation: aimDash .6s linear infinite }
@@ -868,6 +1183,20 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 /* No.19：盤面の上で直接選ぶカード（光る・選んだら色が変わる） */
 #board .fp-on { outline: 3px dashed var(--accent); outline-offset: 2px; box-shadow: 0 0 14px 4px color-mix(in srgb, var(--accent) 60%, transparent); animation: zonePick 1s ease-in-out infinite; cursor: pointer }
 #board .fp-sel { outline: 3px solid var(--me); outline-offset: 2px; box-shadow: 0 0 16px 5px color-mix(in srgb, var(--me) 70%, transparent) }
+/* 先輩 12-21：選べる所に浮くダイヤの印（web/pickmark.js）。マス・札・窓の札そのものの子なので、盤と一緒に傾く・動く */
+/* 立体の結晶：pickmark.js が連番の絵を作ると --pm-on/--pm-sel・--pm-w 等が入り、回る結晶になる。入る前（または作れない端末）は、下の平らなダイヤのまま */
+.fan-area .card.picked > .pm { filter: drop-shadow(0 0 6px var(--pm-sel-glow, var(--me))) drop-shadow(0 2px 2px rgba(0,0,0,.55)); animation: none }
+.fan-area .card.picked > .pm > i { background-image: var(--pm-sel, linear-gradient(135deg, #fff 0%, #bfe4ff 30%, var(--me) 100%)) }
+.fan-area .card > .pm { top: calc(var(--pm-top, -30px) + 14px) }
+.pm { position: absolute; left: 50%; top: var(--pm-top, -30px); width: var(--pm-w, 24px); height: var(--pm-h, 31px); margin-left: calc(var(--pm-w, 24px) / -2); z-index: 7; pointer-events: none; filter: drop-shadow(0 0 6px var(--pm-on-glow, var(--accent))) drop-shadow(0 2px 2px rgba(0,0,0,.55)); animation: pmBob 1.1s ease-in-out infinite }
+.pm > i { display: block; width: 100%; height: 100%; clip-path: var(--pm-clip, polygon(50% 0, 100% 50%, 50% 100%, 0 50%)); background-color: transparent; background-image: var(--pm-on, linear-gradient(135deg, #fff 0%, #ffe08a 28%, var(--accent) 62%, #6a3bd6 100%)); background-repeat: no-repeat; background-size: var(--pm-bs, auto); animation: var(--pm-spin, none) }
+.pm.sel { filter: drop-shadow(0 0 6px var(--pm-sel-glow, var(--me))) drop-shadow(0 2px 2px rgba(0,0,0,.55)); animation: none }
+.pm.sel > i { background-image: var(--pm-sel, linear-gradient(135deg, #fff 0%, #bfe4ff 30%, var(--me) 100%)) }
+@keyframes pmBob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+@keyframes pmSpin { from { background-position: 0 0 } to { background-position: var(--pm-end, -720px) 0 } }
+@media (prefers-reduced-motion: reduce) { .pm, .pm > i { animation: none } }
+.zone-tip.top-line { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 12px; left: 332px; transform: none; max-width: max(380px, calc(100vw - 332px - 160px)); padding: 5px 18px; z-index: 60 }
+.zone-tip.top-line small { overflow-wrap: anywhere }
 .zone-tip .fp-btns { display: flex; gap: 8px; justify-content: center; margin-top: 6px }
 .zone-tip .fp-btns .btn { min-height: 36px; pointer-events: auto }
 .zone-tip b { font-size: 14px } .zone-tip small { font-size: 11px; font-weight: 600; opacity: .85; overflow-wrap: anywhere }
@@ -1122,7 +1451,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 
 /* 演出中はUIを薄く消す：手札・ボタン・記録・フェイズの帯・チェーンの欄。名前とライフ（.pstrip）は残す（先輩 12-11・版をそろえて出し直し） */
 .droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: opacity .3s ease .12s, visibility 0s linear 0s }
-.droot.fx-stage .top, .droot.fx-stage .hand, .droot.fx-stage .tray, .droot.fx-stage .dock, .droot.fx-stage #chain, .droot.fx-stage .sidecol { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s linear .25s }
+/* 先輩 12-16：行動のたびに両者の手札が一瞬閉じる→演出の間も手札（.hand・.tray）は隠さない */
+.droot.fx-stage .top, .droot.fx-stage .dock, .droot.fx-stage #chain, .droot.fx-stage .sidecol { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s linear .25s }
 @media (prefers-reduced-motion: reduce) { .droot .top, .droot .hand, .droot .tray, .droot .dock, .droot #chain, .droot .sidecol { transition: none !important } }
 
 /* 選ぶボタンは、全部横長の長方形を縦に1列（12-11 先輩） */
@@ -1166,24 +1496,96 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot #speech .speech-text, .droot #speech .speech-who { font-family: var(--display) !important }
 #endDlg .end-stats dd { font-family: "Oswald", "Zen Kaku Gothic New", sans-serif !important; font-weight: 700 !important }
 #endDlg .end-btns button small, #endDlg .end-stats dt { font-weight: 700 !important }
-`;
+
+/* ===== 先輩 12-16 の対戦画面の直し（4・6・10）：LPの欄は名前とLPだけ・LPの間に経過時間・フェイズは盤の真ん中の空き段・番の色 ===== */
+.table { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 6px; row-gap: 8px; align-content: start }
+.table > * { grid-column: 1 / -1 }
+#side1 { grid-column: 1; order: 1 } #clock { grid-column: 2; order: 1 } #side0 { grid-column: 3; order: 1 }
+#hand1 { order: 2 } #board { order: 3 } #result { order: 4 } #chain { order: 5 } #hand0 { order: 6 } .tray { order: 7 } .dock { order: 8 }
+#hand1 { margin-top: 12px } #side1, #side0, .clock { min-height: 54px } .clock { position: relative; z-index: 7 } /* 相手の手札の扇が、LPの間の時計に重ならない高さ */
+.pstrip .tag, .pstrip .meta { display: none !important } /* 「手札○・デッキ○・召喚未」「ターン中」は出さない（番は色で分かる） */
+.clock { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0 2px; font-family: var(--num); font-weight: 700; font-size: 12px; line-height: 1.25; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums }
+.clock i { font-style: normal; font-family: var(--body); font-size: 10px; font-weight: 700; color: var(--sub); margin-right: 3px }
+.droot.turn-me #side0 { background: color-mix(in srgb, var(--me) 22%, var(--panel)); border-color: var(--me); box-shadow: 0 0 0 2px color-mix(in srgb, var(--me) 50%, transparent) }
+.droot.turn-opp #side1 { background: color-mix(in srgb, var(--opp) 22%, var(--panel)); border-color: var(--opp); box-shadow: 0 0 0 2px color-mix(in srgb, var(--opp) 50%, transparent) }
+.droot.turn-me #board .zone:not(.opp) { border: 1.5px solid var(--me); box-shadow: inset 0 0 8px color-mix(in srgb, var(--me) 40%, transparent) }
+.droot.turn-opp #board .zone.opp { border: 1.5px solid var(--opp); box-shadow: inset 0 0 8px color-mix(in srgb, var(--opp) 40%, transparent) }
+.phase-axis { grid-column: 2 / 7; grid-row: 5 / span 2; position: relative; align-self: stretch; min-height: 22px; pointer-events: none; z-index: 4 }
+.phase-axis .pa-line { position: absolute; left: 2%; right: 2%; top: 50%; height: 2px; transform: translateY(-50%); background: color-mix(in srgb, var(--mat-ink) 60%, transparent); border-radius: 2px }
+.phase-axis .pa-tick { position: absolute; top: 50%; left: calc((var(--i) + .5) / 6 * 100%); transform: translate(-50%, -50%); padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--mat-2) 85%, #000); color: #e8eef8; font-family: var(--num); font-weight: 700; font-size: 11px; line-height: 1.3; letter-spacing: .04em; text-shadow: 0 1px 2px rgba(0,0,0,.7) }
+.phase-axis .pa-tick.past { color: #c3cde0 }
+.phase-axis .pa-tick.cur { text-shadow: none; background: var(--accent); color: var(--accent-ink, #fff) }
+.phase-axis .pa-mark { position: absolute; top: 50%; left: calc((var(--cur, 0) + .5) / 6 * 100%); width: 34px; height: 22px; margin: -11px 0 0 -17px; border-radius: 7px; border: 2px solid var(--accent); box-shadow: 0 0 10px var(--accent); transition: left .55s cubic-bezier(.3, .8, .3, 1); animation: paBlink 1s ease-in-out infinite }
+@keyframes paBlink { 50% { opacity: .2 } }
+@media (prefers-reduced-motion: reduce) { .phase-axis .pa-mark { animation: none; transition: none } }
+@media (max-width: 860px) { #side1, #side0, .clock { min-height: 60px } .phase-axis .pa-tick { font-size: 10px; padding: 0 3px } .phase-axis .pa-mark { width: 28px; height: 18px; margin: -9px 0 0 -14px } .clock { font-size: 11px } }
+
+/* ===== 先輩 12-17：時計は数字だけ（番を大きく・全体を小さく）／LPの枠と時計の枠は同じ大きさ／フェイズは線をやめて角丸の枠を隣り合わせ ===== */
+.table { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+#side1, #side0, .clock, #hand1 ~ #side0 { min-height: 50px !important }
+.droot .table .pstrip { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 6px; text-align: center; min-width: 0 }
+.droot .table .pstrip .who { font-size: 12px; gap: 5px; justify-content: center }
+.droot .table .pstrip .lp { font-size: 24px; min-width: 0; justify-self: center }
+.droot .table .pstrip .lp::before { font-size: 10px }
+.droot .table .pstrip .think { position: absolute; right: 4px; top: 1px; font-size: 10px; max-width: 70% }
+.droot .clock { background: var(--panel); border: 1px solid var(--line) !important; border-radius: 6px !important; gap: 0; padding: 3px 6px }
+.clock .ck-t { font-size: 26px; font-weight: 700; line-height: 1 }
+.clock .ck-a { font-size: 12px; font-weight: 700; line-height: 1.2; color: var(--sub) }
+.phase-axis { display: grid; --pw: 92%; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; align-items: center; align-self: center; justify-self: center; width: min(92%, 360px); height: 28px; min-height: 0; grid-column: 2 / 7 }
+.phase-axis .pa-line { display: none }
+.phase-axis .pa-tick { position: static; transform: none; text-align: center; padding: 3px 0; border-radius: 9px; border: 2px solid color-mix(in srgb, var(--mat-ink, #9fb0cf) 70%, transparent); line-height: 1.2; font-size: 12px }
+.phase-axis .pa-tick.cur { border-color: var(--accent) }
+.phase-axis .pa-mark { top: 0; height: 100%; margin: 0; width: calc((100% - var(--gp, 15px)) / 6); left: calc(var(--cur, 0) * ((100% - var(--gp, 15px)) / 6 + var(--g, 3px))); border-radius: 9px }
+@media (max-width: 860px) { .phase-axis { width: 90%; gap: 2px; --g: 2px; --gp: 10px; height: 24px } .phase-axis .pa-tick { font-size: 11px; padding: 2px 0 } .droot .table .pstrip .lp { font-size: 22px } .clock .ck-t { font-size: 22px } #side1, #side0, .clock { min-height: 46px !important } }
+
+.cpu-eff { position: relative; z-index: 2; max-width: min(92vw, 440px); margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--panel); color: var(--ink); border: 2px solid var(--edge); text-align: left; max-height: 30vh; overflow-y: auto }
+.fan-layer.cpu .cpu-eff { pointer-events: auto }
+.fan-layer.cpu:has(.cpu-eff) { z-index: 91 } /* 演出の間は、指を止める幕（90）が画面全体にかかる。幕の上に出さないと［確認した］が押せず、対戦が止まる（先輩 12-17） */
+.cpu-eff .cpu-eff-ok { position: sticky; bottom: 0 } /* 文が長くて窓の中で送る時も、ボタンはいつも見える */
+.cpu-eff-ok { display: block; margin: 8px 0 0 auto; min-height: 40px; padding: 6px 20px; border-radius: 999px; border: 2px solid var(--edge); background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 800; cursor: pointer }
+.cpu-eff b { display: block; font-size: 15px; font-weight: 800 } .cpu-eff small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 1px 0 4px } .cpu-eff p { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5 }
+/* 決着の帯：卓の下の段に置くと、大きくした卓と手札の下に埋もれる（先輩 12-17「表示が埋もれていた」）。卓と同じ段の真ん中＝フェイズの枠の所に重ねて、いつも手前に出す */
+.droot:has(#result:not([hidden])) #hand1 { grid-row: 2 } .droot:has(#result:not([hidden])) #board { grid-row: 3 }
+.droot:has(#result:not([hidden])) .phase-axis { visibility: hidden } /* 決着のあとは、フェイズの枠の代わりに帯を出す */
+#result:not([hidden]) { grid-row: 3; grid-column: 1 / -1; align-self: center; justify-self: center; position: relative; z-index: 6; width: max-content; max-width: 88%; padding: 6px 16px; font-size: 15px; line-height: 1.35; text-wrap: balance }
+/* ===== 先輩 12-17：相手のセリフは画面の一番上（LP・時計・相手の手札・3Dの札に重ねない）。LP・時計は縦を縮める ===== */
+.droot #speech[data-side="opp"], .droot.fx-busy #speech { top: max(4px, env(safe-area-inset-top)); transform: translate(-50%, 0); animation: none; width: min(96vw, 640px); max-height: 46px; overflow: hidden }
+.droot #speech[data-side="opp"] .speech-text, .droot.fx-busy #speech .speech-text { display: inline; padding: 3px 10px; border-radius: 10px; background: rgba(20,12,8,.9); font-size: clamp(.82rem, 3.6vw, 1.05rem); font-weight: 800; line-height: 1.3; text-shadow: none; text-wrap: wrap; -webkit-box-decoration-break: clone; box-decoration-break: clone }
+.droot #speech[data-side="opp"] .speech-who, .droot.fx-busy #speech .speech-who { font-size: 11px; padding: 0 6px; margin: 0 6px 0 0; vertical-align: middle }
+#side1, #side0, .clock, #hand1 ~ #side0 { min-height: 38px !important }
+.droot .table .pstrip { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'who lp' 'think lp'; align-items: center; align-content: center; column-gap: 6px; row-gap: 0; padding: 2px 8px; text-align: left; position: relative }
+.droot .table .pstrip .who { grid-area: who; font-size: 12px; justify-content: flex-start; min-width: 0 }
+.droot .table .pstrip .lp { grid-area: lp; font-size: 22px; justify-self: end }
+.droot .table .pstrip .lp::before { font-size: 10px }
+.droot .table .pstrip .think { grid-area: think; position: static; font-size: 11px; font-weight: 700; color: var(--ink); max-width: none; line-height: 1.1; padding-bottom: 0; white-space: nowrap; overflow: visible; text-overflow: clip; letter-spacing: -.02em; justify-self: start; opacity: 1; animation: none }
+.droot .table .pstrip .think::after { display: none }
+.droot .table .pstrip .think[hidden] { display: none }
+.clock { padding: 1px 6px; justify-content: center }
+.clock .ck-t { font-size: 22px; line-height: 1.05 } .clock .ck-a { font-size: 11px; line-height: 1.1 }
+@media (max-width: 860px) { #side1, #side0, .clock { min-height: 34px !important } .droot .table .pstrip .lp { font-size: 20px } .clock .ck-t { font-size: 19px } .droot .table .pstrip { padding: 1px 6px } }
+
+/* デッキ：厚みの縁も入れて、枠の右下と「デッキ」の文字にはみ出さない大きさ・止め位置（先輩 12-17） */
+#board .pile > .card.mini { scale: .86; transform-origin: 35% 20%; margin-bottom: 20px }
+
+/* 手札の立体と同じ絵の札（faceImg）：平らな文字組みの札をやめ、絵1枚＋厚みの縁（先輩 12-16「全てのカードデザインを3Dのものに統一」） */
+:where(.card:has(> .sf)) { box-shadow: 1px 1px 0 #3b2412, 2px 2px 0 #24150b, 3px 4px 6px rgba(0,0,0,.45) }
+.card:has(> .sf) { background: none; border: 0; padding: 0; border-radius: 6px }
+.card:has(> .sf)::before, .card:has(> .sf)::after { display: none !important }
+.card > .sf { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 6px; user-select: none; -webkit-user-drag: none; pointer-events: none }
+.card:has(> .sf):not(.picked):not(.sel) { overflow: visible }
+${HV_CSS}`;
 
 export const MARKUP = `
 <div class="droot">
 <header class="top">
   <h1>GX環境 デュエル卓</h1>
-  <div class="turn"><span id="turnInfo"></span><ol id="phases" aria-label="フェイズ"></ol></div>
-  <div class="topbtns">
-    <button class="btn small ghost" id="soundBtn" aria-pressed="true" title="効果音のオン・オフ">音 オン</button>
-    <button class="btn small ghost" id="undo" title="ひとつ戻す（Ctrl+Z）" aria-label="ひとつ戻す"><span aria-hidden="true">↶</span><span class="bl"> ひとつ戻す</span></button>
-    <button class="btn small" id="menuBtn" aria-haspopup="dialog" aria-label="メニュー"><span aria-hidden="true">☰</span><span class="bl"> メニュー</span></button>
-    <button class="btn small" id="closeDuel" hidden aria-label="ルールブックに戻る">✕<span class="long"> ルールブックに戻る</span></button>
-  </div>
+  <div class="turn"><span id="turnInfo"></span></div>
 </header>
 
 <div class="app">
   <main class="table" aria-label="デュエル">
     <div class="pstrip opp" id="side1"><span class="who"></span><span class="lp" title="LP（ライフポイント）：0になると負け"></span><span class="tag" hidden></span><span class="think" id="cpuThink" hidden aria-live="polite">考え中…</span><span class="meta"></span></div>
+    <div class="clock" id="clock" aria-label="経過時間"><span class="ck-t"></span><span class="ck-a"></span></div>
     <div class="hand opp" id="hand1"></div>
     <div id="board"></div>
     <div id="result" hidden></div>
@@ -1192,11 +1594,12 @@ export const MARKUP = `
     <div class="pstrip me" id="side0"><span class="who"></span><span class="lp" title="LP（ライフポイント）：0になると負け"></span><span class="tag" hidden></span><span class="meta"></span></div>
     <div class="dock" id="dock">
       <div class="dock-status"><span id="actor"></span><span id="actorHint"></span><span id="oppInfo"></span></div>
-      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">次は聞いて</button><button class="btn small" id="reviewBtn" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg> 勝率の振り返り</button><button class="btn small" id="logBtn">記録</button><button class="btn small" id="homeBtn" type="button" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg> ホームへ</button><button class="btn small mini-only" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small mini-only end-btn" id="endBtn" type="button" hidden>エンド</button></div>
+      <div class="dock-extra"><button class="btn small" id="stopBtn" aria-pressed="false" hidden title="次に発動できる時、自動で進めずに必ず聞きます">自動パスを止める</button><button class="btn small" id="reviewBtn" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg> 勝率の振り返り</button><button class="btn small" id="logBtn" data-en="記録">記録</button><button class="btn small" id="homeBtn" type="button" hidden><svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg> ホームへ</button><button class="btn small" data-en="ひとつ戻す" id="undoMini" type="button">↶ ひとつ戻す</button><button class="btn small" id="menuBtn" data-en="メニュー" aria-haspopup="dialog" aria-label="メニュー"><span aria-hidden="true">☰</span><span class="bl"> メニュー</span></button><button class="btn small" id="closeDuel" hidden aria-label="ルールブックに戻る">✕<span class="long"> ルールブックに戻る</span></button><button class="btn small danger" id="surrenderDock" type="button" data-en="降参" data-armed="もう一度押す" hidden>降参する</button><button class="btn small" id="exitBtn" type="button" data-en="終了" data-armed="もう一度押す" hidden>終了</button><button class="btn small" id="autoPassBtn" type="button" data-en="自動パス" aria-pressed="true" hidden>自動パス</button><button class="btn small mini-only end-btn" id="endBtn" type="button" data-en="エンド" data-armed="もう一度押す" hidden>エンド</button></div>
       <div class="dock-acts"><div id="phaseBtns"></div><button class="btn primary go" id="goBtn"></button></div>
     </div>
   </main>
   <aside class="sidecol">
+${HV_MARKUP}
     <section class="panel sheet" id="detailSheet" aria-live="polite">
       <div class="sheet-head"><span></span><button class="btn small ghost" data-close="detail">閉じる</button></div>
       <div id="detail"></div>
@@ -1217,6 +1620,7 @@ export const MARKUP = `
       <label for="deck0">あなたのデッキ<select id="deck0"></select><span class="deck-fmt" id="deckFmt0"></span></label>
       <label for="deck1">相手のデッキ<select id="deck1"></select><span class="deck-fmt" id="deckFmt1"></span></label>
       <label for="mode">対戦相手<select id="mode"><option value="cpu">CPU</option><option value="hot">2人で交互に操作</option></select></label>
+      <label class="check" id="leftHandRow"><input type="checkbox" id="leftHand"> 左手で持つ（手札の束とボタンの左右を入れかえる）</label>
       <label class="check" id="hideOppRow"><input type="checkbox" id="hideOpp"> 2人対戦で、自分の番でない人の手札を隠す</label>
       <label for="first">先攻<select id="first"><option value="0">あなた</option><option value="1">相手</option><option value="r">ランダム</option></select></label>
       <label for="chainMode">発動するか聞くタイミング<select id="chainMode"><option value="auto">相手が動いた時だけ（おすすめ）</option><option value="always">自分が発動できる時はいつも</option><option value="never">聞かない（✋を押した時だけ）</option></select></label>
@@ -1233,7 +1637,7 @@ export const MARKUP = `
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261216-0746</p>
+    <p class="menu-note ver">版：20261222-0009</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
@@ -1249,6 +1653,8 @@ export const MARKUP = `
 <div class="overlay" id="rulingDlg" hidden role="dialog" aria-modal="true" aria-label="公式Q&amp;A"><div class="box rul-box" id="rulingBox"></div></div>
 <div id="toast" role="status" hidden></div>
 <div id="speech" hidden aria-live="polite"><div class="speech-who"></div><div class="speech-text"></div></div>
+<div id="thinkSay" hidden aria-live="polite"><div class="speech-who"></div><div class="speech-text">考え中…</div></div>
+<div id="askSay" hidden aria-live="polite"><div class="speech-who"></div><div class="as-name"></div><div class="as-text" tabindex="0"></div></div>
 <div class="overlay ask" id="askDlg" hidden role="dialog" aria-modal="true" aria-labelledby="askTitle"><div class="box ask-box" id="askBox"></div></div>
 <div class="overlay" id="reviewDlg" hidden role="dialog" aria-modal="true" aria-labelledby="reviewTitle"><div class="box" id="reviewBox"></div></div>
 </div>

@@ -3,7 +3,7 @@
 // 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
 import { THREE, environment, bloomPipeline } from './lab-3d.js';
 import { release } from './lab-stage.js';
-import { battleDealTable } from './lab-dealing-battle.js?v=20261218130000';
+import { battleDealTable } from './lab-dealing-battle.js?v=20270227000000';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
 import { shakeOf } from './lab-deck.js?v=20261205233405';

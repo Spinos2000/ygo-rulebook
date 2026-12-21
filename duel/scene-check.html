@@ -1,0 +1,188 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>場面の撮影台</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap"></noscript>
+<style>
+/* 対戦画面そのものは duel-ui.js（Shadow DOM の中）。このページは色を --d-* で渡すだけ */
+:root {
+  /* ルールブックのサイト（デザイン v5・3寮カラー）と同じ色 */
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
+  --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+}
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 500 }
+[hidden] { display: none !important }
+</style>
+<div id="duel-host"></div>
+<div id="scene-list" hidden></div>
+<script type="module">
+import { mountDuel } from './embed.js?v=20261222-0009-779ef72e1a';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261222-0009-779ef72e1a';
+import { cpuDecide } from './ai/cpu.js?v=20261222-0009-779ef72e1a';
+// 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
+const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
+const errors = [];
+addEventListener('error', e => errors.push(`error: ${e.message}`));
+addEventListener('unhandledrejection', e => errors.push(`rejection: ${e.reason && e.reason.message || e.reason}`));
+const ce = console.error.bind(console); console.error = (...a) => { errors.push('console.error: ' + a.map(x => (x && x.message) || String(x)).join(' ').slice(0, 300)); ce(...a); };
+if (!sc) {
+  const el = document.getElementById('scene-list'); el.hidden = false;
+  el.style.cssText = 'max-width:520px;margin:0 auto;padding:20px 16px;display:grid;gap:10px;font-weight:700';
+  el.innerHTML = '<h1 style="font-size:22px;margin:0">場面の撮影台</h1><p style="margin:0;line-height:1.7">?case=名前 で、決めた盤面から始まります。戦績には記録しません。</p>'
+    + SCENES.map(s => `<a href="?case=${s.id}" style="padding:12px;border:1px solid var(--d-line);border-radius:6px;color:inherit;text-decoration:none">${s.title}<br><small style="font-weight:500">${s.check}</small></a>`).join('');
+} else {
+  const host = document.getElementById('duel-host'), cpu = cpuDecider(sc);
+  let autoAt = 0, seen = new Map(), pilot = null, lastAct = 0;
+  const api = () => window.__duel && window.__duel.scene;
+  const root = () => host.shadowRoot;
+  const clickIf = (sel, after = 900) => { // 窓が出てから少し見せて、ボタンを押す
+    const el = root() && root().querySelector(sel); if (!el || el.closest('[hidden]')) { seen.delete(sel); return false; }
+    const t0 = seen.get(sel) ?? performance.now(); seen.set(sel, t0);
+    if (performance.now() - t0 < after) return true;
+    seen.delete(sel); el.click(); return true;
+  };
+  const tick = () => { // 自動の進行：聞かれた所で、決めた答えを出す（人なら押す所）
+    const a = api(); if (!a || !a.state()) return;
+    const S = a.state(); if (S.winner !== null) return;
+    if (sc.both) { // CPU同士：自分の側も CPU が打つ。演出の最中・前の手の少しあとは待つ
+      const dr = root() && root().querySelector('.droot');
+      if (a.actor() === 0 && dr && !dr.classList.contains('fx-busy') && performance.now() - lastAct > 1300 && performance.now() > ((window.__seq && window.__seq.end) || 0) + 900) { lastAct = performance.now(); try { a.act(cpuDecide(S, {})); } catch (e) { errors.push('error: CPU同士の手：' + (e && e.message || e)); } }
+      return;
+    }
+    if (clickIf('#askDlg:not([hidden]) [data-askok]')) return;
+    if (clickIf('#askDlg:not([hidden]) [data-act=\'{"type":"pass"}\']')) return;
+    if (q.get('hold') !== '1' && !sc.hold && S.pending && a.actor() === 0 && performance.now() - lastAct > 900) {
+      const key = 'pend:' + S.pending.request.prompt; const t0 = seen.get(key) ?? performance.now(); seen.set(key, t0);
+      if (performance.now() - t0 > 1000) { seen.delete(key); lastAct = performance.now(); a.act(answerFor(S, sc.auto && sc.auto[autoAt++])); }
+    }
+  };
+  const hand = (() => {
+    const T0 = performance.now(), rows = [[], []], st = { frames: 0, since: 0, sig: '' }, leak = { n: 0, log: [] };
+    const loop = () => {
+      requestAnimationFrame(loop);
+      const now = performance.now(), r = root(), dr = r && r.querySelector('.droot'); if (!dr || now - T0 < 3000) return;
+      // 自分で払った形（操作・卓を見る形・しまった）とその切り替え直後の1秒、演出の間は数えない
+      const sig = /\b(hv-ops|hv-look|tray-closed)\b/.test(dr.className) + ':' + dr.classList.contains('fx-stage');
+      if (sig !== st.sig) { st.sig = sig; st.since = now; }
+      if (/true/.test(sig) || now - st.since < 1000) return;
+      st.frames++;
+      { // 相手の手札・伏せ札・山の中身が、自分側の表示に出ていないか：裏の札に絵・名前が入っていないか、相手の手札に表の札が無いか
+        const r2 = root(); let bad = '';
+        r2.querySelectorAll('.card.back').forEach(e => { const zn = e.closest('[data-zone]'), opp = !!e.closest('#hand1') || (zn && /^1:/.test(zn.dataset.zone)); if (!bad && opp && (e.querySelector('img') || (e.textContent || '').trim() || (e.getAttribute('aria-label') || '裏側のカード') !== '裏側のカード' || e.getAttribute('title'))) bad = '裏の札に中身：' + (e.getAttribute('aria-label') || e.textContent || '').slice(0, 30); });
+        r2.querySelectorAll('#hand1 .card:not(.back)').forEach(e => { if (!bad && !e.closest('.fly-layer, .late-layer')) bad = '相手の手札に表の札'; });
+        if (bad) { leak.n++; if (leak.log.length < 6) leak.log.push(bad); }
+      }
+      ['#hand0', '#hand1'].forEach((sel, i) => {
+        const el = r.querySelector(sel), cs = [...el.querySelectorAll('.card')], n = cs.length; if (n < 2 || el.classList.contains('hn-rise') || el.classList.contains('hn-close')) return; // ?hand=new：ドローの「中央に閉じて開く」動き（hn-rise の間）は、わざとの動きなので数えない
+        const rc = cs.map(c => c.getBoundingClientRect()); if (rc.every(q => q.width === 0)) return;
+        const span = Math.max(...rc.map(q => q.right)) - Math.min(...rc.map(q => q.left));
+        rows[i].push({ t: Math.round(now - T0), n, span, w: el.clientWidth, cw: getComputedStyle(el).getPropertyValue('--cw').trim(), cls: dr.className.replace(/droot|net-on|turn-me|turn-opp/g, '').trim(), tx: cs.map(c => c.style.getPropertyValue('--tx')).join('|'), tf: cs.map(c => getComputedStyle(c).transform.replace(/matrix\\(|\\)/g, '').split(', ').map(v => Math.round(v * 100) / 100).join(',')).join(' | '), rc: rc.map(q => Math.round(q.left) + ':' + Math.round(q.width)).join(' '), hr: (b => Math.round(b.left) + ':' + Math.round(b.width) + ':' + Math.round(b.top) + ':' + Math.round(b.height))(el.getBoundingClientRect()), turn: window.__duel && window.__duel.scene && window.__duel.scene.state().turn });
+      });
+    };
+    requestAnimationFrame(loop);
+    // 同じ枚数のとき、いちばん長く続いた幅（落ち着いた扇）を基準にして、その8割より小さいコマを「閉じた」と数える
+    const out = () => {
+      const res = { frames: st.frames, closed: [0, 0], episodes: [0, 0], min: [1, 1], log: [], leak };
+      for (const i of [0, 1]) {
+        const cnt = {}; for (const x of rows[i]) { const k = x.n + ':' + Math.round(x.span / 3); cnt[k] = (cnt[k] || 0) + 1; }
+        const ref = {}; for (const x of rows[i]) { const k = x.n + ':' + Math.round(x.span / 3); if (!ref[x.n] || cnt[k] > ref[x.n].c) ref[x.n] = { c: cnt[k], span: x.span }; }
+        let was = false, lastT = -1;
+        for (const x of rows[i]) {
+          const k = x.span / ref[x.n].span; res.min[i] = Math.min(res.min[i], +k.toFixed(2));
+          const closed = k < .8;
+          if (closed) { res.closed[i]++; if (!was || x.t - lastT > 100) { res.episodes[i]++; if (res.log.length < 14) res.log.push({ hand: i, k: +k.toFixed(2), n: x.n, t: x.t, w: x.w, cw: x.cw, cls: x.cls, tx: x.tx, tf: x.tf, rc: x.rc, hr: x.hr, turn: x.turn }); } lastT = x.t; }
+          was = closed;
+        }
+      }
+      // 使った札が墓地へ行き始めた時と、同じ手の効果の動き（裏返し・破壊・LP・召喚…）が見え終わった時の間。0.25秒より短ければ「墓地が先・同時（間が足りない）」
+      const m = window.__fxm || { fx: [], gr: [] }, bad = [];
+      for (const g of m.gr) {
+        const ends = m.fx.filter(x => (x.uid == null || x.uid === g.uid) && x.e > g.t - 10000 && x.s < g.t).map(x => x.e);
+        if (!ends.length) continue;
+        const gap = g.t - Math.max(...ends); if (gap < 250) bad.push({ uid: g.uid, gap: Math.round(gap), a: g.a });
+      }
+      { // 1つの順番の列：動きの始まり・終わりを並べ、重なり・間が短い（0.6秒未満）・セリフを読み終わる前に次が始まった・矢印が先に出た回数を数える
+        const q = window.__seq || { log: [], ar: [] }, L = q.log.filter(x => x.e !== null).sort((p, r) => p.s - r.s); let mx = -1e12, ov = 0, sh = 0, sp = 0; const gaps = [], bad = [];
+        L.forEach((x, i) => {
+          if (x.k !== 'speech' && i > 0) { const g = x.s - mx; gaps.push(x.k + ':' + Math.round(g)); if (g < 0) { ov++; bad.push(x.k + ' 重なり ' + Math.round(g)); } else if (g < 600) { sh++; bad.push(x.k + ' 間が短い ' + Math.round(g)); } }
+          if (x.k !== 'speech') L.filter(y => y.k === 'speech' && y.s < x.s && x.s < y.e - 50).forEach(() => { sp++; bad.push(x.k + ' セリフ中に開始'); });
+          mx = Math.max(mx, x.e);
+        });
+        res.seq = { n: L.length, overlap: ov, short: sh, speechEarly: sp, arrowEarly: (q.ar || []).filter(z => z.early).length, arrows: (q.ar || []).length, gaps, bad: bad.slice(0, 8), steps: L.map(x => x.k + '@' + Math.round(x.s % 100000) + '-' + Math.round(x.e % 100000)) };
+      }
+      res.battle = { n: (m.br || []).length, bad: (m.br || []).filter(b => b.gap < 450).length, gaps: (m.br || []).map(b => b.gap) };
+      res.grave = { n: m.gr.length, bad: bad.length, gaps: m.gr.map(g => { const e = m.fx.filter(x => (x.uid == null || x.uid === g.uid) && x.e > g.t - 10000 && x.s < g.t).map(x => x.e); return e.length ? Math.round(g.t - Math.max(...e)) : null; }), log: bad.slice(0, 8) };
+      return res;
+    };
+    return { out };
+  })();
+  window.__scene = {
+    id: sc.id, title: sc.title, say: sc.say, check: sc.check, steps: sc.steps.map(s => ({ name: s.name, shots: s.shots })), errors,
+    ready: () => !!(api() && api().state()),
+    start() { if (!pilot) pilot = setInterval(tick, 200); },
+    /** 1手進める。出せなければ { ok:false }（撮影は続ける） */
+    runStep(i) {
+      const st = sc.steps[i], a = api(); this.start();
+      if (!st || !a) return { ok: false, msg: '手が無い' };
+      const sp = st.spec;
+      if (sp.do === 'wait') return { ok: true };
+      if (sp.do === 'tap') { // 実際に押す：場所を返し、撮影台本が画面のその場所を押す。押す所に別の物が重なっていれば blocked に名前を入れる
+        const b = root().querySelector(sp.sel) || document.querySelector(sp.sel); if (!b && sp.optional) return { ok: true }; if (!b) return { ok: false, msg: `ボタンが無い（${sp.sel}／ページ内の選ぶボタン d${document.querySelectorAll('#dimension').length}・r${root().querySelectorAll('#dimension').length}・ask${document.querySelectorAll('.ask').length}/${root().querySelectorAll('.ask').length} ${[...document.querySelectorAll('button[data-s]'), ...root().querySelectorAll('button[data-s]')].map(x => x.dataset.s + ':' + x.dataset.i + (x.style.display === 'none' ? '×' : '')).join(' ')}）` }; // 3Dの選びの案内は body の直下に出る
+        const q = b.getBoundingClientRect(); let x = Math.round(q.left + q.width / 2), y = Math.round(q.top + q.height / 2);
+        // 札が重なる扇では、真ん中が隣の札に隠れる。押せる場所（その札が一番上に見える所）が札の中にあれば、そこを押す
+        { const hit = (px, py) => { const t = root().elementFromPoint(px, py); return t && (t === b || b.contains(t)); };
+          if (!hit(x, y)) outer: for (const fy of [.5, .35, .65, .2, .8]) for (let fx = .05; fx < 1; fx += .1) { const px = Math.round(q.left + q.width * fx), py = Math.round(q.top + q.height * fy); if (hit(px, py)) { x = px; y = py; break outer; } } }
+        const top = root().elementFromPoint(x, y), okHit = (top && (top === b || b.contains(top))) || (sp.three && (!top || top.tagName === 'BODY' || top.tagName === 'BUTTON' || !!(top.closest && top.closest('#dimension')))), // three＝3Dの面が押しを受けて選ぶ札（盤のDOMの札の場所を押す）：3Dの案内・面の上なら、押せたとみなす
+           nm = e => e ? (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/).slice(0, 2).join('.') : '')) : '何も無い';
+        return { ok: true, tap: { x, y, sel: sp.sel, blocked: okHit ? '' : nm(top) } };
+      }
+      if (sp.do === 'click' && sp.sel) { const e = [...document.querySelectorAll(sp.sel)].find(el => { const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && r.top > 0 && r.top < innerHeight - 8 && r.left > 0 && r.left < innerWidth - 8; }); if (!e) return sp.optional ? { ok: true } : { ok: false, msg: '押せる札が見つからない（' + sp.sel + '）' }; const r = e.getBoundingClientRect(); return { ok: true, tap: { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), sel: sp.sel, blocked: '' } }; } // 3Dの部品が画面（document）に置く押せる札（流れてくる候補など）を、その場の位置で押す
+      if (sp.do === 'click') { const f = innerWidth < 600 && sp.n ? sp.n : sp, x = Math.round(innerWidth * f.fx), y = Math.round(innerHeight * f.fy); let t = document.elementFromPoint(x, y); const sr = host.shadowRoot && host.shadowRoot.elementFromPoint(x, y); const hit = t && (t.tagName === 'BUTTON' || (t.closest && t.closest('#dimension')) || (sp.three && t.id === 'duel-host')); /* three＝発動の光の中（3Dの面）が受ける押し */ return { ok: true, tap: { x, y, sel: '(画面の' + Math.round(sp.fx * 100) + '%,' + Math.round(sp.fy * 100) + '%)', blocked: hit ? '' : ((t ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') + '.' + String(t.className && t.className.baseVal === undefined ? t.className : '').trim().split(/\s+/).slice(0, 2).join('.') : '無し') + ' / 中:' + (sr ? sr.tagName.toLowerCase() + '.' + String(sr.className && sr.className.baseVal === undefined ? sr.className : '').trim().split(/\s+/).slice(0, 2).join('.') : '無し')) } }; } // 画面の割合の場所を、そのまま押す（3Dの中の札など）
+      if (sp.do === 'asksay') return a.askSay() ? { ok: true } : { ok: false, msg: '相手の場に札が無い' };
+      if (sp.do === 'dimpick') return a.dimPick() || sp.optional ? { ok: true } : { ok: false, msg: '3Dの選びが出ていない' }; // 3Dの選びを、先頭の候補で選び終える（点検用）
+      if (sp.do === 'select') { const S = a.state(), u = S.players[0].hand.find(x => S.cards[x].code === sp.code); if (u === undefined) return { ok: false, msg: '手札に無い' }; a.select(u); return { ok: true }; } // 手札の札を選んだ形にする（説明欄が開く）
+      if (sp.do === 'pile') { a.pile(sp.who, sp.kind); return { ok: true }; }
+      if (sp.do === 'view') { const b = root().querySelector(`#hvSwitch [data-hv="${sp.mode}"]`); if (!b) return { ok: false, msg: '見え方のボタンが無い' }; b.click(); return { ok: true }; }
+      const act = actionFor(a.state(), sp);
+      if (!act) return { ok: false, msg: `この手が出せない：${st.name}` };
+      lastAct = performance.now(); a.act(act); return { ok: true };
+    },
+    /** 次の手を出す（エンドは、エンドフェイズ→ターン終了の2手） */
+    again(i) { const st = sc.steps[i], a = api(); if (!st || !a || st.spec.do !== 'endTurn') return false; const act = actionFor(a.state(), st.spec); if (!act || act.type === 'endTurn' && a.state().turnPlayer !== 0) return false; a.act(act); return true; },
+    /** 動きが止まるまで待つ（止まって1.5秒続いたら戻る） */
+    async settle(maxMs = 20000) {
+      const t0 = performance.now(); let calm = 0;
+      while (performance.now() - t0 < maxMs) {
+        await new Promise(r => setTimeout(r, 250));
+        const a = api(), busy = !a || a.busy() || !!(a.state().pending && a.actor() === 0) || !!(root() && root().querySelector('#askDlg:not([hidden]):not(.hnb)'));
+        calm = busy ? 0 : calm + 250; if (calm >= 1500) return true;
+      }
+      return false;
+    },
+    /** 手札の扇が閉じた回数（先輩 12-17）：毎フレーム、両者の手札の各札の位置を測り、扇の幅が（同じ枚数で）開いた時の8割より小さいコマを「閉じた」と数える。
+     *  自分で払った形（操作・卓を見る形・しまった）の間は数えない */
+    handStats() { return hand.out(); },
+    info() { const a = api(), S = a && a.state(); return S ? { turn: S.turn, phase: S.phase, chain: S.chain.length, winner: S.winner, lp: S.players.map(p => p.lp), log: S.log.slice(-14).map(x => x.text) } : null; },
+  };
+  // 試し対戦と同じ口：決まった盤面・決まったCPU。戦績・保存はしない
+  mountDuel(host, { test: { state: () => buildScene(sc), decide: cpu } });
+  if (q.get('auto') !== '0' && q.get('manual') === '1') window.__scene.start();
+}
+</script>

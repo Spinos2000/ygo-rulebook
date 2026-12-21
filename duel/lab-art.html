@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><title>札の絵の見本</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+html,body{margin:0;background:#eef0f4;color:#1b2033;font-family:"M PLUS Rounded 1c","Hiragino Sans","Yu Gothic",sans-serif;font-weight:700}
+header{background:#fff;border-bottom:2px solid #1b2033;padding:8px}
+h1{font-size:16px;margin:0 0 4px}
+p{margin:0;font-size:12px;line-height:1.6}
+button{font:700 14px/1 inherit;min-height:40px;margin-top:6px;padding:0 14px;border-radius:9px;border:2px solid #1b2033;background:#fff;color:#1b2033}
+button.on{background:#1b2033;color:#fff}
+main{padding:8px 8px 40px;overflow:hidden}
+h2{font-size:14px;margin:14px 0 6px;border-left:6px solid #e2761b;padding-left:8px}
+canvas{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.mat{background:radial-gradient(120% 90%,#1d4737,#163a2c);border-radius:10px;padding:14px 2px;perspective:700px}
+.mat div{display:grid;grid-template-columns:repeat(5,54px);gap:9px;justify-content:center;transform:rotateX(30deg)}
+.hand{display:flex;justify-content:center;padding:6px 0 8px}
+.hand canvas{margin:0 -15px;transform-origin:50% 120%}
+.big{display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:12px 6px;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;font-size:12px}
+.chips span{display:flex;align-items:center;gap:4px}
+.chips i{width:16px;height:16px;border-radius:4px;border:1px solid #1b2033}
+</style></head>
+<body>
+<header><h1>札の絵の見本（5枚）</h1><p>札の作りは決まったBのままで、絵の欄の中だけを作りました。色と雰囲気は公式の絵を目で見て合わせ、形は自分たちで作りました。公式の画像は使っていません。</p><button type="button" id="stars">星を足す案：切</button></header>
+<main id="main">読み込み中…</main>
+<script type="module" src="lab-art.js?v=20261205194846"></script>
+</body></html>

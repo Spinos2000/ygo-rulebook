@@ -1,0 +1,611 @@
+// 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
+// 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-0009-779ef72e1a';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-0009-779ef72e1a';
+import { DECKS } from '../data/decks.js?v=20261222-0009-779ef72e1a';
+                                                                      
+
+const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
+
+/** CPU同士の本物の対戦（自動の対戦・画面を通す数戦）：real＝全デッキの2つと乱数、both＝自分の側も CPU が打つ */
+                                                                   
+                       
+                  
+                                                                                              
+                                               
+                                    
+                                    
+                
+                   
+                                          
+ 
+/** 手の書き方：{ do:'activate', code } など。answer は選択待ちへの答え */
+                  
+                                                   
+                                                       
+                                                          
+                                                                                            
+                                                                    
+                                                   
+                                                                 
+                                                                                                                                                                                                                                                                                                                
+                                                                   
+                        
+                                                                    
+                         
+                         
+                                                                        
+                      
+                                  
+                                                        
+                                                                                                                  
+                                      
+                
+                
+ 
+
+const S0 = [0, 500, 1000, 1800, 2800, 4200]; // 標準の撮影の時刻（ms）
+const dragons = ['6118', '7094', '7193', '4007', '6076']; // 未来融合の素材（ドラゴン族 5体）
+
+export const SCENES          = [
+  {
+    id: 'hand-destruction', title: '手札抹殺', say: '手札抹殺発動時にカードがフィールドに置かれない',
+    check: '手札抹殺が魔法ゾーンに置かれ、発動時エフェクトが出てから、手札が捨てられてドローする',
+    sides: [{ hand: ['4821', FILLER, FILLER] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '手札抹殺を発動', spec: { do: 'activate', code: '4821' }, shots: S0 }],
+  },
+  {
+    id: 'opp-chickenrace', title: '相手が自分のチキンレースを使う', say: '相手が自分のチキンレースを使用した際もまず、発動時エフェクトを入れて、のちに破壊とかして',
+    check: '相手のフィールドゾーンに置かれ、発動時エフェクトが出てから、こちらのフィールド魔法が壊れる',
+    first: 1, turn: 4, sides: [{ fz: '7916' }, { hand: ['11851', FILLER] }],
+    cpu: [{ code: '11851', zone: 'hand' }],
+    steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 700, 1500, 2400, 3500, 5000, 7000] }],
+  },
+  {
+    id: 'counter-chain', title: 'カウンター罠でチェーン2', say: 'カウンタートラップ発動時にもチェーンマークを出し、適切な間隔で進行するように設定',
+    check: '鎖と番号（1・2）が出て、読める間を置いてから、神の宣告 → 死者蘇生の順に処理される',
+    sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { set: ['4861'], hand: [FILLER] }],
+    cpu: [{ code: '4861', zone: 'szone', topCode: '4842' }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [0, 500, 1000, 1700, 2500, 3500, 5000] }],
+  },
+  {
+    id: 'future-fusion', title: '未来融合', say: '未来融合の効果発動で炎と矢印が出ない',
+    check: '未来融合の発動・①の効果に、縁の光や炎・矢印が出ない（出るのは発動時エフェクトだけ）',
+    sides: [{ hand: ['6782', FILLER], extra: ['5502'], deck: dragons }, { hand: [FILLER] }],
+    steps: [
+      { name: '未来融合を発動', spec: { do: 'activate', code: '6782' }, shots: S0 },
+      { name: 'ターンを終える', spec: { do: 'endTurn' }, shots: [2500, 6000] },
+    ],
+  },
+  {
+    id: 'demon-axe', title: 'デーモンの斧', say: 'デーモンの斧（装備）の効果発動の見え方',
+    check: '装備の矢印と光が装備先に出る（未来融合とちがい、出てよい）',
+    sides: [{ hand: ['4310', FILLER], mzone: ['6118'] }, { hand: [FILLER] }],
+    steps: [{ name: 'デーモンの斧を発動', spec: { do: 'activate', code: '4310' }, shots: S0 }],
+  },
+  {
+    id: 'hexagram', title: '六芒星の呪縛', say: '六芒星の呪縛（デバフ）の見え方',
+    check: '相手のモンスターに「攻撃できない・表示形式を変えられない」の印が付く。つながりの光が出る',
+    sides: [{ set: ['4355'], hand: [FILLER] }, { mzone: ['6118'], hand: [FILLER] }],
+    steps: [{ name: '六芒星の呪縛を発動', spec: { do: 'activate', code: '4355' }, shots: S0 }],
+  },
+  {
+    id: 'mana-search', title: '魔力掌握のサーチ', say: '魔力掌握の効果で魔力掌握を手札に加える際のアニメーションがなかった',
+    check: 'デッキから札が飛んで手札に入り、「手札に加えた：「魔力掌握」」と出る（ドローとは別の文）',
+    sides: [{ hand: ['8136', FILLER], mzone: ['5649'], deck: ['8136'] }, { hand: [FILLER] }],
+    auto: [{ do: 'answer', yes: true }],
+    steps: [{ name: '魔力掌握を発動', spec: { do: 'activate', code: '8136' }, shots: S0 }],
+  },
+  {
+    id: 'hand-trigger', title: '手札で発動する効果', say: '全てのカードの効果発動時に発動時エフェクトを適応して（手札はその場所で）',
+    check: '手札のその札の上で光り、そのあと効果の窓 → 処理',
+    sides: [{ hand: ['7106', FILLER], deck: ['5533'] }, { hand: [FILLER] }],
+    steps: [{ name: '墓守の司令官の効果', spec: { do: 'activate', code: '7106' }, shots: S0 }],
+  },
+  {
+    id: 'gy-effect', title: '墓地で発動する効果', say: '全てのカードの効果発動時に発動時エフェクトを適応して（墓地はその場所で）',
+    check: '墓地の束の一番上で光り、そのあと効果の窓 → 処理',
+    sides: [{ gy: ['6949'], deck: ['6949'], hand: [FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'ディアボリックガイの効果', spec: { do: 'activate', code: '6949' }, shots: S0 }],
+  },
+  {
+    id: 'advance-lv7', title: 'レベル7のアドバンス召喚', say: 'レベル5以上の召喚の演出（3D演出が優先）',
+    check: 'リリースが先に消え、召喚の演出が出る。演出が重ならない',
+    sides: [{ hand: ['4041', FILLER], mzone: ['6118', '7094'] }, { hand: [FILLER] }],
+    steps: [{ name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: S0 }],
+  },
+  {
+    id: 'hand-views', title: '操作・卓の形の切り替え', say: '手札の3つの見え方（ふだん・操作・卓）',
+    check: '3つの形とも、卓の端が全部入る。操作は束が左・ボタンが右',
+    sides: [{ hand: ['4821', FILLER, FILLER, FILLER], mzone: ['6118'], set: ['4355'], fz: '7916', gy: ['4041'] }, { mzone: ['7094'], set: ['5400'], hand: [FILLER, FILLER] }],
+    steps: [
+      { name: 'ふだんの形', spec: { do: 'wait' }, shots: [800] },
+      { name: '操作の形', spec: { do: 'view', mode: 'ops' }, shots: [900] },
+      { name: '卓を見る形', spec: { do: 'view', mode: 'look' }, shots: [900] },
+      { name: 'ふだんへ戻す', spec: { do: 'view', mode: 'normal' }, shots: [900] },
+    ],
+  },
+  {
+    id: 'opp-turn-view', title: '相手の番の見え方', say: '相手のターン中は常に手札が見えている・どちらの番か色で分かる・フェイズは盤の真ん中に表示',
+    check: '相手の番でも自分の手札の扇が開いたまま。CPUのLPの欄と相手側のマスの枠が青、フェイズの軸が進む。相手の手札は裏',
+    first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER], mzone: ['6118'] }, { hand: [FILLER, FILLER, FILLER], mzone: ['7094'] }],
+    cpu: [],
+    steps: [{ name: 'CPUの番を見る', spec: { do: 'wait' }, shots: [0, 1500, 3500, 6000] }],
+  },
+  {
+    id: 'surrender-btn', title: '左に払った並び（英語のボタン）', say: '左に払う＝Menu・Log・Undo・Surrender・Exit。最初の番から降参が出る',
+    check: 'Menu／Log／Undo の段と Surrender／Exit の段。英語の太字。Surrender・Exit は押すと Tap again で確認',
+    turn: 1, sides: [{ hand: [FILLER, FILLER], mzone: ['6118'] }, { hand: [FILLER, FILLER], mzone: ['7094'] }],
+    steps: [{ name: '左に払った形', spec: { do: 'view', mode: 'ops' }, shots: [900] }, { name: '下に払った形', spec: { do: 'view', mode: 'look' }, shots: [900] }],
+  },
+  {
+    id: 'opp-search', title: '相手のサーチ（効果の窓）', say: '相手がカードをサーチして効果が見れる際も、効果の窓は出してください',
+    check: '相手がデッキから探して見せた札の横（下）に、札の名前・種類・効果の文の窓が出る。相手の手札は裏のまま',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER] }, { hand: ['5328', FILLER], deck: ['5017', '5244', '5503'] }],
+    cpu: [{ code: '5328', zone: 'hand' }],
+    steps: [{ name: 'CPUのサーチを見る（窓が出たまま止まる）', spec: { do: 'wait' }, shots: [7000, 8000, 9000, 10000, 12000, 14000] }, { name: '確認した を押す', spec: { do: 'tap', sel: '.cpu-eff-ok' }, shots: [300, 900, 1800] }],
+  },
+  {
+    id: 'draw-open', title: '自分のドローで手札が開く', say: '自分のターンでドローしたら手札を展開している状態に必ずしてください',
+    check: '相手の番に左へ払って操作の形にしても、自分の番になってドローしたら、手札が開いたふだんの形に戻る',
+    first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER] }, { hand: [FILLER, FILLER] }],
+    cpu: [],
+    steps: [{ name: '操作の形にする', spec: { do: 'view', mode: 'ops' }, shots: [300] }, { name: '自分の番になる', spec: { do: 'wait' }, shots: [1500, 3500, 6000] }],
+  },
+  {
+    id: 'flip-metamorpot', title: 'リバース効果：メタモルポット（戦闘でリバース）', say: '自分が攻撃 → 相手の裏守備のメタモルポットがリバース → お互い手札を全部捨てて5枚引く',
+    check: '①メタモルポットが光り、名前と効果がセリフ欄に出る ②お互いの手札が墓地へ ③5枚引く、が順に見える。終わった画面に飛ばない',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER, FILLER] }, { mzone: [{ code: '4597', down: true }], hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '4597' }, shots: [300, 700, 1000, 1250, 1500, 1750, 2000, 2300, 2700, 3200, 4000, 5500, 8000] }],
+  },
+  {
+    id: 'attack-break', title: '攻撃が通って割れる', say: '攻撃宣言のあと、間を置いてから割れるように（先輩 12-17）',
+    check: '攻撃宣言 → 読める間 → 相手のモンスターが割れる',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['7094'], hand: [FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '7094' }, shots: [300, 700, 1100, 1500, 2000, 2600, 3400] }],
+  },
+  {
+    id: 'attack-both', title: '相打ち', say: '攻撃宣言のあと、間を置いてから割れるように（先輩 12-17）',
+    check: '攻撃宣言 → 読める間 → 両方が割れる',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['6118'], hand: [FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '6118' }, shots: [300, 700, 1100, 1500, 2000, 2600, 3400] }],
+  },
+  {
+    id: 'attack-direct', title: '直接攻撃', say: '攻撃宣言のあと、間を置いてから割れるように（先輩 12-17）',
+    check: '攻撃宣言 → 読める間 → LPが減る数字',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: null }, shots: [300, 700, 1100, 1500, 2000, 2600, 3400] }],
+  },
+  {
+    id: 'moon-grave', title: '月の書：裏返ってから墓地へ', say: '月の書を発動した際にモンスターが裏返ると同時に月の書が墓地に行った。裏返る、その後で墓地へ、を間を開けて',
+    check: '相手のモンスターが裏守備に裏返る → 少し間 → 月の書が墓地へ。同時にならない',
+    sides: [{ hand: ['5432', FILLER], mzone: ['6118'] }, { mzone: ['7094'], hand: [FILLER] }],
+    steps: [{ name: '月の書を発動', spec: { do: 'activate', code: '5432' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
+  },
+  {
+    id: 'opp-moon-grave', title: '相手の月の書', say: '全てのカードは効果処理後にそのカードが墓地に行くように。如何なる時も（相手の番）',
+    check: '自分のモンスターが裏返る → 少し間 → 相手の月の書が墓地へ',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], hand: [FILLER] }, { hand: ['5432', FILLER] }],
+    cpu: [{ code: '5432', zone: 'hand' }],
+    steps: [{ name: 'CPUの月の書を見る', spec: { do: 'wait' }, shots: [1500, 2500, 3500, 4500, 5500, 7000] }],
+  },
+  {
+    id: 'cyclone-grave', title: 'サイクロン：壊れてから墓地へ', say: '全てのカードは効果処理後にそのカードが墓地に行くように（破壊）',
+    check: '相手の伏せ札が壊れる → 少し間 → サイクロンが墓地へ',
+    sides: [{ hand: ['4909', FILLER] }, { set: ['4355'], hand: [FILLER] }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
+  },
+  {
+    id: 'revive-grave', title: '死者蘇生：特殊召喚してから墓地へ', say: '全てのカードは効果処理後にそのカードが墓地に行くように（特殊召喚）',
+    check: '墓地のモンスターが場に出る → 少し間 → 死者蘇生が墓地へ',
+    sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { hand: [FILLER] }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
+  },
+  {
+    id: 'shrink-grave', title: '収縮：攻撃力が変わってから墓地へ', say: '全てのカードは効果処理後にそのカードが墓地に行くように（攻守の変化）',
+    check: '相手モンスターの攻撃力が半分になる → 少し間 → 収縮が墓地へ',
+    sides: [{ hand: ['5355', FILLER], mzone: ['6118'] }, { mzone: ['7094'], hand: [FILLER] }],
+    steps: [{ name: '収縮を発動', spec: { do: 'activate', code: '5355' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
+  },
+  {
+    id: 'card-look', title: '札の見た目をそろえる（立体）', say: 'ドローした直後の手札も3Dにして、引いた直後とその後でデザインに差がないように。効果の窓なども全て3Dのものに統一',
+    check: 'ドロー直後の札・手札・効果の窓・墓地の一覧の札が、同じ立体の札の見た目。文字（名前・ATK/DEF・種族）が読める',
+    sides: [{ hand: ['4821', FILLER, FILLER], gy: ['4041', '6118', '7094'], mzone: ['6118'] }, { hand: [FILLER, FILLER] }],
+    steps: [
+      { name: '手札抹殺で引き直す', spec: { do: 'activate', code: '4821' }, shots: [900, 2600, 4200, 4700, 5200, 5700, 6300] },
+      { name: '墓地の一覧', spec: { do: 'pile', who: 0, kind: 'gy' }, shots: [800] },
+    ],
+  },
+  {
+    id: 'hand-demo', title: '手札の動きのデモ（相手の番・自分は伏せた罠あり）', say: '手札の動きのデモ（hand-demo.html）の土台。相手が死者蘇生を発動し、自分が伏せた神の宣告を発動できる',
+    check: '相手の発動に、自分の伏せた神の宣告が「発動できる」と返る（光る札は本物のエンジンの答え）',
+    first: 1, turn: 4, sides: [{ hand: ['5328', '5017', '5244', '5503', '4739'], set: ['4861'] }, { hand: ['4842', FILLER], gy: ['4041'] }],
+    cpu: [{ code: '4842', zone: 'hand' }],
+    steps: [{ name: '相手の発動を見る', spec: { do: 'wait' }, shots: [2000, 4000] }],
+  },
+  {
+    id: 'hn-draw', title: '新しい手札の動き：ドローで手札の段が上がる／相手のドロー（?hand=new）', say: 'ドローで手札が1段上がる・相手のドローは相手の扇がせり上がる',
+    check: '自分のドローで手札が1段上がり、加わった札が光って下がる。相手のドローでは相手の扇が盤のほうへせり上がる',
+    first: 1, turn: 4, sides: [{ hand: ['4821', FILLER, FILLER], deck: ['5017', '5244', '5503'] }, { hand: [FILLER, FILLER, '5017', '5244', '5503'], deck: ['5017', '5244', '5503'] }],
+    cpu: [],
+    steps: [{ name: '相手の番が終わって、自分がドローする', spec: { do: 'wait' }, shots: [800, 1500, 2100, 2700, 3300, 3700, 4100, 4500, 4900, 5300, 5700, 6100, 6500, 6900, 7300, 7700, 8400, 9200] }],
+  },
+  {
+    id: 'hn-opp5', title: '相手の手札5枚（?hand=new・デモ）', say: '相手の手札は5枚。扇型で、卓のマットに垂直に立ち、先輩から見て左の札ほど手前に重なる',
+    check: '相手の手札5枚が、卓の上に垂直に立った扇に見える。先輩から見て左の札ほど手前。LP・中央の段・除外ゾーンに重ならず、中身は見えない',
+    first: 0, turn: 3, sides: [{ hand: ['4821', FILLER, FILLER], deck: ['5017', '5244', '5503'] }, { hand: [FILLER, FILLER, '5017', '5244', '5503'], deck: ['5017', '5244', '5503'] }],
+    cpu: [], hold: true,
+    steps: [{ name: '相手の手札を見る', spec: { do: 'wait' }, shots: [3200, 4500] }],
+  },
+  {
+    id: 'hn-lock', title: '使えない手札の警告：魔法族の里（赤い枠・赤い波紋）', say: '注意書きの箱をやめて、使えない手札の枠を赤く光らせ、原因のカードから赤い波紋が出る。理由の文は、札を押した時の説明に出す',
+    check: '手札の魔法カードの枠が赤く光る・魔法族の里に赤い波紋・赤い文字の箱が出ない。魔法カードを押すと、右の欄（スマホは詳細）に理由の文が出る',
+    first: 0, turn: 3, sides: [{ hand: ['5017', '5244', FILLER, '4821'], fz: '7916' }, { hand: [FILLER, FILLER] }],
+    cpu: [], hold: true,
+    steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }, { name: '手札抹殺を押す', spec: { do: 'tap', sel: '#hand0 .card.lockbad' }, shots: [800, 2500] }],
+  },
+  {
+    id: 'hn-lock3', title: '使えない手札が3枚：赤い札が交じる並び（重なりの順番）', say: '赤い札（使えない魔法）が3枚、ふつうの札と交じって並ぶ。重なりの順番は、ほかの札と同じ（左の札ほど後ろ）',
+    check: '赤い札が、となりの札の上に出ず、並びの順番どおりに重なる。赤い枠と光は残る',
+    first: 0, turn: 3, sides: [{ hand: ['4821', '5017', '4821', '5244', '4821', FILLER], fz: '7916' }, { hand: [FILLER, FILLER] }],
+    cpu: [], hold: true,
+    steps: [{ name: '手札を見る', spec: { do: 'wait' }, shots: [3000] }],
+  },
+  {
+    id: 'ask-opp-say', title: '相手が召喚した札を、相手のセリフ欄に（卓の上の帯・緑の発動ボタンは出さない）', say: '相手がボマー・ドラゴンを召喚。自分は伏せた神の宣告で返せる。札の名前と効果の全文が、相手のセリフ欄に出る',
+    check: '卓の上に［確認］の帯が出ない。画面下に緑の「〜を発動」ボタンが出ない。上に相手の名前＋「ボマー・ドラゴン」＋効果の全文（長ければ中で動かして読める）',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { mzone: ['5511'], hand: [FILLER] }],
+    hold: true,
+    steps: [{ name: '相手の札を、相手のセリフ欄に出す（点検用）', spec: { do: 'asksay' }, shots: [300, 1500, 3000] }],
+  },
+  {
+    id: 'ask-long-text', title: '長い効果の板が、下のボタンの後ろに隠れない（デビルズ・サンクチュアリ）', say: '相手がデビルズ・サンクチュアリを発動。長い文の板の最後の行まで、下の楕円ボタンの上に全部見える',
+    check: '紺色の板の最後の行「または、LPを払わずにこのトークンを破壊する。」と板の下の端が、下のボタン（正円・輪を含む）の上に見える',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { hand: ['5632', FILLER] }],
+    cpu: [{ code: '5632', zone: 'hand' }], hold: true,
+    steps: [{ name: 'CPUの発動を待つ', spec: { do: 'wait' }, shots: [2500, 4000] }, { name: '板の「▼」を押して全文にする', spec: { do: 'tap', sel: '#chain .ch-more', optional: true }, shots: [600, 1800] }],
+  },
+  {
+    id: 'sheet-long', title: '詳細の板：長い文の最後の行と発動ボタンが、下のボタンの上に全部見える（デビルズ・サンクチュアリ）', say: '手札のデビルズ・サンクチュアリを選ぶ。説明の板の最後の行と［発動］が、下の楕円ボタンに隠れない',
+    check: '板の最後の行「または、LPを払わずにこのトークンを破壊する。」と下の端が、下のボタン（正円・輪を含む）の上に見える',
+    hold: true, sides: [{ hand: ['5632', FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: '手札のデビルズ・サンクチュアリを選ぶ', spec: { do: 'select', code: '5632' }, shots: [800, 2000] }],
+  },
+  {
+    id: 'chain-ask', title: 'チェーンできる場面：相手の月の書に、伏せた神の宣告でチェーン', say: '相手が月の書を発動した時、自分の伏せ罠（神の宣告）でチェーンできる。楕円＋正円のデモ版（?btn=oval）では、正円を長押し→YES（光る札をタップ）／NO',
+    check: '相手の発動の確認の帯が出て、下の正円（CHAIN）が橙に光る。長押しで左YES・右NOが開く',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['4861'], hand: [FILLER] }, { hand: ['5432', FILLER] }],
+    cpu: [{ code: '5432', zone: 'hand' }], hold: true,
+    steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500, 4000] },
+      { name: '窓を押して開く（全文）', spec: { do: 'tap', sel: '#chain .ch-more' }, shots: [800, 1800] },
+      { name: 'もう一度押して閉じる', spec: { do: 'tap', sel: '#chain .ch-more' }, shots: [800] }],
+  },
+  {
+    id: 'chain-target-gone', title: 'チェーン：対象が場を離れたら、矢印と対象の枠が消える', say: '相手の月の書（チェーン1）が自分の仮面竜を対象に。自分が伏せたサンダー・ブレイクで、その仮面竜を破壊（チェーン2）',
+    check: 'チェーン2の処理のあと、矢印と対象の枠が残っていない',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['5544'], hand: [FILLER, FILLER] }, { hand: ['5432', FILLER] }],
+    cpu: [{ code: '5432', zone: 'hand' }], hold: true,
+    auto: [{ do: 'answer'         , pick: [FILLER], yes: true }, ...Array.from({ length: 5 }, () => ({ do: 'answer'         , pick: ['6118'], yes: true }))], // 1つ目の答え＝捨てる手札（コスト）、あとは対象
+    steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500] },
+      { name: 'サンダー・ブレイクでチェーン', spec: { do: 'activate', code: '5544' }, shots: [800, 1500] },
+      { name: '捨てる手札を、これを選ぶ（1）', spec: { do: 'tap', sel: '[data-hnpick]', optional: true }, shots: [800, 1500] },
+      { name: '破壊する札（自分の仮面竜）を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"]' }, shots: [300, 700, 1100, 1400, 1700, 2000, 2300, 2600, 3000, 3500, 4200] },
+      { name: '処理が終わるまで見る', spec: { do: 'wait' }, shots: [250, 500, 800, 1100, 1450, 1800, 2200, 2700, 3300, 4000, 5000, 7000] }],
+  },
+  {
+    id: 'fx-hole', title: '演出（案2）：ブラック・ホール（電子盤の点々）', say: '手札のブラック・ホールを発動。電子盤の卓のまま、渦と光が点々で流れ、黒い穴が卓の真ん中に出る（手札とボタンは下がる）',
+    check: '穴が全部見える・中心が卓の真ん中・上の端に切れない。始まりで卓が暗くなり、終わりで元の卓に戻る。手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4342', FILLER, '4909'], mzone: ['6118', '4041'] }, { mzone: ['7094', '7193'], set: ['4909'] }],
+    steps: [{ name: 'ブラック・ホールを発動', spec: { do: 'activate', code: '4342' }, shots: [300, 4500, 6500, 8000, 9500, 11000, 12500, 14000, 15500, 17000] }],
+  },
+  {
+    id: 'fx-living', title: '演出（案2）：リビングデッドの呼び声（電子盤の点々）', say: '伏せたリビングデッドの呼び声を発動。電子盤の卓のまま、紫の煙と空が点々で流れる',
+    check: '煙と空が点々で流れ、卓の真ん中からずれない。終わりで元の卓に戻る',
+    sides: [{ hand: [FILLER, '4909'], set: ['4989'], mzone: ['6118'], gy: ['4041', '7094', '7193', '4007'] }, { mzone: ['6076'] }],
+    hold: true,
+    steps: [{ name: 'リビングデッドの呼び声を発動', spec: { do: 'activate', code: '4989' }, shots: [300, 4500, 6500, 8000, 9500] },
+      { name: '3Dの中の札を押して選ぶ（1回目）', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000] },
+      { name: '3Dの中の候補（左端のブラック・マジシャン）を押す', spec: { do: 'click', fx: 0.28, fy: 0.34, n: { fx: 0.27, fy: 0.36 }, three: true, optional: true }, shots: [900, 2000] },
+      { name: '出すマス（左から3番目）を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
+      { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.293, fy: 0.54, n: { fx: 0.4, fy: 0.52 }, three: true }, shots: [900, 3000, 6000, 9000, 12000] }],
+  },
+  {
+    id: 'fx-pit', title: '演出（案2）：奈落の落とし穴（電子盤の点々）', say: '相手の伏せた奈落の落とし穴が、こちらの召喚に発動する。電子盤の卓のまま、渦と光が点々で流れる',
+    check: '渦の中心が卓の真ん中からずれない・始まりで卓が暗くなり終わりで戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4041', FILLER], mzone: ['6118', '7094'] }, { set: ['5400'], hand: [FILLER] }],
+    cpu: [{ code: '5400', zone: 'szone' }],
+    steps: [{ name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-mirror', title: '演出（案2）：ミラーフォース（電子盤の点々）', say: '相手の伏せたミラーフォースが、こちらの攻撃に発動する',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['7094'], set: ['4887'], hand: [FILLER] }],
+    cpu: [{ code: '4887', zone: 'szone' }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '7094' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-cyclone', title: '演出（案2）：サイクロン（電子盤の点々）', say: '手札のサイクロンで相手の伏せ札を壊す',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る',
+    sides: [{ hand: ['4909', FILLER] }, { set: ['4355'], hand: [FILLER] }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-reborn', title: '演出（案2）：死者蘇生（電子盤の点々）', say: '手札の死者蘇生で墓地のモンスターを呼び戻す',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る',
+    sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { hand: [FILLER] }],
+    hold: true,
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 8000, 11000, 13000] },
+      { name: '3Dの中の札を押して選ぶ（1回目）', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000] },
+      { name: '出すマス（左から3番目）を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
+      { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.293, fy: 0.54, n: { fx: 0.4, fy: 0.52 }, three: true }, shots: [900, 3000, 6000, 9000, 12000] }],
+  },
+  {
+    id: 'fx-terra', title: '演出（案2）：テラ・フォーミング（電子盤の点々）', say: '手札のテラ・フォーミングを発動する',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    hold: true, sides: [{ hand: ['5537', FILLER], deck: ['7916', '4739'] }, { hand: [FILLER] }],
+    steps: [{ name: 'テラ・フォーミングを発動', spec: { do: 'activate', code: '5537' }, shots: [300, 4000, 8000, 11000] },
+      { name: '3Dの中の札を押して選ぶ（出た時だけ）', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000] }],
+  },
+  {
+    id: 'fx-dimension', title: '演出（案2）：ディメンション・マジック（電子盤の点々）', say: '場のモンスターがいる時に、手札のディメンション・マジックを発動する',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['5752', '4041'], mzone: ['4041'] }, { hand: [FILLER], mzone: ['6118'] }],
+    auto: Array.from({ length: 6 }, () => ({ do: 'answer'         , pick: ['6118'], yes: true })), // どの質問にも「はい」。札を選ぶ時は相手の6118（合わなければ一番上）＝リリースは自分の4041・壊すのは相手の6118
+    // 出すマス・壊す相手は auto が自動で答える。途中で手を足して押すと、演出が途中で切れる（棺・鎖の前に終わる）ので、発動の1手だけを長く撮る（部品を初めて読む時は、始まるまで約8秒）
+    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 1200, 2400, 4000, 6000, 8000, 9500, 11000, 12500, 14000, 15500, 17000, 18500, 20000, 22000, 24000, 26000, 28000, 30000] }],
+  },
+  {
+    id: 'fx-foolish', title: '演出（案2）：おろかな埋葬（電子盤の点々）', say: '手札のおろかな埋葬で、デッキのモンスターを墓地へ送る',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    hold: true, sides: [{ hand: ['5236', FILLER], deck: ['4041', '4739'] }, { hand: [FILLER] }],
+    steps: [{ name: 'おろかな埋葬を発動', spec: { do: 'activate', code: '5236' }, shots: [300, 4000, 8000, 11000] },
+      { name: '3Dの中の札を押して選ぶ', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000] }],
+  },
+  {
+    id: 'pick-foolish', title: '選ぶ所（ダイヤ）：デッキから選ぶ（おろかな埋葬）', say: '手札のおろかな埋葬で、デッキのモンスターを3Dの中でダイヤで選ぶ（背景の演出は止まらない）',
+    check: 'デッキの候補が3Dの中に並び、ダイヤで選べる。選ぶと墓地へ送られる',
+    hold: true, sides: [{ hand: ['5236', FILLER], deck: ['4041', '6118', '7094', '4739'] }, { hand: [FILLER] }],
+    steps: [{ name: 'おろかな埋葬を発動', spec: { do: 'activate', code: '5236' }, shots: [2500, 5000, 8000] },
+      { name: '3Dの中の札を押して選ぶ', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 2500, 5000, 8000] }],
+  },
+  {
+    id: 'pick-dealing', title: '選ぶ所：暗黒界の取引（引く→卓に戻る→捨てる札を3Dの中で選ぶ）', say: '手札の暗黒界の取引を発動。引いたあと、捨てる札を3Dの中で選ぶ（途切れず1回で流れる）',
+    check: '引く→卓に戻る→捨てる札を選ぶ、が途切れず続く。選んだ札が墓地へ行く',
+    hold: true, sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
+    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [3000, 7000, 11000] },
+      { name: '捨てる札を押す（1回目：大きく）', spec: { do: 'click', sel: 'body > div [data-uid]' }, shots: [700, 1500] },
+      { name: 'もう一度押して決める', spec: { do: 'click', sel: 'body > div [data-uid]' }, shots: [900, 3000, 6000] }],
+  },
+  {
+    id: 'fx-dealing', title: '演出（案2）：暗黒界の取引（電子盤の点々）', say: '手札の暗黒界の取引を発動する',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    hold: true, sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
+    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [300, 4000, 8000, 11000] },
+      { name: '捨てる札を押す（1回目：大きく）', spec: { do: 'click', sel: 'body > div [data-uid]', optional: true }, shots: [700, 1500] },
+      { name: 'もう一度押して決める', spec: { do: 'click', sel: 'body > div [data-uid]', optional: true }, shots: [900, 3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000] }],
+  },
+  {
+    id: 'fx-sword', title: '演出（案2）：光の護封剣（電子盤・卓に残る）', say: '手札の光の護封剣を発動する。剣が卓に残る',
+    check: '電子盤の卓の上に、立体の剣が出て残る・卓の背景が元の卓に戻らない・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4354', FILLER] }, { hand: [FILLER], mzone: ['6118'] }],
+    steps: [{ name: '光の護封剣を発動', spec: { do: 'activate', code: '4354' }, shots: [300, 6000, 9000, 11000, 13000, 15000, 17000, 19000, 21000, 24000, 27000, 30000] }],
+  },
+  {
+    id: 'fx-premature', title: '演出（案2）：早すぎた埋葬（電子盤の点々）', say: '手札の早すぎた埋葬で、墓地のモンスターを呼び戻す',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4966', FILLER], gy: ['4041'] }, { hand: [FILLER] }],
+    hold: true,
+    steps: [{ name: '早すぎた埋葬を発動', spec: { do: 'activate', code: '4966' }, shots: [300, 8000, 11000, 13000] },
+      { name: '3Dの中の札を押して選ぶ（1回目）', spec: { do: 'click', sel: 'body > div button.lab-pm-glow', optional: true }, shots: [900, 3000, 6000, 9000, 12000] },
+      { name: '出すマス（左から3番目）を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [900, 2000] },
+      { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.293, fy: 0.54, n: { fx: 0.4, fy: 0.52 }, three: true }, shots: [900, 3000, 6000, 9000, 12000] }],
+  },
+  {
+    id: 'fx-torrent', title: '演出（案2）：激流葬（電子盤の点々）', say: '相手の伏せた激流葬が、こちらの召喚に発動する',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4041', FILLER], mzone: ['6118', '7094'] }, { set: ['5114'], hand: [FILLER] }],
+    cpu: [{ code: '5114', zone: 'szone' }],
+    steps: [{ name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-harpie', title: '演出（案2）：ハーピィの羽根帚（電子盤の点々）', say: '手札のハーピィの羽根帚で、相手の伏せ札を全部壊す',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4678', FILLER] }, { set: ['4355', '4861'], hand: [FILLER] }],
+    steps: [{ name: 'ハーピィの羽根帚を発動', spec: { do: 'activate', code: '4678' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'fx-decree', title: '演出（案2）：神の宣告（電子盤の点々）', say: '相手の伏せた神の宣告が、こちらの死者蘇生にチェーンする',
+    check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
+    sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { set: ['4861'], hand: [FILLER] }],
+    cpu: [{ code: '4861', zone: 'szone', topCode: '4842' }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    id: 'pick-field', title: '選ぶ所（ダイヤ）：場の札を選ぶ（サイクロン）', say: '手札のサイクロンで、相手の伏せ札を選んで壊す',
+    check: '選べる相手の伏せ札それぞれの上にダイヤの印が浮く。吹き出しと光る枠も残る。相手の伏せ札の中身は見えない',
+    hold: true, sides: [{ hand: ['4909', FILLER] }, { set: ['4355', '4861'], hand: [FILLER] }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [300, 1500, 3500, 6000] },
+      { name: '壊す相手の伏せ札を、発動の光の中で押す', spec: { do: 'tap', sel: '#board [data-zone^="1:st:"] [data-uid]', three: true }, shots: [600, 2000, 4000, 7000] }],
+  },
+  {
+    id: 'pick-gy', title: '選ぶ所（ダイヤ）：墓地から選ぶ（死者蘇生）', say: '手札の死者蘇生で、墓地のモンスターを選ぶ',
+    check: '扇の選べる札それぞれの上にダイヤの印が浮く。タップすると色が変わる',
+    hold: true, sides: [{ hand: ['4842', FILLER], gy: ['4041', '6118'] }, { hand: [FILLER], gy: ['7094'] }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [2500, 4500, 7000] }, { name: '墓地の1枚目を、発動の光の中で押す', spec: { do: 'click', fx: 0.285, fy: 0.38, n: { fx: 0.32, fy: 0.38 }, three: true }, shots: [900, 2500] },
+      { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 }, three: true }, shots: [900, 1800] },
+      { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.18, fy: 0.59, n: { fx: 0.245, fy: 0.526 }, three: true }, shots: [900, 3000, 6000, 9000] }],
+  },
+  {
+    id: 'pick-prem', title: '選ぶ所（ダイヤ）：出すマスを3Dの中で選ぶ（早すぎた埋葬）', say: '手札の早すぎた埋葬で、墓地のモンスターを選び、出すマスを3Dの中で選ぶ',
+    check: '扇で選ぶ→3Dの中の空きマスのダイヤを押す→選んだマスに降りる。向きは選ばない（攻撃表示）',
+    hold: true, sides: [{ hand: ['4966', FILLER], gy: ['4041', '6118'] }, { hand: [FILLER], gy: ['7094'] }],
+    steps: [{ name: '早すぎた埋葬を発動', spec: { do: 'activate', code: '4966' }, shots: [2500, 4500] }, { name: '墓地の1枚目を、発動の光の中で押す', spec: { do: 'click', fx: 0.32, fy: 0.38, n: { fx: 0.4, fy: 0.38 }, three: true }, shots: [900, 2500] },
+      { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 }, three: true }, shots: [900, 3000, 6000, 9000] }],
+  },
+  {
+    id: 'pick-window', title: '選ぶ所（窓）：手札から選ぶ（軽量化）。札の上にダイヤが無く、選ぶと枠と✓', say: '手札の軽量化を発動。「あなたの選択」の窓で、デッキに加えるレベル7以上のモンスターを1枚押す→決定',
+    check: '窓に並ぶ札の上にダイヤが出ない。押した札に枠と✓が付く。決定で進む',
+    hold: true, sides: [{ hand: ['6215', '4007', '4041'] }, { hand: [FILLER] }],
+    steps: [{ name: '軽量化を発動（置く）', spec: { do: 'activate', code: '6215' }, shots: [1500, 3500] },
+      { name: '場の軽量化の効果を発動', spec: { do: 'activate', code: '6215' }, shots: [1500, 3500] },
+      { name: '札を1枚押す（枠と✓）', spec: { do: 'tap', sel: '[data-opt]' }, shots: [800, 1800] },
+      { name: '決定を押す', spec: { do: 'tap', sel: '#confirmPick' }, shots: [1000, 3000] }],
+  },
+  {
+    id: 'pick-token', title: '選ぶ所（ダイヤ）：トークンを出すマスを選ぶ（デビルズ・サンクチュアリ）', say: '手札のデビルズ・サンクチュアリを発動。メタルデビル・トークンの向きを選び、出すマスをダイヤで選ぶ',
+    check: '向きを選んだあと、空きマスにダイヤが浮く。押したマスにトークンが出る',
+    hold: true, sides: [{ hand: ['5632', FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'デビルズ・サンクチュアリを発動', spec: { do: 'activate', code: '5632' }, shots: [1500, 3500] },
+      { name: '向き（表側攻撃表示）を押す', spec: { do: 'tap', sel: 'button[data-ans="0"]' }, shots: [1200, 2500] },
+      { name: '出すマスを押す（左から3番目）', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]' }, shots: [1500, 3500] }],
+  },
+  {
+    id: 'pick-dim', title: '選ぶ所（ダイヤ）：リリースする自分のモンスター（ディメンション・マジック）', say: '手札のディメンション・マジックで、リリースする自分のモンスターを選ぶ',
+    check: '場の選べる自分のモンスターの上にダイヤの印が浮く',
+    hold: true, sides: [{ hand: ['5752', '4041'], mzone: ['4041', '6118'] }, { hand: [FILLER], mzone: ['7094'] }],
+    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 3500, 8000] },
+      { name: '①リリースするモンスターを、3Dの中のダイヤで押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"] [data-uid]', three: true }, shots: [1200] },
+      { name: '②手札の魔法使いを押す（1回目：大きく）', spec: { do: 'tap', sel: 'button[data-s="1"][data-i="0"]', three: true }, shots: [500] },
+      { name: '②もう一度押して決める', spec: { do: 'tap', sel: 'button[data-s="1"][data-i="0"]', three: true }, shots: [900] },
+      { name: '③出すマスを押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:2"]', three: true }, shots: [900] },
+      { name: '④壊す相手を、3Dの中のダイヤで押す', spec: { do: 'tap', sel: '#board [data-zone^="1:mz:"] [data-uid]', three: true }, shots: [900, 3500, 6500, 10000] }],
+  },
+  {
+    id: 'pick-tribute', title: '選ぶ所（ダイヤ）：アドバンス召喚の生け贄を盤の札で選ぶ', say: 'ブラック・マジシャンをアドバンス召喚する。生け贄を、場の札を押して選ぶ',
+    check: '生け贄にできる場の札の上にダイヤが浮く。押すと青に変わり、そろうと出すマスを選ぶ。説明欄の「リリース：…」の名前も残る',
+    hold: true, sides: [{ hand: ['4041'], mzone: ['6118', '7094'] }, { hand: [FILLER] }],
+    steps: [
+      { name: '手札のブラック・マジシャンを選ぶ', spec: { do: 'select', code: '4041' }, shots: [1200] },
+      { name: '「召喚する（リリース…）」を押す', spec: { do: 'tap', sel: '[data-act*="normalSummon"]' }, shots: [900] },
+      { name: '1体目を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"] [data-uid]' }, shots: [700] },
+      { name: '2体目を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:1"] [data-uid]' }, shots: [900] },
+    ],
+  },
+  {
+    id: 'pick-zone', title: '選ぶ所（ダイヤ）：召喚するマスを選ぶ', say: '手札のモンスターを召喚する。置くマスを押して選ぶ',
+    check: '置けるマスそれぞれの上にダイヤが浮き、吹き出しと点線の光も残る',
+    hold: true, sides: [{ hand: [FILLER] }, { hand: [FILLER] }],
+    steps: [
+      { name: '手札のモンスターを選ぶ', spec: { do: 'select', code: FILLER }, shots: [1200] },
+      { name: '「召喚する」を押す', spec: { do: 'tap', sel: '[data-act*="normalSummon"]' }, shots: [900] },
+    ],
+  },
+  {
+    id: 'cpu-place3', title: 'CPUが1つの番で3枚置く（召喚＋伏せ2枚）', say: 'CPUはカードをひとつひとつ間を置いて、相手の扇から置き場へ動かして置く（一度に出ない）',
+    check: '召喚・伏せ・伏せの3手が、0.7秒以上あいて、1枚ずつ相手の扇から置き場へ動いて置かれる。伏せは裏のまま',
+    first: 1, turn: 3, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER] }, { hand: ['5244', '4821', '4861', FILLER, FILLER] }],
+    cpu: [{ code: '5244', act: 'normalSummon' }, { code: '4821', act: 'setSpellTrap' }, { code: '4861', act: 'setSpellTrap' }],
+    steps: [{ name: 'CPUの3手を見る', spec: { do: 'wait' }, shots: [300, 900, 1500, 2100, 2700, 3300, 3900, 4500, 5100, 5700, 6300, 7000] }],
+  },
+  {
+    id: 'hn-deck', title: '新しい手札の動き：デッキから選ぶ（?hand=new）', say: 'デッキからの選択も扇で横スクロール、真ん中のものがメインに映る',
+    check: '選ぶ窓が扇のまま出て、横に送れる。真ん中の札が大きく映り、下に名前と効果の文が出る',
+    sides: [{ hand: ['5328', FILLER], deck: ['5017', '5244', '5503', '5017', '5244'] }, { hand: [FILLER] }],
+    steps: [{ name: '5328を発動', spec: { do: 'activate', code: '5328' }, shots: [1500, 2600, 3600] }],
+  },
+  {
+    id: 'hn-hand', title: '新しい手札の動き：手札から選ぶ（?hand=new）', say: '手札からの選択は扇のままずいっと前に出る',
+    check: '手札の扇のまま前に出て、真ん中の札が大きく映り、効果が読める。選んだら元に戻る',
+    sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
+    hold: true,
+    steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [3000, 4500, 6000] }, { name: '3枚目を真ん中に', spec: { do: 'tap', sel: '.fan-area .card:nth-child(3)' }, shots: [700] }, { name: '選ぶ', spec: { do: 'tap', sel: '[data-hnpick]' }, shots: [500, 1500] }],
+  },
+  {
+    id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
+    check: '止まらず進む・エラー0・手札が閉じない・相手の手札と伏せ札の中身が出ない・動きの列の数が0',
+    real: { decks: ['7n2h41w', 'dno9'], seed: 11 }, both: true, first: 0, sides: [{}, {}],
+    steps: [{ name: '自動で進む', spec: { do: 'wait' }, shots: [10000, 20000, 30000, 40000, 50000, 60000, 75000, 90000] }],
+  },
+  {
+    id: 'cpu-duel-2', title: 'CPU同士の対戦（dno12対5m2qcka）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
+    check: '止まらず進む・エラー0・手札が閉じない・相手の手札と伏せ札の中身が出ない・動きの列の数が0',
+    real: { decks: ['dno12', '5m2qcka'], seed: 12 }, both: true, first: 1, sides: [{}, {}],
+    steps: [{ name: '自動で進む', spec: { do: 'wait' }, shots: [10000, 20000, 30000, 40000, 50000, 60000, 75000, 90000] }],
+  },
+];
+
+export const sceneOf = (id        )                    => SCENES.find(s => s.id === id);
+
+/** 場面の始まりの盤面（自分の番のメインフェイズ1・3ターン目） */
+export function buildScene(sc       )            {
+  if (sc.real) { const s = createGame({ pool: CARD_POOL, decks: [DECKS[sc.real.decks[0]], DECKS[sc.real.decks[1]]], seed: sc.real.seed, firstPlayer: sc.first ?? 0 }); s.anim = []; return s; }
+  const decks = sc.sides.map(side => {
+    const listed = [...(side.hand || []), ...(side.mzone || []).map(m => (typeof m === 'string' ? m : m.code)), ...(side.set || []), ...(side.up || []), ...(side.fz ? [side.fz] : []), ...(side.gy || [])];
+    return { main: [...(side.deck || []), ...Array        (30).fill(FILLER), ...listed], extra: side.extra || [] };
+  })                                                                              ;
+  const s = createGame({ pool: CARD_POOL, decks, seed: 7, firstPlayer: sc.first ?? 0, shuffle: false });
+  for (const p of [0, 1]              ) {
+    const pl = s.players[p], side = sc.sides[p];
+    for (const u of [...pl.hand]) moveCard(s, u, 'deck');
+    const used = new Set        ();
+    const take = (code        )         => {
+      const u = pl.deck.find(x => s.cards[x].code === code && !used.has(x));
+      if (u === undefined) throw new Error(`場面の札がない: ${code}`);
+      used.add(u); return u;
+    };
+    for (const code of side.hand || []) moveCard(s, take(code), 'hand');
+    (side.mzone || []).forEach((m, i) => {
+      const code = typeof m === 'string' ? m : m.code, u = take(code);
+      moveCard(s, u, 'mzone', { index: i, faceUp: typeof m === 'string' ? true : !m.down, position: typeof m === 'string' ? 'atk' : m.down ? 'def' : m.pos || 'atk', controller: p });
+      s.cards[u].enteredTurn = -1;
+    });
+    (side.set || []).forEach((code, i) => { const u = take(code); moveCard(s, u, 'szone', { index: i, faceUp: false, controller: p }); s.cards[u].enteredTurn = -1; });
+    (side.up || []).forEach((code, i) => { const u = take(code); moveCard(s, u, 'szone', { index: 4 - i, faceUp: true, controller: p }); s.cards[u].enteredTurn = -1; });
+    if (side.fz) { const u = take(side.fz); moveCard(s, u, 'fzone', { faceUp: true, controller: p }); s.cards[u].enteredTurn = -1; }
+    for (const code of side.gy || []) moveCard(s, take(code), 'gy');
+  }
+  s.turn = sc.turn ?? 3;
+  s.turnPlayer = sc.first ?? 0;
+  s.phase = sc.phase ?? 'main1';
+  s.anim = [];
+  s.log = [{ ...s.log[0], text: `場面：${sc.title}` }];
+  return s;
+}
+
+const codeOf = (s           , uid        ) => s.cards[uid].code;
+/** 手（Spec）を、いま出せる行動の中から探す。無ければ null */
+export function actionFor(s           , spec      )                {
+  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait' || spec.do === 'pile' || spec.do === 'tap' || spec.do === 'select' || spec.do === 'dimpick' || spec.do === 'click') return null;
+  const legal = legalActions(s);
+  if (spec.do === 'pass') return legal.find(a => a.type === 'pass') ?? null;
+  if (spec.do === 'endTurn') return legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? null; // メインからは、エンドフェイズへ→ターン終了の2手
+  if (spec.do === 'nextPhase') return legal.find(a => a.type === 'nextPhase' && a.to === spec.to) ?? null;
+  if (spec.do === 'activate') return legal.find(a => a.type === 'activate' && codeOf(s, a.card) === spec.code && (!spec.zone || s.cards[a.card].zone === spec.zone)) ?? null;
+  if (spec.do === 'attack') return legal.find(a => a.type === 'attack' && codeOf(s, a.attacker) === spec.code && (spec.target === undefined || (spec.target === null ? a.target === null : a.target !== null && codeOf(s, a.target) === spec.target))) ?? null;
+  if (spec.do === 'summon') {
+    const want = spec.tributes || [];
+    return legal.find(a => a.type === 'normalSummon' && codeOf(s, a.card) === spec.code
+      && a.tributes.length === want.length && want.every(c => a.tributes.some(u => codeOf(s, u) === c))) ?? null;
+  }
+  return null;
+}
+
+/** 選び待ちへの答え（指定が無ければ「いちばん上」・はい） */
+export function answerFor(s           , spec       )         {
+  const r = s.pending .request;
+  const sp = spec && spec.do === 'answer' ? spec : null;
+  if (r.kind === 'cards') {
+    const picked = sp?.pick ? r.options.filter(u => sp.pick .includes(codeOf(s, u))) : [];
+    const value = picked.length >= r.min ? picked.slice(0, Math.max(1, r.max)) : r.options.slice(0, Math.max(1, r.min));
+    return { type: 'answer', value };
+  }
+  if (r.kind === 'yesno') return { type: 'answer', value: sp?.yes ?? true };
+  return { type: 'answer', value: sp?.index ?? 0 };
+}
+
+/** 相手（CPU）の手。cpu の並びを1つずつ試し、当たらなければ答え・パス・ターン終了 */
+export function cpuDecider(sc       )                           {
+  const used = new Set        ();
+  return s => {
+    if (s.pending) return answerFor(s);
+    const legal = legalActions(s), top = s.chain[s.chain.length - 1];
+    for (let i = 0; i < (sc.cpu || []).length; i++) {
+      const r = sc.cpu [i];
+      if (used.has(i)) continue;
+      if (r.topCode && !(top && codeOf(s, top.uid) === r.topCode)) continue;
+      const a = r.act ? legal.find(x => x.type === r.act && codeOf(s, x.card) === r.code) : legal.find(x => x.type === 'activate' && codeOf(s, x.card) === r.code && (!r.zone || s.cards[x.card].zone === r.zone));
+      if (a) { used.add(i); return a; }
+    }
+    return legal.find(a => a.type === 'pass') ?? legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? legal[0];
+  };
+}

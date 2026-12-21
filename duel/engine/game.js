@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261216-0746-626b7a9829';
-import { SCRIPTS } from '../cards/index.js?v=20261216-0746-626b7a9829';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261222-0009-779ef72e1a';
+import { SCRIPTS } from '../cards/index.js?v=20261222-0009-779ef72e1a';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -191,6 +191,18 @@ export const ZONES = 5;
                             
                                                                
                                                                                                                                         
+                                                                      
+                                                                       
+                                                               
+                                                       
+                                                             
+                                                     
+                                                                     
+                                                                       
+                                                                   
+                        
+                                                                      
+                               
                                                                
                                  
                                               
@@ -237,7 +249,8 @@ export function createTokens(x     , code        , n        , position          
     const uid = s.nextUid++;
     s.cards[uid] = { uid, code, owner: player, controller: player, zone: 'none', index: 0, serial: 0, faceUp: true, position: null, enteredTurn: null, positionChangedTurn: null,
       attackedTurn: null, counters: {}, equippedTo: null, equipSerial: null, equipBy: null, link: null, linkSerial: null, proper: false, summoning: false, noAttack: false, pub: false }            ;
-    moveCard(s, uid, 'mzone', { index: z[0], faceUp: true, position, controller: player });
+    const zi = pickMZone(x, uid, player); // 出すマスは、空きが2つ以上ある時は自分で選ぶ（先輩 12-21：トークンも）
+    moveCard(s, uid, 'mzone', { index: zi, faceUp: true, position, controller: player });
     const c = s.cards[uid]; c.summonedHow = 'special'; c.summonedTurn = s.turn;
     res.push(uid);
   }
@@ -591,6 +604,7 @@ export function battleDamageZero(s           , p          )          {
 export function canAttack(s           , uid        )          {
   const c = s.cards[uid];
   if (!isFaceUpMonster(s, uid) || c.position !== 'atk' || c.noAttack || c.counters.noAtkTurn === s.turn) return false;
+  if (!monsterNegated(s, uid) && scriptOf(s, uid).cannotAttack?.(s, uid)) return false;
   if (c.attackedTurn === s.turn) {
     // 相手モンスター全てに1回ずつ攻撃できる（究極恐獣）：直接攻撃していなければ、まだ攻撃していない相手モンスターに攻撃できる
     const list = c.attackedList ?? [];
@@ -760,6 +774,8 @@ export function destroy(s           , uids          , reason        , opt       
     sendToGy(s, [h], 'discard', c.controller);
     return false;
   });
+  // マジック・ガードナー：カウンターが置かれたカードが効果で破壊される場合、代わりにカウンターを1つ取り除く
+  if (reason === 'effect' && !opt.summoning) uids = uids.filter(u => { const c = s.cards[u]; if (isOnField(c) && c.faceUp && (c.counters.guard ?? 0) > 0) { c.counters.guard = (c.counters.guard ?? 0) - 1; log(s, `${nameOf(s, u)}は破壊される代わりに、カウンターを1つ取り除く（${c.counters.guard}）`); return false; } return true; });
   // 効果で破壊される場合、ユニオンの装備カードを代わりに破壊する
   if (reason === 'effect' && !opt.summoning) uids = [...new Set(uids.map(u => { if (!isMonsterZone(s.cards[u])) return u; const gd = unionGuardOf(s, u); if (gd !== null && !uids.includes(gd)) { log(s, `${nameOf(s, u)}の代わりに${nameOf(s, gd)}を破壊`); return gd; } return u; }))];
   const list = uids.filter(u => isOnField(s.cards[u]) && !(reason === 'effect' && isImmune(s, u)) && !(protectedFromDestroy(s, u) && !opt.summoning)
@@ -1169,6 +1185,7 @@ function doProcSummon(s           , p          , uid        )       {
   if (ez) moveCard(s, uid, ez.zone, { index: ez.index, faceUp: true, position: pos, controller: p });
   else moveCard(s, uid, 'mzone', { index: pickMZone(x, uid, p), faceUp: true, position: pos, controller: p });
   s.cards[uid].summoning = true;
+  s.cards[uid].proper = true; // 決められた手順での特殊召喚は「正規の特殊召喚」（その後は墓地から蘇生できる）
   s.cards[uid].counters.byProc = 1; // 「この方法で特殊召喚した場合」（D-HERO ドグマガイ）
   // 「この方法による特殊召喚は1ターンに1度」：成功した時に記録する（無効にされた場合はもう一度できる）
   if (sc.opt) s.cards[uid].counters.procTurn = s.turn;
@@ -1176,10 +1193,21 @@ function doProcSummon(s           , p          , uid        )       {
   s.window = { kind: 'priority', player: p, passes: 0, mode: 'summoning', cont: { type: 'summon', uid, how: 'special', player: p } };
 }
 
+/** 「表側表示のモンスターは守備表示になる」永続効果（レベル制限B地区）。チェーンブロックを作らない */
+function enforceDefense(s           )       {
+  const src = activeCards(s).filter(u => scriptOf(s, u).forcesDefense);
+  if (!src.length) return;
+  for (const m of allMonsters(s)) {
+    const c = s.cards[m];
+    if (c.position !== 'atk' || !isFaceUpMonster(s, m)) continue;
+    if (src.some(u => scriptOf(s, u).forcesDefense (s, u, m))) { c.position = 'def'; log(s, `${nameOf(s, m)}は守備表示になった`); }
+  }
+}
 /** 処理を進める。プレイヤーの選択か行動が必要になったら止まる */
 function flow(s           )       {
   for (let guard = 0; guard < 5000; guard++) {
     if (s.winner !== null || s.pending) return;
+    enforceDefense(s);
     if (s.queue.length) { const p = s.queue.shift() ; runProc(s, p, []); continue; }
     const w = s.window;
     if (w.kind === 'priority' && activatableList(s, w.player).length === 0) { passPriority(s); continue; }
@@ -1468,7 +1496,7 @@ function activateEffect(s           , p          , uid        , effectId        
   if (eff.opt || eff.hardOpt) s.opt[`${p}:${optKey(s, uid, eff)}`] = s.turn;
   log(s, `${pl(p)}：${nameOf(s, uid)}${eff.type === 'card' && !dg ? 'を発動' : `の効果を発動`}（チェーン${s.chain.length + 1}）`);
   // 演出用：発動の手続きを始めた（このあとコスト・対象。画面は「元の場所で光る → コストのカードが動く」の順に見せる）
-  pushAnim(s, { kind: 'activate', uid, player: p, card: eff.type === 'card' && !dg });
+  pushAnim(s, { kind: 'activate', uid, player: p, card: eff.type === 'card' && !dg, at: s.cards[uid].zone === 'szone' ? s.cards[uid].index : undefined }); // at＝魔法罠ゾーンの置き場所（画面が、解決のあと墓地へ行くまで表向きで見せるため）
   // このターンに効果を発動した記録（混沌帝龍：「このカードの効果を発動するターン、自分は他の効果を発動できない」）
   (s.activatedTurn ??= {})[String(p)] = s.turn;
   if (s.activatedFirst?.[String(p)]?.turn !== s.turn) (s.activatedFirst ??= {})[String(p)] = { turn: s.turn, uid };
@@ -1612,7 +1640,7 @@ function changePhase(s           , to       )       {
   if (s.phase === 'battle' && to !== 'battle') {
     for (const u of monstersOf(s, s.turnPlayer)) {
       const c = s.cards[u];
-      if (scriptOf(s, u).defAfterAttack && isFaceUpMonster(s, u) && !monsterNegated(s, u) && c.attackedTurn === s.turn && c.position === 'atk') { c.position = 'def'; log(s, `${nameOf(s, u)}は守備表示になった`); }
+      if (scriptOf(s, u).defAfterAttack && isFaceUpMonster(s, u) && !monsterNegated(s, u) && c.attackedTurn === s.turn && c.counters.noDefAfter !== s.turn && c.position === 'atk') { c.position = 'def'; log(s, `${nameOf(s, u)}は守備表示になった`); if (scriptOf(s, u).defAfterAttackLock) addLingering(s, { type: 'noPositionChange', uid: u, serial: c.serial, turn: s.turn + 2 }); }
     }
   }
   s.phase = to;
@@ -1830,6 +1858,7 @@ function declareAttack(s           , attacker        , target               )   
   a.attackedTurn = s.turn;
   (a.attackedList ??= []).push(target);
   s.opt[`${p}:attackDecl`] = s.turn; // このターン攻撃宣言した（D-HERO デビルガイ）
+  { const ac = scriptOf(s, attacker).attackLpCost; if (ac && !monsterNegated(s, attacker)) { payLp(s, p, ac); if (s.winner !== null) return; } } // 攻撃宣言の際のLP（トゥーン：500）
   s.battle = {
     attacker, attackerSerial: a.serial, target, targetSerial: target === null ? null : s.cards[target].serial,
     oppCount: monstersOf(s, opp(p)).length, step: 'declared', destroyed: [], replace: [],
@@ -1847,6 +1876,7 @@ function declareAttack(s           , attacker        , target               )   
 /** 攻撃を無効にする */
 export function negateAttack(s           )       {
   if (!s.battle) return;
+  s.cards[s.battle.attacker].counters.noDefAfter = s.turn; // 攻撃が無効になった時は、攻撃後に守備表示になる効果は適用されない（公式Q&A [18559]）
   s.battle.negated = true;
   log(s, `${nameOf(s, s.battle.attacker)}の攻撃を無効にした`);
   emit(s, { type: 'attackNegated', attacker: s.battle.attacker });
@@ -1855,6 +1885,7 @@ function battleDamage(s           , p          , amount        , monster        
   if (amount <= 0) return;
   if (isFaceUpMonster(s, monster) && s.cards[monster].controller === p && scriptOf(s, monster).redirectBattleDamage) { log(s, `${nameOf(s, monster)}の効果で、戦闘ダメージは代わりに相手が受ける`); p = opp(p); }
   if (damageZero(s, p)) { log(s, `${pl(p)}が受ける${amount}の戦闘ダメージは0になった`); return; }
+  if (s.lingering.some(l => l.type === 'peace' && l.player === p && l.turn === s.turn)) { log(s, `和睦の使者の効果で、${pl(p)}が受ける${amount}の戦闘ダメージは0になった`); return; }
   // 戦闘ダメージだけを0にする永続効果（幽獄の時計塔）
   const nb = activeCards(s).find(u => scriptOf(s, u).noBattleDamageFor?.(s, u, p));
   if (nb !== undefined) { log(s, `${nameOf(s, nb)}の効果で、${pl(p)}が受ける${amount}の戦闘ダメージは0になった`); return; }
@@ -1862,7 +1893,7 @@ function battleDamage(s           , p          , amount        , monster        
   if (isFaceUpMonster(s, monster) && s.cards[monster].controller === p && defOf(s, monster).name.startsWith('D-HERO') && s.lingering.some(l => l.type === 'dheroProtect' && l.player === p && l.turn === s.turn)) { log(s, `${pl(p)}への戦闘ダメージは0になった`); return; }
   if (isFaceUpMonster(s, monster) && s.cards[monster].controller === p && scriptOf(s, monster).noSelfBattleDamage) { log(s, `${nameOf(s, monster)}の効果で、${pl(p)}への戦闘ダメージは0になった`); return; }
   s.players[p].lp = Math.max(0, s.players[p].lp - amount);
-  emit(s, { type: 'damage', player: p, amount, battle: true });
+  emit(s, { type: 'damage', player: p, amount, battle: true, src: monster });
   log(s, `${pl(p)}に${amount}の戦闘ダメージ（LP ${s.players[p].lp}）`);
   // 自分の戦闘で戦闘ダメージを受けた時、相手にも同じ数値の効果ダメージ（サクリファイス③）
   if (isFaceUpMonster(s, monster) && s.cards[monster].controller === p && scriptOf(s, monster).reflectBattleDamage?.(s, monster)) {
@@ -1948,6 +1979,7 @@ function battleProc(s           , step            )       {
         for (const m of marks) {
           if (scriptOf(s, m).battleIndestructible && isFaceUpMonster(s, m) && !monsterNegated(s, m)) continue; // 戦闘では破壊されない
           if (protectedFromDestroy(s, m)) continue;
+          if (s.lingering.some(l => l.type === 'peace' && l.player === s.cards[m].controller && l.turn === s.turn)) continue; // 和睦の使者：このターン、自分のモンスターは戦闘では破壊されない
           const other = m === b.attacker ? b.target : b.attacker;
           if (isFaceUpMonster(s, m) && scriptOf(s, m).battleIndestructibleVs?.(s, m, other)) continue;
           const rep = scriptOf(s, m).battleReplace?.(s, m) ?? unionGuardOf(s, m);
@@ -2127,9 +2159,11 @@ function mainActions(s           )           {
     for (const uid of monstersOf(s, p)) {
       if (!canAttack(s, uid)) continue;
       const sc = scriptOf(s, uid), all = sc.attackAll && !monsterNegated(s, uid), done = s.cards[uid].attackedTurn === s.turn ? (s.cards[uid].attackedList ?? []) : [];
-      const direct = targets.length === 0 || sc.directAttackHalf || (!monsterNegated(s, uid) && sc.canDirectAttack?.(s, uid));
+      if (sc.attackLpCost && !monsterNegated(s, uid) && s.players[p].lp < sc.attackLpCost) continue; // 攻撃宣言の際に払うLPが足りない
+      const okT = sc.attackTargetOk && !monsterNegated(s, uid) ? targets.filter(t => sc.attackTargetOk (s, uid, t)) : targets;
+      const direct = (targets.length === 0 && !(sc.noDirectAttack && !monsterNegated(s, uid) && sc.noDirectAttack(s, uid))) || sc.directAttackHalf || (!monsterNegated(s, uid) && sc.canDirectAttack?.(s, uid));
       if (direct && !done.length) acts.push({ type: 'attack', attacker: uid, target: null });
-      for (const t of targets) if (!all || !done.includes(t)) acts.push({ type: 'attack', attacker: uid, target: t });
+      for (const t of okT) if (!all || !done.includes(t)) acts.push({ type: 'attack', attacker: uid, target: t });
     }
   }
   return acts;
@@ -2271,6 +2305,14 @@ export function cardLocks(s           , uid        )           {
     if (out.length) break;
   }
   return [...new Set(out)];
+}
+/** このカードが使えない原因になっているカード（盤の上の札）。cardLocks の文に「〇〇」の効果で、と名前が出るカードを探す（画面で、原因のカードに赤い波紋を出すため） */
+export function cardLockCauses(s           , uid        )           {
+  const texts = cardLocks(s, uid);
+  if (!texts.length) return [];
+  const out           = [];
+  for (const u of activeCards(s)) { if (u === uid) continue; const n = nameOf(s, u); if (texts.some(t => t.includes(`${n}の効果`))) out.push(u); }
+  return out;
 }
 function canSafely(s           , uid        , p          , eff              )          {
   try { return !eff.can || eff.can(ctxOf(s, uid, p, null)); } catch { return false; }

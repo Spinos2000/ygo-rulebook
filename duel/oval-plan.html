@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>楕円ボタンの案（A・B・C）</title>
+<style>
+  :root { color-scheme: dark }
+  * { box-sizing: border-box }
+  body { margin: 0; background: #0b1226; color: #e9f3ff; font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 500 }
+  h1 { font-size: 20px; font-weight: 700; margin: 16px 12px 4px }
+  p.lead { margin: 0 12px 12px; font-size: 14px; line-height: 1.6 }
+  h2 { font-size: 17px; font-weight: 700; margin: 22px 12px 4px; color: #ffd9a8 }
+  h3 { font-size: 14px; font-weight: 700; margin: 10px 12px 4px; color: #bfeaff }
+  .note { margin: 0 12px 6px; font-size: 13px; line-height: 1.55 }
+  /* マットの上に置いた絵（390幅） */
+  .mat { position: relative; width: 100%; max-width: 390px; margin: 0 auto 6px; height: 300px; overflow: hidden;
+    background: linear-gradient(#10203f, #0a1630); border-top: 1px solid #27406f; border-bottom: 1px solid #27406f }
+  .mat::before { content: ""; position: absolute; inset: 0; background:
+    repeating-linear-gradient(90deg, rgba(120,200,170,.16) 0 1px, transparent 1px 66px),
+    repeating-linear-gradient(0deg, rgba(120,200,170,.16) 0 1px, transparent 1px 70px) }
+  .mat .lane { position: absolute; left: 0; right: 0; top: 52px; text-align: center; font: 700 12px Oswald, sans-serif; letter-spacing: .2em; color: #7fa3d6 }
+  .fan { position: absolute; left: 0; right: 0; bottom: 120px; height: 120px }
+  .fan i { position: absolute; bottom: 0; width: 70px; height: 102px; border-radius: 6px; border: 2px solid #1a1a1a;
+    background: linear-gradient(160deg, #d9b56a, #8a6a30); transform-origin: 50% 100% }
+  .fan i:nth-child(1) { left: 60px; transform: rotate(-12deg); background: linear-gradient(160deg, #3fb99a, #176a5a) }
+  .fan i:nth-child(2) { left: 120px; transform: rotate(-4deg) }
+  .fan i:nth-child(3) { left: 180px; transform: rotate(4deg); background: linear-gradient(160deg, #c85a4a, #7a2a20) }
+  .fan i:nth-child(4) { left: 240px; transform: rotate(12deg); background: linear-gradient(160deg, #7a6ac8, #36307a) }
+  .low .fan { display: none }
+  .A .fan { bottom: 126px } .B .fan { bottom: 150px } .C .fan { bottom: 172px }
+  .grip { position: absolute; left: 50%; bottom: 0; width: 44px; height: 6px; margin-left: -22px; border-radius: 3px; background: rgba(190,235,255,.5) }
+
+  /* ===== 楕円ボタン（ホログラム） ===== */
+  .ov { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22px }
+  .ell { position: relative; border-radius: 50%; overflow: hidden; border: 2px solid rgba(170,230,255,.95);
+    background: radial-gradient(ellipse at 50% 30%, rgba(60,120,200,.55), rgba(10,30,70,.62)); box-shadow: 0 0 14px rgba(90,200,255,.75), inset 0 0 14px rgba(120,210,255,.4) }
+  .ell::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(100deg, transparent 38%, rgba(190,240,255,.34) 50%, transparent 62%) -140% 0 / 220% 100% no-repeat, repeating-linear-gradient(0deg, rgba(255,255,255,.09) 0 1px, transparent 1px 3px);
+    animation: sweep 3.6s linear infinite }
+  @keyframes sweep { 0% { background-position: -140% 0, 0 0 } 55%, 100% { background-position: 140% 0, 0 3px } }
+  .ell .t { position: absolute; display: grid; place-items: center; font: 700 17px Oswald, "Arial Narrow", sans-serif; letter-spacing: .12em; color: #fff; text-shadow: 0 0 3px #04122c, 0 0 9px rgba(110,215,255,.95) }
+  .ell .t.n { color: #ffd9b0; text-shadow: 0 0 3px #2a0c00, 0 0 9px rgba(255,170,90,.95) }
+  .ell .t.s { font-size: 13px } .ell .t.sym { font-size: 24px; letter-spacing: 0 }
+  .ell .t.bad { color: #ffc4bb; text-shadow: 0 0 3px #2a0000, 0 0 9px rgba(255,90,70,.95) }
+  .ell .cut { position: absolute; background: rgba(170,230,255,.55); box-shadow: 0 0 6px rgba(120,210,255,.8) }
+  .ell .cut.h { left: 0; right: 0; height: 1.5px; top: 50%; margin-top: -.75px } .ell .cut.v { top: 0; bottom: 0; width: 1.5px; left: 50%; margin-left: -.75px }
+  .orb { position: absolute; left: 50%; top: 50%; border-radius: 50%; display: grid; place-items: center; transform: translate(-50%, -50%);
+    font: 700 13px Oswald, "Arial Narrow", sans-serif; letter-spacing: .06em; color: #fff; z-index: 3;
+    border: 2px solid rgba(255,205,150,.98); background: radial-gradient(circle at 50% 32%, rgba(255,165,85,.95), rgba(120,48,10,.97)); box-shadow: 0 0 16px rgba(255,150,60,.95), inset 0 0 10px rgba(255,190,110,.6); text-shadow: 0 0 6px #2a0c00 }
+  .orb.menu { border-color: rgba(170,230,255,.98); background: radial-gradient(circle at 50% 32%, rgba(100,180,245,.95), rgba(14,44,100,.97)); box-shadow: 0 0 16px rgba(110,215,255,.95), inset 0 0 10px rgba(150,225,255,.55); text-shadow: 0 0 6px #04122c }
+  .wrap { position: relative }  /* 正円が楕円からはみ出せるように、楕円の外側の枠 */
+  .wrap .orb { overflow: visible }
+
+  /* A：細い横長の楕円（縦:横＝1:4）。正円が上下にはみ出す */
+  .A .ell { width: 344px; height: 86px }
+  .A .orb { width: 104px; height: 104px }
+  .A .t.l { left: 0; top: 0; bottom: 0; width: 120px } .A .t.r { right: 0; top: 0; bottom: 0; width: 120px }
+  .A .q { height: 86px }
+  /* B：楕円の中に正円が収まる */
+  .B .ell { width: 344px; height: 112px }
+  .B .orb { width: 82px; height: 82px }
+  .B .t.l { left: 14px; top: 0; bottom: 0; width: 120px } .B .t.r { right: 14px; top: 0; bottom: 0; width: 120px }
+  /* C：やや太い楕円（1:2.5）。正円がその中心 */
+  .C .ell { width: 340px; height: 136px }
+  .C .orb { width: 92px; height: 92px }
+  .C .t.l { left: 10px; top: 0; bottom: 0; width: 120px } .C .t.r { right: 10px; top: 0; bottom: 0; width: 120px }
+
+  /* 四分割：楕円を正円のまわりで4つに分ける（左上↶・左下⏸・右上LOG・右下SURRENDER） */
+  .q .t.ul { left: 46px; top: 12%; width: 90px; height: 38% } .q .t.ll { left: 46px; top: 52%; width: 90px; height: 38% }
+  .q .t.ur { right: 22px; top: 12%; width: 100px; height: 38% } .q .t.lr { right: 14px; top: 52%; width: 116px; height: 38% }
+  .B .q .t.ul, .B .q .t.ll { left: 50px } .C .q .t.ul, .C .q .t.ll { left: 52px }
+  .C .q .t.ul { top: 14% } .C .q .t.ur { top: 14% } .C .q .t.ll { top: 54% } .C .q .t.lr { top: 54% }
+  .low .ov { bottom: 28px }
+  .tag { position: absolute; left: 8px; top: 8px; font: 700 12px Oswald, sans-serif; letter-spacing: .1em; color: #bfeaff; background: rgba(6,20,52,.8); border: 1px solid #27406f; border-radius: 6px; padding: 2px 8px; z-index: 5 }
+  footer { margin: 18px 12px 28px; font-size: 13px; line-height: 1.6 }
+</style>
+</head>
+<body>
+<h1>楕円ボタンの案（A・B・C）</h1>
+<p class="lead">どれも本当の楕円（上下の辺もなめらかな曲線）。各案で「手札あり」と「手札を下げた時（同じ楕円を正円のまわりで4つに分ける）」の2枚。スマホ幅（390）のマットの上に置いた絵です。ボタンの文字は英語だけ（太さ700）。</p>
+
+<!-- ===== A ===== -->
+<h2>A　細い横長の楕円（縦:横＝1:4）に、正円が上下にはみ出す</h2>
+<p class="note">手札にいちばんかぶらない細さ。正円が楕円の上下に出るので、親指で押しやすい。</p>
+<h3>A-1　手札あり（左NEXT・中央CHAIN・右END）</h3>
+<div class="mat A"><span class="tag">A</span><div class="lane">DP　SP　M1　BP　M2　EP</div><div class="fan"><i></i><i></i><i></i><i></i></div>
+  <div class="ov"><div class="wrap"><div class="ell"><span class="t n l">NEXT</span><span class="t r">END</span></div><div class="orb">CHAIN</div></div></div></div>
+<h3>A-2　手札を下げた時（四分割＋中央MENU）</h3>
+<div class="mat A low"><span class="tag">A</span><div class="lane">DP　SP　M1　BP　M2　EP</div><div class="grip"></div>
+  <div class="ov"><div class="wrap"><div class="ell q"><span class="cut h"></span><span class="cut v"></span><span class="t sym ul">↶</span><span class="t sym ll">⏸</span><span class="t s ur">LOG</span><span class="t s bad lr">SURRENDER</span></div><div class="orb menu">MENU</div></div></div></div>
+
+<!-- ===== B ===== -->
+<h2>B　楕円の中に正円が収まる（縦:横＝約1:3）</h2>
+<p class="note">正円がはみ出さず、ひとつの塊に見える。いちばん「ボタンの形」らしくまとまる。</p>
+<h3>B-1　手札あり</h3>
+<div class="mat B"><span class="tag">B</span><div class="lane">DP　SP　M1　BP　M2　EP</div><div class="fan"><i></i><i></i><i></i><i></i></div>
+  <div class="ov"><div class="wrap"><div class="ell"><span class="t n l">NEXT</span><span class="t r">END</span></div><div class="orb">CHAIN</div></div></div></div>
+<h3>B-2　手札を下げた時</h3>
+<div class="mat B low"><span class="tag">B</span><div class="lane">DP　SP　M1　BP　M2　EP</div><div class="grip"></div>
+  <div class="ov"><div class="wrap"><div class="ell q"><span class="cut h"></span><span class="cut v"></span><span class="t sym ul">↶</span><span class="t sym ll">⏸</span><span class="t s ur">LOG</span><span class="t s bad lr">SURRENDER</span></div><div class="orb menu">MENU</div></div></div></div>
+
+<!-- ===== C ===== -->
+<h2>C　やや太い楕円（縦:横＝1:2.5）に、正円がその中心</h2>
+<p class="note">4つに分けた時の1つ1つが大きく押しやすい。手札の下側に少しかかる高さ。</p>
+<h3>C-1　手札あり</h3>
+<div class="mat C"><span class="tag">C</span><div class="lane">DP　SP　M1　BP　M2　EP</div><div class="fan"><i></i><i></i><i></i><i></i></div>
+  <div class="ov"><div class="wrap"><div class="ell"><span class="t n l">NEXT</span><span class="t r">END</span></div><div class="orb">CHAIN</div></div></div></div>
+<h3>C-2　手札を下げた時</h3>
+<div class="mat C low"><span class="tag">C</span><div class="lane">DP　SP　M1　BP　M2　EP</div><div class="grip"></div>
+  <div class="ov"><div class="wrap"><div class="ell q"><span class="cut h"></span><span class="cut v"></span><span class="t sym ul">↶</span><span class="t sym ll">⏸</span><span class="t s ur">LOG</span><span class="t s bad lr">SURRENDER</span></div><div class="orb menu">MENU</div></div></div></div>
+
+<footer>※ 絵だけの案のページです（押しても動きません）。選んでもらった案で、対戦のボタンを作り直します。作り直しでは、1つのリンクの中で手札を上げる⇔下げると、手札あり⇔四分割に切り替わるようにし、チェーンの長押しは0.25秒前後で開くようにします。</footer>
+</body>
+</html>
