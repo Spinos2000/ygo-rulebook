@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1812-fee154dc90';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1812-fee154dc90';
-import { DECKS } from '../data/decks.js?v=20261221-1812-fee154dc90';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1835-ae16cd7b9e';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1835-ae16cd7b9e';
+import { DECKS } from '../data/decks.js?v=20261221-1835-ae16cd7b9e';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -273,6 +273,18 @@ export const SCENES          = [
     steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500, 4000] },
       { name: '窓を押して開く（全文）', spec: { do: 'tap', sel: '#chain .ch-more' }, shots: [800, 1800] },
       { name: 'もう一度押して閉じる', spec: { do: 'tap', sel: '#chain .ch-more' }, shots: [800] }],
+  },
+  {
+    id: 'chain-target-gone', title: 'チェーン：対象が場を離れたら、矢印と対象の枠が消える', say: '相手の月の書（チェーン1）が自分の仮面竜を対象に。自分が伏せたサンダー・ブレイクで、その仮面竜を破壊（チェーン2）',
+    check: 'チェーン2の処理のあと、矢印と対象の枠が残っていない',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], set: ['5544'], hand: [FILLER, FILLER] }, { hand: ['5432', FILLER] }],
+    cpu: [{ code: '5432', zone: 'hand' }], hold: true,
+    auto: [{ do: 'answer'         , pick: [FILLER], yes: true }, ...Array.from({ length: 5 }, () => ({ do: 'answer'         , pick: ['6118'], yes: true }))], // 1つ目の答え＝捨てる手札（コスト）、あとは対象
+    steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500] },
+      { name: 'サンダー・ブレイクでチェーン', spec: { do: 'activate', code: '5544' }, shots: [800, 1500] },
+      { name: '捨てる手札を、これを選ぶ（1）', spec: { do: 'tap', sel: '[data-hnpick]', optional: true }, shots: [800, 1500] },
+      { name: '破壊する札（自分の仮面竜）を押す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"]' }, shots: [800, 1500] },
+      { name: '処理が終わるまで見る', spec: { do: 'wait' }, shots: [2000, 4000, 7000] }],
   },
   {
     id: 'fx-hole', title: '演出（案2）：ブラック・ホール（電子盤の点々）', say: '手札のブラック・ホールを発動。電子盤の卓のまま、渦と光が点々で流れ、黒い穴が卓の真ん中に出る（手札とボタンは下がる）',
