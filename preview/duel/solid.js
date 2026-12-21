@@ -2,7 +2,7 @@
 // 立体の中身は lab-table3d.js・lab-hand3d.js（演出の部品）。ここは対戦につなぐだけ。
 // ・描く面は最初に1回だけ作って使い回す（卓1・手札2）。
 // ・WebGL が使えない・重い端末・動きを減らす設定・読み込みの失敗・描くのが遅い時は、今の平らな札のまま（戻る）。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261221-1520-f22960c7e8';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261221-1606-0ad5d35ea7';
 
 /* スマホでは手札の「発動できる」の光を部品が描かないので、本物の札の光を残す（情報を減らさない） */
 const KEEP_GLOW = `
@@ -10,10 +10,7 @@ const KEEP_GLOW = `
 #hand1 + canvas.hand3d { z-index: 4 !important; }
 /* PC：自分の手札の面は、下の操作欄（z-index 7）と名札（5）より下に（文字とボタンを隠さない） */
 @media (min-width: 861px) { #tray + canvas.hand3d { z-index: 4 !important; } }
-@media (max-width: 860px) {
-  #hand0 .card.can, .hand-hold .hh-card.can { box-shadow: 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent) !important; }
-  #hand0 .card.newtrap { box-shadow: 0 0 0 2px var(--trap, #c2558f), 0 0 14px var(--trap, #c2558f) !important; }
-}`;
+/* （12-21 先輩）スマホでも、使える札・新しい罠の枠は立体の札の絵そのものが出す（lab-hand3d の glow）。札の箱の枠を絵の上に重ねると、手前の札の上に枠が出る */`;
 
 /* 遅い時に戻す目安：コマの間隔の真ん中が45ms超（約22コマ/秒より遅い）が、2回続いた時 */
 const SLOW_MS = 45, FRAMES = 90;
@@ -48,7 +45,7 @@ export async function mountSolid(root, face) {
   try {
     if (globalThis.__demoOwnFx || !deviceCanPlugin()) return null;
     globalThis.__fx3d ||= { q: 'sp' }; // 立体の部品を読む前に置く（卓のページの中で描く合図。fx-plugin.js と同じ）
-    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261221-1520-f22960c7e8'), import('./lab-hand3d.js?v=20261221-1520-f22960c7e8')]);
+    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261221-1606-0ad5d35ea7'), import('./lab-hand3d.js?v=20261221-1606-0ad5d35ea7')]);
     if (globalThis.__demoOwnFx) return null;
     const parts = [t.mountTable3d({ root }), h.mountHand3d({ root, face })].filter(Boolean);
     if (!parts.length) return null;

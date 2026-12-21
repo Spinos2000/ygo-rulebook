@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1520-f22960c7e8';
-import { CARD_POOL } from '../data/cardpool.js?v=20261221-1520-f22960c7e8';
-import { DECKS } from '../data/decks.js?v=20261221-1520-f22960c7e8';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261221-1606-0ad5d35ea7';
+import { CARD_POOL } from '../data/cardpool.js?v=20261221-1606-0ad5d35ea7';
+import { DECKS } from '../data/decks.js?v=20261221-1606-0ad5d35ea7';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -28,7 +28,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                                                
+                                                                                                                                                                                                                                        
                                                                    
                         
                                                                     
@@ -359,7 +359,10 @@ export const SCENES          = [
     id: 'pick-gy', title: '選ぶ所（ダイヤ）：墓地から選ぶ（死者蘇生）', say: '手札の死者蘇生で、墓地のモンスターを選ぶ',
     check: '扇の選べる札それぞれの上にダイヤの印が浮く。タップすると色が変わる',
     hold: true, sides: [{ hand: ['4842', FILLER], gy: ['4041', '6118'] }, { hand: [FILLER], gy: ['7094'] }],
-    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [2500, 4500] }, { name: '1枚目を押す', spec: { do: 'tap', sel: '.fan-area .card:not(.dim)' }, shots: [800] }],
+    steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [2500, 4500] }, { name: '1枚目を押す', spec: { do: 'tap', sel: '.fan-area .card:not(.dim)' }, shots: [800] },
+      { name: '（スマホは）もう一度押して決める', spec: { do: 'tap', sel: '.fan-area .card:not(.dim)', optional: true }, shots: [3000, 6000, 9000] },
+      { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 } }, shots: [900, 1800] },
+      { name: '向き（表側攻撃）を、3Dの中で押す', spec: { do: 'click', fx: 0.18, fy: 0.59, n: { fx: 0.245, fy: 0.526 } }, shots: [900, 3000, 6000, 9000] }],
   },
   {
     id: 'pick-dim', title: '選ぶ所（ダイヤ）：リリースする自分のモンスター（ディメンション・マジック）', say: '手札のディメンション・マジックで、リリースする自分のモンスターを選ぶ',
