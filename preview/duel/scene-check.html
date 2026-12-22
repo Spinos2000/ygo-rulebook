@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261222-1550-06980f3fb9';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261222-1550-06980f3fb9';
-import { cpuDecide } from './ai/cpu.js?v=20261222-1550-06980f3fb9';
+import { mountDuel } from './embed.js?v=20261222-1620-81473a3ff7';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261222-1620-81473a3ff7';
+import { cpuDecide } from './ai/cpu.js?v=20261222-1620-81473a3ff7';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -144,6 +144,12 @@ if (!sc) {
       const sp = st.spec;
       if (sp.do === 'wait') return { ok: true };
       if (sp.do === 'key') { document.dispatchEvent(new KeyboardEvent('keydown', { key: sp.key, ctrlKey: !!sp.ctrl, bubbles: true })); return { ok: true }; } // キー入力（BACK＝Ctrl+Z。点検用）
+      if (sp.do === 'swipe') { // 手札の欄を下へ払う（先輩の指の動き。#tray に pointerdown→pointerup を送る）
+        const b = root().querySelector(sp.sel || '#tray'); if (!b) return { ok: false, msg: `欄が無い（${sp.sel || '#tray'}）` };
+        const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + Math.min(40, q.height / 2), o = { bubbles: true, composed: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: x };
+        const go = () => { b.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientY: y })); b.dispatchEvent(new PointerEvent('pointerup', { ...o, clientY: y + (sp.dy ?? 120) })); };
+        if (sp.after) setTimeout(go, sp.after); else go(); return { ok: true }; // after＝この ms 後に払う（次の手のあとに払いたい時）
+      }
       if (sp.do === 'tap') { // 実際に押す：場所を返し、撮影台本が画面のその場所を押す。押す所に別の物が重なっていれば blocked に名前を入れる
         const b = root().querySelector(sp.sel) || document.querySelector(sp.sel); if (!b && sp.optional) return { ok: true }; if (!b) return { ok: false, msg: `ボタンが無い（${sp.sel}／ページ内の選ぶボタン d${document.querySelectorAll('#dimension').length}・r${root().querySelectorAll('#dimension').length}・ask${document.querySelectorAll('.ask').length}/${root().querySelectorAll('.ask').length} ${[...document.querySelectorAll('button[data-s]'), ...root().querySelectorAll('button[data-s]')].map(x => x.dataset.s + ':' + x.dataset.i + (x.style.display === 'none' ? '×' : '')).join(' ')}）` }; // 3Dの選びの案内は body の直下に出る
         const q = b.getBoundingClientRect(); let x = Math.round(q.left + q.width / 2), y = Math.round(q.top + q.height / 2);

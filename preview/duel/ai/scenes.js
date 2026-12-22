@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1550-06980f3fb9';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-1550-06980f3fb9';
-import { DECKS } from '../data/decks.js?v=20261222-1550-06980f3fb9';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1620-81473a3ff7';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-1620-81473a3ff7';
+import { DECKS } from '../data/decks.js?v=20261222-1620-81473a3ff7';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -30,7 +30,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                                                             
                                                                                    
                         
                                                                     
@@ -92,11 +92,18 @@ export const SCENES          = [
     steps: [{ name: '六芒星の呪縛を発動', spec: { do: 'activate', code: '4355' }, shots: S0 }],
   },
   {
+    id: 'guard-ctr', title: 'マジック・ガードナーのカウンター（ガラスのおはじき）', say: 'マジックガードナーのカウンターを製作して、物理的にカードに乗せたい',
+    check: '軽量化の上に、マジック・ガードナーのカウンターの数だけガラスのおはじきが乗る。サイクロンで軽量化が破壊される代わりに、粒が1つ取り除かれる',
+    sides: [{ hand: ['5395', '5395', '4909'], up: ['6215'] }, { hand: [FILLER] }],
+    auto: Array.from({ length: 6 }, () => ({ do: 'answer'         , pick: ['6215'], yes: true })), // 対象は軽量化
+    steps: [{ name: 'マジック・ガードナーを発動', spec: { do: 'activate', code: '5395' }, shots: S0 }, { name: 'マジック・ガードナーをもう1枚発動', spec: { do: 'activate', code: '5395' }, shots: S0 }, { name: 'サイクロンで軽量化を壊す', spec: { do: 'activate', code: '4909' }, shots: S0 }],
+  },
+  {
     id: 'magic-ctr', title: '魔力カウンターの立体のおはじき', say: 'マジックガードナーのカウンターを製作して、物理的にカードに乗せたい（ガラスのおはじき）',
     check: '熟練の黒魔術師の上に、魔力カウンターの数だけガラスのおはじきが乗る。札の名前・攻守・数字を隠さない。増えると上から乗り、減ると1つ消える',
-    sides: [{ hand: ['8136', '8136', FILLER], mzone: ['5649'], deck: ['8136'] }, { hand: [FILLER] }],
+    sides: [{ hand: ['8136', FILLER], mzone: ['5649'], deck: ['8136'] }, { hand: [FILLER] }],
     auto: [{ do: 'answer', yes: true }],
-    steps: [{ name: '魔力掌握を発動', spec: { do: 'activate', code: '8136' }, shots: S0 }, { name: '魔力掌握をもう1枚発動', spec: { do: 'activate', code: '8136' }, shots: S0 }],
+    steps: [{ name: '魔力掌握を発動', spec: { do: 'activate', code: '8136' }, shots: S0 }],
   },
   {
     id: 'mana-search', title: '魔力掌握のサーチ', say: '魔力掌握の効果で魔力掌握を手札に加える際のアニメーションがなかった',
@@ -481,10 +488,9 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: ['5244', FILLER, FILLER] }],
     cpu: [{ code: '5244', act: 'normalSummon' }],
     steps: [{ name: 'CPUの召喚を見る', spec: { do: 'wait' }, shots: [1500, 3000, 4500, 6000] },
-      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-l', optional: true }, shots: [500] },
+      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
       { name: '光っている伏せ札（威嚇する咆哮）を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
-      { name: '光っている伏せ札をもう一度押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]', optional: true }, shots: [800, 1500] },
-      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500] }],
+      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500], soft: true }],
   },
   {
     id: 'roar-own-turn', hold: true, title: '威嚇する咆哮：自分の番にも、伏せ札を押して発動できる（フリーチェーン）', say: '先輩 12-22「なぜか威嚇する咆哮がチェーンで発動できない」。自分の番のメインフェイズに、伏せてある咆哮を押して発動する',
@@ -582,6 +588,21 @@ export const SCENES          = [
     check: 'CPUが考えている間（考え中…の表示）、卓の上端・大きさ・手札の位置が変わらず、立体の絵のコマが飛ばない',
     real: { decks: ['dno15', '7n2h41w'], seed: 11 }, first: 1, sides: [{}, {}],
     steps: [{ name: 'CPUの番を見る', spec: { do: 'wait' }, shots: [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 14000, 16000, 20000] }],
+  },
+  {
+    id: 'foe-turn-tray-closed', title: '相手の番に手札を閉じる（ピクピクの再現）', say: '先輩 12-22「手札のピクピクは、相手のターンで自分が手札を閉じている時に起きている」。ENDで相手の番にして、手札を下へ払って閉じる',
+    check: '閉じた手札（MENUの形）のまま、相手のドロー〜エンドの間、手札が出てきて下がる動きが無い。卓の上端・大きさも動かない',
+    real: { decks: ['dno15', '7n2h41w'], seed: 11 }, first: 0, sides: [{}, {}],
+    steps: [{ name: 'エンドフェイズへ', spec: { do: 'nextPhase', to: 'end' }, shots: [200] },
+      { name: '払う動きを予約（ターンを渡した2秒後＝相手の番）', spec: { do: 'swipe', after: 2600 }, shots: [50] },
+      { name: 'ターンを渡す', spec: { do: 'endTurn' }, shots: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 7000, 8000, 10000, 12000] }],
+  },
+  {
+    id: 'foe-turn-closed-real', title: '手札を閉じたまま、CPUの番（台本なし・カードを出す）', say: '先輩 12-22「ガクガクしてる」（iPhone・手札を閉じた形・相手が死皇帝の陵墓を発動していた）。CPUが先攻で、自分は始めから手札を閉じておく',
+    check: '閉じた手札のまま、CPUが召喚・伏せ・発動する間、卓の上端・大きさが動かない',
+    real: { decks: ['dno15', 'dno10'], seed: 21 }, first: 1, sides: [{}, {}],
+    steps: [{ name: '手札を下へ払って閉じる', spec: { do: 'swipe' }, shots: [500] },
+      { name: 'CPUの番を見る', spec: { do: 'wait' }, shots: [1500, 3000, 4500, 6000, 8000, 10000, 12000, 15000, 18000, 22000] }],
   },
   {
     id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
