@@ -95,7 +95,7 @@ export function layTilt(b) {
   }
   const cy = r.getBoundingClientRect().top + flatTop(b, r) + h / 2, dy = innerHeight / 2 - cy, key = [w, h, innerWidth, innerHeight].join();
   if (!fit || fit.key !== key || fit.b !== b) {
-    anim = null; if (pend) { pend.ok(); pend = null; }
+    drop();
     layCells(b);
     fit = { key, b, rest: fitOf(b, REST, dy, .62), play: fitOf0(b, PLAY, dy, .62) }; // ふだんの形：手札が見えている時の卓は、前の大きめのズームに戻す（先輩 12-16。端まで入れる形は、操作・卓を見る形の方）。演出の45度も、3Dデモと同じ近さに戻す（先輩 12-17「3D演出の際もフィールドが遠くなっている」）
   }
@@ -135,18 +135,20 @@ function step(now) {
   let i = 0; a.b.style.transform = a.to.replace(NUM, () => { const v = +f[i] + (+g[i] - +f[i]) * e; i++; return v.toFixed(4); });
 }
 function finish(a) { if (anim === a) anim = null; keepTags(a.b); a.ok(); }   // 傾け終わった形で、数字を画面の内側へ寄せ直す
+/** 動きを打ち切る時も、待っている側へ「終わった」を必ず知らせる（知らせないと、演出が傾きの終わりを待ち続け、CPUの番が止まる 12-23） */
+function drop() { const a = anim; anim = null; if (a) { keepTags(a.b); a.ok(); } if (pend) { const q = pend; pend = null; q.ok(); } }
 globalThis.__tiltStep = step;
 function go(b, next) {
   if (OFF || !b || deg === next) { if (!OFF && b) layTilt(b); return Promise.resolve(); }
   const from = getComputedStyle(b).transform, was = b.style.transform;
-  anim = null; if (pend) { pend.ok(); pend = null; }
+  drop();
   deg = next; layTilt(b);
   if (!was || from === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
   return new Promise(ok => {
     const p = pend = { b, from: was, to: b.style.transform, ok };
     const loop = now => { step(now); if (anim && anim.b === b) requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
-    setTimeout(() => { if (pend === p) { pend = null; ok(); } else if (anim && anim.ok === ok) { b.style.transform = anim.to; finish(anim); } }, MS + 120);
+    setTimeout(() => { if (pend === p) pend = null; else if (anim && anim.ok === ok) { b.style.transform = anim.to; finish(anim); } ok(); }, MS + 120); // 何があっても、時間が来たら終わりを知らせる
   });
 }
 export const tilting = () => !!anim;
