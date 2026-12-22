@@ -19,7 +19,7 @@ export default {
   // チェーンの演出（チェーンが2つ以上になった時、乗った札ごとに回る鎖と立体のチェーン番号。12-16 演出）
   __chain: { part: 'lab-chain45.js', v: '20270142000000' },
   // 発動の演出 → 置いた所で光と霧が流れ続ける（相手が考え中）の部品。cast:true の札の発動で出る（12-13）
-  __cast: { part: 'lab-castwait.js', v: '20270308000000' },
+  __cast: { part: 'lab-castwait.js', v: '20270309000000' },
   // 伏せた罠の発動（魔法の発動の色ちがい）。下の行に無い罠でも出る。切る時は off:true
   __trap: {},
   '暗黒界の取引': { part: 'lab-bt-dealingmid.js', v: '20270308000000', slow: 6000, cast: true },

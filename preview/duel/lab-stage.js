@@ -113,6 +113,8 @@ export function play(file, mod, host, onDone, from = 0) {
   let t0 = null, told = false, skipped = false;
   // 対戦の中だけ：ダブルタップで最後のコマまで進める（部品が持つ skip は、音を止めて途中の手順を済ませる）。あとは最後まで見た時と同じ片づけ
   unwatch = host?.fx3dSnapshot ? watchSkip(() => { if (my !== token || p.part.waiting?.()) return; skipped = true; p.part.skip?.(); }) : null;
+  // 発動の演出の間・読み込みの間に2回押されていたら、効果の演出が始まった所で飛ばす（8秒以内。選ぶ所は飛ばさない）
+  if (unwatch && globalThis.__fxSkipCarry && performance.now() - globalThis.__fxSkipCarry < 8000) { globalThis.__fxSkipCarry = 0; if (!p.part.waiting?.()) { skipped = true; try { p.part.skip?.(); } catch (e) { console.warn('[演出] 飛ばせない', e && e.message || e); } } }
   const tick = now => {
     if (my !== token) return;
     if (t0 === null) { t0 = now; canvas.style.transition = 'opacity .18s ease'; canvas.style.opacity = '1'; }

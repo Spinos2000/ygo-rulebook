@@ -156,7 +156,7 @@ export function start(root, o) {
       if (t0 === null) t0 = now;
       let t = tLand ? LANDED + (now - tLand) : (now - t0) * (o.speed || 1);
       if (skipped && !tLand) t = LANDED;
-      if (!tLand && t >= LANDED) { tLand = now; unwatch?.(); unwatch = null; landedOk(); paintLabel(); }
+      if (!tLand && t >= LANDED) { tLand = now; unwatch?.(); unwatch = asked ? null : watchSkip(() => { globalThis.__fxSkipCarry = performance.now(); }); landedOk(); paintLabel(); } // 置き終わった後も聞き続ける：効果の演出が始まるまでの間（相手が考え中・読み込み）に2回押したら、効果の演出が始まった所で飛ばす（__fxSkipCarry を lab-stage が受け取る）
       else if (tLand && now - last < GAP) return;
       last = now;
       if (!mat.isConnected && api) mount(); // 卓が作り直された時は、差しこみ直す
@@ -232,7 +232,7 @@ export function start(root, o) {
   try {
     for (const c of layers) { c.remove(); delete c.dataset.fxwOn; c.style.transition = 'none'; }
     build();
-    unwatch = watchSkip(() => { skipped = true; });
+    globalThis.__fxSkipCarry = 0; unwatch = watchSkip(() => { skipped = true; globalThis.__fxSkipCarry = performance.now(); }); // 置く動きの間に2回押した時も、続く効果の演出まで飛ばす
     raf = env.requestAnimationFrame(tick);
   } catch (e) { console.warn('[演出] 発動の演出を始められない', e && e.message || e); end(); }
   return handle;
