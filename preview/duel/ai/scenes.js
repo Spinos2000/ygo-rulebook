@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1530-4ec4b17275';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-1530-4ec4b17275';
-import { DECKS } from '../data/decks.js?v=20261222-1530-4ec4b17275';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1550-06980f3fb9';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-1550-06980f3fb9';
+import { DECKS } from '../data/decks.js?v=20261222-1550-06980f3fb9';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -90,6 +90,13 @@ export const SCENES          = [
     check: '相手のモンスターに「攻撃できない・表示形式を変えられない」の印が付く。つながりの光が出る',
     sides: [{ set: ['4355'], hand: [FILLER] }, { mzone: ['6118'], hand: [FILLER] }],
     steps: [{ name: '六芒星の呪縛を発動', spec: { do: 'activate', code: '4355' }, shots: S0 }],
+  },
+  {
+    id: 'magic-ctr', title: '魔力カウンターの立体のおはじき', say: 'マジックガードナーのカウンターを製作して、物理的にカードに乗せたい（ガラスのおはじき）',
+    check: '熟練の黒魔術師の上に、魔力カウンターの数だけガラスのおはじきが乗る。札の名前・攻守・数字を隠さない。増えると上から乗り、減ると1つ消える',
+    sides: [{ hand: ['8136', '8136', FILLER], mzone: ['5649'], deck: ['8136'] }, { hand: [FILLER] }],
+    auto: [{ do: 'answer', yes: true }],
+    steps: [{ name: '魔力掌握を発動', spec: { do: 'activate', code: '8136' }, shots: S0 }, { name: '魔力掌握をもう1枚発動', spec: { do: 'activate', code: '8136' }, shots: S0 }],
   },
   {
     id: 'mana-search', title: '魔力掌握のサーチ', say: '魔力掌握の効果で魔力掌握を手札に加える際のアニメーションがなかった',
@@ -476,7 +483,8 @@ export const SCENES          = [
     steps: [{ name: 'CPUの召喚を見る', spec: { do: 'wait' }, shots: [1500, 3000, 4500, 6000] },
       { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-l', optional: true }, shots: [500] },
       { name: '光っている伏せ札（威嚇する咆哮）を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
-      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go' }, shots: [1000, 2500, 4500] }],
+      { name: '光っている伏せ札をもう一度押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]', optional: true }, shots: [800, 1500] },
+      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500] }],
   },
   {
     id: 'roar-own-turn', hold: true, title: '威嚇する咆哮：自分の番にも、伏せ札を押して発動できる（フリーチェーン）', say: '先輩 12-22「なぜか威嚇する咆哮がチェーンで発動できない」。自分の番のメインフェイズに、伏せてある咆哮を押して発動する',
