@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261223-0058-23025da178';
+import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261223-0122-a9a387c4e3';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -37,6 +37,7 @@ export const DEFAULT_WEIGHTS = {
   toonSetTrap: 220,     // 伏せたマジック・ガードナー・耐える罠（トゥーンの回し方：序盤は札を伏せて耐える）。手札のままだと「出さない方が高い」点数になり、手札に溜まっていた
   toonWorldHand: 600,   // 場にトゥーン・ワールドが無い時の、手札のトゥーン・ワールド1枚の価値（もくじでワールドを取らず、出せない大型を取って負けていた。dno15 総当たり 21.8%→29.6%、12-22）
   toonGuard: 400,       // マジック・ガードナーのカウンター（効果で破壊されない）を、ワールド・強者の苦痛に置いた時の加点（1枚につき最大2つまで）
+  pendingHand: 0.9,     // 封印の黄金櫃などで除外し、あとで手札に戻る札の価値（手札の何割か）。数えていないと「手札が1枚減るだけ」に見え、黄金櫃を27回中1回しか使わなかった（12-23）
   margin: 30,           // これ以上良くならない行動はしない
   previewMix: 0,        // メインフェイズ1の判断で、その後のバトルの結果をどれだけ混ぜるか（0〜1）
 };
@@ -173,6 +174,7 @@ function evalW(s           , viewer          , w         )         {
     for (const u of monstersOf(s, p)) v += cardValueOnField(s, u, viewer, w) * (wipers.some(x => x !== u) ? w.doomed : 1);
     for (const u of spellTrapsOf(s, p)) v += cardValueOnField(s, u, viewer, w);
     v += p === viewer ? pl.hand.reduce((a, u) => a + handCardValue(s, u, w), 0) : pl.hand.length * w.oppHand;
+    for (const l of s.lingering) if (l.type === 'returnAtStandby' && l.player === p && l.uid != null && s.cards[l.uid]?.zone === 'banished') v += w.pendingHand * (p === viewer ? handCardValue(s, l.uid, w) : w.oppHand);
     for (const u of pl.gy) {
       const d = defOf(s, u);
       if (d.kind === 'monster' && d.frame === 'normal') v += w.gyNormal;
