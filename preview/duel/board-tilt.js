@@ -55,8 +55,11 @@ function keepTags(b) {
 function hvFit(b, r, d, dy, cy) {
   const rq = r.getBoundingClientRect(), top0 = rq.top + flatTop(b, r) - 4;
   let bot0 = innerHeight - 8;
-  const dk = r.querySelector('#dock'), s0 = r.querySelector('#side0');
-  if (dk && dk.offsetHeight > 0 && innerHeight - dk.offsetHeight > top0 + 80) bot0 = Math.min(bot0, innerHeight - dk.offsetHeight - 6); // 欄は画面の下に固定。出てくる動き（ずらし）の途中でも、置き場所そのものから測る
+  const dk = r.querySelector('#dock'), s0 = r.querySelector('#side0'), ov = r.querySelector('#ovBar');
+  // スマホの卓を見る形では、下の欄（#dock）は隠れていて、見えるのは丸いボタン（#ovBar・画面の下に固定）だけ。隠れた欄の文の長さ（相手の番は文がよく変わる・iPhoneでは折り返しが変わる）で卓が上下しないよう、ボタンの置き場所から測る（先輩 12-22「相手の番にガクガク」）
+  const dkHidden = dk && getComputedStyle(dk).visibility === 'hidden', ovTop = ov && ov.offsetHeight > 0 && getComputedStyle(ov).position === 'fixed' && getComputedStyle(ov).visibility !== 'hidden' ? ov.offsetTop : 0;
+  if (dkHidden && ovTop > top0 + 80) bot0 = Math.min(bot0, ovTop - 9);
+  else if (dk && dk.offsetHeight > 0 && innerHeight - dk.offsetHeight > top0 + 80) bot0 = Math.min(bot0, innerHeight - dk.offsetHeight - 6); // 欄は画面の下に固定。出てくる動き（ずらし）の途中でも、置き場所そのものから測る
   if (s0 && getComputedStyle(s0).position === 'fixed') { const q = s0.getBoundingClientRect(); if (q.top > top0 + 80) bot0 = Math.min(bot0, q.top - 4); }
   const key = [hv, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(top0), Math.round(bot0)].join();
   if (hvFitC && hvFitC.key === key) return hvFitC;
