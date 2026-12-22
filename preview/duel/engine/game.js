@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261222-2106-01c5dc09a2';
-import { SCRIPTS } from '../cards/index.js?v=20261222-2106-01c5dc09a2';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261222-2115-65267e2fcb';
+import { SCRIPTS } from '../cards/index.js?v=20261222-2115-65267e2fcb';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -38,6 +38,7 @@ export const ZONES = 5;
                                                         
                                                                       
                                                        
+                                                                               
                                                                                                              
                                             
                         
@@ -2349,7 +2350,7 @@ function explainIllegal(s           , a        )         {
         if (only) return `このターンは${nameOf(s, only.uid )}の効果を発動したので、他の効果は発動できません`;
         if (scriptOf(s, a.card).exclusive && s.activatedTurn?.[String(q)] === s.turn) { const f = s.activatedFirst?.[String(q)]; return `このターンはすでに${f && f.turn === s.turn ? nameOf(s, f.uid) : '他のカード'}の効果を発動しているので、${nameOf(s, a.card)}の効果は発動できません（このカードの効果を発動するターン、自分は他の効果を発動できない）`; } }
       if (s.battle && s.battle.step !== 'declared' && eff.ss >= 2) return '今は発動条件を満たしていません（ダメージステップ中は、ほとんどのカードを発動できません）';
-      return '今は発動条件を満たしていません';
+      return eff.needs ? `今は発動条件を満たしていません（${eff.needs}が要ります）` : '今は発動条件を満たしていません';
     }
     case 'nextPhase':
       if (a.to === 'battle' && s.turn === 1) return '最初のターンはバトルフェイズを行えません';

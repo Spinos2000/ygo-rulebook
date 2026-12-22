@@ -7,12 +7,12 @@ import {
   negateActivation, negateSummon, targetValid, addLingering, newStep, log, pl, currentAtk, FIELD_ZONES, sameCard,
   placeCounters, scriptOf, removeCounters, counterHolders, counterRoom, addStatMod, drawCards, gainLp, effectDamage, negateAttack,
   banish, isOnField, isImmune, emit, millTop, randomOf, freeMZones, moveCard, currentDef, targetable, swapControl, advanceSummonNow, pushAnim, pickMZone, releasable, paysCost, normalSummonNow, createTokens, takeControl, setFaceDown, changePositionByEffect, isToken, summonedThisTurn, shuffleDeck, specialSummonedThisTurn, tributesFor, freeSZones, advanceTributeSets, extraSummonedThisTurn,
-} from '../engine/game.js?v=20261222-2106-01c5dc09a2';
+} from '../engine/game.js?v=20261222-2115-65267e2fcb';
                                                               
 import {
   target, countDragons, ritualCan, ritualSummon, fusionCan, fusionSummon, isNormal, isRitualMonster, level, deckOf, handOf, gyOf, oppMonsters,
   deckMaterialSet, sendDeckMaterials,
-} from './common.js?v=20261222-2106-01c5dc09a2';
+} from './common.js?v=20261222-2115-65267e2fcb';
                                               
 
 /* ---------- サクリファイス系：相手モンスターを装備する ---------- */
@@ -3577,9 +3577,10 @@ Object.assign(SCRIPTS, {
   /* マジック・ガードナー */
   '5395': {
     effects: [{
-      id: 'e1', label: '自分の表側表示の魔法カード1枚にカウンターを置く', type: 'card', ss: 1,
-      can: x => faceUpSpells(x.s, x.player).length > 0,
-      activate: x => { target(x, 'カウンターを置く魔法カードを選んでください', faceUpSpells(x.s, x.player)); },
+      id: 'e1', label: '自分の表側表示の魔法カード1枚にカウンターを置く', type: 'card', ss: 1, needs: '自分の場に、このカード以外の表側表示の魔法カード',
+      // 発動中のこのカード自身は対象にできない（COLO 12-22：自身を選ぶとトゥーン・ワールドに乗らず、墓地へ行ってカウンターも消えていた）
+      can: x => faceUpSpells(x.s, x.player).some(u => u !== x.self),
+      activate: x => { target(x, 'カウンターを置く魔法カードを選んでください', faceUpSpells(x.s, x.player).filter(u => u !== x.self)); },
       resolve: x => {
         const s = x.s;
         if (!targetValid(s, x.link )) return;
