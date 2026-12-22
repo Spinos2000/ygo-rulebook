@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261222-1629-54c4f2d64d';
-import { SCRIPTS } from '../cards/index.js?v=20261222-1629-54c4f2d64d';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261222-1710-038b75c1b1';
+import { SCRIPTS } from '../cards/index.js?v=20261222-1710-038b75c1b1';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -2340,7 +2340,7 @@ function explainIllegal(s           , a        )         {
       if (d.kind === 'trap' && c.zone === 'hand') return '罠カードは手札から発動できません。セットしてください';
       if (d.kind === 'trap' && c.enteredTurn === s.turn) return 'セットしたターンには罠カードを発動できません';
       if (d.kind === 'spell' && d.subtype === '速攻' && c.zone === 'szone' && c.enteredTurn === s.turn) return 'セットしたターンには速攻魔法を発動できません';
-      if (s.chain.length) return `チェーン${s.chain.length}にはスペルスピード${Math.max(2, s.chain[s.chain.length - 1].ss)}以上の効果しか発動できません`;
+      if (s.chain.length && eff.ss < Math.max(2, s.chain[s.chain.length - 1].ss)) return `チェーン${s.chain.length}にはスペルスピード${Math.max(2, s.chain[s.chain.length - 1].ss)}以上の効果しか発動できません`;
       if (eff.ss === 1 && (actorOf(s) !== p || !isMain(ph))) return 'スペルスピード1の効果は自分のメインフェイズにしか発動できません';
       if (!optAvailable(s, a.card, eff, actorOf(s))) return 'この効果は1ターンに1度しか使えません';
       if (activationBlockedByName(s, a.card, actorOf(s))) return 'このターン、このカード名の効果は発動できません';
@@ -2348,6 +2348,7 @@ function explainIllegal(s           , a        )         {
       { const q = actorOf(s), only = s.lingering.find(l => l.type === 'onlyThisCard' && l.player === q && l.turn === s.turn && l.uid !== a.card);
         if (only) return `このターンは${nameOf(s, only.uid )}の効果を発動したので、他の効果は発動できません`;
         if (scriptOf(s, a.card).exclusive && s.activatedTurn?.[String(q)] === s.turn) { const f = s.activatedFirst?.[String(q)]; return `このターンはすでに${f && f.turn === s.turn ? nameOf(s, f.uid) : '他のカード'}の効果を発動しているので、${nameOf(s, a.card)}の効果は発動できません（このカードの効果を発動するターン、自分は他の効果を発動できない）`; } }
+      if (s.battle && s.battle.step !== 'declared' && eff.ss >= 2) return '今は発動条件を満たしていません（ダメージステップ中は、ほとんどのカードを発動できません）';
       return '今は発動条件を満たしていません';
     }
     case 'nextPhase':

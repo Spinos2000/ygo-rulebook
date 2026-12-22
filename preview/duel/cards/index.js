@@ -7,12 +7,12 @@ import {
   negateActivation, negateSummon, targetValid, addLingering, newStep, log, pl, currentAtk, FIELD_ZONES, sameCard,
   placeCounters, scriptOf, removeCounters, counterHolders, counterRoom, addStatMod, drawCards, gainLp, effectDamage, negateAttack,
   banish, isOnField, isImmune, emit, millTop, randomOf, freeMZones, moveCard, currentDef, targetable, swapControl, advanceSummonNow, pushAnim, pickMZone, releasable, paysCost, normalSummonNow, createTokens, takeControl, setFaceDown, changePositionByEffect, isToken, summonedThisTurn, shuffleDeck, specialSummonedThisTurn, tributesFor, freeSZones, advanceTributeSets, extraSummonedThisTurn,
-} from '../engine/game.js?v=20261222-1629-54c4f2d64d';
+} from '../engine/game.js?v=20261222-1710-038b75c1b1';
                                                               
 import {
   target, countDragons, ritualCan, ritualSummon, fusionCan, fusionSummon, isNormal, isRitualMonster, level, deckOf, handOf, gyOf, oppMonsters,
   deckMaterialSet, sendDeckMaterials,
-} from './common.js?v=20261222-1629-54c4f2d64d';
+} from './common.js?v=20261222-1710-038b75c1b1';
                                               
 
 /* ---------- サクリファイス系：相手モンスターを装備する ---------- */
@@ -3627,7 +3627,7 @@ Object.assign(SCRIPTS, {
   '4886': {
     effects: [{
       id: 'e1', label: 'このターン、自分のモンスターは戦闘では破壊されず、自分が受ける戦闘ダメージは0になる', type: 'card', ss: 2,
-      can: x => oppBattleTrapCan(x),
+      can: x => !x.s.battle || x.s.battle.step === 'declared', // フリーチェーンの通常罠：伏せたターン以外ならいつでも（相手のメイン・各フェイズ・自分のターンにも）。ダメージステップは不可
       resolve: x => { addLingering(x.s, { type: 'peace', player: x.player, turn: x.s.turn }); log(x.s, 'このターン、自分のモンスターは戦闘では破壊されず、戦闘ダメージは0になる'); },
     }],
   }              ,

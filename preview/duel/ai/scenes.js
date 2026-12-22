@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1629-54c4f2d64d';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-1629-54c4f2d64d';
-import { DECKS } from '../data/decks.js?v=20261222-1629-54c4f2d64d';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1710-038b75c1b1';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-1710-038b75c1b1';
+import { DECKS } from '../data/decks.js?v=20261222-1710-038b75c1b1';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -40,6 +40,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                       
                                   
                                                         
+                                                   
                                                                                                                   
                                       
                 
@@ -69,6 +70,13 @@ export const SCENES          = [
     sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { set: ['4861'], hand: [FILLER] }],
     cpu: [{ code: '4861', zone: 'szone', topCode: '4842' }],
     steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [0, 500, 1000, 1700, 2500, 3500, 5000] }],
+  },
+  {
+    id: 'chain-cpu-living', title: 'CPUがチェーンしてリビングデッドの呼び声を発動', say: 'これチェーンだと思うんだけどチェーンエフェクトが出てない（相手がチェーンして発動した時）',
+    check: '自分のサイクロンに、CPUが伏せたリビングデッドの呼び声でチェーン。鎖と番号（1・2）が出て、読める間を置いてから処理される',
+    sides: [{ set: ['4909'], hand: [FILLER] }, { set: ['4989'], gy: ['6118'], hand: [FILLER] }],
+    cpu: [{ code: '4989', zone: 'szone', topCode: '4909' }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [0, 500, 1000, 1700, 2500, 3500, 5000, 7000] }],
   },
   {
     id: 'future-fusion', title: '未来融合', say: '未来融合の効果発動で炎と矢印が出ない',
@@ -605,6 +613,49 @@ export const SCENES          = [
       { name: 'CPUの番を見る', spec: { do: 'wait' }, shots: [1500, 3000, 4500, 6000, 8000, 10000, 12000, 15000, 18000, 22000] }],
   },
   {
+    id: 'back-into-foe-turn', title: 'BACK：自分の番の最初から、相手の番へ戻る（相手が同じ手を打ち直す）', say: '先輩 12-22「自分のターンから相手のターンに戻れるように」。自分の番の最初でBACKを押す',
+    check: '自分の番の最初でBACKを押すと、相手の最後の1手の前に戻り、相手が同じ手をすぐ打ち直す。続けて押せば、さらに前の1手へ。相手の手札・伏せ札は見えない',
+    real: { decks: ['dno15', 'dno10'], seed: 21 }, first: 1, sides: [{}, {}],
+    steps: [{ name: 'CPUの番が終わり、自分の番になるまで見る', spec: { do: 'wait' }, shots: [8000, 12000] },
+      { name: 'BACKを指で押す（1回目）', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 900, 2500] },
+      { name: 'BACKを指で押す（2回目）', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 900, 2500] },
+      { name: 'BACKを指で押す（3回目）', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 900, 4000] }],
+  },
+  {
+    id: 'back-into-foe-turn-summon', title: 'BACK：相手が召喚した番を、自分の番の最初から戻る（相手が召喚を打ち直す）', say: '先輩 12-22「相手のターンに戻れるように」。相手が召喚して終えた番のあと、BACKを押し続ける',
+    check: 'BACKを押すと、相手の最後の1手の前に戻り、相手が同じ手を自動で打ち直す。相手の手札は見えない',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER] }, { hand: ['5244', FILLER, FILLER] }],
+    cpu: [{ code: '5244', act: 'normalSummon' }],
+    steps: [{ name: '相手の召喚と、自分の番を見る', spec: { do: 'wait' }, shots: [3000, 6000, 9000] },
+      { name: 'BACKを指で押す（1回目）', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 900, 2500] },
+      { name: 'BACKを指で押す（2回目）', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 900, 2500] },
+      { name: 'BACKを指で押す（3回目：召喚の前へ）', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 900, 3500, 6000] }],
+  },
+  {
+    id: 'roar-every-phase', hold: true, cpuWalk: true, title: '威嚇する咆哮：相手の番のどのフェイズでも聞かれ、2.5秒で流れる（相手は召喚も発動もしない）', say: '先輩 12-22「咆哮が攻撃宣言の時にしかチェーンできない」。全部のフェイズで聞いて、2.5秒何も押さなければ流す',
+    check: '相手のドロー・スタンバイ・メイン1…の各フェイズで、確認（YES/NO）が出て、細い線が2.5秒で縮み、押さなければ次へ進む',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '相手の番を、最初から最後まで見る', spec: { do: 'wait' }, shots: [800, 1600, 2400, 3200, 4000, 5000, 6000, 7000, 8000, 9500, 11000, 13000, 15000] }],
+  },
+  {
+    id: 'roar-every-phase-tap', hold: true, title: '威嚇する咆哮：相手のメイン1（召喚も発動も無い）で、確認のYES→光る伏せ札で発動できる', say: '先輩 12-22。フェイズの確認から、そのまま指で発動する',
+    check: '確認が出た所でYESを押し、光る伏せ札を押して「発動」。ログに咆哮の発動が出て、そのターン相手は攻撃宣言できない',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
+      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
+      { name: '光っている伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
+      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500, 7000, 10000] }],
+  },
+  {
+    id: 'waboku-every-phase-tap', hold: true, title: '和睦の使者：相手のメイン1（召喚も発動も無い）で、確認のYES→光る伏せ札で発動できる（フリーチェーン）', say: '先輩 12-22「和睦はSS2なので発動できるのでは？」。咆哮と同じ、フリーチェーンの通常罠',
+    check: '確認が出た所でYESを押し、光る伏せ札を押して「発動」。ログに和睦の発動と効果が出る',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['4886'] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
+      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
+      { name: '光っている伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
+      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500, 7000] }],
+  },
+  {
     id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
     check: '止まらず進む・エラー0・手札が閉じない・相手の手札と伏せ札の中身が出ない・動きの列の数が0',
     real: { decks: ['7n2h41w', 'dno9'], seed: 11 }, both: true, first: 0, sides: [{}, {}],
@@ -694,6 +745,7 @@ export function cpuDecider(sc       )                           {
   return s => {
     if (s.pending) return answerFor(s);
     const legal = legalActions(s), top = s.chain[s.chain.length - 1];
+    if (sc.cpuWalk && !top) { const ORD = ['draw', 'standby', 'main1', 'battle', 'main2', 'end']; const np = legal.filter(a => a.type === 'nextPhase').sort((a, b) => ORD.indexOf((a       ).to) - ORD.indexOf((b       ).to))[0]; if (np) return np; }
     for (let i = 0; i < (sc.cpu || []).length; i++) {
       const r = sc.cpu [i];
       if (used.has(i)) continue;
