@@ -346,7 +346,7 @@ export function build(ctx) {
     }
     const o = { ...c, i, seat, delay: i * STAG, A, s0, gy, ban, face: tex(faceCanvas) };
     const card = o.card = fxCard(o.face, back, { o0: { value: o0 }, nz: { value: nz }, floor, set() {} }); highW.add(card.g);
-    if (kind === 'break' || kind === 'release' || kind === 'spent') { o.pile = pileGlow(GLOW[kind] || GLOW[c.type] || GLOW.monster, gy.w); o.pile.m.position.set(gy.x, gy.y, .02); highW.add(o.pile.m); }
+    if (!c.token && (kind === 'break' || kind === 'release' || kind === 'spent')) { o.pile = pileGlow(GLOW[kind] || GLOW[c.type] || GLOW.monster, gy.w); o.pile.m.position.set(gy.x, gy.y, .02); highW.add(o.pile.m); }
     if (kind === 'mill') { const dk = at(G.flat(view.piles[`${seat}:deck`] || view.piles['0:deck'])); o.pile = pileGlow(GLOW.mill, Math.min(dk.w, dk.h)); o.pile.m.position.set(dk.x, dk.y, .02); highW.add(o.pile.m); }
     if (kind === 'break') { o.broken = broken(highW, o.face, back, i * 31 + 5); }
     if (kind === 'release') {
@@ -408,7 +408,7 @@ export function build(ctx) {
         }
         br.dust.instanceMatrix.needsUpdate = true;
       }
-      o.pile.set(bump(t, GO + 520, GO + 880));
+      o.pile?.set(bump(t, GO + 520, GO + 880));
       lamp.color.setRGB(.8, .9, 1); lamp.position.set(o.A.x - .5, o.A.y + .5, 1.3); lamp.intensity = 4 * bump(t, STRIKE, STRIKE + 420);
     },
     release(o, t, clock) {
@@ -437,7 +437,7 @@ export function build(ctx) {
         const q = (t / (170 + hash(n + 300) * 120) + hash(n + 301)) % 1, line = seg(t, 470, 1130);
         stars.put(o.A.x + (hash(n + 302 + Math.floor(t / 210)) - .5) * CW * o.s0, o.A.y + (line - .5) * CH * o.s0 + q * .1, P0.z + .08 + q * .15, .1 + hash(n + 303) * .16, [2.4, 1.9, .9], Math.sin(q * Math.PI) * (1 - seg(t, 1050, 1150)));
       }
-      o.pile.set(bump(t, 950, 1400));
+      o.pile?.set(bump(t, 950, 1400));
       lamp.color.setRGB(1, .8, .4); lamp.position.set(o.A.x, o.A.y, 1.6); lamp.intensity = 3 * bump(t, 100, 1350);
     },
     banish(o, t, clock) {
@@ -464,7 +464,7 @@ export function build(ctx) {
         if (n % 2) puffs.put(x, y, z, .12 + hash(n + 4) * .2, [.34, .32, .33], Math.sin(q * Math.PI) * .6);
         motes.put(x + (hash(n + 5) - .5) * .12, y, z + .03, .02 + hash(n + 6) ** 2 * .07, rgbAt(col, [1.8, 1.8, 1.8], hash(n + 7) * .5).map(v => v * 1.6), Math.sin(q * Math.PI));
       }
-      o.pile.set(bump(t, 700, 1000));
+      o.pile?.set(bump(t, 700, 1000));
       lamp.color.setRGB(...col); lamp.position.set(o.A.x, o.A.y, .8); lamp.intensity = 3.5 * bump(t, 150, 950);
     },
     discard(o, t, clock) {
@@ -482,7 +482,7 @@ export function build(ctx) {
       P0.set(lerp(o.A.x, o.gy.x, k), lerp(o.A.y, o.gy.y, k), lerp(o.A.z, .08, k) + .1 * seg(t, 180, 300) * (1 - k) + Math.sin(turn * Math.PI) * o.gy.w * .5);
       set(c, P0, lerp(o.s0, sEnd, k), 0, Math.PI * (1 - turn), 0);
       c.u.rimC.value.setRGB(.45, .75, 1.3); c.u.rim.value = bump(t, 120, 1150) * .8;
-      o.pile.set(bump(t, 0, 800) * .75);
+      o.pile?.set(bump(t, 0, 800) * .75);
     },
   };
 
