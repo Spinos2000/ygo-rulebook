@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-0021-595503a805';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-0021-595503a805';
-import { DECKS } from '../data/decks.js?v=20261223-0021-595503a805';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-0024-9d2b2fd320';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-0024-9d2b2fd320';
+import { DECKS } from '../data/decks.js?v=20261223-0024-9d2b2fd320';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -149,12 +149,11 @@ export const SCENES          = [
     steps: [{ name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: S0 }],
   },
   {
-    id: 'hand-views', title: '操作・卓の形の切り替え', say: '手札の3つの見え方（ふだん・操作・卓）',
-    check: '3つの形とも、卓の端が全部入る。操作は束が左・ボタンが右',
+    id: 'hand-views', title: '操作・卓の形の切り替え', say: '手札の2つの見え方（ふだん・卓）。操作の形は無くなった',
+    check: '2つの形とも、卓の端が全部入る',
     sides: [{ hand: ['4821', FILLER, FILLER, FILLER], mzone: ['6118'], set: ['4355'], fz: '7916', gy: ['4041'] }, { mzone: ['7094'], set: ['5400'], hand: [FILLER, FILLER] }],
     steps: [
       { name: 'ふだんの形', spec: { do: 'wait' }, shots: [800] },
-      { name: '操作の形', spec: { do: 'view', mode: 'ops' }, shots: [900] },
       { name: '卓を見る形', spec: { do: 'view', mode: 'look' }, shots: [900] },
       { name: 'ふだんへ戻す', spec: { do: 'view', mode: 'normal' }, shots: [900] },
     ],
@@ -525,13 +524,13 @@ export const SCENES          = [
       { name: '「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go' }, shots: [1000, 2500, 4500] }],
   },
   {
-    id: 'pick-window', title: '選ぶ所（窓）：手札から選ぶ（軽量化）。札の上にダイヤが無く、選ぶと枠と✓', say: '手札の軽量化を発動。「あなたの選択」の窓で、デッキに加えるレベル7以上のモンスターを1枚押す→決定',
-    check: '窓に並ぶ札の上にダイヤが出ない。押した札に枠と✓が付く。決定で進む',
+    id: 'pick-window', title: '選ぶ所（扇）：手札から選ぶ（軽量化）。扇のまま前に出て、真ん中の札の効果が読める', say: '手札の軽量化を発動。手札の扇で、デッキに加えるレベル7以上のモンスターを押して真ん中に出し→これを選ぶ',
+    check: '白い窓ではなく手札の扇で選ぶ（先輩 12-23）。説明の箱は青い光る板。押した札が真ん中に来て、これを選ぶで進む',
     hold: true, sides: [{ hand: ['6215', '4007', '4041'] }, { hand: [FILLER] }],
     steps: [{ name: '軽量化を発動（置く）', spec: { do: 'activate', code: '6215' }, shots: [1500, 3500] },
       { name: '場の軽量化の効果を発動', spec: { do: 'activate', code: '6215' }, shots: [1500, 3500] },
-      { name: '札を1枚押す（枠と✓）', spec: { do: 'tap', sel: '[data-opt]' }, shots: [800, 1800] },
-      { name: '決定を押す', spec: { do: 'tap', sel: '#confirmPick' }, shots: [1000, 3000] }],
+      { name: '右の札を押す（真ん中に来て、効果が読める）', spec: { do: 'tap', sel: '.fan-layer .fan-area [data-fan]:last-child' }, shots: [800, 1800] },
+      { name: '「これを選ぶ」を押す', spec: { do: 'tap', sel: '[data-hnpick]' }, shots: [1000, 3000] }],
   },
   {
     id: 'pick-token', title: '選ぶ所（ダイヤ）：トークンを出すマスを選ぶ（デビルズ・サンクチュアリ）', say: '手札のデビルズ・サンクチュアリを発動。メタルデビル・トークンの向きを選び、出すマスをダイヤで選ぶ',

@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-0021-595503a805';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-0024-9d2b2fd320';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -733,6 +733,18 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @keyframes ovTap { 0%, 100% { box-shadow: 0 0 0 3px #ffe08a, 0 0 14px 4px rgba(255,224,138,.8) } 50% { box-shadow: 0 0 0 5px #fff2b8, 0 0 34px 14px rgba(255,224,138,1) } }
 
 @media (max-width: 860px) { .droot.hn-nar .sheet { bottom: var(--hn-b, 0px); max-height: calc(78vh - var(--hn-b, 0px)) } }   /* 詳細の板は、下のボタンの上に載せる（ボタンと重ならない） */
+/* 先輩 12-23「色も形もそろえる」：カードの詳しい窓・選ぶ窓も、チェーンの窓・下のボタンと同じ青い光る板（卓と同じ世界。白い窓にしない） */
+.droot.hn-holo #detailSheet { --panel: #10264f; --panel-2: #163262; --ink: #eef7ff; --sub: #b9d5f2; --line: rgba(140,220,255,.42); --edge: rgba(140,220,255,.55); --accent-soft: rgba(255,140,60,.22);
+  background: linear-gradient(180deg, rgba(16,42,92,.97), rgba(6,18,46,.98)); color: var(--ink); border: 1px solid rgba(120,215,255,.62); box-shadow: 0 -6px 28px rgba(60,180,255,.36), inset 0 1px 0 rgba(170,235,255,.45) }
+@media (max-width: 860px) { .droot.hn-holo #detailSheet { border-bottom: none } }
+.droot.hn-holo #detailSheet .sheet-head::before { background: rgba(140,220,255,.65) }
+.droot.hn-holo #detailSheet .btn:not(.go):not(.primary) { background: rgba(140,220,255,.10); box-shadow: 0 0 8px rgba(90,200,255,.25) }
+.droot.hn-holo #detailSheet .opt { background: rgba(140,220,255,.08) }
+.droot.hn-holo #detailSheet .opt.on { background: rgba(255,140,60,.22) }
+/* 手札の扇で選ぶ時の、下の説明の箱とボタンも同じ青い光る板 */
+.droot.hn-holo .fan-layer.hn .hn-info { background: linear-gradient(180deg, rgba(16,42,92,.95), rgba(6,18,46,.96)); color: #eef7ff; border: 1px solid rgba(120,215,255,.62); box-shadow: 0 0 18px rgba(60,180,255,.36), inset 0 1px 0 rgba(170,235,255,.45) }
+.droot.hn-holo .fan-layer.hn .hn-info small { color: #b9d5f2 }
+.droot.hn-holo .fan-layer.hn .fan-btns .btn:not(.ghost) { background: linear-gradient(180deg, #ff8a3d, #e05a12); color: #fff; border: 1px solid rgba(255,200,150,.8); box-shadow: 0 0 14px rgba(255,130,50,.55) }
 /* 上の「発動したカード（チェーン…）」の帯が出ている間は、セリフの吹き出しをその下に出す（文が重ならない） */
 @media (max-width: 860px) { .droot:not(.btn-oval):has(#chain:not([hidden])) #speech { top: 118px !important; transform: translate(-50%, 0) !important } }
 /* 詳細の板が開いている間は、対象の矢印・枠を板の下に（札名に重ならない） */
@@ -1646,7 +1658,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261223-0021</p>
+    <p class="menu-note ver">版：20261222-1855</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
