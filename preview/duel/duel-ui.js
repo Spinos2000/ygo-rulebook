@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-0122-a9a387c4e3';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-0254-69cfa5096f';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -606,7 +606,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 /* ?hand=new：PCで、自分の手札の下半分が下のボタンの欄に隠れない・「発動したカード」の欄が盤の後ろに隠れない */
 @media (min-width: 861px) { .droot.hn-on #board { max-width: max(300px, calc((100vh - 395px) / 1.14)) } }
 @media (min-width: 861px) { .droot.hn-on .dock { padding-top: 6px; padding-bottom: 6px; row-gap: 4px } .droot.hn-on #goBtn { min-height: 44px } .droot.hn-on .dock-extra .btn { min-height: 34px } }
-@media (min-width: 861px) { .droot.hn-on #hand0 { margin-bottom: 14px } }
+@media (min-width: 861px) { .droot.hn-on #hand0 { grid-column: 1 / -1; margin: -74px 0 0 } }   /* PC：手札が左の1列だけに入り、BACKに重なって左が切れていた（12-23 遊ぶ係）。卓の幅の真ん中に、下のボタンの上へ */
 .droot.hn-on #chain { position: relative; z-index: 9 }
 /* ?hand=new：チェーンの確認は、細い帯だけ（窓で盤を隠さない）。押すのは下のボタン */
 .droot #askDlg.hnb:not([hidden]) { display: block; inset: auto; left: 8px; right: 8px; top: 112px; padding: 0; background: none; pointer-events: none; z-index: 31 }

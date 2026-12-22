@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-0122-a9a387c4e3';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-0122-a9a387c4e3';
-import { DECKS } from '../data/decks.js?v=20261223-0122-a9a387c4e3';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-0254-69cfa5096f';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-0254-69cfa5096f';
+import { DECKS } from '../data/decks.js?v=20261223-0254-69cfa5096f';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -589,6 +589,17 @@ export const SCENES          = [
       { name: '札を長く押して詳しい窓を開く', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(2)', fy: .5, dy: 0, hold: 700 }, shots: [900] },
       { name: '窓を閉じる', spec: { do: 'tap', sel: '#detailSheet [data-close]' }, shots: [3000] },
       { name: '立体の卓のまま（真ん中の光る板がある）', spec: { do: 'expect', sel: '#pmBand', msg: '窓を閉じたら平らな卓になった' }, shots: [] },
+    ],
+  },
+  {
+    id: 'hand-noplace', title: '置けない手札を引っ張ると、理由が出る', say: '遊ぶ係 12-23：引っ張って札を置けない時、盤面も窓も変わらず何も知らせなかった',
+    check: '通常召喚を使った後に、手札のモンスターを持ち上げて上へ引っ張ると、「置けません：通常召喚（セット含む）は1ターンに1度…」が赤く出る',
+    hold: true, first: 0, turn: 3, sides: [{ hand: [FILLER, FILLER] }, { hand: [FILLER] }],
+    steps: [
+      { name: '1体目を召喚する', spec: { do: 'summon', code: FILLER }, shots: [1500] },
+      { name: '2体目を押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
+      { name: '上へ引っ張る', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [500] },
+      { name: '理由が出ている', spec: { do: 'expect', sel: '#toast:not([hidden])', msg: '置けない時に何も知らせない' }, shots: [] },
     ],
   },
   {
