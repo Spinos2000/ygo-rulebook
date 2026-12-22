@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-0951-60f796b4f8';
+import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-1032-7cf43967c3';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -28,6 +28,8 @@ export const DEFAULT_WEIGHTS = {
   threatW: 0.5,         // 相手の次のバトルで受ける損害（LPと倒されるモンスター）の重み。相手の手札・伏せカードで変わるので割り引く
   lethal: 20000,        // 相手の場のモンスターだけで次のバトルで負ける盤面の減点
   doomed: 0.15,         // エンドフェイズに全て破壊される（ユベル－Das Abscheulich Ritter など）モンスターの価値の割合
+  toonWorld: 1000,      // 自分の場に表側の「トゥーン・ワールド」がある（トゥーンの特殊召喚・直接攻撃の土台。払った1000LPを取り戻す分）
+  toonAtk: 0.35,        // 「トゥーン・ワールド」の下で、相手に表側のトゥーンがいない時、自分の表側トゥーンの攻撃力ごとの価値（毎ターン直接攻撃できる）
   margin: 30,           // これ以上良くならない行動はしない
   previewMix: 0,        // メインフェイズ1の判断で、その後のバトルの結果をどれだけ混ぜるか（0〜1）
 };
@@ -64,6 +66,18 @@ function cardValueOnField(s           , uid        , viewer          , w        
   if (c.zone === 'fzone') return w.fieldSpell;
   if (d.subtype === '永続' && c.equippedTo === null) return w.contST;
   return w.faceUpST;
+}
+
+/** トゥーン・ワールド（4798）が自分の場に表側であると、自分のトゥーンは特殊召喚でき、相手にトゥーンがいなければ直接攻撃できる（公開情報だけで数える） */
+function toonBonus(s           , p          , w         )         {
+  if (!w.toonWorld) return 0;
+  const world = spellTrapsOf(s, p).some(u => s.cards[u].faceUp && s.cards[u].code === '4798');
+  if (!world) return 0;
+  const isToon = (u        ) => isFaceUpMonster(s, u) && defOf(s, u).name.includes('トゥーン');
+  const oppToon = monstersOf(s, opp(p)).some(isToon);
+  let v = w.toonWorld;
+  if (!oppToon) for (const u of monstersOf(s, p)) if (isToon(u) && s.cards[u].position === 'atk') v += currentStats(s, u).atk * w.toonAtk;
+  return v;
 }
 
 const handCardValue = (s           , uid        , w         ) => {
@@ -145,6 +159,7 @@ function evalW(s           , viewer          , w         )         {
     }
     if (pl.deck.length < 4) v -= (4 - pl.deck.length) * 600;
     v -= exposure(s, p, viewer, w);
+    v += toonBonus(s, p, w);
     score += sign * v;
   }
   return score;
