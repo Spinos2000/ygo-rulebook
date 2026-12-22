@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-2121-efa90b476b';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-2121-efa90b476b';
-import { DECKS } from '../data/decks.js?v=20261222-2121-efa90b476b';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-2236-8c4458bc88';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-2236-8c4458bc88';
+import { DECKS } from '../data/decks.js?v=20261222-2236-8c4458bc88';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -703,6 +703,18 @@ export const SCENES          = [
       { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
       { name: 'YESの後1.5秒待つ（人の速さ）', spec: { do: 'wait' }, shots: [1500] },
       { name: '窓の1つ目の札の名前を指で押す', spec: { do: 'tap', sel: '#yesPick [data-yespick]' }, shots: [800, 2500, 5000] }],
+  },
+  {
+    id: 'goat-set-714', h: 714, hold: true, title: 'スケープ・ゴートを手札から伏せる（召喚の前）：手札の札を押す→「セット」→伏せ札が場に出る（390×714）', say: '先輩 12-22「スケープゴートが伏せれない」',
+    check: '手札のスケープ・ゴートを押すと「セット」が選べ、押すと魔法・罠ゾーンに裏で置かれる',
+    sides: [{ hand: ['4818', FILLER, FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'はじめ', spec: { do: 'wait' }, shots: [500] }],
+  },
+  {
+    id: 'goat-set-after-summon-714', h: 714, hold: true, title: 'スケープ・ゴートを手札から伏せる（召喚した後）（390×714）', say: '先輩 12-22「スケープゴートが伏せれない」：召喚した後でも伏せられる',
+    check: 'モンスターを召喚した後でも、手札のスケープ・ゴートを押すと「セット」が選べ、伏せられる',
+    sides: [{ hand: ['4818', FILLER, FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'モンスターを召喚', spec: { do: 'summon', code: FILLER }, shots: [500, 1500] }],
   },
   {
     id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
