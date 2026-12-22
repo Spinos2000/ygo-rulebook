@@ -1,30 +1,30 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261222-2236-8c4458bc88';
-import { fullThink } from './ai/levels.js?v=20261222-2236-8c4458bc88';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261222-2236-8c4458bc88';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261222-2236-8c4458bc88';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261222-2236-8c4458bc88';
-import { createFxPlugin } from './fx-plugin.js?v=20261222-2236-8c4458bc88';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261222-2236-8c4458bc88';
-import { sigKey } from './sig.js?v=20261222-2236-8c4458bc88';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261222-2236-8c4458bc88';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261222-2236-8c4458bc88';
-import { firstEntrance } from './aces.js?v=20261222-2236-8c4458bc88';
-import { RULINGS } from './data/rulings.js?v=20261222-2236-8c4458bc88';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261222-2236-8c4458bc88';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261222-2236-8c4458bc88';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261222-2236-8c4458bc88';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261222-2352-54c24a8449';
+import { fullThink } from './ai/levels.js?v=20261222-2352-54c24a8449';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261222-2352-54c24a8449';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261222-2352-54c24a8449';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261222-2352-54c24a8449';
+import { createFxPlugin } from './fx-plugin.js?v=20261222-2352-54c24a8449';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261222-2352-54c24a8449';
+import { sigKey } from './sig.js?v=20261222-2352-54c24a8449';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261222-2352-54c24a8449';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261222-2352-54c24a8449';
+import { firstEntrance } from './aces.js?v=20261222-2352-54c24a8449';
+import { RULINGS } from './data/rulings.js?v=20261222-2352-54c24a8449';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261222-2352-54c24a8449';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261222-2352-54c24a8449';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261222-2352-54c24a8449';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261222-2236-8c4458bc88';
+import { joinSiteRoom } from './net/site-room.js?v=20261222-2352-54c24a8449';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261222-2236-8c4458bc88';
-import { CARD_POOL } from './data/cardpool.js?v=20261222-2236-8c4458bc88';
-import { DECKS } from './data/decks.js?v=20261222-2236-8c4458bc88';
-import { SCRIPTS } from './cards/index.js?v=20261222-2236-8c4458bc88';
+} from './engine/game.js?v=20261222-2352-54c24a8449';
+import { CARD_POOL } from './data/cardpool.js?v=20261222-2352-54c24a8449';
+import { DECKS } from './data/decks.js?v=20261222-2352-54c24a8449';
+import { SCRIPTS } from './cards/index.js?v=20261222-2352-54c24a8449';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1498,7 +1498,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261222-2236-8c4458bc88', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261222-2352-54c24a8449', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2667,7 +2667,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261222-2236-8c4458bc88';
+const DUEL_BUILD = '20261222-2352-54c24a8449';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-6879460aa4';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3259,7 +3259,7 @@ const B3D = BO && BTN !== 'flat';
 let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝出せない（楕円のまま）
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
-  import('./btn3d.js?v=20261222-2236-8c4458bc88').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  import('./btn3d.js?v=20261222-2352-54c24a8449').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -4920,7 +4920,7 @@ function startAim(u, x, y) {
   const layer = document.createElement('div');
   layer.className = 'aim-layer';
   layer.innerHTML = `<svg aria-hidden="true"><defs><marker id="aimHead" viewBox="0 0 18 10" refX="15" refY="5" markerWidth="11" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L18,5 L0,9 L4,5 z"/></marker></defs><path class="aim-line" marker-end="url(#aimHead)"/></svg>`
-    + `<div class="aim-tip">${spellAct ? '上に払うと矢印のマスで発動／マスの上で離すと発動かセットを選べます' : targets.length ? '矢印の先のマスへ、上に投げるように払ってください' : ''}</div>`
+    + `<div class="aim-tip">${spellAct ? '上に払うと矢印のマスに伏せます（セット）／マスの上で離すと発動かセットを選べます' : targets.length ? '矢印の先のマスへ、上に投げるように払ってください' : ''}</div>`
     + (loose.length ? `<button class="btn primary aim-act" type="button">${esc(defOf(S, u).name)}の効果を発動</button>` : '');
   $('.droot').appendChild(layer);
   const ghost = document.createElement('span');
@@ -4968,7 +4968,10 @@ function aimRelease(x, y) {
   const tr = aim.trail, first = tr[0], dt = Math.max(1, performance.now() - first.t), vy = (y - first.y) / dt;
   const flick = aim.targets.length && (vy < -0.35 || (y - aim.sy < -70 && vy < -0.15));
   const onZone = aim.targets.find(t => { const r = t.el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
-  // 魔法：上に払うと矢印の先のマスですぐ発動。マスの上で離した時は、発動かセットかを選ぶ
+  // 魔法・罠：上に払うと、モンスターと同じように矢印の先のマスへ裏で伏せる（先輩 12-22「スワイプしたら伏せになるように」）。
+  // 伏せられない時（魔法の発動だけできる時）は、今までどおり払って発動。マスの上で離した時は、発動かセットかを選ぶ
+  const canSet = defOf(S, aim.u).kind !== 'monster' && aim.acts.some(a => a.type === 'setSpellTrap');
+  if (flick && aim.hover && canSet) { throwTo(aim.hover, x, y, 'sset'); return; }
   if (aim.spellAct && flick && aim.hover) { castSpell(x, y); return; }
   const t = flick ? aim.hover : onZone || (aim.moved > 12 ? aim.hover : null);
   if (t) { throwTo(t, x, y); return; }
@@ -4993,7 +4996,7 @@ function castSpell(x, y) {
   { duration: 240, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }); setTimeout(go, 260); // アニメーションの終わりを待たずに時間で進める（画面が裏にある時などに止まらないように）
 }
 /** カードを投げる：指の位置から矢印の先のマスへ飛ばしてから、置く */
-function throwTo(t, x, y) {
+function throwTo(t, x, y, mode = null) {
   const { u, acts, ghost } = aim;
   aim.layer.querySelector('.aim-line')?.setAttribute('d', '');
   const c = zoneCenter(t), r = t.el.getBoundingClientRect();
@@ -5001,7 +5004,7 @@ function throwTo(t, x, y) {
   const a = ghost.animate([{ left: x + 'px', top: y + 'px', transform: 'translate(-50%, -70%) rotate(-5deg)' },
     { left: c.x + 'px', top: (c.y - 26) + 'px', transform: `translate(-50%, -50%) rotate(0deg) scale(${(sc * 1.15).toFixed(2)})` }],
   { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' });
-  setTimeout(() => { if (aim && aim.u === u) { endAim(); startPlace(u, acts, t); } }, 250); void a;
+  setTimeout(() => { if (aim && aim.u === u) { endAim(); if (mode) placeConfirm(u, acts, t, mode); else startPlace(u, acts, t); } }, 250); void a;
 }
 function aimTap(x, y, target) {
   if (!aim) return;

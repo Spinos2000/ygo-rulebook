@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-2236-8c4458bc88';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-2236-8c4458bc88';
-import { DECKS } from '../data/decks.js?v=20261222-2236-8c4458bc88';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-2352-54c24a8449';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-2352-54c24a8449';
+import { DECKS } from '../data/decks.js?v=20261222-2352-54c24a8449';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -714,6 +714,18 @@ export const SCENES          = [
     id: 'goat-set-after-summon-714', h: 714, hold: true, title: 'スケープ・ゴートを手札から伏せる（召喚した後）（390×714）', say: '先輩 12-22「スケープゴートが伏せれない」：召喚した後でも伏せられる',
     check: 'モンスターを召喚した後でも、手札のスケープ・ゴートを押すと「セット」が選べ、伏せられる',
     sides: [{ hand: ['4818', FILLER, FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'モンスターを召喚', spec: { do: 'summon', code: FILLER }, shots: [500, 1500] }],
+  },
+  {
+    id: 'flick-set-spells', hold: true, title: '魔法・罠を手札から上へ払うと伏せる（召喚の前）：速攻・通常・罠・フィールド', say: '先輩 12-22「モンスターとおんなじにしたい スワイプしたら伏せになるように」',
+    check: '手札の札を1回押して持ち上げ、上へ払うと、魔法・罠ゾーン（フィールド魔法はフィールドゾーン）に裏で置かれる',
+    sides: [{ hand: ['4818', '4895', '5400', '6758', FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'はじめ', spec: { do: 'wait' }, shots: [500] }],
+  },
+  {
+    id: 'flick-set-spells-after', hold: true, title: '魔法・罠を手札から上へ払うと伏せる（召喚した後）', say: '先輩 12-22「モンスターとおんなじにしたい スワイプしたら伏せになるように」',
+    check: 'モンスターを召喚した後でも、上へ払うと裏で伏せられる',
+    sides: [{ hand: ['4818', '4895', '5400', '6758', FILLER] }, { hand: [FILLER] }],
     steps: [{ name: 'モンスターを召喚', spec: { do: 'summon', code: FILLER }, shots: [500, 1500] }],
   },
   {
