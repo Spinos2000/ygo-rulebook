@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261223-0043-b89b59d0af';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261223-0043-b89b59d0af';
-import { cpuDecide } from './ai/cpu.js?v=20261223-0043-b89b59d0af';
+import { mountDuel } from './embed.js?v=20261223-0058-23025da178';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261223-0058-23025da178';
+import { cpuDecide } from './ai/cpu.js?v=20261223-0058-23025da178';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -143,6 +143,12 @@ if (!sc) {
       if (!st || !a) return { ok: false, msg: '手が無い' };
       const sp = st.spec;
       if (sp.do === 'wait') return { ok: true };
+      if (sp.do === 'expect') { const e = root().querySelector(sp.sel) || document.querySelector(sp.sel); return !!e === !sp.none ? { ok: true } : { ok: false, msg: sp.msg || `${sp.sel} が${sp.none ? 'ある' : '無い'}` }; } // 確かめ：その物があるか（none＝無いこと）
+      if (sp.do === 'flick') { // 札をつかんで払う（撮影台本が本物の指で押す→hold ms 待つ→dx・dy 動かして離す）。fy＝札のどの高さをつかむか（0上〜1下）
+        const b = root().querySelector(sp.sel); if (!b) return { ok: false, msg: `札が無い（${sp.sel}）` };
+        const q = b.getBoundingClientRect(), x = Math.round(q.left + q.width / 2), y = Math.round(q.top + q.height * (sp.fy ?? .5));
+        return { ok: true, flick: { x, y, x1: x + (sp.dx || 0), y1: y + (sp.dy ?? -200), hold: sp.hold || 0 } };
+      }
       if (sp.do === 'key') { document.dispatchEvent(new KeyboardEvent('keydown', { key: sp.key, ctrlKey: !!sp.ctrl, bubbles: true })); return { ok: true }; } // キー入力（BACK＝Ctrl+Z。点検用）
       if (sp.do === 'swipe') { // 手札の欄を下へ払う（先輩の指の動き。#tray に pointerdown→pointerup を送る）
         const b = root().querySelector(sp.sel || '#tray'); if (!b) return { ok: false, msg: `欄が無い（${sp.sel || '#tray'}）` };

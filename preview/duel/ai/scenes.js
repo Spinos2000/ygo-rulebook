@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-0043-b89b59d0af';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-0043-b89b59d0af';
-import { DECKS } from '../data/decks.js?v=20261223-0043-b89b59d0af';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-0058-23025da178';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-0058-23025da178';
+import { DECKS } from '../data/decks.js?v=20261223-0058-23025da178';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -31,7 +31,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                                                                                                                                                                                                                                                             
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
                                                                                    
                         
                                                                     
@@ -576,6 +576,20 @@ export const SCENES          = [
     check: '上へ払うとマスに置かれ「発動」の札。横に払うと裏の「セット」に変わる。押すと決まる。罠は置くとそのまま伏せる。モンスターの動きは変わらない',
     hold: true, first: 0, turn: 3, sides: [{ hand: ['4818', '4842', '4909', '4887', '4041'], gy: ['6118'] }, { hand: [FILLER], set: ['5400'] }],
     steps: [{ name: '自分の番（手で払って確かめる）', spec: { do: 'wait' }, shots: [800] }],
+  },
+  {
+    id: 'spell-swipe-grab', title: '持ち上げた札のどこをつかんで払っても払いになる・窓を閉じても立体の卓のまま', say: 'CODE 12-23：390×664で、札の下のほうをつかむと払いにならず詳しい窓が開いた。窓を閉じると卓が平らなままになった',
+    check: '札の下のほうを0.45秒押してから上へ払っても、マスに「発動する」の札が置かれる（詳しい窓のままにならない）。窓を開いて閉じた後も、真ん中の光る板（LP）が残る',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4818', '4842', '4909', '4887', '4041'], gy: ['6118'] }, { hand: [FILLER], set: ['5400'] }],
+    steps: [
+      { name: 'サイクロンを押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(3)' }, shots: [600] },
+      { name: '札の下のほうを0.45秒押してから上へ払う', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(3)', fy: .8, dy: -230, hold: 450 }, shots: [700] },
+      { name: '置く形になっている（窓のままでない）', spec: { do: 'expect', sel: '.place-chip', msg: '払いにならなかった（置く形が出ない）' }, shots: [] },
+      { name: '置くのをやめる', spec: { do: 'tap', sel: '.place-x' }, shots: [800] },
+      { name: '札を長く押して詳しい窓を開く', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(2)', fy: .5, dy: 0, hold: 700 }, shots: [900] },
+      { name: '窓を閉じる', spec: { do: 'tap', sel: '#detailSheet [data-close]' }, shots: [3000] },
+      { name: '立体の卓のまま（真ん中の光る板がある）', spec: { do: 'expect', sel: '#pmBand', msg: '窓を閉じたら平らな卓になった' }, shots: [] },
+    ],
   },
   {
     id: 'own-set3', title: '自分が魔法・罠を3枚伏せる（手札あり）', say: '自分の番に、手札から魔法・罠を3枚続けて伏せる。着いた札が立体の手札の上に重ならない',

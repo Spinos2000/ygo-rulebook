@@ -2,7 +2,7 @@
 // 立体の中身は lab-table3d.js・lab-hand3d.js（演出の部品）。ここは対戦につなぐだけ。
 // ・描く面は最初に1回だけ作って使い回す（卓1・手札2）。
 // ・WebGL が使えない・重い端末・動きを減らす設定・読み込みの失敗・描くのが遅い時は、今の平らな札のまま（戻る）。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261223-0043-b89b59d0af';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261223-0058-23025da178';
 
 /* スマホでは手札の「発動できる」の光を部品が描かないので、本物の札の光を残す（情報を減らさない） */
 const KEEP_GLOW = `
@@ -25,7 +25,7 @@ export function watchSlow(root, onSlow, env = globalThis) {
     if (done) return;
     id = env.requestAnimationFrame(tick);
     const gap = now - last; last = now;
-    if (env.document.hidden || gap > 500 || root.querySelector('.droot.fx-busy')) return;
+    if (env.document.hidden || gap > 500 || root.querySelector('.droot.fx-busy, .panel.sheet.open')) { gaps = []; return; } // 演出の間・詳しい窓が開いている間（窓の動きで一瞬重い。卓は窓の後ろ）は数えない（12-23 窓を閉じたら平らな卓のまま、を直す）
     gaps.push(gap);
     if (gaps.length < FRAMES) return;
     gaps.sort((a, b) => a - b);
@@ -46,7 +46,7 @@ export async function mountSolid(root, face) {
     if (globalThis.__demoOwnFx || !deviceCanPlugin()) return null;
     try { if (new URLSearchParams(globalThis.location.search).get('flat') === '1') return null; } catch { /* 切り替えは任意 */ } // ?flat=1：平らな札を強制（手札が下がる件の切り分け・点検用）
     globalThis.__fx3d ||= { q: 'sp' }; // 立体の部品を読む前に置く（卓のページの中で描く合図。fx-plugin.js と同じ）
-    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261223-0043-b89b59d0af'), import('./lab-hand3d.js?v=20261223-0043-b89b59d0af')]);
+    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261223-0058-23025da178'), import('./lab-hand3d.js?v=20261223-0058-23025da178')]);
     if (globalThis.__demoOwnFx) return null;
     const parts = [t.mountTable3d({ root }), h.mountHand3d({ root, face })].filter(Boolean);
     if (!parts.length) return null;
