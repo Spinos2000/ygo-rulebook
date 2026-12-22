@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261222-0827-b28205d6f6';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261222-0912-b2833fac8d';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -815,6 +815,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.b3d #ovBar .ov-c { transform: translateX(var(--kx, 0px)) !important }
 .droot.b3d #ovBar :is(.ov-pill b, .ov-c b, .ov-yes b, .ov-no b) { opacity: 0 }
 .droot.b3d #ovBar .ov-rip { display: none }
+/* 先輩 12-22「メニューを開くときボタンを消してください。被ってしまう」：窓（メニュー・準備・墓地の一覧・ガイドなど）が開いている間は、下のボタンを出さない。選ぶ窓（askDlg）はボタンを使うので別 */
+.droot:has(.overlay:not(.ask):not([hidden])) #ovBar { display: none !important }
 /* チェーンの確認（先輩 12-19）：下のピンクの「チェーンする」ボタンと、上の「発動したカード」枠・卓の上の説明をやめ、3Dボタンのすぐ上に、同じホログラムの帯を1つ出す */
 .droot.btn-oval:has(#chain.ch-holo:not([hidden])) .dock .act-card { display: none !important }
 /* PC：卓を真上にした時（hv-look）の下の欄が、ボタン（3Dの絵）を切り取らないように（先輩 12-19） */
@@ -1637,7 +1639,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261222-0827</p>
+    <p class="menu-note ver">版：20261222-0912</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
