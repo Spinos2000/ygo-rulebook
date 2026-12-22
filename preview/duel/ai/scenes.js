@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1710-038b75c1b1';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-1710-038b75c1b1';
-import { DECKS } from '../data/decks.js?v=20261222-1710-038b75c1b1';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1727-fb66f80b88';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-1727-fb66f80b88';
+import { DECKS } from '../data/decks.js?v=20261222-1727-fb66f80b88';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -40,6 +40,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                       
                                   
                                                         
+                                                              
                                                    
                                                                                                                   
                                       
@@ -638,7 +639,7 @@ export const SCENES          = [
     steps: [{ name: '相手の番を、最初から最後まで見る', spec: { do: 'wait' }, shots: [800, 1600, 2400, 3200, 4000, 5000, 6000, 7000, 8000, 9500, 11000, 13000, 15000] }],
   },
   {
-    id: 'roar-every-phase-tap', hold: true, title: '威嚇する咆哮：相手のメイン1（召喚も発動も無い）で、確認のYES→光る伏せ札で発動できる', say: '先輩 12-22。フェイズの確認から、そのまま指で発動する',
+    id: 'roar-every-phase-tap', hold: true, chainWait: 'wait', title: '威嚇する咆哮：相手のメイン1（召喚も発動も無い）で、確認のYES→光る伏せ札で発動できる', say: '先輩 12-22。フェイズの確認から、そのまま指で発動する',
     check: '確認が出た所でYESを押し、光る伏せ札を押して「発動」。ログに咆哮の発動が出て、そのターン相手は攻撃宣言できない',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
@@ -647,11 +648,20 @@ export const SCENES          = [
       { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500, 7000, 10000] }],
   },
   {
-    id: 'waboku-every-phase-tap', hold: true, title: '和睦の使者：相手のメイン1（召喚も発動も無い）で、確認のYES→光る伏せ札で発動できる（フリーチェーン）', say: '先輩 12-22「和睦はSS2なので発動できるのでは？」。咆哮と同じ、フリーチェーンの通常罠',
+    id: 'waboku-every-phase-tap', hold: true, chainWait: 'wait', title: '和睦の使者：相手のメイン1（召喚も発動も無い）で、確認のYES→光る伏せ札で発動できる（フリーチェーン）', say: '先輩 12-22「和睦はSS2なので発動できるのでは？」。咆哮と同じ、フリーチェーンの通常罠',
     check: '確認が出た所でYESを押し、光る伏せ札を押して「発動」。ログに和睦の発動と効果が出る',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['4886'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
       { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
+      { name: '光っている伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
+      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500, 7000] }],
+  },
+  {
+    id: 'roar-yes-timed', hold: true, cpuWalk: true, title: '威嚇する咆哮：確認でYESを押したら、2.5秒で流れず、手札が下がって伏せ札が押せる（背の低い画面）', say: 'COLO 12-22：714・664で、伏せ札が手札に隠れて押せない。YESのあとも線が流れた',
+    check: 'YESを押すと線が止まり、手札が下がって伏せ札が見える。押して「発動」でき、4秒待っても流れない',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [600, 1200] },
+      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500, 1500, 3500] },
       { name: '光っている伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
       { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500, 7000] }],
   },

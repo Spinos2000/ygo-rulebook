@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261222-1710-038b75c1b1';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261222-1710-038b75c1b1';
-import { cpuDecide } from './ai/cpu.js?v=20261222-1710-038b75c1b1';
+import { mountDuel } from './embed.js?v=20261222-1727-fb66f80b88';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261222-1727-fb66f80b88';
+import { cpuDecide } from './ai/cpu.js?v=20261222-1727-fb66f80b88';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -189,7 +189,7 @@ if (!sc) {
     info() { const a = api(), S = a && a.state(); return S ? { turn: S.turn, phase: S.phase, chain: S.chain.length, winner: S.winner, lp: S.players.map(p => p.lp), log: S.log.slice(-14).map(x => x.text), stages: ((window.__duel && window.__duel.fxLog) || []).filter(x => x.kind === "stage").slice(-40).map(x => [Math.round(x.t), x.key].join(" ")), seq: ((window.__seq && window.__seq.log) || []).slice(-30).map(e => `${Math.round(e.s)} ${e.k} ${e.e === null ? "-" : Math.round(e.e - e.s)}`), fx: ((window.__duel && window.__duel.fxLog) || []).slice(-40).map(x => [Math.round(x.t), x.kind, x.uid, x.key || ''].join(' ')) } : null; },
   };
   // 試し対戦と同じ口：決まった盤面・決まったCPU。戦績・保存はしない
-  mountDuel(host, { test: { state: () => buildScene(sc), decide: cpu } });
+  mountDuel(host, { test: { state: () => buildScene(sc), decide: cpu, chainWait: sc.chainWait } });
   if (q.get('auto') !== '0' && q.get('manual') === '1') window.__scene.start();
 }
 </script>
