@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1127-5b572e534b';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-1127-5b572e534b';
-import { DECKS } from '../data/decks.js?v=20261222-1127-5b572e534b';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1220-f4f934aaf3';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-1220-f4f934aaf3';
+import { DECKS } from '../data/decks.js?v=20261222-1220-f4f934aaf3';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -450,23 +450,16 @@ export const SCENES          = [
     hold: true, sides: [{ hand: ['6215', '4007', '4041'] }, { hand: [FILLER] }],
     steps: [{ name: '軽量化を発動（置く）', spec: { do: 'activate', code: '6215' }, shots: [1500] },
       { name: '場の軽量化の効果を発動', spec: { do: 'activate', code: '6215' }, shots: [1500, 3000] },
-      { name: '選ぶ窓の間に BACK を押す', spec: { do: 'click', sel: '.ov-l, .ov-ul' }, shots: [300, 1200, 2500] }],
+      { name: '選ぶ窓の間に BACK ボタンを指で押す', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 1200, 2500] }],
   },
   {
     id: 'back-cpu-turn', title: 'BACK：CPUの番の間に押す（案A）', say: '自分の番に魔法・罠を1枚伏せて、ENDでターンを渡す。CPUの番が動いている間に、BACKを押す',
-    check: 'BACKを押すと、CPUの番が止まって消え、自分の番の「伏せる前」に戻る（手札に札があり、伏せ札はない。LP・盤面は元通り）',
+    check: 'BACKを押すと、CPUの番が止まって消え、自分の番の「ENDを押す前」（エンドフェイズ）に戻る。伏せた札はそのまま場にある。LP・盤面は元通り',
     first: 0, turn: 3, sides: [{ hand: ['4887', FILLER] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: 'ミラーフォースを伏せる', spec: { do: 'set', code: '4887', zone: 2 }, shots: [600] },
       { name: 'ENDを押す（もう一度で確定）', spec: { do: 'click', sel: '.ov-r' }, shots: [400] },
       { name: 'ENDをもう一度押してターンを渡す', spec: { do: 'click', sel: '.ov-r' }, shots: [2500, 4500] },
-      { name: 'CPUの番の間に BACK（Ctrl+Z）', spec: { do: 'key', key: 'z', ctrl: true }, shots: [300, 1200, 2500] }],
-  },
-  {
-    id: 'back-in-fx', title: 'BACK：3D演出が動いている間に押す', say: '手札のおろかな埋葬の3D演出が動いている間に、BACKを押す',
-    check: 'BACKを押すと、演出がすぐ止まり、おろかな埋葬を発動する前の盤面（手札に札がある）に戻る',
-    hold: true, sides: [{ hand: ['5236', FILLER], deck: ['4041', '4739'] }, { hand: [FILLER] }],
-    steps: [{ name: 'おろかな埋葬を発動', spec: { do: 'activate', code: '5236' }, shots: [500] },
-      { name: '演出の最中に BACK（Ctrl+Z）を押す', spec: { do: 'key', key: 'z', ctrl: true }, shots: [300, 1200, 2500] }],
+      { name: 'CPUの番の間に BACK ボタンを指で押す', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 1200, 2500] }],
   },
   {
     id: 'pick-window', title: '選ぶ所（窓）：手札から選ぶ（軽量化）。札の上にダイヤが無く、選ぶと枠と✓', say: '手札の軽量化を発動。「あなたの選択」の窓で、デッキに加えるレベル7以上のモンスターを1枚押す→決定',

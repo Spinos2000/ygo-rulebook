@@ -1,30 +1,30 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261222-1127-5b572e534b';
-import { fullThink } from './ai/levels.js?v=20261222-1127-5b572e534b';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261222-1127-5b572e534b';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261222-1127-5b572e534b';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261222-1127-5b572e534b';
-import { createFxPlugin } from './fx-plugin.js?v=20261222-1127-5b572e534b';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261222-1127-5b572e534b';
-import { sigKey } from './sig.js?v=20261222-1127-5b572e534b';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261222-1127-5b572e534b';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261222-1127-5b572e534b';
-import { firstEntrance } from './aces.js?v=20261222-1127-5b572e534b';
-import { RULINGS } from './data/rulings.js?v=20261222-1127-5b572e534b';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261222-1127-5b572e534b';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261222-1127-5b572e534b';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261222-1127-5b572e534b';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261222-1220-f4f934aaf3';
+import { fullThink } from './ai/levels.js?v=20261222-1220-f4f934aaf3';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261222-1220-f4f934aaf3';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261222-1220-f4f934aaf3';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261222-1220-f4f934aaf3';
+import { createFxPlugin } from './fx-plugin.js?v=20261222-1220-f4f934aaf3';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261222-1220-f4f934aaf3';
+import { sigKey } from './sig.js?v=20261222-1220-f4f934aaf3';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261222-1220-f4f934aaf3';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261222-1220-f4f934aaf3';
+import { firstEntrance } from './aces.js?v=20261222-1220-f4f934aaf3';
+import { RULINGS } from './data/rulings.js?v=20261222-1220-f4f934aaf3';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261222-1220-f4f934aaf3';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261222-1220-f4f934aaf3';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261222-1220-f4f934aaf3';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261222-1127-5b572e534b';
+import { joinSiteRoom } from './net/site-room.js?v=20261222-1220-f4f934aaf3';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261222-1127-5b572e534b';
-import { CARD_POOL } from './data/cardpool.js?v=20261222-1127-5b572e534b';
-import { DECKS } from './data/decks.js?v=20261222-1127-5b572e534b';
-import { SCRIPTS } from './cards/index.js?v=20261222-1127-5b572e534b';
+} from './engine/game.js?v=20261222-1220-f4f934aaf3';
+import { CARD_POOL } from './data/cardpool.js?v=20261222-1220-f4f934aaf3';
+import { DECKS } from './data/decks.js?v=20261222-1220-f4f934aaf3';
+import { SCRIPTS } from './cards/index.js?v=20261222-1220-f4f934aaf3';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1481,7 +1481,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261222-1127-5b572e534b', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./ai/worker.js?v=20261222-1220-f4f934aaf3', import.meta.url), { type: 'module' });
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2620,7 +2620,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261222-1127-5b572e534b';
+const DUEL_BUILD = '20261222-1220-f4f934aaf3';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-3cb4ec0af1';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3212,7 +3212,7 @@ const B3D = BO && BTN !== 'flat';
 let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝出せない（楕円のまま）
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
-  import('./btn3d.js?v=20261222-1127-5b572e534b').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  import('./btn3d.js?v=20261222-1220-f4f934aaf3').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -3249,7 +3249,7 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   c.disabled = asked || !can; e.disabled = !(can && eb && !eb.hidden); e.classList.toggle('armed', !!(eb && eb.classList.contains('armed')));
   e.firstChild.textContent = eb && eb.classList.contains('armed') ? 'AGAIN?' : 'END';
   c.classList.toggle('ov-ready', !!asked); root.classList.toggle('ov-asking', !!asked);
-  { const um0 = $('#undoMini'); bk.disabled = !um0 || um0.disabled || netMode() || !history.length; } // BACK：自分の操作の記録がある時だけ。相手の番・前のターンでも、「自分の最後の操作の前」へ戻る（先輩 12-22 案A）
+  { bk.disabled = netMode() || !history.length; } /* #undoMini の disabled は描き直しの時だけ変わる。演出の間は古いままなので見ない */ // BACK：自分の操作の記録がある時だけ。相手の番・前のターンでも、「自分の最後の操作の前」へ戻る（先輩 12-22 案A）
   if (!asked) { ovYes = false; ov.querySelector('.ov-pill').classList.remove('ov-yn'); }
   { const pl = ov.querySelector('.ov-n .ov-pill'), yy = ov.querySelector('.ov-yes'), nn = ov.querySelector('.ov-no'), on = !!(asked && !ovYes); // チェーンの確認の間は、左右が長押しなしでそのまま YES・NO（先輩 12-19）
     pl.classList.toggle('ov-yn', on); pl.classList.toggle('ov-direct', on); if (yy) yy.hidden = !on; if (nn) nn.hidden = !on; }
@@ -3257,7 +3257,7 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   { const ch = $('#chain'); // YES のあと：帯は「光っている札を押して発動」の1行だけ（ボタンは出さない。光る札を直接押す）
     if (ch && ch.classList.contains('ch-holo')) { let bx = ch.querySelector('.ch-acts'); if (!(ovYes && asked)) { if (bx) bx.remove(); } else if (!bx) { bx = document.createElement('div'); bx.className = 'ch-acts'; bx.textContent = '光っている札を押して発動'; ch.appendChild(bx); } } }
   c.firstChild.textContent = asked ? (ovYes ? 'TAP' : 'CHAIN') : 'NEXT';
-  const um = $('#undoMini'), ub = ov.querySelector('.ov-ul'); if (um && ub) ub.disabled = um.disabled;
+  const ub = ov.querySelector('.ov-ul'); if (ub) ub.disabled = netMode() || !history.length;
   const sb = $('#stopBtn'), tb = ov.querySelector('[data-hn="stop"]'); if (sb && tb) { tb.disabled = sb.hidden; tb.firstChild.textContent = sb.getAttribute('aria-pressed') === 'true' ? '▶' : '⏸'; tb.classList.toggle('on', sb.getAttribute('aria-pressed') === 'true'); }
   const sd = $('#surrenderDock'), sg = ov.querySelector('[data-hn="surrender"]'); if (sd && sg) { sg.disabled = sd.hidden; const armed = sd.classList.contains('armed'); sg.classList.toggle('armed', armed); sg.firstChild.textContent = armed ? 'AGAIN?' : 'SURRENDER'; }
   const ap = $('#autoPassBtn'), ab = $('#ovMenuX [data-hn="auto"]'); if (ap && ab) { ab.setAttribute('aria-pressed', ap.getAttribute('aria-pressed') || 'true'); ab.querySelector('.ov-auto-st').textContent = ap.dataset.st === '切' ? 'OFF' : 'ON'; }
@@ -3333,7 +3333,7 @@ function hnBarSync() {
   { const xb = $('#exitBtn'), xe = bar.querySelector('[data-hn="exit"]'); if (xb && xe) xe.hidden = xb.hidden; }
   const q = k => bar.querySelector('[data-hn="' + k + '"]');
   const sb = $('#stopBtn'), tb = q('stop'); if (sb) { tb.hidden = sb.hidden; tb.setAttribute('aria-pressed', sb.getAttribute('aria-pressed') || 'false'); tb.firstChild.textContent = sb.getAttribute('aria-pressed') === 'true' ? '▶' : '⏸'; tb.setAttribute('aria-label', sb.getAttribute('aria-pressed') === 'true' ? '再開（一時停止中）' : '一時停止'); }
-  const um = $('#undoMini'), ub = q('undo'); if (um) ub.disabled = um.disabled;
+  const ub = q('undo'); if (ub) ub.disabled = netMode() || !history.length;
   const ap = $('#autoPassBtn'), ab = q('auto'); if (ap) { ab.hidden = ap.hidden; ab.querySelector('i').textContent = ap.dataset.st === '切' ? 'OFF' : 'ON'; ab.setAttribute('aria-pressed', ap.getAttribute('aria-pressed') || 'true'); }
   const sd = $('#surrenderDock'), sg = q('surrender'); if (sd) { sg.hidden = sd.hidden; const armed = sd.classList.contains('armed'); sg.classList.toggle('armed', armed); sg.firstChild.textContent = armed ? 'AGAIN?' : 'SURRENDER'; }
   if (BO) ovSync(root, bar, nar, root.classList.contains('hv-look'), can, asked, eb); else root.style.setProperty('--hn-b', (nar ? (bar.offsetHeight || 46) : 0) + 'px');
@@ -5234,7 +5234,7 @@ root.addEventListener('click', e => {
     if (zp && zEl && zp.map.has(zEl.dataset.zone)) { clearZoneTip(); run({ type: 'answer', value: zp.map.get(zEl.dataset.zone) }); return; } }
   if (t.closest('[data-fanok]')) { if (fan) fanFinish(fan.sel); return; }
   { const hn = t.closest('[data-hn]'); if (hn) { const k = hn.dataset.hn;
-    if (k === 'stop') $('#stopBtn')?.click(); else if (k === 'undo') $('#undoMini')?.click(); else if (k === 'auto') $('#autoPassBtn')?.click(); else if (k === 'menu') $('#menuBtn')?.click(); else if (k === 'log') $('#logBtn')?.click(); else if (k === 'auto') $('#autoPassBtn')?.click(); else if (k === 'exit') $('#exitBtn')?.click(); else if (k === 'surrender') { $('#surrenderDock')?.click(); setTimeout(hnBarSync, 0); }
+    if (k === 'stop') $('#stopBtn')?.click(); else if (k === 'undo') undo(); /* #undoMini は演出の間は disabled のままなので、直接戻す */ else if (k === 'auto') $('#autoPassBtn')?.click(); else if (k === 'menu') $('#menuBtn')?.click(); else if (k === 'log') $('#logBtn')?.click(); else if (k === 'auto') $('#autoPassBtn')?.click(); else if (k === 'exit') $('#exitBtn')?.click(); else if (k === 'surrender') { $('#surrenderDock')?.click(); setTimeout(hnBarSync, 0); }
     else if (k === 'go' && hnNext && hnNext.isConnected) hnNext.click(); else if (k === 'pass' || k === 'go') $('#goBtn')?.click(); else if (k === 'end') { $('#endBtn')?.click(); setTimeout(hnBarSync, 0); setTimeout(hnBarSync, 3200); } else if (k === 'chain') $('#phaseBtns .act-card')?.click();
     return; } }
   { const ce = t.closest('[data-chelt]'); if (ce) { const c = $('#chain'); const o = c.classList.toggle('open'); const m = ce.querySelector('.ch-more'); if (m) m.textContent = o ? '▲ 閉じる' : '▼ 全文'; return; } }
