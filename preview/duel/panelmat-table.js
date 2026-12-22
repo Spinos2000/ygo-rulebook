@@ -4,9 +4,9 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261222-1855-79f38f34bf';
-import { watchSlow } from './solid.js?v=20261222-1855-79f38f34bf';
-import { layTilt } from './board-tilt.js?v=20261222-1855-79f38f34bf';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261222-1907-653c3f01db';
+import { watchSlow } from './solid.js?v=20261222-1907-653c3f01db';
+import { layTilt } from './board-tilt.js?v=20261222-1907-653c3f01db';
 
 const MAT_FILE = 'lab-fxmat-mat.js', MAT_V = '20270306000000';   // マットの部品を直した時は、日付を変える
 
@@ -143,7 +143,7 @@ export async function mountPanelTable(root) {
       api.clear();
       const p = pairs && pairs[0]; if (!p) return;
       const from = zoneOf(p[0]); let to = zoneOf(p[1]);
-      if (!to && p[1] == null && kind === 'attack') { const z = root.querySelector('#board .st.opp[data-zone$=":2"]'); to = z && z.dataset.zone; }   // ダイレクトアタック＝相手の陣地の奥へ
+      if (!to && p[1] == null && kind === 'attack') { const fz = from && root.querySelector('#board [data-zone="' + from + '"]'), foe = !!(fz && fz.classList.contains('opp')), z = root.querySelector(foe ? '#board .st:not(.opp)[data-zone$=":2"]' : '#board .st.opp[data-zone$=":2"]'); to = z && z.dataset.zone; }   // ダイレクトアタック＝守る側の陣地の奥へ（CPUの攻撃なら手前＝自分の側。先輩 12-22「ダイレクトアタックの方向をこちらにむけて」）
       if (from && to) { api.arrow({ from, to, kind }); if (once) onceT = setTimeout(() => api.clear(), 1500); }   // 攻撃の知らせは1回分だけ（飛び終わったら消える）
     };
     droot0.addEventListener('panelmat', onMat);

@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1855-79f38f34bf';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-1855-79f38f34bf';
-import { DECKS } from '../data/decks.js?v=20261222-1855-79f38f34bf';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1907-653c3f01db';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-1907-653c3f01db';
+import { DECKS } from '../data/decks.js?v=20261222-1907-653c3f01db';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -17,6 +17,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                     
                 
                    
+                                                                               
                                           
  
 /** 手の書き方：{ do:'activate', code } など。answer は選択待ちへの答え */
@@ -41,8 +42,9 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                   
                                                         
                                                               
+                                                     
                                                    
-                                                                                                                  
+                                                                                                                                                                                    
                                       
                 
                 
@@ -77,7 +79,7 @@ export const SCENES          = [
     check: '自分のサイクロンに、CPUが伏せたリビングデッドの呼び声でチェーン。鎖と番号（1・2）が出て、読める間を置いてから処理される',
     sides: [{ set: ['4909'], hand: [FILLER] }, { set: ['4989'], gy: ['6118'], hand: [FILLER] }],
     cpu: [{ code: '4989', zone: 'szone', topCode: '4909' }],
-    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [0, 500, 1000, 1700, 2500, 3500, 5000, 7000] }],
+    steps: [{ name: 'サイクロンを発動', spec: { do: 'activate', code: '4909' }, shots: [0, 1000, 2500, 5000, 7000, 8500, 9300, 9800, 10300, 10800, 11300, 12000, 14000, 16000] }],
   },
   {
     id: 'future-fusion', title: '未来融合', say: '未来融合の効果発動で炎と矢印が出ない',
@@ -106,6 +108,13 @@ export const SCENES          = [
     sides: [{ hand: ['5395', '5395', '4909'], up: ['6215'] }, { hand: [FILLER] }],
     auto: Array.from({ length: 6 }, () => ({ do: 'answer'         , pick: ['6215'], yes: true })), // 対象は軽量化
     steps: [{ name: 'マジック・ガードナーを発動', spec: { do: 'activate', code: '5395' }, shots: S0 }, { name: 'マジック・ガードナーをもう1枚発動', spec: { do: 'activate', code: '5395' }, shots: S0 }, { name: 'サイクロンで軽量化を壊す', spec: { do: 'activate', code: '4909' }, shots: S0 }],
+  },
+  {
+    id: 'guard-toon', title: 'マジック・ガードナーのカウンター：トゥーン・ワールドに乗せる（手札から発動した永続魔法）', say: 'マジック・ガードナーのカウンターが、トゥーン・ワールドに置いた時にまったく出ていない（iPhone・本当の対戦）',
+    check: '手札から発動したトゥーン・ワールドの上に、ガードのカウンターの粒が出る（390×714でも）',
+    sides: [{ hand: ['4798', '5395', FILLER] }, { hand: [FILLER] }],
+    auto: Array.from({ length: 6 }, () => ({ do: 'answer'         , pick: ['4798'], yes: true })), // 対象はトゥーン・ワールド
+    steps: [{ name: 'トゥーン・ワールドを発動', spec: { do: 'activate', code: '4798' }, shots: S0 }, { name: 'マジック・ガードナーを発動', spec: { do: 'activate', code: '5395' }, shots: S0 }],
   },
   {
     id: 'magic-ctr', title: '魔力カウンターの立体のおはじき', say: 'マジックガードナーのカウンターを製作して、物理的にカードに乗せたい（ガラスのおはじき）',
@@ -200,6 +209,13 @@ export const SCENES          = [
     check: '攻撃宣言 → 読める間 → LPが減る数字',
     first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { hand: [FILLER] }],
     steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: null }, shots: [300, 700, 1100, 1500, 2000, 2600, 3400] }],
+  },
+  {
+    id: 'cpu-direct-attack', title: 'CPUの直接攻撃：矢印が手前（自分の側）へ', say: '先輩 12-22「ダイレクトアタックの方向をこちらにむけて」（相手のバトルフェイズ・手札は開いたまま・確認中）',
+    check: 'CPUが直接攻撃した時、攻撃の矢印が相手の札から手前（自分の陣地の奥・画面の下）へ伸び、赤く光るのも自分の側',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { mzone: ['6118'], hand: [FILLER] }],
+    cpu: [{ code: '6118', act: 'battle' }, { code: '6118', act: 'direct' }],
+    steps: [{ name: '相手のバトルフェイズ・直接攻撃を見る', spec: { do: 'wait' }, shots: [2000, 4000, 6000, 6150, 6300, 6450, 6600, 6750, 6900, 7050, 7200, 7350, 7500, 8000, 10000] }],
   },
   {
     id: 'moon-grave', title: '月の書：裏返ってから墓地へ', say: '月の書を発動した際にモンスターが裏返ると同時に月の書が墓地に行った。裏返る、その後で墓地へ、を間を開けて',
@@ -633,37 +649,60 @@ export const SCENES          = [
       { name: 'BACKを指で押す（3回目：召喚の前へ）', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 900, 3500, 6000] }],
   },
   {
+    id: 'token-break-battle', title: 'トークンの割れ：羊トークンを戦闘で破壊', say: 'COLO 12-22「トークン破壊の割れ」。相手の場の羊トークンに攻撃する',
+    check: '羊トークンが戦闘で破壊された時、ふつうのモンスターと同じ割れが出る（墓地へは飛ばない）',
+    sides: [{ mzone: ['6118'], hand: [FILLER] }, { tokens: ['token:sheep'], hand: [FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '羊トークンに攻撃する', spec: { do: 'attack', code: '6118', target: 'token:sheep' }, shots: [0, 700, 1500, 2400, 3500, 5000] }],
+  },
+  {
+    id: 'token-break-effect', title: 'トークンの割れ：ブラック・ホールでトークンごと全部破壊', say: 'COLO 12-22「トークン破壊の割れ」。相手の場にメタルデビル・トークンとモンスター',
+    check: 'ブラック・ホールで、トークンもモンスターと同じように割れる（トークンは墓地へ飛ばない・墓地の山は光らない）',
+    sides: [{ hand: ['4342', FILLER] }, { mzone: ['7094'], tokens: ['token:metaldevil', 'token:sheep'], hand: [FILLER] }],
+    steps: [{ name: 'ブラック・ホールを発動', spec: { do: 'activate', code: '4342' }, shots: [0, 700, 1500, 2400, 3500, 5000, 7000, 9000] }],
+  },
+  {
     id: 'roar-every-phase', hold: true, cpuWalk: true, title: '威嚇する咆哮：相手の番のどのフェイズでも聞かれ、2.5秒で流れる（相手は召喚も発動もしない）', say: '先輩 12-22「咆哮が攻撃宣言の時にしかチェーンできない」。全部のフェイズで聞いて、2.5秒何も押さなければ流す',
     check: '相手のドロー・スタンバイ・メイン1…の各フェイズで、確認（YES/NO）が出て、細い線が2.5秒で縮み、押さなければ次へ進む',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '相手の番を、最初から最後まで見る', spec: { do: 'wait' }, shots: [800, 1600, 2400, 3200, 4000, 5000, 6000, 7000, 8000, 9500, 11000, 13000, 15000] }],
   },
   {
-    id: 'roar-every-phase-tap', hold: true, chainWait: 'wait', title: '威嚇する咆哮：相手のメイン1（召喚も発動も無い）で、確認のYES→光る伏せ札で発動できる', say: '先輩 12-22。フェイズの確認から、そのまま指で発動する',
-    check: '確認が出た所でYESを押し、光る伏せ札を押して「発動」。ログに咆哮の発動が出て、そのターン相手は攻撃宣言できない',
+    id: 'roar-every-phase-tap', hold: true, chainWait: 'wait', title: '威嚇する咆哮：相手のメイン1（召喚も発動も無い）で、確認のYESでそのまま発動できる', say: '先輩 12-22。フェイズの確認から、そのまま指で発動する',
+    check: '確認が出た所でYESを押すと、そのまま発動。ログに咆哮の発動が出て、そのターン相手は攻撃宣言できない',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
-      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
-      { name: '光っている伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
-      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500, 7000, 10000] }],
+      { name: '確認の窓の「YES」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500, 1500, 2500, 4500, 7000, 10000] }],
   },
   {
-    id: 'waboku-every-phase-tap', hold: true, chainWait: 'wait', title: '和睦の使者：相手のメイン1（召喚も発動も無い）で、確認のYES→光る伏せ札で発動できる（フリーチェーン）', say: '先輩 12-22「和睦はSS2なので発動できるのでは？」。咆哮と同じ、フリーチェーンの通常罠',
-    check: '確認が出た所でYESを押し、光る伏せ札を押して「発動」。ログに和睦の発動と効果が出る',
+    id: 'waboku-every-phase-tap', hold: true, chainWait: 'wait', title: '和睦の使者：相手のメイン1（召喚も発動も無い）で、確認のYESでそのまま発動できる（フリーチェーン）', say: '先輩 12-22「和睦はSS2なので発動できるのでは？」。咆哮と同じ、フリーチェーンの通常罠',
+    check: '確認が出た所でYESを押すと、そのまま発動。ログに和睦の発動と効果が出る',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['4886'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
-      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
-      { name: '光っている伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
-      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500, 7000] }],
+      { name: '確認の窓の「YES」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500, 1500, 2500, 4500, 7000] }],
   },
   {
-    id: 'roar-yes-timed', hold: true, cpuWalk: true, title: '威嚇する咆哮：確認でYESを押したら、2.5秒で流れず、手札が下がって伏せ札が押せる（背の低い画面）', say: 'COLO 12-22：714・664で、伏せ札が手札に隠れて押せない。YESのあとも線が流れた',
-    check: 'YESを押すと線が止まり、手札が下がって伏せ札が見える。押して「発動」でき、4秒待っても流れない',
+    id: 'roar-yes-timed', hold: true, cpuWalk: true, title: '威嚇する咆哮：確認でYESを押したら、2.5秒で流れず、そのまま発動する（背の低い画面）', say: 'COLO 12-22：714・664で、伏せ札が手札に隠れて押せない。YESのあとも線が流れた',
+    check: 'YESを押すと線が止まり、伏せ札を探さずにそのまま発動する。4秒待っても流れない',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [600, 1200] },
-      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500, 1500, 3500] },
-      { name: '光っている伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
-      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500, 7000] }],
+      { name: '確認の窓の「YES」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500, 1500, 3500, 5500] }],
+  },
+  {
+    id: 'roar-yes-human-714', h: 714, hold: true, chainWait: 'wait', title: '威嚇する咆哮：人の速さ（確認が出て0.5秒でYES、そのあと1.5秒待つ）で、390×714でもそのまま発動する', say: 'COLO 12-22（3回目の差し戻し）：YESの1秒ほど後に伏せ札を押すと発動できなかった。YESで直接発動する形に作り直した',
+    check: 'YESの後に何も押さなくても、チェーン1に咆哮が乗り、線が出ない',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
+      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
+      { name: 'YESの後1.5秒待つ（人の速さ）', spec: { do: 'wait' }, shots: [1500, 3500, 6000] }],
+  },
+  {
+    id: 'roar-waboku-pick-714', h: 714, hold: true, chainWait: 'wait', title: '咆哮と和睦の両方が伏せてある：YESで「発動する札を選ぶ」窓が出て、1.5秒後に名前を押すと発動する（390×714）', say: 'COLO 12-22：発動できる札が2枚以上なら選ぶ窓',
+    check: 'YESで窓に「威嚇する咆哮」「和睦の使者」「やめる」が並び、1.5秒待っても流れない。1つ目を押すとチェーン1に乗る',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER], set: ['6278', '4886'] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
+      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
+      { name: 'YESの後1.5秒待つ（人の速さ）', spec: { do: 'wait' }, shots: [1500] },
+      { name: '窓の1つ目の札の名前を指で押す', spec: { do: 'tap', sel: '#yesPick [data-yespick]' }, shots: [800, 2500, 5000] }],
   },
   {
     id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
@@ -703,6 +742,11 @@ export function buildScene(sc       )            {
       const code = typeof m === 'string' ? m : m.code, u = take(code);
       moveCard(s, u, 'mzone', { index: i, faceUp: typeof m === 'string' ? true : !m.down, position: typeof m === 'string' ? 'atk' : m.down ? 'def' : m.pos || 'atk', controller: p });
       s.cards[u].enteredTurn = -1;
+    });
+    (side.tokens || []).forEach((code, i) => {
+      const u = s.nextUid++, zi = (side.mzone || []).length + i;
+      s.cards[u] = { uid: u, code, owner: p, controller: p, zone: 'none', index: 0, serial: 0, faceUp: true, position: null, enteredTurn: null, positionChangedTurn: null, attackedTurn: null, counters: {}, equippedTo: null, equipSerial: null, equipBy: null, link: null, linkSerial: null, proper: false, summoning: false, noAttack: false, pub: false, mods: [], summonedHow: 'special', summonedTurn: null }                                     ; // エンジンの createTokens と同じ形
+      moveCard(s, u, 'mzone', { index: zi, faceUp: true, position: 'atk', controller: p }); s.cards[u].enteredTurn = -1;
     });
     (side.set || []).forEach((code, i) => { const u = take(code); moveCard(s, u, 'szone', { index: i, faceUp: false, controller: p }); s.cards[u].enteredTurn = -1; });
     (side.up || []).forEach((code, i) => { const u = take(code); moveCard(s, u, 'szone', { index: 4 - i, faceUp: true, controller: p }); s.cards[u].enteredTurn = -1; });
@@ -760,7 +804,7 @@ export function cpuDecider(sc       )                           {
       const r = sc.cpu [i];
       if (used.has(i)) continue;
       if (r.topCode && !(top && codeOf(s, top.uid) === r.topCode)) continue;
-      const a = r.act ? legal.find(x => x.type === r.act && codeOf(s, x.card) === r.code) : legal.find(x => x.type === 'activate' && codeOf(s, x.card) === r.code && (!r.zone || s.cards[x.card].zone === r.zone));
+      const a = r.act === 'battle' ? legal.find(x => x.type === 'nextPhase' && x.to === 'battle') : r.act === 'direct' ? legal.find(x => x.type === 'attack' && codeOf(s, x.attacker) === r.code && x.target === null) : r.act ? legal.find(x => x.type === r.act && codeOf(s, x.card) === r.code) : legal.find(x => x.type === 'activate' && codeOf(s, x.card) === r.code && (!r.zone || s.cards[x.card].zone === r.zone));
       if (a) { used.add(i); return a; }
     }
     return legal.find(a => a.type === 'pass') ?? legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? legal[0];

@@ -248,7 +248,7 @@ export function createFxPlugin(deps = {}) {
       const cards = o.cards.map(c => {
         const d = c.d || null, owner = c.owner ?? 0, code = d ? String(d.code ?? d.name) : null;
         if (code) defs.set(code, d);
-        const x = { uid: c.uid, code, type: d?.kind || 'monster', seat: owner, zone: c.zone || now.cards[c.uid]?.zone || null };
+        const x = { uid: c.uid, code, type: d?.kind || 'monster', seat: owner, zone: c.zone || now.cards[c.uid]?.zone || null, ...(c.token ? { token: true } : {}) }; // トークン（墓地へ行かない）は部品が墓地の山の光を出さない
         if (o.kind === 'spent' && !x.zone) x.zone = `${owner}:st:2`;
         if (o.kind === 'discard') { // 手札の札の場所と傾き。見えない札（相手の伏せた手札）は手札の真ん中
           const el = c.uid != null ? root.querySelector?.(`#hand0 [data-uid="${c.uid}"], #hand1 [data-uid="${c.uid}"]`) : null;
