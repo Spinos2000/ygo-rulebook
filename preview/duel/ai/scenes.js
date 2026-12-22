@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-0024-9d2b2fd320';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-0024-9d2b2fd320';
-import { DECKS } from '../data/decks.js?v=20261223-0024-9d2b2fd320';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-0043-b89b59d0af';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-0043-b89b59d0af';
+import { DECKS } from '../data/decks.js?v=20261223-0043-b89b59d0af';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -572,6 +572,12 @@ export const SCENES          = [
     ],
   },
   {
+    id: 'spell-swipe', title: '手札の魔法・罠を払う：上＝置いて発動、横＝セットに切りかえ（モンスターと同じ）', say: '先輩 12-23「モンスターとおんなじにしたい」。手札のスケープ・ゴート・死者蘇生・サイクロン・ミラーフォースを1枚ずつ持ち上げて上へ払い、置いた後に横へ払うとセット、押して決定',
+    check: '上へ払うとマスに置かれ「発動」の札。横に払うと裏の「セット」に変わる。押すと決まる。罠は置くとそのまま伏せる。モンスターの動きは変わらない',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4818', '4842', '4909', '4887', '4041'], gy: ['6118'] }, { hand: [FILLER], set: ['5400'] }],
+    steps: [{ name: '自分の番（手で払って確かめる）', spec: { do: 'wait' }, shots: [800] }],
+  },
+  {
     id: 'own-set3', title: '自分が魔法・罠を3枚伏せる（手札あり）', say: '自分の番に、手札から魔法・罠を3枚続けて伏せる。着いた札が立体の手札の上に重ならない',
     check: '伏せた札は、着いたあとも立体の手札の後ろにある（手札の上に描かれない）。手札から持ち上げて出す動きは見える',
     first: 0, turn: 3, sides: [{ hand: ['4887', '4842', '4909', '4821', FILLER] }, { hand: [FILLER, FILLER] }],
@@ -713,18 +719,6 @@ export const SCENES          = [
     id: 'goat-set-after-summon-714', h: 714, hold: true, title: 'スケープ・ゴートを手札から伏せる（召喚した後）（390×714）', say: '先輩 12-22「スケープゴートが伏せれない」：召喚した後でも伏せられる',
     check: 'モンスターを召喚した後でも、手札のスケープ・ゴートを押すと「セット」が選べ、伏せられる',
     sides: [{ hand: ['4818', FILLER, FILLER] }, { hand: [FILLER] }],
-    steps: [{ name: 'モンスターを召喚', spec: { do: 'summon', code: FILLER }, shots: [500, 1500] }],
-  },
-  {
-    id: 'flick-set-spells', hold: true, title: '魔法・罠を手札から上へ払うと伏せる（召喚の前）：速攻・通常・罠・フィールド', say: '先輩 12-22「モンスターとおんなじにしたい スワイプしたら伏せになるように」',
-    check: '手札の札を1回押して持ち上げ、上へ払うと、魔法・罠ゾーン（フィールド魔法はフィールドゾーン）に裏で置かれる',
-    sides: [{ hand: ['4818', '4895', '5400', '6758', FILLER] }, { hand: [FILLER] }],
-    steps: [{ name: 'はじめ', spec: { do: 'wait' }, shots: [500] }],
-  },
-  {
-    id: 'flick-set-spells-after', hold: true, title: '魔法・罠を手札から上へ払うと伏せる（召喚した後）', say: '先輩 12-22「モンスターとおんなじにしたい スワイプしたら伏せになるように」',
-    check: 'モンスターを召喚した後でも、上へ払うと裏で伏せられる',
-    sides: [{ hand: ['4818', '4895', '5400', '6758', FILLER] }, { hand: [FILLER] }],
     steps: [{ name: 'モンスターを召喚', spec: { do: 'summon', code: FILLER }, shots: [500, 1500] }],
   },
   {
