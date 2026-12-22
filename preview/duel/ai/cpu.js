@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-1220-f4f934aaf3';
+import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-1256-d4756a57f5';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -30,6 +30,10 @@ export const DEFAULT_WEIGHTS = {
   doomed: 0.15,         // エンドフェイズに全て破壊される（ユベル－Das Abscheulich Ritter など）モンスターの価値の割合
   toonWorld: 1000,      // 自分の場に表側の「トゥーン・ワールド」がある（トゥーンの特殊召喚・直接攻撃の土台。払った1000LPを取り戻す分）
   toonAtk: 0.35,        // 「トゥーン・ワールド」の下で、相手に表側のトゥーンがいない時、自分の表側トゥーンの攻撃力ごとの価値（毎ターン直接攻撃できる）
+  toonAreaDup: 1500,    // 「レベル制限B地区」を2枚並べる減点（1枚ごと）
+  toonAreaStall: 500,   // B地区が相手のLV4以上を守備に縛っている価値（体ごと・2体まで）
+  toonAreaLock: 900,    // B地区が自分のLV4以上のトゥーンを守備にして直接攻撃を止める減点（体ごと。ワールドがある時）
+  toonBigHand: 400,     // B地区が無い時の、手札のブルーアイズ・トゥーン・ドラゴンとトゥーン・デーモン（出して押し切る）
   margin: 30,           // これ以上良くならない行動はしない
   previewMix: 0,        // メインフェイズ1の判断で、その後のバトルの結果をどれだけ混ぜるか（0〜1）
 };
@@ -71,12 +75,24 @@ function cardValueOnField(s           , uid        , viewer          , w        
 /** トゥーン・ワールド（4798）が自分の場に表側であると、自分のトゥーンは特殊召喚でき、相手にトゥーンがいなければ直接攻撃できる（公開情報だけで数える） */
 function toonBonus(s           , p          , w         )         {
   if (!w.toonWorld) return 0;
-  const world = spellTrapsOf(s, p).some(u => s.cards[u].faceUp && s.cards[u].code === '4798');
-  if (!world) return 0;
+  const faceUpST = spellTrapsOf(s, p).filter(u => s.cards[u].faceUp);
+  const world = faceUpST.some(u => s.cards[u].code === '4798');
+  const area = faceUpST.filter(u => defOf(s, u).name === 'レベル制限B地区').length; // B地区は守備表示にする効果。自分のLV4以上も守備にするので、「外す」が回し方の一部
   const isToon = (u        ) => isFaceUpMonster(s, u) && defOf(s, u).name.includes('トゥーン');
+  let v = 0;
+  if (area > 1) v -= (area - 1) * w.toonAreaDup; // 2枚目以降は意味がない
+  if (area > 0) {
+    // 序盤：相手のLV4以上の攻撃役を守備に縛る間は価値がある。中盤：自分の攻撃役（LV4のゴブリン・ヂェミナイなど）が出そろったら、自分の足かせ
+    const oppBig = monstersOf(s, opp(p)).filter(u => isFaceUpMonster(s, u) && (defOf(s, u).level ?? 0) >= 4).length;
+    const mineLv4 = monstersOf(s, p).filter(u => isToon(u) && (defOf(s, u).level ?? 0) >= 4).length;
+    v += Math.min(oppBig, 2) * w.toonAreaStall - (world ? mineLv4 * w.toonAreaLock : 0);
+  }
+  if (!world) return v;
   const oppToon = monstersOf(s, opp(p)).some(isToon);
-  let v = w.toonWorld;
+  v += w.toonWorld;
   if (!oppToon) for (const u of monstersOf(s, p)) if (isToon(u) && s.cards[u].position === 'atk') v += currentStats(s, u).atk * w.toonAtk;
+  // 最後：B地区が無い間は、手札のブルーアイズ・トゥーン・ドラゴンやトゥーン・デーモン（LV6以上）を出して高火力で押し切れる
+  if (area === 0) for (const u of s.players[p].hand) if (['ブルーアイズ・トゥーン・ドラゴン', 'トゥーン・デーモン'].includes(defOf(s, u).name)) v += w.toonBigHand;
   return v;
 }
 
