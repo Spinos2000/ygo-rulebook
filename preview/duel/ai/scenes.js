@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1446-426fbdd1c4';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-1446-426fbdd1c4';
-import { DECKS } from '../data/decks.js?v=20261222-1446-426fbdd1c4';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1530-4ec4b17275';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-1530-4ec4b17275';
+import { DECKS } from '../data/decks.js?v=20261222-1530-4ec4b17275';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -462,6 +462,30 @@ export const SCENES          = [
       { name: 'CPUの番の間に BACK ボタンを指で押す', spec: { do: 'tap', sel: '.ov-l' }, shots: [300, 1200, 2500] }],
   },
   {
+    id: 'foe-turn-free-trap', title: '相手の番を通す：自分がフリーチェーンの罠（威嚇する咆哮）を伏せている', say: '自分の番を終えて、CPUの番を1つ通す。CPUは攻撃役がいる。ドロー〜エンドの間、卓と手札が動かない',
+    check: '相手のドロー・スタンバイ・メイン・バトルの間、卓の位置と大きさが変わらず、自分の手札が出たまま。確認の窓が出る時だけ「発動しない」のボタンが出る',
+    first: 0, turn: 3, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER], mzone: ['7094'] }],
+    steps: [{ name: 'ENDを押す（もう一度で確定）', spec: { do: 'click', sel: '.ov-r' }, shots: [400] },
+      { name: 'ENDをもう一度押してターンを渡す', spec: { do: 'click', sel: '.ov-r' }, shots: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 6000, 8000, 10000, 12000, 14000, 16000, 18000, 20000] }],
+  },
+  {
+    id: 'roar-free-chain', hold: true, title: '威嚇する咆哮：相手の召喚に、確認の窓で指で押して発動する（フリーチェーン）', say: '先輩 12-22「なぜか威嚇する咆哮がチェーンで発動できない」。自分は伏せてある咆哮1枚。CPUがモンスターを召喚した時の確認で、咆哮を押して発動する',
+    check: 'CPUの召喚のあと（バトルフェイズ以外）、伏せた威嚇する咆哮が光る。指で押して発動でき、ログに「このターン、相手は攻撃宣言できない」が出る',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: ['5244', FILLER, FILLER] }],
+    cpu: [{ code: '5244', act: 'normalSummon' }],
+    steps: [{ name: 'CPUの召喚を見る', spec: { do: 'wait' }, shots: [1500, 3000, 4500, 6000] },
+      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-l', optional: true }, shots: [500] },
+      { name: '光っている伏せ札（威嚇する咆哮）を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
+      { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go' }, shots: [1000, 2500, 4500] }],
+  },
+  {
+    id: 'roar-own-turn', hold: true, title: '威嚇する咆哮：自分の番にも、伏せ札を押して発動できる（フリーチェーン）', say: '先輩 12-22「なぜか威嚇する咆哮がチェーンで発動できない」。自分の番のメインフェイズに、伏せてある咆哮を押して発動する',
+    check: '伏せ札を押すと「発動」が出て、押すと咆哮が発動する（ログに「このターン、相手は攻撃宣言できない」）。390とPCの両方',
+    first: 0, turn: 3, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
+      { name: '「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go' }, shots: [1000, 2500, 4500] }],
+  },
+  {
     id: 'pick-window', title: '選ぶ所（窓）：手札から選ぶ（軽量化）。札の上にダイヤが無く、選ぶと枠と✓', say: '手札の軽量化を発動。「あなたの選択」の窓で、デッキに加えるレベル7以上のモンスターを1枚押す→決定',
     check: '窓に並ぶ札の上にダイヤが出ない。押した札に枠と✓が付く。決定で進む',
     hold: true, sides: [{ hand: ['6215', '4007', '4041'] }, { hand: [FILLER] }],
@@ -544,6 +568,12 @@ export const SCENES          = [
     sides: [{ hand: ['7002', '5017', '5244', '5503', '4739'], deck: ['5017', '5244', '5503'] }, { hand: [FILLER], deck: ['5017', '5244'] }],
     hold: true,
     steps: [{ name: '暗黒界の取引を発動', spec: { do: 'activate', code: '7002' }, shots: [3000, 4500, 6000] }, { name: '3枚目を真ん中に', spec: { do: 'tap', sel: '.fan-area .card:nth-child(3)' }, shots: [700] }, { name: '選ぶ', spec: { do: 'tap', sel: '[data-hnpick]' }, shots: [500, 1500] }],
+  },
+  {
+    id: 'cpu-think-real', title: '本物のCPUが考える間（台本なし）：卓・手札が動かない', say: '先輩 12-22「相手が考えている間ずっと、卓がガクガク動く」。CPUが先攻で、本物の探索で考える',
+    check: 'CPUが考えている間（考え中…の表示）、卓の上端・大きさ・手札の位置が変わらず、立体の絵のコマが飛ばない',
+    real: { decks: ['dno15', '7n2h41w'], seed: 11 }, first: 1, sides: [{}, {}],
+    steps: [{ name: 'CPUの番を見る', spec: { do: 'wait' }, shots: [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 14000, 16000, 20000] }],
   },
   {
     id: 'cpu-duel-1', title: 'CPU同士の対戦（7n2h41w対dno9）', say: '365日24時間、最新版でCPU同士が最後まで対戦して、おかしな所を数える（自動の対戦・画面を通す数戦）',
