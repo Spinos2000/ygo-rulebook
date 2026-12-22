@@ -47,8 +47,13 @@ function keepTags(b) {
   for (const n of b.querySelectorAll('[data-pile] .cnt, [data-pile] .pl')) {
     n.style.translate = '';
     if (getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
-    const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
-    if (move) n.style.translate = `${(move / k).toFixed(1)}px 0`;
+    // 傾いた面の上なので、1回のずらしでは数pxずれる。測り直して、もう1回寄せる（12-23 自動点検：右端で2〜4px切れた）
+    let tx = 0;
+    for (let i = 0; i < 3; i++) {
+      const q = n.getBoundingClientRect(), move = q.left < 4 ? 4 - q.left : q.right > innerWidth - 4 ? innerWidth - 4 - q.right : 0;
+      if (Math.abs(move) < .5) break;
+      tx += move / k; n.style.translate = `${tx.toFixed(1)}px 0`;
+    }
   }
 }
 /** 操作の形・卓を見る形：決まった高さの枠（盤面のふだんの上端〜ボタンの欄の上）にぴったり収める大きさとずらし */
@@ -129,7 +134,7 @@ function step(now) {
   if (!f || !g || f.length !== g.length) { a.b.style.transform = a.to; finish(a); return; }
   let i = 0; a.b.style.transform = a.to.replace(NUM, () => { const v = +f[i] + (+g[i] - +f[i]) * e; i++; return v.toFixed(4); });
 }
-function finish(a) { if (anim === a) anim = null; a.ok(); }
+function finish(a) { if (anim === a) anim = null; keepTags(a.b); a.ok(); }   // 傾け終わった形で、数字を画面の内側へ寄せ直す
 globalThis.__tiltStep = step;
 function go(b, next) {
   if (OFF || !b || deg === next) { if (!OFF && b) layTilt(b); return Promise.resolve(); }

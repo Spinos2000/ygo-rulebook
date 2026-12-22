@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-0254-69cfa5096f';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-0353-0fda1b56df';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -230,7 +230,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px }
 /* 裏面：面全体の渦と、中央の黒い楕円 */
 .card.back { background: var(--back-img) center / 100% 100% no-repeat, #5e3517; color: #f0dcc4; border-color: #24150b }
-.card.back .bn { margin-top: auto; background: rgba(15,9,5,.75); border-radius: 3px; padding: 1px 2px; font-size: .85em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all }
+.card.back .bn { margin-top: auto; background: rgba(15,9,5,.75); border-radius: 3px; padding: 1px 2px; font-size: 1em; font-weight: 800; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all }
 .card.back .bn.pu { opacity: .85; font-size: .75em; -webkit-line-clamp: 2; border: 1px dashed rgba(255,255,255,.5) }
 .pu-note { margin: 6px 0 0; padding: 6px 8px; border: 1px dashed var(--line, #999); border-radius: 10px; font-size: 13px }
 .pu-note small { display: block; color: var(--muted, #666); font-size: 11px }
