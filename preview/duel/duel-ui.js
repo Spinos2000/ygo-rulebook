@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-0512-f22a70d2e8';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-0638-3bdd49c801';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -884,6 +884,10 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.btn-oval:not(.hv-look) .phase-axis .pa-tick.cur { font-weight: 700 !important; box-shadow: 0 0 12px rgba(255,150,60,.95) }
 /* 効果の説明の窓は、確認が出ていて、卓を真上から見ている時だけ（手札を開くと閉じる）（先輩 12-19） */
 .droot.btn-oval:not(.ov-asking) #chain.ch-holo { display: none !important }
+/* 演出の間の「押せない幕」（.fx-busy::after, z90）の上に BACK だけ出す。BACK は演出を止めて戻す作り（undoStopFx）なので、CPUの番の演出中でも押せる（遊ぶ係 12-23：種500・714で BACK が幕に覆われて押せない）。ほかのボタンは今までどおり幕の下 */
+.droot.btn-oval.fx-busy:not(.ov-asking) #ovBar { z-index: 91 }
+.droot.btn-oval.fx-busy:not(.ov-asking) #ovBar * { pointer-events: none !important }
+.droot.btn-oval.fx-busy:not(.ov-asking) #ovBar :is(.ov-l, .ov-ul):not(:disabled), .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar :is(.ov-l, .ov-ul):not(:disabled) * { pointer-events: auto !important }
 .droot.ov-picking #chain.ch-holo .ch-row, .droot.ov-picking #chain.ch-holo .ch-tx, .droot.ov-picking #chain.ch-holo .ch-more { display: none }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
 @media (prefers-reduced-motion: reduce) { .ch-holo::before { animation: none } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
