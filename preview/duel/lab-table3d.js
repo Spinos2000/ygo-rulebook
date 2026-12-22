@@ -118,43 +118,60 @@ export function mountTable3d({ root }) {
   /* カウンター（魔力・マジック・ガードナー）：透き通ったガラスのおはじき。数は対戦の状態（counters）から読む（なければ札の魔力カウンター表示の光っている玉）。
      増える時：横から放り投げられ、札の上で弾んで滑って止まる。止まる位置・向き・傾きは粒ごとにばらばら（札と粒の番号から決まる乱数なので、開き直しても同じ）。札の外へは出ず、粒同士はぶつかって止まる。
      減る時：最後に投げた粒をつまんで、札の外へ弾き出す（先輩 12-22）。札の絵は別の層なので本物の屈折はできない：縁の屈折の輪・縁だけの色・白い光の点・下に落ちる集光で見せる */
-  const ballGeo = new THREE.SphereGeometry(1, 56, 36), discGeo = new THREE.CircleGeometry(1, 40);
-  const LENS = .36;   // 厚さ：直径の3〜4割（半径1に対して z をつぶす）
-  const VSH = 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x8b8cff, metalness: 0, roughness: .02, transparent: true, opacity: .42, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 3.2, iridescence: .3, iridescenceIOR: 1.3, specularIntensity: 1, depthWrite: false });
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0x5a3fe0, emissive: 0x4a34c8, emissiveIntensity: .55, roughness: .2, metalness: 0, transparent: true, opacity: .55, depthWrite: false });
-  const bEdgeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: VSH, fragmentShader: 'varying vec3 vN; void main(){ float f = pow(1. - abs(vN.z), 1.5); gl_FragColor = vec4(vec3(.3, .28, .95), min(1., .35 + f * 1.1)); }' });
-  const ringMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VSH, fragmentShader: 'varying vec3 vN; void main(){ float e = 1. - abs(vN.z); float r = smoothstep(.3, .5, e) * (1. - smoothstep(.5, .78, e)); gl_FragColor = vec4(vec3(.7, .88, 1.) * r, r * .6); }' });
-  const rimMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VSH, fragmentShader: 'varying vec3 vN; void main(){ float f = pow(1. - abs(vN.z), 4.); gl_FragColor = vec4(vec3(.6, .78, 1.) * f * 1.5, f); }' });
-  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthWrite: false });
-  const glint2Mat = new THREE.MeshBasicMaterial({ color: 0xa8cfff, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending });
+  const ballGeo = new THREE.SphereGeometry(1, 36, 24), discGeo = new THREE.CircleGeometry(1, 40);
+  const LENS = .5;   // 高さ：ふくらんだドーム（半径1に対して z を .5に）。上から見た円でなく、斜めから厚みが見える
+  /* 濃い色ガラスの玉：真ん中は深い青紫でほぼ透けず、縁へ向かって明るく透ける（厚い所ほど濃い吸収）。強い映りこみは窓の形で小さく1点（光の側）、反対側の縁の内側に光が集まった明るい三日月 */
+  const domeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tint: { value: new THREE.Vector3(1, 1, 1) } },
+    vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 vN; uniform vec3 tint;
+      void main(){
+        vec3 N = normalize(vN); float nz = clamp(N.z, 0., 1.); float e = clamp(length(N.xy), 0., 1.);
+        vec3 L = normalize(vec3(-.46, .52, .72));              // 光の向き（左上・手前）
+        vec3 deep = vec3(.07, .045, .44) * tint, mid = vec3(.24, .22, 1.) * tint, rimc = vec3(.30, .36, .95);
+        float th = 1. - smoothstep(.5, .985, e);                      // 厚み（真ん中ほど1）
+        vec3 col = mix(rimc, mix(mid, deep, smoothstep(.5, 1., th)), th);
+        float a = mix(.5, .97, pow(th, .55));
+        /* 光が玉の中を通って、反対側の縁の内側に集まる明るい三日月 */
+        vec2 away = -normalize(L.xy); float side = max(dot(normalize(N.xy + 1e-4), away), 0.);
+        float cres = pow(side, 4.5) * smoothstep(.4, .7, e) * (1. - smoothstep(.82, .98, e));
+        col += vec3(.5, .58, 1.) * cres * 1.9; a = max(a, cres);
+        /* 縁の反射（空）：細く、青白い */
+        float fr = pow(e, 4.); col += vec3(.28, .34, .9) * fr * .35; a = max(a, .62 + fr * .3);
+        /* 強い映りこみ：光の側に小さく1点。丸でなく、窓の形（四角に少しゆがむ・十字の桟） */
+        vec3 R = reflect(vec3(0., 0., -1.), N); vec2 d = (R.xy - L.xy * .98) * vec2(1., 1.18);
+        float box = (1. - smoothstep(.08, .1, abs(d.x))) * (1. - smoothstep(.07, .09, abs(d.y)));
+        float bar = 1. - (1. - smoothstep(.0, .012, abs(d.x))) * (1. - smoothstep(.0, .012, abs(d.y)));
+        float hi = box * (.55 + .45 * bar) * step(.0, N.z);
+        col = mix(col, vec3(1.), hi); a = max(a, hi);
+        gl_FragColor = vec4(col, a);
+      }` });
+  const ringMat = null;
   const discTex = (() => { const g = document.createElement('canvas'); g.width = g.height = 64; const x = g.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.5, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(g); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const shBase = new THREE.MeshBasicMaterial({ map: discTex, color: 0x05061a, transparent: true, opacity: .5, depthWrite: false });
-  const caMat = new THREE.MeshBasicMaterial({ map: discTex, color: 0x7fb4ff, transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending });
+  const shBase = new THREE.MeshBasicMaterial({ map: discTex, color: 0x02021a, transparent: true, opacity: .8, depthWrite: false });
+  const caMat = new THREE.MeshBasicMaterial({ map: discTex, color: 0x6a5cff, transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending });
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const newBall = (uid, id, B, r) => {
     const g = new THREE.Group(), tilt = new THREE.Group(); tilt.rotation.order = 'ZXY';
-    const shM = shBase.clone(), sh = new THREE.Mesh(discGeo, shM), ca = new THREE.Mesh(discGeo, caMat), core = new THREE.Mesh(ballGeo, coreMat), out = new THREE.Mesh(ballGeo, glassMat), edge = new THREE.Mesh(ballGeo, bEdgeMat), ring = new THREE.Mesh(ballGeo, ringMat), rim = new THREE.Mesh(ballGeo, rimMat), gl1 = new THREE.Mesh(discGeo, glintMat), gl2 = new THREE.Mesh(discGeo, glint2Mat);
-    sh.renderOrder = 3; ca.renderOrder = 4; core.renderOrder = 5; out.renderOrder = 6; edge.renderOrder = 7; ring.renderOrder = 8; rim.renderOrder = 8; gl1.renderOrder = gl2.renderOrder = 9;
-    for (const m of [out, edge, rim, core]) m.scale.set(1, 1, LENS);
-    ring.scale.set(.9, .9, LENS * .8);
-    gl1.scale.set(.3, .1, 1); gl1.position.set(-.4, .42, LENS * 1.02); gl1.rotation.z = .7;
-    gl2.scale.set(.3, .16, 1); gl2.position.set(.38, -.4, LENS * .5); gl2.rotation.z = .7;
-    tilt.add(core, out, edge, ring, rim, gl1, gl2); g.add(sh, ca, tilt); for (const m of [...g.children, ...tilt.children]) m.frustumCulled = false;
     const rd = rng(hash(`${uid}#${id}`)), dir = rd() < .5 ? -1 : 1, w = B.w;
-    return { g, tilt, sh, shM, ca, id, rd, s: 'fly', t0: 0, last: 0, age: 0, dir,
-      x: dir * (w / 2 + r * 3.5), y: B.y0 + (B.y1 - B.y0) * rd(), z: r * (4 + rd() * 5), vx: -dir * w * (1.1 + rd() * 1.0), vy: (rd() - .5) * w * .9, vz: r * rd() * 6,
-      yaw: rd() * 6.283, rx0: (rd() - .5) * .3, ry0: (rd() - .5) * .3, ph1: rd() * 6.283, ph2: rd() * 6.283 };
+    const mat = domeMat.clone(); mat.uniforms.tint = { value: new THREE.Vector3(.85 + rd() * .3, .85 + rd() * .25, .92 + rd() * .16) };
+    const shM = shBase.clone(), con = shBase.clone(), sh = new THREE.Mesh(discGeo, shM), cn = new THREE.Mesh(discGeo, con), ca = new THREE.Mesh(discGeo, caMat), dome = new THREE.Mesh(ballGeo, mat);
+    const lens = LENS * (.88 + rd() * .24), asp = .94 + rd() * .12;   // 玉ごとに、高さ・丸さを少し変える
+    sh.renderOrder = 3; cn.renderOrder = 3; ca.renderOrder = 4; dome.renderOrder = 6;
+    dome.scale.set(asp, 1 / asp, lens);
+    tilt.add(dome); g.add(sh, cn, ca, tilt); for (const m of [...g.children, ...tilt.children]) m.frustumCulled = false;
+    return { g, tilt, sh, shM, cn, con, ca, mat, lens, id, rd, s: 'fly', t0: 0, last: 0, age: 0, dir,
+      x: dir * (w / 2 + r * 3.5), y: B.y0 + (B.y1 - B.y0) * rd(), z: r * (3 + rd() * 8), vx: -dir * w * (.8 + rd() * 1.7), vy: (rd() - .5) * w * 1.3, vz: r * (rd() - .3) * 9, e: .26 + rd() * .24, mu: 2.4 + rd() * 2.2, pa: 0,
+      yaw: rd() * 6.283, rx0: (rd() - .5) * .5, ry0: (rd() - .5) * .5, ph1: rd() * 6.283, ph2: rd() * 6.283 };
   };
   /* 1コマの物理（札の上の座標。1/120秒刻み）：重力・弾み・滑り・札のふち・粒どうしのぶつかり */
   const stepBall = (b, dt, B, r, balls) => {
     const G = r * 55;
     if (b.z > 0 || b.vz !== 0) {
       b.vz -= G * dt; b.z += b.vz * dt;
-      if (b.z <= 0) { b.z = 0; if (Math.abs(b.vz) > r * 3.2) { b.vz = -b.vz * .42; b.vx *= .82; b.vy *= .82; } else b.vz = 0; }
+      if (b.z <= 0) { b.z = 0; if (Math.abs(b.vz) > r * 3.2) { b.vz = -b.vz * b.e; b.vx *= .8 + b.e * .2; b.vy *= .8 + b.e * .2; } else b.vz = 0; }
     }
-    const fr = Math.exp(-(b.z <= .001 ? 3.4 : .15) * dt); b.vx *= fr; b.vy *= fr;
+    const fr = Math.exp(-(b.z <= .001 ? b.mu * (1 + 1.2 * Math.exp(-Math.hypot(b.vx, b.vy) / (r * 14))) : .15) * dt); b.vx *= fr; b.vy *= fr;
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.z < r * 2) { // 札の上に来てから、ふちで跳ね返る（飛んでくる間は外にいてよい）
       if (b.x < B.x0 && b.vx < 0 || b.x < B.x0 - r * 8) { b.x = Math.max(b.x, B.x0); b.vx = Math.abs(b.vx) * .5; }
@@ -188,10 +205,10 @@ export function mountTable3d({ root }) {
     ms.seen = now;
     const want = Math.min(8, countersOf(el)), balls = ms.balls;
     for (const b of balls) if (b.g.parent !== c.g) c.g.add(b.g);
-    const nb = Math.max(want, balls.length), r = p.w * (nb > 4 ? .16 : nb > 2 ? .2 : .24);
+    const nb = Math.max(want, balls.length), r = p.w * (nb > 4 ? .105 : nb > 2 ? .13 : .155);
     /* 置ける範囲：札の中。名前の帯の下〜数字の帯（.ctr）の上。帯の無い札は絵の下寄りまで */
     const bar = el.querySelector?.('.ctr'), H = el.offsetHeight || 0;
-    const B = { w: p.w, x0: -p.w / 2 + r * 1.05, x1: p.w / 2 - r * 1.05, y1: p.h / 2 - r * 1.05 - p.h * .1, y0: -p.h * .28 };
+    const B = { w: p.w, x0: -p.w / 2 + r * 1.4, x1: p.w / 2 - r * 1.4, y1: p.h / 2 - r * 1.05 - p.h * .1, y0: -p.h * .28 };
     if (bar && H > 0 && bar.offsetParent === el) B.y0 = p.h * (.5 - bar.offsetTop / H) + r * 1.1;
     if (B.y0 > B.y1) B.y0 = B.y1 = (B.y0 + B.y1) / 2;
     if (ms.bw && Math.abs(ms.bw - p.w) > .5) { const k = p.w / ms.bw; for (const b of balls) { b.x *= k; b.y *= k; b.z *= k; b.vx *= k; b.vy *= k; b.vz *= k; } }
@@ -204,11 +221,11 @@ export function mountTable3d({ root }) {
     while (vis.length > want) { const b = vis.pop(), dir = Math.abs(b.x) > 1 ? Math.sign(b.x) : (b.rd() < .5 ? -1 : 1); b.s = 'out'; b.t0 = now; b.ovx = dir * p.w * 2.4; b.ovy = (b.rd() - .3) * p.w; b.vz = r * 9; }
     ms.init = true;
     if (!balls.length) return;
-    const dtAll = Math.min(.05, Math.max(0, (now - (ms.bt || now)) / 1000)) * (1); ms.bt = now;
+    const dtAll = Math.min(.05, Math.max(0, (now - (ms.bt || now)) / 1000)); ms.bt = now;
     for (let k = balls.length - 1; k >= 0; k--) {
       const b = balls[k];
       if (b.s === 'out') {
-        const t = (now - b.t0) / 460; if (t >= 1) { b.g.parent?.remove(b.g); b.shM.dispose(); balls.splice(k, 1); continue; }
+        const t = (now - b.t0) / 460; if (t >= 1) { b.g.parent?.remove(b.g); b.shM.dispose(); b.con.dispose(); b.mat.dispose(); balls.splice(k, 1); continue; }
         b.x += b.ovx * dtAll; b.y += b.ovy * dtAll; b.vz -= r * 30 * dtAll; b.z = Math.max(0, b.z + b.vz * dtAll);
       } else {
         b.age += dtAll;
@@ -216,13 +233,14 @@ export function mountTable3d({ root }) {
         if (b.s === 'rest') { /* 札の範囲が変わった時は、中へ寄せる */ b.x = Math.min(Math.max(b.x, B.x0), B.x1); b.y = Math.min(Math.max(b.y, B.y0), B.y1); }
       }
       const out = b.s === 'out', t = out ? (now - b.t0) / 460 : 0, sc = out ? (t < .4 ? 1 + t * .3 : Math.max(.01, 1 - ((t - .4) / .6) ** 2)) : 1;
-      const amp = b.s === 'rest' ? 0 : Math.min(1, b.z / r * .25 + Math.hypot(b.vx, b.vy) / (p.w * 2)), a = b.age;
+      const amp = b.s === 'rest' ? 0 : Math.min(1, b.z / r * .25 + Math.hypot(b.vx, b.vy) / (p.w * 2)), a = b.age; b.pa += dtAll * (9 + 36 * (1 - amp));
       b.g.visible = !look; b.g.position.set(b.x, b.y, 0); b.g.scale.setScalar(r * sc);
-      b.tilt.position.z = LENS + b.z / r;
-      b.tilt.rotation.set(b.rx0 + amp * .9 * Math.sin(a * 13 + b.ph1), b.ry0 + amp * .9 * Math.sin(a * 10 + b.ph2), b.yaw + (out ? t * 6 : amp * a * 6 * b.dir));
+      b.tilt.position.z = b.lens + b.z / r;
+      b.tilt.rotation.set(b.rx0 + amp * .95 * Math.sin(b.pa + b.ph1), b.ry0 + amp * .95 * Math.sin(b.pa * .78 + b.ph2), b.yaw + (out ? t * 6 : amp * a * 6 * b.dir));
       const hh = b.z / r;
-      b.sh.position.set(.06 + hh * .12, -.26 - hh * .1, .02); b.sh.scale.set(1.05 + hh * .07, .66 + hh * .05, 1); b.shM.opacity = .5 / (1 + hh * .25);
-      b.ca.position.set(.5 + hh * .1, -.55 - hh * .08, .03); b.ca.scale.set(.5, .34, 1);
+      b.sh.position.set(.6 + hh * .18, -.46 - hh * .12, .02); b.sh.scale.set(1.55 + hh * .1, .98 + hh * .05, 1); b.shM.opacity = 1 / (1 + hh * .35);
+      b.cn.position.set(.14 + hh * .1, -.16 - hh * .06, .025); b.cn.scale.set(1.02, .8, 1); b.con.opacity = 1 / (1 + hh * 1.2);
+      b.ca.position.set(.62 + hh * .16, -.52 - hh * .1, .035); b.ca.scale.set(.42, .26, 1); b.ca.visible = hh < 1.2;
     }
   };
   const drop = c => { scene.remove(c.g); c.shadow.material.dispose(); c.sheen.material.dispose(); c.stack.dispose(); };
@@ -332,7 +350,7 @@ export function mountTable3d({ root }) {
     }
     for (const [pile, h] of holos) if (!hseen.has(pile)) { h.g.visible = false; if (!pile.isConnected) { scene.remove(h.g); h.num.material.dispose(); h.beam.material.dispose(); holos.delete(pile); } }
     for (const [el, c] of live) if (!seen.has(el)) { c.g.visible = false; if (!el.isConnected) { drop(c); live.delete(el); } } else c.g.visible = true;
-    for (const [u, ms] of mb) if (now - ms.seen > 1500) { for (const b of ms.balls) { b.g.parent?.remove(b.g); b.shM.dispose(); } mb.delete(u); }   // 見えなくなった札の粒は片づける
+    for (const [u, ms] of mb) if (now - ms.seen > 1500) { for (const b of ms.balls) { b.g.parent?.remove(b.g); b.shM.dispose(); b.con.dispose(); b.mat.dispose(); } mb.delete(u); }   // 見えなくなった札の粒は片づける
     renderer.render(scene, camera);
     if (!mdroot) { mdroot = droot; droot.dataset.marbles = '1'; }   // 粒が出せる印（描けている間だけ）。印が無い時（平らな札に戻った・描けない端末）は、元の数字の帯を出す
     if (window.__t3dMeasure) renderer.getContext().finish();
