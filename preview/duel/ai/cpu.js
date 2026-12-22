@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-1930-8cbdb5130d';
+import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-2106-01c5dc09a2';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -35,6 +35,7 @@ export const DEFAULT_WEIGHTS = {
   toonAreaLock: 900,    // B地区が自分のLV4以上のトゥーンを守備にして直接攻撃を止める減点（体ごと。ワールドがある時）
   toonBigHand: 400,     // B地区が無い時の、手札のブルーアイズ・トゥーン・ドラゴンとトゥーン・デーモン（出して押し切る）
   toonSetTrap: 220,     // 伏せたマジック・ガードナー・耐える罠（トゥーンの回し方：序盤は札を伏せて耐える）。手札のままだと「出さない方が高い」点数になり、手札に溜まっていた
+  toonWorldHand: 600,   // 場にトゥーン・ワールドが無い時の、手札のトゥーン・ワールド1枚の価値（もくじでワールドを取らず、出せない大型を取って負けていた。dno15 総当たり 21.8%→29.6%、12-22）
   toonGuard: 400,       // マジック・ガードナーのカウンター（効果で破壊されない）を、ワールド・強者の苦痛に置いた時の加点（1枚につき最大2つまで）
   margin: 30,           // これ以上良くならない行動はしない
   previewMix: 0,        // メインフェイズ1の判断で、その後のバトルの結果をどれだけ混ぜるか（0〜1）
@@ -91,7 +92,7 @@ function toonBonus(s           , p          , viewer          , w         )     
     const mineLv4 = monstersOf(s, p).filter(u => isToon(u) && (defOf(s, u).level ?? 0) >= 4).length;
     v += Math.min(oppBig, 2) * w.toonAreaStall - (world ? mineLv4 * w.toonAreaLock : 0);
   }
-  if (!world) return v;
+  if (!world) { if (w.toonWorldHand && p === viewer && s.players[p].hand.some(u => s.cards[u].code === '4798')) v += w.toonWorldHand; return v; }
   const oppToon = monstersOf(s, opp(p)).some(isToon);
   v += w.toonWorld;
   if (!oppToon) for (const u of monstersOf(s, p)) if (isToon(u) && s.cards[u].position === 'atk') v += currentStats(s, u).atk * w.toonAtk;
