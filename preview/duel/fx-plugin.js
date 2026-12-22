@@ -267,8 +267,10 @@ export function createFxPlugin(deps = {}) {
         fx3dHide: (uid, back) => view.hide(uid, back), fx3dOverlay: canvas => { root.appendChild(canvas); if (o.kind !== 'mill') hideAll(); },
       };
       const run = graveMod.play({ host, kind: o.kind, cards });
+      const abortG = () => { try { run.stop(); } catch { /* 任意 */ } };
+      aborters.add(abortG);
       playing++;
-      return withTimeout(run.done, maxPlayMs, '墓地の演出').then(() => true, e => { log('墓地の演出の途中で失敗', e && e.message); return true; }).finally(() => { playing--; run.stop(); });
+      return withTimeout(run.done, maxPlayMs, '墓地の演出').then(() => true, e => { log('墓地の演出の途中で失敗', e && e.message); return true; }).finally(() => { playing--; aborters.delete(abortG); run.stop(); });
     } catch (e) { log('墓地の演出を出せない', e && e.message); return Promise.resolve(false); }
   }
   /* ---------- 普通の召喚の演出（表の __summon の部品。12-14 演出） ----------
@@ -661,6 +663,16 @@ export function createFxPlugin(deps = {}) {
   }
 
   /** true＝演出を出した（呼び出し側は今の演出を出さない）／false＝何も出していない（今の演出を出す） */
+  /** 動いている演出を途中で止めるための登録（BACK：先輩 12-22「いつでも一つ戻る」）。止めると、片付けて盤面を元の見た目に戻す */
+  const aborters = new Set();
+  const abortAll = () => {
+    for (const a of [...aborters]) { try { a(); } catch { /* 止められなくても進む */ } }
+    aborters.clear();
+    try { castEnd(); } catch { /* 任意 */ }
+    try { glowStopAll?.(); } catch { /* 任意 */ }
+    try { linkStop(); } catch { /* 任意 */ }
+    try { chainEnd(chainCur); } catch { /* 任意 */ }
+  };
   async function tryPluginFx(root, info) {
     try {
       if (!info || !canPlugin()) return false;
@@ -705,9 +717,11 @@ export function createFxPlugin(deps = {}) {
       return await new Promise(resolve => {
         let handle = null, done = false;
         const bars = hideBars(root);
+        const abortMe = () => finish(false);
+        aborters.add(abortMe);
         const finish = (ok = true) => {
           if (done) return;
-          done = true; clearTimeout(guard); clearTimeout(after);
+          done = true; aborters.delete(abortMe); clearTimeout(guard); clearTimeout(after);
           try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); }
           try { view.restore(); } catch (e) { log('盤面を戻すのに失敗', e && e.message); }
           const used = ok && spend ? grave(root, { kind: 'spent', cards: [spend] }) : null; // 同じコマの中で続けて描く（間があかない）
@@ -779,7 +793,7 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  const api = { lockWatch, setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castChoose, castChooseCancel, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
+  const api = { lockWatch, setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castChoose, castChooseCancel, abortAll, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
   globalThis.__fxPlugin = api;   // 電子パネルの卓（panelmat-table.js）が、使えない手札の原因の波紋を付けるための口
   return api;
 }

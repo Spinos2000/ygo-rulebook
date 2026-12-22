@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1051-49e0e549c0';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-1051-49e0e549c0';
-import { DECKS } from '../data/decks.js?v=20261222-1051-49e0e549c0';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261222-1127-5b572e534b';
+import { CARD_POOL } from '../data/cardpool.js?v=20261222-1127-5b572e534b';
+import { DECKS } from '../data/decks.js?v=20261222-1127-5b572e534b';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -23,6 +23,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                   
                                                    
                                                        
+                                                                    
                                                           
                                                           
                                                                                             
@@ -444,6 +445,30 @@ export const SCENES          = [
       { name: '出すマスを、3Dの中で押す', spec: { do: 'click', fx: 0.26, fy: 0.59, n: { fx: 0.34, fy: 0.526 }, three: true }, shots: [900, 3000, 6000, 9000] }],
   },
   {
+    id: 'back-in-pick', title: 'BACK：選ぶ窓の間に押す', say: '手札の軽量化の効果で、選ぶ窓が出ている間に、BACKを押す',
+    check: 'BACKを押すと、選ぶ窓が閉じて、効果を発動する前（軽量化を場に置いただけ）に戻る',
+    hold: true, sides: [{ hand: ['6215', '4007', '4041'] }, { hand: [FILLER] }],
+    steps: [{ name: '軽量化を発動（置く）', spec: { do: 'activate', code: '6215' }, shots: [1500] },
+      { name: '場の軽量化の効果を発動', spec: { do: 'activate', code: '6215' }, shots: [1500, 3000] },
+      { name: '選ぶ窓の間に BACK を押す', spec: { do: 'click', sel: '.ov-l, .ov-ul' }, shots: [300, 1200, 2500] }],
+  },
+  {
+    id: 'back-cpu-turn', title: 'BACK：CPUの番の間に押す（案A）', say: '自分の番に魔法・罠を1枚伏せて、ENDでターンを渡す。CPUの番が動いている間に、BACKを押す',
+    check: 'BACKを押すと、CPUの番が止まって消え、自分の番の「伏せる前」に戻る（手札に札があり、伏せ札はない。LP・盤面は元通り）',
+    first: 0, turn: 3, sides: [{ hand: ['4887', FILLER] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: 'ミラーフォースを伏せる', spec: { do: 'set', code: '4887', zone: 2 }, shots: [600] },
+      { name: 'ENDを押す（もう一度で確定）', spec: { do: 'click', sel: '.ov-r' }, shots: [400] },
+      { name: 'ENDをもう一度押してターンを渡す', spec: { do: 'click', sel: '.ov-r' }, shots: [2500, 4500] },
+      { name: 'CPUの番の間に BACK（Ctrl+Z）', spec: { do: 'key', key: 'z', ctrl: true }, shots: [300, 1200, 2500] }],
+  },
+  {
+    id: 'back-in-fx', title: 'BACK：3D演出が動いている間に押す', say: '手札のおろかな埋葬の3D演出が動いている間に、BACKを押す',
+    check: 'BACKを押すと、演出がすぐ止まり、おろかな埋葬を発動する前の盤面（手札に札がある）に戻る',
+    hold: true, sides: [{ hand: ['5236', FILLER], deck: ['4041', '4739'] }, { hand: [FILLER] }],
+    steps: [{ name: 'おろかな埋葬を発動', spec: { do: 'activate', code: '5236' }, shots: [500] },
+      { name: '演出の最中に BACK（Ctrl+Z）を押す', spec: { do: 'key', key: 'z', ctrl: true }, shots: [300, 1200, 2500] }],
+  },
+  {
     id: 'pick-window', title: '選ぶ所（窓）：手札から選ぶ（軽量化）。札の上にダイヤが無く、選ぶと枠と✓', say: '手札の軽量化を発動。「あなたの選択」の窓で、デッキに加えるレベル7以上のモンスターを1枚押す→決定',
     check: '窓に並ぶ札の上にダイヤが出ない。押した札に枠と✓が付く。決定で進む',
     hold: true, sides: [{ hand: ['6215', '4007', '4041'] }, { hand: [FILLER] }],
@@ -493,6 +518,14 @@ export const SCENES          = [
   },
   {
     id: 'own-set3', title: '自分が魔法・罠を3枚伏せる（手札あり）', say: '自分の番に、手札から魔法・罠を3枚続けて伏せる。着いた札が立体の手札の上に重ならない',
+    check: '伏せた札は、着いたあとも立体の手札の後ろにある（手札の上に描かれない）。手札から持ち上げて出す動きは見える',
+    first: 0, turn: 3, sides: [{ hand: ['4887', '4842', '4909', '4821', FILLER] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: 'ミラーフォースを伏せる', spec: { do: 'set', code: '4887', zone: 2 }, shots: [200, 700, 1300] },
+      { name: '死者蘇生を伏せる', spec: { do: 'set', code: '4842', zone: 1 }, shots: [200, 700, 1300] },
+      { name: 'サイクロンを伏せる', spec: { do: 'set', code: '4909', zone: 3 }, shots: [200, 700, 1300, 2000] }],
+  },
+  {
+    id: 'own-set3-short', title: '自分が魔法・罠を3枚伏せる（手札あり・背の低い画面 390×664）', say: '自分の番に、手札から魔法・罠を3枚続けて伏せる。着いた札が立体の手札の上に重ならない',
     check: '伏せた札は、着いたあとも立体の手札の後ろにある（手札の上に描かれない）。手札から持ち上げて出す動きは見える',
     first: 0, turn: 3, sides: [{ hand: ['4887', '4842', '4909', '4821', FILLER] }, { hand: [FILLER, FILLER] }],
     steps: [{ name: 'ミラーフォースを伏せる', spec: { do: 'set', code: '4887', zone: 2 }, shots: [200, 700, 1300] },
@@ -574,7 +607,7 @@ export function buildScene(sc       )            {
 const codeOf = (s           , uid        ) => s.cards[uid].code;
 /** 手（Spec）を、いま出せる行動の中から探す。無ければ null */
 export function actionFor(s           , spec      )                {
-  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait' || spec.do === 'pile' || spec.do === 'tap' || spec.do === 'select' || spec.do === 'dimpick' || spec.do === 'click') return null;
+  if (spec.do === 'answer' || spec.do === 'view' || spec.do === 'wait' || spec.do === 'pile' || spec.do === 'tap' || spec.do === 'select' || spec.do === 'dimpick' || spec.do === 'click' || spec.do === 'key') return null;
   const legal = legalActions(s);
   if (spec.do === 'pass') return legal.find(a => a.type === 'pass') ?? null;
   if (spec.do === 'endTurn') return legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? null; // メインからは、エンドフェイズへ→ターン終了の2手
