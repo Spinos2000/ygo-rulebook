@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-1325-45203aa889';
+import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-1446-426fbdd1c4';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -34,6 +34,8 @@ export const DEFAULT_WEIGHTS = {
   toonAreaStall: 500,   // B地区が相手のLV4以上を守備に縛っている価値（体ごと・2体まで）
   toonAreaLock: 900,    // B地区が自分のLV4以上のトゥーンを守備にして直接攻撃を止める減点（体ごと。ワールドがある時）
   toonBigHand: 400,     // B地区が無い時の、手札のブルーアイズ・トゥーン・ドラゴンとトゥーン・デーモン（出して押し切る）
+  toonSetTrap: 220,     // 伏せたマジック・ガードナー・耐える罠（トゥーンの回し方：序盤は札を伏せて耐える）。手札のままだと「出さない方が高い」点数になり、手札に溜まっていた
+  toonGuard: 400,       // マジック・ガードナーのカウンター（効果で破壊されない）を、ワールド・強者の苦痛に置いた時の加点（1枚につき最大2つまで）
   margin: 30,           // これ以上良くならない行動はしない
   previewMix: 0,        // メインフェイズ1の判断で、その後のバトルの結果をどれだけ混ぜるか（0〜1）
 };
@@ -73,13 +75,15 @@ function cardValueOnField(s           , uid        , viewer          , w        
 }
 
 /** トゥーン・ワールド（4798）が自分の場に表側であると、自分のトゥーンは特殊召喚でき、相手にトゥーンがいなければ直接攻撃できる（公開情報だけで数える） */
-function toonBonus(s           , p          , w         )         {
+function toonBonus(s           , p          , viewer          , w         )         {
   if (!w.toonWorld) return 0;
   const faceUpST = spellTrapsOf(s, p).filter(u => s.cards[u].faceUp);
   const world = faceUpST.some(u => s.cards[u].code === '4798');
   const area = faceUpST.filter(u => defOf(s, u).name === 'レベル制限B地区').length; // B地区は守備表示にする効果。自分のLV4以上も守備にするので、「外す」が回し方の一部
   const isToon = (u        ) => isFaceUpMonster(s, u) && defOf(s, u).name.includes('トゥーン');
   let v = 0;
+  if (p === viewer) for (const u of spellTrapsOf(s, p)) if (!s.cards[u].faceUp && /マジック・ガードナー|光の護封剣|威嚇する咆哮|和睦の使者|聖なるバリア|魔法の筒|悪魔の手鏡|魔法効果の矢/.test(defOf(s, u).name)) v += w.toonSetTrap; // 自分の伏せ札だけ（相手の伏せ札は見ない）
+  for (const u of faceUpST) if (s.cards[u].code === '4798' || defOf(s, u).name === '強者の苦痛') v += Math.min(s.cards[u].counters.guard ?? 0, 2) * w.toonGuard; // カウンターが置かれた枚数（公開情報）
   if (area > 1) v -= (area - 1) * w.toonAreaDup; // 2枚目以降は意味がない
   if (area > 0) {
     // 序盤：相手のLV4以上の攻撃役を守備に縛る間は価値がある。中盤：自分の攻撃役（LV4のゴブリン・ヂェミナイなど）が出そろったら、自分の足かせ
@@ -175,7 +179,7 @@ function evalW(s           , viewer          , w         )         {
     }
     if (pl.deck.length < 4) v -= (4 - pl.deck.length) * 600;
     v -= exposure(s, p, viewer, w);
-    v += toonBonus(s, p, w);
+    v += toonBonus(s, p, viewer, w);
     score += sign * v;
   }
   return score;
