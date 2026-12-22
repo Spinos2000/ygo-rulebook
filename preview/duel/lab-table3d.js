@@ -239,7 +239,8 @@ export function mountTable3d({ root }) {
   };
 
   let raf = 0, dead = false, size = '';
-  const stop = () => { if (dead) return; dead = true; early.disconnect(); cancelAnimationFrame(raf); style.remove(); canvas.remove(); renderer.dispose(); };
+  let mdroot = null;
+  const stop = () => { if (dead) return; dead = true; if (mdroot) delete mdroot.dataset.marbles; early.disconnect(); cancelAnimationFrame(raf); style.remove(); canvas.remove(); renderer.dispose(); };
   canvas.addEventListener('webglcontextlost', () => { console.warn('[卓3D] 描く面が失われたので今の札に戻す'); stop(); });
 
   /* 札の持ち上げ（style.translate）：その札の厚み・山の高さと、持ち上げを付けた後の置き場所を返す。見えていない札・今描いていない札にも使う */
@@ -333,6 +334,7 @@ export function mountTable3d({ root }) {
     for (const [el, c] of live) if (!seen.has(el)) { c.g.visible = false; if (!el.isConnected) { drop(c); live.delete(el); } } else c.g.visible = true;
     for (const [u, ms] of mb) if (now - ms.seen > 1500) { for (const b of ms.balls) { b.g.parent?.remove(b.g); b.shM.dispose(); } mb.delete(u); }   // 見えなくなった札の粒は片づける
     renderer.render(scene, camera);
+    if (!mdroot) { mdroot = droot; droot.dataset.marbles = '1'; }   // 粒が出せる印（描けている間だけ）。印が無い時（平らな札に戻った・描けない端末）は、元の数字の帯を出す
     if (window.__t3dMeasure) renderer.getContext().finish();
     stats.cards = seen.size;
   }
