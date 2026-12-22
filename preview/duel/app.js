@@ -1,30 +1,30 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261222-2352-54c24a8449';
-import { fullThink } from './ai/levels.js?v=20261222-2352-54c24a8449';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261222-2352-54c24a8449';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261222-2352-54c24a8449';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261222-2352-54c24a8449';
-import { createFxPlugin } from './fx-plugin.js?v=20261222-2352-54c24a8449';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261222-2352-54c24a8449';
-import { sigKey } from './sig.js?v=20261222-2352-54c24a8449';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261222-2352-54c24a8449';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261222-2352-54c24a8449';
-import { firstEntrance } from './aces.js?v=20261222-2352-54c24a8449';
-import { RULINGS } from './data/rulings.js?v=20261222-2352-54c24a8449';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261222-2352-54c24a8449';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261222-2352-54c24a8449';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261222-2352-54c24a8449';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261223-0021-595503a805';
+import { fullThink } from './ai/levels.js?v=20261223-0021-595503a805';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261223-0021-595503a805';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261223-0021-595503a805';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261223-0021-595503a805';
+import { createFxPlugin } from './fx-plugin.js?v=20261223-0021-595503a805';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261223-0021-595503a805';
+import { sigKey } from './sig.js?v=20261223-0021-595503a805';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261223-0021-595503a805';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261223-0021-595503a805';
+import { firstEntrance } from './aces.js?v=20261223-0021-595503a805';
+import { RULINGS } from './data/rulings.js?v=20261223-0021-595503a805';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261223-0021-595503a805';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261223-0021-595503a805';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261223-0021-595503a805';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261222-2352-54c24a8449';
+import { joinSiteRoom } from './net/site-room.js?v=20261223-0021-595503a805';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261222-2352-54c24a8449';
-import { CARD_POOL } from './data/cardpool.js?v=20261222-2352-54c24a8449';
-import { DECKS } from './data/decks.js?v=20261222-2352-54c24a8449';
-import { SCRIPTS } from './cards/index.js?v=20261222-2352-54c24a8449';
+} from './engine/game.js?v=20261223-0021-595503a805';
+import { CARD_POOL } from './data/cardpool.js?v=20261223-0021-595503a805';
+import { DECKS } from './data/decks.js?v=20261223-0021-595503a805';
+import { SCRIPTS } from './cards/index.js?v=20261223-0021-595503a805';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1498,7 +1498,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261222-2352-54c24a8449', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261223-0021-595503a805', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2667,7 +2667,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261222-2352-54c24a8449';
+const DUEL_BUILD = '20261223-0021-595503a805';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-6879460aa4';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3259,7 +3259,7 @@ const B3D = BO && BTN !== 'flat';
 let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝出せない（楕円のまま）
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
-  import('./btn3d.js?v=20261222-2352-54c24a8449').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  import('./btn3d.js?v=20261223-0021-595503a805').then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -4911,7 +4911,7 @@ function aimTargets(u, acts) {
 /** 置き場所のない「手札から発動する効果」（モンスターの効果など） */
 const zonelessActs = (u, acts) => acts.filter(a => a.type === 'activate' && a.card === u && defOf(S, u).kind === 'monster');
 
-function startAim(u, x, y) {
+function startAim(u, x, y, ts) {
   const acts = handActs(u);
   const targets = aimTargets(u, acts), loose = zonelessActs(u, acts);
   if (!targets.length && !loose.length) { if (lockLine(u)) { selected = u; sheet = 'detail'; render(); } else toast('今は手札から出せません'); return; }
@@ -4928,8 +4928,8 @@ function startAim(u, x, y) {
   ghost.innerHTML = faceImg(u, defOf(S, u));
   layer.appendChild(ghost);
   $('#hand0').classList.add('aiming');
-  aim = { u, acts, targets, loose, spellAct, layer, ghost, sx: x, sy: y, moved: 0, hover: null, held: true, trail: [{ x, y, t: performance.now() }] };
-  aimMove(x, y);
+  aim = { u, acts, targets, loose, spellAct, layer, ghost, sx: x, sy: y, moved: 0, hover: null, held: true, trail: [{ x, y, t: ts ?? performance.now() }] };
+  aimMove(x, y, ts);
   if (navigator.vibrate) try { navigator.vibrate(12); } catch { /* 振動できない端末 */ }
 }
 const zoneCenter = t => { const r = t.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
@@ -4939,10 +4939,11 @@ function aimNearest(x, y) {
   for (const t of aim.targets) { const c = zoneCenter(t), d = Math.hypot(c.x - x, (c.y - y) * 1.2); if (d < bd) { bd = d; best = t; } }
   return best;
 }
-function aimMove(x, y) {
+/* 払う速さは、指が動いた本当の時刻（イベントの timeStamp）で数える。画面の描き直しで処理が遅れると、速く払っても「ゆっくり」と数えて伏せられなかった（12-23） */
+function aimMove(x, y, ts) {
   if (!aim) return;
   aim.moved = Math.max(aim.moved, Math.hypot(x - aim.sx, y - aim.sy));
-  const now = performance.now();
+  const now = ts ?? performance.now();
   aim.trail.push({ x, y, t: now });
   while (aim.trail.length > 2 && now - aim.trail[0].t > 140) aim.trail.shift();
   // カードは指についてくる（指で隠れないよう少し上）
@@ -4963,10 +4964,13 @@ function endAim() {
   aim = null;
 }
 /** 指を離した時：上に投げるように払ったら、矢印の先のマスへカードが飛んでいく。マスの上で離しても置ける。それ以外は取りやめ（発動ボタンがある時は残す） */
-function aimRelease(x, y) {
+function aimRelease(x, y, ts) {
   if (!aim) return;
-  const tr = aim.trail, first = tr[0], dt = Math.max(1, performance.now() - first.t), vy = (y - first.y) / dt;
-  const flick = aim.targets.length && (vy < -0.35 || (y - aim.sy < -70 && vy < -0.15));
+  // 速さは「最後に指が動いた時」までの140msで数える（離す直前に指が一瞬止まる・離した知らせが遅れて届く時も、払いと分かるように）。止まってから0.4秒以上たって離した時は、払いではなく「置いた」
+  const now = ts ?? performance.now(), tr = aim.trail, last = tr[tr.length - 1];
+  const recent = tr.filter(p => last.t - p.t <= 140), from = recent.length >= 2 ? recent[0] : tr[Math.max(0, tr.length - 2)];
+  const vy = (last.y - from.y) / Math.max(1, last.t - from.t), still = now - last.t > 400;
+  const flick = aim.targets.length && !still && (vy < -0.35 || (y - aim.sy < -70 && vy < -0.15));
   const onZone = aim.targets.find(t => { const r = t.el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
   // 魔法・罠：上に払うと、モンスターと同じように矢印の先のマスへ裏で伏せる（先輩 12-22「スワイプしたら伏せになるように」）。
   // 伏せられない時（魔法の発動だけできる時）は、今までどおり払って発動。マスの上で離した時は、発動かセットかを選ぶ
@@ -5147,7 +5151,7 @@ root.addEventListener('pointerdown', e => {
   const u = Number(el.dataset.uid);
   if (S.pending && S.pending.request.kind === 'cards' && S.pending.request.options.includes(u)) return;
   clearTimeout(handPress?.timer);
-  handPress = { u, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, fired: false };
+  handPress = { u, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, fired: false, t: e.timeStamp };
   // 長押し（動かさない）：効果を見る。選んだカードを引っ張る（指を動かす）と置く（下の pointermove）
   handPress.timer = setTimeout(() => {
     const hp = handPress; if (!hp || hp.u !== u) return;
@@ -5157,20 +5161,20 @@ root.addEventListener('pointerdown', e => {
   }, LONG_PRESS_MS);
 });
 root.addEventListener('pointermove', e => {
-  if (aim && aim.held) { aimMove(e.clientX, e.clientY); return; }
+  if (aim && aim.held) { aimMove(e.clientX, e.clientY, e.timeStamp); return; }
   if (handPress) {
     handPress.lx = e.clientX; handPress.ly = e.clientY;
     const dx = e.clientX - handPress.x, dy = e.clientY - handPress.y;
     // 選んで光っているカードは、長押しを待たずに指を動かしただけでついてくる（下に払う＝手札をしまう、は除く）
     if (!handPress.fired && selected === handPress.u && Math.hypot(dx, dy) > 8 && !(dy > 0 && dy > Math.abs(dx)) && handActs(handPress.u).length) {
-      clearTimeout(handPress.timer); handPress.fired = true; startAim(handPress.u, handPress.x, handPress.y); aimMove(e.clientX, e.clientY); return;
+      clearTimeout(handPress.timer); handPress.fired = true; startAim(handPress.u, handPress.x, handPress.y, handPress.t); aimMove(e.clientX, e.clientY, e.timeStamp); return;
     }
     if (!handPress.fired && Math.hypot(dx, dy) > 10) { clearTimeout(handPress.timer); handPress = null; }
   }
 });
 root.addEventListener('pointerup', e => {
   if (place && placeDown) { const dx = e.clientX - placeDown.x, dy = e.clientY - placeDown.y; placeDown = null; placeGesture(dx, dy, e.target); handPressFired = true; return; }
-  if (aim && aim.held) { aimRelease(e.clientX, e.clientY); handPressFired = true; handPress = null; return; }
+  if (aim && aim.held) { aimRelease(e.clientX, e.clientY, e.timeStamp); handPressFired = true; handPress = null; return; }
   if (aim && aimDown) { aimDown = null; aimTap(e.clientX, e.clientY, e.target); handPressFired = true; return; }
   if (handPress) { clearTimeout(handPress.timer); handPressFired = handPress.fired; handPress = null; }
 });
