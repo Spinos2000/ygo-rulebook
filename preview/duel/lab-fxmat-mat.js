@@ -155,6 +155,9 @@ const waveOff = (x, t) => { const e = .6 + .4 * Math.sin(t * .31 + 1.3 * Math.si
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /* ---------- マット本体：パネル・枠・矢印の光の地図（盤にも見比べにも同じものを使う） ---------- */
+// three の compileAsync は、組み立て中の材料を何度も見に行く。その間に材料や描く面を捨てると 'reading isReady' のエラーになる（chain-ask 844・演出係 12-24）→ 終わるまで捨てるのを待つ
+let compiling = 0; const lateDrop = [];
+const afterCompile = f => { if (compiling) lateDrop.push(f); else f(); };
 export class PanelMat {
   /* detail＝パネルの細かさ（1＝はじめの大きさ・2＝半分・3＝3分の1。隙間はどれも ごく細い線） */
   constructor({ w, h, renderer, fixed = -1, cellMin = 9, maxCells = 4200, detail = 1, shape = 'square', edge = 0, edgeAmp = 0 }) {
@@ -215,7 +218,7 @@ export class PanelMat {
     }
     for (const [k, fr] of this.frames) if (!seen.has(k)) { this.dropFrame(fr); this.frames.delete(k); }
   }
-  dropFrame(fr) { this.frameGroup.remove(fr.sh); fr.sh.geometry.dispose(); fr.sm.dispose(); }
+  dropFrame(fr) { this.frameGroup.remove(fr.sh); fr.sh.geometry.dispose(); afterCompile(() => fr.sm.dispose()); }
 
   /* 枠を光らせる／戻す */
   glow(key, on, kind) { const c = COL[kind] || (key && +String(key)[0] === 0 ? COL.own : COL.opp); if (on) this.litKeys.set(key, { c, t: this.now || 0 }); else this.litKeys.delete(key); }
@@ -389,9 +392,9 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     const hx = Math.max(-x0, x1), uw = Math.round(hx * 2), uh = y1 - y0, edge = uh / 2 * .3, amp = .42 * edge, mw = uw, mh = Math.round(uh + 2 * (2 * amp + 14));   // 左右の縁はまっすぐ・手前と奥の縁は波（波の幅の分だけ、上下に余白）
     const ox = 0, oy = Math.round((y0 + y1) / 2), key = mw + 'x' + mh + 'd' + detail + shape;
     if (!mat || key !== matSize) {
-      if (mat) { scene.remove(mat.g); mat.dispose(); }
+      if (mat) { scene.remove(mat.g); const old = mat; afterCompile(() => old.dispose()); }
       mat = new PanelMat({ w: mw, h: mh, renderer, detail, shape, edge, edgeAmp: amp }); matSize = key; scene.add(mat.g); globalThis.__pmat = mat;
-      if (!compiled && renderer.compileAsync) { compiled = 'wait'; renderer.compileAsync(scene, camera).catch(() => {}).finally(() => { compiled = 'done'; }); } // 最初の1コマで止まらないよう、シェーダーの組み立ては並行して先に済ませる（残り表57番・演出係 12-24）。済むまでは描かない（数十ms）
+      if (!compiled && renderer.compileAsync) { compiled = 'wait'; compiling++; renderer.compileAsync(scene, camera).catch(() => {}).finally(() => { compiled = 'done'; compiling--; if (!compiling) lateDrop.splice(0).forEach(f => { try { f(); } catch {} }); }); } // 最初の1コマで止まらないよう、シェーダーの組み立ては並行して先に済ませる（残り表57番・演出係 12-24）。済むまでは描かない（数十ms）
       mat.setLevels(mine ? DARK : BRIGHT, mine ? BRIGHT : DARK); mat.uni.uLevel.value.set(...mat.target);
       for (const f of pending.splice(0)) f(mat);
     }
@@ -449,7 +452,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   }
   const ready = f => { if (mat) f(mat); else pending.push(f); };
   const pos = p => typeof p === 'string' ? zonePos.get(p) || null : p || null;
-  function stop() { if (dead) return; dead = true; if (plate.p) { scene.remove(plate.p.root); plate.p.dispose(); plate.p = null; } cancelAnimationFrame(raf); style.remove(); canvas.remove(); if (mat) { scene.remove(mat.g); mat.dispose(); mat = null; } renderer.dispose(); const b = root.getElementById?.('board'); if (b) b.style.zIndex = ''; }
+  function stop() { if (dead) return; dead = true; if (plate.p) { scene.remove(plate.p.root); const pp = plate.p; afterCompile(() => pp.dispose()); plate.p = null; } cancelAnimationFrame(raf); style.remove(); canvas.remove(); if (mat) { scene.remove(mat.g); const old = mat; afterCompile(() => old.dispose()); mat = null; } afterCompile(() => renderer.dispose()); const b = root.getElementById?.('board'); if (b) b.style.zIndex = ''; }
   canvas.addEventListener('webglcontextlost', () => { console.warn('[電子パネル] 描く面が失われた'); stop(); });
   raf = requestAnimationFrame(frame);
   return {
