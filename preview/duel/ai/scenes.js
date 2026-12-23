@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-1345-e746100705';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-1345-e746100705';
-import { DECKS } from '../data/decks.js?v=20261223-1345-e746100705';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-1405-c3a57daf8c';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-1405-c3a57daf8c';
+import { DECKS } from '../data/decks.js?v=20261223-1405-c3a57daf8c';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -529,6 +529,12 @@ export const SCENES          = [
     first: 0, turn: 3, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER] }],
     steps: [{ name: '伏せ札を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
       { name: '「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go' }, shots: [1000, 2500, 4500] }],
+  },
+  {
+    id: 'pick-reopen', chainWait: 'wait', title: '選ぶ窓を閉じた後：楕円の真ん中が「PICK」になり、押すと選ぶ窓に戻る（マンジュ・ゴッド）', say: '残り表21番（12-23）：はい・いいえの窓を閉じると、楕円が灰色のNEXTのままで進めなかった',
+    check: '窓を閉じたら真ん中が PICK。押すと窓が戻る',
+    hold: true, sides: [{ hand: ['5900', FILLER], deck: ['6996'] }, { hand: [FILLER] }],
+    steps: [{ name: 'マンジュ・ゴッドを召喚（発動しますか？の窓）', spec: { do: 'summon', code: '5900' }, shots: [2500] }],
   },
   {
     id: 'pick-window', title: '選ぶ所（扇）：手札から選ぶ（軽量化）。扇のまま前に出て、真ん中の札の効果が読める', say: '手札の軽量化を発動。手札の扇で、デッキに加えるレベル7以上のモンスターを押して真ん中に出し→これを選ぶ',
