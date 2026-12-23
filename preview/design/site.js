@@ -63,7 +63,7 @@
   function edgeRGB(){ var d=document.createElement('i'); d.style.color='var(--edge)'; document.body.appendChild(d); var c=getComputedStyle(d).color; d.remove(); return c; }
   var DONE=new WeakSet();
   function thin(){
-    var e=edgeRGB(), all=document.body.getElementsByTagName('*');
+    var e=edgeRGB(), all=document.body.getElementsByTagName('*'); try{ mo.takeRecords(); }catch(_){} /* 色を測る<i>の出し入れを、自分の見張りが拾って run→thin を250msごとに回し続けていた（対戦のコマ落ち 12-23）。その知らせは捨てる */
     for(var i=0;i<all.length;i++){ var el=all[i]; if(DONE.has(el)) continue; DONE.add(el); if(el.matches(KEEP)) continue;
       var cs=getComputedStyle(el);
       /* 細い文字は使わない（先輩 12-04）：本文は500以上、13px以下の小さい文字と数字・英字（Oswald）は700以上 */

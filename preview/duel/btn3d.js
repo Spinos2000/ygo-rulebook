@@ -305,6 +305,10 @@ function frame(now) {
     const e = 1 - (1 - r.t) ** 3, s = r.size * e + 24; r.m.scale.set(s, s * (r.size > 100 ? 1 : .5), 1); r.m.material.opacity = (1 - r.t) * .85; }
   renderer.render(scene, cam);
 }
+/* 先に組み立てる（コマ落ち 12-23）：初めて出た時・初めて押した時に、シェーダーをその場で組み立てて画面が止まっていた（窓を閉じた時 0.13秒）。隠れている物も一度だけ見せて、裏で組み立てる。光の輪は1つ残して、消すたびに組み立て直さない */
+{ const keep = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ripTex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); keep.visible = false; root.add(keep);
+  const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
+  try { renderer.compileAsync(scene, cam).catch(() => { }); } catch { /* 先に組み立てるのは任意 */ } for (const o of hid) o.visible = false; }
 requestAnimationFrame(frame);
 return { stop() { alive = false; cv.remove(); renderer.dispose(); } };
 }
