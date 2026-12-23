@@ -46,7 +46,7 @@ function keepTags(b) {
   const k = fit ? (deg === PLAY ? fit.play : hv === 'normal' ? fit.rest : fit.cur || 1) : 1;
   const ns = [...b.querySelectorAll('[data-pile] .cnt, [data-pile] .pl')];
   for (const n of ns) n.style.translate = '';
-  for (const n of ns) if (getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
+  for (const n of ns) if (!n.style.display && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
   // 傾いた面の上なので、1回のずらしでは数pxずれる。測り直して、もう1回寄せる（12-23 自動点検：右端で2〜4px切れた）
   // 測るのは全部まとめて、動かすのも全部まとめて（札ごとに測ると、札の数だけ画面の計算をやり直して、配る時に0.09秒止まっていた・コマ落ち 12-23）
   const tx = ns.map(() => 0);
@@ -56,6 +56,9 @@ function keepTags(b) {
     ns.forEach((n, j) => { if (Math.abs(mv[j]) < .5) return; tx[j] += mv[j] / k; n.style.translate = `${tx[j].toFixed(1)}px 0`; });
   }
 }
+/** 数字の寄せは、次のコマの始め（描く前）にまとめて1回（描き直しのたびに盤面の中が変わるので、その場で測ると画面の計算をやり直していた・残り表5・7 12-23） */
+const ktQ = new Set(); let ktRaf = 0;
+function keepTagsSoon(b) { ktQ.add(b); if (!ktRaf) ktRaf = requestAnimationFrame(() => { ktRaf = 0; const bs = [...ktQ]; ktQ.clear(); for (const x of bs) if (x.isConnected) keepTags(x); }); }
 /** 操作の形・卓を見る形：決まった高さの枠（盤面のふだんの上端〜ボタンの欄の上）にぴったり収める大きさとずらし */
 function hvFit(b, r, d, dy, cy) {
   const rq = r.getBoundingClientRect(), top0 = rq.top + flatTop(b, r) - 4;
@@ -91,7 +94,7 @@ export function layTilt(b) {
   const w = b.offsetWidth, h = b.offsetHeight, r = b.closest('.droot'); if (!w || !h || !r || !b.querySelector('[data-pile]')) return;
   if (!b.dataset.tilt) {
     b.dataset.tilt = '1';
-    new MutationObserver(() => keepTags(b)).observe(b, { childList: true, subtree: true });
+    new MutationObserver(() => keepTagsSoon(b)).observe(b, { childList: true, subtree: true });
   }
   const cy = r.getBoundingClientRect().top + flatTop(b, r) + h / 2, dy = innerHeight / 2 - cy, key = [w, h, innerWidth, innerHeight].join();
   if (!fit || fit.key !== key || fit.b !== b) {
@@ -109,7 +112,7 @@ export function layTilt(b) {
   if (pend) pend.to = t;
   if (anim) anim.to = t;   // 動いている最中は、行き先だけ差しかえる（途中の見た目は動きの側が決める）
   else if (b.style.transform !== t) b.style.transform = t;
-  keepTags(b);
+  keepTagsSoon(b);
 }
 /** 角度を変える。場所を測れるように、形はすぐ変えて、見た目だけ次の描画から動かす。動き終わったら解決する */
 export function tiltTo(b, play) { return go(b, play ? PLAY : restDeg()); }

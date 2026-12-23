@@ -1,30 +1,55 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261223-2145-bb71363dd1';
-import { fullThink } from './ai/levels.js?v=20261223-2145-bb71363dd1';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261223-2145-bb71363dd1';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261223-2145-bb71363dd1';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261223-2145-bb71363dd1';
-import { createFxPlugin } from './fx-plugin.js?v=20261223-2145-bb71363dd1';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261223-2145-bb71363dd1';
-import { sigKey } from './sig.js?v=20261223-2145-bb71363dd1';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261223-2145-bb71363dd1';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261223-2145-bb71363dd1';
-import { firstEntrance } from './aces.js?v=20261223-2145-bb71363dd1';
-import { RULINGS } from './data/rulings.js?v=20261223-2145-bb71363dd1';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261223-2145-bb71363dd1';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261223-2145-bb71363dd1';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261223-2145-bb71363dd1';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261223-2155-9fea9f284c';
+import { fullThink } from './ai/levels.js?v=20261223-2155-9fea9f284c';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261223-2155-9fea9f284c';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261223-2155-9fea9f284c';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261223-2155-9fea9f284c';
+import { createFxPlugin } from './fx-plugin.js?v=20261223-2155-9fea9f284c';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261223-2155-9fea9f284c';
+import { sigKey } from './sig.js?v=20261223-2155-9fea9f284c';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261223-2155-9fea9f284c';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261223-2155-9fea9f284c';
+import { firstEntrance } from './aces.js?v=20261223-2155-9fea9f284c';
+import { RULINGS } from './data/rulings.js?v=20261223-2155-9fea9f284c';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261223-2155-9fea9f284c';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261223-2155-9fea9f284c';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261223-2155-9fea9f284c';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261223-2145-bb71363dd1';
+import { joinSiteRoom } from './net/site-room.js?v=20261223-2155-9fea9f284c';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261223-2145-bb71363dd1';
-import { CARD_POOL } from './data/cardpool.js?v=20261223-2145-bb71363dd1';
-import { DECKS } from './data/decks.js?v=20261223-2145-bb71363dd1';
-import { SCRIPTS } from './cards/index.js?v=20261223-2145-bb71363dd1';
+} from './engine/game.js?v=20261223-2155-9fea9f284c';
+import { CARD_POOL } from './data/cardpool.js?v=20261223-2155-9fea9f284c';
+import { DECKS } from './data/decks.js?v=20261223-2155-9fea9f284c';
+import { SCRIPTS } from './cards/index.js?v=20261223-2155-9fea9f284c';
+
+/* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
+ * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
+ * 描き直し（render）の間は、寸法を読む仕事を「読む」「書く」に分けて覚え、描き直しの終わりに「全部読む→全部書く」をまとめて1回する（段＝phase の小さい順）。
+ * 描き直しの外で呼ばれた時は、今までどおりその場でする。途中で寸法が要る所は layNow() で先に済ませる */
+let layDepth = 0;
+const layQ = new Map();
+function layJob(key, phase, read, write, first = false) {
+  if (!layDepth) { layNow(); write(read()); return; }
+  layQ.set(key, { phase, read, write, first });
+}
+function layNow() {
+  for (let g = 0; layQ.size && g < 6; g++) {
+    let ph = Infinity; for (const j of layQ.values()) ph = Math.min(ph, j.phase);
+    const js = []; for (const [k, j] of layQ) if (j.phase === ph) { js.push(j); layQ.delete(k); }
+    const vs = js.map(j => { try { return { v: j.read() }; } catch (e) { console.error(e); return null; } });
+    for (const pass of [true, false]) js.forEach((j, i) => { if (vs[i] && !!j.first === pass) try { j.write(vs[i].v); } catch (e) { console.error(e); } }); // first の仕事（下の高さと卓の傾き）を先に書く：ほかの仕事が書く前なら、傾きの読みで画面の計算をやり直さない
+  }
+}
+/** 急がない寸法の仕事は、次のコマの始め（描く前）にまとめて */
+const rafQ = new Map(); let rafT = 0;
+function rafJob(key, fn) { rafQ.set(key, fn); if (!rafT) rafT = requestAnimationFrame(() => { rafT = 0; const fs = [...rafQ.values()]; rafQ.clear(); for (const f of fs) try { f(); } catch (e) { console.error(e); } }); }
+function layBatch(fn) { layDepth++; try { return fn(); } finally { if (--layDepth === 0) layNow(); } }
+/** 値が同じ時は書かない（同じ値でも書くと、画面の計算のやり直しの印が付く） */
+const setVar = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1499,7 +1524,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261223-2145-bb71363dd1', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261223-2155-9fea9f284c', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1722,6 +1747,7 @@ function renderTargets() {
   // No.26：盤面が動いても（手札の開け閉め・画面のスクロールなど）、対象の枠と矢印がカードからずれないように、出ている間は測り直し続ける
   tgFollowT = setTimeout(() => { if (S && ROOT && ROOT.querySelector('.droot')) renderTargets(); }, 250);
   if (!layer) { layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); layer.setAttribute('class', 'tg-layer'); layer.setAttribute('aria-hidden', 'true'); $('.droot').appendChild(layer); }
+  layNow(); // 札の場所を測る前に、まとめていた寸法の仕事を済ませる
   const mid = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
   // 先輩 12-21：対象の札が場から無くなった時点で、矢印（と枠）を消す。墓地・除外の山の一番上に見えている札は『場の札』ではない
   const onField = u => { const c = S.cards[u]; if (!c || !['mzone', 'emz', 'szone', 'fzone'].includes(c.zone)) return null; const e = ROOT.querySelector(`#board [data-uid="${u}"]`); return e && !e.closest('[data-pile]') ? e : null; };
@@ -2372,16 +2398,30 @@ function renderSide() {
     el.querySelector('.who').textContent = NAME(p);
     const lp = el.querySelector('.lp');
     tweenLp(lp, p, P.lp);
-    if (P.lp < lastLp[p]) { lp.classList.remove('hit'); void lp.offsetWidth; lp.classList.add('hit'); }
+    if (P.lp < lastLp[p]) { lp.classList.remove('hit'); requestAnimationFrame(() => lp.classList.add('hit')); } // 揺れを始め直すのは次のコマで（その場で寸法を読むと画面の計算をやり直す）
     else if (P.lp > lastLp[p]) lp.classList.remove('hit');
     lastLp[p] = P.lp;
   });
   { const r = $('.droot'); if (r) { const live = S.winner === null; r.classList.toggle('hn-on', HN); r.classList.toggle('turn-me', live && S.turnPlayer === ME()); r.classList.toggle('turn-opp', live && S.turnPlayer !== ME()); } } // どちらの番か：LPの欄とその人のマスの枠の色（先輩 12-16）
   tickClock();
-  $('#hand0').innerHTML = renderHand(ME());
-  $('#hand1').innerHTML = renderHand(OPP());
+  morphKids($('#hand0'), renderHand(ME()));
+  morphKids($('#hand1'), renderHand(OPP()));
   fanOut($('#hand0')); if (!HN) fanOut($('#hand1')); // 新しい手札の形（hn-on）では相手の欄の札は出さない（卓の奥の扇 hnOppFan）ので、並べる計算は要らない（画面の計算が1回へる・コマ落ち 12-23）
   hnBarSync();
+}
+/** 手札の札を作り直さずに中身だけ合わせる（残り表5 12-23）：札の並び（data-uid）が同じなら、札の要素はそのままで属性と中身だけ書きかえる。
+ * 作り直すと、押した札（フォーカス中）を消すたびに画面の計算をその場でやり直し、立体の手札も札ごとの部品を作り直していた。並びが変わった時は今までどおり作り直す */
+function morphKids(el, html) {
+  if (!el) return;
+  const t = document.createElement('template'); t.innerHTML = html;
+  const nk = [...t.content.children], ok = [...el.children];
+  if (!ok.length || nk.length !== ok.length || t.content.childNodes.length !== nk.length || el.childNodes.length !== ok.length || nk.some((n, i) => n.tagName !== ok[i].tagName || n.getAttribute('data-uid') !== ok[i].getAttribute('data-uid') || n.getAttribute('data-uid') == null)) { el.innerHTML = html; return; }
+  nk.forEach((n, i) => {
+    const o = ok[i];
+    for (const a of [...o.attributes]) if (!n.hasAttribute(a.name)) o.removeAttribute(a.name);
+    for (const a of n.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+    if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML;
+  });
 }
 /** 手札を扇形に並べる：少しずつ重ね、両端ほど傾けて下げる。枚数が増えたら重なりを深くして横幅に収める */
 function fanOut(el) {
@@ -2392,12 +2432,15 @@ function fanOut(el) {
   const fresh = cs.filter(c => !c.style.getPropertyValue('--tx'));
   for (const c of fresh) c.style.transition = 'none';
   if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => { for (const c of fresh) c.style.transition = ''; }));
-  const W = parseFloat(getComputedStyle(el).getPropertyValue('--cw')) || 84;
+  layJob('fan:' + (el.id || 'x'), 1, () => [parseFloat(getComputedStyle(el).getPropertyValue('--cw')) || 84, el.clientWidth], ([W, ew]) => fanPut(el, cs, W, ew)); // 寸法は描き直しの終わりにまとめて読む（残り表5・7）
+}
+function fanPut(el, cs, W, ew) {
+  const n = cs.length;
   const opp = el.classList.contains('opp');
   const spread = Math.min(30, n * 4.5);
   // 傾けた分だけ端のカードが外へはみ出すので、その分を差し引いて横幅に収める
   const spill = W * 86 / 59 * (opp ? 0.6 : 1.6) * Math.sin(spread / 2 * Math.PI / 180);
-  const step = n > 1 ? Math.max(8, Math.min(W * (opp ? 0.5 : 0.66), (el.clientWidth - W - spill * 2 - 8) / (n - 1))) : 0;
+  const step = n > 1 ? Math.max(8, Math.min(W * (opp ? 0.5 : 0.66), (ew - W - spill * 2 - 8) / (n - 1))) : 0;
   cs.forEach((c, i) => {
     const t = n === 1 ? 0 : i / (n - 1) - 0.5;
     c.style.setProperty('--tx', (t * step * (n - 1)).toFixed(1) + 'px');
@@ -2685,9 +2728,9 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261223-2145-bb71363dd1';
+const DUEL_BUILD = '20261223-2155-9fea9f284c';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
-const NET_BUILD = 'net-b9722be4a3';
+const NET_BUILD = 'net-e8b5ca1428';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? NET_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -3193,7 +3236,7 @@ function renderLog() {
   // 記録が変わった時だけ作り直す（毎回200行を作り直すと、遅い端末で1押しあたり約0.03秒かかった・コマ落ち 12-23）
   { const L = S.log, k = L.length + '|' + (L.length ? L[L.length - 1].text : '') + '|' + ME(); if (el.__k === k && el.__s === S && el.childElementCount) return; el.__k = k; el.__s = S; }
   el.innerHTML = S.log.slice(-200).map(l => `<li class="${l.text.startsWith('―') ? 'turn' : ''}">${linkNames(esc(WHO(l.text)), RUL_NAMES)}</li>`).join('');
-  el.scrollTop = el.scrollHeight;
+  rafJob('log', () => { el.scrollTop = el.scrollHeight; }); // 一番下へ送るのは次のコマの始めに（scrollTop を書くと、その場で画面の計算をやり直すため）
 }
 
 
@@ -3280,7 +3323,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261223-2145-bb71363dd1')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261223-2155-9fea9f284c')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -3338,11 +3381,15 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   const sd = $('#surrenderDock'), sg = ov.querySelector('[data-hn="surrender"]'); if (sd && sg) { sg.disabled = sd.hidden; const armed = sd.classList.contains('armed'); sg.classList.toggle('armed', armed); sg.firstChild.textContent = armed ? 'AGAIN?' : 'SURRENDER'; }
   const ap = $('#autoPassBtn'), ab = $('#ovMenuX [data-hn="auto"]'); if (ap && ab) { ab.setAttribute('aria-pressed', ap.getAttribute('aria-pressed') || 'true'); ab.querySelector('.ov-auto-st').textContent = ap.dataset.st === '切' ? 'OFF' : 'ON'; }
   const xb = $('#exitBtn'), xe = $('#ovMenuX [data-hn="exit"]'); if (xb && xe) xe.hidden = xb.hidden;
-  { const vo = ov.querySelector(ov.dataset.mode === 'q' ? '.ov-q' : '.ov-n'); let oh = (vo && vo.offsetHeight) || 71; // 下をよける高さ＝楕円の高さ＋余白。ただし、正円と輪のはみ出しも含めた「見た目の上の端」より上まで（先輩 12-21：長い板の最後の行が、下のボタンの後ろに隠れた）
+  // 楕円の高さ・見た目の上の端・手札の欄の高さを測って、下をよける高さ（--hn-b）と手札の高さ（--hn-t）を決める。描き直しの間は、終わりにまとめて1回だけ測る（layJob）
+  layJob('hnb', 1, () => { const vo = ov.querySelector(ov.dataset.mode === 'q' ? '.ov-q' : '.ov-n'); const oh = (vo && vo.offsetHeight) || 71; // 下をよける高さ＝楕円の高さ＋余白。ただし、正円と輪のはみ出しも含めた「見た目の上の端」より上まで（先輩 12-21：長い板の最後の行が、下のボタンの後ろに隠れた）
     let vis = 0; try { const ih = (root.getRootNode().host || document.documentElement).clientHeight || innerHeight; for (const e of [vo, ...ov.querySelectorAll('.ov-c, [class*="ring"]')]) { if (!e) continue; const q = e.getBoundingClientRect(); if (q.height > 0 && q.width > 0) vis = Math.max(vis, ih - q.top + 10); } } catch { /* 測れない時は今までの値 */ }
-    { const k = (ov.dataset.mode || 'n') + (nar ? 'N' : 'W'), m = root.__hnbMax && root.__hnbMax.k === k ? root.__hnbMax : (root.__hnbMax = { k, oh: 0, vis: 0 }); m.oh = Math.max(m.oh, oh); m.vis = Math.max(m.vis, vis); oh = m.oh; vis = m.vis; } // 楕円の中身が変わって高さが少し変わっても、手札・板が上下に動かない（先輩 12-21）：形ごとに一番大きい値を使い続ける
-    { const tr = $('#tray'); root.style.setProperty('--hn-t', nar && tr && !root.classList.contains('hv-look') ? (tr.offsetHeight || 0) + 'px' : '0px'); } // 手札を上げている間は、チェーンの窓を手札の扇の上に出す（先輩 12-21）
-    root.style.setProperty('--hn-b', nar ? (vis > oh + 26 ? 'max(calc(' + (oh + 26) + 'px + env(safe-area-inset-bottom, 0px)), ' + Math.round(vis) + 'px)' : 'calc(' + (oh + 26) + 'px + env(safe-area-inset-bottom, 0px))') : '0px'); } // ボタンは下の端へ、手札はそのすぐ上
+    const tr = $('#tray'), th = nar && tr && !root.classList.contains('hv-look') ? (tr.offsetHeight || 0) : 0; // 手札を上げている間は、チェーンの窓を手札の扇の上に出す（先輩 12-21）
+    return { oh, vis, th, k: (ov.dataset.mode || 'n') + (nar ? 'N' : 'W') };
+  }, ({ oh, vis, th, k }) => {
+    { const m = root.__hnbMax && root.__hnbMax.k === k ? root.__hnbMax : (root.__hnbMax = { k, oh: 0, vis: 0 }); m.oh = Math.max(m.oh, oh); m.vis = Math.max(m.vis, vis); oh = m.oh; vis = m.vis; } // 楕円の中身が変わって高さが少し変わっても、手札・板が上下に動かない（先輩 12-21）：形ごとに一番大きい値を使い続ける
+    setVar(root, '--hn-t', th + 'px');
+    setVar(root, '--hn-b', nar ? (vis > oh + 26 ? 'max(calc(' + (oh + 26) + 'px + env(safe-area-inset-bottom, 0px)), ' + Math.round(vis) + 'px)' : 'calc(' + (oh + 26) + 'px + env(safe-area-inset-bottom, 0px))') : '0px'); }); // ボタンは下の端へ、手札はそのすぐ上
 }
 /** YES のあと（COLO 12-22）：発動できる札が1枚ならそのまま発動。2枚以上なら、確認の上に札の名前のボタンを並べて選ぶ（押した札で発動） */
 let yesPickS = null;
@@ -3469,7 +3516,11 @@ function hnOppFan() {
   const bd = $('#board'); if (!bd || !S) return;
   bd.querySelectorAll('.hn-ofan').forEach(e => e.remove());
   const n = S.players[OPP()].hand.length; if (!n) return;
-  const ow = bd.clientWidth * (narrow() ? .128 : .065), oh = ow * 86 / 59;
+  layJob('ofan', 1, () => bd.clientWidth, bw => { if (bd.isConnected) hnOppFanPut(bd, n, bw); }); // 卓の幅は描き直しの終わりにまとめて読む（残り表5・7）
+}
+function hnOppFanPut(bd, n, bw) {
+  bd.querySelectorAll('.hn-ofan').forEach(e => e.remove());
+  const ow = bw * (narrow() ? .128 : .065), oh = ow * 86 / 59;
   const wrap = document.createElement('div'); wrap.className = 'hn-ofan'; wrap.style.top = oppRise ? '30%' : oppBaseTop();
   // 先輩の3つの条件（12-18）：①手札は扇型 ②相手にとって左が奥・右が手前（先輩から見て左の札ほど手前）③プレイマットに対して垂直に立つ（卓と同じ3D座標の中）
   // 確認用：&oppord=top で逆（先輩から見て右の札ほど手前）。&oppfan=left も同じ（逆）
@@ -3489,6 +3540,7 @@ let oppRise = false;
 function oppBaseTop() { return narrow() ? '2%' : '-4%'; }
 function closeFan() { if (fan) { if (fan.restore) fan.restore(); fan.layer.remove(); fan = null; } }
 function openFan() {
+  layNow(); // 手札・山の場所を測る前に、まとめていた寸法の仕事を済ませる
   const r = S.pending.request, key = JSON.stringify([S.step, r.prompt, r.options, S.pending.answers.length]);
   if (fan && fan.key === key) return;
   closeFan();
@@ -4352,7 +4404,7 @@ function renderZonePick() {
     tip.innerHTML = `<b>${esc(WHO(fp.prompt))}</b><small>光っているカードを押して選ぶ（${n}）${fp.max > 1 ? `・選んだ数 ${pick.length}` : ''}</small>`
       + (fp.max > 1 || fp.min === 0 ? `<span class="fp-btns">${fp.min === 0 ? '<button type="button" class="btn small" data-fp="skip">選ばない</button>' : ''}${fp.max > 1 ? `<button type="button" class="btn small primary" data-fp="ok"${ok ? '' : ' disabled'}>決定</button>` : ''}</span>` : '');
     if (!narrow()) placeTip(tip); // PC：ページ上の帯に出す
-    else { const b = $('#board'); if (b) { tip.classList.remove('top-line'); const r = b.getBoundingClientRect(), h = tip.getBoundingClientRect().height; tip.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - h - 8)) + 'px'; } } // スマホ：盤面のカードを隠さないように、盤面のすぐ下に出す
+    else { const b = $('#board'); if (b) { layNow(); tip.classList.remove('top-line'); const r = b.getBoundingClientRect(), h = tip.getBoundingClientRect().height; tip.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - h - 8)) + 'px'; } } // スマホ：盤面のカードを隠さないように、盤面のすぐ下に出す
     done(); return;
   }
   const zp = fxSoon() || fxN > 0 ? null : zonePick();
@@ -4508,7 +4560,7 @@ function hvApply(mode) {
   ROOT.querySelectorAll('#hvSwitch [data-hv]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hv === mode)));
   if (mode === hvm) return;
   hvm = mode;
-  measureBottom(); // ボタンの欄の置き場が変わった後の高さを先に測る（盤面の収まる枠はそこから決まる）
+  measureBottom(true); // ボタンの欄の置き場が変わった後の高さを先に測る（盤面の収まる枠はそこから決まる）。すぐ後の傾けが使うので、その場で測る
   const p = setHv($('#board'), mode);
   // 傾けが終わったら、発動の光・つながりの光・チェーンの鎖が札に合うように作り直す（画面の形が変わった時と同じ）
   Promise.resolve(p).then(() => { try { window.dispatchEvent(new Event('resize')); } catch { /* 光は任意 */ } });
@@ -4560,26 +4612,32 @@ function dockBaseFor(real, calm = true) {
   if (!dockBase.h && calm && real > 0) dockBase.h = real;
   return dockBase.h || real;
 }
-function measureBottom() {
+function measureBottom(now = false) {
   const r = $('.droot'), t = $('#tray'), d = $('#dock'); if (!r || !t || !d) return;
-  const dh = Math.ceil(d.getBoundingClientRect().height);
-  r.style.setProperty('--dock-h', dh + 'px');
-  const bh = narrow() ? (trayOpen ? Math.ceil(t.getBoundingClientRect().height) : dh + 62) : dh;
-  r.style.setProperty('--bottom-h', bh + 'px');
-  const b = $('#board');
-  if (b && narrow()) {
-    const top = typeof flatTop === 'function' ? flatTop(b, r) : b.getBoundingClientRect().top - r.getBoundingClientRect().top;
-    const nbh = Math.max(260, Math.floor(window.innerHeight - top - dockBaseFor(dh, (typeof hvm === 'undefined' || hvm === 'normal') && (!S || (!S.chain.length && !S.pending && S.winner === null))) - 8)) + 'px';
-    // No.35（ボスの報告：ほとんどの演出でカードがずれる）：スマホのブラウザのバーが出入りすると画面の高さが変わり、盤面が伸び縮みしてマスが動く。
-    // 演出の写しは始めに測った場所に描くので、演出の間は盤面の高さを変えず、終わった時に合わせる（fxBlock）
-    if (fxN > 0 && r.style.getPropertyValue('--board-h') && r.style.getPropertyValue('--board-h') !== nbh) boardHeld = true;
-    else r.style.setProperty('--board-h', nbh); // No.11：盤面はボタンの欄の高さが変わっても伸び縮みしない
-  } else if (b) {
-    // マスの幅 × 86/59 がカードの高さ。段はその半分
-    const w = b.clientWidth - 16, zw = (w - 6 * 5) / 6.48;
-    r.style.setProperty('--hr', Math.max(16, Math.round(zw * 86 / 59 / 2 - 2)) + 'px');
-  }
-  if (typeof layTilt === 'function') layTilt(b);
+  // 寸法を読むのは、描き直しの終わりにまとめて1回（残り表5・7・8）。手札の見え方を変える時（now）は、その場で測る（すぐ後の傾けがこの値を使う）
+  if (now) layNow();
+  const read = () => {
+    const dh = Math.ceil(d.getBoundingClientRect().height), nar = narrow(), b = $('#board');
+    return { dh, nar, b, th: nar && trayOpen ? Math.ceil(t.getBoundingClientRect().height) : 0, top: b && nar ? (typeof flatTop === 'function' ? flatTop(b, r) : b.getBoundingClientRect().top - r.getBoundingClientRect().top) : 0, bw: b && !nar ? b.clientWidth : 0 };
+  };
+  const write = ({ dh, nar, b, th, top, bw }) => {
+    setVar(r, '--dock-h', dh + 'px');
+    const bh = nar ? (trayOpen ? th : dh + 62) : dh;
+    setVar(r, '--bottom-h', bh + 'px');
+    if (b && nar) {
+      const nbh = Math.max(260, Math.floor(window.innerHeight - top - dockBaseFor(dh, (typeof hvm === 'undefined' || hvm === 'normal') && (!S || (!S.chain.length && !S.pending && S.winner === null))) - 8)) + 'px';
+      // No.35（ボスの報告：ほとんどの演出でカードがずれる）：スマホのブラウザのバーが出入りすると画面の高さが変わり、盤面が伸び縮みしてマスが動く。
+      // 演出の写しは始めに測った場所に描くので、演出の間は盤面の高さを変えず、終わった時に合わせる（fxBlock）
+      if (fxN > 0 && r.style.getPropertyValue('--board-h') && r.style.getPropertyValue('--board-h') !== nbh) boardHeld = true;
+      else setVar(r, '--board-h', nbh); // No.11：盤面はボタンの欄の高さが変わっても伸び縮みしない
+    } else if (b) {
+      // マスの幅 × 86/59 がカードの高さ。段はその半分
+      const w = bw - 16, zw = (w - 6 * 5) / 6.48;
+      setVar(r, '--hr', Math.max(16, Math.round(zw * 86 / 59 / 2 - 2)) + 'px');
+    }
+    if (typeof layTilt === 'function') layTilt(b);
+  };
+  if (now) write(read()); else layJob('mb', 1, read, write, true); // 欄の高さが後で変わった時は、ResizeObserver（#dock・#tray）がもう一度測る
 }
 /** 手札をしまった時の裏向きの束（操作の形）。枚数だけ見せる（中身は見せない）。手札が増減した時だけ作り直す */
 function renderHandHold() {
@@ -4684,7 +4742,8 @@ function render() {
   fxRec('render', null);
   if (fan && !(S.pending && !isRemote(S.pending.request.player) && isDeckPick(S.pending.request) && !(deckCh && deckCh.p === S.pending))) closeFan();
   canAct = new Set(S.pending || oppWaiting() ? [] : activatableList(S, actorOf(S)).map(a => a.uid)); calcLocks();
-  renderBoard(); renderSide(); renderTop(); renderChain(); renderTargets(); tombAuto(); renderZonePick(); renderDetail(); renderLog(); renderDock(); const sheetHeld = fxSoon(); renderSheets(sheetHeld); autoTray(); renderHandHold(); // シャカパチは手札をゆっくりなぞった時だけ（罠が来た時などの自動の演出はしない）
+  let sheetHeld = false;
+  layBatch(() => { renderBoard(); renderSide(); renderTop(); renderChain(); renderTargets(); tombAuto(); renderZonePick(); renderDetail(); renderLog(); renderDock(); sheetHeld = fxSoon(); renderSheets(sheetHeld); autoTray(); renderHandHold(); }); // 寸法を読む仕事は、ここの終わりにまとめて1回（残り表5・7・8） // シャカパチは手札をゆっくりなぞった時だけ（罠が来た時などの自動の演出はしない）
   castSync();
   glowSync();
   linkSync();
