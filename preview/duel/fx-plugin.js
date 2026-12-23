@@ -615,20 +615,24 @@ export function createFxPlugin(deps = {}) {
   }
 
   /** 描く準備。シェーダーは裏で作るので時間がかかっても画面は止まらない。演出が始まったら中断して、終わってからやり直す */
-  async function prepared(stage, mod, row) {
+  async function prepared(stage, mod, row, opts = {}) {
+    opts.keepLive = true;
     if (row.hold) { while (playing) await sleep(200); return mod.prepare(); } // hold:true＝自分で描く面を持つ「残る演出」
     for (;;) {
       while (playing) await sleep(200);
-      if ((await stage.prepare(row.part, mod, { keepLive: true })) !== false) return;
+      if ((await stage.prepare(row.part, mod, opts)) !== false) return;
       await sleep(200);
     }
   }
-  const loadPart = (name, row) => {
+  const prepOpts = new Map();   // 準備のしかた（calm＝押した直後を避けて裏で進める。押されて今すぐ要る時は false にする）
+  const loadPart = (name, row, bg) => {
+    if (parts.has(name) && !bg) { const o = prepOpts.get(name); if (o) o.calm = false; }   // 先に裏で始めていても、要る時は待たせない
     if (!parts.has(name)) {
+      const popts = { calm: !!bg }; prepOpts.set(name, popts);
       parts.set(name, (async () => {
         const [stage, mod] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, `演出（${name}）`);
         if (mod.load) await withTimeout(Promise.resolve(mod.load()), prepMs, `演出の絵（${name}）`);
-        await withTimeout(Promise.resolve(prepared(stage, mod, row)), prepMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
+        await withTimeout(Promise.resolve(prepared(stage, mod, row, popts)), prepMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
         if (row.hold) loaded.set(name, mod);
         return { stage, mod, file: row.part, hold: !!row.hold };
       })().catch(e => { log(`${name}：読めない→今の演出`, e && e.message); return null; }));
@@ -658,7 +662,7 @@ export function createFxPlugin(deps = {}) {
       if (needGlow) { await loadGlow(); await sleep(warmGapMs); } // 効果発動の光もどの対戦でも使う
       if (needChain) { await loadChain(); await sleep(warmGapMs); } // チェーンの演出（2つ以上積まれた時）もどの対戦でも使う
       if (needLink) { await loadLink(); await sleep(warmGapMs); } // つながりの光（装備・ユニオン・永続罠）もどの対戦でも使う
-      for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
+      for (const n of list) { await loadPart(n, rowOf(n), true); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
   }
 

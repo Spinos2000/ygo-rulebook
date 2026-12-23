@@ -82,10 +82,10 @@ const tick = () => new Promise(ok => setTimeout(ok, 30));
  * faces＝[描く面, 描き先, 層, 環境]、steps＝場面を進める関数（途中で増える物・点いたり消えたりする明かりの組み合わせも先に作る）。
  * stopped() が true になったら（演出が始まった）そこでやめて false
  */
-export async function compileBit(scene, camera, faces, steps, stopped) {
+export async function compileBit(scene, camera, faces, steps, stopped, opts) {
   const gone = () => !!stopped?.();
   let last = performance.now();
-  const breathe = async () => { if (performance.now() - last < 40) return; await tick(); last = performance.now(); };
+  const breathe = async () => { if (performance.now() - last < 40) return; await tick(); if (opts?.calm) await globalThis.__fxCalm?.(500, 3000); last = performance.now(); };   // 裏の準備は、押した直後を避ける
   const empty = new THREE.Scene();
   // 切り抜き面を使う素材は、面の数が違うと別のシェーダーになる。three はその数を「直前に描いた時の値」で決めるので、空の場を1回描いて合わせる
   const count = (R, n) => { R.clippingPlanes = Array.from({ length: n }, () => new THREE.Plane()); R.render(empty, camera); R.clippingPlanes = []; };
@@ -440,13 +440,13 @@ export function battlePart(cfg) {
       waiting: () => manual && putTime === null,
       layout() {},
       /** 描く前に、シェーダーを裏で用意する（compileBit）。主な場面の本番の描画も1つずつして、間で画面に順番を返す */
-      async compile(stopped) {
+      async compile(stopped, opts) {
         const was = quiet, empty = new THREE.Scene(), at = [.25, .5, .8].map(k => LEAD + fx.end * k);
         if (picking) putTime = fx.hold;
         const faces = [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env], ...(cfg.core ? [[high.r, null, 2, env]] : []), ...(FMP === '0' ? [] : [[high.r, (fmDummy ||= new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), fmDummy), 3, null, THREE.NoToneMapping]])];   // 卓の点にする真上撮り（層3）も
         // 始まりと終わりの場面も見る（明かりが消えている間は別の部品になる。抜けると発動の出だしで止まる）
         const steps = [1, LEAD + fx.end * .02, ...at, LEAD + fx.end * .97].map(a => () => { quiet = true; globalThis.__fxQuiet = true; try { frame(a); } finally { quiet = was; globalThis.__fxQuiet = false; } }); // 描かずにその場面へ進める（__fxQuiet＝裏の用意の最中。重い下準備を、ここでその場で済ませない）
-        if (!(await compileBit(scene, camera, faces, steps, stopped))) return;
+        if (!(await compileBit(scene, camera, faces, steps, stopped, opts))) return;
         // 光のにじみなどの仕上げの分と、主な場面の描画。ここで描くので、この後の draw() は描かない
         for (const draw of [() => low.post.render(empty, camera), () => highPost().render(empty, camera), ...at.map(a => () => frame(a))]) {
           if (stopped?.()) return;

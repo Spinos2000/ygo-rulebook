@@ -69,6 +69,12 @@ export function release(p) {
   });
 }
 
+/* 指で押した直後は、裏の用意（演出の準備）を進めない：押した所と重なると0.3秒以上止まる（12-23）。calm(ms, max)＝最後に押してから ms たつまで、最長 max 待つ */
+let lastIn = -1e9;
+for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'keydown', 'wheel', 'click']) addEventListener(ev, () => { lastIn = performance.now(); }, { capture: true, passive: true });
+export const calm = async (ms = 1200, max = 8000) => { const t0 = performance.now(); while (performance.now() - lastIn < ms && performance.now() - t0 < max) await new Promise(ok => setTimeout(ok, 100)); };
+globalThis.__fxCalm = calm;
+
 let live = null, raf = 0, hide = 0, token = 0, unwatch = null;
 function clear() {
   token++; cancelAnimationFrame(raf); clearTimeout(hide); unwatch?.(); unwatch = null;
@@ -79,6 +85,8 @@ function clear() {
  *  opts.keepLive＝演出を出している最中なら何もしない（描く面は1組なので、出ている演出を消さない）。返り値 false＝準備していない（後でもう一度） */
 export async function prepare(file, mod, opts) {
   if (opts?.keepLive && live) return false;
+  if (opts?.calm) await calm(1500, 10000);   // 裏の準備（opts.calm は、押した時に false になる＝すぐ要る時は待たない）
+  if (opts?.keepLive && live) return false;
   clear();
   const { renderer, post } = stageCore();
   const p = make(mod, null);
@@ -86,12 +94,14 @@ export async function prepare(file, mod, opts) {
     // 裏の用意は、描く時と同じ条件（描き先・光）で頼む。自分の描く面を持つ部品（lab-battle45.js）は compile() を持つ
     let job;
     await new Promise(ok => setTimeout(ok, 30)); // 部品を作る重さと、裏の用意の依頼を分ける
+    if (opts?.calm) await calm(800, 6000);
     if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; }
-    if (p.part.compile) job = p.part.compile(() => !!(opts?.keepLive && live));
+    if (p.part.compile) job = p.part.compile(() => !!(opts?.keepLive && live), opts);
     else { renderer.setRenderTarget(post.target); job = renderer.compileAsync(p.scene, p.camera); renderer.setRenderTarget(null); }
     await Promise.race([job, new Promise(ok => setTimeout(ok, 20000))]);
   } catch (e) { console.warn('[演出] 裏での用意ができない→描く時に作る', e && e.message || e); }
   if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; } // 待つ間に演出が始まった
+  if (opts?.calm) await calm(800, 4000);
   p.part.draw(p.part.end / 3);
   p.scene.traverse(o => { o.visible = true; o.frustumCulled = false; });
   p.render();
