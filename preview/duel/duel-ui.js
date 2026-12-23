@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-0523-ca86ee9b21';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-0651-2d863384c1';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1117,7 +1117,6 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad > span:first-child { font-size: 1.5em; color: #fff3d4; text-shadow: 0 0 .1em rgba(255,200,90,.5) }
 @media (min-width: 861px) { :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad { font-size: 1.5em } }   /* 残り表42番（12-23）：PCで、場の札の攻守の数字が小さすぎる（約4.7px）。PCだけ1.5倍にする（スマホは変えない） */
 @media (max-width: 860px) { :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad { font-size: 1.25em } }   /* 残り表61番（12-23）：スマホ(390)で場の札の攻守の数字が約5pxで読めなかった（ラーの上がった数字など）。PCの約1.5倍と同じ考えで、スマホは約1.25倍（札の幅に収まる範囲） */
-@media (max-width: 860px) { :is(#board, .fly-layer) .zone > .card:not(.back) .tb { top: 62% } :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad { position: absolute; inset: 0; transform: none; flex-direction: column; justify-content: center; gap: 0; line-height: .95 } :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad > span:first-child { font-size: 1.9em } :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad > span:last-child { font-size: 1.25em } :is(#board, .fly-layer) .zone > .card.def:not(.back) .tb .ad > span:last-child { font-size: 2.1em } }   /* 残り表61番（12-24 ルール・CPU）：1.25倍でも文の欄（高さ10px・はみ出しは隠す）に収まる大きさまでしか上がらず、ラーの7900が読めなかった。スマホだけ、文の欄を札の下38%に広げ、攻撃力を1行目に大きく（約12px）・守備力を2行目に。数字と順番は同じ */
 .droot :is(#board, #tray, #hand0, canvas.hand3d, #ovBar, .dock, .overlay) { -webkit-user-select: none; user-select: none } .droot .overlay > .box { -webkit-user-select: text; user-select: text }   /* 12-24 CODE：PCで手札・卓からドラッグすると、窓の文が選ばれて青くなった。ドラッグを始めた所が卓・手札・下のボタン・窓の後ろの暗い所なら選びを始めない（窓の中から始めれば文は選べる） */
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad > span:last-child { font-size: 1em; color: #cdb27c }
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad > span:last-child::before { content: "/"; color: #8a7650; margin-right: .06em; font-size: .85em }
@@ -1704,7 +1703,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261224-0523</p>
+    <p class="menu-note ver">版：20261224-0651</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
