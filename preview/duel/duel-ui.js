@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-2018-35d08f3f54';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-2044-5348334271';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -891,6 +891,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.btn-oval:not(.ov-asking) #chain.ch-holo { display: none !important }
 /* 演出の間の「押せない幕」（.fx-busy::after, z90）の上に BACK だけ出す。BACK は演出を止めて戻す作り（undoStopFx）なので、CPUの番の演出中でも押せる（遊ぶ係 12-23：種500・714で BACK が幕に覆われて押せない）。ほかのボタンは今までどおり幕の下 */
 .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar { z-index: 91 }
+@media (min-width: 861px) { .droot.btn-oval.fx-busy:not(.ov-asking) .dock { z-index: 91 } }   /* 残り表50番（12-23）：PCでは下の欄(.dock, sticky z7)が1つの層になり、中の z91 が幕(z90)の下に潜って、押せる見た目の BACK が幕に覆われていた。演出の間だけ欄ごと幕の上に出す（欄は押さない、BACK だけ押せる） */
 .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar * { pointer-events: none !important }
 .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar :is(.ov-l, .ov-ul):not(:disabled), .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar :is(.ov-l, .ov-ul):not(:disabled) * { pointer-events: auto !important }
 /* 窓（CPUの発動の確かめ・チェーンの確かめ）が、下の帯（#ovBar, z41）の下に隠れないよう、帯の分を空けて窓をその上に収める。文が長い時は、カードの文が窓の中でスクロールし、「処理へ」などのボタンはいつも帯の上に見える（残り表4番 12-23：種162・390×714で処理へが押せず止まった） */
@@ -1683,7 +1684,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261223-2018</p>
+    <p class="menu-note ver">版：20261223-2044</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
