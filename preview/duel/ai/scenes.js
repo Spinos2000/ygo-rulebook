@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-0750-630714a53a';
-import { CARD_POOL } from '../data/cardpool.js?v=20261224-0750-630714a53a';
-import { DECKS } from '../data/decks.js?v=20261224-0750-630714a53a';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-0800-bac4e3685b';
+import { CARD_POOL } from '../data/cardpool.js?v=20261224-0800-bac4e3685b';
+import { DECKS } from '../data/decks.js?v=20261224-0800-bac4e3685b';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -292,6 +292,14 @@ export const SCENES          = [
     check: '墓地のモンスターが場に出る → 少し間 → 死者蘇生が墓地へ',
     sides: [{ hand: ['4842', FILLER], gy: ['4041'] }, { hand: [FILLER] }],
     steps: [{ name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [300, 900, 1500, 2100, 2700, 3400, 4300] }],
+  },
+  {
+    id: 'raikou-shrink', title: '自分のライコウの選択中に、CPUが収縮をチェーン', hold: true, chainWait: 'wait',
+    say: 'これはライコウと収縮の窓がダブってる。処理をひとつひとつ丁寧にやる（12-24）',
+    check: '「CPUが発動（収縮）」の窓 → ［処理へ］→ 収縮の処理 → そのあとでライコウの「破壊するカードを選ぶ」が出る。答えや確認を求める物が同時に2つ出ない',
+    first: 1, turn: 3, sides: [{ mzone: [{ code: '7595', down: true }], hand: [FILLER] }, { mzone: ['7094'], hand: ['5355', FILLER] }],
+    cpu: [{ code: '', act: 'battle' }, { code: '7094', act: 'attack' }, { code: '5355', zone: 'hand', topCode: '7595' }],
+    steps: [{ name: 'CPUの攻撃でライコウが表になり、CPUが収縮をチェーン', spec: { do: 'wait' }, shots: [1000, 2500, 4000, 6000, 8000, 10000, 13000] }],
   },
   {
     id: 'shrink-grave', title: '収縮：攻撃力が変わってから墓地へ', say: '全てのカードは効果処理後にそのカードが墓地に行くように（攻守の変化）',
@@ -929,7 +937,7 @@ export function cpuDecider(sc       )                           {
       const r = sc.cpu [i];
       if (used.has(i)) continue;
       if (r.topCode && !(top && codeOf(s, top.uid) === r.topCode)) continue;
-      const a = r.act === 'battle' ? legal.find(x => x.type === 'nextPhase' && x.to === 'battle') : r.act === 'direct' ? legal.find(x => x.type === 'attack' && codeOf(s, x.attacker) === r.code && x.target === null) : r.act ? legal.find(x => x.type === r.act && codeOf(s, x.card) === r.code) : legal.find(x => x.type === 'activate' && codeOf(s, x.card) === r.code && (!r.zone || s.cards[x.card].zone === r.zone));
+      const a = r.act === 'battle' ? legal.find(x => x.type === 'nextPhase' && x.to === 'battle') : r.act === 'direct' ? legal.find(x => x.type === 'attack' && codeOf(s, x.attacker) === r.code && x.target === null) : r.act === 'attack' ? legal.find(x => x.type === 'attack' && codeOf(s, x.attacker) === r.code && x.target !== null) : r.act ? legal.find(x => x.type === r.act && codeOf(s, x.card) === r.code) : legal.find(x => x.type === 'activate' && codeOf(s, x.card) === r.code && (!r.zone || s.cards[x.card].zone === r.zone));
       if (a) { used.add(i); return a; }
     }
     return legal.find(a => a.type === 'pass') ?? legal.find(a => a.type === 'endTurn') ?? legal.find(a => a.type === 'nextPhase' && a.to === 'end') ?? legal[0];
