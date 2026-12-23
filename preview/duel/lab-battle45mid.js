@@ -445,7 +445,7 @@ export function battlePart(cfg) {
         if (picking) putTime = fx.hold;
         const faces = [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env], ...(cfg.core ? [[high.r, null, 2, env]] : []), ...(FMP === '0' ? [] : [[high.r, (fmDummy ||= new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), fmDummy), 3, null, THREE.NoToneMapping]])];   // 卓の点にする真上撮り（層3）も
         // 始まりと終わりの場面も見る（明かりが消えている間は別の部品になる。抜けると発動の出だしで止まる）
-        const steps = [1, LEAD + fx.end * .02, ...at, LEAD + fx.end * .97].map(a => () => { quiet = true; frame(a); quiet = was; }); // 描かずにその場面へ進める
+        const steps = [1, LEAD + fx.end * .02, ...at, LEAD + fx.end * .97].map(a => () => { quiet = true; globalThis.__fxQuiet = true; try { frame(a); } finally { quiet = was; globalThis.__fxQuiet = false; } }); // 描かずにその場面へ進める（__fxQuiet＝裏の用意の最中。重い下準備を、ここでその場で済ませない）
         if (!(await compileBit(scene, camera, faces, steps, stopped))) return;
         // 光のにじみなどの仕上げの分と、主な場面の描画。ここで描くので、この後の draw() は描かない
         for (const draw of [() => low.post.render(empty, camera), () => highPost().render(empty, camera), ...at.map(a => () => frame(a))]) {

@@ -70,10 +70,24 @@ function bake(renderer, kind) {
       }`,
   }));
   const s = new THREE.Scene(); s.add(quad); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const keep = renderer.getRenderTarget(); renderer.setRenderTarget(target); renderer.render(s, cam); renderer.setRenderTarget(keep);
-  quad.geometry.dispose(); quad.material.dispose();
+  /* 星の絵は重い（シェーダーの組み立てと描画で約1.7秒止まった・12-23）ので、空の絵で返し、裏で組み立てて、4つの帯に分けて少しずつ描く。先に要る時は、残りをその場で描く（flushBakes） */
+  const BANDS = 4, job = { next: 0, done: false, ready: false, step() {
+    if (job.done) return;
+    const keep = renderer.getRenderTarget(), i = job.next++; target.scissorTest = true; target.scissor.set(0, i * h / BANDS, w, h / BANDS); target.viewport.set(0, 0, w, h);
+    renderer.setRenderTarget(target); renderer.render(s, cam); renderer.setRenderTarget(keep); target.scissorTest = false;
+    if (job.next >= BANDS) { job.done = true; quad.geometry.dispose(); quad.material.dispose(); }
+  } };
+  BAKES.push(job);
+  (async () => {
+    try {
+      const keep = renderer.getRenderTarget(); renderer.setRenderTarget(target); await renderer.compileAsync(s, cam); renderer.setRenderTarget(keep); job.ready = true;
+      while (!job.done) { await new Promise(r => setTimeout(r, 40)); job.step(); }
+    } catch { while (!job.done) job.step(); }
+  })();
   return target.texture;
 }
+const BAKES = [];
+const flushBakes = soft => { for (const j of BAKES) { if (soft && !j.ready) continue; while (!j.done) j.step(); } if (BAKES.every(j => j.done)) BAKES.length = 0; };
 
 // 球の面の向き（卓の座標）から、回っている星の模様の場所を引く
 const SPINUV = `
@@ -472,6 +486,7 @@ export function build(ctx) {
   const smooth01 = r => Math.min(1, r * 3);
   const smoothstep_ = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   const draw = t0 => {
+    if (t0 >= 1300) flushBakes(!!globalThis.__fxQuiet);   // 星が見える前に、裏の絵が描き終わっていなければここで描く
     const t = tb(t0);
     cur = t;
     if (SKIP && sel.card < 0 && t >= HOLD - 1) { sel.card = T.skipPick.card; sel.at = now(); }   // 選び終えている：すぐ選んだ札へ
