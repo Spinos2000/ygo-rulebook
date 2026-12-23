@@ -2,7 +2,7 @@
 // 本物の札（DOM）は押す・長押し・しまう等の操作の受け口としてそのまま残し、中身だけを透明にして、
 // その位置と傾きを毎コマ読み取り、同じ絵の「厚みのある札」を WebGL で重ねる。使えない端末では何も変えない。
 //   mountHand3d({ root, face }) … root は卓の shadowRoot。face(el) は { key, image() } を返す（その札の絵）
-import { THREE, environment } from './lab-3d.js';
+import { THREE, prepare3d } from './lab-3d.js';
 
 const D = 1400, THICK = .05, RATIO = 86 / 59;
 
@@ -62,6 +62,7 @@ export function mountHand3d({ root, face }) {
     raf = requestAnimationFrame(frame);
     const t0 = performance.now(), dt = Math.min(64, Math.max(1, now - last || 16)); last = now;
     if (layers.some(l => l.lost())) { console.warn('[手札3D] 描く面が失われたので今の札に戻す'); stop(); return; }
+    if (!layers.every(l => l.ready())) return;   // 景色と材質の支度が済むまでは、描かず・今の札を隠さない
     if (!style.isConnected) root.appendChild(style);
     let n = 0;
     for (const l of layers) n += l.draw(now, dt);
@@ -81,7 +82,6 @@ function layer({ root, face, sel, anchor, top }) {
   canvas.style.cssText = 'position:fixed;left:0;width:100%;height:300px;pointer-events:none';
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 10, D + 600);
-  scene.environment = environment(renderer);
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.6); sun.position.set(-.5, .8, 1); scene.add(sun);
   const geo = parts(), textures = new Map(), live = new Map();
   const backEdge = new THREE.MeshStandardMaterial({ color: 0xd9c38c, metalness: .85, roughness: .3, emissive: 0x2a2010, emissiveIntensity: .6 });
@@ -118,7 +118,7 @@ function layer({ root, face, sel, anchor, top }) {
   const opt = { passive: true, capture: true };
   addEventListener('pointermove', move, opt); addEventListener('pointerdown', downF, opt); addEventListener('pointerup', upF, opt); addEventListener('pointercancel', upF, opt);
 
-  let W = 0, H = 0, R = 0, blank = false, lost = false;
+  let W = 0, H = 0, R = 0, blank = false, lost = false, ready = false;
   /* 描く面は手札のある帯だけ（画面全体を毎コマ塗らない）。帯の高さは80px刻みで、変わった時だけ作り直す */
   const size = list => {
     const full = innerHeight, step = 80;
@@ -207,5 +207,6 @@ function layer({ root, face, sel, anchor, top }) {
     removeEventListener('pointermove', move, opt); removeEventListener('pointerdown', downF, opt); removeEventListener('pointerup', upF, opt); removeEventListener('pointercancel', upF, opt);
   };
   canvas.addEventListener('webglcontextlost', () => { lost = true; });
-  return { draw, stop, lost: () => lost, size: () => [canvas.width, canvas.height] };
+  { const w = make(); w.front.map = w.back.map = new THREE.Texture(); w.front.map.colorSpace = THREE.SRGBColorSpace; prepare3d(renderer, scene, camera, w.g).then(() => { ready = true; }); } // 景色と材質の支度を、別の仕事で先に済ませる（残り表57番）
+  return { draw, stop, lost: () => lost, ready: () => ready, size: () => [canvas.width, canvas.height] };
 }

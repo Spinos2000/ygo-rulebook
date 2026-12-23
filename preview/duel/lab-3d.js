@@ -25,6 +25,26 @@ export function environment(renderer) {
   const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, .03).texture; pm.dispose(); return t;
 }
 
+/** 立体の面の支度を、1つずつ別の仕事で進める（卓・手札・相手の手札の3つを同じ仕事で支度すると0.3〜0.5秒止まる：残り表57番・演出係 12-24）。
+ *  ① 周りの景色（environment）を作る ② シェーダーの組み立て（0.1〜0.3秒の止まり）を、本番と同じ材質の見本（warm・画面の外）で並行して先に済ませる。
+ *  返す Promise は、描いてよくなったら解ける。それまで呼び出し側は、描かず・今の札を隠さずに待つ（先輩の目には、今の札のまま。見え方は変わらない）。 */
+let prepLine = Promise.resolve();
+export function prepare3d(renderer, scene, camera, warm) {
+  const turn = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 0)));   // 画面を1コマ描いてから、次の支度
+  const run = prepLine.then(turn).then(async () => {
+    try { scene.environment = environment(renderer); } catch { /* 景色なしでも描ける */ }
+    if (!warm || !renderer.compileAsync) return;
+    try {
+      await turn();
+      warm.position.set(1e5, 1e5, 0); scene.add(warm);
+      await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]);
+      scene.remove(warm);
+    } catch { /* 先に組み立てなくても、今までどおり最初の1枚で組み立てる */ }
+  });
+  prepLine = run.catch(() => {});
+  return run;
+}
+
 /** 光のにじみ：まぶしい所だけを小さくしてぼかし、足して重ねる */
 export function bloomPipeline(renderer) {
   const rt = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });

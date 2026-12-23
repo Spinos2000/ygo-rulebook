@@ -11,7 +11,7 @@
 //        メインオブジェクトエフェクト＝枠の下に落ちる影と、光る時の枠のにじみ・サブオブジェクト＝矢印の先頭を走る光・メインエフェクト＝矢印が順に光って形になる動き
 // 座標：原点＝マットの中心、X＝右、Y＝上（相手側が＋）、Z＝手前（高さ）。長さの単位は px（傾けていない盤の上の px）
 import './lab-fx3d-flag.js';
-import { THREE, environment } from './lab-3d.js';
+import { THREE, environment, prepare3d } from './lab-3d.js';
 
 const COL = { opp: [.16, .5, 1], own: [1, .5, .1], target: [.25, .66, 1], attack: [1, .14, .1], steel: [.78, .82, .9] };
 const HOLO = { opp: [.62, .86, 1], own: [1, .82, .6] };   // ホログラムの枠の色（相手側は青白・自分側は暖かい白）
@@ -338,7 +338,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   const style = document.createElement('style'); style.textContent = CLEAR;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 1, 10);
   camera.position.z = E; camera.updateMatrixWorld();
-  scene.environment = environment(renderer);
+  let envReady = false; prepare3d(renderer, scene, camera, null).then(() => { envReady = true; });   // 周りの景色は別の仕事で作る（支度が済むまで描かない・今の地は隠さない。残り表57番）
   scene.add(new THREE.AmbientLight(0xffffff, .5));
   const sun = new THREE.DirectionalLight(0xeaf0ff, 1.4); sun.position.set(-.4, -.7, .9); scene.add(sun);
   const SC = new THREE.Matrix4(), M = new THREE.Matrix4(), N = new THREE.Matrix4(), S = new THREE.Matrix4().makeScale(1, -1, 1), T = new THREE.Matrix4().makeTranslation(0, 0, E);
@@ -352,6 +352,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   };
   let detail = detail0, shape = shape0, mat = null, matSize = '', raf = 0, dead = false, size = '', mine = true, zonePos = new Map(), boardNow = null;
+  let compiled = null;
   const pending = [];   // 作る前に呼ばれた操作
   const plate = { canvas: null, p: null, rev: 0, seen: 0, cur: 0, shown: 0, trail: 0, op: 1, last: -1, t0: -9e9, up: [0, 0, 0, 0, 0, 0] };   // 中央の光の板
 
@@ -362,6 +363,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     try { draw(now); } catch (e) { console.warn('[電子パネル] 描けない', e); stop(); }
   }
   function draw(now) {
+    if (!envReady) return;
     globalThis.__tiltStep?.(now);   // 傾ける動きを、このコマの分まで進めてから読む（札の厚みの面と同じ値になる）
     const board = root.getElementById('board'), droot = board?.closest('.droot'); if (!board || !droot) return;
     if (!style.isConnected) root.appendChild(style);
@@ -384,6 +386,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     if (!mat || key !== matSize) {
       if (mat) { scene.remove(mat.g); mat.dispose(); }
       mat = new PanelMat({ w: mw, h: mh, renderer, detail, shape, edge, edgeAmp: amp }); matSize = key; scene.add(mat.g); globalThis.__pmat = mat;
+      if (!compiled && renderer.compileAsync) { compiled = 'wait'; renderer.compileAsync(scene, camera).catch(() => {}).finally(() => { compiled = 'done'; }); } // 最初の1コマで止まらないよう、シェーダーの組み立ては並行して先に済ませる（残り表57番・演出係 12-24）。済むまでは描かない（数十ms）
       mat.setLevels(mine ? DARK : BRIGHT, mine ? BRIGHT : DARK); mat.uni.uLevel.value.set(...mat.target);
       for (const f of pending.splice(0)) f(mat);
     }
@@ -399,7 +402,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     mat.setFrames(list); mat.zonePos = zonePos;
     mat.update(now, now / 1000);
     plateDraw(now, board, droot, cs, origin, bw, bh, raw);
-    renderer.render(scene, camera);
+    if (compiled !== 'wait') renderer.render(scene, camera);
   }
   /* 中央の光の板：相手の手前の列と自分の列の真ん中に、卓から少し浮かせて置く。立てる角度は卓の傾きに合わせる */
   function plateDraw(now, board, droot, cs, origin, bw, bh, raw) {

@@ -2,7 +2,7 @@
 // 札の表は本番の札（DOM）そのまま。その下に、卓の高さの向き（盤面に垂直＝共通の座標軸の高さ）の厚み・影・流れる光だけを WebGL で重ねる。
 // 盤面の傾き（CSS の行列）を毎コマ読んで同じカメラで描くので、傾きが変わる途中もずれない。押す操作は今のまま。
 //   mountTable3d({ root }) … root は卓の shadowRoot
-import { THREE, environment } from './lab-3d.js';
+import { THREE, prepare3d } from './lab-3d.js';
 
 const THICK = .09;          // 札の厚み（札の横幅が1）
 const LAYER = .4, LAYERS = 30; // 束の1枚ぶんの高さ(px)と、描く段の上限（.6だと、斜めが深い時に「デッキ」の文字へかぶる。先輩 12-17）
@@ -90,7 +90,6 @@ export function mountTable3d({ root }) {
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 1, 10);
   camera.position.z = E; camera.updateMatrixWorld();
-  scene.environment = environment(renderer);
   scene.add(new THREE.AmbientLight(0xffffff, .55));
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.5); sun.position.set(-.4, -.7, .9); scene.add(sun); // 手前の側面に光が当たる向き
   const geo = parts(), hidden = new THREE.MeshBasicMaterial({ visible: false });
@@ -292,6 +291,7 @@ export function mountTable3d({ root }) {
     }
   });
   function draw(now) {
+    if (!ready) return;
     globalThis.__tiltStep?.(now);   // 傾ける動きを、このコマの分まで進めてから読む（床の面と同じ値になる）
     const board = root.getElementById('board'), droot = board?.closest('.droot');
     if (!board || !droot) return;
@@ -363,6 +363,8 @@ export function mountTable3d({ root }) {
     try { draw(now); } catch (e) { console.warn('[卓3D] 描けないので今の札に戻す', e); stop(); return; }
     stats.ms.push(performance.now() - t0); if (stats.ms.length > 240) stats.ms.shift();
   }
+  let ready = false;   // 景色と材質の支度が済むまでは、描かず・今の札を隠さない
+  { const w = make(); prepare3d(renderer, scene, camera, w.g).then(() => { drop(w); ready = true; }); }
   raf = requestAnimationFrame(frame);
   return { stop, stats };
 }
