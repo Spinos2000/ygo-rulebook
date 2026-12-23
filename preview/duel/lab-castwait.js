@@ -111,7 +111,8 @@ export function start(root, o) {
   label.textContent = '相手が考え中…';
   label.style.cssText = 'position:fixed;z-index:33;transform:translate(-50%,0);padding:8px 18px;border-radius:14px;background:#000c;color:#fff;font-size:15px;font-weight:800;white-space:nowrap;pointer-events:none;animation:fxwthink 1s ease-in-out infinite alternate;display:none';
   const paintLabel = () => {
-    const show = waiting && tLand > 0 && !done;
+    const band = root && root.querySelector && root.querySelector('#thinkSay'); // 残り表41番：対戦では上の帯に同じ「考え中…」が出るので、こちらは出さない
+    const show = waiting && tLand > 0 && !done && !(band && !band.hidden && /考え中/.test(band.textContent || ''));
     if (!show) { label.style.display = 'none'; return; }
     const v = o.view(), r = v.zones[o.zone] || { left: v.cx, width: 0, bottom: v.cy };
     label.style.left = `${Math.max(90, Math.min(env.innerWidth - 90, r.left + r.width / 2))}px`;
