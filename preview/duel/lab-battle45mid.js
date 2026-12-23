@@ -98,7 +98,7 @@ export async function compileBit(scene, camera, faces, steps, stopped) {
   for (const step of lamps.length ? [...steps, dark] : steps) {
     if (gone()) return false;
     step();
-    for (const [R, target, layer, around] of faces) {
+    for (const [R, target, layer, around, tm] of faces) {
       const list = []; scene.traverse(o => { if (o.material && o.layers.mask & (1 << layer)) list.push(o); });
       list.sort((x, y) => clips(R, x) - clips(R, y));
       let now = 0;
@@ -107,9 +107,10 @@ export async function compileBit(scene, camera, faces, steps, stopped) {
         const n = clips(R, o), only = { traverse: f => f(o), traverseVisible: () => {} }; // three の compile はこの2つしか呼ばない
         const mask = camera.layers.mask, kept = scene.environment;
         if (n !== now) count(R, now = n);
+        const tm0 = R.toneMapping; if (tm !== undefined) R.toneMapping = tm;   // 真上撮り（層3）は色の調整なしで描くので、その条件でも用意する
         camera.layers.set(layer); scene.environment = around; R.setRenderTarget(target);
         R.compile(only, camera, scene);
-        R.setRenderTarget(null); camera.layers.mask = mask; scene.environment = kept;
+        R.setRenderTarget(null); camera.layers.mask = mask; scene.environment = kept; R.toneMapping = tm0;
         await breathe();
       }
       if (now) count(R, 0);
@@ -335,7 +336,7 @@ export function battlePart(cfg) {
 
     /* ---- 卓の見せ方デモ（演出 12-20）：案1＝演出の間だけ電子盤の点が溶けて今までの卓へ／案2＝電子盤のまま、環境の層（空・渦・光の粒・煙）を真上から撮って点の光にする／0＝今の対戦 ---- */
     const FMP = new URLSearchParams(location.search).get('fxplan') === '0' ? '0' : '3', fmIo = x => x * x * (3 - 2 * x);
-    let fmRt = null, fmBuf = null, fmCam = null, fmLut = null, fmK0 = 0, fmUp = true, castT0 = null;
+    let fmDummy = null, fmRt = null, fmBuf = null, fmCam = null, fmLut = null, fmK0 = 0, fmUp = true, castT0 = null;
     const fmPageK = k => { if (Math.abs(k - fmK0) > .004) { fmUp = k > fmK0; fmK0 = k; } return fmUp ? 1 - (1 - k) * (1 - k) : k * k; };   // 入り（暗くする）は 1-(1-k)^2、出（明るくする）は k^2
     const fmPage = k => { const c = [244, 245, 247].map((v, i) => Math.round(v + ([8, 12, 22][i] - v) * Math.max(0, Math.min(1, k)))).join(','); const bg = k > .004 ? 'rgb(' + c + ')' : ''; document.documentElement.style.background = document.body.style.background = bg; const dr = host?.fx3dRoot?.()?.querySelector?.('.droot'); if (dr) dr.style.setProperty('background', bg, bg ? 'important' : ''); };   // 電子盤の外の画面も、演出の間は暗くする（演出の上の黒い球などが、白い地に浮かないように）
     const fmReset = () => { fmPage(0); const pm = globalThis.__fxmatApi; if (!pm) return; try { pm.setDis(0); pm.setFx(null, 0); } catch { /* 無くてもよい */ } globalThis.__fxAmt = 0; globalThis.__fxLift = 0; };
@@ -442,7 +443,7 @@ export function battlePart(cfg) {
       async compile(stopped) {
         const was = quiet, empty = new THREE.Scene(), at = [.25, .5, .8].map(k => LEAD + fx.end * k);
         if (picking) putTime = fx.hold;
-        const faces = [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env], ...(cfg.core ? [[high.r, null, 2, env]] : [])];
+        const faces = [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env], ...(cfg.core ? [[high.r, null, 2, env]] : []), ...(FMP === '0' ? [] : [[high.r, (fmDummy ||= new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), fmDummy), 3, null, THREE.NoToneMapping]])];   // 卓の点にする真上撮り（層3）も
         // 始まりと終わりの場面も見る（明かりが消えている間は別の部品になる。抜けると発動の出だしで止まる）
         const steps = [1, LEAD + fx.end * .02, ...at, LEAD + fx.end * .97].map(a => () => { quiet = true; frame(a); quiet = was; }); // 描かずにその場面へ進める
         if (!(await compileBit(scene, camera, faces, steps, stopped))) return;
