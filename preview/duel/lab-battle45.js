@@ -218,7 +218,7 @@ export function battlePart(cfg) {
     /* 発動した札：盤面にあればその場所、手札からの発動は空いている魔法・罠の場所 */
     const used = Object.values(view.cards).map(c => c.zone);
     const emptySt = [2, 1, 3, 0, 4].map(i => `${caster}:st:${i}`).find(z => view.zones[z] && !used.includes(z)) || `${caster}:st:2`;
-    const slotRect = G.flat(selfView?.zone ? view.zones[selfView.zone] : view.zones[snap?.selfAt] || view.zones[emptySt]); // selfAt＝手札から発動してもう墓地へ行った札の置き場
+    const slotRect = G.flat(selfView?.zone ? view.zones[selfView.zone] : view.zones[snap?.selfAt] || view.zones[emptySt]);
     const s = at(slotRect), side = Math.min(s.w, s.h), hand = at((caster === mineSeat ? view.hand0 : view.hand1) || slotRect), g = at(G.flat(view.piles[`${caster}:gy`]));
     const w = cfg.kind === 'aimed' || picking ? side : s.w;
     const cast = { face: partHost.fx3dCard(cfg.code), placed: true, from: { x: hand.x, y: hand.y, w }, to: { x: s.x, y: s.y, w: w * .86 }, gy: { x: g.x, y: g.y, w: w * .7 } };
@@ -671,5 +671,5 @@ export function battlePart(cfg) {
       done() { for (const el of placed.splice(0)) host.fx3dUnplace(el); },
     };
   }
-  return { build, load };
+  return { build, load, warm: surfaces };   // warm＝描く面と景色だけ先に作る（土台の prepare が、部品を作る前に別の仕事として頼む）
 }

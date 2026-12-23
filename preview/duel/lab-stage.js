@@ -87,6 +87,12 @@ export async function prepare(file, mod, opts) {
   if (opts?.keepLive && live) return false;
   if (opts?.calm) await calm(1500, 10000);   // 裏の準備（opts.calm は、押した時に false になる＝すぐ要る時は待たない）
   if (opts?.keepLive && live) return false;
+  if (mod.warm) {   // 描く面と景色（PMREM）は、部品を作る仕事とは別に先に済ませる（残り表7・8番：1つの仕事にまとまると0.3秒超）
+    try { mod.warm(); } catch (e) { console.warn('[演出] 面の用意', e && e.message || e); }
+    await new Promise(ok => setTimeout(ok, 30));
+    if (opts?.calm) await calm(800, 6000);
+    if (opts?.keepLive && live) return false;
+  }
   clear();
   const { renderer, post } = stageCore();
   const p = make(mod, null);

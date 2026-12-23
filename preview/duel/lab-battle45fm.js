@@ -699,5 +699,5 @@ export function battlePart(cfg) {
       done() { for (const el of placed.splice(0)) host.fx3dUnplace(el); },
     };
   }
-  return { build, load };
+  return { build, load, warm: surfaces };   // warm＝描く面と景色だけ先に作る（土台の prepare が、部品を作る前に別の仕事として頼む）
 }
