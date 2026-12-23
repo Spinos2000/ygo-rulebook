@@ -228,7 +228,7 @@ export class PanelMat {
     this.litKeys.clear();
   }
   get busy() { return this.arrows.length > 0; }
-  spec(a) { const c = this.unit, sl = Math.max(1, globalThis.__panelSlow || 1); return a.kind === 'attack' ? { sw: c * 2.3, hw: c * 6.4, hl: c * 12, Ls: c * 36, col: COL.attack, spd: 380 / sl } : { sw: c * 1.4, hw: c * 4.6, hl: c * 9.5, Ls: c * 28, col: COL.target, spd: 330 / sl }; }
+  spec(a) { const c = this.unit, sl = Math.max(1, globalThis.__panelSlow || 1); return a.kind === 'attack' ? { sw: c * 3.6, hw: c * 9.5, hl: c * 16, Ls: c * 40, col: COL.attack, spd: 380 / sl } : { sw: c * 1.4, hw: c * 4.6, hl: c * 9.5, Ls: c * 28, col: COL.target, spd: 330 / sl }; }
   cycle(a) { const K = this.spec(a), L = Math.hypot(a.bx - a.ax, a.by - a.ay) || 1; a.T = Math.max(650, L / K.spd * 1000); return a.T + FADE_OUT + GAP; }
 
   /* いま飛んでいる矢印の形を、パネルの光の地図に描く */
@@ -256,7 +256,7 @@ export class PanelMat {
         const k = (j * cols + i) * 4; for (let c = 0; c < 3; c++) data[k + c] = Math.min(255, data[k + c] + K.col[c] * (v + trail) / 1.5 * 255); data[k + 3] = Math.max(data[k + 3], lane * 255, trail * 255);
       }
       if (a.from && ph < T * .6) frameWant.set(a.from, { c: K.col, v: 1 - ph / (T * .6) * .6 });                // 飛び立つ置き場の枠が光る
-      if (a.to && ph >= T * .85) frameWant.set(a.to, { c: K.col, v: out });                                      // 着いた置き場の枠が光って消える
+      if (a.to && ph >= T * .5) frameWant.set(a.to, { c: K.col, v: out });                                      // 着いた置き場の枠が光って消える
     }
     this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true;
     return frameWant;
