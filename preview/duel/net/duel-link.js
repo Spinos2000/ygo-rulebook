@@ -4,10 +4,10 @@
 // - 部屋の部品（Room）は、サイトの room().join(name) と同じ形（presence・onPeers・leave）。
 //   本番ではサイトの Firestore の部屋を、試す時は下の「手元の部屋」を渡す
 // - 2台とも全部の情報を持つ作り（MASTERの決定）。相手の手札・伏せカードを画面で見せないのは画面の仕事
-import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261223-1312-011a931a79';
-import { answerCandidates } from '../ai/cpu.js?v=20261223-1312-011a931a79';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-1312-011a931a79';
-import { DECKS } from '../data/decks.js?v=20261223-1312-011a931a79';
+import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261223-1345-e746100705';
+import { answerCandidates } from '../ai/cpu.js?v=20261223-1345-e746100705';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-1345-e746100705';
+import { DECKS } from '../data/decks.js?v=20261223-1345-e746100705';
                                                                       
 
 /* ===================== 部屋（サイトの room() と同じ形） ===================== */
@@ -41,12 +41,15 @@ export function memoryHub() {
 /** 同じPCの2つのタブをつなぐ部屋（BroadcastChannel）。Firebaseなしで画面を試す時に使う */
 export function tabRoom(name        , uid        )       {
   const ch = new BroadcastChannel('ygo-duel-room:' + name);
+  // 出た後（leave で閉じた後）に送ると「Channel is closed」のエラーになる（12-23 オンライン2画面・親の画面）。閉じた後は送らない
+  let closed = false;
+  const send = (m         ) => { if (closed) return; try { ch.postMessage(m); } catch { /* 閉じたあと */ } };
   const docs = new Map                                           ();
   const subs = new Set            ();
   const tellAll = () => subs.forEach(f => f());
   // 「部屋の様子を教えて」（ask）の聞き直し（t12）：①答えが来るまで、少しずつ聞き直す（相手のタブが裏で眠っていて、最初の1回を聞きのがすことがある）
   // ②知らないタブ（戻ってきた相手）から知らせが来たら、1回聞き直す（自分の前の欄を、そのタブが持っているかもしれない）
-  const ask = () => { try { ch.postMessage({ uid, ask: true, at: Date.now() }); } catch { /* 閉じたあと */ } };
+  const ask = () => send({ uid, ask: true, at: Date.now() });
   const known = new Set        ();
   let answered = false, tries = 0, ready                      = null;
   const again = setInterval(() => { if (answered || ++tries > 10) { clearInterval(again); return; } ask(); }, 1000);
@@ -56,7 +59,7 @@ export function tabRoom(name        , uid        )       {
     if (m.uid !== uid && !m.ask && !m.leave) { if (!known.has(m.uid)) { known.add(m.uid); if (answered) ask(); } if (!answered) { answered = true; clearInterval(again); const f = ready; ready = null; if (f) setTimeout(f, 50); } }
     if (m.leave) known.delete(m.uid);
     // 入ってきたタブに、知っている欄を全部送り返す（頼んできたタブ自身の前の欄も。読み直したタブが前の操作を取り戻せるように＝Firestore と同じ形。💜MIMIの頼み）
-    if (m.ask) { for (const [id, d] of docs) ch.postMessage({ uid: id, p: d.p, at: d.updatedAt }); if (m.uid !== uid && ready) { const f = ready; ready = null; setTimeout(f, 200); } return; } // 同じ時に開いたタブ（まだ欄が無い）がいる：待たずに始める
+    if (m.ask) { for (const [id, d] of docs) send({ uid: id, p: d.p, at: d.updatedAt }); if (m.uid !== uid && ready) { const f = ready; ready = null; setTimeout(f, 200); } return; } // 同じ時に開いたタブ（まだ欄が無い）がいる：待たずに始める
     if (m.leave) docs.delete(m.uid); else docs.set(m.uid, { p: m.p, updatedAt: m.at });
     tellAll();
   };
@@ -64,7 +67,8 @@ export function tabRoom(name        , uid        )       {
   return {
     presence: async p => {
       const d = { p: JSON.parse(JSON.stringify(p ?? {})), updatedAt: Date.now() };
-      docs.set(uid, d); ch.postMessage({ uid, p: d.p, at: d.updatedAt }); tellAll();
+      if (closed) return;
+      docs.set(uid, d); send({ uid, p: d.p, at: d.updatedAt }); tellAll();
     },
     onPeers: cb => {
       const f = () => cb({ peers: [...docs].map(([id, d]) => ({ uid: id, isMe: id === uid, presence: d.p, updatedAt: d.updatedAt })) });
@@ -76,13 +80,13 @@ export function tabRoom(name        , uid        )       {
       if (!answered) ready = go;
       return () => { started = true; clearTimeout(first); subs.delete(f); };
     },
-    leave: async () => { clearInterval(again); docs.delete(uid); ch.postMessage({ uid, leave: true, at: Date.now() }); ch.close(); },
+    leave: async () => { if (closed) return; clearInterval(again); docs.delete(uid); send({ uid, leave: true, at: Date.now() }); closed = true; ch.close(); },
   };
 }
 
 /** お試し版・本番を作る時（scripts/build.mjs）に、できあがった .js ぜんぶの指紋をここに書きこむ（手元では 'dev'）。
  *  画面（app.js）にも同じ指紋が書かれるので、卓を開いた時に「app.js の指紋」とこれが同じか比べる（ちがえばページを読み直す） */
-export const BUILD_FP = 'net-c226cb7160';
+export const BUILD_FP = 'net-d5e2992b3b';
 
 /* ===================== エンジンの指紋 ===================== */
 /**
