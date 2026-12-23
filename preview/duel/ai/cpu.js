@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261224-0800-bac4e3685b';
+import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261224-0812-8e6e7a17aa';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -89,7 +89,7 @@ function toonBonus(s           , p          , viewer          , w         )     
   let v = 0;
   // トゥーンのデッキ（自分のカードにトゥーン・ワールドがある）だけ。前はどのデッキでもミラーフォース・魔法の筒・和睦などの伏せに足していて、
   // 伏せ札の価値が手札の約2倍になり、全デッキが罠を全部伏せていた（先輩 12-23「CPU魔法罠伏せすぎじゃない？」）
-  if (p === viewer && hasToonWorld(s, p)) for (const u of spellTrapsOf(s, p)) if (!s.cards[u].faceUp && /マジック・ガードナー|光の護封剣|威嚇する咆哮|和睦の使者|聖なるバリア|魔法の筒|悪魔の手鏡|魔法効果の矢/.test(defOf(s, u).name)) v += w.toonSetTrap; // 自分の伏せ札だけ（相手の伏せ札は見ない）
+  if (p === viewer && hasToonWorld(s, p)) for (const u of spellTrapsOf(s, p)) if (!s.cards[u].faceUp && TOON_SET.test(defOf(s, u).name)) v += w.toonSetTrap; // 自分の伏せ札だけ（相手の伏せ札は見ない）
   for (const u of faceUpST) if (s.cards[u].code === '4798' || defOf(s, u).name === '強者の苦痛') v += Math.min(s.cards[u].counters.guard ?? 0, 2) * w.toonGuard; // カウンターが置かれた枚数（公開情報）
   if (area > 1) v -= (area - 1) * w.toonAreaDup; // 2枚目以降は意味がない
   if (area > 0) {
@@ -120,6 +120,37 @@ function hasToonWorld(s           , p          )          {
   let r = toonDeckCache.get(s.cards);
   if (!r) { r = [false, false]; for (const c of Object.values(s.cards)) if (c.code === '4798') r[c.owner] = true; toonDeckCache.set(s.cards, r); }
   return r[p];
+}
+
+/**
+ * CPUが伏せても発動しない札（CPU同士132戦で、伏せて残った回数のうち発動が1割未満。12-24 測定）。伏せると魔法・罠のマスを埋めたまま残るので、手札に残す。
+ * カウンター罠（神の宣告・神の警告・マジック・ジャマー・ネクロバレーの王墓 など）も、払うLPや手札に見合う点数にならず、ほぼ発動しない
+ */
+const CPU_NEVER_USES = /^(バースト・リバース|もの忘れ|おジャマトリオ|闇の取引|復活の墓穴|ディメンション・マジック)$/;
+/** トゥーンの回し方で伏せて耐える札（先輩の回し方） */
+const TOON_SET = /マジック・ガードナー|光の護封剣|威嚇する咆哮|和睦の使者|聖なるバリア|魔法の筒|悪魔の手鏡|魔法効果の矢/;
+/** 伏せ札の合計が上限に届いていても、もう1枚まで伏せてよい札（相手の番に使う意味が大きい物：相手の攻撃を止める・返す罠） */
+const KEY_DEFENSE = /^(聖なるバリア －ミラーフォース－|魔法の筒|和睦の使者|威嚇する咆哮|次元幽閉|奈落の落とし穴|激流葬)$/;
+/** p の場の伏せ札（魔法・罠ゾーンの裏側。装備されたモンスターは数えない）の数 */
+const faceDownSets = (s           , p          ) => s.players[p].szone.filter(u => u !== null && !s.cards[u].faceUp && s.cards[u].equippedTo === null).length;
+/**
+ * 新しく伏せてよいか（先輩 12-23・12-24「CPU魔法罠伏せすぎじゃない？」）：
+ * - CPUが発動しない札は伏せない
+ * - 場の伏せ札の合計は、ふだん setCap 枚まで（相手の羽根帚・大嵐が墓地・除外に見えた後は setCapClear 枚）
+ * - 速攻魔法と、相手の攻撃を止める罠は、相手に次のバトルで攻撃できるモンスターがいる時だけ、もう1枚まで
+ * フィールド魔法はフィールドゾーンに置くので数えない
+ */
+function setAllowed(s           , me          , uid        , w         )          {
+  const d = defOf(s, uid);
+  if (d.kind === 'spell' && d.subtype === 'フィールド') return true;
+  if ((d.kind === 'trap' && d.subtype === 'カウンター') || CPU_NEVER_USES.test(d.name)) return false;
+  // 速攻魔法以外の魔法は、自分のメインフェイズにしか発動できないので、伏せても使い道が無い（今発動できない融合・サイバーダーク・インパクト！などが溜まっていた）。
+  // 手札が7枚以上でエンドフェイズに捨てる時と、トゥーンのデッキの回し方（光の護封剣・マジック・ガードナーを伏せて耐える）だけは伏せてよい
+  if (d.kind === 'spell' && d.subtype !== '速攻' && s.players[me].hand.length <= 6 && !(hasToonWorld(s, me) && TOON_SET.test(d.name))) return false;
+  const n = faceDownSets(s, me), cap = massRemovalSeen(s, opp(me)) ? w.setCapClear : w.setCap;
+  if (n < cap) return true;
+  const key = (d.kind === 'spell' && d.subtype === '速攻') || KEY_DEFENSE.test(d.name);
+  return key && n < cap + 1 && monstersOf(s, opp(me)).some(u => couldAttackNextBattle(s, u));
 }
 
 const handCardValue = (s           , uid        , w         ) => {
@@ -414,6 +445,7 @@ export function scoreCandidates(s           , opt             = {})            {
   plays = plays.filter(a => { if (a.type !== 'setSpellTrap' || !canAct.has(a.card)) return true; const d = defOf(s, a.card); return d.kind !== 'spell' || d.subtype === '速攻'; });
   // バトルフェイズに入る前は、罠・魔法のセットを後回しにする（バトルの結果を見てからメインフェイズ2でセットする）
   if (s.phase === 'main1' && advance?.type === 'nextPhase' && advance.to === 'battle') plays = plays.filter(a => a.type !== 'setSpellTrap');
+  plays = plays.filter(a => a.type !== 'setSpellTrap' || setAllowed(s, me, a.card, T.w));
   plays = plays.slice(0, opt.maxCandidates ?? 60);
   return { list: plays.map(scoreMain), base: base ?? (acts[0] ? { action: acts[0], score: -Infinity } : null), margin };
 }
