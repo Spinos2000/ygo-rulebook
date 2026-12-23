@@ -1,30 +1,30 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261224-0651-2d863384c1';
-import { fullThink } from './ai/levels.js?v=20261224-0651-2d863384c1';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261224-0651-2d863384c1';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261224-0651-2d863384c1';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261224-0651-2d863384c1';
-import { createFxPlugin } from './fx-plugin.js?v=20261224-0651-2d863384c1';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261224-0651-2d863384c1';
-import { sigKey } from './sig.js?v=20261224-0651-2d863384c1';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261224-0651-2d863384c1';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261224-0651-2d863384c1';
-import { firstEntrance } from './aces.js?v=20261224-0651-2d863384c1';
-import { RULINGS } from './data/rulings.js?v=20261224-0651-2d863384c1';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261224-0651-2d863384c1';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261224-0651-2d863384c1';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261224-0651-2d863384c1';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261224-0729-71cbab842b';
+import { fullThink } from './ai/levels.js?v=20261224-0729-71cbab842b';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261224-0729-71cbab842b';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261224-0729-71cbab842b';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261224-0729-71cbab842b';
+import { createFxPlugin } from './fx-plugin.js?v=20261224-0729-71cbab842b';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261224-0729-71cbab842b';
+import { sigKey } from './sig.js?v=20261224-0729-71cbab842b';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261224-0729-71cbab842b';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261224-0729-71cbab842b';
+import { firstEntrance } from './aces.js?v=20261224-0729-71cbab842b';
+import { RULINGS } from './data/rulings.js?v=20261224-0729-71cbab842b';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261224-0729-71cbab842b';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261224-0729-71cbab842b';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261224-0729-71cbab842b';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261224-0651-2d863384c1';
+import { joinSiteRoom } from './net/site-room.js?v=20261224-0729-71cbab842b';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261224-0651-2d863384c1';
-import { CARD_POOL } from './data/cardpool.js?v=20261224-0651-2d863384c1';
-import { DECKS } from './data/decks.js?v=20261224-0651-2d863384c1';
-import { SCRIPTS } from './cards/index.js?v=20261224-0651-2d863384c1';
+} from './engine/game.js?v=20261224-0729-71cbab842b';
+import { CARD_POOL } from './data/cardpool.js?v=20261224-0729-71cbab842b';
+import { DECKS } from './data/decks.js?v=20261224-0729-71cbab842b';
+import { SCRIPTS } from './cards/index.js?v=20261224-0729-71cbab842b';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -1572,7 +1572,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261224-0651-2d863384c1', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261224-0729-71cbab842b', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2818,9 +2818,9 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261224-0651-2d863384c1';
+const DUEL_BUILD = '20261224-0729-71cbab842b';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
-const NET_BUILD = 'net-626e788eac';
+const NET_BUILD = 'net-7f6dd19a53';
 const BUILT = !DUEL_BUILD.startsWith('__');
 /** オンライン対戦の版：版の印（作っていない時は画面の版の文字）。印がちがう相手とは「版ちがい」で始めない */
 const netVer = () => (BUILT ? NET_BUILD : (($('.ver') && $('.ver').textContent) || '').replace(/^版：/, '').trim() || 'dev');
@@ -3424,7 +3424,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261224-0651-2d863384c1')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261224-0729-71cbab842b')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -3529,7 +3529,7 @@ function ovWire(ov) {
   ov.addEventListener('pointerdown', e => { const b = e.target.closest('.ov-pill button, .ov-c'); if (!b || b.disabled) return; const r = b.getBoundingClientRect(), w = document.createElement('span'); w.className = 'ov-rip';
     if (!b.classList.contains('ov-c')) { w.style.left = (e.clientX - r.left) + 'px'; w.style.top = (e.clientY - r.top) + 'px'; } b.appendChild(w); setTimeout(() => w.remove(), 600); });
   ov.addEventListener('contextmenu', e => e.preventDefault()); ov.addEventListener('selectstart', e => e.preventDefault());
-  ov.addEventListener('click', e => { if (e.target.closest('[data-ovgrip]')) { e.stopPropagation(); setView(hvm === 'look' ? 'normal' : 'look'); } }, true);
+  ov.addEventListener('click', e => { if (e.target.closest('[data-ovgrip]')) { e.stopPropagation(); setView(hvm === 'look' ? 'normal' : 'look', true); } }, true);
   const pill = ov.querySelector('.ov-n .ov-pill'), c = ov.querySelector('.ov-c[data-ovc]');
   let x0 = null, dx = 0, lim = 60;
   const put = v => { dx = Math.max(-lim, Math.min(lim, v)); c.style.setProperty('--kx', dx + 'px'); c.classList.toggle('to-l', dx < -lim * .4); c.classList.toggle('to-r', dx > lim * .4); };
@@ -4670,11 +4670,15 @@ function hvApply(mode) {
   Promise.resolve(p).then(() => { try { window.dispatchEvent(new Event('resize')); } catch { /* 光は任意 */ } });
 }
 /** 見え方を先輩が選んだ時（払う・端のボタン・ホイール）。演出の間は変えない */
-function setView(mode) {
+function setView(mode, byHand = false) {
   dbgTray(`setView(${mode})`);
   if (!S || mode === hvm) return false; // 演出の間でも切り替えられる（卓の傾きは、演出の45度が終わってから反映される）
   hvPinned = mode !== 'normal';
+  // 指で手札をしまう時（byHand）は、手札の選んだ札と、その札の窓もやめる（選んだまま下へ払って閉じると、窓と選びが残って上へ払っても開かなかった。先輩 12-24 iPhone）
+  const unsel = byHand && mode !== 'normal' && selected !== null && S.cards[selected] && S.cards[selected].zone === 'hand' && S.cards[selected].controller === ME();
+  if (unsel) { selected = null; if (sheet === 'detail' || sheet === 'act') sheet = null; }
   setTray(mode === 'normal', false, mode === 'normal' ? null : mode);
+  if (unsel) render();
   return true;
 }
 /* ?debug=tray：手札が下がった瞬間の記録（呼び元・tray の top・立体か平らか・.droot の class）を、画面の左上に最後の5件だけ小さく出す（先輩 12-21 iPhone で相手が置くたび手札が消える件の証拠取り） */
@@ -5058,7 +5062,7 @@ function wireTray(root) {
   ['pointerup', 'pointercancel', 'touchend'].forEach(ev => t.addEventListener(ev, () => { sx = null; }));
   const swipeEnd = (dx, dy) => {
     if (aim || place || (handPress && handPress.fired)) return; // 手札の長押し・矢印の操作は、そちらで「押した」を止める
-    if (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx) * 1.2) { swiped = true; setView(dy < 0 ? 'normal' : 'look'); return; } // 下に払う＝卓を見る形、上に払う＝ふだんの形
+    if (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx) * 1.2) { swiped = true; setView(dy < 0 ? 'normal' : 'look', true); return; } // 下に払う＝卓を見る形、上に払う＝ふだんの形
     if (strummed) swiped = true;
   };
   t.addEventListener('touchstart', e => { if (!narrow() || e.touches.length !== 1) return; ty0 = e.touches[0].clientY; tx0 = e.touches[0].clientX; }, { passive: true });
