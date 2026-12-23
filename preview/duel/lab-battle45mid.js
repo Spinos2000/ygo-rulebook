@@ -181,6 +181,7 @@ export function battlePart(cfg) {
     if (s) try {
       sounds = await s.files();
       // 音は画面を一度でも押した後でないと出せない端末がある
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { try { globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); } catch { /* 音の無い端末 */ } }, { timeout: 4000 }); // 押す前に音の入れ物を作っておく（押した瞬間の止まりをなくす）
       if (s.unlock) document.addEventListener('pointerdown', () => sounds[0][s.unlock](), { capture: true, once: true });
     } catch (e) { console.warn('[演出] 音を読めません（絵だけ出します）', e); sounds = null; }
   }
