@@ -2,7 +2,7 @@
 // 光の護封剣：CPU対戦の卓につなぐ部品（演出の中身は lab-sword45.js）。相手の3ターンの間、剣を卓に残す。12-12 MOMO
 // 差しこみ口の表で hold:true の行が使う形：{ load, prepare, hold(host, opts) }。
 // 盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dRoot・fx3dCard・fx3dBack）で知る。盤の見た目はクラスと <style> だけで変えて、ほかの演出の戻し方とぶつけない
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { release } from './lab-stage.js';
 import * as momo from './lab-momo.js?v=20261205230933';
 import { activation, LEAD } from './lab-activate.js?v=20261207010000';
@@ -23,17 +23,13 @@ export const load = () => PART().load?.();
 /** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
 const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
 let core = null, current = null; // 描く面は1組を使い回すので、残す演出も1つだけ
-function surfaces() {
-  if (core && !core.low.r.getContext().isContextLost() && !core.high.r.getContext().isContextLost()) return core; // 端末に消された面は作り直す
-  if (core) for (const s of [core.low, core.high]) { s.r.dispose(); s.r.domElement.remove(); }
-  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
-  const low = make(), high = make();
-  return core = { low, high, env: environment(high.r) };
+function surfaces(prep = false) {
+  return core = sharedSurfaces(prep);   // 描く面は、ページで1組を共用（lab-3d.js）
 }
 
 /** 剣の場面を1組作る。view：盤面の写し。slot：札の置き場の四角（画面の上） */
 function build(view, host, caster) {
-  const { low, high, env } = surfaces(), W = innerWidth, H = innerHeight, G = geometry(view);
+  const { low, high, env } = surfaces(!host), W = innerWidth, H = innerHeight, G = geometry(view);
   const rowY = p => { const r = view.zones[`${p}:st:2`] || view.zones[`${p}:mz:2`]; return r ? r.top : 0; };
   const mineSeat = rowY(0) >= rowY(1) ? 0 : 1, seat = caster ?? mineSeat;
   const partHost = {
@@ -141,7 +137,8 @@ const barRects = root => [...root.querySelectorAll('.pstrip')].map(e => e.getBou
 
 /** 発動の前の準備：仮の盤面でシェーダーを少しずつ裏で用意してから、1回描く（画面は止まらない・12-13） */
 export async function prepare() {
-  const s = makeScene(dummyView(), null, '0:st:2'), { low, high, env } = surfaces(), tick = () => new Promise(ok => setTimeout(ok, 30));
+  if (current) return;   // 剣が残っている間は、その組が使われている（別の組を作らない）
+  const s = makeScene(dummyView(), null, '0:st:2'), { low, high, env } = surfaces(true), tick = () => new Promise(ok => setTimeout(ok, 30));
   const at = t => () => s.fx.draw(t), mode = (m, t) => () => { s.fx.mode(m); s.fx.draw(t); };
   const steps = [...[300, 1800, 3000, 4500, 6200].map(at), mode('break', 1000), mode('turn3', 1000), () => { s.fx.mode('activate'); s.fx.draw(3000); s.act.draw(300); }];
   await tick(); // 場を作る重さと分ける
@@ -161,7 +158,8 @@ export function hold(host, { activate = false, zone = '0:st:2', turns = 0, uid =
   current?.(); // 前の剣が消える途中でも片づけてから（同じ面に2つ描かない）
   const view0 = host.fx3dView();
   let scene = makeScene(view0, host, zone);
-  const { low, high } = surfaces(), lowEl = low.r.domElement, highEl = high.r.domElement;
+  const S_ = surfaces(), { low, high } = S_, lowEl = low.r.domElement, highEl = high.r.domElement;
+  S_.held = true;   // 剣が卓に残っている間、この組はほかの演出に使わせない（別の組を作る）
   const doc = board().ownerDocument;
   const bg = (() => { const c = getComputedStyle(board()); return { image: c.backgroundImage, color: c.backgroundColor, radius: c.borderRadius }; })(); // 透かす前に、地の色を覚える
   const mat = doc.createElement('div'), style = doc.createElement('style');
@@ -201,7 +199,7 @@ export function hold(host, { activate = false, zone = '0:st:2', turns = 0, uid =
     if (!alive) return; alive = false; cancelAnimationFrame(raf); if (current === close) current = null;
     for (const e of [mat, lowEl, highEl, style]) e.remove();
     for (const e of root.querySelectorAll('.fx3h-up')) e.classList.remove('fx3h-up', 'fx3h-rel', 'fx3h-z5', 'fx3h-z30');
-    scene.dispose(); park([low, high]); resolveDone();
+    scene.dispose(); park([low, high]); S_.held = false; resolveDone();
   };
 
   const tick = now => {

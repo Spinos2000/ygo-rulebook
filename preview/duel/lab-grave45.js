@@ -5,7 +5,7 @@
 // 除外・捨てるは札だけが変わる（裂け目・炎・光の尾などは使わない。先輩 12-14）。墓地へ行く時の行き先は置き場の真ん中
 // ctx：{ host: { fx3dView, fx3dCard, fx3dCardFull, fx3dBack, fx3dHide, fx3dOverlay(canvas) } | null, kind, cards: [{ uid, code, type:'monster'|'spell'|'trap', seat, zone?, rect?（手札の四角） }] }
 // 盤の見た目は一切さわらない。描く面は1回の演出に1枚ずつ借りるので、ほかの演出と同時に流せる。音はまだ
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
 import { shards as flakeKit, TONE } from './lab-cast.js?v=20261218010000';
@@ -29,12 +29,11 @@ const GLOW = { break: [.3, 1.5, 1.2], release: [1.6, 1.2, .5], mill: [.55, 1.15,
 /** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
 const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
 const pool = globalThis.__fxSurfPool ||= []; // 墓地・召喚の演出で、同じ描く面を回して使う（端末の面の数の上限を超えない）
-function borrow() {
-  while (pool.length) { const s = pool.pop(); if (!s.r.getContext().isContextLost()) return s; s.r.dispose(); }
-  const r = new THREE.WebGLRenderer({ alpha: true, antialias: false });
-  r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false;
-  return { r, post: bloomPipeline(r), env: environment(r) };
+function borrow(hold) {   // 描く面は、バトルの演出と同じ1組を順番に使う（残り表20番：面の数）。使っている間は ほかに使わせない
+  const pair = sharedSurfaces(!hold); if (hold) pair.held = true;   // 裏の用意（host が無い）は、使っている最中の組でも借りて、止めない
+  return { r: pair.high.r, post: pair.high.post, env: pair.env, pair, hold };
 }
+const giveBack = h => { if (h.pair && h.hold) h.pair.held = false; };
 
 const NOISE = `
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -287,7 +286,7 @@ function broken(scene, face, back, seed) {
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
   for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } } // 傾きの途中で測ると置き場がずれる
-  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(), env = high.env;
+  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(!!host), env = high.env;
   const W = innerWidth, H = innerHeight, deg = G.deg;
   const K = Math.min(G.board.width / 5.8, G.board.height / 7.6);
   const at = r => ({ x: (r.left + r.width / 2 - view.cx) / K, y: -(r.top + r.height / 2 - view.cy) / K, w: r.width / K, h: r.height / K });
@@ -531,7 +530,7 @@ export function build(ctx) {
       gone = true;
       high.r.localClippingEnabled = false; high.r.setRenderTarget(null); high.r.clear(); canvas.remove();
       highScene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); } });
-      park([high]); pool.push(high);
+      park([high]); giveBack(high);
     },
   };
   return api;

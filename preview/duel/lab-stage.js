@@ -7,7 +7,7 @@
 //     end：消えきる時刻（ミリ秒）。任意で ratio（画素の細かさの上限）、dispose()（土台が捨てられない物だけ）
 //   任意で export async function load()：絵などを先に読みこむ（build は同期）。
 //   読み込んだだけでは何もしない（ページの要素にもさわらない）。後片付けは土台がする（形と絵を捨てる）。部品は material.dispose() をしない＝描く準備（シェーダー）を残すため
-import { THREE, BOARD, LIGHT, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, BOARD, LIGHT, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { run, fail } from './lab-common.js';
 import { watchSkip } from './lab-skip.js';
 
@@ -29,27 +29,29 @@ function stageCore() {
 
 /** 部品を1つ作る。返り値の frame(t) で1コマ描く */
 function make(mod, host) {
-  const { renderer, env, post } = stageCore();
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
-  scene.environment = env;
-  renderer.shadowMap.enabled = false; renderer.setRenderTarget(null);
-  const part = mod.build({ renderer, scene, camera, host, tex });
+  // この場の描く面（WebGL の面）は、使う時にだけ作る：自分の描く面を持つ部品（compile を持つ）は、この場の面を使わない（残り表20番：面の数）
+  let sc = null;
+  const use = () => { if (!sc) { sc = stageCore(); scene.environment = sc.env; sc.renderer.shadowMap.enabled = false; sc.renderer.setRenderTarget(null); } return sc; };
+  const part = mod.build({ get renderer() { return use().renderer; }, scene, camera, host, tex });
+  const own = !!part.compile;
+  if (!own) use();
   // 卓の中のスマホ用は 1.1。ほかは端末の細かさ（単体の枠のスマホ用は lab-3d.js が devicePixelRatio を直している）
   const ratio = Math.min(part.ratio || 1.75, INLINE && LIGHT ? 1.1 : devicePixelRatio || 1);
   let W = 0, H = 0;
   // 自分の描く面を持つ部品（lab-battle45.js）は、この場の面には何も描かない。面は小さくしておく（iPhone の面の記憶を使わない）
-  const own = !!part.compile;
   const layout = () => {
     W = innerWidth; H = innerHeight;
-    if (own) { renderer.setPixelRatio(1); renderer.setSize(1, 1, false); post.size(1, 1); part.layout?.(W, H, new THREE.Vector2(1, 1)); camera.updateProjectionMatrix(); return; }
+    if (own) { if (sc) { sc.renderer.setPixelRatio(1); sc.renderer.setSize(1, 1, false); sc.post.size(1, 1); } part.layout?.(W, H, new THREE.Vector2(1, 1)); camera.updateProjectionMatrix(); return; }
+    const { renderer, post } = sc;
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(W, H, false); camera.aspect = W / H;
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.size(buf.x, buf.y);
     part.layout?.(W, H, buf); camera.updateProjectionMatrix();
   };
   layout();
-  const render = () => post.render(scene, camera);
-  return { part, scene, camera, render, frame(t) { if (innerWidth !== W || innerHeight !== H) layout(); part.draw(t); render(); } };
+  const render = () => { if (!own) sc.post.render(scene, camera); };
+  return { part, own, scene, camera, render, frame(t) { if (innerWidth !== W || innerHeight !== H) layout(); part.draw(t); render(); } };
 }
 
 /** 場の中の形と絵だけを捨てる（material は捨てない＝シェーダーを作り直さない） */
@@ -89,14 +91,13 @@ export async function prepare(file, mod, opts) {
   if (opts?.keepLive && live) return false;
   if (opts?.calm) await calm(1500, 10000);   // 裏の準備（opts.calm は、押した時に false になる＝すぐ要る時は待たない）
   if (opts?.keepLive && live) return false;
-  if (mod.warm) {   // 描く面と景色（PMREM）は、部品を作る仕事とは別に先に済ませる（残り表7・8番：1つの仕事にまとまると0.3秒超）
-    try { mod.warm(); } catch (e) { console.warn('[演出] 面の用意', e && e.message || e); }
+  {   // 描く面と景色（PMREM）は、部品を作る仕事とは別に先に済ませる（残り表7・8番：1つの仕事にまとまると0.3秒超）
+    try { if (!globalThis.__fxPairs?.length) sharedSurfaces(true); } catch (e) { console.warn('[演出] 面の用意', e && e.message || e); }
     await new Promise(ok => setTimeout(ok, 30));
     if (opts?.calm) await calm(800, 6000);
     if (opts?.keepLive && live) return false;
   }
   clear();
-  const { renderer, post } = stageCore();
   const p = make(mod, null);
   try {
     // 裏の用意は、描く時と同じ条件（描き先・光）で頼む。自分の描く面を持つ部品（lab-battle45.js）は compile() を持つ
@@ -105,7 +106,7 @@ export async function prepare(file, mod, opts) {
     if (opts?.calm) await calm(800, 6000);
     if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; }
     if (p.part.compile) job = p.part.compile(() => !!(opts?.keepLive && live), opts);
-    else { renderer.setRenderTarget(post.target); job = renderer.compileAsync(p.scene, p.camera); renderer.setRenderTarget(null); }
+    else { const { renderer, post } = stageCore(); renderer.setRenderTarget(post.target); job = renderer.compileAsync(p.scene, p.camera); renderer.setRenderTarget(null); }
     await Promise.race([job, new Promise(ok => setTimeout(ok, 20000))]);
   } catch (e) { console.warn('[演出] 裏での用意ができない→描く時に作る', e && e.message || e); }
   if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; } // 待つ間に演出が始まった
@@ -113,9 +114,9 @@ export async function prepare(file, mod, opts) {
   p.part.draw(p.part.end / 3);
   p.scene.traverse(o => { o.visible = true; o.frustumCulled = false; });
   p.render();
-  renderer.getContext().finish();
+  if (!p.own) stageCore().renderer.getContext().finish();
   release(p);
-  renderer.setRenderTarget(null); renderer.clear();
+  if (!p.own) { const { renderer } = stageCore(); renderer.setRenderTarget(null); renderer.clear(); }
   return true;
 }
 
@@ -123,8 +124,9 @@ export async function prepare(file, mod, opts) {
  *  from＝この時刻から始める（発動の動きを別に見せた後、部品の「発動の動き」の分を飛ばす） */
 export function play(file, mod, host, onDone, from = 0) {
   clear();
-  const my = token, { canvas } = stageCore();
+  const my = token;
   const p = live = make(mod, host);
+  const canvas = p.own ? document.createElement('canvas') : stageCore().canvas;   // 自分の描く面を持つ部品は、この場の面を使わない（空の入れ物で受ける）
   p.frame(from);
   canvas.id = 'stage'; canvas.dataset.file = file;
   canvas.style.transition = 'none'; canvas.style.opacity = '0'; canvas.style.visibility = 'visible';

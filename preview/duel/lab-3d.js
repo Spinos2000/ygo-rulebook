@@ -67,3 +67,23 @@ export function bloomPipeline(renderer) {
     },
   };
 }
+
+/* ---------- 演出の描く面：下・上の1組を、ページで共用する（残り表20番：本物の対戦で面が15個になっていた）----------
+   バトルの演出・剣・墓地・召喚は、同じ時に1つだけ出る。同じ1組を順番に使う（shader も同じ面に溜まる）。
+   held（剣が卓に残っている間）の組は使わず、別の組を作る。端末に消された組は作り直す */
+const fxPairs = (globalThis.__fxPairs ||= []);
+export function sharedSurfaces(prep = false) {   // prep＝裏の用意（使っている最中の組でも、そのまま借りる：用意と本番が同じ面で重なっても、描く呼び出しは順番に済む）
+  for (let i = fxPairs.length - 1; i >= 0; i--) {
+    const p = fxPairs[i];
+    if (p.low.r.getContext().isContextLost() || p.high.r.getContext().isContextLost()) { for (const x of [p.low, p.high]) { x.r.dispose(); x.r.domElement.remove(); } fxPairs.splice(i, 1); }
+  }
+  const free = fxPairs.find(p => !p.held) || (prep ? fxPairs[0] : null);
+  if (free) {   // 使っていない組が2つ以上あれば、余りは手放す（面の数を増やしたままにしない）
+    for (let i = fxPairs.length - 1; i >= 0; i--) { const q = fxPairs[i]; if (q !== free && !q.held) { for (const x of [q.low, q.high]) { x.r.dispose(); x.r.forceContextLoss?.(); x.r.domElement.remove(); } fxPairs.splice(i, 1); } }
+    return free;
+  }
+  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
+  const low = make(), high = make(), p = { low, high, env: environment(high.r), held: false };
+  fxPairs.push(p);
+  return p;
+}

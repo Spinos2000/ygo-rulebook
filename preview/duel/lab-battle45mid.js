@@ -4,7 +4,7 @@
 // 演出の部品（lab-○○45.js）は中身を変えずに使う。盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dMount・fx3dHide・fx3dLook・fx3dCard・fx3dBack）だけで知る
 // 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
 // （中間版は __fxplan を触らない：点々版の部品と同じ画面に出ても、お互いの切り替えが乱れないように）
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { release } from './lab-stage.js';
 import { battleDealTable } from './lab-dealing-battle.js?v=20270227000000';
 import * as momo from './lab-momo.js?v=20261205230933';
@@ -32,14 +32,8 @@ const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'of
 
 /* ---------- 描く面は、ページに下・上の1組だけ ---------- */
 let core = null;
-export function surfaces() {
-  // 端末が描く面を消した時（面の数の上限など）は、作り直す。消えた面のままだと、演出の時間だけ過ぎて何も映らない
-  if (core && !core.low.r.getContext().isContextLost() && !core.high.r.getContext().isContextLost()) return core;
-  if (core) for (const s of [core.low, core.high]) { s.r.dispose(); s.r.domElement.remove(); }
-  // checkShaderErrors を切る：誤りの確認の問い合わせは、裏で作っているシェーダーが終わるまで画面を待たせる
-  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
-  const low = make(), high = make();
-  return core = { low, high, env: environment(high.r) };
+export function surfaces(prep = false) {
+  return core = sharedSurfaces(prep);   // 描く面は、ページで1組を共用（lab-3d.js）
 }
 
 /* ---------- 画面の四角 → 傾きを外した盤面の四角（3Dデモは、傾ける前の場所を測って使う） ---------- */
@@ -117,7 +111,7 @@ export async function compileBit(scene, camera, faces, steps, stopped, opts) {
     }
   }
   // 全部できるまで待つ（待つ間、画面は止まらない）
-  const all = () => [...new Set(faces.map(f => f[0]))].every(R => (R.info.programs || []).every(p => p.isReady()));
+  const all = () => [...new Set(faces.map(f => f[0]))].every(R => (R.info.programs || []).every(p => !p || p.isReady()));
   for (let i = 0; i < 400 && !all(); i++) await tick();
   relight();
   for (const R of new Set(faces.map(f => f[0]))) { await keepPrograms(R, breathe); if (gone()) return false; }
@@ -128,7 +122,7 @@ export async function compileBit(scene, camera, faces, steps, stopped, opts) {
  * three は使う素材が無くなると捨てるので、使っている数を1つ多くしておく。中身もここで一度読んでおく（発動の時に読みに行かない） */
 async function keepPrograms(R, breathe) {
   for (const p of [...(R.info.programs || [])]) {
-    if (p.kept || !p.isReady()) continue;
+    if (!p || p.kept || !p.isReady()) continue;
     p.kept = true; p.usedTimes++;
     p.getUniforms(); p.getAttributes();
     await breathe();
@@ -191,7 +185,7 @@ export function battlePart(cfg) {
     if (snap && cfg.mine && !snap.me) throw new Error('相手が使った時の見え方はまだ無い');
     /* 卓が傾いている途中で測ると置き場・マスがずれる（下へ約25px）。傾きの動きを終わらせてから測る（先輩 12-14） */
     for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
-    const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces();
+    const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces(!host);
     const W = innerWidth, H = innerHeight;
 
     /* 席：下半分が自分の側 */

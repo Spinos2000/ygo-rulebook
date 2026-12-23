@@ -7,7 +7,7 @@
 //        flip＝反転召喚（伏せ札の端が持ち上がり、縦に向きを変えながらめくれて表になり、下りる時に光が一筋なでる）
 // ctx：{ host: { fx3dRoot?, fx3dView, fx3dCard, fx3dBack, fx3dHide, fx3dOverlay(canvas) } | null, kind, cards: [{ uid, code, seat, zone:'0:mz:2', atk?, def?（卓の札の数字欄の形にする）, rect?（手札の四角）, angle?（手札の傾き） }] }
 // 最後のコマは、卓の札とぴったり同じ場所・大きさ。終わったら呼び出し側が卓を描き直して本物に替える。音はまだ
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
 
@@ -27,12 +27,11 @@ const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v
 /** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
 const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
 const pool = globalThis.__fxSurfPool ||= []; // 墓地・召喚の演出で、同じ描く面を回して使う（端末の面の数の上限を超えない）
-function borrow() {
-  while (pool.length) { const s = pool.pop(); if (!s.r.getContext().isContextLost()) return s; s.r.dispose(); }
-  const r = new THREE.WebGLRenderer({ alpha: true, antialias: false });
-  r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false;
-  return { r, post: bloomPipeline(r), env: environment(r) };
+function borrow(hold) {   // 描く面は、バトルの演出と同じ1組を順番に使う（残り表20番：面の数）。使っている間は ほかに使わせない
+  const pair = sharedSurfaces(!hold); if (hold) pair.held = true;   // 裏の用意（host が無い）は、使っている最中の組でも借りて、止めない
+  return { r: pair.high.r, post: pair.high.post, env: pair.env, pair, hold };
 }
+const giveBack = h => { if (h.pair && h.hold) h.pair.held = false; };
 
 /* 札：厚みの縁と、しなる表と裏。sheen＝表面をなでる光の筋（位置）、shine＝その強さ、rim＝縁の光 */
 export function card3(face, back) {
@@ -99,7 +98,7 @@ function shadow(scene, w) {
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
   for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } } // 傾きの途中で測ると置き場がずれる
-  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(), env = high.env;
+  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(!!host), env = high.env;
   const W = innerWidth, H = innerHeight, deg = G.deg;
   const K = Math.min(G.board.width / 5.8, G.board.height / 7.6);
   const at = r => ({ x: (r.left + r.width / 2 - view.cx) / K, y: -(r.top + r.height / 2 - view.cy) / K, w: r.width / K, h: r.height / K });
@@ -299,7 +298,7 @@ export function build(ctx) {
       gone = true;
       high.r.setRenderTarget(null); high.r.clear(); canvas.remove();
       scene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.uniforms?.map?.value?.dispose(); } });
-      park([high]); pool.push(high);
+      park([high]); giveBack(high);
     },
   };
   return api;

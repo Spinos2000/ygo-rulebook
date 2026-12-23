@@ -9,7 +9,7 @@
 //        ／その横＝吹き上がる黒い炎／サブ＝縁をつかむ爪の手と舞う岩のかけら／メインエフェクト＝盤の暗転・紫の閃光・揺れ
 // ctx：{ host: { fx3dRoot?, fx3dView, fx3dCard, fx3dBack, fx3dHide, fx3dLook?, fx3dOverlay(canvas) } | null, kind, entry?, cards: [{ uid, code, seat, zone, atk?, def?, rect?, angle? }] }（最初の1枚だけ）
 // 最後のコマは、札だけが置き場にある（卓の札とぴったり同じ）。終わったら呼び出し側が本物に替える
-import { THREE, environment, bloomPipeline, LIGHT } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, LIGHT, sharedSurfaces } from './lab-3d.js';
 import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
 import { card3, fieldFace } from './lab-summon45.js?v=20261218110000';
@@ -36,12 +36,11 @@ const HOLE = `uniform float open;
 /** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
 const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
 const pool = globalThis.__fxSurfPool ||= []; // 墓地・召喚の演出で、同じ描く面を回して使う（端末の面の数の上限を超えない）
-function borrow() {
-  while (pool.length) { const s = pool.pop(); if (!s.r.getContext().isContextLost()) return s; s.r.dispose(); }
-  const r = new THREE.WebGLRenderer({ alpha: true, antialias: false });
-  r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false;
-  return { r, post: bloomPipeline(r), env: environment(r) };
+function borrow(hold) {   // 描く面は、バトルの演出と同じ1組を順番に使う（残り表20番：面の数）。使っている間は ほかに使わせない
+  const pair = sharedSurfaces(!hold); if (hold) pair.held = true;   // 裏の用意（host が無い）は、使っている最中の組でも借りて、止めない
+  return { r: pair.high.r, post: pair.high.post, env: pair.env, pair, hold };
 }
+const giveBack = h => { if (h.pair && h.hold) h.pair.held = false; };
 
 const plane = (w, h, u, vertexShader, fragmentShader, more) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ uniforms: u, vertexShader, fragmentShader, transparent: true, depthWrite: false, ...more }));
 const WORLD = 'varying vec2 p; uniform vec2 c; uniform float R; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = (position.xy) / R; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
@@ -2877,7 +2876,7 @@ export const kit = { H, seg, io, out, inn, lerp, bump, plane, NOISE, UVV: 'varyi
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
   for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
-  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(), env = high.env;
+  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(!!host), env = high.env;
   const W = innerWidth, Hh = innerHeight, deg = G.deg;
   const K = Math.min(G.board.width / 5.8, G.board.height / 7.6);
   const at = r => ({ x: (r.left + r.width / 2 - view.cx) / K, y: -(r.top + r.height / 2 - view.cy) / K, w: r.width / K, h: r.height / K });
@@ -3020,7 +3019,7 @@ export function build(ctx) {
       gone = true;
       high.r.setRenderTarget(null); high.r.clear(); canvas.style.translate = ''; canvas.remove();
       scene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.uniforms?.map?.value?.dispose(); } });
-      park([high]); pool.push(high);
+      park([high]); giveBack(high);
     },
   };
   return api;
