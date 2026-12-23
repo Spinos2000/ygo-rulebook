@@ -369,7 +369,7 @@ export function mountTable3d({ root }) {
     spent3d(now, performance.now() - t0);
   }
   let ready = false;   // 景色と材質の支度が済むまでは、描かず・今の札を隠さない
-  { const w = make(); prepare3d(renderer, scene, camera, w.g).then(() => { drop(w); ready = true; }); }
+  { const w = make(); prepare3d(renderer, scene, camera, w.g).then(() => { ready = true; (w.g.userData.job || Promise.resolve()).then(() => drop(w)); }); }
   raf = requestAnimationFrame(frame);
   return { stop, stats };
 }

@@ -37,7 +37,9 @@ export function prepare3d(renderer, scene, camera, warm) {
     try {
       await turn();
       warm.position.set(1e5, 1e5, 0); scene.add(warm);
-      await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]);
+      const job = renderer.compileAsync(scene, camera).catch(() => {});
+      warm.userData.job = job;   // 組み立てが終わるまで、支度用の物を捨てない（捨てると three の確認が空の物を読んで止まる）
+      await Promise.race([job, new Promise(ok => setTimeout(ok, 1500))]);
       scene.remove(warm);
     } catch { /* 先に組み立てなくても、今までどおり最初の1枚で組み立てる */ }
   });
