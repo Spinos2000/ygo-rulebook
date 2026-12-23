@@ -19,7 +19,7 @@ const FONT = '700 {S}px Oswald, "Arial Narrow", "Helvetica Neue", Arial, sans-se
 
 const cv = document.createElement('canvas'); cv.id = 'ovCv3d'; cv.setAttribute('aria-hidden', 'true'); ov.insertBefore(cv, ov.firstChild);
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.debug.checkShaderErrors = false; // 誤りの確認の問い合わせは、裏で作っているシェーダーが終わるまで画面を待たせる（残り表23）
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(24, 1, 10, 4000);
@@ -306,10 +306,13 @@ function frame(now) {
     const e = 1 - (1 - r.t) ** 3, s = r.size * e + 24; r.m.scale.set(s, s * (r.size > 100 ? 1 : .5), 1); r.m.material.opacity = (1 - r.t) * .85; }
   renderer.render(scene, cam);
 }
+let ready; const started = new Promise(r => { ready = r; }); // 描き始めてから返す（それまでは今のボタンのまま。b3d の印は返った後に付く）
 /* 先に組み立てる（コマ落ち 12-23）：初めて出た時・初めて押した時に、シェーダーをその場で組み立てて画面が止まっていた（窓を閉じた時 0.13秒）。隠れている物も一度だけ見せて、裏で組み立てる。光の輪は1つ残して、消すたびに組み立て直さない */
 { const keep = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ripTex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); keep.visible = false; root.add(keep);
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
-  try { renderer.compileAsync(scene, cam).catch(() => { }); } catch { /* 先に組み立てるのは任意 */ } for (const o of hid) o.visible = false; }
-requestAnimationFrame(frame);
+  // 組み立てが終わってから描き始める（描き始めると、終わっていないシェーダーをその場で待って0.1〜0.4秒止まった・残り表23）。1.5秒で待つのをやめる
+  let go = false; const start = () => { if (go) return; go = true; for (const o of hid) o.visible = false; requestAnimationFrame(frame); ready(); };
+  try { renderer.compileAsync(scene, cam).then(start, start); } catch { start(); } setTimeout(start, 1500); }
+await started;
 return { stop() { alive = false; cv.remove(); renderer.dispose(); } };
 }
