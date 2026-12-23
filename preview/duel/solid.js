@@ -2,7 +2,7 @@
 // 立体の中身は lab-table3d.js・lab-hand3d.js（演出の部品）。ここは対戦につなぐだけ。
 // ・描く面は最初に1回だけ作って使い回す（卓1・手札2）。
 // ・WebGL が使えない・重い端末・動きを減らす設定・読み込みの失敗・描くのが遅い時は、今の平らな札のまま（戻る）。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261224-0034-2b7a084bd2';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261224-0047-05ff3e0c4a';
 
 /* スマホでは手札の「発動できる」の光を部品が描かないので、本物の札の光を残す（情報を減らさない） */
 const KEEP_GLOW = `
@@ -38,6 +38,21 @@ export function watchSlow(root, onSlow, env = globalThis) {
 }
 
 /**
+ * 画面が落ち着くまで待つ（コマの間隔が40ms未満で6回続く。長くても max ms）。
+ * 卓を開いた直後は、絵を描く側（GPU）が卓の絵の仕事で詰まっていて、その間に描く面（WebGL）を作ると、終わるまで画面ごと0.5〜1.3秒止まる（残り表14・57）
+ */
+export function quiet(env = globalThis, max = 3000) {
+  return new Promise(res => {
+    const t0 = env.performance.now(); let last = 0, ok = 0;
+    const tick = now => { ok = last && now - last < 40 ? ok + 1 : 0; last = now; if (ok >= 6 || now - t0 > max) res(); else env.requestAnimationFrame(tick); };
+    env.requestAnimationFrame(tick);
+  });
+}
+/** 描く面を作る順番待ち：前の人が作り終わって、もう一度画面が落ち着いてから（卓・手札・マットの面を同じコマで作らない） */
+let line = Promise.resolve();
+export const nextQuiet = () => (line = line.then(() => quiet()));
+
+/**
  * root＝卓の shadowRoot、face(el)＝手札の札1枚の絵（{ key, image(), back }）。
  * 返り値は { stop }。出さない・出せない時は null（今の平らな札のまま）
  */
@@ -46,9 +61,15 @@ export async function mountSolid(root, face) {
     if (globalThis.__demoOwnFx || !deviceCanPlugin()) return null;
     try { if (new URLSearchParams(globalThis.location.search).get('flat') === '1') return null; } catch { /* 切り替えは任意 */ } // ?flat=1：平らな札を強制（手札が下がる件の切り分け・点検用）
     globalThis.__fx3d ||= { q: 'sp' }; // 立体の部品を読む前に置く（卓のページの中で描く合図。fx-plugin.js と同じ）
-    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261224-0034-2b7a084bd2'), import('./lab-hand3d.js?v=20261224-0034-2b7a084bd2')]);
+    const [t, h] = await Promise.all([import('./lab-table3d.js?v=20261224-0047-05ff3e0c4a'), import('./lab-hand3d.js?v=20261224-0047-05ff3e0c4a')]);
     if (globalThis.__demoOwnFx) return null;
-    const parts = [t.mountTable3d({ root }), h.mountHand3d({ root, face })].filter(Boolean);
+    /* 卓と手札の描く面は、別々の仕事で作る（1つの仕事で3つの面を作ると0.3〜0.9秒止まる・残り表57） */
+    await nextQuiet();
+    if (globalThis.__demoOwnFx) return null;
+    const t3 = t.mountTable3d({ root });
+    await nextQuiet();
+    if (globalThis.__demoOwnFx) { t3?.stop(); return null; }
+    const parts = [t3, h.mountHand3d({ root, face })].filter(Boolean);
     if (!parts.length) return null;
     const style = root.ownerDocument.createElement('style'); style.textContent = KEEP_GLOW; root.appendChild(style);
     const stop = () => { unwatch(); for (const p of parts.splice(0)) p.stop(); style.remove(); };

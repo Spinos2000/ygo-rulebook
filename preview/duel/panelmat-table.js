@@ -4,9 +4,9 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261224-0034-2b7a084bd2';
-import { watchSlow } from './solid.js?v=20261224-0034-2b7a084bd2';
-import { layTilt } from './board-tilt.js?v=20261224-0034-2b7a084bd2';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261224-0047-05ff3e0c4a';
+import { watchSlow, nextQuiet } from './solid.js?v=20261224-0047-05ff3e0c4a';
+import { layTilt } from './board-tilt.js?v=20261224-0047-05ff3e0c4a';
 
 const MAT_FILE = 'lab-fxmat-mat.js', MAT_V = '20270324000000';   // マットの部品を直した時は、日付を変える
 
@@ -64,6 +64,7 @@ export async function mountPanelTable(root) {
     if (/[?&]mat=off(&|$)/.test(location.search) || /[?&]tilt=0(&|$)/.test(location.search) || /\/(demo3d|lab-)[^/]*$/.test(location.pathname)) return null;   // 傾けない画面・見本の画面には敷かない（盤の傾きの上に敷くため）
     globalThis.__fx3d ||= { q: 'sp' };
     const mod = await import(new URL(MAT_FILE, import.meta.url).href + '?v=' + MAT_V);
+    await nextQuiet(); // 卓を開いた直後の詰まりが終わってから描く面を作る（残り表14・57）
     if (globalThis.__demoOwnFx) return null;
     const droot0 = root.querySelector('.droot'); if (!droot0) return null;
     const api = mod.mountPanelMat({ root, detail: 3, shape: 'round' }); if (!api) return null;

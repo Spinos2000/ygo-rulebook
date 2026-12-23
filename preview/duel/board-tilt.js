@@ -91,11 +91,13 @@ function hvFit(b, r, d, dy, cy) {
 /** 残り表40番（12-23）：390×664 などの背の低いスマホで、ふだんの形の卓の下の段（自分の魔法・罠と山）が手札の台に隠れていた。
  * 手札の台が開いている時、ふだんの大きさで卓の下の端が台の上の端より下に来る時だけ、卓の上の端はそのままに、下の端が台の上に来る大きさへ縮める。重ならない画面（844・PC）は今までどおり */
 let shortC = null;
-function shortFit(b, r, d, dy, cy, k0, up0) {
-  if (innerWidth > 860 || !fit) return null;
+function shortFit(b, r, d, dy, cy, k0, up0, pc = false) {
+  if ((innerWidth > 860) !== pc || !fit) return null;
   const tr = r.querySelector('#tray'); if (!tr || r.classList.contains('tray-closed') || r.classList.contains('hv-look')) return null;
-  const tq = tr.getBoundingClientRect(); if (!tq.height) return null;
-  const bot = tq.top - 6, key = [b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(bot), Math.round(cy), d, k0.toFixed(4), up0.toFixed(1)].join();
+  // PC：手札は #tray ではなく #hand0 の札（台の高さ0）。いちばん上の札の上の端を下の限りにする
+  let tq = tr.getBoundingClientRect(); if (pc) { tq = null; for (const c of r.querySelectorAll('#hand0 .card')) { const q = c.getBoundingClientRect(); if (q.height && (!tq || q.top < tq.top)) tq = q; } if (!tq) return null; }
+  if (!tq.height) return null;
+  const bot = tq.top + (pc ? 12 : -6), key = [b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(bot), Math.round(cy), d, k0.toFixed(4), up0.toFixed(1)].join();
   if (shortC && shortC.key === key) return shortC.g;
   const was = b.style.transform; b.style.transform = pose(d, 1, 0, dy);
   let lo = Infinity, hi = -Infinity;
@@ -127,9 +129,9 @@ export function layTilt(b) {
   // 演出の間は、盤面の真ん中を少し上へ（デモと同じ392px。低い画面・PCでは画面の高さに合わせる）
   const on = deg === PLAY, at = innerWidth <= 860 ? Math.min(392, innerHeight * .4645) : innerHeight * .4645;
   let t;
-  if (on) t = pose(deg, fit.play, at - cy, dy);
+  if (on) { t = pose(deg, fit.play, at - cy, dy); const g = innerWidth > 860 ? shortFit(b, r, deg, dy, cy, fit.play, at - cy, true) : null; if (g) t = pose(deg, g.k, g.up, dy); }   // 残り表42：PCの45度（ガイドの窓・演出の間）も、卓の下の段が手札の台に隠れる時だけ縮める
   else if (hv === 'normal' && !b.dataset.mat) { const g = shortFit(b, r, deg, dy, cy, fit.rest, 0); fit.cur = g ? g.k : fit.rest; t = g ? pose(deg, g.k, g.up, dy) : pose(deg, fit.rest, 0, dy); }   // 背の低いスマホ（残り表40番）：手札の台が自分の場の段に重なる時だけ、上の端はそのままで卓を少し縮めて、手札の台の上に収める   // 電子パネルのマット（data-mat）の卓は真ん中を広げて高いので、画面の枠にぴったり収める（操作の形と同じ式）
-  else { let g = hvFit(b, r, deg, dy, cy); if (hv === 'normal') g = shortFit(b, r, deg, dy, cy, g.k, g.up) || g; fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }   // マットの卓のふだんの形も、手札の台に重なる時だけ縮める（残り表40番）
+  else { let g = hvFit(b, r, deg, dy, cy); if (hv === 'normal') g = shortFit(b, r, deg, dy, cy, g.k, g.up, innerWidth > 860) || g; fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }   // マットの卓のふだんの形も、手札の台に重なる時だけ縮める（残り表40番）
   if (pend) pend.to = t;
   if (anim) anim.to = t;   // 動いている最中は、行き先だけ差しかえる（途中の見た目は動きの側が決める）
   else if (b.style.transform !== t) b.style.transform = t;
