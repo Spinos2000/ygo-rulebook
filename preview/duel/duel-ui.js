@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-1951-c6e6852c1b';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-1957-6f49d9015d';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -994,6 +994,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .top { border-bottom: 2px solid var(--line) }
 /* 残り表46（12-23）：演出の間・窓を開いている間は、上の帯だけが白く残って見えた（「T7」が白い帯で切れて見える）。その間は帯の背景を暗い色にして、字を明るくする（透明にすると明るい卓の上で字が消えた） */
 .droot:is(.fx-busy, .fx-stage, :has(.overlay:not([hidden]):not(.hnb))) .top { background: rgba(8, 16, 36, .82); border-bottom-color: transparent; color: #e8f0ff; transition: background-color .2s ease }
+/* 残り表46（12-23）：演出の間・窓を開いている間は、上の帯だけが白く残って見えた（「T7」が白い帯で切れて見える）。その間は帯の背景を暗い色にして、字を明るくする（透明にすると明るい卓の上で字が消えた） */
+.droot:is(.fx-busy, .fx-stage, :has(.overlay:not([hidden]):not(.hnb))) .top { background: rgba(8, 16, 36, .82); border-bottom-color: transparent; color: #e8f0ff; transition: background-color .2s ease }
 .top h1 { font-weight: 700; font-size: 16px; color: #fff; background: var(--opp); border: 2px solid var(--edge); padding: 1px 12px; box-shadow: 3px 3px 0 var(--edge); transform: skewX(-8deg); margin-left: 4px }
 #phases li button, #phases li span { border-radius: 8px; border: 1.5px solid var(--line); font-family: var(--num); letter-spacing: .04em }
 #phases li.cur span { background: var(--accent); border: 2px solid var(--edge); color: var(--accent-ink); box-shadow: 2px 2px 0 var(--edge) }
@@ -1682,7 +1684,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261223-1951</p>
+    <p class="menu-note ver">版：20261223-1957</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
