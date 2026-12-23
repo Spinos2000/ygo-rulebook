@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-1943-6f00261573';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-1951-c6e6852c1b';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -746,6 +746,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 /* 手札の扇で選ぶ時の、下の説明の箱とボタンも同じ青い光る板 */
 .droot.hn-holo .fan-layer.hn .hn-info { background: linear-gradient(180deg, rgba(16,42,92,.95), rgba(6,18,46,.96)); color: #eef7ff; border: 1px solid rgba(120,215,255,.62); box-shadow: 0 0 18px rgba(60,180,255,.36), inset 0 1px 0 rgba(170,235,255,.45) }
 .droot.hn-holo .fan-layer.hn .hn-info small { color: #b9d5f2 }
+/* 先輩 12-23「色も形もそろえる」（残り表38番）：ガイド・CPUが発動の窓・デュエルの準備の窓も、選ぶ窓の説明の箱と同じ青い光る板に。文・ボタン・機能はそのまま。色の変数だけ、この3つの箱の中で青の板用に入れかえる */
+.droot.hn-holo :is(#guideBox, #askBox, #setup .su-box) { --panel: #0d2656; --panel-2: rgba(30,74,140,.55); --ink: #eef7ff; --sub: #b9d5f2; --line: rgba(120,215,255,.38); --edge: rgba(120,215,255,.62); --accent-soft: rgba(255,140,60,.2);
+  background: linear-gradient(180deg, rgba(16,42,92,.96), rgba(6,18,46,.97)) !important; color: #eef7ff !important; border: 1px solid rgba(120,215,255,.62) !important; border-radius: 14px !important; box-shadow: 0 0 18px rgba(60,180,255,.36), inset 0 1px 0 rgba(170,235,255,.45) !important }
 .droot.hn-holo .fan-layer.hn .fan-btns .btn:not(.ghost) { background: linear-gradient(180deg, #ff8a3d, #e05a12); color: #fff; border: 1px solid rgba(255,200,150,.8); box-shadow: 0 0 14px rgba(255,130,50,.55) }
 /* 上の「発動したカード（チェーン…）」の帯が出ている間は、セリフの吹き出しをその下に出す（文が重ならない） */
 @media (max-width: 860px) { .droot:not(.btn-oval):has(#chain:not([hidden])) #speech { top: 118px !important; transform: translate(-50%, 0) !important } }
@@ -989,6 +992,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 #stopBtn[aria-pressed="true"] { background: var(--accent); border-color: var(--edge); color: var(--accent-ink) }
 /* 見出し：サイトと同じ赤い斜めの帯 */
 .top { border-bottom: 2px solid var(--line) }
+/* 残り表46（12-23）：演出の間・窓を開いている間は、上の帯だけが白く残って見えた（「T7」が白い帯で切れて見える）。その間は帯の背景を暗い色にして、字を明るくする（透明にすると明るい卓の上で字が消えた） */
+.droot:is(.fx-busy, .fx-stage, :has(.overlay:not([hidden]):not(.hnb))) .top { background: rgba(8, 16, 36, .82); border-bottom-color: transparent; color: #e8f0ff; transition: background-color .2s ease }
 .top h1 { font-weight: 700; font-size: 16px; color: #fff; background: var(--opp); border: 2px solid var(--edge); padding: 1px 12px; box-shadow: 3px 3px 0 var(--edge); transform: skewX(-8deg); margin-left: 4px }
 #phases li button, #phases li span { border-radius: 8px; border: 1.5px solid var(--line); font-family: var(--num); letter-spacing: .04em }
 #phases li.cur span { background: var(--accent); border: 2px solid var(--edge); color: var(--accent-ink); box-shadow: 2px 2px 0 var(--edge) }
@@ -1677,7 +1682,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261223-1943</p>
+    <p class="menu-note ver">版：20261223-1951</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
