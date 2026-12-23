@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-1924-fe9e5814b5';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-1924-fe9e5814b5';
-import { DECKS } from '../data/decks.js?v=20261223-1924-fe9e5814b5';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-1941-18e165fc0e';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-1941-18e165fc0e';
+import { DECKS } from '../data/decks.js?v=20261223-1941-18e165fc0e';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -541,6 +541,14 @@ export const SCENES          = [
     check: '「🕰0 時計」が画面の中に収まる（664・714・844・PC）',
     hold: true, sides: [{ hand: ['5900', FILLER] }, { fz: '6668', hand: [FILLER] }],
     steps: [{ name: '置いたまま見る', spec: { do: 'wait' }, shots: [600] }, { name: '効果の無い札を召喚（残り表35：演出の間は NEXT・END が押せない形になる）', spec: { do: 'summon', code: FILLER }, shots: [300, 1500] }],
+  },
+  {
+    id: 'pick-long', title: '選ぶ所（扇）：説明が長い札（D-HERO ドレッドガイ）。説明の欄の下の端がぼけて、続きがあると分かる', say: '残り表39番（12-23）：選ぶ窓の説明が途中で切れ、続きがあるのか分からない',
+    check: '説明の欄の下がぼける。なぞって下まで読むと消える',
+    hold: true, sides: [{ hand: ['6215', '6661', '4007'] }, { hand: [FILLER] }],
+    steps: [{ name: '軽量化を発動（置く）', spec: { do: 'activate', code: '6215' }, shots: [1500] },
+      { name: '場の軽量化の効果を発動', spec: { do: 'activate', code: '6215' }, shots: [1500, 3500] },
+      { name: '右の札（ドレッドガイ）を押す：説明の下の端がぼける', spec: { do: 'tap', sel: '.fan-layer .fan-area [data-fan]:last-child' }, shots: [800, 1800] }],
   },
   {
     id: 'pick-window', title: '選ぶ所（扇）：手札から選ぶ（軽量化）。扇のまま前に出て、真ん中の札の効果が読める', say: '手札の軽量化を発動。手札の扇で、デッキに加えるレベル7以上のモンスターを押して真ん中に出し→これを選ぶ',

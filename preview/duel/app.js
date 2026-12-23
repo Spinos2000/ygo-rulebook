@@ -1,30 +1,30 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261223-1924-fe9e5814b5';
-import { fullThink } from './ai/levels.js?v=20261223-1924-fe9e5814b5';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261223-1924-fe9e5814b5';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261223-1924-fe9e5814b5';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261223-1924-fe9e5814b5';
-import { createFxPlugin } from './fx-plugin.js?v=20261223-1924-fe9e5814b5';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261223-1924-fe9e5814b5';
-import { sigKey } from './sig.js?v=20261223-1924-fe9e5814b5';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261223-1924-fe9e5814b5';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261223-1924-fe9e5814b5';
-import { firstEntrance } from './aces.js?v=20261223-1924-fe9e5814b5';
-import { RULINGS } from './data/rulings.js?v=20261223-1924-fe9e5814b5';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261223-1924-fe9e5814b5';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261223-1924-fe9e5814b5';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261223-1924-fe9e5814b5';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261223-1941-18e165fc0e';
+import { fullThink } from './ai/levels.js?v=20261223-1941-18e165fc0e';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261223-1941-18e165fc0e';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261223-1941-18e165fc0e';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261223-1941-18e165fc0e';
+import { createFxPlugin } from './fx-plugin.js?v=20261223-1941-18e165fc0e';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261223-1941-18e165fc0e';
+import { sigKey } from './sig.js?v=20261223-1941-18e165fc0e';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261223-1941-18e165fc0e';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261223-1941-18e165fc0e';
+import { firstEntrance } from './aces.js?v=20261223-1941-18e165fc0e';
+import { RULINGS } from './data/rulings.js?v=20261223-1941-18e165fc0e';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261223-1941-18e165fc0e';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261223-1941-18e165fc0e';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261223-1941-18e165fc0e';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261223-1924-fe9e5814b5';
+import { joinSiteRoom } from './net/site-room.js?v=20261223-1941-18e165fc0e';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261223-1924-fe9e5814b5';
-import { CARD_POOL } from './data/cardpool.js?v=20261223-1924-fe9e5814b5';
-import { DECKS } from './data/decks.js?v=20261223-1924-fe9e5814b5';
-import { SCRIPTS } from './cards/index.js?v=20261223-1924-fe9e5814b5';
+} from './engine/game.js?v=20261223-1941-18e165fc0e';
+import { CARD_POOL } from './data/cardpool.js?v=20261223-1941-18e165fc0e';
+import { DECKS } from './data/decks.js?v=20261223-1941-18e165fc0e';
+import { SCRIPTS } from './cards/index.js?v=20261223-1941-18e165fc0e';
 
 // 画面の部品は、置き場所（Shadow DOM の中）から探す。boot() で決まる
 let ROOT = document;
@@ -1498,7 +1498,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261223-1924-fe9e5814b5', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261223-1941-18e165fc0e', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2684,7 +2684,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261223-1924-fe9e5814b5';
+const DUEL_BUILD = '20261223-1941-18e165fc0e';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-cb352c01da';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -2820,7 +2820,7 @@ function renderNet() {
   if (u.step === 'key') {
     body = `<label class="net-row">あなたのデッキ<select data-net="deck">${deckOpts}</select></label>`
       + `<div class="net-key"><small>あなたのキー</small><b>${u.myKey}</b><small>相手にこの番号を入れてもらうと、あなたが<strong>親</strong>（キーを作って待つ人。試合を設定します）になります</small></div>`
-      + `<p class="net-q">どんな試合？</p><div class="net-modes"><button type="button" class="btn${u.mode === 'official' ? ' primary' : ''}" data-net="mode:official">🏆 公式試合<small>戦績・実績に残る</small></button><button type="button" class="btn${u.mode === 'practice' ? ' primary' : ''}" data-net="mode:practice">📝 練習<small>記録しない</small></button></div>`
+      + `<p class="net-q">どんな試合？</p><div class="net-modes"><button type="button" class="btn net-mode${u.mode === 'official' ? ' on' : ''}" aria-pressed="${u.mode === 'official'}" data-net="mode:official">🏆 公式試合<small>戦績・実績に残る</small></button><button type="button" class="btn net-mode${u.mode === 'practice' ? ' on' : ''}" aria-pressed="${u.mode === 'practice'}" data-net="mode:practice">📝 練習<small>記録しない</small></button></div>`
       + `<button type="button" class="btn primary net-wide" data-net="host">⏳ このキーで相手を待つ（親）</button><small class="net-hint">親＝キーを作って待つ人</small>`
       + `<p class="net-q">📡 いま待っている人（タップでつなぐ）</p>` + (lobby && lobby.peers.length ? `<div class="net-lobby">${lobby.peers.map(p => `<button type="button" class="net-lb" data-net="lb:${esc(p.key)}"><b>${esc(p.name)}</b><span>が待っています・${p.mode === 'practice' ? '📝練習' : '🏆公式'}</span><i>対戦する ▶</i></button>`).join('')}</div>` : '<p class="net-none">いま待っている人はいません</p>')
       + `<p class="net-q">相手のキーを入れる（入れた人は<strong>子</strong>＝キーを入れて入る人）</p><div class="net-join"><input type="text" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="相手のキー番号" data-net-key value="${esc(u.key)}"><button type="button" class="btn primary" data-net="join">つなぐ</button></div>`;
@@ -3279,7 +3279,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261223-1924-fe9e5814b5')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261223-1941-18e165fc0e')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -3617,6 +3617,7 @@ function hnFan(layer, area, els) {
     const i = cur(), u = ids[i], d = defOf(S, u), ok = opts.includes(u);
     const where = fan.src === 'pile' ? (S.cards[u].owner === fan.p ? '' : '相手の') + ({ gy: '墓地', banished: '除外', extra: 'EXデッキ', hand: '手札', deck: '山札', mzone: '場', emz: '場' }[S.cards[u].zone] || '') + '・' : '';
     info.innerHTML = '<b>' + esc(d.name) + '</b><small>' + where + esc(cardTypeText(d)) + '　（' + (i + 1) + ' / ' + n + '）</small><p>' + esc(d.text || '') + '</p>';
+    scrollMore(info.querySelector('p')); // 残り表39：説明が欄の中でスクロールする時は、下の端をぼかす
     const pb = btns.querySelector('[data-hnpick]');
     if (pb) { pb.disabled = !ok; pb.textContent = !ok ? '選べません' : fan.sel.includes(u) ? '選ぶのをやめる' : mine.max > 1 ? '選択' : 'これを選ぶ'; }
     fan.peek = u;
@@ -3657,6 +3658,7 @@ function fanPeek(el, u) {
   const d = defOf(S, u), ok = fan.req.options.includes(u);
   const where = fan.src === 'pile' ? `${S.cards[u].owner === fan.p ? '' : '相手の'}${{ gy: '墓地', banished: '除外', extra: 'EXデッキ', hand: '手札', deck: '山札', mzone: '場', emz: '場' }[S.cards[u].zone] || ''}・` : '';
   box.innerHTML = `<b>${esc(d.name)}</b><small>${where}${esc(cardTypeText(d))}</small><p>${esc(d.text || '')}</p><span class="fan-hint">${ok ? `${fan.car ? 'このカードを押すと' : 'もう一度押すと'}${fan.req.max > 1 ? (fan.sel.includes(u) ? '選ぶのをやめます' : '選びます') : pickVerb(fan.req.prompt)}` : 'このカードは選べません'}</span>`;
+  scrollMore(box.querySelector('p')); // 残り表39：説明が欄の中でスクロールする時は、下の端をぼかす
 }
 function fanPick(u) {
   if (!fan || !fan.req.options.includes(u)) return;
@@ -4408,6 +4410,12 @@ function askSay(info) {
     const t = el.querySelector('.as-text'); t.textContent = d.text || ''; t.scrollTop = 0;
   }
   el.hidden = false;
+}
+/** 残り表39：中でスクロールする文の欄に、下に続きがある間だけ .more を付ける（CSS で下の端をぼかす） */
+function scrollMore(el) {
+  if (!el) return; const chk = () => el.classList.toggle('more', el.scrollHeight - el.clientHeight - el.scrollTop > 4);
+  if (!el.__more) { el.__more = true; el.addEventListener('scroll', chk, { passive: true }); }
+  requestAnimationFrame(chk);
 }
 /** 残り表32：確認の窓の効果の文（.ask-card）が窓の中でスクロールする時、下に続きがあると分かるよう、下の端をぼかす（一番下まで読んだら消す） */
 function askMoreInit() {

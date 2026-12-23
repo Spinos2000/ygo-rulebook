@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-1924-fe9e5814b5';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-1941-18e165fc0e';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -906,12 +906,14 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .hn-info b { font-family: var(--display); font-weight: 700; font-size: 16px }
 .hn-info small { color: var(--sub); font-size: 12px; font-weight: 700 }
 .hn-info p { margin: 2px 0 0; font-size: 13px; font-weight: 600; line-height: 1.5; max-height: 6.2em; overflow: auto }
+.hn-info p.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent) } /* 残り表39：下に続きがある間だけ、下の端をぼかす */
 .fan-layer.hn .fan-btns .btn { min-height: 44px; min-width: 120px; font-weight: 800 }
 /* 押したカードの効果 */
 .fan-info { width: min(560px, calc(100% - 24px)); background: var(--panel); color: var(--ink); border: 2px solid var(--edge); border-radius: 14px; box-shadow: 3px 3px 0 var(--edge); padding: 8px 12px; display: grid; gap: 2px; flex: none; margin-top: 6px }
 .fan-info b { font-family: var(--display); font-size: 15px }
 .fan-info small { color: var(--sub); font-size: 11px }
 .fan-info p { margin: 2px 0 0; font-size: 12px; line-height: 1.55; max-height: 7.8em; overflow: auto }
+.fan-info p.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent) } /* 残り表39：下に続きがある間だけ、下の端をぼかす */
 .fan-info .fan-hint { font-size: 11px; font-weight: 700; color: var(--me) }
 /* サーチ（デッキから選ぶ）：墓地と同じ扇の左右スクロール（No.4）。真ん中のカードを押すと選ぶ。選べないカードは後ろの扇に薄く */
 .fan-layer > .fan-car { flex: none; width: 100%; margin: 0; padding-top: 18px; padding-bottom: 22px; --pw: clamp(120px, 38vw, 190px) }
@@ -1464,6 +1466,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot .btn.ghost { box-shadow: none !important }
 .droot .su-deck { border: 1px solid var(--line) !important; border-radius: 6px !important; background: var(--panel) !important; box-shadow: none !important }
 .droot .su-deck.on { border: 2px solid var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, var(--panel)) !important }
+/* 残り表44（12-23）：オンラインの部屋で「公式試合・練習」の選んだ方が、決める橙のボタンと同じ色で見分けられなかった。選んだ方は、準備のデッキを選んだ時と同じ印（橙の枠と薄い色）にする */
+.droot .net-modes .btn.net-mode.on { border: 2px solid var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, var(--panel)) !important; color: var(--ink) !important }
 .droot .box { border: 1px solid var(--line) !important; border-radius: 8px !important; box-shadow: var(--shadow) !important }
 .droot .pstrip { border: 1px solid var(--line) !important; border-radius: 6px !important; box-shadow: none !important }
 .droot .pstrip.me { border-left: 4px solid var(--accent) !important } .droot .pstrip.opp { border-left: 4px solid var(--opp) !important }
@@ -1673,7 +1677,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261223-1924</p>
+    <p class="menu-note ver">版：20261223-1941</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
