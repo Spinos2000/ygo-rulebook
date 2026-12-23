@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261223-2255-10971319cf';
-import { SCRIPTS } from '../cards/index.js?v=20261223-2255-10971319cf';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261223-2304-9961a1035d';
+import { SCRIPTS } from '../cards/index.js?v=20261223-2304-9961a1035d';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -300,9 +300,16 @@ function insectFor(s           , p          )          {
   for (const q of [0, 1]              ) for (const u of s.players[q].mzone) {
     if (u === null) continue;
     const c = s.cards[u];
-    if (c.code === '4769' && c.faceUp && !c.summoning && c.counters.insectFor === p + 1) return true;
+    if (c.code === '4769' && c.faceUp && !c.summoning && c.counters.insectFor === p + 1 && !insectNegated(s, u)) return true;
   }
   return false;
+}
+/** 寄生虫パラサイドの効果が無効になっていれば、昆虫族にする永続効果も適用されない（12-23 ルール係） */
+let insectNegBusy = false;
+function insectNegated(s, u) {
+  if (insectNegBusy) return false;
+  insectNegBusy = true;
+  try { return monsterNegated(s, u); } finally { insectNegBusy = false; }
 }
 export const nameOf = (state           , uid        )         => `「${defOf(state, uid).name}」`;
 export const scriptOf = (state           , uid        )             => SCRIPTS[state.cards[uid].code] || {};
