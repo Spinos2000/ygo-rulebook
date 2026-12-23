@@ -408,7 +408,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     const P = plate.p;
     const bandEl = board.querySelector('#pmBand'), op = bandEl ? parseFloat(getComputedStyle(bandEl).opacity) : 1;   // 演出の間は消える（fx-plugin が帯の透明度を下げる）
     const over = !!droot.querySelector('#result:not([hidden])');
-    const opp = raw.filter(f => /^1:mz:/.test(f.key)), own = raw.filter(f => /^0:mz:/.test(f.key));
+    const z0 = raw.filter(f => /^0:mz:/.test(f.key)), z1 = raw.filter(f => /^1:mz:/.test(f.key)), my = z => z.reduce((t, f) => t + f.y, 0) / Math.max(1, z.length), top = my(z1) >= my(z0), opp = top ? z1 : z0, own = top ? z0 : z1;   // 上（相手）と下（自分）は、画面の高さで決める（オンラインの子は、自分が 1 番の席なので、番号では逆になる：先輩 12-23 残り表45番）
     if (!opp.length || !own.length || over || !(op > .02)) { P.root.visible = false; return; }
     const oppLow = Math.min(...opp.map(f => f.y - f.h / 2)), ownTop = Math.max(...own.map(f => f.y + f.h / 2)), avail = oppLow - ownTop;
     const x0 = Math.min(...own.map(f => f.x - f.w / 2)), x1 = Math.max(...own.map(f => f.x + f.w / 2));
