@@ -103,7 +103,7 @@ function layer({ root, face, sel, anchor, top }) {
     const glow = new THREE.Mesh(geo.wide, glowMat()); glow.renderOrder = -1;
     const red = new THREE.Mesh(geo.plane, redMat()); red.position.z = THICK / 2 + .004; red.visible = false;
     tilt.add(edge, f, b, gloss, red); g.add(shadow, glow, tilt);
-    return { g, tilt, front, back, gloss, red, shadow, glow, rx: 0, ry: 0 };
+    return { g, tilt, front, back, gloss, red, shadow, glow, rx: -.1, ry: 0 }; // 新しい札は、いつもの傾き（-.1）から始める（0から起き上がる間、沈んで見えた・先輩 12-23）
   };
 
   /* 指：今の位置と、動かす速さ（引っぱる向きに札がしなる） */
