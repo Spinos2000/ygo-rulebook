@@ -65,7 +65,7 @@ async function mix(breaks) {
 /** breaks＝札が割れる時刻（秒）の並び。割れる順に1枚ずつ鳴らす */
 // 音を出す口はページで1つ（一度画面を押せば、後から作った音も鳴らせる）
 let audio = null;
-export function unlockAudio() { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); }
+export function unlockAudio() { audio ||= (globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)()); if (audio.state === 'suspended') audio.resume(); }
 
 export function cardSound(breaks = [6.6]) {
   const enabled = () => { try { return localStorage.getItem('gx-duel-sound') !== 'off'; } catch { return true; } }; // 卓の「効果音」の設定に従う

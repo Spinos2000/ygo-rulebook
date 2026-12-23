@@ -4,9 +4,9 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261223-2210-4a28e5556c';
-import { watchSlow } from './solid.js?v=20261223-2210-4a28e5556c';
-import { layTilt } from './board-tilt.js?v=20261223-2210-4a28e5556c';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261223-2221-bdbed309c3';
+import { watchSlow } from './solid.js?v=20261223-2221-bdbed309c3';
+import { layTilt } from './board-tilt.js?v=20261223-2221-bdbed309c3';
 
 const MAT_FILE = 'lab-fxmat-mat.js', MAT_V = '20270306020000';   // マットの部品を直した時は、日付を変える
 

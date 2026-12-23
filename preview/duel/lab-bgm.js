@@ -185,7 +185,7 @@ function limitCurve(sec, step, want, own, others) {
 }
 
 let audio = null;
-const unlock = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } };
+const unlock = () => { try { audio ||= (globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)()); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } };
 
 /** BGM の鳴らし口（ページに1つ使う）。繰り返し1本と結び1本を受け持つ */
 export function bgmChannel() {

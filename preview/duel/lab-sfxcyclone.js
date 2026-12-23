@@ -288,7 +288,7 @@ async function build(T, lead, seed) {
 }
 
 let audio = null;
-const unlockAudio = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } };
+const unlockAudio = () => { try { audio ||= (globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)()); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } };
 
 /** T＝部品の時刻表(ms)、lead＝前に付く発動モーションの長さ(ms)。
     play()＝最初から（または もう一度）、frame(演出の最初からのms, 壊す札を決めたか) を毎コマ、ui(種類) は操作のたび */
