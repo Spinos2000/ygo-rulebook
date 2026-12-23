@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-0212-1d8159a4d9';
-import { CARD_POOL } from '../data/cardpool.js?v=20261224-0212-1d8159a4d9';
-import { DECKS } from '../data/decks.js?v=20261224-0212-1d8159a4d9';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-0219-3b918cfa02';
+import { CARD_POOL } from '../data/cardpool.js?v=20261224-0219-3b918cfa02';
+import { DECKS } from '../data/decks.js?v=20261224-0219-3b918cfa02';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -102,7 +102,8 @@ export const SCENES          = [
     id: 'mc-parasite-draw', title: 'マリクリバース：寄生虫パラサイドを相手が引く（相手の場に表側守備で特殊召喚・相手に1000ダメージ・相手の表側モンスターが昆虫族）', say: 'CODE 12-24（残り表60番）：通し遊びで一度も起きない、相手のドローで出る所を撮る',
     check: 'ターンを終えると、CPUがドローした寄生虫パラサイドがCPUの場に表側守備表示で出て、CPUのLPが1000減る。CPUの場の表側モンスターが昆虫族になる（札を押すと種族が昆虫族）。何が起きたかが記録と演出で分かる。止まらない',
     first: 0, turn: 3, sides: [{ hand: [FILLER], deck: ['4769'] }, { hand: [FILLER], mzone: ['6118'], top: [{ code: '4769', from: 'opp' }] }],
-    steps: [{ name: 'ENDを押す（もう一度で確定）', spec: { do: 'click', sel: '.ov-r' }, shots: [400] },
+    steps: [{ name: '卓が開き終わるのを待つ', spec: { do: 'wait' }, shots: [2500] },
+      { name: 'ENDを押す（もう一度で確定）', spec: { do: 'click', sel: '.ov-r' }, shots: [400] },
       { name: 'ENDをもう一度押してターンを渡す（CPUがドローして、寄生虫パラサイドが出る）', spec: { do: 'click', sel: '.ov-r' }, shots: [1000, 2500, 4000, 6000, 9000, 12000, 16000] }],
   },
   {
