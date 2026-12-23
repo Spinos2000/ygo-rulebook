@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-2248-1a84ad9e20';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-2248-1a84ad9e20';
-import { DECKS } from '../data/decks.js?v=20261223-2248-1a84ad9e20';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-2255-10971319cf';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-2255-10971319cf';
+import { DECKS } from '../data/decks.js?v=20261223-2255-10971319cf';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -54,6 +54,43 @@ const S0 = [0, 500, 1000, 1800, 2800, 4200]; // 標準の撮影の時刻（ms）
 const dragons = ['6118', '7094', '7193', '4007', '6076']; // 未来融合の素材（ドラゴン族 5体）
 
 export const SCENES          = [
+  {
+    id: 'mc-ra', title: 'マリクリバース：ラーの翼神竜の召喚（③でLPを払って攻守アップ）', say: '12-23 先輩の目の点検：ラーを3体リリースで召喚 → ③ 100LPになるまでLPを払い、攻守が上がる',
+    check: '召喚の演出が出る（2Dに落ちない）。LPが減る数字と攻守アップが分かる。文字が切れない。終わる',
+    first: 0, turn: 3, sides: [{ hand: ['5000', FILLER], mzone: ['6118', '7094', '4007'] }, { hand: [FILLER] }],
+    steps: [{ name: 'ラーを3体リリースで召喚', spec: { do: 'summon', code: '5000', tributes: ['6118', '7094', '4007'] }, shots: [0, 500, 1000, 1800, 2800, 4200, 6000, 8000] }],
+  },
+  {
+    id: 'mc-lava', title: 'マリクリバース：溶岩魔神ラヴァ・ゴーレムを相手の場に出す', say: '12-23 先輩の目の点検：相手のモンスター2体をリリースして、相手の場に特殊召喚',
+    check: '相手の2体が消えて、相手の場にラヴァ・ゴーレムが出る。演出か2Dか、何が起きたか分かる',
+    first: 0, turn: 3, sides: [{ hand: ['5496', FILLER] }, { mzone: ['6118', '7094'], hand: [FILLER] }],
+    steps: [{ name: 'ラヴァ・ゴーレムを出す（相手の2体をリリース）', spec: { do: 'summon', code: '5496' }, shots: [0, 500, 1000, 1800, 2800, 4200, 6000] }],
+  },
+  {
+    id: 'mc-xeno', title: 'マリクリバース：X・E・N・Oのリバース（相手モンスターのコントロール奪取）', say: '12-23 先輩の目の点検：太陽の書でX・E・N・Oを表にして、相手のモンスターを奪う',
+    check: 'リバースの表示とコントロールが移る動きが分かる。文字が切れない',
+    first: 0, turn: 3, sides: [{ hand: ['5431', FILLER], mzone: [{ code: '5035', down: true }] }, { mzone: ['6118'], hand: [FILLER] }],
+    steps: [{ name: '太陽の書を発動', spec: { do: 'activate', code: '5431' }, shots: [0, 500, 1000, 1800, 2800, 4200, 6000, 8000] }],
+  },
+  {
+    id: 'mc-ojama', title: 'マリクリバース：おジャマトリオ（相手の場におジャマトークン3体）', say: '12-23 先輩の目の点検：相手の場に守備表示のおジャマトークン3体',
+    check: 'トークンが3体、相手の場に出る。何が起きたか分かる',
+    first: 0, turn: 3, sides: [{ hand: ['5738', FILLER], set: ['5738'] }, { hand: [FILLER] }],
+    steps: [{ name: 'おジャマトリオを発動', spec: { do: 'activate', code: '5738' }, shots: [0, 500, 1000, 1800, 2800, 4200, 6000] }],
+  },
+  {
+    id: 'mc-seal', title: 'マリクリバース：生贄封じの仮面（お互いリリースできない）', say: '12-23 先輩の目の点検：生贄封じの仮面を発動した後、アドバンス召喚ができない',
+    check: '発動が分かる。リリースが要る札が使えない理由が出る',
+    first: 0, turn: 3, sides: [{ hand: ['4041', FILLER], mzone: ['6118', '7094'], set: ['5106'] }, { hand: [FILLER] }],
+    steps: [{ name: '生贄封じの仮面を発動', spec: { do: 'activate', code: '5106' }, shots: [0, 500, 1000, 1800, 2800, 4200, 6000] }],
+  },
+  {
+    id: 'mc-parasite', title: 'マリクリバース：寄生虫パラサイドのリバース（相手のデッキに混ざる。※相手がドローして場に出る所は、山の並びを決められず撮れない→実戦で見る）', say: '12-23 先輩の目の点検：太陽の書でパラサイドを表にして相手のデッキへ。相手がドローしたら相手の場に特殊召喚＋1000ダメージ',
+    check: 'デッキに混ざる動き・相手がドローして場に出る動き・1000ダメージが分かる',
+    first: 0, turn: 3, sides: [{ hand: ['5431', FILLER], mzone: [{ code: '4769', down: true }] }, { hand: [FILLER], deck: [] }],
+    steps: [{ name: '太陽の書を発動', spec: { do: 'activate', code: '5431' }, shots: [0, 500, 1000, 1800, 2800, 4200] },
+      { name: 'ターンを終える（相手がドロー）', spec: { do: 'endTurn' }, shots: [500, 1500, 3000, 5000, 8000] }],
+  },
   {
     id: 'hand-destruction', title: '手札抹殺', say: '手札抹殺発動時にカードがフィールドに置かれない',
     check: '手札抹殺が魔法ゾーンに置かれ、発動時エフェクトが出てから、手札が捨てられてドローする',
@@ -841,6 +878,7 @@ export function actionFor(s           , spec      )                {
   if (spec.do === 'activate') return legal.find(a => a.type === 'activate' && codeOf(s, a.card) === spec.code && (!spec.zone || s.cards[a.card].zone === spec.zone)) ?? null;
   if (spec.do === 'attack') return legal.find(a => a.type === 'attack' && codeOf(s, a.attacker) === spec.code && (spec.target === undefined || (spec.target === null ? a.target === null : a.target !== null && codeOf(s, a.target) === spec.target))) ?? null;
   if (spec.do === 'set') { const a = legal.find(x => x.type === 'setSpellTrap' && codeOf(s, x.card) === spec.code); return a && spec.zone !== undefined ? { ...a, zone: spec.zone }           : a ?? null; } // zone＝魔法・罠ゾーンの左から数えた番号（2＝真ん中。手札の真後ろ）
+  if (spec.do === 'summon' && !spec.tributes) { const p = legal.find(x => x.type === 'procSummon' && codeOf(s, x.card) === spec.code); if (p) return p; }   // 召喚方法が決まった特殊召喚（溶岩魔神ラヴァ・ゴーレムなど）
   if (spec.do === 'summon') {
     const want = spec.tributes || [];
     return legal.find(a => a.type === 'normalSummon' && codeOf(s, a.card) === spec.code
