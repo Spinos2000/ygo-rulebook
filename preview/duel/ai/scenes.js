@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-0130-a24abe8219';
-import { CARD_POOL } from '../data/cardpool.js?v=20261224-0130-a24abe8219';
-import { DECKS } from '../data/decks.js?v=20261224-0130-a24abe8219';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-0146-c461dcee12';
+import { CARD_POOL } from '../data/cardpool.js?v=20261224-0146-c461dcee12';
+import { DECKS } from '../data/decks.js?v=20261224-0146-c461dcee12';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -97,6 +97,12 @@ export const SCENES          = [
     first: 0, turn: 3, sides: [{ hand: ['5431', FILLER], mzone: [{ code: '4769', down: true }] }, { hand: [FILLER], deck: [] }],
     steps: [{ name: '太陽の書を発動', spec: { do: 'activate', code: '5431' }, shots: [0, 500, 1000, 1800, 2800, 4200] },
       { name: 'ターンを終える（相手がドロー）', spec: { do: 'endTurn' }, shots: [500, 1500, 3000, 5000, 8000] }],
+  },
+  {
+    id: 'mc-parasite-draw', title: 'マリクリバース：寄生虫パラサイドを相手が引く（相手の場に表側守備で特殊召喚・相手に1000ダメージ・相手の表側モンスターが昆虫族）', say: 'CODE 12-24（残り表60番）：通し遊びで一度も起きない、相手のドローで出る所を撮る',
+    check: 'ターンを終えると、CPUがドローした寄生虫パラサイドがCPUの場に表側守備表示で出て、CPUのLPが1000減る。CPUの場の表側モンスターが昆虫族になる（札を押すと種族が昆虫族）。何が起きたかが記録と演出で分かる。止まらない',
+    first: 0, turn: 3, sides: [{ hand: [FILLER], deck: ['4769'] }, { hand: [FILLER], mzone: ['6118'], top: [{ code: '4769', from: 'opp' }] }],
+    steps: [{ name: 'ターンを終える（CPUがドローして、寄生虫パラサイドが出る）', spec: { do: 'endTurn' }, shots: [500, 1500, 3000, 5000, 8000, 12000] }],
   },
   {
     id: 'hand-destruction', title: '手札抹殺', say: '手札抹殺発動時にカードがフィールドに置かれない',
@@ -866,6 +872,8 @@ export function buildScene(sc       )            {
     if (side.fz) { const u = take(side.fz); moveCard(s, u, 'fzone', { faceUp: true, controller: p }); s.cards[u].enteredTurn = -1; }
     for (const code of side.gy || []) moveCard(s, take(code), 'gy');
   }
+  // 山の一番上（12-24 ルール係・60番）：左が一番上なので、右から順に上へ積む
+  for (const p of [0, 1]) [...(sc.sides[p].top || [])].reverse().forEach(t => { const code = typeof t === 'string' ? t : t.code, fromOpp = typeof t !== 'string' && t.from === 'opp', owner = (fromOpp ? 1 - p : p); const u = s.players[owner].deck.find(x => s.cards[x].code === code); if (u === undefined) throw new Error(`場面の山の上の札がない: ${code}`); moveCard(s, u, 'deck', { pile: p, faceUp: fromOpp }); if (fromOpp) s.cards[u].pub = true; });
   s.turn = sc.turn ?? 3;
   if (sc.lp) { s.players[0].lp = sc.lp[0]; s.players[1].lp = sc.lp[1]; }
   s.turnPlayer = sc.first ?? 0;
