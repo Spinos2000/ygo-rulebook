@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-1910-f223f0935f';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-1910-f223f0935f';
-import { DECKS } from '../data/decks.js?v=20261223-1910-f223f0935f';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-1916-27ea8d0aa5';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-1916-27ea8d0aa5';
+import { DECKS } from '../data/decks.js?v=20261223-1916-27ea8d0aa5';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -535,6 +535,12 @@ export const SCENES          = [
     check: '窓を閉じたら真ん中が PICK。押すと窓が戻る',
     hold: true, sides: [{ hand: ['5900', FILLER], deck: ['6996'] }, { hand: [FILLER] }],
     steps: [{ name: 'マンジュ・ゴッドを召喚（発動しますか？の窓）', spec: { do: 'summon', code: '5900' }, shots: [2500] }],
+  },
+  {
+    id: 'clock-ctr', title: '相手のフィールドゾーンの幽獄の時計塔：時計カウンターの表示が画面からはみ出さない', say: '残り表33番（12-23）：664で「時計」が画面の右にはみ出した',
+    check: '「🕰0 時計」が画面の中に収まる（664・714・844・PC）',
+    hold: true, sides: [{ hand: ['5900', FILLER] }, { fz: '6668', hand: [FILLER] }],
+    steps: [{ name: '置いたまま見る', spec: { do: 'wait' }, shots: [600] }, { name: '効果の無い札を召喚（残り表35：演出の間は NEXT・END が押せない形になる）', spec: { do: 'summon', code: FILLER }, shots: [300, 1500] }],
   },
   {
     id: 'pick-window', title: '選ぶ所（扇）：手札から選ぶ（軽量化）。扇のまま前に出て、真ん中の札の効果が読める', say: '手札の軽量化を発動。手札の扇で、デッキに加えるレベル7以上のモンスターを押して真ん中に出し→これを選ぶ',

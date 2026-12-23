@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-1910-f223f0935f';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261223-1916-27ea8d0aa5';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -292,6 +292,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .loghead h3 { margin: 0; font-size: 13px; letter-spacing: .06em }
 #log { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 12px }
 #log li { padding: 3px 0; border-bottom: 1px solid var(--line) }
+/* 残り表34（12-23）：PCで右の欄の記録が画面の下にはみ出した（最後の行が切れる）。右の欄を画面の高さに収め、記録はその残りの高さでスクロールする */
+@media (min-width: 861px) { .droot .sidecol { display: flex; flex-direction: column; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 76px) } .droot .sidecol > * { flex: none } .droot .sidecol > #logSheet:not([hidden]) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column } .droot #logSheet > #log { flex: 0 1 auto; min-height: 0 } }
 #log li.turn { color: var(--accent); font-weight: 700; padding-top: 8px }
 
 /* ---------- メニュー・墓地などの重ねて出す画面 ---------- */
@@ -1030,6 +1032,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ctr .orbs { display: inline-flex; gap: 2px }
 .ctr .orbs i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .18); border: 1px solid rgba(201, 167, 255, .55) }
 .ctr .orbs i.on { background: radial-gradient(circle at 35% 35%, #fff, #c9a7ff 55%, #7f57d8); border-color: #e9dcff; box-shadow: 0 0 5px #c9a7ff }
+/* 残り表33（12-23）：傾けた卓では、フィールドゾーンの列は画面の端から半分外へ出る。数（時計など）を札の真ん中から内側へ伸ばして、画面の中に残す（相手の列は右の端・自分の列は左の端） */
+#board[data-tilt] .fz.opp .ctr { left: auto; right: 50%; transform: none } #board[data-tilt] .fz:not(.opp) .ctr { left: 50%; transform: none }
 .ctr.turns { background: color-mix(in srgb, var(--accent) 92%, #000); color: var(--accent-ink) }
 /* 先輩 12-22「元々のカウンターのUIは手札を閉じた時に反映、通常時はおはじき」：魔力カウンターの数字の帯は、手札を閉じた時（卓を見る形）だけ出す。ふだんは卓の立体のおはじき（lab-table3d.js）が数を見せる */
 .droot[data-marbles]:not(.hv-look) .ctr.magic { display: none }
@@ -1502,6 +1506,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot .ask-head .ask-tag { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: #fff; background: var(--accent) }
 .droot .ask-head .ask-tag.k-trap { background: #993556 } .droot .ask-head .ask-tag.k-spell { background: #0f6e56 } .droot .ask-head .ask-tag.k-mon { background: #b4561a }
 .droot .ask-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.droot .ask-card.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent) } /* 残り表32：下に続きがある間だけ、下の端をぼかす */
 .droot .ask-face { --cw: clamp(118px, 34vw, 210px); width: var(--cw); font-size: calc(var(--cw) / 8); pointer-events: none; box-shadow: 0 10px 26px rgba(0,0,0,.45); animation: askIn .32s cubic-bezier(.2,.8,.2,1) both }
 @keyframes askIn { from { transform: scale(.7) translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .droot .ask-face { animation: none } }
@@ -1668,7 +1673,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261223-1910</p>
+    <p class="menu-note ver">版：20261223-1916</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
