@@ -9,6 +9,9 @@
 //  メインエフェクト＝押した時：ばねで少し沈んでから戻る、面を光の波が広がる、輪が2重に広がる
 // 光源・環境マップ・後処理なし（加算の板と点だけ）。iPhoneで重くしない。
 import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+// 3Dの面が同じコマに重なって0.3秒止まらないよう、そのコマですでに40ms以上使っていたら、この面の描きは次のコマへ回す（連続では回さない・残り表7・8番）
+const gate3d = (key, now) => { const g = (globalThis.__fx3dGate ||= { now: -1, ms: 0, skip: {} }); if (g.now !== now) { g.now = now; g.ms = 0; } if (g.ms > 40 && !g.skip[key]) { g.skip[key] = 1; return false; } g.skip[key] = 0; return true; };
+const spent3d = (now, ms) => { const g = globalThis.__fx3dGate; if (g && g.now === now) g.ms += ms; };
 
 const A = 172, B = 43, R = 52;          // 楕円の半幅・半高（縦:横＝1:4）、正円の半径（px）
 
@@ -258,6 +261,8 @@ function layout() {
 let nextG = 1.5, glT = 0; let last = performance.now(), T = 0, pAsk = false, pChoice = null, alive = true;
 function frame(now) {
   if (!alive) return; requestAnimationFrame(frame);
+  if (!gate3d('btn', now)) return;
+  const t0_ = performance.now();
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (document.hidden || !ov.isConnected || getComputedStyle(ov).display === 'none') { cv.style.visibility = 'hidden'; return; }
   if (!layout()) { cv.style.visibility = 'hidden'; return; } cv.style.visibility = '';
@@ -305,6 +310,7 @@ function frame(now) {
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt / .75; if (r.t < 0) continue; r.m.visible = true; if (r.t >= 1) { root.remove(r.m); r.m.material.dispose(); r.m.geometry.dispose(); ripples.splice(i, 1); continue; }
     const e = 1 - (1 - r.t) ** 3, s = r.size * e + 24; r.m.scale.set(s, s * (r.size > 100 ? 1 : .5), 1); r.m.material.opacity = (1 - r.t) * .85; }
   renderer.render(scene, cam);
+  spent3d(now, performance.now() - t0_);
 }
 let ready; const started = new Promise(r => { ready = r; }); // 描き始めてから返す（それまでは今のボタンのまま。b3d の印は返った後に付く）
 /* 先に組み立てる（コマ落ち 12-23）：初めて出た時・初めて押した時に、シェーダーをその場で組み立てて画面が止まっていた（窓を閉じた時 0.13秒）。隠れている物も一度だけ見せて、裏で組み立てる。光の輪は1つ残して、消すたびに組み立て直さない */

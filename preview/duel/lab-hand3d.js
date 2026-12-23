@@ -3,6 +3,9 @@
 // その位置と傾きを毎コマ読み取り、同じ絵の「厚みのある札」を WebGL で重ねる。使えない端末では何も変えない。
 //   mountHand3d({ root, face }) … root は卓の shadowRoot。face(el) は { key, image() } を返す（その札の絵）
 import { THREE, prepare3d } from './lab-3d.js';
+// 3Dの面が同じコマに重なって0.3秒止まらないよう、そのコマですでに40ms以上使っていたら、この面の描きは次のコマへ回す（連続では回さない・残り表7・8番）
+const gate3d = (key, now) => { const g = (globalThis.__fx3dGate ||= { now: -1, ms: 0, skip: {} }); if (g.now !== now) { g.now = now; g.ms = 0; } if (g.ms > 40 && !g.skip[key]) { g.skip[key] = 1; return false; } g.skip[key] = 0; return true; };
+const spent3d = (now, ms) => { const g = globalThis.__fx3dGate; if (g && g.now === now) g.ms += ms; };
 
 const D = 1400, THICK = .05, RATIO = 86 / 59;
 
@@ -60,6 +63,7 @@ export function mountHand3d({ root, face }) {
   function frame(now) {
     if (dead) return;
     raf = requestAnimationFrame(frame);
+    if (!gate3d('hand', now)) return;
     const t0 = performance.now(), dt = Math.min(64, Math.max(1, now - last || 16)); last = now;
     if (layers.some(l => l.lost())) { console.warn('[手札3D] 描く面が失われたので今の札に戻す'); stop(); return; }
     if (!layers.every(l => l.ready())) return;   // 景色と材質の支度が済むまでは、描かず・今の札を隠さない
@@ -68,6 +72,7 @@ export function mountHand3d({ root, face }) {
     for (const l of layers) n += l.draw(now, dt);
     stats.cards = n; stats.size = layers.map(l => l.size());
     stats.ms.push(performance.now() - t0); if (stats.ms.length > 240) stats.ms.shift();
+    spent3d(now, performance.now() - t0);
   }
   raf = requestAnimationFrame(frame);
   return { stop, stats };

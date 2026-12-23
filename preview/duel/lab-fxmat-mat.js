@@ -12,6 +12,9 @@
 // 座標：原点＝マットの中心、X＝右、Y＝上（相手側が＋）、Z＝手前（高さ）。長さの単位は px（傾けていない盤の上の px）
 import './lab-fx3d-flag.js';
 import { THREE, environment, prepare3d } from './lab-3d.js';
+// 3Dの面が同じコマに重なって0.3秒止まらないよう、そのコマですでに40ms以上使っていたら、この面の描きは次のコマへ回す（連続では回さない・残り表7・8番）
+const gate3d = (key, now) => { const g = (globalThis.__fx3dGate ||= { now: -1, ms: 0, skip: {} }); if (g.now !== now) { g.now = now; g.ms = 0; } if (g.ms > 40 && !g.skip[key]) { g.skip[key] = 1; return false; } g.skip[key] = 0; return true; };
+const spent3d = (now, ms) => { const g = globalThis.__fx3dGate; if (g && g.now === now) g.ms += ms; };
 
 const COL = { opp: [.16, .5, 1], own: [1, .5, .1], target: [.25, .66, 1], attack: [1, .14, .1], steel: [.78, .82, .9] };
 const HOLO = { opp: [.62, .86, 1], own: [1, .82, .6] };   // ホログラムの枠の色（相手側は青白・自分側は暖かい白）
@@ -359,8 +362,10 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   let fps = 0, fN = 0, fT = 0;
   function frame(now) {
     if (dead) return; raf = requestAnimationFrame(frame);
+    if (!gate3d('mat', now)) return;
     fN++; if (now - fT > 1000) { fps = Math.round(fN * 1000 / (now - fT)); fN = 0; fT = now; }
-    try { draw(now); } catch (e) { console.warn('[電子パネル] 描けない', e); stop(); }
+    const t0 = performance.now();
+    try { draw(now); spent3d(now, performance.now() - t0); } catch (e) { console.warn('[電子パネル] 描けない', e); stop(); }
   }
   function draw(now) {
     if (!envReady) return;

@@ -72,6 +72,8 @@ export function release(p) {
 /* 指で押した直後は、裏の用意（演出の準備）を進めない：押した所と重なると0.3秒以上止まる（12-23）。calm(ms, max)＝最後に押してから ms たつまで、最長 max 待つ */
 let lastIn = -1e9;
 for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'keydown', 'wheel', 'click']) addEventListener(ev, () => { lastIn = performance.now(); }, { capture: true, passive: true });
+// 重い仕事（0.12秒以上）が終わった直後も、押した直後と同じに扱う：オンラインの開始・相手の動きの受け取りなどと、裏の用意が重ならないように（残り表7・8番）
+try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.duration >= 120) lastIn = Math.max(lastIn, e.startTime + e.duration); }).observe({ type: 'longtask' }); } catch { /* 測れない端末はそのまま */ }
 export const calm = async (ms = 1200, max = 8000) => { const t0 = performance.now(); while (performance.now() - lastIn < ms && performance.now() - t0 < max) await new Promise(ok => setTimeout(ok, 100)); };
 globalThis.__fxCalm = calm;
 

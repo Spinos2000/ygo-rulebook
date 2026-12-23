@@ -3,6 +3,9 @@
 // 盤面の傾き（CSS の行列）を毎コマ読んで同じカメラで描くので、傾きが変わる途中もずれない。押す操作は今のまま。
 //   mountTable3d({ root }) … root は卓の shadowRoot
 import { THREE, prepare3d } from './lab-3d.js';
+// 3Dの面が同じコマに重なって0.3秒止まらないよう、そのコマですでに40ms以上使っていたら、この面の描きは次のコマへ回す（連続では回さない・残り表7・8番）
+const gate3d = (key, now) => { const g = (globalThis.__fx3dGate ||= { now: -1, ms: 0, skip: {} }); if (g.now !== now) { g.now = now; g.ms = 0; } if (g.ms > 40 && !g.skip[key]) { g.skip[key] = 1; return false; } g.skip[key] = 0; return true; };
+const spent3d = (now, ms) => { const g = globalThis.__fx3dGate; if (g && g.now === now) g.ms += ms; };
 
 const THICK = .09;          // 札の厚み（札の横幅が1）
 const LAYER = .4, LAYERS = 30; // 束の1枚ぶんの高さ(px)と、描く段の上限（.6だと、斜めが深い時に「デッキ」の文字へかぶる。先輩 12-17）
@@ -359,9 +362,11 @@ export function mountTable3d({ root }) {
   function frame(now) {
     if (dead) return;
     raf = requestAnimationFrame(frame);
+    if (!gate3d('table', now)) return;
     const t0 = performance.now();
     try { draw(now); } catch (e) { console.warn('[卓3D] 描けないので今の札に戻す', e); stop(); return; }
     stats.ms.push(performance.now() - t0); if (stats.ms.length > 240) stats.ms.shift();
+    spent3d(now, performance.now() - t0);
   }
   let ready = false;   // 景色と材質の支度が済むまでは、描かず・今の札を隠さない
   { const w = make(); prepare3d(renderer, scene, camera, w.g).then(() => { drop(w); ready = true; }); }
