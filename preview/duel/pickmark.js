@@ -16,18 +16,23 @@ export function prepareGems() {
   if (sheets) return sheets;
   return sheets = (async () => {
     try {
-      const { THREE, environment } = await import('./lab-3d.js?v=20261223-1047-597c45486c');
+      const { THREE, environment } = await import('./lab-3d.js?v=20261223-1132-454fdfea28');
       const cv = document.createElement('canvas'); cv.width = FW * PX; cv.height = FH * PX;
       const renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, premultipliedAlpha: true }); renderer.setPixelRatio(1); renderer.setSize(FW * PX, FH * PX, false); renderer.setClearColor(0x000000, 0);
       const scene = new THREE.Scene(); scene.environment = environment(renderer);
       scene.add(new THREE.AmbientLight(0xffffff, .55)); const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(2.5, 4, 5); scene.add(key); const rim = new THREE.DirectionalLight(0xb89cff, 1.6); rim.position.set(-3, 1, -3); scene.add(rim);
       const cam = new THREE.PerspectiveCamera(26, FW / FH, .1, 50); cam.position.set(0, 1.5, 6.6); cam.lookAt(0, .05, 0);
-      for (const k of Object.keys(LOOKS)) {
-        const L = LOOKS[k], mat = new THREE.MeshStandardMaterial({ color: L.color, metalness: .45, roughness: .2, emissive: L.emissive, emissiveIntensity: 1.15, flatShading: true });
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), mat); gem.scale.set(.86, 1.3, .86); scene.add(gem);
+      // コマ落ち 12-23：先に全部の宝石を出して、シェーダーを裏で組み立てる（1種類ごとに作って捨てると、毎回その場で組み立て直していた）。描くのは1種類ずつ、間に1コマ譲る
+      const gems = Object.keys(LOOKS).map(k => { const L = LOOKS[k], mat = new THREE.MeshStandardMaterial({ color: L.color, metalness: .45, roughness: .2, emissive: L.emissive, emissiveIntensity: 1.15, flatShading: true });
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), mat); gem.scale.set(.86, 1.3, .86); scene.add(gem); return { k, L, mat, gem }; });
+      try { await renderer.compileAsync(scene, cam); } catch { /* 先に組み立てるのは任意 */ }
+      for (const o of gems) o.gem.visible = false;
+      const frameOff = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+      for (const { L, mat, gem } of gems) {
+        await frameOff(); gem.visible = true;
         const sheet = document.createElement('canvas'); sheet.width = FW * PX * FRAMES; sheet.height = FH * PX; const g = sheet.getContext('2d');
         for (let i = 0; i < FRAMES; i++) { gem.rotation.y = i / FRAMES * Math.PI * 2 + .3; renderer.render(scene, cam); g.drawImage(cv, i * FW * PX, 0); }
-        scene.remove(gem); mat.dispose(); gem.geometry.dispose();
+        gem.visible = false; scene.remove(gem); mat.dispose(); gem.geometry.dispose();
         const url = await new Promise(r => sheet.toBlob(b => r(b ? URL.createObjectURL(b) : ''), 'image/png'));
         if (url) { const st = document.documentElement.style; st.setProperty(L.prop, `url(${url})`); st.setProperty(L.prop + '-glow', L.glow); }
       }

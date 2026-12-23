@@ -56,7 +56,7 @@ function foilGrad(x, x0, x1, r) {
  */
 export function cardImg(d, atk, def, full = false) {
   const CW = 78, CH = 114, SC = 3, o = document.createElement('canvas'); o.width = CW * SC; o.height = CH * SC;
-  const x = o.getContext('2d'); x.scale(SC, SC);
+  const x = o.getContext('2d', { willReadFrequently: true }); x.scale(SC, SC); // 絵の板はCPU側に置く（png にする時に、GPUから読み戻して卓が開く時に0.3秒止まっていた・コマ落ち 12-23）
   const kind = d.kind || 'monster', mon = kind === 'monster', frame = mon ? (d.frame || 'effect') : kind, rar = rarityOf(d);
   const fg = FRAME_GRAD[frame] || FRAME_GRAD.effect;
   // 枠：種類ごとの色のグラデーションと、細い斜めの地模様
