@@ -139,7 +139,7 @@ export function build(ctx) {
   const motes = softMotes(table, 500, { order: 3.6 });
   const items = list.map((c, i) => {
     const seat = c.seat ?? 0, zr = view.zones[c.zone] || view.zones[`${seat}:mz:2`] || view.zones['0:mz:2'], slot = at(G.flat(zr));
-    const B = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), sB = slot.w * (kind === 'set' ? fitDef : fit) / CW;
+    const B = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), sB = slot.w * (kind === 'set' || c.defense ? fitDef : fit) / CW;   // 守備表示のトークンは、最初から守備表示の大きさ（描き直しで小さく変わらない）
     let A = B.clone(), s0 = kind === 'flip' ? slot.w * fitDef / CW : sB, angle = 0;
     if (kind !== 'flip') {
       const hand = seat === 0 ? view.hand0 : view.hand1;
@@ -174,7 +174,7 @@ export function build(ctx) {
       P0.z = lerp(P0.z, o.B.z, fall);
       const s = lerp(lerp(o.s0 * (1 + .08 * lift), o.sB * 1.14, e), o.sB, fall);
       const flipIn = o.seat ? Math.PI * (1 - io(seg(t, 180, 520))) : 0; // 相手の手札は裏向きから、飛びながら表に
-      set(o, P0, s, G.deg * (1 - io(seg(t, 120, 620))), flipIn, -o.angle * (1 - lift), seg(t, 150, 300));
+      set(o, P0, s, G.deg * (1 - io(seg(t, 120, 620))), flipIn, o.defense ? lerp(-o.angle * (1 - lift), SIDE, io(seg(t, 150, 700))) : -o.angle * (1 - lift), seg(t, 150, 300));   // 守備表示は、降りながら横向きになる（光・動きは今のまま）
       u.bend.value = spring(t - 800, .11, 70) * (1 - seg(t, 940, 1000));
       o.ring.set(bump(t, 795, 1000) * .9, out(seg(t, 800, 1000)));
       const q = seg(t, 800, 990);

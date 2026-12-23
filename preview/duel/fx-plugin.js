@@ -308,7 +308,7 @@ export function createFxPlugin(deps = {}) {
         const secret = o.kind === 'set' && (side === 1 || !!hand?.classList.contains('back')); // 中身を見せないセット
         const code = c.d && !secret ? String(c.d.code ?? c.d.name) : null;
         if (code) defs.set(code, c.d);
-        const x = { uid: c.uid, code, seat: side, zone, atk: c.atk ?? c.d?.atk, def: c.def ?? c.d?.def, rect: c.rect, angle: c.angle, ...(c.from ? { from: c.from } : {}) };
+        const x = { uid: c.uid, code, seat: side, zone, atk: c.atk ?? c.d?.atk, def: c.def ?? c.d?.def, rect: c.rect, angle: c.angle, ...(c.defense ? { defense: true } : {}), ...(c.from ? { from: c.from } : {}) };
         if (!x.rect && o.kind !== 'flip' && (o.kind !== 'high' || (c.from ?? 'hand') === 'hand')) { // high は、手札から出す時だけ手札の四角を渡す（それ以外は置き場の真上に現れる）
           const r = (hand || (side ? root.querySelector?.('#hand1') : root.querySelector?.('#hand0')))?.getBoundingClientRect();
           if (r) { const w = hand ? Math.min(hand.offsetWidth || r.width, 200) : Math.min(40, r.width); x.rect = { left: r.left + (r.width - w) / 2, top: r.top + (r.height - w * 86 / 59) / 2, width: w, height: w * 86 / 59 }; }
