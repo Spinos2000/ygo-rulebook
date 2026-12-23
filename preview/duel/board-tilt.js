@@ -44,16 +44,16 @@ function fitOf0(b, d, dy, out) {
 /** 画面からはみ出す置き場の枚数と名前を、画面の内側へ寄せる */
 function keepTags(b) {
   const k = fit ? (deg === PLAY ? fit.play : hv === 'normal' ? fit.rest : fit.cur || 1) : 1;
-  for (const n of b.querySelectorAll('[data-pile] .cnt, [data-pile] .pl')) {
-    n.style.translate = '';
-    if (getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
-    // 傾いた面の上なので、1回のずらしでは数pxずれる。測り直して、もう1回寄せる（12-23 自動点検：右端で2〜4px切れた）
-    let tx = 0;
-    for (let i = 0; i < 3; i++) {
-      const q = n.getBoundingClientRect(), move = q.left < 4 ? 4 - q.left : q.right > innerWidth - 4 ? innerWidth - 4 - q.right : 0;
-      if (Math.abs(move) < .5) break;
-      tx += move / k; n.style.translate = `${tx.toFixed(1)}px 0`;
-    }
+  const ns = [...b.querySelectorAll('[data-pile] .cnt, [data-pile] .pl')];
+  for (const n of ns) n.style.translate = '';
+  for (const n of ns) if (getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
+  // 傾いた面の上なので、1回のずらしでは数pxずれる。測り直して、もう1回寄せる（12-23 自動点検：右端で2〜4px切れた）
+  // 測るのは全部まとめて、動かすのも全部まとめて（札ごとに測ると、札の数だけ画面の計算をやり直して、配る時に0.09秒止まっていた・コマ落ち 12-23）
+  const tx = ns.map(() => 0);
+  for (let i = 0; i < 3; i++) {
+    const mv = ns.map(n => { const q = n.getBoundingClientRect(); return q.left < 4 ? 4 - q.left : q.right > innerWidth - 4 ? innerWidth - 4 - q.right : 0; });
+    if (mv.every(m => Math.abs(m) < .5)) break;
+    ns.forEach((n, j) => { if (Math.abs(mv[j]) < .5) return; tx[j] += mv[j] / k; n.style.translate = `${tx[j].toFixed(1)}px 0`; });
   }
 }
 /** 操作の形・卓を見る形：決まった高さの枠（盤面のふだんの上端〜ボタンの欄の上）にぴったり収める大きさとずらし */
