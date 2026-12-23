@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-0825-77214dd001';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-0836-22323de898';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -963,7 +963,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .optlist.cards { display: flex; gap: 10px; overflow-x: auto; overflow-y: visible; max-height: none; scroll-snap-type: x mandatory; padding: 10px 2px 8px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain }
 .opt.cardopt { flex: 0 0 auto; width: 104px; scroll-snap-align: center; align-items: center; text-align: center; padding: 6px; gap: 3px; position: relative; min-height: 0; border-radius: 12px }
 .opt.cardopt > .card { position: relative; width: 100%; font-size: 8.5px; pointer-events: none }
-.opt.cardopt small { font-size: 11px; line-height: 1.3; color: var(--ink); font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; width: 100% }
+.opt.cardopt small { font-size: 11px; line-height: 1.3; color: var(--ink); font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; /* 12-24：長い名前（ライトロード・ハンター ライコウ）が2行で切れていた */ -webkit-box-orient: vertical; overflow: hidden; width: 100% }
 .opt.cardopt small.wh { font-weight: 500; color: var(--sub); font-size: 10px }
 .opt.cardopt .on-mark { position: absolute; top: 2px; right: 2px; z-index: 3; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); border: 2px solid var(--edge); font-weight: 900; line-height: 20px; display: none }
 .opt.cardopt.on .on-mark { display: block }
@@ -1259,6 +1259,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .zone-tip.top-line small { overflow-wrap: anywhere }
 .zone-tip .fp-btns { display: flex; gap: 8px; justify-content: center; margin-top: 6px }
 .zone-tip .fp-btns .btn { min-height: 36px; pointer-events: auto }
+.zone-tip .fp-btns .btn:not(.primary) { color: #fff; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.55); font-weight: 800; min-width: 120px } /* 残り表95：［選ばない］が白い地に白い文字で読めなかった。手札の扇の［ひとつ戻す］と同じ、暗い帯の上の白い文字・白い枠 */
 .zone-tip b { font-size: 14px } .zone-tip small { font-size: 11px; font-weight: 600; opacity: .85; overflow-wrap: anywhere }
 .mill-layer { position: fixed; inset: 0; z-index: 30; background: rgba(6,14,10,.55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: none }
 .mill-head { display: grid; justify-items: center; gap: 2px; color: #fff; text-align: center }
@@ -1703,7 +1704,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261224-0825</p>
+    <p class="menu-note ver">版：20261224-0836</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

@@ -1,30 +1,30 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261224-0825-77214dd001';
-import { fullThink } from './ai/levels.js?v=20261224-0825-77214dd001';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261224-0825-77214dd001';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261224-0825-77214dd001';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261224-0825-77214dd001';
-import { createFxPlugin } from './fx-plugin.js?v=20261224-0825-77214dd001';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261224-0825-77214dd001';
-import { sigKey } from './sig.js?v=20261224-0825-77214dd001';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261224-0825-77214dd001';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261224-0825-77214dd001';
-import { firstEntrance } from './aces.js?v=20261224-0825-77214dd001';
-import { RULINGS } from './data/rulings.js?v=20261224-0825-77214dd001';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261224-0825-77214dd001';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261224-0825-77214dd001';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261224-0825-77214dd001';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261224-0836-22323de898';
+import { fullThink } from './ai/levels.js?v=20261224-0836-22323de898';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261224-0836-22323de898';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261224-0836-22323de898';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261224-0836-22323de898';
+import { createFxPlugin } from './fx-plugin.js?v=20261224-0836-22323de898';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261224-0836-22323de898';
+import { sigKey } from './sig.js?v=20261224-0836-22323de898';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261224-0836-22323de898';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261224-0836-22323de898';
+import { firstEntrance } from './aces.js?v=20261224-0836-22323de898';
+import { RULINGS } from './data/rulings.js?v=20261224-0836-22323de898';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261224-0836-22323de898';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261224-0836-22323de898';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261224-0836-22323de898';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261224-0825-77214dd001';
+import { joinSiteRoom } from './net/site-room.js?v=20261224-0836-22323de898';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261224-0825-77214dd001';
-import { CARD_POOL } from './data/cardpool.js?v=20261224-0825-77214dd001';
-import { DECKS } from './data/decks.js?v=20261224-0825-77214dd001';
-import { SCRIPTS } from './cards/index.js?v=20261224-0825-77214dd001';
+} from './engine/game.js?v=20261224-0836-22323de898';
+import { CARD_POOL } from './data/cardpool.js?v=20261224-0836-22323de898';
+import { DECKS } from './data/decks.js?v=20261224-0836-22323de898';
+import { SCRIPTS } from './cards/index.js?v=20261224-0836-22323de898';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -713,7 +713,7 @@ function queueBattleFx(prev, next) {
   const quiet = waits ? fresh.filter(x => x.kind === 'resolve' && !with3D.has(x.seq)).map(x => ({ hold: true, seq: x.seq })) : [];
   const jobs = [...hits, ...quiet, ...sigs, ...deals].sort((p, q) => p.seq - q.seq);
   // 召喚：素材のカードの位置は今のうちに覚えておき、召喚されたカードの位置は画面を更新してから調べる
-  pendingSummons.push(...fresh.filter(x => x.kind === 'summon' && !dimLiveHas(x.uid)).map(x => summonInfo(prev, next, x)).filter(Boolean));
+  pendingSummons.push(...fresh.filter(x => x.kind === 'summon' && !dimLiveHas(x.uid)).map(x => { const j = summonInfo(prev, next, x), pc = prev.cards[x.uid], nc = next.cards[x.uid]; if (j && pc && nc && ['mzone', 'emz'].includes(pc.zone) && pc.zone === nc.zone && pc.index === nc.index && pc.faceUp === nc.faceUp) j.shown = true; return j; }).filter(Boolean)); // 残り表90：前の1手でもう場に見えている札（おジャマトリオの1・2体目のトークン）は、描き直しで隠さない（消えて、3体目と一緒に出直していた）
   pendingSummons.push(...fresh.filter(x => x.kind === 'search' && isRemote(x.player)).map(x => ({ search: true, uid: x.uid, p: x.player, d: defOf(next, x.uid) })));
   if (dimReady) dimStart(prev, next, fresh, jobs);
   // 記録だけ残す（画面には何も出さない）：デモ版はこの記録を合図に、3Dを重ねる。3D演出を出す分は、出す時に記録する
@@ -783,6 +783,8 @@ function queueBattleFx(prev, next) {
     // 最後の描き直しで実際の数に戻るので、二重にはならない。1枚につき1回だけ足す
     const counted = new Set(), countGone = uids => (uids || []).forEach(u => {
       const n = next.cards[u]; if (!n || counted.has(u) || !['gy', 'banished'].includes(n.zone)) return;
+      if (prev.cards[u] && prev.cards[u].zone === n.zone && prev.cards[u].owner === n.owner) { counted.add(u); return; } // 前の盤でもうその置き場に数えている札（蘇生されてすぐ壊れた札など）は足さない（残り表88：墓地が1→3→2と動いていた）
+      if (preCounted.delete(u)) { counted.add(u); return; } // 3Dの途中で、着いた時にもう足した（残り表87）
       counted.add(u); bumpCnt(`${n.owner}:${n.zone}`, 1);
     });
     const ep = fxEpoch;
@@ -912,9 +914,9 @@ function queueBattleFx(prev, next) {
     if (typeof fxPlugin !== 'undefined') fxPlugin.busy?.(false);
     // 先輩④ 12-21：傾きを戻す動きと、手札・ボタンを戻す動きを同時に始める（今までは傾きが終わってから手札が戻り、2〜4秒、手札の無い斜めの卓が止まって見えた）
     const tiltBack = fxN <= 1 && typeof tiltTo === 'function' ? boardPlay(false) : null;
-    hidden.forEach(el => { el.style.visibility = ''; });
     fxStage(false); T.push({ at: Math.round(t0), handBack: Math.round(performance.now() - t0) });
     if (tiltBack) { await tiltBack; T[T.length - 1].tiltDone = Math.round(performance.now() - t0); } // 盤面がふだんの傾きに戻ってから描き直す
+    hidden.forEach(el => { el.style.visibility = ''; }); // 壊れた札は、描き直す直前まで隠したまま（傾きが戻る間に、壊れた札が場に戻って見えていた。12-24 画面係C・ブラック・ホール）
     fxN = Math.max(0, fxN - 1); fxBlock();
     castHold = null;
     render();
@@ -1225,11 +1227,25 @@ async function playGraves(list) {
   }
   await Promise.all([...new Set(ok.map(e => e.kind))].map(async kind => {
     const cards = ok.filter(e => e.kind === kind);
-    const done = await fxPlugin.grave(ROOT, { kind, cards: cards.map(e => ({ uid: e.uid, d: e.d, owner: e.owner, ...(e.zone ? { zone: e.zone } : {}), ...(e.token ? { token: true } : {}) })) }); // トークンの印も渡す（演出が墓地の山の光を出さない）
+    const tm = landCount(kind, cards); // 残り表87：2枚以上が続けて墓地へ着く時は、着いた順に1枚ずつ数を足す
+    const done = await fxPlugin.grave(ROOT, { kind, onStart: tm.start, cards: cards.map(e => ({ uid: e.uid, d: e.d, owner: e.owner, ...(e.zone ? { zone: e.zone } : {}), ...(e.token ? { token: true } : {}) })) }); // トークンの印も渡す（演出が墓地の山の光を出さない）
+    tm.stop(done);
     if (done) cards.forEach(e => { shown.add(e.uid); fxRec('grave', e.uid, { key: kind }); });
   }));
   dropFlight([...shown]);
   return shown;
+}
+/** 残り表87：墓地の3D（lab-grave45.js）は札を150msずつずらして運ぶ。3Dが卓に出た時（onStart）から数えて、最後の1枚の前までは、その札の動きが終わる時に置き場の数を1つ足す（最後の1枚は、呼んだ側が終わりに足す）。
+ *  時間は lab-grave45.js の DUR・STAG と同じ。3Dが出なかった時は足した分を戻す */
+const GRAVE_DUR = { break: 2100, release: 1400, banish: 1800, spent: 1000, discard: 1300, mill: 1300 }, GRAVE_STAG = 150, preCounted = new Set();
+function landCount(kind, cards) {
+  const ts = [], did = [];
+  const go = () => { cards.slice(0, -1).forEach((e, i) => ts.push(setTimeout(() => {
+    const n = S && S.cards[e.uid]; if (!n || !['gy', 'banished'].includes(n.zone) || preCounted.has(e.uid)) return;
+    preCounted.add(e.uid); did.push(e.uid); bumpCnt(`${n.owner}:${n.zone}`, 1);
+  }, GRAVE_DUR[kind] + i * GRAVE_STAG))); };
+  const on = cards.length >= 2 && !!GRAVE_DUR[kind] && fxMode() !== 'none';
+  return { start: () => { if (on && !ts.length) go(); }, stop(ok) { ts.forEach(clearTimeout); if (!ok) for (const u of did) { preCounted.delete(u); const n = S.cards[u]; if (n) bumpCnt(`${n.owner}:${n.zone}`, -1); } } };
 }
 /** 3Dで見せた札は、あとの移動でもう一度飛ばさない */
 function dropFlight(uids) {
@@ -1314,7 +1330,7 @@ function playPendingSummons() {
     const ep = fxEpoch;
     for (const j of jobs) {
       if (ep !== fxEpoch) break;
-      let en = null; try { en = await seqStep(j.search ? 'search' : 'draw'); await (j.search ? cpuSearchFx(j) : j.handOpen ? handOpenFx(j) : handAddFx(j)); } catch (e) { console.error(e); } finally { seqFin(en); } // 引く・手札に加える・サーチも、前の動きから間を置いて
+      let en = null; try { en = await seqStep(j.search ? 'search' : 'draw'); if (j.handAdd && j.drew && !j.deckOut) { j.deckOut = true; bumpCnt(`${j.p}:deck`, -j.added.length); } /* 残り表86：デッキが減るのは、引く動きが始まる所 */ await (j.search ? cpuSearchFx(j) : j.handOpen ? handOpenFx(j) : handAddFx(j)); } catch (e) { console.error(e); } finally { seqFin(en); } // 引く・手札に加える・サーチも、前の動きから間を置いて
     }
     if (ep !== fxEpoch) { fxN = Math.max(0, fxN - 1); fxBlock(); return; }
     try { if (typeof playLateGy === 'function') await playLateGy(); } catch (e) { console.error(e); } // ドローが見え終わってから、使った札を墓地へ
@@ -1578,7 +1594,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261224-0825-77214dd001', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261224-0836-22323de898', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2207,7 +2223,7 @@ function undoStopFx() {
   try { if (readWait) readDone(); } catch (e) { console.error(e); }
   if (castPick) { castPick = null; try { fxPlugin.castChooseCancel?.(); } catch { /* 任意 */ } }
   seq.q = Promise.resolve(); seq.end = 0;
-  battleHold = null; lateGy = null; pendingSummons = []; pendingMoves = null; readDoneAt = 0;
+  battleHold = null; lateGy = null; pendingSummons = []; pendingMoves = null; drawHold = null; preCounted.clear(); readDoneAt = 0;
   document.querySelectorAll('.fly-layer, .late-layer').forEach(l => l.remove());
   clearTimeout(thinkShowT); try { setThinking(false); } catch { /* 任意 */ }
   const wasBusy = fxN > 0; fxN = 0; fxBlock(); try { fxStage(false); fxPlugin.busy?.(false); } catch { /* 任意 */ }
@@ -2509,7 +2525,9 @@ export function handFace(el) {
   return f;
 }
 /** これから手札に加わる演出をするカード（演出が終わるまで手札に出さない） */
-const comingToHand = p => new Set(pendingSummons.filter(j => j && j.handAdd && j.p === p).flatMap(j => j.added));
+const comingToHand = p => new Set([...pendingSummons.filter(j => j && j.handAdd && j.p === p).flatMap(j => j.added), ...(drawHold && drawHold.p === p ? drawHold.uids : [])]);
+/** 残り表86：相手（CPU・オンライン）がターンの始めに引いた札。ターンが変わる前の動き（手札の上限で捨てた札など）を見せ終わるまで、手札に入れず、デッキに数える */
+let drawHold = null;
 function renderHand(p) {
   const hide = cpuMode() || netMode() ? isRemote(p) : $('#hideOpp').checked && p !== actorOf(S);
   const coming = comingToHand(p);
@@ -2861,7 +2879,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261224-0825-77214dd001';
+const DUEL_BUILD = '20261224-0836-22323de898';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-7f6dd19a53';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3468,7 +3486,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261224-0825-77214dd001')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261224-0836-22323de898')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -3660,7 +3678,7 @@ function hnSwitchWire(bar) {
 function hnOppFan() {
   const bd = $('#board'); if (!bd || !S) return;
   bd.querySelectorAll('.hn-ofan').forEach(e => e.remove());
-  const n = S.players[OPP()].hand.length; if (!n) return;
+  const n = S.players[OPP()].hand.length - (drawHold && drawHold.p === OPP() ? drawHold.uids.length : 0); if (n <= 0) return;
   layJob('ofan', 1, () => bd.clientWidth, bw => { if (bd.isConnected) hnOppFanPut(bd, n, bw); }); // 卓の幅は描き直しの終わりにまとめて読む（残り表5・7）
 }
 function hnOppFanPut(bd, n, bw) {
@@ -4225,6 +4243,7 @@ function queueMoves(prev, next) {
   pendingMoves.quick ||= quick;
   cost.forEach(u => pendingMoves.cost.add(u));
   if (turn !== null) pendingMoves.turn = turn;
+  if (turn !== null && !sortsHand(turn)) { const du = moves.filter(m => m.from === 'deck' && m.to === 'hand' && m.toP === turn).map(m => m.u); if (du.length) drawHold = { p: turn, uids: [...(drawHold && drawHold.p === turn ? drawHold.uids : []), ...du] }; } // 残り表86：ターンの終わり → 次の番のドロー、の順に見せる
   if (win !== null) pendingMoves.win = win;
 }
 function flyLayer() {
@@ -4407,7 +4426,8 @@ function playPendingMoves() {
       }
       for (const [k, n] of Object.entries(incoming)) bumpCnt(k, -n);
       // 順番：コストのカード → 残りの移動。コストが飛ぶ間は、あとで動くカードを元の場所に写しで残す
-      const costM = P.cost ? P.moves.filter(m => P.cost.has(m.u)) : [], restM = P.moves.filter(m => !costM.includes(m) && !late.includes(m));
+      const drawM = drawHold ? P.moves.filter(m => drawHold.uids.includes(m.u)) : []; // 残り表86：相手のターンの始めのドローは、ターンが変わる前の動きの後で
+      const costM = P.cost ? P.moves.filter(m => P.cost.has(m.u)) : [], restM = P.moves.filter(m => !costM.includes(m) && !late.includes(m) && !drawM.includes(m));
       const hold = new Map();
       if (costM.length) for (const m of restM) { const r = P.from.get(m.u); if (r) hold.set(m.u, ghost(m, { left: r.left, top: r.top + (r.height - r.width * 86 / 59) / 2, width: r.width })); }
       if (P.quick && typeof oppHold === 'function') await oppHold();
@@ -4417,7 +4437,7 @@ function playPendingMoves() {
       const mill = restM.filter(m => m.from === 'deck' && m.to === 'gy' && !P.milled?.has(m.u));
       if (mill.length) await revealMill(mill, P);
       { const s0 = performance.now(); if (restM.some(m => m.to !== 'gy' && m.to !== 'banished')) await seqStep('move', 1); await Promise.all(restM.map((m, i) => flyOne(m, P, i))); seq.end = Math.max(seq.end, performance.now()); if (restM.length) fxmFx('move', null, s0); } // 札が場に置かれる・手札に戻る動きも、前の動きから間を置いて始める
-      if (P.win !== null) { await seqStep('banner', 1800); await banner(P.win === 'draw' ? '引き分け' : `${resultText(P.win, cpuMode() || netMode(), ME())}${P.win === ME() || !(cpuMode() || netMode()) ? '！' : '…'}`, P.win === ME() || !(cpuMode() || netMode()) ? 'win' : 'lose', 1800); flushEndSpeech(); }
+      if (P.win !== null) { await seqStep('banner', 2100); await banner(P.win === 'draw' ? '引き分け' : `${resultText(P.win, cpuMode() || netMode(), ME())}${P.win === ME() || !(cpuMode() || netMode()) ? '！' : '…'}`, P.win === ME() || !(cpuMode() || netMode()) ? 'win' : 'lose', 2100); flushEndSpeech(); /* 残り表97：決着の帯は、見えている間（出入りの間を除く）が1.5秒以上になる長さ。1800では約1.4秒で消えていた */ }
       else if (P.turn !== null) {
         const text = cpuMode() ? (P.turn === 0 ? 'あなたのターン' : 'CPUのターン') : `${NAME(P.turn)}のターン`;
         const drawing = pendingSummons.some(j => j && j.handAdd && j.p === P.turn && sortsHand(P.turn));
@@ -4425,7 +4445,9 @@ function playPendingMoves() {
         if (drawing) { if (!HN) banner(text, (P.turn === 0 ? 'me' : 'opp') + ' with-draw', 1600, $('.droot')); } // 待たずに、すぐドローの演出へ
         else if (!HN) await banner(text, P.turn === 0 ? 'me' : 'opp', 1000);   // 試作版：ターンの表示は中央の板が見せる
       }
+      if (drawHold) { const h = drawHold; drawHold = null; await wait(250); bumpCnt(`${h.p}:deck`, -h.uids.length); morphKids(handEl(h.p), renderHand(h.p)); if (HN) hnOppFan(); await Promise.all(drawM.map((m, i) => flyOne(m, P, i))); } // 残り表86：ターンが変わってから、デッキから1枚ずつ引く
     } catch (e) { console.error(e); }
+    drawHold = null;
     document.querySelectorAll('.fly-layer').forEach(l => { l.innerHTML = ''; });
     if (late.length) { // 取っておく札は、元の場所に写しで残す
       const ghosts = late.map(m => { const r = P.from.get(m.u); if (!r) return null; const g = ghost(m, { left: r.left, top: r.top + (r.height - r.width * 86 / 59) / 2, width: r.width }); lateLayer().appendChild(g); return g; }).filter(Boolean);
@@ -4906,6 +4928,8 @@ function render() {
   // これから召喚の演出をするカードは、演出が始まるまで盤面に出さない（先に置かれてから巻き戻って見えないように）
   if (!HN && narrow() && pendingSummons.some(j => j && j.handAdd && j.p === 0)) $('.droot').classList.add('hand-lifted');
   for (const j of pendingSummons) if (j && j.uid != null && !j.shown && !j.search && !j.handOpen && !j.handAdd) { const el = ROOT.querySelector(`#board [data-uid="${j.uid}"]`); if (el) el.style.visibility = 'hidden'; }
+  for (const j of pendingSummons) if (j && j.handAdd && j.drew && !j.deckOut) bumpCnt(`${j.p}:deck`, j.added.length);
+  if (drawHold) bumpCnt(`${drawHold.p}:deck`, drawHold.uids.length); // 残り表86：引く札は、ドローの演出が始まるまでデッキに数える（手札の上限で捨てた札・ターンの帯と、同じコマでデッキが減らない）
   dimGhost();
   holdSync();
   $('#result').hidden = S.winner === null;
