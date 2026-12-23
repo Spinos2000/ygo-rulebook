@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261223-2317-8b12601191';
-import { SCRIPTS } from '../cards/index.js?v=20261223-2317-8b12601191';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261223-2325-aa6b9f9cde';
+import { SCRIPTS } from '../cards/index.js?v=20261223-2325-aa6b9f9cde';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -929,11 +929,25 @@ export function canSpecialSummon(s           , uid        , p          , how    
 
 /** 特殊召喚する。position を省略すると表側攻撃表示・表側守備表示をプレイヤーが選ぶ */
 /** 効果などで特殊召喚するマス。画面で遊ぶ人（s.askZone）には聞く（空いているマスが1つなら聞かない）。それ以外は左から詰める */
-export function pickMZone(x     , uid        , p          )         {
-  const s = x.s, free = freeMZones(s, p);
-  if (free.length <= 1 || !s.askZone?.includes(p)) return free[0];
-  const i = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}を出すモンスターゾーン`, options: free.map(z => `モンスターゾーン${z + 1}`), player: p });
-  return free[i] ?? free[0];
+export function pickMZone(x, uid, p) {
+  const s = x.s, free = freeMZones(s, p), by = x.player; // マスを選ぶのは、出す効果を使ったプレイヤー（相手のフィールドに出す時も・12-23 先輩「効果を使った人が選ぶ」）
+  if (free.length <= 1) return free[0];
+  if (by === p) {
+    if (!s.askZone?.includes(p)) return free[0];
+    const i = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}を出すモンスターゾーン`, options: free.map(z => `モンスターゾーン${z + 1}`), player: p });
+    return free[i] ?? free[0];
+  }
+  // 相手のフィールドに出す（おジャマトリオ・溶岩魔神ラヴァ・ゴーレム）。相手の列のマスを押す画面ができるまでは聞かず（s.opt.askOppZone で聞く）、相手が使いやすいマスをふさぐ
+  if (s.askZone?.includes(by) && s.opt.askOppZone) {
+    const i = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}を出す相手のモンスターゾーン`, options: free.map(z => `相手のモンスターゾーン${z + 1}`), player: by });
+    return free[i] ?? blockMZone(free);
+  }
+  return blockMZone(free);
+}
+/** 相手のフィールドに出す時に、CPUが選ぶマス：真ん中から順にふさぐ（相手の残りの空きを端に寄せる） */
+export function blockMZone(free) {
+  for (const z of [2, 1, 3, 0, 4]) if (free.includes(z)) return z;
+  return free[0];
 }
 export function specialSummon(x     , uids          , opt                                                                                   = {})           {
   const s = x.s, p = opt.player ?? x.player, how = opt.how ?? 'special';
@@ -1210,7 +1224,7 @@ function doProcSummon(s           , p          , uid        )       {
   newStep(s);
   const pos = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}の表示形式`, options: ['表側攻撃表示', '表側守備表示'] }) === 0 ? 'atk' : 'def';
   if (ez) moveCard(s, uid, ez.zone, { index: ez.index, faceUp: true, position: pos, controller: p });
-  else moveCard(s, uid, 'mzone', { index: tp === p ? pickMZone(x, uid, p) : freeMZones(s, tp)[0], faceUp: true, position: pos, controller: tp });
+  else moveCard(s, uid, 'mzone', { index: pickMZone(x, uid, tp), faceUp: true, position: pos, controller: tp });
   s.cards[uid].summoning = true;
   s.cards[uid].proper = true; // 決められた手順での特殊召喚は「正規の特殊召喚」（その後は墓地から蘇生できる）
   s.cards[uid].counters.byProc = 1; // 「この方法で特殊召喚した場合」（D-HERO ドグマガイ）
