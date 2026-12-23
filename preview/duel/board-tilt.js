@@ -17,12 +17,16 @@ function layCells(b) {
   const mid = e => e.offsetLeft + e.offsetWidth / 2, pitch = (mid(z4) - mid(z0)) / 4;
   /* 枠と枠のすき間は、縦も横も、端の列（デッキ・墓地・除外・EX・フィールド）も、どこも同じ（G）にそろえる */
   const fm = 4 * u, G = (innerWidth <= 600 ? 8 : 12) * u + 2 * fm, P = z0.offsetWidth + G;   // 見えるすき間は 8/12px のまま。枠の線を、札のまわりに余白が見えるよう fm ずつ外へ広げる分（両側で 2fm）、置き場どうしを離す
+  // 測るのは全部先に、書くのは後でまとめて（残り表14・23 12-24）：書いた後に測ると、そのたびに卓の全部の画面の計算をやり直していた（1回15〜20ms×3）。
+  // ここで書く --fm・--tx・--tp・--dg・--ty は、置き場の translate（と3Dの面が読む値）だけで、offset の寸法は変わらない＝測る値は前と同じ
+  const tp = 2 * P + (z0.offsetWidth + pile.offsetWidth) / 2 + G - Math.abs(mid(pile) - (mid(z0) + mid(z4)) / 2);
+  const st0 = $('.st:not(.opp)[data-zone$=":0"]'), gv = st0 ? st0.offsetTop - z0.offsetTop - z0.offsetHeight : G;
+  const old = { '--tx': (z0.offsetWidth - pitch).toFixed(2) + 'px', '--tp': (164.5 * u + 5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px', '--dg': '0px' };   // 枠のすき間をそろえる前の置き方（卓の大きさ＝ズーム率を決める時だけ使う。枠の大きさを前の版と同じにするため）
   b.style.setProperty('--fm', fm.toFixed(1) + 'px');
   b.style.setProperty('--tx', (P - pitch).toFixed(2) + 'px');
-  b.style.setProperty('--tp', (2 * P + (z0.offsetWidth + pile.offsetWidth) / 2 + G - Math.abs(mid(pile) - (mid(z0) + mid(z4)) / 2)).toFixed(2) + 'px');
-  const st0 = $('.st:not(.opp)[data-zone$=":0"]'), gv = st0 ? st0.offsetTop - z0.offsetTop - z0.offsetHeight : G;
+  b.style.setProperty('--tp', tp.toFixed(2) + 'px');
   b.style.setProperty('--dg', (G - gv).toFixed(2) + 'px');   // 縦のすき間をGにする分だけ、魔法罠の段（と同じ段の山）を外へずらす
-  b._old = { '--tx': (z0.offsetWidth - pitch).toFixed(2) + 'px', '--tp': (164.5 * u + 5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px', '--dg': '0px' };   // 枠のすき間をそろえる前の置き方（卓の大きさ＝ズーム率を決める時だけ使う。枠の大きさを前の版と同じにするため）
+  b._old = old;
   b.style.setProperty('--ty', (20 * u).toFixed(1) + 'px');
 }
 const oldLay = b => { const o = b._old || {}, keep = Object.keys(o).map(k => [k, b.style.getPropertyValue(k)]); for (const k in o) b.style.setProperty(k, o[k]); return () => { for (const [k, v] of keep) v ? b.style.setProperty(k, v) : b.style.removeProperty(k); }; };
