@@ -10,6 +10,7 @@ const RATE = 44100, TAU = Math.PI * 2;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', suck: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', glass: '221528__unfa__glass-break.mp3' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const giveWay = () => new Promise(ok => setTimeout(ok, 0));   // 重い音の計算の合間に、画面へ道を譲る（残り表7・8番：押した後の0.3秒超の止まり。音は同じ）
 const PEAK = { a: .54, b: .88, roar: .3, ui: .14 };   // 重なっても 0.96 を超えない配分（一番大きいのは雷）
 
 /** 録音の中の「札が当たる瞬間」を大きい順に拾う（秒） */
@@ -153,7 +154,7 @@ function makeRoar(ac, src, seed) {
 }
 
 /* ---------- A：始まり〜選べるようになるまで ---------- */
-async function partA(src, T, lead, seed) {
+async function partA(src, T, lead, seed) { await giveWay();
   const E = ms => lead + ms / 1000, ctx = offline(E(T.HOLD) + 1), k = kit(ctx, src, seed), { R } = k;
   k.card(0, .82, .32, -.35, .95);   // 札を置く
   // 暗転：遠雷と、空気が沈む低音
@@ -190,11 +191,11 @@ async function partA(src, T, lead, seed) {
   // 選べるようになった合図
   k.tone('sine', E(T.HOLD - 420), [[0, 1320], [.2, 1318]], [[.006, .07], [.45, 0]], { pan: -.2, rv: .5 });
   k.tone('sine', E(T.HOLD - 300), [[0, 1976], [.2, 1974]], [[.006, .055], [.45, 0]], { pan: .2, rv: .5 });
-  return finish(await ctx.startRendering(), PEAK.a, 1.35);
+  { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, PEAK.a, 1.35); }
 }
 
 /* ---------- B：タップの後（時刻は止まっていた HOLD を 0 とする） ---------- */
-async function partB(src, T, roar, seed) {
+async function partB(src, T, roar, seed) { await giveWay();
   const S = ms => (ms - T.HOLD) / 1000, sec = S(T.END) + 1.2, ctx = offline(sec), k = kit(ctx, src, seed), { R } = k;
   const strike = S(T.STRIKE), hit = S(T.IMPACT), calm = S(T.CALM), gy = S(T.GYGO), cast = S(T.CAST);
   // ── 帯電（ごく短い）「ジジッ」
@@ -265,7 +266,7 @@ async function addBreak(dest, at) {
 }
 
 /* ---------- タップの反応音 ---------- */
-async function makeUi(src, seed) {
+async function makeUi(src, seed) { await giveWay();
   const ctx = offline(.7), k = kit(ctx, src, seed);
   k.card(2, 0, .3, 0, 1.25);
   k.noise(0, .02, .5, 12000, 3000, { n: 901, decay: .4 });
@@ -280,7 +281,7 @@ async function build(T, lead, seed) {
     const res = await fetch(new URL('sfx/' + f, import.meta.url)); if (!res.ok) throw new Error('音が読めません ' + f);
     src[key] = await ctx.decodeAudioData(await res.arrayBuffer());
   }));
-  const roar = makeRoar(ctx, src, seed);
+  await giveWay(); const roar = makeRoar(ctx, src, seed);
   const [a, ui] = await Promise.all([partA(src, T, lead, seed), makeUi(src, seed)]);
   const mixed = { a, ui, roar, b: null };
   mixed.rest = partB(src, T, roar, seed).then(b => (mixed.b = b)).catch(e => console.warn('雷の効果音：', e.message));   // 選ぶ所までに出来ていればよい

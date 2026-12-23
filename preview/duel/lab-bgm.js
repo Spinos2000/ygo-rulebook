@@ -13,6 +13,7 @@ const KEEP = 'gx-bgm';          // オフにしたことを覚える
 
 export const offline = sec => new OfflineAudioContext(2, Math.ceil(sec * RATE), RATE);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const giveWay = () => new Promise(ok => setTimeout(ok, 0));   // 重い音の計算の合間に、画面へ道を譲る（残り表7・8番：押した後の0.3秒超の止まり。音は同じ）
 const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, Bb: 10, B: 11 };
 /** 'A4' → 440 */
 const hz = name => { const m = /^([A-G][#b]?)(\d)$/.exec(name); return 440 * 2 ** ((SEMI[m[1]] + (Number(m[2]) + 1) * 12 - 69) / 12); };
@@ -133,14 +134,14 @@ function level(channels, target, drive) {
 /** 1曲ぶん作る：loop（つなぎ目の無い繰り返し）と outro（結び） */
 export async function compose(tune) {
   const ctx = offline(tune.len + tune.room + 2.5); tune.play(band(ctx, { room: tune.room, wetLevel: tune.wet }));
-  const full = await ctx.startRendering();
+  const full = await ctx.startRendering(); await giveWay();
   const N = Math.round(tune.len * RATE), loop = ctx.createBuffer(2, N, RATE), ch = [0, 1].map(c => loop.getChannelData(c));
   for (let c = 0; c < 2; c++) { const src = full.getChannelData(c); for (let i = 0; i < src.length; i++) ch[c][i % N] += src[i]; }   // はみ出した余韻は頭に重ねる（つなぎ目が消える）
-  level(ch, PEAK, tune.drive);
+  await giveWay(); level(ch, PEAK, tune.drive);
   if (!tune.outro) return { loop, outro: null };
   const end = offline(tune.outroLen ?? 3.4); tune.outro(band(end, { room: tune.room, wetLevel: tune.wet }));
   const outro = await end.startRendering(), oc = [0, 1].map(c => outro.getChannelData(c));
-  level(oc, tune.outroPeak ?? PEAK * .9, tune.outroDrive ?? tune.drive);   // outroLen・outroPeak＝盛り上がる長い結びを書く曲だけ指定する
+  await giveWay(); level(oc, tune.outroPeak ?? PEAK * .9, tune.outroDrive ?? tune.drive);   // outroLen・outroPeak＝盛り上がる長い結びを書く曲だけ指定する
   const fade = Math.round(.5 * RATE); for (const d of oc) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
   return { loop, outro };
 }
@@ -149,7 +150,7 @@ export async function compose(tune) {
 export async function composeScore(tune) {
   const ctx = offline(tune.len); tune.play(band(ctx, { room: tune.room, wetLevel: tune.wet }));
   const out = await ctx.startRendering(), ch = [0, 1].map(c => out.getChannelData(c));
-  level(ch, PEAK, tune.drive);
+  await giveWay(); level(ch, PEAK, tune.drive);
   const fade = Math.round(.8 * RATE); for (const d of ch) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
   return out;
 }

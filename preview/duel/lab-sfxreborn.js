@@ -9,6 +9,7 @@ const RATE = 44100;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', spark: '877981__qvantor__whoosh-magic-sparkle.wav', flap: '389633__stubb__wing-flap-2.mp3' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const giveWay = () => new Promise(ok => setTimeout(ok, 0));   // 重い音の計算の合間に、画面へ道を譲る（残り表7・8番：押した後の0.3秒超の止まり。音は同じ）
 const PEAK = { a: .66, b: .94, pad: .17, ui: .15 };   // 重なっても 0.96 を超えない配分（一番大きいのは B の叩きつけ）
 
 /** 人の声（「あー」）らしい倍音の強さ。f0＝基の高さ */
@@ -140,7 +141,7 @@ function finish(buf, target, drive = 1.18) {
 const offline = sec => new OfflineAudioContext(2, Math.ceil(sec * RATE), RATE);
 
 /* ---------- A：始まり〜扇が開くまで ---------- */
-async function partA(src, T, lead, seed) {
+async function partA(src, T, lead, seed) { await giveWay();
   const E = ms => lead + ms / 1000, ctx = offline(E(T.HOLD) + 1.3), k = kit(ctx, src, seed), { R } = k;
   // 札を置く
   k.card(0, .82, .34, -.35, .95);
@@ -182,11 +183,11 @@ async function partA(src, T, lead, seed) {
   for (let n = 0, t = .04; n < 7; n++, t += .07 + R(n + 31) * .045) k.card(n + 1, f + t, .2 + R(n + 32) * .1, -.7 + n * .23, 1.15 + R(n + 33) * .35);
   // 出そろった合図の、澄んだ小さな鐘
   k.bell(E(T.HOLD - 420), 880, .045, { dur: 1.3, pan: -.2, rv: .7 }); k.bell(E(T.HOLD - 270), 1318.5, .035, { dur: 1.2, pan: .2, rv: .7 });
-  return finish(await ctx.startRendering(), PEAK.a);
+  { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, PEAK.a); }
 }
 
 /* ---------- B：選んだ後〜召喚〜札が墓地へ（時刻は扇で止まっていた HOLD を 0 とする） ---------- */
-async function partB(src, T, seed) {
+async function partB(src, T, seed) { await giveWay();
   const S = ms => (ms - T.HOLD) / 1000, ctx = offline(S(T.END) + 1.5), k = kit(ctx, src, seed), { R } = k;
   // アンクがマスの上へ移る
   k.swish(.02, .8, .1, 600, 2400, { pan0: -.3, pan1: .15, q: 1.3, rv: .5, peakAt: .6, n: 50 });
@@ -245,7 +246,7 @@ async function partB(src, T, seed) {
   k.swish(go + .05, .75, .09, 800, 2800, { pan0: -.3, pan1: .6, q: 1.1, rv: .35, peakAt: .5, n: 531 });
   k.card(3, S(T.CAST + 900), .26, .55, .95); k.card(5, S(T.CAST + 1030), .09, .55, 1.25);
   k.bell(S(T.CAST + 930), 440, .04, { dur: 1.2, pan: .5, rv: .8 });
-  return finish(await ctx.startRendering(), PEAK.b, 1.55);
+  { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, PEAK.b, 1.55); }
 }
 
 /* ---------- pad：つなぎ目の無い持続音（8秒の繰り返し） ----------
@@ -289,8 +290,8 @@ function makePad(ac, seed) {
 }
 
 /* ---------- 操作の反応音 ---------- */
-async function makeUi(src, seed) {
-  const one = async (sec, play, peak = PEAK.ui) => { const ctx = offline(sec), k = kit(ctx, src, seed); play(k); return finish(await ctx.startRendering(), peak); };
+async function makeUi(src, seed) { await giveWay();
+  const one = async (sec, play, peak = PEAK.ui) => { const ctx = offline(sec), k = kit(ctx, src, seed); play(k); { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, peak); } };
   const [pick, back, def, atk, place] = await Promise.all([
     one(.8, k => { k.card(2, 0, .35, 0, 1.2); k.bell(.01, 1174.7, .2, { dur: .6, rv: .35 }); k.bell(.05, 1760, .1, { dur: .5, rv: .35 }); }),
     one(.5, k => { k.card(4, 0, .3, 0, .9); k.tone('sine', 0, [[0, 720], [.16, 430]], [[.006, .18], [.2, 0]], { rv: .25 }); }, PEAK.ui * .75),

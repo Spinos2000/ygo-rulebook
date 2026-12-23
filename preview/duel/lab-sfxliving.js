@@ -8,6 +8,7 @@ const RATE = 44100;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', hollow: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', spark: '877981__qvantor__whoosh-magic-sparkle.wav' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const giveWay = () => new Promise(ok => setTimeout(ok, 0));   // 重い音の計算の合間に、画面へ道を譲る（残り表7・8番：押した後の0.3秒超の止まり。音は同じ）
 const PEAK = { a: .46, b: .94, pad: .17, ui: .15 };   // 重なっても 0.96 を超えない配分（一番大きいのは B の召喚の決め音）
 
 /** 人の声（「あー」）らしい倍音の強さ。f0＝基の高さ */
@@ -164,7 +165,7 @@ function tools(ctx, src, seed) {
 }
 
 /* ---------- A：札がめくれる → 空が暗くなる → 墓地が紫に光る → 扇が開く ---------- */
-async function partA(src, T, lead, seed) {
+async function partA(src, T, lead, seed) { await giveWay();
   const E = ms => lead + ms / 1000, ctx = offline(E(T.HOLD) + 1.3), k = tools(ctx, src, seed), { R } = k;
   // 伏せ札がめくれる
   k.swish(.08, .45, .16, 500, 2400, { pan0: -.4, q: 1.2, n: 701 }); k.card(1, .46, .36, -.35, .9); k.card(5, .86, .22, -.35, .8);
@@ -185,11 +186,11 @@ async function partA(src, T, lead, seed) {
   // 扇が開く：カードの擦れ
   const f = E(T.FAN);
   for (let n = 0; n < 4; n++) { k.card(n + 2, f + n * .11 + .04, .2 - n * .015, .5 - n * .33, 1.12 + R(n + 3) * .12); k.swish(f + n * .11, .22, .07, 900, 3000, { pan0: .7, pan1: .5 - n * .33, q: 1.3, n: 720 + n }); }
-  return finish(await ctx.startRendering(), PEAK.a, 1.2);
+  { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, PEAK.a, 1.2); }
 }
 
 /* ---------- B：選んだ後 ---------- */
-async function partB(src, T, seed) {
+async function partB(src, T, seed) { await giveWay();
   const S = ms => (ms - T.HOLD) / 1000, ctx = offline(S(T.END) + 1.7), k = tools(ctx, src, seed), { R } = k;
   // 選んだ札が地面へ沈む
   k.cue('whoosh', S(T.HOLD) + .02, { speed: 1.05, hp: 120, lp: 3200, env: [[.2, .16], [.55, .2], [.75, 0]], rv: .45 });
@@ -251,7 +252,7 @@ async function partB(src, T, seed) {
   k.choir(hit + .01, [73.42, 110, 146.83, 174.61, 220], [[.05, .46], [.55, .4], [1.3, .2], [2.2, 0]], { rv: .9, spread: 1 });   // 暗い和音が残る
   for (const [hz, v] of [[36.71, .26], [55, .16]]) k.tone('sine', hit, [[0, hz * 1.08], [.6, hz]], [[.015, v], [.9, v * .5], [2.0, 0]], { rv: .4 });
   k.cue('hollow', hit + .2, { from: 2.0, speed: .7, hp: 100, lp: 1800, env: [[.4, .13], [1.4, .07], [2.0, 0]], rv: .6 });
-  return finish(await ctx.startRendering(), PEAK.b, 1.9);
+  { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, PEAK.b, 1.9); }
 }
 
 /* ---------- pad：選んでいる間の、墓場の風と低い気配（つなぎ目の無い8秒の繰り返し） ---------- */
@@ -278,8 +279,8 @@ function makePad(ac, seed) {
 }
 
 /* ---------- 操作の反応音 ---------- */
-async function makeUi(src, seed) {
-  const one = async (sec, play, peak = PEAK.ui) => { const ctx = offline(sec), k = tools(ctx, src, seed); play(k); return finish(await ctx.startRendering(), peak); };
+async function makeUi(src, seed) { await giveWay();
+  const one = async (sec, play, peak = PEAK.ui) => { const ctx = offline(sec), k = tools(ctx, src, seed); play(k); { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, peak); } };
   const [pick, back, place] = await Promise.all([
     one(.8, k => { k.card(2, 0, .4, 0, 1.15); k.swish(0, .35, .22, 500, 2000, { q: 2.5, n: 901 }); k.tone('sine', .02, [[0, 196], [.25, 207.65]], [[.02, .16], [.5, 0]], { rv: .4 }); }),
     one(.5, k => { k.card(4, 0, .3, 0, .85); k.tone('sine', 0, [[0, 360], [.18, 200]], [[.006, .18], [.22, 0]], { rv: .25 }); }, PEAK.ui * .75),
