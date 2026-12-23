@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261223-2325-aa6b9f9cde';
+import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261223-2334-6b022a8008';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -38,6 +38,9 @@ export const DEFAULT_WEIGHTS = {
   toonWorldHand: 600,   // 場にトゥーン・ワールドが無い時の、手札のトゥーン・ワールド1枚の価値（もくじでワールドを取らず、出せない大型を取って負けていた。dno15 総当たり 21.8%→29.6%、12-22）
   toonGuard: 400,       // マジック・ガードナーのカウンター（効果で破壊されない）を、ワールド・強者の苦痛に置いた時の加点（1枚につき最大2つまで）
   pendingHand: 0.9,     // 封印の黄金櫃などで除外し、あとで手札に戻る札の価値（手札の何割か）。数えていないと「手札が1枚減るだけ」に見え、黄金櫃を27回中1回しか使わなかった（12-23）
+  setCap: 2,            // 自分の伏せ札（魔法・罠ゾーンの裏側）を、満額で数える枚数。相手のハーピィの羽根帚・大嵐がまだ墓地・除外に見えていない時（全デッキに入っている）
+  setCapClear: 3,       // 相手の羽根帚・大嵐が墓地・除外に見えた後の枚数
+  setOver: 0.4,         // それより多い伏せ札の価値の割合（罠480×0.4＝192 ＜ 手札360：3枚目からは手札に残す。先輩 12-23「CPU魔法罠伏せすぎじゃない？」）
   margin: 30,           // これ以上良くならない行動はしない
   previewMix: 0,        // メインフェイズ1の判断で、その後のバトルの結果をどれだけ混ぜるか（0〜1）
 };
@@ -84,7 +87,9 @@ function toonBonus(s           , p          , viewer          , w         )     
   const area = faceUpST.filter(u => defOf(s, u).name === 'レベル制限B地区').length; // B地区は守備表示にする効果。自分のLV4以上も守備にするので、「外す」が回し方の一部
   const isToon = (u        ) => isFaceUpMonster(s, u) && defOf(s, u).name.includes('トゥーン');
   let v = 0;
-  if (p === viewer) for (const u of spellTrapsOf(s, p)) if (!s.cards[u].faceUp && /マジック・ガードナー|光の護封剣|威嚇する咆哮|和睦の使者|聖なるバリア|魔法の筒|悪魔の手鏡|魔法効果の矢/.test(defOf(s, u).name)) v += w.toonSetTrap; // 自分の伏せ札だけ（相手の伏せ札は見ない）
+  // トゥーンのデッキ（自分のカードにトゥーン・ワールドがある）だけ。前はどのデッキでもミラーフォース・魔法の筒・和睦などの伏せに足していて、
+  // 伏せ札の価値が手札の約2倍になり、全デッキが罠を全部伏せていた（先輩 12-23「CPU魔法罠伏せすぎじゃない？」）
+  if (p === viewer && hasToonWorld(s, p)) for (const u of spellTrapsOf(s, p)) if (!s.cards[u].faceUp && /マジック・ガードナー|光の護封剣|威嚇する咆哮|和睦の使者|聖なるバリア|魔法の筒|悪魔の手鏡|魔法効果の矢/.test(defOf(s, u).name)) v += w.toonSetTrap; // 自分の伏せ札だけ（相手の伏せ札は見ない）
   for (const u of faceUpST) if (s.cards[u].code === '4798' || defOf(s, u).name === '強者の苦痛') v += Math.min(s.cards[u].counters.guard ?? 0, 2) * w.toonGuard; // カウンターが置かれた枚数（公開情報）
   if (area > 1) v -= (area - 1) * w.toonAreaDup; // 2枚目以降は意味がない
   if (area > 0) {
@@ -100,6 +105,21 @@ function toonBonus(s           , p          , viewer          , w         )     
   // 最後：B地区が無い間は、手札のブルーアイズ・トゥーン・ドラゴンやトゥーン・デーモン（LV6以上）を出して高火力で押し切れる
   if (area === 0) for (const u of s.players[p].hand) if (['ブルーアイズ・トゥーン・ドラゴン', 'トゥーン・デーモン'].includes(defOf(s, u).name)) v += w.toonBigHand;
   return v;
+}
+
+/** p の墓地・除外に、表側で「ハーピィの羽根帚」「大嵐」が見えている（公開情報だけ。相手の手札・デッキは見ない） */
+const MASS_REMOVAL = /^(ハーピィの羽根帚|大嵐)$/;
+function massRemovalSeen(s           , p          )          {
+  const pl = s.players[p];
+  return pl.gy.some(u => MASS_REMOVAL.test(defOf(s, u).name)) || pl.banished.some(u => s.cards[u].faceUp && MASS_REMOVAL.test(defOf(s, u).name));
+}
+
+/** p のカード（デッキ・手札・場・墓地すべて）にトゥーン・ワールドがあるか。自分のデッキの中身なので見てよい */
+const toonDeckCache = new WeakMap                            ();
+function hasToonWorld(s           , p          )          {
+  let r = toonDeckCache.get(s.cards);
+  if (!r) { r = [false, false]; for (const c of Object.values(s.cards)) if (c.code === '4798') r[c.owner] = true; toonDeckCache.set(s.cards, r); }
+  return r[p];
 }
 
 const handCardValue = (s           , uid        , w         ) => {
@@ -172,7 +192,14 @@ function evalW(s           , viewer          , w         )         {
     const pl = s.players[p];
     let v = 8000 * (1 - Math.exp(-pl.lp / w.lpScale));
     for (const u of monstersOf(s, p)) v += cardValueOnField(s, u, viewer, w) * (wipers.some(x => x !== u) ? w.doomed : 1);
-    for (const u of spellTrapsOf(s, p)) v += cardValueOnField(s, u, viewer, w);
+    let sets = 0;
+    const cap = p === viewer ? (massRemovalSeen(s, opp(p)) ? w.setCapClear : w.setCap) : Infinity;
+    for (const u of spellTrapsOf(s, p)) {
+      const c = s.cards[u];
+      // 自分の伏せ札：cap 枚を超えた分は、まとめて壊される（羽根帚・大嵐）・使い切れない分として割り引く。人の上手な遊び方は2〜3枚まで
+      const over = p === viewer && !c.faceUp && c.zone === 'szone' && c.equippedTo === null && ++sets > cap;
+      v += cardValueOnField(s, u, viewer, w) * (over ? w.setOver : 1);
+    }
     v += p === viewer ? pl.hand.reduce((a, u) => a + handCardValue(s, u, w), 0) : pl.hand.length * w.oppHand;
     for (const l of s.lingering) if (l.type === 'returnAtStandby' && l.player === p && l.uid != null && s.cards[l.uid]?.zone === 'banished') v += w.pendingHand * (p === viewer ? handCardValue(s, l.uid, w) : w.oppHand);
     for (const u of pl.gy) {
@@ -381,6 +408,10 @@ export function scoreCandidates(s           , opt             = {})            {
   // フェイズを進める行動も、同じ物差し（バトルの結果込み）で比べる
   const base                = advance ? (preview && advance.type === 'nextPhase' && advance.to === 'battle' ? { action: advance, score: T.withBattlePreview(s, turn) } : one(advance)) : null;
   let plays = acts.filter(a => a.type !== 'nextPhase' && a.type !== 'endTurn');
+  // 今発動できる魔法（速攻魔法以外）は、伏せずに発動する。伏せても自分のメインフェイズにしか発動できないので、伏せる意味が無い。
+  // 点数が同じ（伏せてから発動＝発動）だと先に並ぶ「伏せる」を選び、通常魔法まで伏せていた（先輩 12-23「CPU魔法罠伏せすぎじゃない？」）
+  const canAct = new Set(plays.filter(a => a.type === 'activate').map(a => (a                    ).card));
+  plays = plays.filter(a => { if (a.type !== 'setSpellTrap' || !canAct.has(a.card)) return true; const d = defOf(s, a.card); return d.kind !== 'spell' || d.subtype === '速攻'; });
   // バトルフェイズに入る前は、罠・魔法のセットを後回しにする（バトルの結果を見てからメインフェイズ2でセットする）
   if (s.phase === 'main1' && advance?.type === 'nextPhase' && advance.to === 'battle') plays = plays.filter(a => a.type !== 'setSpellTrap');
   plays = plays.slice(0, opt.maxCandidates ?? 60);
