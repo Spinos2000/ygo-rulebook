@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-2304-9961a1035d';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-2304-9961a1035d';
-import { DECKS } from '../data/decks.js?v=20261223-2304-9961a1035d';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-2309-b6e20afd8d';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-2309-b6e20afd8d';
+import { DECKS } from '../data/decks.js?v=20261223-2309-b6e20afd8d';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -41,6 +41,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                       
                                   
                                                         
+                                                       
                                                               
                                                      
                                                    
@@ -54,6 +55,12 @@ const S0 = [0, 500, 1000, 1800, 2800, 4200]; // 標準の撮影の時刻（ms）
 const dragons = ['6118', '7094', '7193', '4007', '6076']; // 未来融合の素材（ドラゴン族 5体）
 
 export const SCENES          = [
+  {
+    id: 'win-direct', title: '勝ちの画面：直接攻撃1回で相手のLPが0になる（54番）', say: '12-23 CODE：勝った時に、何が起きたか・次に何を押すかが分かるか',
+    check: '決着の3秒後・8秒後：勝ちの表示が読める・次に押す所が分かる・文字が切れない',
+    first: 0, turn: 3, lp: [8000, 100], sides: [{ mzone: ['6118'], hand: [FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '直接攻撃で勝つ', spec: { do: 'attack', code: '6118', target: null }, shots: [0, 1000, 2000, 3000, 5000, 8000] }],
+  },
   {
     id: 'mc-ra', title: 'マリクリバース：ラーの翼神竜の召喚（③でLPを払って攻守アップ）', say: '12-23 先輩の目の点検：ラーを3体リリースで召喚 → ③ 100LPになるまでLPを払い、攻守が上がる',
     check: '召喚の演出が出る（2Dに落ちない）。LPが減る数字と攻守アップが分かる。文字が切れない。終わる',
@@ -860,6 +867,7 @@ export function buildScene(sc       )            {
     for (const code of side.gy || []) moveCard(s, take(code), 'gy');
   }
   s.turn = sc.turn ?? 3;
+  if (sc.lp) { s.players[0].lp = sc.lp[0]; s.players[1].lp = sc.lp[1]; }
   s.turnPlayer = sc.first ?? 0;
   s.phase = sc.phase ?? 'main1';
   s.anim = [];
