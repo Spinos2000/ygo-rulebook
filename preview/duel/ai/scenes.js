@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-1200-e165525c85';
-import { CARD_POOL } from '../data/cardpool.js?v=20261223-1200-e165525c85';
-import { DECKS } from '../data/decks.js?v=20261223-1200-e165525c85';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261223-1211-75787cfeff';
+import { CARD_POOL } from '../data/cardpool.js?v=20261223-1211-75787cfeff';
+import { DECKS } from '../data/decks.js?v=20261223-1211-75787cfeff';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -319,6 +319,13 @@ export const SCENES          = [
     steps: [{ name: 'CPUの月の書を待つ', spec: { do: 'wait' }, shots: [2500, 4000] },
       { name: '窓を押して開く（全文）', spec: { do: 'tap', sel: '#chain .ch-more' }, shots: [800, 1800] },
       { name: 'もう一度押して閉じる', spec: { do: 'tap', sel: '#chain .ch-more' }, shots: [800] }],
+  },
+  {
+    id: 'ask-long', chainWait: 'wait', title: '長い文の窓：CPUがD-HERO ダッシュガイを発動（文が長くても「処理へ」が下の帯より上で押せる）', say: '残り表4番（12-23 遊ぶ係・種162・390×714）：文が長いと窓の下の「処理へ」が BACK/NEXT/END の帯の下に隠れて、デュエルが進まなかった',
+    check: '窓のボタン（処理へ）が帯より上に全部見えて押せる。カードの文は窓の中でスクロールする',
+    first: 1, turn: 4, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['6753', '6118'], hand: [FILLER] }],
+    cpu: [{ code: '6753', zone: 'mzone' }], hold: true,
+    steps: [{ name: 'CPUのダッシュガイを待つ（確かめの窓が出る・処理へが帯の上）', spec: { do: 'wait' }, shots: [1500, 2200] }],
   },
   {
     id: 'chain-target-gone', title: 'チェーン：対象が場を離れたら、矢印と対象の枠が消える', say: '相手の月の書（チェーン1）が自分の仮面竜を対象に。自分が伏せたサンダー・ブレイクで、その仮面竜を破壊（チェーン2）',

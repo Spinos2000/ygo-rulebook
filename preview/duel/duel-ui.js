@@ -888,6 +888,10 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar { z-index: 91 }
 .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar * { pointer-events: none !important }
 .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar :is(.ov-l, .ov-ul):not(:disabled), .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar :is(.ov-l, .ov-ul):not(:disabled) * { pointer-events: auto !important }
+/* 窓（CPUの発動の確かめ・チェーンの確かめ）が、下の帯（#ovBar, z41）の下に隠れないよう、帯の分を空けて窓をその上に収める。文が長い時は、カードの文が窓の中でスクロールし、「処理へ」などのボタンはいつも帯の上に見える（残り表4番 12-23：種162・390×714で処理へが押せず止まった） */
+.droot.btn-oval .overlay.ask:not([hidden]):not(.hnb) { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) }
+.droot.btn-oval .overlay.ask:not([hidden]):not(.hnb) .ask-box { max-height: 100% }
+@media (min-width: 861px) { .droot.btn-oval .overlay.ask:not([hidden]):not(.hnb) { padding-bottom: 142px } }
 .droot.ov-picking #chain.ch-holo .ch-row, .droot.ov-picking #chain.ch-holo .ch-tx, .droot.ov-picking #chain.ch-holo .ch-more { display: none }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
 @media (prefers-reduced-motion: reduce) { .ch-holo::before { animation: none } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
