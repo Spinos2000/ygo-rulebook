@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261223-2357-269b20a715';
-import { SCRIPTS } from '../cards/index.js?v=20261223-2357-269b20a715';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261224-0006-70e2820f5c';
+import { SCRIPTS } from '../cards/index.js?v=20261224-0006-70e2820f5c';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -938,8 +938,8 @@ export function pickMZone(x, uid, p) {
     return free[i] ?? free[0];
   }
   // 相手のフィールドに出す（おジャマトリオ・溶岩魔神ラヴァ・ゴーレム）。相手の列のマスを押す画面ができるまでは聞かず（s.opt.askOppZone で聞く）、相手が使いやすいマスをふさぐ
-  if (s.askZone?.includes(by) && s.opt.askOppZone) {
-    const i = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}を出す相手のモンスターゾーン`, options: free.map(z => `相手のモンスターゾーン${z + 1}`), player: by });
+  if (s.askZone?.includes(by)) {
+    const i = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}を出す相手のモンスターゾーン`, options: free.map(z => `相手のモンスターゾーン${5 - z}`), player: by });
     return free[i] ?? blockMZone(free);
   }
   return blockMZone(free);
