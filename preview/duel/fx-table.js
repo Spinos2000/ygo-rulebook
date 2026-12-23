@@ -25,7 +25,7 @@ export default {
   '暗黒界の取引': { part: 'lab-bt-dealingmid.js', v: '20270309000000', slow: 6000, cast: true },
   'サイクロン': { part: 'lab-bt-cyclonemid.js', v: '20270309000000', slow: 6000, cast: true },
   'ハーピィの羽根帚': { part: 'lab-bt-harpiemid.js', v: '20270309000000', cast: true },
-  '神の宣告': { part: 'lab-bt-decreemid.js', v: '20270309000000' },
+  '神の宣告': { part: 'lab-bt-decreemid.js', v: '20270310000000' },
   '聖なるバリア －ミラーフォース－': { part: 'lab-bt-mirrormid.js', v: '20270309000000' },
   '奈落の落とし穴': { part: 'lab-bt-pitmid.js', v: '20270309000000' },
   'ディメンション・マジック': { part: 'lab-bt-dimensionmid.js', v: '20270309000000', cast: true },
