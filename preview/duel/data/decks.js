@@ -933,8 +933,10 @@ export const DECKS                          = {
     ],
     "extra": [],
     "format": {
-      "kind": "std",
-      "why": [],
+      "kind": "ryu",
+      "why": [
+        "ラーの翼神竜（2. GX以降の専用カード）"
+      ],
       "ctr": [
         "光の護封剣"
       ]
