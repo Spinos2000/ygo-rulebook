@@ -6,13 +6,13 @@ import {
   canSpecialSummon, specialSummon, sendToGy, sendToGyLogged, addToHand, destroy, release, payLp, equipCard, equippedBySelf, linkCards,
   negateActivation, negateSummon, targetValid, addLingering, newStep, log, pl, currentAtk, FIELD_ZONES, sameCard,
   placeCounters, scriptOf, removeCounters, counterHolders, counterRoom, addStatMod, drawCards, gainLp, effectDamage, negateAttack,
-  banish, isOnField, isImmune, emit, millTop, randomOf, freeMZones, moveCard, currentDef, targetable, swapControl, advanceSummonNow, pushAnim, pickMZone, releasable, paysCost, normalSummonNow, createTokens, takeControl, setFaceDown, changePositionByEffect, isToken, summonedThisTurn, shuffleDeck, specialSummonedThisTurn, tributesFor, freeSZones, advanceTributeSets, extraSummonedThisTurn,
-} from '../engine/game.js?v=20261223-2103-1f08c080a8';
+  banish, isOnField, isImmune, emit, millTop, randomOf, freeMZones, moveCard, currentDef, targetable, swapControl, advanceSummonNow, pushAnim, pickMZone, releasable, paysCost, normalSummonNow, createTokens, takeControl, setFaceDown, changePositionByEffect, isToken, summonedThisTurn, shuffleDeck, specialSummonedThisTurn, tributesFor, freeSZones, advanceTributeSets, extraSummonedThisTurn, cleanupOrphans,
+} from '../engine/game.js?v=20261223-2122-e6f21f8d36';
                                                               
 import {
   target, countDragons, ritualCan, ritualSummon, fusionCan, fusionSummon, isNormal, isRitualMonster, level, deckOf, handOf, gyOf, oppMonsters,
-  deckMaterialSet, sendDeckMaterials,
-} from './common.js?v=20261223-2103-1f08c080a8';
+  deckMaterialSet, sendDeckMaterials, returnToDeck,
+} from './common.js?v=20261223-2122-e6f21f8d36';
                                               
 
 /* ---------- サクリファイス系：相手モンスターを装備する ---------- */
@@ -120,6 +120,7 @@ export const SCRIPTS                             = {
       can: x => {
         const s = x.s;
         if ((s.cards[x.self].counters.magic ?? 0) < 3) return false;
+        if (!releasable(s, x.self)) return false; // 生贄封じの仮面
         const p = x.player;
         return [...handOf(s, p), ...deckOf(s, p), ...gyOf(s, p)].some(u => defOf(s, u).name === 'ブラック・マジシャン' && canSpecialSummon(s, u, p, 'special', [x.self]));
       },
@@ -3659,3 +3660,187 @@ function mirrorLink(s           , p          , resolving = false)               
   const t = s.cards[lk.targets[0]];
   return t && isOnField(t) && (defOf(s, lk.targets[0]).kind === 'spell' || defOf(s, lk.targets[0]).kind === 'trap') ? lk : null;
 }
+
+/* ================= デッキ dno16（マリクリバース）で追加 ================= */
+/** 「このカードがリバースした場合」の誘発効果の条件 */
+const flippedSelf = (_s           , self        , ev           ) => ev.type === 'flipped' && ev.uid === self;
+Object.assign(SCRIPTS, {
+  /* ラーの翼神竜 */
+  '5000': {
+    tributes: 3, cannotSet: true, summonUnnegatable: true, summonLock: true,
+    // このカードは特殊召喚できない（召喚条件を無視する効果なら出せる）
+    specialSummonOk: () => false,
+    effects: [{
+      id: 'e3', label: '③：100LPになるようにLPを払い、攻撃力・守備力を払った数値分アップ', type: 'trigger', ss: 1,
+      // ②の「他のカードの効果を発動できない」は、このカード自身の③には及ばない。LPが100以下なら発動できない
+      trigger: { mandatory: false, when: true, match: (s, self, ev) => ev.type === 'summoned' && ev.uid === self && (ev.how === 'normal' || ev.how === 'advance') },
+      can: x => x.s.players[x.player].lp > 100,
+      activate: x => { const n = x.s.players[x.player].lp - 100; x.link .data.paid = n; payLp(x.s, x.player, n); },
+      resolve: x => {
+        const s = x.s, n = x.link .data.paid          ;
+        if (!sameCard(s, x.self, x.link .serial) || !isFaceUpMonster(s, x.self)) return;
+        addStatMod(s, x.self, n, n);
+        log(s, `${nameOf(s, x.self)}の攻撃力・守備力が${n}アップ`);
+      },
+    }, {
+      id: 'e4', label: '④：1000LPを払い、フィールドのモンスター1体を破壊', type: 'ignition', ss: 1,
+      can: x => x.s.players[x.player].lp >= 1000 && allMonsters(x.s).some(u => targetable(x.s, u)),
+      activate: x => { payLp(x.s, x.player, 1000); if (x.s.winner === null) target(x, '破壊するモンスターを選んでください', allMonsters(x.s)); },
+      resolve: x => { const t = x.link .targets[0]; if (targetValid(x.s, x.link ) && isMonsterZone(x.s.cards[t])) destroy(x.s, [t], 'effect'); },
+    }],
+  },
+  /* 溶岩魔神ラヴァ・ゴーレム */
+  '5496': {
+    cannotNormalSummon: true,
+    specialSummonOk: () => false,
+    procSummon: {
+      zones: ['hand'], label: '相手フィールドのモンスター2体をリリースし、相手フィールドに特殊召喚', toOpp: true,
+      // 既に通常召喚したターンには特殊召喚できない
+      can: (s, _self, p) => !s.players[p].normalSummonUsed && monstersOf(s, opp(p)).filter(u => releasable(s, u)).length >= 2,
+      pay: x => {
+        const s = x.s;
+        const list = choose(x, { kind: 'cards', prompt: 'リリースする相手モンスターを2体選んでください', options: monstersOf(s, opp(x.player)).filter(u => releasable(s, u)), min: 2, max: 2 });
+        release(s, list, 'cost');
+        s.players[x.player].normalSummonUsed = true; // このカードを特殊召喚するターン、自分は通常召喚できない
+      },
+    },
+    effects: [{
+      id: 'e1', label: '①：自分スタンバイフェイズに1000ダメージを受ける', type: 'trigger', ss: 1,
+      trigger: { mandatory: true, when: false, match: (s, self, ev) => ev.type === 'phase' && ev.phase === 'standby' && ev.player === s.cards[self].controller && isFaceUpMonster(s, self) },
+      resolve: x => { effectDamage(x.s, x.player, 1000); },
+    }],
+  },
+  /* デスグレムリン */
+  '5359': {
+    effects: [{
+      id: 'e1', label: '①：リバースした場合、自分の墓地のカード1枚をデッキに戻す', type: 'trigger', ss: 1, damageStep: true,
+      trigger: { mandatory: true, when: false, match: flippedSelf },
+      can: x => gyOf(x.s, x.player).some(u => targetable(x.s, u)),
+      activate: x => { target(x, 'デッキに戻す自分の墓地のカードを選んでください', gyOf(x.s, x.player)); },
+      resolve: x => { const t = x.link .targets[0]; if (targetValid(x.s, x.link ) && x.s.cards[t].zone === 'gy') { returnToDeck(x.s, [t], 'effect'); log(x.s, `${nameOf(x.s, t)}をデッキに戻した`); } },
+    }],
+  },
+  /* ダーク・アイズ・イリュージョニスト */
+  '4736': {
+    // このカードがフィールドに表側表示で存在する間、対象のモンスターは攻撃できない（コントロールが移っても）
+    forbidsAttack: (s, self, m) => isLinked(s, self, m),
+    effects: [{
+      id: 'e1', label: 'リバース：モンスター1体を攻撃できなくする', type: 'trigger', ss: 1, damageStep: true,
+      trigger: { mandatory: true, when: false, match: flippedSelf },
+      can: x => allMonsters(x.s).some(u => u !== x.self && targetable(x.s, u)),
+      activate: x => { target(x, '攻撃できなくするモンスターを選んでください', allMonsters(x.s).filter(u => u !== x.self)); },
+      resolve: x => {
+        const s = x.s, t = x.link .targets[0];
+        if (targetValid(s, x.link ) && isMonsterZone(s.cards[t]) && sameCard(s, x.self, x.link .serial) && isFaceUpMonster(s, x.self)) { linkCards(s, x.self, t); log(s, `${nameOf(s, t)}は攻撃できなくなった`); }
+      },
+    }],
+  },
+  /* X・E・N・O */
+  '5035': {
+    effects: [{
+      id: 'e1', label: 'リバース：相手モンスター1体のコントロールをエンドフェイズまで得る', type: 'trigger', ss: 1, damageStep: true,
+      trigger: { mandatory: true, when: false, match: flippedSelf },
+      // 相手モンスターがいなくても発動する（処理は何もしない）
+      activate: x => { const o = monstersOf(x.s, opp(x.player)).filter(u => targetable(x.s, u)); if (o.length) target(x, 'コントロールを得る相手モンスターを選んでください', o); },
+      resolve: x => {
+        const s = x.s, t = x.link .targets[0];
+        if (t === undefined || !targetValid(s, x.link ) || !isMonsterZone(s.cards[t]) || s.cards[t].controller === x.player) return;
+        // この効果でコントロールを得たモンスターは、このターン相手に直接攻撃できる
+        if (takeControl(s, t, x.player)) addLingering(s, { type: 'directAttack', uid: t, serial: s.cards[t].serial, turn: s.turn });
+      },
+    }],
+  },
+  /* 執念深き老魔術師 */
+  '5651': {
+    effects: [{
+      id: 'e1', label: '①：リバースした場合、相手モンスター1体を破壊', type: 'trigger', ss: 1, damageStep: true,
+      trigger: { mandatory: true, when: false, match: flippedSelf },
+      // 相手モンスターがいなくても発動する（処理は何もしない）
+      activate: x => { const o = monstersOf(x.s, opp(x.player)).filter(u => targetable(x.s, u)); if (o.length) target(x, '破壊する相手モンスターを選んでください', o); },
+      resolve: x => { const t = x.link .targets[0]; if (t !== undefined && targetValid(x.s, x.link ) && isMonsterZone(x.s.cards[t])) destroy(x.s, [t], 'effect'); },
+    }],
+  },
+  /* 寄生虫パラサイド */
+  '4769': {
+    effects: [{
+      id: 'e1', label: 'リバース：このカードを相手のデッキに表向きで混ぜてシャッフル', type: 'trigger', ss: 1, damageStep: true,
+      trigger: { mandatory: true, when: false, match: flippedSelf },
+      resolve: x => {
+        const s = x.s, c = s.cards[x.self];
+        // 戦闘で破壊される場合（ダメージステップ終了時に墓地へ送られる）・フィールドを離れた場合は、相手のデッキに加わらない
+        if (!sameCard(s, x.self, x.link .serial) || !isMonsterZone(c) || s.battle?.destroyed.includes(x.self) || isImmune(s, x.self)) return;
+        const to = opp(c.controller), from = c.zone;
+        moveCard(s, x.self, 'deck', { pile: to, faceUp: true });
+        s.cards[x.self].pub = true;
+        emit(s, { type: 'leftField', uid: x.self, from, reason: 'effect', wasFaceUp: true });
+        shuffleDeck(s, to);
+        cleanupOrphans(s);
+        log(s, `${nameOf(s, x.self)}を${pl(to)}のデッキに表向きで混ぜてシャッフル`);
+      },
+    }, {
+      id: 'e2', label: '相手がドローした時：相手フィールドに表側守備表示で特殊召喚し、相手に1000ダメージ', type: 'trigger', ss: 1, zones: ['hand'], damageStep: true,
+      trigger: { mandatory: true, when: false, match: (s, self, ev) => ev.type === 'drew' && ev.uid === self && ev.player !== s.cards[self].owner },
+      resolve: x => {
+        const s = x.s, c = s.cards[x.self];
+        if (!sameCard(s, x.self, x.link .serial) || c.zone !== 'hand') return;
+        const drawer = c.controller; // ドローしたプレイヤー（このカードの持ち主の相手）
+        if (specialSummon(x, [x.self], { position: 'def', player: drawer }).length) {
+          // その後、このカードが表側表示で存在する限り、特殊召喚したプレイヤーのフィールドの表側表示モンスターは全て昆虫族
+          s.cards[x.self].counters.insectFor = drawer + 1;
+          s.opt.insect = 1;
+        }
+        effectDamage(s, drawer, 1000);
+      },
+    }],
+  },
+  /* 貪欲な壺 */
+  '6511': {
+    effects: [{
+      id: 'e1', label: '①：墓地のモンスター5体をデッキに戻し、2枚ドロー', type: 'card', ss: 1,
+      can: x => x.s.players[x.player].deck.length >= 2 && gyOf(x.s, x.player).filter(u => defOf(x.s, u).kind === 'monster' && targetable(x.s, u)).length >= 5,
+      activate: x => {
+        const s = x.s, opts = gyOf(s, x.player).filter(u => defOf(s, u).kind === 'monster' && targetable(s, u));
+        const pick = choose(x, { kind: 'cards', prompt: 'デッキに戻す墓地のモンスターを5体選んでください', options: opts, min: 5, max: 5 });
+        x.link .targets.push(...pick);
+      },
+      resolve: x => {
+        const s = x.s, l = x.link ;
+        // 対象の5体が全て墓地にある時だけ、デッキに戻して2枚ドロー
+        if (l.targets.length !== 5 || !l.targets.every((t, i) => targetValid(s, l, i) && s.cards[t].zone === 'gy')) return;
+        returnToDeck(s, [...l.targets], 'effect');
+        log(s, `${pl(x.player)}：墓地のモンスター5体をデッキに戻してシャッフル`);
+        newStep(s); // その後
+        drawCards(s, x.player, 2);
+      },
+    }],
+  },
+  /* 太陽の書 */
+  '5431': {
+    effects: [{
+      id: 'e1', label: '①：裏側表示モンスター1体を表側攻撃表示にする', type: 'card', ss: 1,
+      can: x => allMonsters(x.s).some(u => !x.s.cards[u].faceUp && targetable(x.s, u)),
+      activate: x => { target(x, '表側攻撃表示にする裏側表示モンスターを選んでください', allMonsters(x.s).filter(u => !x.s.cards[u].faceUp)); },
+      resolve: x => { const t = x.link .targets[0]; if (targetValid(x.s, x.link ) && isMonsterZone(x.s.cards[t]) && !x.s.cards[t].faceUp) changePositionByEffect(x.s, t, 'atk'); },
+    }],
+  },
+  /* 生贄封じの仮面 */
+  '5106': {
+    // ①：このカードが魔法＆罠ゾーンに存在する限り、お互いにカードをリリースできない（コスト・アドバンス召喚・儀式召喚も）
+    blocksRelease: true,
+    effects: [{ id: 'e1', label: '発動する', type: 'card', ss: 2, resolve: () => {} }],
+  },
+  /* おジャマトリオ */
+  '5738': {
+    effects: [{
+      id: 'e1', label: '①：相手フィールドに「おジャマトークン」3体を守備表示で特殊召喚', type: 'card', ss: 2,
+      // 相手のモンスターゾーンの空きが3つ以上ある時だけ発動できる。ダメージステップには発動できない
+      can: x => freeMZones(x.s, opp(x.player)).length >= 3 && (!x.s.battle || x.s.battle.step === 'declared'),
+      resolve: x => { if (freeMZones(x.s, opp(x.player)).length >= 3) createTokens(x, 'token:ojama', 3, 'def', opp(x.player)); },
+    }],
+  },
+  /* おジャマトークン：アドバンス召喚のためにはリリースできない。破壊された時、そのコントローラーは300ダメージを受ける */
+  'token:ojama': {
+    noAdvanceTribute: true,
+    onDestroyed: (s, before) => { effectDamage(s, before.controller, 300); },
+  },
+}                              );

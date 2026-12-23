@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261223-2103-1f08c080a8';
-import { SCRIPTS } from '../cards/index.js?v=20261223-2103-1f08c080a8';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261223-2122-e6f21f8d36';
+import { SCRIPTS } from '../cards/index.js?v=20261223-2122-e6f21f8d36';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -125,7 +125,7 @@ export const ZONES = 5;
                                   
                                
                                                      
-                                                                                                                                             
+                                                                                                                                                                                                    
                                               
                       
                                                                   
@@ -206,6 +206,8 @@ export const ZONES = 5;
                                
                                                                
                                  
+                                  
+                          
                                               
                          
  
@@ -237,6 +239,7 @@ export const poolDef = (code        )                      => POOL[code];
 /** トークン（カードプールに無いモンスター）。code は 'token:…' */
 export const TOKENS                          = {
   'token:sheep': { name: '羊トークン', kind: 'monster', frame: 'normal', attribute: '地', race: '獣族', level: 1, atk: 0, def: 0, text: '' }                      ,
+  'token:ojama': { name: 'おジャマトークン', kind: 'monster', frame: 'normal', attribute: '光', race: '獣族', level: 2, atk: 0, def: 1000, text: '' }                      ,
   'token:metaldevil': { name: 'メタルデビル・トークン', kind: 'monster', frame: 'normal', attribute: '闇', race: '悪魔族', level: 1, atk: 0, def: 0, text: '' }                      ,
 };
 export const isToken = (s           , uid        ) => s.cards[uid].code.startsWith('token:');
@@ -288,7 +291,18 @@ export function defOf(state           , uid        )          {
   if (TRAP_MONSTERS[c.code] && (c.zone === 'mzone' || c.zone === 'emz')) return { ...POOL[c.code], ...TRAP_MONSTERS[c.code] }           ;
   const d = POOL[c.code] ?? TOKENS[c.code];
   if (!d) throw new Error(`カードプールに無いカード: ${c.code}`);
+  // 寄生虫パラサイド：特殊召喚したプレイヤーのフィールドの表側表示モンスターは全て昆虫族（一度も出ていなければ見ない）
+  if (state.opt.insect && c.zone === 'mzone' && c.faceUp && d.kind === 'monster' && d.race !== '昆虫族' && insectFor(state, c.controller)) return { ...d, race: '昆虫族' };
   return d;
+}
+/** プレイヤー p のフィールドのモンスターが、寄生虫パラサイドの効果で昆虫族になっているか */
+function insectFor(s           , p          )          {
+  for (const q of [0, 1]              ) for (const u of s.players[q].mzone) {
+    if (u === null) continue;
+    const c = s.cards[u];
+    if (c.code === '4769' && c.faceUp && !c.summoning && c.counters.insectFor === p + 1) return true;
+  }
+  return false;
 }
 export const nameOf = (state           , uid        )         => `「${defOf(state, uid).name}」`;
 export const scriptOf = (state           , uid        )             => SCRIPTS[state.cards[uid].code] || {};
@@ -371,7 +385,7 @@ function removeFromZone(s           , uid        )       {
   else if (c.zone === 'emz') s.emz[c.index] = null;
 }
 
-                                                                                                                                
+                                                                                                                                                  // pile：デッキ・手札を置くプレイヤー（寄生虫パラサイド：相手のデッキに混ぜる）
 
 /** カードを移動する。フィールド外へ出る場合は持ち主の領域へ。移動すると serial が変わる */
 export function moveCard(s           , uid        , to          , opt          = {})       {
@@ -379,7 +393,8 @@ export function moveCard(s           , uid        , to          , opt          =
   const fromField = isOnField(c), fromZone = c.zone;
   removeFromZone(s, uid);
   const toField = FIELD_ZONES.includes(to);
-  const ctl           = toField ? (opt.controller ?? c.controller) : c.owner;
+  // フィールドの外は持ち主の領域へ。ただし、デッキから手札へは同じプレイヤーの手札へ（相手のデッキに混ざった寄生虫パラサイドを相手がドローする）
+  const ctl           = toField ? (opt.controller ?? c.controller) : (opt.pile ?? (to === 'hand' && fromZone === 'deck' ? c.controller : c.owner));
   if ((to === 'deck' || to === 'hand') && POOL[c.code]?.frame === 'fusion') to = 'extra';
   if (c.code.startsWith('token:') && !toField) to = 'none';
   const p = s.players[ctl];
@@ -539,8 +554,11 @@ const gyCardLocked = (s           , u        , src                ) => s.cards[u
 /** リリースできるか（召喚僧サモンプリースト：モンスターゾーンの表側表示のこのカードはリリースできない） */
 export function releasable(s           , uid        )          {
   const c = s.cards[uid];
+  if (releaseBlocked(s)) return false;
   return !(isMonsterZone(c) && c.faceUp && !scriptOf(s, uid).noAdvanceTribute && scriptOf(s, uid).cannotBeReleased && !monsterNegated(s, uid));
 }
+/** お互いにカードをリリースできない状態か（生贄封じの仮面） */
+export function releaseBlocked(s           )          { return activeCards(s).some(u => scriptOf(s, u).blocksRelease); }
 /** カードの発動のコストを払うか（ダイヤモンドガイで墓地の通常魔法の効果を発動する時は払わない：公式Q&A [6392]） */
 export const paysCost = (x     ) => !x.link?.data.dg;
 /** 効果の対象にできるか（オベリスクの巨神兵：フィールドの表側表示のこのカードは対象にできない） */
@@ -1180,11 +1198,12 @@ function doProcSummon(s           , p          , uid        )       {
   const fromExtra = s.cards[uid].zone === 'extra';
   if (fromExtra) s.opt[`${p}:extraAny`] = s.turn;
   const ez = fromExtra ? extraSummonZone(s, p) : null;
-  if (fromExtra ? !ez : !freeMZones(s, p).length) throw new RuleError('モンスターゾーンに空きがありません');
+  const tp           = sc.toOpp ? opp(p) : p; // 出す先のフィールド（溶岩魔神ラヴァ・ゴーレム：相手フィールド）
+  if (fromExtra ? !ez : !freeMZones(s, tp).length) throw new RuleError('モンスターゾーンに空きがありません');
   newStep(s);
   const pos = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}の表示形式`, options: ['表側攻撃表示', '表側守備表示'] }) === 0 ? 'atk' : 'def';
   if (ez) moveCard(s, uid, ez.zone, { index: ez.index, faceUp: true, position: pos, controller: p });
-  else moveCard(s, uid, 'mzone', { index: pickMZone(x, uid, p), faceUp: true, position: pos, controller: p });
+  else moveCard(s, uid, 'mzone', { index: tp === p ? pickMZone(x, uid, p) : freeMZones(s, tp)[0], faceUp: true, position: pos, controller: tp });
   s.cards[uid].summoning = true;
   s.cards[uid].proper = true; // 決められた手順での特殊召喚は「正規の特殊召喚」（その後は墓地から蘇生できる）
   s.cards[uid].counters.byProc = 1; // 「この方法で特殊召喚した場合」（D-HERO ドグマガイ）
@@ -1252,7 +1271,7 @@ function settle(s           , chained         )       {
   s.events = [];
   // 召喚成功時に効果を発動できない場合は、誘発効果も発動できない
   const locked = s.lockStep != null && s.lockStep === s.step;
-  const trig = locked ? [] : s.triggers.filter(t => triggerStillValid(s, t));
+  const trig = (locked ? s.triggers.filter(t => t.uid === s.lockUid) : s.triggers).filter(t => triggerStillValid(s, t));
   s.triggers = [];
   if (trig.length) {
     buildTriggerChain(s, trig);
@@ -1764,6 +1783,7 @@ function completeSummon(s           , uid        , how                          
   emit(s, { type: 'summoned', uid, player: p, how });
   // 召喚成功時には、お互いに効果を発動できない（オシリスの天空竜）
   s.lockStep = how !== 'flip' && scriptOf(s, uid).summonLock ? s.step : null;
+  s.lockUid = s.lockStep != null ? uid : null; // 「他のカードの効果」：召喚したこのカード自身の誘発効果は発動できる（ラーの翼神竜③）
   s.chainCont = { type: 'none' };
   s.queue.push({ type: 'settle', chained: false });
 }
@@ -2162,7 +2182,8 @@ function mainActions(s           )           {
       const sc = scriptOf(s, uid), all = sc.attackAll && !monsterNegated(s, uid), done = s.cards[uid].attackedTurn === s.turn ? (s.cards[uid].attackedList ?? []) : [];
       if (sc.attackLpCost && !monsterNegated(s, uid) && s.players[p].lp < sc.attackLpCost) continue; // 攻撃宣言の際に払うLPが足りない
       const okT = sc.attackTargetOk && !monsterNegated(s, uid) ? targets.filter(t => sc.attackTargetOk (s, uid, t)) : targets;
-      const direct = (targets.length === 0 && !(sc.noDirectAttack && !monsterNegated(s, uid) && sc.noDirectAttack(s, uid))) || sc.directAttackHalf || (!monsterNegated(s, uid) && sc.canDirectAttack?.(s, uid));
+      const direct = (targets.length === 0 && !(sc.noDirectAttack && !monsterNegated(s, uid) && sc.noDirectAttack(s, uid))) || sc.directAttackHalf || (!monsterNegated(s, uid) && sc.canDirectAttack?.(s, uid))
+        || s.lingering.some(l => l.type === 'directAttack' && l.uid === uid && l.serial === s.cards[uid].serial && l.turn === s.turn);
       if (direct && !done.length) acts.push({ type: 'attack', attacker: uid, target: null });
       for (const t of okT) if (!all || !done.includes(t)) acts.push({ type: 'attack', attacker: uid, target: t });
     }

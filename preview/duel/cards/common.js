@@ -1,11 +1,11 @@
 // カード効果で共通して使う処理
                                                                                 
-import { RuleError, cloneCard } from '../engine/types.js?v=20261223-2103-1f08c080a8';
+import { RuleError, cloneCard } from '../engine/types.js?v=20261223-2122-e6f21f8d36';
                                                         
 import {
   defOf, choose, chooseOne, canSpecialSummon, specialSummon, release, sendToGy, newStep, monstersOf, hasLevelCombo,
   extraSummonZone, freeMZones, scriptOf, targetable, releasable, gyLocked, log, pl, opp, isFaceUpMonster, banish, moveCard, emit, shuffleDeck, cleanupOrphans, FIELD_ZONES,
-} from '../engine/game.js?v=20261223-2103-1f08c080a8';
+} from '../engine/game.js?v=20261223-2122-e6f21f8d36';
 
 export const nameIs = (s           , uid        , name        ) => defOf(s, uid).name === name;
 export const deckOf = (s           , p          ) => [...s.players[p].deck];
@@ -44,7 +44,8 @@ export function countDragons(s           , players            )         {
  
 function ritualMaterials(s           , p          , monster        , spec            )           {
   if (spec.materials === 'deckNormal') return deckOf(s, p).filter(u => isNormal(s, u) && level(s, u) > 0);
-  return [...handOf(s, p), ...monstersOf(s, p).filter(u => releasable(s, u))].filter(u => u !== monster && defOf(s, u).kind === 'monster' && level(s, u) > 0);
+  // 手札のモンスターもリリースする（生贄封じの仮面があれば手札もリリースできない）
+  return [...handOf(s, p).filter(u => releasable(s, u)), ...monstersOf(s, p).filter(u => releasable(s, u))].filter(u => u !== monster && defOf(s, u).kind === 'monster' && level(s, u) > 0);
 }
 function ritualCandidates(s           , p          , spec            )           {
   return handOf(s, p).filter(u => {
