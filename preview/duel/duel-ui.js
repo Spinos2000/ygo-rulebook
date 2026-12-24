@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-1315-30bcfa8a71';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-1329-67b2ec50f1';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1261,6 +1261,17 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @keyframes pmBob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
 @keyframes pmSpin { from { background-position: 0 0 } to { background-position: var(--pm-end, -720px) 0 } }
 @media (prefers-reduced-motion: reduce) { .pm, .pm > i { animation: none } }
+/* 先輩 12-24「ダイヤが枠より下になっているのを修正。」・「青い枠が被っている」（iPhone）：盤が立体（preserve-3d）の時、iPhone は z-index ではなく奥行きで重なりを決めるので、
+   上の段のマスの枠・札が、下の段のマスから上へ浮くダイヤ・光る枠の上に描かれていた。印や光る枠の付いたマスだけ、ほんの少しだけ手前（translateZ）へ出す。画面で下の段ほど手前（--zr）。
+   平らな盤の時は z-index で同じ順にする。どちらも盤（#board）の中だけの順（盤のマス ＜ 印・枠 ＜ 手札・扇 ＜ 窓）。即時修正担当 */
+#board > .st.opp { --zr: 1 } #board > .mz.opp { --zr: 2 } #board > .mz:not(.opp) { --zr: 3 } #board > .st:not(.opp) { --zr: 4 }
+#board > :is(.opp[data-pile$=":deck"], .opp[data-pile$=":extra"]) { --zr: 0 } #board > :is(.opp[data-pile$=":gy"], .fz.opp) { --zr: 1 } #board > [data-pile$=":banished"] { --zr: 2 }
+#board > :is(.fz:not(.opp), :not(.opp)[data-pile$=":gy"]) { --zr: 3 } #board > :is(:not(.opp)[data-pile$=":extra"], :not(.opp)[data-pile$=":deck"]) { --zr: 4 }
+#board > .zone:is(.pm-host, .zone-pick, .aim-ok, .aim-hover, :has(> .card:is(.fp-on, .fp-sel, .can, .sel, .atk-src))) { z-index: calc(2 + var(--zr, 0)); transform: translateZ(calc(.25px + var(--zr, 0) * .25px)) }
+/* 同じ形で、盤のいちばん下の段（手前に傾いた所）が手札の上に描かれないよう、手札の台と手札の厚みの面を奥行きでも盤より前に置く（見た目は変わらない） */
+.droot.hn-on :is(#tray, canvas.hand3d) { translate: 0 0 400px }
+/* CODE 13:00 の決め：相手の手札の扇（.hn-ofan）が、相手の列の選べるダイヤ・札を隠す。相手の列から選ぶ間だけ、扇を薄くして、選べる物を先に見せる（扇の場所・形は変えない） */
+.droot:has(#board > .opp:is(.pm-host, .zone-pick, .aim-ok), #board > .opp > .card:is(.fp-on, .fp-sel, .atk-src)) .hn-ofan { opacity: .28; transition: top .45s cubic-bezier(.2,.9,.25,1), opacity .2s }
 .zone-tip.top-line { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 12px; left: 332px; transform: none; max-width: max(380px, calc(100vw - 332px - 160px)); padding: 5px 18px; z-index: 60 }
 .zone-tip.top-line small { overflow-wrap: anywhere }
 .dock.pc-pend .dock-status { visibility: hidden } /* 残り表100：PCで自分が選ぶ間、卓の下の案内は出さない（右の欄に同じ案内） */
@@ -1711,7 +1722,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261224-1315</p>
+    <p class="menu-note ver">版：20261224-1329</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
