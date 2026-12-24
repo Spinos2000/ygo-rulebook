@@ -79,7 +79,7 @@ const tick = () => new Promise(ok => setTimeout(ok, 30));
 export async function compileBit(scene, camera, faces, steps, stopped, opts) {
   const gone = () => !!stopped?.();
   let last = performance.now();
-  const breathe = async () => { if (performance.now() - last < 40) return; await tick(); if (opts?.calm) await globalThis.__fxCalm?.(500, 3000); last = performance.now(); };   // 裏の準備は、押した直後を避ける
+  const breathe = async (force) => { if (!force && performance.now() - last < 40) return; await tick(); if (opts?.calm) await globalThis.__fxCalm?.(500, 3000); last = performance.now(); };   // 裏の準備は、押した直後を避ける
   const empty = new THREE.Scene();
   // 切り抜き面を使う素材は、面の数が違うと別のシェーダーになる。three はその数を「直前に描いた時の値」で決めるので、空の場を1回描いて合わせる
   const count = (R, n) => { R.clippingPlanes = Array.from({ length: n }, () => new THREE.Plane()); R.render(empty, camera); R.clippingPlanes = []; };
@@ -91,7 +91,10 @@ export async function compileBit(scene, camera, faces, steps, stopped, opts) {
   const relight = () => { if (lit) lamps.forEach((l, i) => { l.visible = lit[i]; }); lit = null; };
   for (const step of lamps.length ? [...steps, dark] : steps) {
     if (gone()) return false;
+    await breathe(true);   // 場面を進める1回（最初の1回は札の部品の組み立てで 0.26〜0.33秒）が、前の仕事と続けて走らないよう、前後に必ず道を譲る（演出係 12-24・14番）
     step();
+    await breathe(true);
+    if (gone()) return false;
     for (const [R, target, layer, around, tm] of faces) {
       const list = []; scene.traverse(o => { if (o.material && o.layers.mask & (1 << layer)) list.push(o); });
       list.sort((x, y) => clips(R, x) - clips(R, y));
