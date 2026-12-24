@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261224-1425-c0420ad869';
+import { applyAction, legalActions, fieldCards, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261224-1431-6f2bef1160';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -47,6 +47,8 @@ export const DEFAULT_WEIGHTS = {
                                              
 
                              
+                                                              
+                        
                                          
                  
                       
@@ -451,6 +453,37 @@ export function scoreCandidates(s           , opt             = {})            {
 }
 
 /** 点数の一番高い行動（何もしない行動は margin だけ有利に扱う） */
+/**
+ * 自分の場の札だけが失われる発動か（12-24 先輩「相手の場にモンスターがいないのに、ブラック・ホールで自分のライコウだけを壊した。おかしいよね？」）。
+ * 発動を処理し終えるまで進め、場から消えた札を数える。発動した札そのものは数えない。
+ * 自分が1枚以上失い、相手が失う数が自分以下なら true（場を全部壊す札は「相手が失う物が多い時だけ」。サイクロンで自分の札を割る手も入る）
+ */
+export function selfLoss(s           , a        , me          )                                          {
+  if (a.type !== 'activate') return null;
+  const before = (p          ) => fieldCards(s, p).filter(u => u !== a.card).map(u => `${u}:${s.cards[u].serial}`);
+  const mine0 = before(me), theirs0 = before(opp(me));
+  if (!mine0.length) return null;
+  let t           ;
+  try { t = applyAction(s, a); } catch { return null; }
+  for (let i = 0; i < 30 && t.winner === null && (t.pending || t.chain.length > 0 || t.window.kind !== 'open'); i++) {
+    try { t = applyAction(t, cpuDecide(t, { depth: 0, planSteps: 0, noWipeGuard: true })); } catch { break; }
+  }
+  const alive = (p          ) => new Set(fieldCards(t, p).map(u => `${u}:${t.cards[u].serial}`));
+  const am = alive(me), at = alive(opp(me));
+  const gone = (list          , now             ) => list.filter(k => !now.has(k) && !(alive(opp(me)).has(k) || alive(me).has(k))).length;
+  return { mine: gone(mine0, new Set([...am, ...at])), theirs: gone(theirs0, new Set([...am, ...at])) };
+}
+/** 場を全部壊す札の発動か（ブラック・ホール・激流葬・混沌帝龍など。「自分フィールドの」だけを壊す札は入れない） */
+export function isWipe(s           , a        )          {
+  if (a.type !== 'activate') return false;
+  const e = (scriptOf(s, a.card).effects ?? []).find(x => x.id === (a                       ).effect) ?? (scriptOf(s, a.card).effects ?? [])[0];
+  return !!e && /^フィールドの(他の)?(モンスター|カード)を全て破壊/.test((e.label ?? "").replace(/^[①-⑩]：/, "").replace(/^[^、]*、(?=フィールド)/, ""));
+}
+/** 12-24 CODEの決め：場を全部壊す札は、相手の場の札が自分より多く減る時だけ使う（相手の場にモンスターが0の時、墓地をそろえるためには使わない。
+ * 墓地をそろえる手は、戦闘・リリース・コストなど、ほかの道を先にする。そのターンに勝ちきれる時は、levelThink の先の「とどめ」が先に選ぶ）。
+ * 場を全部壊す札でない手（次の召喚の準備になる手など）は、ここでは外さない */
+export const selfLossBad = (s           , a        , r                                         ) => !!r && isWipe(s, a) && r.theirs <= r.mine;
+
 export function pickBest(set           )         {
   let best = set.base, bestScore = set.base ? set.base.score + set.margin : -Infinity;
   for (const c of set.list) if (c.score > bestScore) { bestScore = c.score; best = c; }
@@ -466,6 +499,8 @@ export function cpuDecide(s           , opt             = {})         {
     for (const c of set.list) if (c.score > bs) { bs = c.score; best = c; }
     return best ? best.action : { type: 'answer', value: defaultAnswer(s, s.pending.request) };
   }
+  // 12-24：場を全部壊す札で、相手の場が自分より減らない手は、ほかに手がある時は選ばない（先輩「このブラックホールはなに？」・144番）
+  if (!opt.noWipeGuard) { const me = actorOf(s); const bad = set.list.filter(c => isWipe(s, c.action) && selfLossBad(s, c.action, selfLoss(s, c.action, me))); if (bad.length && (set.base || set.list.length > bad.length)) return pickBest({ ...set, list: set.list.filter(c => !bad.includes(c)), base: set.base && bad.includes(set.base) ? undefined : set.base }); }
   return pickBest(set);
 }
 
