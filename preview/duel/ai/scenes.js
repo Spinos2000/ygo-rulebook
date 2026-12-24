@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-1231-6543d8a143';
-import { CARD_POOL } from '../data/cardpool.js?v=20261224-1231-6543d8a143';
-import { DECKS } from '../data/decks.js?v=20261224-1231-6543d8a143';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-1236-0aa363c8a8';
+import { CARD_POOL } from '../data/cardpool.js?v=20261224-1236-0aa363c8a8';
+import { DECKS } from '../data/decks.js?v=20261224-1236-0aa363c8a8';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -585,7 +585,7 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: ['5244', FILLER, FILLER] }],
     cpu: [{ code: '5244', act: 'normalSummon' }],
     steps: [{ name: 'CPUの召喚を見る', spec: { do: 'wait' }, shots: [1500, 3000, 4500, 6000] },
-      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
+      { name: '確認の真ん中の「CHAIN」を指で押す', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]' }, shots: [500] },
       { name: '光っている伏せ札（威嚇する咆哮）を指で押す', spec: { do: 'tap', sel: '[data-zone^="0:st"] [data-uid]' }, shots: [800, 1800] },
       { name: '出てきた「発動」を押す', spec: { do: 'tap', sel: '.acts .btn.act.go', optional: true }, shots: [1000, 2500, 4500], soft: true }],
   },
@@ -794,28 +794,37 @@ export const SCENES          = [
     check: '確認が出た所でYESを押すと、そのまま発動。ログに咆哮の発動が出て、そのターン相手は攻撃宣言できない',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
-      { name: '確認の窓の「YES」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500, 1500, 2500, 4500, 7000, 10000] }],
+      { name: '確認の真ん中の「CHAIN」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]' }, shots: [500, 1500, 2500, 4500, 7000, 10000] }],
+  },
+  {
+    id: 'chain-back', hold: true, chainWait: 'wait', title: 'チェーンの確認：左 BACK・真ん中 CHAIN・右 SKIP。BACK でひとつ前の確認に戻り、選び直せる。2秒押さないと CHAIN が点滅', say: '先輩 12-24「真ん中をチェーンボタン、左をバック、右をスキップ(チェーンしない)に。反応が2秒以上ない場合は真ん中のチェーンボタンを強く点滅」',
+    check: '1つ目の確認で SKIP → 次の確認で左の BACK を押すと1つ前の確認に戻る。2秒待つと真ん中の CHAIN が点滅。CHAIN で咆哮をそのまま発動。戻る先が無い時の BACK は薄い',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
+    steps: [{ name: '確認が出るのを待つ（BACK は薄い・2.5秒で CHAIN が点滅）', spec: { do: 'wait' }, shots: [1000, 2600, 2750] },
+      { name: '右の「SKIP」を指で押す', spec: { do: 'tap', sel: '.ov .ov-no' }, shots: [800, 2500, 4500] },
+      { name: '次の確認で、左の BACK を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [800, 2000] },
+      { name: '戻った確認で、真ん中の CHAIN を指で押す（咆哮がそのまま発動）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]' }, shots: [1000, 3000, 6000] }],
   },
   {
     id: 'waboku-every-phase-tap', hold: true, chainWait: 'wait', title: '和睦の使者：相手のメイン1（召喚も発動も無い）で、確認のYESでそのまま発動できる（フリーチェーン）', say: '先輩 12-22「和睦はSS2なので発動できるのでは？」。咆哮と同じ、フリーチェーンの通常罠',
     check: '確認が出た所でYESを押すと、そのまま発動。ログに和睦の発動と効果が出る',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['4886'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
-      { name: '確認の窓の「YES」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500, 1500, 2500, 4500, 7000] }],
+      { name: '確認の真ん中の「CHAIN」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]' }, shots: [500, 1500, 2500, 4500, 7000] }],
   },
   {
     id: 'roar-yes-timed', hold: true, cpuWalk: true, title: '威嚇する咆哮：確認でYESを押したら、2.5秒で流れず、そのまま発動する（背の低い画面）', say: 'COLO 12-22：714・664で、伏せ札が手札に隠れて押せない。YESのあとも線が流れた',
     check: 'YESを押すと線が止まり、伏せ札を探さずにそのまま発動する。4秒待っても流れない',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [600, 1200] },
-      { name: '確認の窓の「YES」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500, 1500, 3500, 5500] }],
+      { name: '確認の真ん中の「CHAIN」を指で押す（発動できる札が1枚なので、そのまま発動）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]' }, shots: [500, 1500, 3500, 5500] }],
   },
   {
     id: 'roar-yes-human-714', h: 714, hold: true, chainWait: 'wait', title: '威嚇する咆哮：人の速さ（確認が出て0.5秒でYES、そのあと1.5秒待つ）で、390×714でもそのまま発動する', say: 'COLO 12-22（3回目の差し戻し）：YESの1秒ほど後に伏せ札を押すと発動できなかった。YESで直接発動する形に作り直した',
     check: 'YESの後に何も押さなくても、チェーン1に咆哮が乗り、線が出ない',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER], set: ['6278'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
-      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
+      { name: '確認の真ん中の「CHAIN」を指で押す', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]' }, shots: [500] },
       { name: 'YESの後1.5秒待つ（人の速さ）', spec: { do: 'wait' }, shots: [1500, 3500, 6000] }],
   },
   {
@@ -823,7 +832,7 @@ export const SCENES          = [
     check: 'YESで窓に「威嚇する咆哮」「和睦の使者」「やめる」が並び、1.5秒待っても流れない。1つ目を押すとチェーン1に乗る',
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER], set: ['6278', '4886'] }, { hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: '確認が出るのを待つ', spec: { do: 'wait' }, shots: [800, 1500] },
-      { name: '確認の窓の「YES」を指で押す', spec: { do: 'tap', sel: '.ov .ov-yes' }, shots: [500] },
+      { name: '確認の真ん中の「CHAIN」を指で押す', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]' }, shots: [500] },
       { name: 'YESの後1.5秒待つ（人の速さ）', spec: { do: 'wait' }, shots: [1500] },
       { name: '窓の1つ目の札の名前を指で押す', spec: { do: 'tap', sel: '#yesPick [data-yespick]' }, shots: [800, 2500, 5000] }],
   },

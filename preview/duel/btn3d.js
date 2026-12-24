@@ -104,7 +104,7 @@ function makePiece(key, poly, color) {
 }
 {
   const L = sidePoly(-1), Rr = sidePoly(1), h = GAP / 2;
-  makePiece('NEXT', L, OR); makePiece('END', Rr, CY); makePiece('YES', L, new THREE.Color(0x5affb4)); makePiece('NO', Rr, RD);
+  makePiece('NEXT', L, OR); makePiece('END', Rr, CY); makePiece('YES', L, CY); /* チェーンの確認の左＝BACK（先輩 12-24） */ makePiece('NO', Rr, RD);
   makePiece('UL', clip(L, 0, 1, h), CY); makePiece('LL', clip(L, 0, -1, h), CY); makePiece('UR', clip(Rr, 0, 1, h), CY); makePiece('LR', clip(Rr, 0, -1, h), RD);
 }
 // 縁の外の目盛り（HUDの刻み）
@@ -242,7 +242,7 @@ ov.addEventListener('pointerdown', (e) => {
   if (b.classList.contains('ov-c')) { ripple(0, 0, b.classList.contains('ov-menu') ? 0x6fc4ff : 0xff9a3c, R * 2.8); return; }
   const p = local(e); if (!p) return; const k = b.dataset.hn;
   { const pk = b.classList.contains('ov-l') ? 'NEXT' : b.classList.contains('ov-r') ? 'END' : b.classList.contains('ov-yes') ? 'YES' : b.classList.contains('ov-no') ? 'NO' : b.classList.contains('ov-ul') ? 'UL' : b.classList.contains('ov-ll') ? 'LL' : b.classList.contains('ov-ur') ? 'UR' : b.classList.contains('ov-lr') ? 'LR' : ''; if (pieces[pk]) pieces[pk].wp = 0; }
-  ripple(p.x, p.y, k === 'surrender' ? 0xff5a4a : k === 'go' || b.classList.contains('ov-yes') ? (b.classList.contains('ov-yes') ? 0x5affb4 : 0xff9a3c) : b.classList.contains('ov-no') ? 0xff5a4a : 0x58d4ff, 140);
+  ripple(p.x, p.y, k === 'surrender' ? 0xff5a4a : k === 'go' || b.classList.contains('ov-yes') ? (b.classList.contains('ov-yes') ? 0x58d4ff : 0xff9a3c) : b.classList.contains('ov-no') ? 0xff5a4a : 0x58d4ff, 140);
 }, true);
 
 /* ---- 大きさ：画面に合わせて、DOM のボタン（--ovs）と3Dを同じ倍率にする ---- */
@@ -283,11 +283,11 @@ function frame(now) {
   const want = { orb: act(d.c) || act(d.menu) || isPress, YES: ask && (choice === 'YES' || act(d.yes)), NO: ask && (choice === 'NO' || act(d.no)), NEXT: act(d.back), END: act(d.end), UL: act(d.undo), LL: act(d.stop), UR: act(d.log), LR: act(d.sur) };
   for (const k in pTarget) pTarget[k] = want[k] ? 1 : 0;
   for (const k in press) { pv[k] += ((pTarget[k] - press[k]) * 520 - pv[k] * 26) * dt; press[k] += pv[k] * dt; }     // ばね：少し沈んでから戻る
-  const off = { NEXT: !!(d.back && d.back.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
+  const off = { YES: !!(d.yes && d.yes.classList.contains('ov-off')), NEXT: !!(d.back && d.back.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
   const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6), so = press.orb;
   const tv = { NEXT: ask ? 0 : ho, END: ask ? 0 : ho, YES: ask ? ho : 0, NO: ask ? ho : 0, UL: lo, LL: lo, UR: lo, LR: lo };
   /* 文字（今の言葉に合わせる） */
-  setLabel(lab.YES, 'YES', () => word('YES', 25, '#d4ffe8', 'rgba(60,255,160,1)')); setLabel(lab.NO, 'NO', () => word('NO', 25, RDC, RDG));
+  setLabel(lab.YES, 'BACK', () => word('BACK', 25, CYC, CYG)); setLabel(lab.NO, 'SKIP', () => word('SKIP', 25, RDC, RDG)); // チェーンの確認：左 BACK・真ん中 CHAIN・右 SKIP（先輩 12-24）
   setLabel(lab.UR, 'LOG', () => word('LOG', 21, CYC, CYG, 90, 36)); setLabel(orbLab.MENU, 'MENU', () => word('MENU', 22, CYC, CYG, 130, 44));
   setLabel(lab.NEXT, 'BACK', () => word('BACK', 25, CYC, CYG));
   const eAgain = txt(d.end, 'END') !== 'END', sAgain = txt(d.sur, 'SURRENDER') !== 'SURRENDER', paused = txt(d.stop, '⏸') === '▶';
@@ -303,9 +303,10 @@ function frame(now) {
     if (pc.g.visible) { const d0 = (T * 44 + pc.off) % pc.per[pc.per.length - 1]; pc.run.forEach((q, j) => { let d = ((d0 - j * 7) % pc.per[pc.per.length - 1] + pc.per[pc.per.length - 1]) % pc.per[pc.per.length - 1], i = 0; while (i < pc.poly.length - 1 && pc.per[i + 1] < d) i++;
       const P = pc.poly[i], Q = pc.poly[(i + 1) % pc.poly.length], k2 = (d - pc.per[i]) / ((pc.per[i + 1] - pc.per[i]) || 1); q.position.set(P.x + (Q.x - P.x) * k2, P.y + (Q.y - P.y) * k2, 24); q.material.color.copy(pc.fm.uniforms.col.value).lerp(WH, .55); q.material.opacity = q.userData.o * v * .95; }); } }
   const orbOff = mode === 'hand' && !ask && !!(d.c && d.c.disabled), ready = !!(d.c && d.c.classList.contains('ov-ready')) && !ask, od = orbOff ? .42 : 1;
-  orbLab.CHAIN.material.opacity = clamp(1 - m * 2) * (orbOff ? .55 : 1); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
-  orb.position.z = -so * 8; orb.scale.setScalar(1 - so * .045); dust.material.uniforms.mx.value = m;
-  const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) if (mm !== gaugeMat) { mm.uniforms.col.value.copy(c); mm.uniforms.gain.value = od * (ready ? 1 + .22 * (.5 + .5 * Math.sin(T * 5.5)) : 1); }
+  const blink = ask && !!(d.c && d.c.classList.contains('ov-blink')), bkv = blink ? .5 + .5 * Math.sin(T * 15) : 0; // 2秒押されない時、真ん中の CHAIN を強く点滅（先輩 12-24）
+  orbLab.CHAIN.material.opacity = clamp(1 - m * 2) * (orbOff ? .55 : 1) * (blink ? .35 + .65 * bkv : 1); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
+  orb.position.z = -so * 8; orb.scale.setScalar(1 - so * .045 + bkv * .07); dust.material.uniforms.mx.value = m;
+  const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) if (mm !== gaugeMat) { mm.uniforms.col.value.copy(c); mm.uniforms.gain.value = od * (ready ? 1 + .22 * (.5 + .5 * Math.sin(T * 5.5)) : 1) * (blink ? .45 + 1.25 * bkv : 1); }
   meridians.forEach((r, i) => { r.rotation.z = i * Math.PI / 3 + T * .25; r.scale.y = .55 + .45 * Math.abs(Math.cos(T * .6 + i * 1.05)); });
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt / .75; if (r.t < 0) continue; r.m.visible = true; if (r.t >= 1) { root.remove(r.m); r.m.material.dispose(); r.m.geometry.dispose(); ripples.splice(i, 1); continue; }
     const e = 1 - (1 - r.t) ** 3, s = r.size * e + 24; r.m.scale.set(s, s * (r.size > 100 ? 1 : .5), 1); r.m.material.opacity = (1 - r.t) * .85; }
