@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261225-0400-a943181974';
-import { SCRIPTS } from '../cards/index.js?v=20261225-0400-a943181974';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261225-0529-7a95dd3141';
+import { SCRIPTS } from '../cards/index.js?v=20261225-0529-7a95dd3141';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -304,9 +304,9 @@ function insectFor(s           , p          )          {
   }
   return false;
 }
-/** 寄生虫パラサイドの効果が無効になっていれば、昆虫族にする永続効果も適用されない（12-23 ルール係） */
+/** 寄生虫パラサイドの効果が無効になっていれば、昆虫族にする永続効果も適用されない（12-23 ルール係：元は無効を見ていなかった）。無効の判定が種族を見て、ここへ戻ってきても回り続けないように、判定の途中は「無効でない」とする */
 let insectNegBusy = false;
-function insectNegated(s, u) {
+function insectNegated(s           , u        )          {
   if (insectNegBusy) return false;
   insectNegBusy = true;
   try { return monsterNegated(s, u); } finally { insectNegBusy = false; }
@@ -929,7 +929,7 @@ export function canSpecialSummon(s           , uid        , p          , how    
 
 /** 特殊召喚する。position を省略すると表側攻撃表示・表側守備表示をプレイヤーが選ぶ */
 /** 効果などで特殊召喚するマス。画面で遊ぶ人（s.askZone）には聞く（空いているマスが1つなら聞かない）。それ以外は左から詰める */
-export function pickMZone(x, uid, p) {
+export function pickMZone(x     , uid        , p          )         {
   const s = x.s, free = freeMZones(s, p), by = x.player; // マスを選ぶのは、出す効果を使ったプレイヤー（相手のフィールドに出す時も・12-23 先輩「効果を使った人が選ぶ」）
   if (free.length <= 1) return free[0];
   if (by === p) {
@@ -937,15 +937,15 @@ export function pickMZone(x, uid, p) {
     const i = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}を出すモンスターゾーン`, options: free.map(z => `モンスターゾーン${z + 1}`), player: p });
     return free[i] ?? free[0];
   }
-  // 相手のフィールドに出す（おジャマトリオ・溶岩魔神ラヴァ・ゴーレム）。相手の列のマスを押す画面ができるまでは聞かず（s.opt.askOppZone で聞く）、相手が使いやすいマスをふさぐ
+  // 相手のフィールドに出す（おジャマトリオ・溶岩魔神ラヴァ・ゴーレム）。画面で遊ぶ人には相手の列のマスを聞く。CPUは相手が使いやすいマスをふさぐ
   if (s.askZone?.includes(by)) {
-    const i = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}を出す相手のモンスターゾーン`, options: free.map(z => `相手のモンスターゾーン${5 - z}`), player: by });
+    const i = choose(x, { kind: 'option', prompt: `${nameOf(s, uid)}を出す相手のモンスターゾーン`, options: free.map(z => `相手のモンスターゾーン${5 - z}`), player: by }); // 番号は、選ぶ人から見た左から（向かい合わせなので、エンジンの番号と左右が逆）
     return free[i] ?? blockMZone(free);
   }
   return blockMZone(free);
 }
 /** 相手のフィールドに出す時に、CPUが選ぶマス：真ん中から順にふさぐ（相手の残りの空きを端に寄せる） */
-export function blockMZone(free) {
+export function blockMZone(free          )         {
   for (const z of [2, 1, 3, 0, 4]) if (free.includes(z)) return z;
   return free[0];
 }
