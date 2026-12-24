@@ -1,31 +1,31 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261225-0119-2d99230066'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261225-0119-2d99230066';
-import { fullThink } from './ai/levels.js?v=20261225-0119-2d99230066';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261225-0119-2d99230066';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261225-0119-2d99230066';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261225-0119-2d99230066';
-import { createFxPlugin } from './fx-plugin.js?v=20261225-0119-2d99230066';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261225-0119-2d99230066';
-import { sigKey } from './sig.js?v=20261225-0119-2d99230066';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261225-0119-2d99230066';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261225-0119-2d99230066';
-import { firstEntrance } from './aces.js?v=20261225-0119-2d99230066';
-import { RULINGS } from './data/rulings.js?v=20261225-0119-2d99230066';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261225-0119-2d99230066';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261225-0119-2d99230066';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261225-0119-2d99230066';
+import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261225-0137-2f500fde36'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261225-0137-2f500fde36';
+import { fullThink } from './ai/levels.js?v=20261225-0137-2f500fde36';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261225-0137-2f500fde36';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261225-0137-2f500fde36';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261225-0137-2f500fde36';
+import { createFxPlugin } from './fx-plugin.js?v=20261225-0137-2f500fde36';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261225-0137-2f500fde36';
+import { sigKey } from './sig.js?v=20261225-0137-2f500fde36';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261225-0137-2f500fde36';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261225-0137-2f500fde36';
+import { firstEntrance } from './aces.js?v=20261225-0137-2f500fde36';
+import { RULINGS } from './data/rulings.js?v=20261225-0137-2f500fde36';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261225-0137-2f500fde36';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261225-0137-2f500fde36';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261225-0137-2f500fde36';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261225-0119-2d99230066';
+import { joinSiteRoom } from './net/site-room.js?v=20261225-0137-2f500fde36';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, releasable, releaseBlocked, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261225-0119-2d99230066';
-import { CARD_POOL } from './data/cardpool.js?v=20261225-0119-2d99230066';
-import { DECKS } from './data/decks.js?v=20261225-0119-2d99230066';
-import { SCRIPTS } from './cards/index.js?v=20261225-0119-2d99230066';
+} from './engine/game.js?v=20261225-0137-2f500fde36';
+import { CARD_POOL } from './data/cardpool.js?v=20261225-0137-2f500fde36';
+import { DECKS } from './data/decks.js?v=20261225-0137-2f500fde36';
+import { SCRIPTS } from './cards/index.js?v=20261225-0137-2f500fde36';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -412,7 +412,8 @@ const SEQ_GAP = 800;
 /** 効果の流れの段（効果の動き・墓地へ・効果で壊れる・特殊召喚）は、前の段が終わってから STAGE_GAP あけて始める。ドロー・フェイズ・セリフなどは今までの SEQ_GAP */
 // 145番（先輩 12-24「中央UIのLPのダメージ計算または表記が遅いです」）：LPの数字は、ダメージが入った動き（攻撃が当たる・効果の処理）の終わりから LP_GAP だけあけて、すぐ数え始める（前は0.8秒あけて0.6秒かけていた）
 const LP_GAP = 0, LP_MS = 380, LP_HIT = 60; // 先輩 14:20「当たった瞬間（おすすめ）」：攻撃が当たった瞬間（ダメージの数字が出る＝'damage' の始まり）から LP_HIT で数え始める。効果は光が着いた所＝効果の動きの終わりから
-const gapOf = k => (k === 'effect' || k === 'grave' || k === 'speech') ? STAGE_GAP : k === 'lp' ? LP_GAP : SEQ_GAP;
+const DRAW_GAP = 250; // 146番（先輩 15:00「引く動きを短くする」）：相手のターンの初めのドローは、前の動きから0.25秒で引き始める（前は帯の0.8秒＋0.25秒）
+const gapOf = k => (k === 'effect' || k === 'grave' || k === 'speech') ? STAGE_GAP : k === 'lp' ? LP_GAP : k === 'odraw' ? DRAW_GAP : SEQ_GAP;
 const seq = (globalThis.__seq = { end: 0, log: [], q: Promise.resolve() });
 async function seqStep(k, nominal) {
   const last = seq.log[seq.log.length - 1];
@@ -1708,7 +1709,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261225-0119-2d99230066', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261225-0137-2f500fde36', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -3060,7 +3061,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261225-0119-2d99230066';
+const DUEL_BUILD = '20261225-0137-2f500fde36';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-d498e12962';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3670,7 +3671,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261225-0119-2d99230066')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261225-0137-2f500fde36')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -4061,6 +4062,7 @@ function openTopReveal(r, key) {
   });
 }
 /** ?hand=new：扇のまま、ずいっと前に出て、横に送れる。真ん中の札が大きく映り、効果が読める */
+const FAN_STEP = .84; // 選ぶ扇の札の間（札の幅に対して）。135番：全部の札の間を等しく
 function hnFan(layer, area, els) {
   layer.classList.add('hn');
   const ids = els.map(el => Number(el.dataset.fan)), n = els.length, opts = fan.req.options, mine = fan.req;
@@ -4074,16 +4076,17 @@ function hnFan(layer, area, els) {
   // 先輩 12-24「墓地のカード選択の時本当にスクロールしづらい」：払いの間は transform だけを毎コマ変える（幅・位置・字の大きさは、大きさが変わる時だけ）
   let laidW = -1;
   function place() {
-    const w = area.clientWidth, c = cw(), ch = c * 86 / 59, step = c * .56;
+    const w = area.clientWidth, c = cw(), ch = c * 86 / 59, step = c * FAN_STEP; // 135番（先輩 15:00）：札の間を等しく（どれだけ長く引いても、札が指と1:1で付いてくる）
     if (laidW !== w + c) {
       laidW = w + c;
       els.forEach(el => { el.style.width = c + 'px'; el.style.left = (w / 2 - c / 2) + 'px'; el.style.top = (ch * .55) + 'px'; el.style.fontSize = (c / 8).toFixed(1) + 'px'; });
       area.style.height = (ch * 1.95 + 40) + 'px';
     }
     els.forEach((el, i) => {
-      const d = i - cf, ad = Math.abs(d), s = 1 + .95 * Math.max(0, 1 - ad), x = d * step + Math.sign(d) * Math.min(ad, 1) * c * .5;
-      el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (ad * ad * 2.5).toFixed(1) + 'px) rotate(' + Math.max(-45, Math.min(45, d * 6)).toFixed(1) + 'deg) scale(' + s.toFixed(3) + ')';
-      el.style.zIndex = String(1000 - Math.round(ad * 10));
+      const d = i - cf, ad = Math.abs(d), s = 1 + .6 * Math.max(0, 1 - ad), x = d * step; // 真ん中の大きさは少し平らに（1.95→1.6倍）
+      // 先輩 15:35「真ん中の札が両隣の下になっている」：真ん中をいちばん手前、外へ行くほど奥。z-index に加えて奥行き（translateZ）でも並べる（iPhone は立体の中で奥行きの順に描く・残り表130と同じ形）。毎コマ place で並べ直すので、払って真ん中が変わればすぐ変わる
+      el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (ad * ad * 2.5).toFixed(1) + 'px) translateZ(' + Math.max(0, 40 - ad * 2).toFixed(2) + 'px) rotate(' + Math.max(-45, Math.min(45, d * 6)).toFixed(1) + 'deg) scale(' + s.toFixed(3) + ')';
+      el.style.setProperty('z-index', String(1000 - Math.round(ad * 10)), 'important'); // 指を離した後も残る :hover・.peek の z-index:80 !important（duel-ui.js）で、真ん中の札が両隣の下になっていた。札ごとの順を !important で決める
     });
   }
   function show() {
@@ -4110,7 +4113,7 @@ function hnFan(layer, area, els) {
   area.style.touchAction = 'pan-y';
   // 先輩 12-24「墓地のカード選択の時本当にスクロールしづらい」：前は1回の払いで2枚まで・払う速さに関係なく同じ・遊び14pxの後に札が跳んだ。
   // 今は：指に付いてくる（真ん中の札が指と同じだけ動く）→ 離した時の速さで何枚も進み（すべり）→ 札1枚ずつにぴたっと止まる。端では少しだけ引けて戻る。動かすのは transform だけ
-  const PX = () => cw() * 1.06; // 真ん中の札が、となりの札の場所まで動く長さ（place の x と同じ）
+  const PX = () => cw() * FAN_STEP; // 札1枚ぶんの長さ（place の x と同じ。間が等しいので、指が動いた分だけ札も動く）
   let anim = 0, aim = 0;
   const stopAnim = () => { if (anim) { cancelAnimationFrame(anim); anim = 0; area.classList.remove('drag'); } };
   const glide = to => { // cf を to まで、ゆっくり止まる形で動かす（毎コマ place）
@@ -4742,12 +4745,13 @@ function playPendingMoves() {
         if (P.turn === ME() && !isRemote(P.turn) && fxN === 1) { freed = true; fxN = 0; fxBlock(); }
         const text = cpuMode() ? (P.turn === 0 ? 'あなたのターン' : 'CPUのターン') : `${NAME(P.turn)}のターン`;
         const drawing = pendingSummons.some(j => j && j.handAdd && j.p === P.turn && sortsHand(P.turn));
-        await seqStep('banner', drawing ? 1 : 1000); // ドローと続けて出す帯は、ドローの列に合わせる
+        const odraw = HN && !drawing && !!drawHold && drawHold.p === P.turn; // 146番：試作版の手札（HN）はターンの帯を出さない（中央の板が見せる）。帯の待ちをやめ、すぐ引く
+        await seqStep(odraw ? 'odraw' : 'banner', drawing || odraw ? 1 : 1000); // ドローと続けて出す帯は、ドローの列に合わせる
         if (drawing) { if (!HN) banner(text, (P.turn === 0 ? 'me' : 'opp') + ' with-draw', 1600, $('.droot')); } // 待たずに、すぐドローの演出へ
         else if (!HN) await banner(text, P.turn === 0 ? 'me' : 'opp', 1000);   // 試作版：ターンの表示は中央の板が見せる
       }
       if (drawHold && freed) { freed = false; fxN++; fxBlock(); } // 引いた札が飛ぶ間は待つ
-      if (drawHold) { const h = drawHold; drawHold = null; await wait(250); bumpCnt(`${h.p}:deck`, -h.uids.length); morphKids(handEl(h.p), renderHand(h.p)); if (HN) hnOppFan(); await Promise.all(drawM.map((m, i) => flyOne(m, P, i))); } // 残り表86：ターンが変わってから、デッキから1枚ずつ引く
+      if (drawHold) { const h = drawHold; drawHold = null; await wait(HN ? 0 : 250); bumpCnt(`${h.p}:deck`, -h.uids.length); morphKids(handEl(h.p), renderHand(h.p)); if (HN) hnOppFan(); await Promise.all(drawM.map((m, i) => flyOne(m, P, i))); } // 残り表86：ターンが変わってから、デッキから1枚ずつ引く
     } catch (e) { console.error(e); }
     drawHold = null;
     document.querySelectorAll('.fly-layer').forEach(l => { l.innerHTML = ''; });
