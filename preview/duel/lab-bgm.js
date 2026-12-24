@@ -18,12 +18,13 @@ const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, G: 7, '
 /** 'A4' → 440 */
 const hz = name => { const m = /^([A-G][#b]?)(\d)$/.exec(name); return 440 * 2 ** ((SEMI[m[1]] + (Number(m[2]) + 1) * 12 - 69) / 12); };
 
+const irCache = new Map();
 /** 楽器一式（曲を並べる道具）。ctx は OfflineAudioContext */
 export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
   const bus = ctx.createBiquadFilter(); bus.type = 'highpass'; bus.frequency.value = 75; // 小さいスピーカーで鳴らない低音は削る
   const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.frequency.value = 9000; bus.connect(top).connect(ctx.destination);
   const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(room * RATE), RATE);
-  for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let s = 2221 + ch * 53, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; lp += (s / 1073741824 - 1 - lp) * .3; d[i] = lp * Math.exp(-i / (RATE * room * .3)) * (i < 900 ? i / 900 : 1); } }
+  for (let ch = 0; ch < 2; ch++) { const key = room + ':' + ch; let d = irCache.get(key); if (!d) { d = new Float32Array(vbuf.length); let s = 2221 + ch * 53, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; lp += (s / 1073741824 - 1 - lp) * .3; d[i] = lp * Math.exp(-i / (RATE * room * .3)) * (i < 900 ? i / 900 : 1); } irCache.set(key, d); } vbuf.copyToChannel(d, ch); }   // 同じ部屋の響きは1回だけ計算して使い回す（音は同じ・曲ごとに数十msの計算が走っていた）
   verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = wetLevel; verb.connect(wet).connect(bus);
   const out = (node, rv, pan = 0) => { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); node.connect(p); p.connect(bus); if (rv > 0) { const r = ctx.createGain(); r.gain.value = rv; p.connect(r).connect(verb); } };
   const waveOf = amps => { const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1); amps.forEach((a, i) => { imag[i + 1] = a; }); return ctx.createPeriodicWave(real, imag); };

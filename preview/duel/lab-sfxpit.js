@@ -16,6 +16,11 @@ function onsets(buf, want = 8) {
   return picked.map(x => Math.max(0, x.t - .012));
 }
 
+// 重い音の計算の合間に、画面へ道を譲る（ガイドの「次へ」で0.3秒超の止まり・161番。音は同じ）。1つずつ順に並ぶ
+let giveTail = Promise.resolve();
+const frameYield = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
+const giveWay = () => (giveTail = giveTail.then(frameYield));
+
 async function mix(c, lead) {
   const SEC = lead + c.end + 1.6;
   const ctx = new OfflineAudioContext(2, Math.ceil(SEC * RATE), RATE), src = {};
@@ -23,11 +28,13 @@ async function mix(c, lead) {
     const res = await fetch(new URL('sfx/' + f, import.meta.url)); if (!res.ok) throw new Error('音が読めません ' + f);
     src[k] = await ctx.decodeAudioData(await res.arrayBuffer());
   }));
+  await giveWay();
   const bus = ctx.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = 9000; bus.connect(ctx.destination); // 耳に痛い高音を削る
   // 深い共鳴のための残響（計算で作ったインパルス：低い音が長く残り、高い音は早く消える）。rv＝送る量
   const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(2.6 * RATE), RATE);
   for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let seed = 777 + ch * 31, lp = 0; for (let i = 0; i < d.length; i++) { seed = (seed * 48271) % 2147483647; const n = seed / 1073741824 - 1, k = .6 * Math.exp(-i / (RATE * .9)) + .06; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * .75)) * (i < 800 ? i / 800 : 1); } }
   verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = .55; verb.connect(wet).connect(bus);
+  await giveWay();
   const E = t => lead + t;
   const toBus = (node, rv = 0) => { node.connect(bus); if (rv > 0) { const r = ctx.createGain(); r.gain.value = rv; node.connect(r).connect(verb); } };
   const ramp = (param, pts, at, scale = 1) => { param.setValueAtTime(pts[0][1] * scale, at + pts[0][0]); for (const [t, v] of pts.slice(1)) param.linearRampToValueAtTime(v * scale, at + t); };
@@ -107,6 +114,7 @@ async function mix(c, lead) {
   // 亀裂が全部走り終わるまで、低く長い「ゴゴゴ…」
   cue('rumble', E(c.crack), { speed: .62, lp: 700, hp: 38, env: [[.5, .2], [c.open - c.crack - .3, .5], [c.open - c.crack + .3, .42]], pan: [[0, -.3], [.7, .3], [1.4, -.2], [1.9, .1]], rv: .45 });
 
+  await giveWay();
   // ── 岩の砕け：地面の板が割れて傾き、沈む「ズズッ」と、石片が穴の中へ落ちる「カラカラ…」（落ちるほどこもる）
   c.slabs.forEach((s, i) => { const at = E(s.t), v = .55 + H(i + 41) * .5;
     noise(at, .3, .38 * v, 900 + H(i + 42) * 500, 70, { pan: s.x * .8, rv: .4, decay: .5, seed: i * 311 });
@@ -115,6 +123,7 @@ async function mix(c, lead) {
     clack(at, .5 + d.v * .5, d.x * .8, 900);
     for (let k = 1; k < 4; k++) { const tk = at + k * (.12 + H(i * 9 + k) * .1) * (1 + k * .3); noise(tk, .05, (.16 - k * .03) * (.5 + d.v), 2600 / k, 300 / k, { pan: d.x * .6, rv: .5, decay: .35, seed: i * 53 + k }); } });
 
+  await giveWay();
   // ── ②穴が開く（0.7秒〜）：低い轟音が開き始め、2.0秒で最大。深い共鳴が穴の間じゅう残る
   cue('boom', E(c.open0), { speed: .75, hp: 28, lp: 700, env: [[.9, .18], [c.open - c.open0, .5], [c.open - c.open0 + .4, 0]], rv: .5 });
   { const at = E(c.open);
@@ -135,6 +144,7 @@ async function mix(c, lead) {
     tone('sawtooth', a, [[0, 52], [len, 66]], [[.2, .012], [len * .8, .035], [len, 0]], { rv: .3 });
     for (let t = 0, n = 0; t < len; n++, t += .05 + H(n + 71) * .07) hit(n + 3, a + t, .035 + .1 * (t / len) * H(n + 72), (H(n + 73) - .5) * .3, 1.5 + H(n + 74) * .4); }
 
+  await giveWay();
   // ── ③④渦の風：回転に合わせて左右を回り、吸い込みで急加速して音程が上がる。吸い込み開始(3.1秒)で急ブレーキ→逆回転
   const panAt = (t0, t1, k = .85) => { const out = []; for (let t = t0; t <= t1 + 1e-6; t += .05) out.push([t - t0, Math.sin(c.rot(t) * 1.1) * k]); return out; };
   const spd = t => Math.abs(c.rot(t + .05) - c.rot(t - .05)) / .1; // 回転の速さ（演出と同じ式）
@@ -156,6 +166,7 @@ async function mix(c, lead) {
     tone('sine', at + .05, [[0, 150], [.5, 42]], [[.02, .3], [.55, 0]], { rv: .5 });
     cue('whoosh', at + c.tr * .5, { speed: 1.25, lp: 7500, hp: 260, env: [[.15, .5], [.5, 0]], pan: [[0, -.7], [.5, .7]], rv: .3 }); } // 逆向きに回り出す
 
+  await giveWay();
   // ── ⑤吸い込み（3.3〜4.7秒）：低い唸りが急に強まり、カードが縁から傾いて穴へ沈み、石や火の粉が吸われる
   { const a = E(c.pull - .15), len = c.vanish - c.pull + .25;
     for (const [type, hz, vol] of [['sawtooth', 55, .06], ['sawtooth', 110.6, .045], ['triangle', 221, .03]]) tone(type, a, [[0, hz], [len, hz * 1.35]], [[.35, vol * .6], [len * .75, vol * 1.5], [len - .1, vol * 1.1], [len, 0]], { rv: .3 });
@@ -172,6 +183,7 @@ async function mix(c, lead) {
   // ── 札が消える：深く「ずしん」と沈む（画面が重く揺れる瞬間）。ここで風は吸い切られて細くなっていく
   impact(E(c.vanish), .95, { pitch: .8, rv: .6 });
   // 吸い切ったあとの静寂：渦の風も共鳴も切れ、残響だけが低く漂う
+  await giveWay();
   // ── ⑦穴が閉じる重い一撃（5.0秒）：全体で一番大きい。13本の亀裂がずれて閉じる細かな音も
   { const at = E(c.close);
     impact(at, 1.35, { pitch: .72, rv: .75 });
@@ -191,14 +203,18 @@ async function mix(c, lead) {
   hit(2, E(c.end - .18), .34, c.gy * .8, .95);
   hit(4, E(c.end - .05), .12, c.gy * .8, 1.25);
 
+  await giveWay();
   const out = await ctx.startRendering(), ch = [out.getChannelData(0), out.getChannelData(1)];
   // 吸い切ったあとの静寂（eat1〜close）：渦の風・共鳴の尾を強めに抑える（重い一撃の直前を静かにして、一撃を際立たせる）
   { const a = E(c.vanish + .1) * RATE | 0, b = E(c.close) * RATE | 0, f = E(c.eat1 - .02) * RATE | 0; for (const d of ch) for (let i = a; i < b && i < d.length; i++) d[i] *= i < f ? 1 - (i - a) / (f - a) * .94 : .06; }
+  await giveWay();
   // 大きさをそろえて、山はやわらかく抑える（一番大きいのは穴が閉じる一撃）
   const cz = E(c.close) * RATE | 0;
   for (const d of ch) for (let i = 0; i < d.length; i++) { const k = .6 + .5 * clamp((i - cz + 1800) / 3000) , u = d[i] * k, a = Math.abs(u); d[i] = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); }
+  await giveWay();
   let peak = 0; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
   if (peak > .94) { const g = .94 / peak; for (const d of ch) for (let i = 0; i < d.length; i++) d[i] *= g; peak = .94; } // 音割れを避ける
+  await giveWay();
   const level = Array.from({ length: Math.ceil(SEC * 2) }, (_, n) => ch.map(d => { let s = 0, q = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; q++; } return Math.round(Math.sqrt(s / Math.max(1, q)) * 100); }));
   return { buffer: out, peak, level, sec: SEC };
 }
