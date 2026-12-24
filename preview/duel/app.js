@@ -1,30 +1,30 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261224-1329-67b2ec50f1';
-import { fullThink } from './ai/levels.js?v=20261224-1329-67b2ec50f1';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261224-1329-67b2ec50f1';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261224-1329-67b2ec50f1';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261224-1329-67b2ec50f1';
-import { createFxPlugin } from './fx-plugin.js?v=20261224-1329-67b2ec50f1';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261224-1329-67b2ec50f1';
-import { sigKey } from './sig.js?v=20261224-1329-67b2ec50f1';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261224-1329-67b2ec50f1';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261224-1329-67b2ec50f1';
-import { firstEntrance } from './aces.js?v=20261224-1329-67b2ec50f1';
-import { RULINGS } from './data/rulings.js?v=20261224-1329-67b2ec50f1';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261224-1329-67b2ec50f1';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261224-1329-67b2ec50f1';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261224-1329-67b2ec50f1';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261224-1401-0cec136c13';
+import { fullThink } from './ai/levels.js?v=20261224-1401-0cec136c13';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261224-1401-0cec136c13';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261224-1401-0cec136c13';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261224-1401-0cec136c13';
+import { createFxPlugin } from './fx-plugin.js?v=20261224-1401-0cec136c13';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261224-1401-0cec136c13';
+import { sigKey } from './sig.js?v=20261224-1401-0cec136c13';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261224-1401-0cec136c13';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261224-1401-0cec136c13';
+import { firstEntrance } from './aces.js?v=20261224-1401-0cec136c13';
+import { RULINGS } from './data/rulings.js?v=20261224-1401-0cec136c13';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261224-1401-0cec136c13';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261224-1401-0cec136c13';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261224-1401-0cec136c13';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261224-1329-67b2ec50f1';
+import { joinSiteRoom } from './net/site-room.js?v=20261224-1401-0cec136c13';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261224-1329-67b2ec50f1';
-import { CARD_POOL } from './data/cardpool.js?v=20261224-1329-67b2ec50f1';
-import { DECKS } from './data/decks.js?v=20261224-1329-67b2ec50f1';
-import { SCRIPTS } from './cards/index.js?v=20261224-1329-67b2ec50f1';
+} from './engine/game.js?v=20261224-1401-0cec136c13';
+import { CARD_POOL } from './data/cardpool.js?v=20261224-1401-0cec136c13';
+import { DECKS } from './data/decks.js?v=20261224-1401-0cec136c13';
+import { SCRIPTS } from './cards/index.js?v=20261224-1401-0cec136c13';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -393,7 +393,9 @@ const fxm = (globalThis.__fxm = { fx: [], gr: [], a: 0 });
  * seq.log＝点検が数える記録 { k, s, e }（始まり・終わり）。seqStep が待ってから始め、seqFin で終わりを記す */
 const SEQ_GAP = 800;
 /** 効果の流れの段（効果の動き・墓地へ・効果で壊れる・特殊召喚）は、前の段が終わってから STAGE_GAP あけて始める。ドロー・フェイズ・セリフなどは今までの SEQ_GAP */
-const gapOf = k => (k === 'effect' || k === 'grave' || k === 'speech') ? STAGE_GAP : SEQ_GAP;
+// 145番（先輩 12-24「中央UIのLPのダメージ計算または表記が遅いです」）：LPの数字は、ダメージが入った動き（攻撃が当たる・効果の処理）の終わりから LP_GAP だけあけて、すぐ数え始める（前は0.8秒あけて0.6秒かけていた）
+const LP_GAP = 150, LP_MS = 380;
+const gapOf = k => (k === 'effect' || k === 'grave' || k === 'speech') ? STAGE_GAP : k === 'lp' ? LP_GAP : SEQ_GAP;
 const seq = (globalThis.__seq = { end: 0, log: [], q: Promise.resolve() });
 async function seqStep(k, nominal) {
   const last = seq.log[seq.log.length - 1];
@@ -1648,7 +1650,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261224-1329-67b2ec50f1', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261224-1401-0cec136c13', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2981,7 +2983,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261224-1329-67b2ec50f1';
+const DUEL_BUILD = '20261224-1401-0cec136c13';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-7f6dd19a53';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3588,7 +3590,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261224-1329-67b2ec50f1')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261224-1401-0cec136c13')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -3926,15 +3928,20 @@ function hnFan(layer, area, els) {
   btns.insertAdjacentHTML('afterbegin', '<button class="btn go" data-hnpick>選択</button>');
   const cw = () => (narrow() ? 78 : 96);
   const cur = () => Math.max(0, Math.min(n - 1, Math.round(cf)));
+  // 先輩 12-24「墓地のカード選択の時本当にスクロールしづらい」：払いの間は transform だけを毎コマ変える（幅・位置・字の大きさは、大きさが変わる時だけ）
+  let laidW = -1;
   function place() {
     const w = area.clientWidth, c = cw(), ch = c * 86 / 59, step = c * .56;
+    if (laidW !== w + c) {
+      laidW = w + c;
+      els.forEach(el => { el.style.width = c + 'px'; el.style.left = (w / 2 - c / 2) + 'px'; el.style.top = (ch * .55) + 'px'; el.style.fontSize = (c / 8).toFixed(1) + 'px'; });
+      area.style.height = (ch * 1.95 + 40) + 'px';
+    }
     els.forEach((el, i) => {
       const d = i - cf, ad = Math.abs(d), s = 1 + .95 * Math.max(0, 1 - ad), x = d * step + Math.sign(d) * Math.min(ad, 1) * c * .5;
-      el.style.width = c + 'px'; el.style.left = (w / 2 - c / 2) + 'px'; el.style.top = (ch * .55 + ad * ad * 2.5) + 'px';
-      el.style.transform = 'translateX(' + x.toFixed(1) + 'px) rotate(' + Math.max(-45, Math.min(45, d * 6)).toFixed(1) + 'deg) scale(' + s.toFixed(3) + ')';
-      el.style.zIndex = String(1000 - Math.round(ad * 10)); el.style.fontSize = (c / 8).toFixed(1) + 'px';
+      el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (ad * ad * 2.5).toFixed(1) + 'px) rotate(' + Math.max(-45, Math.min(45, d * 6)).toFixed(1) + 'deg) scale(' + s.toFixed(3) + ')';
+      el.style.zIndex = String(1000 - Math.round(ad * 10));
     });
-    area.style.height = (ch * 1.95 + 40) + 'px';
   }
   function show() {
     const i = cur(), u = ids[i], d = defOf(S, u), ok = opts.includes(u);
@@ -3955,13 +3962,50 @@ function hnFan(layer, area, els) {
   layer.style.background = 'rgba(6,20,14,.5)';
   place(); show();
   area.animate([{ transform: 'translateY(' + dy0 + 'px) scale(.8)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: fanDur(380), easing: 'cubic-bezier(.2,.9,.25,1)' });
-  const go = i => { cf = Math.max(0, Math.min(n - 1, i)); place(); show(); };
+  const go = i => glide(Math.max(0, Math.min(n - 1, i)));
   // 先輩 12-21「この画面全然スクロールできない」：iPhoneでは、指が少し動いた所でブラウザが『ページを動かす操作』として取り上げ、札が動く前に操作が打ち切られていた。横の払いはこの面が受けると先に伝え（縦の動きだけブラウザに残す）、動き始めたら指をこの面でつかまえて離すまで追う
   area.style.touchAction = 'pan-y';
-  area.addEventListener('pointerdown', e => { drag = { x: e.clientX, c0: cf, id: e.pointerId }; moved = false; });
-  area.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (!moved && Math.abs(dx) > 14) { moved = true; area.classList.add('drag'); try { area.setPointerCapture(drag.id); } catch { /* つかめなくても、今までどおり追う */ } } if (moved) { cf = Math.max(drag.c0 - 2, Math.min(drag.c0 + 2, Math.max(0, Math.min(n - 1, drag.c0 - dx / (cw() * 1.1))))); /* すべりすぎ（先輩 12-21）：1枚進むのに札の幅1枚ぶん強の指の動き・動き始めの遊びを14px・1回の払いで進むのは2枚まで */ place(); if (fan.peek !== ids[cur()]) show(); } });
-  const end = () => { if (!drag) return; drag = null; area.classList.remove('drag'); if (moved) { cf = cur(); place(); show(); setTimeout(() => { moved = false; }, 60); } };
-  area.addEventListener('pointerup', end); area.addEventListener('pointercancel', end); area.addEventListener('pointerleave', end);
+  // 先輩 12-24「墓地のカード選択の時本当にスクロールしづらい」：前は1回の払いで2枚まで・払う速さに関係なく同じ・遊び14pxの後に札が跳んだ。
+  // 今は：指に付いてくる（真ん中の札が指と同じだけ動く）→ 離した時の速さで何枚も進み（すべり）→ 札1枚ずつにぴたっと止まる。端では少しだけ引けて戻る。動かすのは transform だけ
+  const PX = () => cw() * 1.06; // 真ん中の札が、となりの札の場所まで動く長さ（place の x と同じ）
+  let anim = 0, aim = 0;
+  const stopAnim = () => { if (anim) { cancelAnimationFrame(anim); anim = 0; area.classList.remove('drag'); } };
+  const glide = to => { // cf を to まで、ゆっくり止まる形で動かす（毎コマ place）
+    stopAnim(); aim = to; const from = cf, dist = to - from; if (Math.abs(dist) < .001) { cf = to; place(); show(); return; }
+    const dur = fanDur(Math.min(620, 220 + 70 * Math.abs(dist))), t0 = performance.now();
+    area.classList.add('drag');
+    const tick = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); cf = from + dist * e; place(); if (fan.peek !== ids[cur()]) show(); if (k < 1) anim = requestAnimationFrame(tick); else { anim = 0; cf = to; area.classList.remove('drag'); place(); show(); } };
+    anim = requestAnimationFrame(tick);
+  };
+  const band = v => (v < 0 ? v * .3 : v > n - 1 ? n - 1 + (v - n + 1) * .3 : v); // 端を越えた分は3割だけ動く
+  area.addEventListener('pointerdown', e => { const was = !!anim; stopAnim(); drag = { x: e.clientX, c0: cf, id: e.pointerId, pts: [{ t: e.timeStamp, x: e.clientX }], was }; moved = false; });
+  area.addEventListener('pointermove', e => {
+    if (!drag) return; const dx = e.clientX - drag.x;
+    if (!moved && Math.abs(dx) > 8) { moved = true; drag.x = e.clientX; area.classList.add('drag'); try { area.setPointerCapture(drag.id); } catch { /* つかめなくても、今までどおり追う */ } }
+    drag.pts.push({ t: e.timeStamp, x: e.clientX }); if (drag.pts.length > 8) drag.pts.shift();
+    if (moved) { cf = band(drag.c0 - (e.clientX - drag.x) / PX()); place(); if (fan.peek !== ids[cur()]) show(); }
+  });
+  const end = e => {
+    if (!drag) return; const d = drag; drag = null;
+    if (!moved) { area.classList.remove('drag'); if (d.was) { moved = true; setTimeout(() => { moved = false; }, 60); glide(Math.max(0, Math.min(n - 1, Math.round(cf)))); } return; } // すべっている途中に指を置いた時は、止めるだけ（札は選ばない）
+    // 離す前の約0.1秒の指の速さ（px/ms）。速いほど遠くへすべる
+    const t = (e && e.timeStamp) || performance.now(), pts = d.pts.filter(p => t - p.t < 110), a = pts[0], b = pts[pts.length - 1];
+    const v = a && b && b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0;
+    let to = Math.round(cf - (Math.abs(v) < .25 ? 0 : v * 450) / PX()); // iPhone のすべりと同じくらい（速さ×約0.45秒ぶん進む）。ゆっくり引いた時はすべらない
+    if (Math.abs(v) > .3 && to === Math.round(d.c0)) to -= Math.sign(v); // 短くても速く払ったら、少なくとも1枚は進む
+    else if (to === Math.round(d.c0) && Math.abs(cf - d.c0) > .3) to += Math.sign(cf - d.c0); // 即時修正担当：ゆっくりでも札の3割より多く引いたら、その向きに1枚（引いたのに戻る、をなくす）
+    to = Math.max(0, Math.min(n - 1, to));
+    glide(to); setTimeout(() => { moved = false; }, 60);
+  };
+  area.addEventListener('pointerup', end); area.addEventListener('pointercancel', end); area.addEventListener('pointerleave', e => { if (drag && !moved) end(e); });
+  // PC：ホイール（縦・横）で1枚ずつ送る。トラックパッドの細かい量はためて、60ごとに1枚
+  let wacc = 0, wT = 0;
+  area.addEventListener('wheel', e => {
+    const dv = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (!dv) return;
+    e.preventDefault(); wacc += e.deltaMode === 1 ? dv * 40 : dv; clearTimeout(wT); wT = setTimeout(() => { wacc = 0; }, 250);
+    let k = 0; while (Math.abs(wacc) >= 60) { k += Math.sign(wacc); wacc -= Math.sign(wacc) * 60; }
+    if (k) { const base = anim ? aim : cur(); glide(Math.max(0, Math.min(n - 1, base + k))); }
+  }, { passive: false });
   fan.hn = {
     tap(u) { if (moved) return; const i = ids.indexOf(u); if (i !== cur()) { go(i); return; } if (opts.includes(u)) { fanPick(u); show(); } },
     pick() { const u = ids[cur()]; if (opts.includes(u)) { fanPick(u); show(); } },
@@ -4581,7 +4625,7 @@ function tweenLp(el, p, to) {
   lpShown[p] = to;
   if (from === to || fxMode() === 'none') { lpBusy[p] = false; lpAnim[p]++; el.textContent = to; return; }
   lpBusy[p] = true;
-  const id = ++lpAnim[p], d = dur(600); // ライフの数字は、前の動きが終わってから間を置いて動かす
+  const id = ++lpAnim[p], d = dur(LP_MS); // ライフの数字は、前の動きが終わってから少しだけ間を置いて、短く数える（145番）
   el.textContent = from;
   let t0 = 0;
   const step = now => {
