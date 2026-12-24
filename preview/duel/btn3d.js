@@ -283,7 +283,7 @@ function frame(now) {
   const want = { orb: act(d.c) || act(d.menu) || isPress, YES: ask && (choice === 'YES' || act(d.yes)), NO: ask && (choice === 'NO' || act(d.no)), NEXT: act(d.back), END: act(d.end), UL: act(d.undo), LL: act(d.stop), UR: act(d.log), LR: act(d.sur) };
   for (const k in pTarget) pTarget[k] = want[k] ? 1 : 0;
   for (const k in press) { pv[k] += ((pTarget[k] - press[k]) * 520 - pv[k] * 26) * dt; press[k] += pv[k] * dt; }     // ばね：少し沈んでから戻る
-  const off = { YES: !!(d.yes && d.yes.classList.contains('ov-off')), NEXT: !!(d.back && d.back.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
+  const off = { YES: !!(d.yes && d.yes.classList.contains('ov-off')), NO: !!(d.no && d.no.classList.contains('ov-off')), NEXT: !!(d.back && d.back.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
   const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6), so = press.orb;
   const tv = { NEXT: ask ? 0 : ho, END: ask ? 0 : ho, YES: ask ? ho : 0, NO: ask ? ho : 0, UL: lo, LL: lo, UR: lo, LR: lo };
   /* 文字（今の言葉に合わせる） */
@@ -302,7 +302,7 @@ function frame(now) {
     if (pc.wp >= 0) { pc.wp += dt / .65; if (pc.wp >= 1) pc.wp = -1; } pc.fm.uniforms.wv.value = pc.wp;
     if (pc.g.visible) { const d0 = (T * 44 + pc.off) % pc.per[pc.per.length - 1]; pc.run.forEach((q, j) => { let d = ((d0 - j * 7) % pc.per[pc.per.length - 1] + pc.per[pc.per.length - 1]) % pc.per[pc.per.length - 1], i = 0; while (i < pc.poly.length - 1 && pc.per[i + 1] < d) i++;
       const P = pc.poly[i], Q = pc.poly[(i + 1) % pc.poly.length], k2 = (d - pc.per[i]) / ((pc.per[i + 1] - pc.per[i]) || 1); q.position.set(P.x + (Q.x - P.x) * k2, P.y + (Q.y - P.y) * k2, 24); q.material.color.copy(pc.fm.uniforms.col.value).lerp(WH, .55); q.material.opacity = q.userData.o * v * .95; }); } }
-  const orbOff = mode === 'hand' && !ask && !!(d.c && d.c.disabled), ready = !!(d.c && d.c.classList.contains('ov-ready')) && !ask, od = orbOff ? .42 : 1;
+  const orbOff = mode === 'hand' && !!(d.c && d.c.disabled), ready = !!(d.c && d.c.classList.contains('ov-ready')) && !ask, od = orbOff ? .42 : 1;
   const blink = ask && !!(d.c && d.c.classList.contains('ov-blink')), bkv = blink ? .5 + .5 * Math.sin(T * 15) : 0; // 2秒押されない時、真ん中の CHAIN を強く点滅（先輩 12-24）
   orbLab.CHAIN.material.opacity = clamp(1 - m * 2) * (orbOff ? .55 : 1) * (blink ? .35 + .65 * bkv : 1); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
   orb.position.z = -so * 8; orb.scale.setScalar(1 - so * .045 + bkv * .07); dust.material.uniforms.mx.value = m;
