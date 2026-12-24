@@ -2,9 +2,9 @@
 // - やさしい：前のCPUの採点で候補を並べ、ときどき2番目・3番目の手を選ぶ（見えないカードは見ない）
 // - ふつう：理想のCPU（そのまま）
 // - 本気：理想のCPUに、考える量を約2倍・読む世界を多くして考えさせる。ロマンは無視して勝つことだけで手を選ぶ（見えないカードは推測のまま。ズルはしない）
-import { cpuDecide, scoreCandidates } from './cpu.js?v=20261225-0529-7a95dd3141';
-import { idealThink,                                 } from './ideal.js?v=20261225-0529-7a95dd3141';
-import { actorOf, opp, monstersOf, legalActions, currentStats, battleDamageZero, scriptOf, defOf, couldAttackNextBattle, fieldCards, poolDef } from '../engine/game.js?v=20261225-0529-7a95dd3141';
+import { cpuDecide, scoreCandidates } from './cpu.js?v=20261225-0603-5ad19aa200';
+import { idealThink,                                 } from './ideal.js?v=20261225-0603-5ad19aa200';
+import { actorOf, opp, monstersOf, legalActions, currentStats, battleDamageZero, scriptOf, defOf, couldAttackNextBattle, fieldCards, poolDef } from '../engine/game.js?v=20261225-0603-5ad19aa200';
                                                             
 
                                                   
@@ -116,6 +116,17 @@ export function staleHit(s           )                {
   return direct.reduce((x, y) => (currentStats(s, y.attacker).atk < currentStats(s, x.attacker).atk ? y : x));
 }
 
+/**
+ * 自分のフィールドゾーンが空いていて、手札のフィールド魔法を発動できる時の、その発動（12-25 ルール係）。
+ * フィールド魔法は場にあるだけで効き続け、手札に残しても得をしない。考えの乱数の当たり方で、ダーク・シティを手札に残したままターンを終えることがあった
+ */
+export function fieldNow(s           )                {
+  if (s.winner !== null || s.pending || s.window.kind !== 'open' || s.chain.length > 0 || (s.phase !== 'main1' && s.phase !== 'main2')) return null;
+  const me = actorOf(s);
+  if (s.turnPlayer !== me || s.players[me].fzone !== null) return null;
+  return legalActions(s).find(a => a.type === 'activate' && s.cards[a.card].zone === 'hand' && defOf(s, a.card).kind === 'spell' && defOf(s, a.card).subtype === 'フィールド') ?? null;
+}
+
 /** 「全力」で考える（CPUはいつもこれ。MASTERの決定 2026-11-21：難易度の設定はなし。中身は前の「本気」＝ロマン0・とどめと守り最優先・考える量1.4倍） */
 export function fullThink(s           , opt               = {}, deckNames                   = ['', ''])          {
   return levelThink(s, 'hard', opt, deckNames);
@@ -125,7 +136,7 @@ export function fullThink(s           , opt               = {}, deckNames       
 export function levelThink(s           , level          , opt               = {}, deckNames                   = ['', ''])          {
   const win = lethalNow(s);
   if (win) return { action: win, winRate: 1, bestRate: 1, romance: null, samples: 0, critical: true };
-  if (level !== 'easy') { const hit = freeHit(s) ?? staleHit(s); if (hit) return { action: hit, winRate: NaN, bestRate: NaN, romance: null, samples: 0, critical: false }; }
+  if (level !== 'easy') { const hit = freeHit(s) ?? staleHit(s) ?? fieldNow(s); if (hit) return { action: hit, winRate: NaN, bestRate: NaN, romance: null, samples: 0, critical: false }; }
   if (level === 'easy') return easyThink(s, opt.random);
   if (level === 'hard') return idealThink(s, { ...HARD_OPTS, ...opt }, deckNames);
   return idealThink(s, opt, deckNames);

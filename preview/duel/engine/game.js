@@ -5,8 +5,8 @@
                                                                                                                           
                                                                
                     
-import { RuleError, cloneCard, cloneState } from './types.js?v=20261225-0529-7a95dd3141';
-import { SCRIPTS } from '../cards/index.js?v=20261225-0529-7a95dd3141';
+import { RuleError, cloneCard, cloneState } from './types.js?v=20261225-0603-5ad19aa200';
+import { SCRIPTS } from '../cards/index.js?v=20261225-0603-5ad19aa200';
 
 export const START_LP = 8000;
 export const START_HAND = 5;
@@ -138,8 +138,8 @@ export const ZONES = 5;
                            
                                                          
                                                        
-                                   
-                             
+                                                                                             
+                                                                                         
                                             
                                                                        
                                              
@@ -241,7 +241,10 @@ export const TOKENS                          = {
   'token:sheep': { name: '羊トークン', kind: 'monster', frame: 'normal', attribute: '地', race: '獣族', level: 1, atk: 0, def: 0, text: '' }                      ,
   'token:ojama': { name: 'おジャマトークン', kind: 'monster', frame: 'normal', attribute: '光', race: '獣族', level: 2, atk: 0, def: 1000, text: '' }                      ,
   'token:metaldevil': { name: 'メタルデビル・トークン', kind: 'monster', frame: 'normal', attribute: '闇', race: '悪魔族', level: 1, atk: 0, def: 0, text: '' }                      ,
+  'token:blackflame': { name: '黒焔トークン', kind: 'monster', frame: 'normal', attribute: '闇', race: '悪魔族', level: 1, atk: 0, def: 0, text: '' }                      ,
 };
+/** u を、uid のアドバンス召喚のリリースにできない（羊トークン・黒焔トークン） */
+export function noTrib(s           , u        , uid        )          { const f = scriptOf(s, u).noAdvanceTribute; return typeof f === 'function' ? f(s, u, uid) : !!f; }
 export const isToken = (s           , uid        ) => s.cards[uid].code.startsWith('token:');
 /** トークンを特殊召喚する（position：表示形式）。置けた数だけ uid を返す */
 export function createTokens(x     , code        , n        , position               , player           = x.player)           {
@@ -2069,7 +2072,7 @@ function useStorm(s           , p          , tributes          ) {
 function aidTributes(s           , p          , uid        )             {
   const out             = [];
   for (const aid of activeCards(s).map(u => scriptOf(s, u).tributeAid?.(s, u, uid, p)).filter(Boolean)) {
-    const ok = (u        ) => aid .ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute;
+    const ok = (u        ) => aid .ok(s, u) && releasable(s, u) && !noTrib(s, u, uid);
     const mine = monstersOf(s, p).filter(ok);
     out.push(...combos(mine, aid .count));
     if (stormOn(s, p)) for (const o of monstersOf(s, opp(p)).filter(u => s.cards[u].faceUp && ok(u))) for (const tr of combos(mine, aid .count - 1)) out.push([...tr, o]);
@@ -2083,16 +2086,16 @@ function aidTributes(s           , p          , uid        )             {
  */
 export function advanceTributeSets(s           , p          , uid        )             {
   const myMons = monstersOf(s, p);
-  const rel = myMons.filter(u => !scriptOf(s, u).noAdvanceTribute && releasable(s, u));
+  const rel = myMons.filter(u => !noTrib(s, u, uid) && releasable(s, u));
   const sc = scriptOf(s, uid);
   const counts = (sc.tributeOptions ?? [tributesFor(s, uid)]).filter(n => n > 0);
   const out             = [];
   for (const n of counts) out.push(...combos(rel, n));
   if (s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {
-    for (const n of counts) for (const o of monstersOf(s, opp(p)).filter(u => releasable(s, u))) for (const tr of combos(rel, n - 1)) out.push([...tr, o]);
+    for (const n of counts) for (const o of monstersOf(s, opp(p)).filter(u => releasable(s, u) && !noTrib(s, u, uid))) for (const tr of combos(rel, n - 1)) out.push([...tr, o]);
   }
   out.push(...aidTributes(s, p, uid));
-  for (const alt of [sc.altTribute ?? []].flat()) out.push(...combos(myMons.filter(u => alt.ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), alt.count));
+  for (const alt of [sc.altTribute ?? []].flat()) out.push(...combos(myMons.filter(u => alt.ok(s, u) && releasable(s, u) && !noTrib(s, u, uid)), alt.count));
   const seen = new Set        ();
   return out.filter(tr => { const k = [...tr].sort((a, b) => a - b).join(','); if (seen.has(k) || !freeMZones(s, p, tr).length) return false; seen.add(k); return true; });
 }
@@ -2130,7 +2133,7 @@ function mainActions(s           )           {
         if (scriptOf(s, uid).uniqueOnField && myMons.some(u => s.cards[u].faceUp && s.cards[u].code === s.cards[uid].code)) continue;
         const opts = scriptOf(s, uid).tributeOptions;
         if (opts) {
-          for (const n of opts) for (const tr of combos(myMons.filter(u => !scriptOf(s, u).noAdvanceTribute && releasable(s, u)), n)) {
+          for (const n of opts) for (const tr of combos(myMons.filter(u => !noTrib(s, u, uid) && releasable(s, u)), n)) {
             if (freeMZones(s, p, tr).length === 0) continue;
             if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
             if (!scriptOf(s, uid).cannotSet && n < 3) acts.push({ type: 'setMonster', card: uid, tributes: tr }); // 3体リリースの方法は表側表示の召喚のみ（神獣王バルバロス）
@@ -2142,7 +2145,7 @@ function mainActions(s           )           {
           }
           // 帝王の烈旋：リリースのうち1体を相手のモンスターにできる（例：バルバロスを自分2体＋相手1体の3体リリースで召喚）
           if (s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {
-            for (const n of opts.filter(k => k > 0)) for (const o of monstersOf(s, opp(p)).filter(u => releasable(s, u))) for (const tr of combos(myMons.filter(u => !scriptOf(s, u).noAdvanceTribute && releasable(s, u)), n - 1)) {
+            for (const n of opts.filter(k => k > 0)) for (const o of monstersOf(s, opp(p)).filter(u => releasable(s, u) && !noTrib(s, u, uid))) for (const tr of combos(myMons.filter(u => !noTrib(s, u, uid) && releasable(s, u)), n - 1)) {
               if (!freeMZones(s, p, tr).length) continue;
               if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: [...tr, o] });
               if (!scriptOf(s, uid).cannotSet && n < 3) acts.push({ type: 'setMonster', card: uid, tributes: [...tr, o] });
@@ -2157,21 +2160,21 @@ function mainActions(s           )           {
         // 帝王の烈旋：1度だけ、自分のモンスター1体の代わりに相手のモンスター1体をリリースできる
         if (tributesFor(s, uid) > 0 && s.lingering.some(l => l.type === 'tributeOpp' && l.player === p && l.turn === s.turn)) {
           const n = tributesFor(s, uid);
-          for (const o of monstersOf(s, opp(p)).filter(u => releasable(s, u))) for (const tr of combos(myMons.filter(u => !scriptOf(s, u).noAdvanceTribute && releasable(s, u)), n - 1)) {
+          for (const o of monstersOf(s, opp(p)).filter(u => releasable(s, u) && !noTrib(s, u, uid))) for (const tr of combos(myMons.filter(u => !noTrib(s, u, uid) && releasable(s, u)), n - 1)) {
             if (!freeMZones(s, p, tr).length) continue;
             if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: [...tr, o] });
             if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: [...tr, o] });
           }
         }
         const full = tributesFor(s, uid), free = tributeFree(s, p, uid);
-        const trs = full === 0 || !free ? combos(myMons.filter(u => !scriptOf(s, u).noAdvanceTribute && releasable(s, u)), full) : [[], ...combos(myMons.filter(u => !scriptOf(s, u).noAdvanceTribute && releasable(s, u)), full)];
+        const trs = full === 0 || !free ? combos(myMons.filter(u => !noTrib(s, u, uid) && releasable(s, u)), full) : [[], ...combos(myMons.filter(u => !noTrib(s, u, uid) && releasable(s, u)), full)];
         for (const tr of trs) {
           if (freeMZones(s, p, tr).length === 0) continue;
           if (!summonBlocked) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
           if (!scriptOf(s, uid).cannotSet) acts.push({ type: 'setMonster', card: uid, tributes: tr });
         }
         // 別のリリースでのアドバンス召喚（表側表示のみ）
-        for (const alt of [scriptOf(s, uid).altTribute ?? []].flat()) if (!summonBlocked) for (const tr of combos(myMons.filter(u => alt.ok(s, u) && releasable(s, u) && !scriptOf(s, u).noAdvanceTribute), alt.count)) if (freeMZones(s, p, tr).length) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
+        for (const alt of [scriptOf(s, uid).altTribute ?? []].flat()) if (!summonBlocked) for (const tr of combos(myMons.filter(u => alt.ok(s, u) && releasable(s, u) && !noTrib(s, u, uid)), alt.count)) if (freeMZones(s, p, tr).length) acts.push({ type: 'normalSummon', card: uid, tributes: tr });
       }
     }
     for (const uid of myMons) {

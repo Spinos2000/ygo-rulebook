@@ -7,12 +7,12 @@ import {
   negateActivation, negateSummon, targetValid, addLingering, newStep, log, pl, currentAtk, FIELD_ZONES, sameCard,
   placeCounters, scriptOf, removeCounters, counterHolders, counterRoom, addStatMod, drawCards, gainLp, effectDamage, negateAttack,
   banish, isOnField, isImmune, emit, millTop, randomOf, freeMZones, moveCard, currentDef, targetable, swapControl, advanceSummonNow, pushAnim, pickMZone, releasable, paysCost, normalSummonNow, createTokens, takeControl, setFaceDown, changePositionByEffect, isToken, summonedThisTurn, shuffleDeck, specialSummonedThisTurn, tributesFor, freeSZones, advanceTributeSets, extraSummonedThisTurn, cleanupOrphans,
-} from '../engine/game.js?v=20261225-0529-7a95dd3141';
+} from '../engine/game.js?v=20261225-0603-5ad19aa200';
                                                               
 import {
   target, countDragons, ritualCan, ritualSummon, fusionCan, fusionSummon, isNormal, isRitualMonster, level, deckOf, handOf, gyOf, oppMonsters,
   deckMaterialSet, sendDeckMaterials, returnToDeck,
-} from './common.js?v=20261225-0529-7a95dd3141';
+} from './common.js?v=20261225-0603-5ad19aa200';
                                               
 
 /* ---------- サクリファイス系：相手モンスターを装備する ---------- */
@@ -1722,6 +1722,18 @@ export const SCRIPTS                             = {
   },
   /* 羊トークン：アドバンス召喚のためにはリリースできない */
   'token:sheep': { noAdvanceTribute: true },
+  /* 終焉の焔（速攻魔法）：発動するターン、この効果以外では召喚・反転召喚・特殊召喚できない。①：「黒焔トークン」2体を守備表示で特殊召喚
+     （補足：既に召喚・反転召喚・特殊召喚したターンは発動できない／空いているメインモンスターゾーンが1か所以下なら発動できない／ダメージステップに発動できない／通常召喚のセットはできる） */
+  '7454': {
+    effects: [{
+      id: 'e1', label: '「黒焔トークン」2体を守備表示で特殊召喚', type: 'card', ss: 2,
+      can: x => !summonedThisTurn(x.s, x.player) && freeMZones(x.s, x.player).length >= 2,
+      activate: x => { addLingering(x.s, { type: 'noSummonExcept', player: x.player, uid: x.self, turn: x.s.turn }); },
+      resolve: x => { if (freeMZones(x.s, x.player).length >= 2) createTokens(x, 'token:blackflame', 2, 'def'); },
+    }],
+  },
+  /* 黒焔トークン：闇属性以外のモンスターのアドバンス召喚のためにはリリースできない（自分も相手も） */
+  'token:blackflame': { noAdvanceTribute: (s, _self, forUid) => defOf(s, forUid).attribute !== '闇' },
   /* 増援 */
   '5328': {
     effects: [{
