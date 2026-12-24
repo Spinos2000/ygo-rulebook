@@ -14,10 +14,18 @@ const CARD_FONT = '"M PLUS Rounded 1c","Zen Kaku Gothic New","Hiragino Sans","Yu
 const CARD_DISPLAY = '"Zen Maru Gothic","M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif';
 const CARD_NUM = '"Fredoka","M PLUS Rounded 1c",sans-serif';
 /** 幅に収まるように文字を切る（はみ出す分は …） */
-function fitText(x, s, w) { if (x.measureText(s).width <= w) return s; let t = s; while (t.length > 1 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
+function fitText(x, s, w) {   // 1文字ずつ測り直さず、半分ずつに絞って測る（卓を開く時の札の絵作りで、測りの回数を減らす・結果は同じ・演出係 12-24）
+  if (x.measureText(s).width <= w) return s;
+  let lo = 1, hi = s.length - 1;   // 残す長さ（… を付ける）：lo＝最低1文字は残す
+  if (hi < 1 || x.measureText(s.slice(0, 1) + '…').width > w) return s.slice(0, 1) + '…';
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (x.measureText(s.slice(0, mid) + '…').width > w) hi = mid - 1; else lo = mid; }
+  return s.slice(0, lo) + '…';
+}
 /** 2行に折り返す（2行目に入りきらない分は …） */
 function twoLines(x, s, w) {
-  let a = ''; for (const ch of s) { if (x.measureText(a + ch).width > w) break; a += ch; }
+  const cs = [...s]; let lo = 0, hi = cs.length;   // 入る文字数を半分ずつに絞る（1文字ずつ測り直さない・結果は同じ）
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (x.measureText(cs.slice(0, mid).join('')).width > w) hi = mid - 1; else lo = mid; }
+  const a = cs.slice(0, lo).join('');
   const rest = s.slice(a.length); return rest ? [a, fitText(x, rest, w)] : [a];
 }
 /**
