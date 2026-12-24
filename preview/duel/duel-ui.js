@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-1216-821746745b';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-1231-6543d8a143';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -468,6 +468,12 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.net-on #undo, .droot.net-on #undoMini, .droot.net-on label[for="cpuSpeed"], .droot.net-on label[for="mode"], .droot.net-on label[for="deck0"], .droot.net-on label[for="deck1"], .droot.net-on label[for="first"], .droot.net-on #newDuel { display: none !important }
 .su-net { margin-bottom: 10px; border-style: dashed }
 .droot.fx-busy::after { content: ""; position: fixed; inset: 0; z-index: 90; touch-action: none; cursor: default }
+/* 残り表101（12-24 先輩「そもそも引っ張れないように」）：演出の間は手札を引っ張れない（上の幕が押しを受ける）。今は動かせないと分かるように、手札を少しだけ暗くする。演出が終われば幕と一緒にすぐ戻る（待ちは足さない）。答えを求めている間（ov-asking）は暗くしない */
+.droot #hand0 > [data-uid], .droot #tray + canvas.hand3d { transition: filter .12s ease-out }
+.droot.fx-busy:not(.ov-asking) :is(#hand0 > [data-uid], #tray + canvas.hand3d) { filter: brightness(.72) saturate(.85) }
+/* 先輩 12-24 12:07「チェーン選択の際に手札のカードは触れないようにして」：チェーンの問い（ov-asking）の間は、手札の札を持ち上げる・引っ張るの両方をできなくし、101と同じく少し暗くする（手札の開け閉めは今までどおり） */
+.droot.ov-asking #hand0 > [data-uid] { pointer-events: none }
+.droot.ov-asking :is(#hand0 > [data-uid], #tray + canvas.hand3d) { filter: brightness(.72) saturate(.85) }
 /* 準備画面の間は、後ろの盤面と手札（前の対戦のカード）をぼかして、読めないようにする */
 .droot:has(#setup:not([hidden])) :is(#board, #hand0, #hand1, .tray) { filter: blur(6px); transition: filter .2s }
 /* 先輩 12-16（点検4）：オンライン対戦の準備を開いている間は、後ろに別の対戦（保存中のCPU対戦）の盤面を見せない */
@@ -1705,7 +1711,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261224-1216</p>
+    <p class="menu-note ver">版：20261224-1231</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
