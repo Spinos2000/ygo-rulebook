@@ -1,30 +1,30 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261224-1208-2b1b9f999b';
-import { fullThink } from './ai/levels.js?v=20261224-1208-2b1b9f999b';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261224-1208-2b1b9f999b';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261224-1208-2b1b9f999b';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261224-1208-2b1b9f999b';
-import { createFxPlugin } from './fx-plugin.js?v=20261224-1208-2b1b9f999b';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261224-1208-2b1b9f999b';
-import { sigKey } from './sig.js?v=20261224-1208-2b1b9f999b';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261224-1208-2b1b9f999b';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261224-1208-2b1b9f999b';
-import { firstEntrance } from './aces.js?v=20261224-1208-2b1b9f999b';
-import { RULINGS } from './data/rulings.js?v=20261224-1208-2b1b9f999b';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261224-1208-2b1b9f999b';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261224-1208-2b1b9f999b';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261224-1208-2b1b9f999b';
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261224-1216-821746745b';
+import { fullThink } from './ai/levels.js?v=20261224-1216-821746745b';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261224-1216-821746745b';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261224-1216-821746745b';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261224-1216-821746745b';
+import { createFxPlugin } from './fx-plugin.js?v=20261224-1216-821746745b';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261224-1216-821746745b';
+import { sigKey } from './sig.js?v=20261224-1216-821746745b';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261224-1216-821746745b';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261224-1216-821746745b';
+import { firstEntrance } from './aces.js?v=20261224-1216-821746745b';
+import { RULINGS } from './data/rulings.js?v=20261224-1216-821746745b';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261224-1216-821746745b';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261224-1216-821746745b';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261224-1216-821746745b';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261224-1208-2b1b9f999b';
+import { joinSiteRoom } from './net/site-room.js?v=20261224-1216-821746745b';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261224-1208-2b1b9f999b';
-import { CARD_POOL } from './data/cardpool.js?v=20261224-1208-2b1b9f999b';
-import { DECKS } from './data/decks.js?v=20261224-1208-2b1b9f999b';
-import { SCRIPTS } from './cards/index.js?v=20261224-1208-2b1b9f999b';
+} from './engine/game.js?v=20261224-1216-821746745b';
+import { CARD_POOL } from './data/cardpool.js?v=20261224-1216-821746745b';
+import { DECKS } from './data/decks.js?v=20261224-1216-821746745b';
+import { SCRIPTS } from './cards/index.js?v=20261224-1216-821746745b';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -193,7 +193,7 @@ function reportResult(prev, next) {
  * ボタンは［🏠 ホームへ］［🔁 もう一度（同じデッキで）］［📋 盤面を見る］。盤面を見る時は窓を閉じるだけ（下の欄から戻れる）。
  * オンライン対戦は今の終わり方のまま（出さない）。決着の演出（真ん中の帯）が終わってから出す */
 let endShown = false, endDlgT = null;
-const END_CSS = `.droot.end-open #result,.droot.end-open #closeDuel{visibility:hidden}.end-dlg{position:absolute;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(8,14,28,.45);box-sizing:border-box}
+const END_CSS = `.droot.end-open #result,.droot.end-open #closeDuel,.droot.end-wait #result{visibility:hidden}.end-dlg{position:absolute;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(8,14,28,.45);box-sizing:border-box}
 .end-dlg[hidden]{display:none}
 .end-card{width:min(420px,100%);max-height:100%;overflow-y:auto;box-sizing:border-box;background:var(--panel);color:var(--ink);border:2.5px solid var(--edge);border-radius:16px;box-shadow:5px 6px 0 var(--edge);padding:16px 16px 14px;text-align:center}
 .end-k{margin:0;font-size:12px;color:var(--sub)}
@@ -216,13 +216,15 @@ function endDlgEl() {
   el.addEventListener('click', e => { const b = e.target.closest('[data-end]'); if (b) endAct(b.dataset.end); });
   return el;
 }
-function endDlgHide() { clearTimeout(endDlgT); const el = $('#endDlg'); if (el) el.hidden = true; $('.droot')?.classList.remove('end-open'); }
+function endDlgHide() { clearTimeout(endDlgT); const el = $('#endDlg'); if (el) el.hidden = true; $('.droot')?.classList.remove('end-open', 'end-wait'); }
 /** 決着した時に1回だけ、演出が終わるのを待ってから窓を出す（元に戻すで決着が消えたら、また出せるようにする） */
 function maybeEndDlg() {
   if (!S || S.winner === null) { if (endShown) { endShown = false; endDlgHide(); } return; }
   if (endShown || !cpuMode() || netMode() || placeholder) return;
   endShown = true; clearTimeout(endDlgT);
-  const wait = () => { if (!S || S.winner === null) return; if ($('.droot.fx-busy')) { endDlgT = setTimeout(wait, 300); return; } endDlgT = setTimeout(showEndDlg, 1800); }; // 残り表54番（12-23）：帯を出してから窓まで約8秒、ボタンの無い待ちが続いた。演出が終わって帯を1.8秒見せたら窓を出す（CPUのセリフの終わりは待たない） // 真ん中の「あなたの勝ち」の帯を見てから
+  endDlgEl(); $('.droot')?.classList.add('end-wait'); // 決着の帯・最後のセリフの間は、下の結果の行を出さない（窓が同じことを言う。1つずつ）
+  const t0 = performance.now(), calm = () => !$('.droot.fx-busy') && !bannerUp() && !(speechUp() && performance.now() - speechAt < needMs(speechTxt)) && !endSpeech && !speechQ.length && !speechWait; // 知らせの門：決着の帯 → CPUの最後のセリフ → 窓の順に1つずつ（重ねない。15秒で諦めて出す）
+  const wait = () => { if (!S || S.winner === null) return; if ($('.droot.fx-busy')) { endDlgT = setTimeout(wait, 300); return; } if (!calm() && performance.now() - t0 < 15000) { endDlgT = setTimeout(wait, 200); return; } endDlgT = setTimeout(() => { if (calm() || performance.now() - t0 >= 15000) showEndDlg(); else wait(); }, 400); }; // 残り表54番（12-23）：帯を出してから窓まで約8秒、ボタンの無い待ちが続いた。演出が終わって帯を1.8秒見せたら窓を出す（CPUのセリフの終わりは待たない） // 真ん中の「あなたの勝ち」の帯を見てから
   wait();
 }
 function showEndDlg() {
@@ -232,6 +234,7 @@ function showEndDlg() {
   el.innerHTML = `<div class="end-card ${res}"><p class="end-k">デュエル終了</p><h2 id="endTitle">${esc(resultText(S.winner, true, me))}</h2><p class="end-why">${esc(WHO(S.winReason || ''))}</p>
 <dl class="end-stats"><div><dt>あなたのLP</dt><dd>${S.players[me].lp}</dd></div><div><dt>CPUのLP</dt><dd>${S.players[1 - me].lp}</dd></div><div><dt>ターン</dt><dd>${S.turn}</dd></div></dl>
 <div class="end-btns"><button type="button" class="btn" data-end="home">🏠 ホームへ</button><button type="button" class="btn primary" data-end="again">🔁 もう一度<small>同じデッキで</small></button><button type="button" class="btn ghost" data-end="board">📋 盤面を見る<small>${HOME_ON && OPTS.menuFirst ? '下の欄の［🏠 ホーム］で戻れます' : '下の欄の［新しいデュエル］で続けられます'}</small></button></div></div>`;
+  { const sp = $('#speech'); if (sp) sp.hidden = true; } $('.droot')?.classList.remove('end-wait');
   el.hidden = false; $('.droot')?.classList.add('end-open'); // 残り表54番：窓が出たら、後ろの帯と「ルールブックに戻る」を隠す（PCで窓の後ろに重なっていた）
   el.querySelector('[data-end="again"]').focus({ preventScroll: true });
 }
@@ -1631,7 +1634,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261224-1208-2b1b9f999b', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261224-1216-821746745b', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -1673,7 +1676,7 @@ function thinkSay(on, text) {
   const old = $('#cpuThink'); if (old) old.hidden = true;
   const el = $('#thinkSay'); if (!el) return;
   if (on) { el.querySelector('.speech-who').textContent = NAME(OPP()); const t = el.querySelector('.speech-text'); if (t.textContent !== text) t.textContent = text; }
-  el.hidden = !on;
+  el.hidden = !on; noteSync(); // トースト・帯が出ている間は隠したまま（知らせの門）
 }
 /** CPUが考えている途中の知らせ：進み具合（0〜1）を線で、勝負所の時は「じっくり考え中…」。どのカードを使うかの手がかりは出さない */
 function thinkProgress(frac, critical) { const el = $('#thinkSay'); if (!el || el.hidden) return; thinkSay(true, critical ? 'じっくり考え中…' : '考え中…'); }
@@ -1769,7 +1772,7 @@ function narrate(prev, next) {
   const added = next.chain.length > prev.chain.length ? next.chain.slice(prev.chain.length).filter(l => l.player === CPU) : [];
   if (added.length) {
     const l = added[added.length - 1];
-    say('act', { card: defOf(next, l.uid).name, kind: KIND_JA[l.cardKind] || '効果', what: effectLine(persona, effLabel(next, l)) }, cardShown(l.uid)); // 札が場に見えてから（残り表85）
+    say('act', { card: defOf(next, l.uid).name, kind: KIND_JA[l.cardKind] || '効果', what: effectLine(persona, effLabel(next, l)) }, actSeen(prev, next, l.uid, effLabel(next, l))); // 札が場に見えて、発動の窓を読み終わり、払ったLPが見えてから（残り表85・104）
     cpuHold = Math.max(cpuHold, 1200); // 話している間は、次の処理まで待つ（長さは say が文字数から決める）
     return;
   }
@@ -1778,7 +1781,7 @@ function narrate(prev, next) {
     if (ac.length) { const x = ac[ac.length - 1], d = defOf(next, x.uid), ef = SCRIPTS[d.code]?.effects || [], e = ef.find(y => y.id === x.effect) || ef[0]; // 発動した効果の文を読む（12-24：寄生虫パラサイドがドローで出た時に、リバースの文を読んでいた）
       { const el = ROOT.querySelector(`#board [data-uid="${x.uid}"]`), c = next.cards[x.uid]; // 裏守備が表になった所を、その札そのものを表に描き直して見せる（重ねない）
         if (el && c && c.faceUp && el.classList.contains('back')) { const w = document.createElement('div'); w.innerHTML = cardHtml(x.uid, { field: true }); const n = w.firstElementChild; if (n) { n.classList.add('flip-reveal'); el.replaceWith(n); } } }
-      say('act', { card: d.name, kind: KIND_JA[d.kind] || '効果', what: effectLine(persona, e ? e.label : '') }, cardShown(x.uid));
+      say('act', { card: d.name, kind: KIND_JA[d.kind] || '効果', what: effectLine(persona, e ? e.label : '') }, actSeen(prev, next, x.uid, e ? e.label : ''));
       cpuHold = Math.max(cpuHold, 1200); return; } }
   // 決着の台詞は、真ん中の「あなたの負け…」などの帯が消えてから（No.6：同じ場所に重なって読めなかった）
   if (next.winner !== null && prev.winner === null) { endSpeech = next.winner === CPU ? 'win' : 'lose'; clearTimeout(endSpeechT); endSpeechT = setTimeout(flushEndSpeech, 4000); return; }
@@ -1889,31 +1892,42 @@ function flushEndSpeech() {
 }
 /** 文を読み終わるまでの時間（1文字0.12秒・最短1.5秒。先輩 12-15）。セリフ・お知らせ・CPUの待ちがこれに合わせる */
 function readMs(t) { return Math.max(1500, Math.round(String(t || '').length * 120)); }
+/** 知らせの門（12-24 残り表104・告知の重なり）：トースト・セリフ・帯・考え中は、同時に1つだけ見せる。
+ *  needMs＝どの知らせも、少なくともこの間は出し続ける（文字数×0.1秒・1.5秒以上。記号は数えない）。後から来た物は、前の物が needMs を過ぎて消えてから出す。
+ *  考え中は一番下：トースト・帯が出ている間は隠し、消えたら戻す（セリフ・窓の間は CSS が隠す）。押しは止めない（待つのは見せ方だけ） */
+function needMs(t) { return Math.max(1500, String(t || '').replace(/[\s　…・、。「」（）()！？!?：:]/g, '').length * 100); }
+const toastUp = () => { const t = ROOT && ROOT.querySelector('#toast'); return !!t && !t.hidden; };
+const bannerUp = () => !!(ROOT && ROOT.querySelector('.fx-banner'));
+const speechUp = () => { const e = ROOT && ROOT.querySelector('#speech'); return !!e && !e.hidden; };
+function noteSync() { const e = ROOT && ROOT.querySelector('#thinkSay'); if (e) e.style.display = (toastUp() || bannerUp()) ? 'none' : ''; }
 /** セリフは順番の列に並ぶ：前の動きが終わって間を置いてから出し、読み終わるまで次の動きを始めない（先輩 12-17） */
 /** セリフも「1つずつ」の列に並ぶ（12-24 残り表83・84・85・89）：ready（見える結果がそろったか）が真になってから、順に1つずつ出す。
  *  前は、盤面の更新の時にすぐ列に並び、札が場に見える前・LPが見えて減る前に話していた。同じセリフを続けて2回は出さない */
-const speechQ = []; let speechTick = null, speechLast = { t: '', at: -1e9 };
+const speechQ = []; let speechTick = null, speechLast = { t: '', at: -1e9 }, speechWait = 0, speechAt = 0, speechTxt = ''; // speechWait＝列を出て、話す順番を待っている数（決着の窓は、これが0になってから）
 function speak(text, side = 'opp', ready = null) {
   if (!text) return;
   if (speechQ.some(x => x.text === text) || (speechLast.t === text && performance.now() - speechLast.at < 15000)) return; // 同じセリフの2回目（窓の前後・チェーンの板の前後）は出さない
   speechQ.push({ text, side, ready, at: performance.now() });
   speechPump();
 }
-function speechPump() {
-  if (speechTick) return;
+let speechKicked = false;
+/** 発動を読む窓の［処理へ］の時：窓が閉じる前に、その発動の一言を順番の列に入れる（効果の処理より先に話し、扇・墓地へ送る列と重ねない。知らせの門） */
+function speechKick() { if (!speechQ.length) return; clearTimeout(speechTick); speechTick = null; speechKicked = true; try { speechPump(true); } finally { speechKicked = false; } }
+function speechPump(sync) {
+  if (speechTick && !sync) return;
   const step = () => {
     speechTick = null;
     while (speechQ.length) {
       const h = speechQ[0]; let ok = true;
-      try { ok = (!h.ready || !!h.ready()) && !overlayUp(); } catch { ok = true; } // 窓（発動の窓・メニューなど）が開いている間は、下で話し始めない
+      try { ok = (!h.ready || !!h.ready()) && (speechKicked || (!overlayUp() && ![...ROOT.querySelectorAll('.fan-layer, .mill-layer')].some(e => !e.hidden && e.getClientRects().length))) && !toastUp() && !bannerUp(); } catch { ok = true; } // 窓（発動の窓・メニューなど）・トースト・帯が出ている間は、話し始めない（知らせの門）
       if (!ok && performance.now() - h.at < 25000) break; // まだ見える結果がそろっていない：待つ（25秒で諦めて捨てる＝遅すぎるセリフは出さない）
       speechQ.shift(); if (!ok) continue;
-      speechLast = { t: h.text, at: performance.now() };
-      seqStep('speech', readMs(h.text)).then(() => speakNow(h.text, h.side));
+      speechLast = { t: h.text, at: performance.now() }; speechWait++;
+      seqStep('speech', readMs(h.text)).then(() => { speechWait = Math.max(0, speechWait - 1); speakNow(h.text, h.side); });
     }
     if (speechQ.length) speechTick = setTimeout(step, 120);
   };
-  speechTick = setTimeout(step, 0);
+  if (sync) step(); else speechTick = setTimeout(step, 0);
 }
 /** 窓（.overlay）が開いているか。開いている間、セリフは CSS で隠れる */
 const overlayUp = () => !!(ROOT && ROOT.querySelector('.overlay:not([hidden])'));
@@ -1930,12 +1944,18 @@ function cardShown(uid) {
 }
 /** 見えているLPが、本当のLPまで動き終わったか（コストやダメージの一言は、見えるLPが減ってから） */
 const lpSeen = () => !!S && fxN === 0 && [0, 1].every(p => !lpBusy[p] && lpShown[p] === S.players[p].lp);
+/** CPUの発動の一言を出してよいか（12-24 結果が先・残り表104）：札が場に見えている ＋ その発動を読む窓（［処理へ］）が閉じた ＋ コストでLPを払った時は、見えるLPが減ってから。
+ *  前は札が見えた所で話し始め、すぐ開く発動の窓に切られて1.3秒で消えた（未来融合）・払うLPが見える8〜9秒前に「LPを払い」と言った（ラー・死皇帝の陵墓） */
+function actSeen(prev, next, uid, what = '') {
+  const shown = cardShown(uid), lp0 = prev ? prev.players[CPU].lp : 0, pay = (!!prev && !!next && next.players[CPU].lp < lp0) || /LP.{0,6}払/.test(what); // 「LPを払い」と言う一言（チキンレース：払うのが処理の時）も
+  return () => shown() && !askNotes.some(n => n.uid === uid) && (!pay || (lpSeen() && (lpShown[CPU] < lp0 || !S.chain.some(c => c.uid === uid))));
+}
 function speakNow(text, side = 'opp') {
   const el = $('#speech');
   if (!el || !text) return;
   el.querySelector('.speech-who').textContent = side === 'opp' ? NAME(CPU) : NAME(0);
   el.querySelector('.speech-text').textContent = text;
-  el.dataset.side = side;
+  el.dataset.side = side; speechAt = performance.now(); speechTxt = text;
   el.classList.toggle('long', text.length > 22);
   const total = Math.round(readMs(text) / .7); // 出入りの分（全体の3割）を足して、読める間は出し続ける
   el.style.animationDuration = total + 'ms';
@@ -2269,10 +2289,18 @@ function undoStopFx() {
 // BACK：自分の手の前、またはCPUが指す直前の場面まで戻る。CPUの場面に戻した時は、CPUが同じ手をすぐ自動で打ち直す（続けて BACK を押せば、さらに前の1手へ。先輩 12-22）
 function undo() { if (netMode() || !history.length) return; undoStopFx(); oppWait = null; undoUsed = true; clearTimeout(cpuTimer); clearTimeout(offerT); cueQ = []; closeFan(); heldAnims = []; dimDrop(); earlySig.clear(); tombIntent = null; askNotes = []; if (redoBase !== null && history.length > redoBase) history.length = redoBase; if (!history.length) return; S = history.pop(); { const th = cpuTh.get(S); redoBase = th ? history.length : null; ready = th ? { state: S, th } : null; thinking = null; } pick = []; render(); }
 
-let toastT;
+let toastT, toastAt = 0, toastNext = null, toastNextT = null;
 function toast(msg, bad) {
-  const t = $('#toast'); t.textContent = msg; t.dataset.bad = bad ? '1' : ''; t.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, Math.max(3200, readMs(msg) + 800)); // 長い文は、読み終わるまで出す
+  const t = $('#toast'); if (!t) return;
+  const same = !t.hidden && t.textContent === msg;
+  const left = !t.hidden && !same ? toastAt + needMs(t.textContent) - performance.now() : 0; // 前のトーストが、まだ読める間に達していない
+  if (left > 0 || speechUp() || bannerUp()) { // 知らせの門：前の物が消えてから出す（待つのは最後の1つだけ）
+    toastNext = { msg, bad, at: toastNext ? toastNext.at : performance.now() }; clearTimeout(toastNextT);
+    toastNextT = setTimeout(() => { const n = toastNext; toastNext = null; if (n && performance.now() - n.at < 12000) toast(n.msg, n.bad); }, Math.max(150, left));
+    return;
+  }
+  t.textContent = msg; t.dataset.bad = bad ? '1' : ''; if (!same) toastAt = performance.now(); t.hidden = false; noteSync();
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; noteSync(); }, Math.max(3200, readMs(msg) + 800)); // 長い文は、読み終わるまで出す
 }
 
 /* ---------- カード表示 ---------- */
@@ -2922,7 +2950,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261224-1208-2b1b9f999b';
+const DUEL_BUILD = '20261224-1216-821746745b';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-7f6dd19a53';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3529,7 +3557,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261224-1208-2b1b9f999b')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261224-1216-821746745b')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -4420,9 +4448,9 @@ async function banner(text, cls, ms, parent = null) {
   const b = document.createElement('div');
   b.className = `fx-banner ${cls}`;
   b.innerHTML = `<b>${esc(text)}</b>`;
-  (parent || flyLayer()).appendChild(b);
+  (parent || flyLayer()).appendChild(b); noteSync(); // 帯の間は「考え中」を隠す（知らせの門）
   await b.animate([{ transform: 'translate(-50%,-50%) scaleX(0)', opacity: 0 }, { transform: 'translate(-50%,-50%) scaleX(1)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,-50%) scaleX(1)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-50%) scaleX(1.05)', opacity: 0 }], { duration: dur(ms), easing: 'ease-out' }).finished;
-  b.remove();
+  b.remove(); noteSync();
 }
 /** 対象を決めた時の音（照準の演出は出さず、待たせない） */
 async function lockOn(uids) { if (uids.length && fxMode() !== 'none') play(['target']); }
@@ -5731,7 +5759,7 @@ root.addEventListener('click', e => {
   }
   if (t.closest('#again') || t.closest('[data-again="1"]')) { if (cpuMode()) { const sp = $('#speech'); if (sp && !sp.hidden) setTimeout(() => openSetup('go'), 1500); else openSetup('go'); } else newDuel(); return; }
   if (t.closest('[data-reopen="1"]')) { peek = false; render(); return; }
-  if (t.closest('[data-askok]')) { if (!readDone()) { askNotes.shift(); render(); } return; }
+  if (t.closest('[data-askok]')) { if (!readDone()) { askNotes.shift(); speechKick(); render(); } return; }
   if (t.closest('[data-askpeek]')) { askPeek = true; renderAsk(); renderDock(); return; }
   if (t.closest('[data-askback]')) { askPeek = false; renderAsk(); renderDock(); return; }
   if (t.closest('#autoPassBtn')) { const m = $('#chainMode'); m.value = chainMode() === 'always' ? 'auto' : 'always'; try { localStorage.setItem('gx-duel-chain-mode', m.value); } catch { /* 保存できない環境 */ } render(); return; }
