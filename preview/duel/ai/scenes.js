@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261225-0324-7c5fd5bfd8';
-import { CARD_POOL } from '../data/cardpool.js?v=20261225-0324-7c5fd5bfd8';
-import { DECKS } from '../data/decks.js?v=20261225-0324-7c5fd5bfd8';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261225-0345-7a27bf4be9';
+import { CARD_POOL } from '../data/cardpool.js?v=20261225-0345-7a27bf4be9';
+import { DECKS } from '../data/decks.js?v=20261225-0345-7a27bf4be9';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -306,7 +306,11 @@ export const SCENES          = [
     check: '「CPUが発動（収縮）」の窓 → ［処理へ］→ 収縮の処理 → そのあとでライコウの「破壊するカードを選ぶ」が出る。答えや確認を求める物が同時に2つ出ない',
     first: 1, turn: 3, sides: [{ mzone: [{ code: '7595', down: true }], hand: [FILLER] }, { mzone: ['7094'], hand: ['5355', FILLER] }],
     cpu: [{ code: '', act: 'battle' }, { code: '7094', act: 'attack' }, { code: '5355', zone: 'hand', topCode: '7595' }],
-    steps: [{ name: 'CPUの攻撃でライコウが表になり、CPUが収縮をチェーン', spec: { do: 'wait' }, shots: [1000, 2500, 4000, 6000, 8000, 10000, 13000] }],
+    steps: [{ name: 'CPUの攻撃でライコウが表になり、CPUが収縮をチェーン', spec: { do: 'wait' }, shots: [1000, 2500, 4000, 6000, 8000, 10000, 13000] },
+      // 95番（画面係X 10代目 12-25）：窓の［処理へ］を人と同じく押して、ライコウの「破壊するカードを選ぶ」（0〜1枚）の案内まで進める
+      { name: '収縮の窓の［処理へ］を押す', spec: { do: 'tap', sel: '#askDlg:not([hidden]) [data-askok]', optional: true }, shots: [600, 1500, 3000] },
+      { name: '次の窓があれば［処理へ］を押す', spec: { do: 'tap', sel: '#askDlg:not([hidden]) [data-askok]', optional: true }, shots: [600, 1500, 3000] },
+      { name: 'ライコウの「破壊するカードを選ぶ」の案内を見る', spec: { do: 'wait' }, shots: [1000, 2500] }],
   },
   {
     id: 'shrink-grave', title: '収縮：攻撃力が変わってから墓地へ', say: '全てのカードは効果処理後にそのカードが墓地に行くように（攻守の変化）',
