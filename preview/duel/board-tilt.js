@@ -4,7 +4,7 @@
 const P = 900, MS = 350, REST = 26, PLAY = 45, OUT = .12;
 // 手札の3つの見え方（先輩 12-16）：ふだん＝26度／操作の形＝40度（上へずらして縮め、下に空きを作る）／卓を見る形＝ほぼ真上（7度）。演出の45度はどの形でも同じ
 const HV_DEG = { normal: REST, ops: 40, look: 7 };
-let hv = 'normal', hvFitC = null;
+let hv = 'normal', hvFitC = null, hvFitM = null;
 const restDeg = () => HV_DEG[hv];
 let deg = REST, anim = null, pend = null, fit = null;   // pend＝始めると決めたが、まだ最初のコマが来ていない動き（行き先はもう盤面に入れてある）
 /** 3Dデモ・見本の画面は、その画面の側で傾けるので何もしない */
@@ -75,6 +75,15 @@ function hvFit(b, r, d, dy, cy) {
   if (s0 && getComputedStyle(s0).position === 'fixed') { const q = s0.getBoundingClientRect(); if (q.top > top0 + 80) bot0 = Math.min(bot0, q.top - 4); }
   const key = [hv, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(top0), Math.round(bot0)].join();
   if (hvFitC && hvFitC.key === key) return hvFitC;
+  // 残り表124（12-24）：下の欄の高さ（bot0）だけが変わった時（召喚・トークン・「処理へ」・NEXT の後にボタンが増減する）、卓の置き場の四角を全部測り直していた（4倍の時で約140ms）。
+  // 置き場の形（角度・卓の大きさ・画面の大きさ・遠近の中心）が同じ間は、測った値を使い回し、大きさとずらしだけ計算し直す
+  const mk = [hv, d, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, dy.toFixed(1), Math.round(cy), b.style.getPropertyValue('--fm')].join();
+  const mm = hvFitM && hvFitM.key === mk && hvFitM.b === b && hvFitM.old === b._old ? hvFitM : hvFit0(b, d, dy, cy, mk);
+  const k = Math.max(.3, Math.min(mm.kw, (bot0 - top0) / Math.max(1, mm.hi - mm.lo)));
+  hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (mm.lo + mm.hi) / 2 };
+  return hvFitC;
+}
+function hvFit0(b, d, dy, cy, mk) {
   const back = oldLay(b);   // ズーム率は、置き場を前の位置に置いて測る
   const kw0 = fitOf(b, d, dy), q = b.getBoundingClientRect(), lo = q.top - cy, hi = q.bottom - cy;
   // 操作の形・卓を見る形では、デッキ・EX・墓地の札と数字まで、卓の全部が画面の横幅に入る大きさにする
@@ -88,9 +97,8 @@ function hvFit(b, r, d, dy, cy) {
     far = Math.max(far, f2);
   }
   const kw = far > 0 ? Math.min(kw0, (innerWidth / 2 - 6) / far) : kw0;
-  const k = Math.max(.3, Math.min(kw, (bot0 - top0) / Math.max(1, hi - lo)));
-  hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (lo + hi) / 2 };
-  return hvFitC;
+  hvFitM = { key: mk, b, old: b._old, kw, lo, hi };
+  return hvFitM;
 }
 /** 残り表40番（12-23）：390×664 などの背の低いスマホで、ふだんの形の卓の下の段（自分の魔法・罠と山）が手札の台に隠れていた。
  * 手札の台が開いている時、ふだんの大きさで卓の下の端が台の上の端より下に来る時だけ、卓の上の端はそのままに、下の端が台の上に来る大きさへ縮める。重ならない画面（844・PC）は今までどおり */
@@ -146,7 +154,7 @@ export function tiltTo(b, play) { return go(b, play ? PLAY : restDeg()); }
 /** 手札の見え方を変える（'normal' | 'ops' | 'look'）。演出の間は覚えるだけで、演出が終わって角度が戻る時に反映される */
 export function setHv(b, mode) {
   if (!HV_DEG[mode] || hv === mode) return Promise.resolve();
-  hv = mode; hvFitC = null;
+  hv = mode; hvFitC = null; hvFitM = null;
   return deg === PLAY ? Promise.resolve() : go(b, restDeg());
 }
 export const hvMode = () => hv;
