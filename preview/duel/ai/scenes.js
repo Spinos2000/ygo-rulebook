@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-1000-bb38aa7f56';
-import { CARD_POOL } from '../data/cardpool.js?v=20261224-1000-bb38aa7f56';
-import { DECKS } from '../data/decks.js?v=20261224-1000-bb38aa7f56';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-1015-9b8df7ecd4';
+import { CARD_POOL } from '../data/cardpool.js?v=20261224-1015-9b8df7ecd4';
+import { DECKS } from '../data/decks.js?v=20261224-1015-9b8df7ecd4';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -78,6 +78,12 @@ export const SCENES          = [
     check: 'リバースの表示とコントロールが移る動きが分かる。文字が切れない',
     first: 0, turn: 3, sides: [{ hand: ['5431', FILLER], mzone: [{ code: '5035', down: true }] }, { mzone: ['6118'], hand: [FILLER] }],
     steps: [{ name: '太陽の書を発動', spec: { do: 'activate', code: '5431' }, shots: [0, 500, 1000, 1800, 2800, 4200, 6000, 8000] }],
+  },
+  {
+    id: 'token-goat', title: 'トークンが出る重さ：スケープ・ゴート（羊トークン4体）', say: '12-24 先輩「どのデッキもトークンが出る時やたら重い」。演出係の測り用',
+    check: '羊トークンが4体、自分の場に出る。出る時にコマが止まらない',
+    first: 0, turn: 3, sides: [{ hand: ['4818', FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'スケープ・ゴートを発動', spec: { do: 'activate', code: '4818' }, shots: [0, 1000, 2800, 4200, 6000, 8000, 10000] }],
   },
   {
     id: 'mc-ojama', title: 'マリクリバース：おジャマトリオ（相手の場におジャマトークン3体）', say: '12-23 先輩の目の点検：相手の場に守備表示のおジャマトークン3体',
