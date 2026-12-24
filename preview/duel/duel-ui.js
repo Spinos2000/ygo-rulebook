@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-0836-22323de898';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261224-1000-bb38aa7f56';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -1089,7 +1089,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 /* 名前の板 */
 :is(#board, .fly-layer) .zone > .card:not(.back) .top { display: flex; left: 5%; right: 5%; top: 3.6%; height: 9.2%; padding: 0 .08em 0 .1em; gap: .05em; align-items: center; border-radius: .03em; border: .02em solid rgba(0,0,0,.7);
   background: linear-gradient(180deg, rgba(255,236,190,.55), rgba(255,220,150,.15) 45%, rgba(0,0,0,.12) 55%, rgba(255,220,150,.2)); box-shadow: inset 0 0 .06em rgba(0,0,0,.4) }
-:is(#board, .fly-layer) .zone > .card:not(.back) .top .n { font-family: 'Shippori Mincho B1', var(--body), serif; font-weight: 800; font-size: .5em; line-height: 1; color: #151210; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: clip; display: block }
+:is(#board, .fly-layer) .zone > .card:not(.back) .top .n { font-family: 'Shippori Mincho B1', var(--body), serif; font-weight: 800; font-size: calc(.5em * min(1, 11.5 / var(--nl, 1))); line-height: 1; color: #151210; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: clip; display: block }
 :is(#board, .fly-layer) .zone > .card.f-spell .top .n, :is(#board, .fly-layer) .zone > .card.f-trap .top .n { color: #fff; text-shadow: 0 .03em 0 rgba(0,0,0,.7) }
 /* 属性：金の輪に色の玉と一文字 */
 :is(#board, .fly-layer) .zone > .card:not(.back) .at { width: 2.5em; height: 2.5em; line-height: 2.5em; font-size: .29em; padding: 0; border: none; border-radius: 50%; flex: none; text-align: center; color: #fff; font-weight: 800; text-shadow: 0 0 .25em #000;
@@ -1257,6 +1257,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @media (prefers-reduced-motion: reduce) { .pm, .pm > i { animation: none } }
 .zone-tip.top-line { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 12px; left: 332px; transform: none; max-width: max(380px, calc(100vw - 332px - 160px)); padding: 5px 18px; z-index: 60 }
 .zone-tip.top-line small { overflow-wrap: anywhere }
+.dock.pc-pend .dock-status { visibility: hidden } /* 残り表100：PCで自分が選ぶ間、卓の下の案内は出さない（右の欄に同じ案内） */
 .zone-tip .fp-btns { display: flex; gap: 8px; justify-content: center; margin-top: 6px }
 .zone-tip .fp-btns .btn { min-height: 36px; pointer-events: auto }
 .zone-tip .fp-btns .btn:not(.primary) { color: #fff; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.55); font-weight: 800; min-width: 120px } /* 残り表95：［選ばない］が白い地に白い文字で読めなかった。手札の扇の［ひとつ戻す］と同じ、暗い帯の上の白い文字・白い枠 */
@@ -1704,7 +1705,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261224-0836</p>
+    <p class="menu-note ver">版：20261224-1000</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
