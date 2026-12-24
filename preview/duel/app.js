@@ -1,31 +1,31 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261225-0227-fc1e7e6bda'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261225-0227-fc1e7e6bda';
-import { fullThink } from './ai/levels.js?v=20261225-0227-fc1e7e6bda';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261225-0227-fc1e7e6bda';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261225-0227-fc1e7e6bda';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261225-0227-fc1e7e6bda';
-import { createFxPlugin } from './fx-plugin.js?v=20261225-0227-fc1e7e6bda';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261225-0227-fc1e7e6bda';
-import { sigKey } from './sig.js?v=20261225-0227-fc1e7e6bda';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261225-0227-fc1e7e6bda';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261225-0227-fc1e7e6bda';
-import { firstEntrance } from './aces.js?v=20261225-0227-fc1e7e6bda';
-import { RULINGS } from './data/rulings.js?v=20261225-0227-fc1e7e6bda';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261225-0227-fc1e7e6bda';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261225-0227-fc1e7e6bda';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261225-0227-fc1e7e6bda';
+import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261225-0245-2e9f754005'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261225-0245-2e9f754005';
+import { fullThink } from './ai/levels.js?v=20261225-0245-2e9f754005';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261225-0245-2e9f754005';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261225-0245-2e9f754005';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261225-0245-2e9f754005';
+import { createFxPlugin } from './fx-plugin.js?v=20261225-0245-2e9f754005';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261225-0245-2e9f754005';
+import { sigKey } from './sig.js?v=20261225-0245-2e9f754005';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261225-0245-2e9f754005';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261225-0245-2e9f754005';
+import { firstEntrance } from './aces.js?v=20261225-0245-2e9f754005';
+import { RULINGS } from './data/rulings.js?v=20261225-0245-2e9f754005';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261225-0245-2e9f754005';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261225-0245-2e9f754005';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261225-0245-2e9f754005';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261225-0227-fc1e7e6bda';
+import { joinSiteRoom } from './net/site-room.js?v=20261225-0245-2e9f754005';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, releasable, releaseBlocked, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261225-0227-fc1e7e6bda';
-import { CARD_POOL } from './data/cardpool.js?v=20261225-0227-fc1e7e6bda';
-import { DECKS } from './data/decks.js?v=20261225-0227-fc1e7e6bda';
-import { SCRIPTS } from './cards/index.js?v=20261225-0227-fc1e7e6bda';
+} from './engine/game.js?v=20261225-0245-2e9f754005';
+import { CARD_POOL } from './data/cardpool.js?v=20261225-0245-2e9f754005';
+import { DECKS } from './data/decks.js?v=20261225-0245-2e9f754005';
+import { SCRIPTS } from './cards/index.js?v=20261225-0245-2e9f754005';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -1711,7 +1711,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261225-0227-fc1e7e6bda', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261225-0245-2e9f754005', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2391,7 +2391,7 @@ function toastDropNo() {
 }
 function toast(msg, bad) {
   const t = $('#toast'); if (!t) return;
-  if (bad && msg.startsWith('置けません') && (fan || castPick || deckCh)) return; // 残り表126（12-25 画面係Y）：待っていた「置けません」は、選ぶ扇・3Dの選びが開いた後は出さない（場面と合わない）
+  if (bad && msg.startsWith('置けません') && (fan || castPick || deckCh || aim)) return; /* 137番：狙い（矢印）の間も出さない */ // 残り表126（12-25 画面係Y）：待っていた「置けません」は、選ぶ扇・3Dの選びが開いた後は出さない（場面と合わない）
   const same = !t.hidden && t.textContent === msg;
   const left = !t.hidden && !same ? toastAt + needMs(t.textContent) - performance.now() : 0; // 前のトーストが、まだ読める間に達していない
   if (left > 0 || speechUp() || bannerUp()) { // 知らせの門：前の物が消えてから出す（待つのは最後の1つだけ）
@@ -3063,7 +3063,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261225-0227-fc1e7e6bda';
+const DUEL_BUILD = '20261225-0245-2e9f754005';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-d498e12962';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3673,7 +3673,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261225-0227-fc1e7e6bda')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261225-0245-2e9f754005')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -5575,7 +5575,7 @@ function startAim(u, x, y, ts) {
   layer.innerHTML = `<svg aria-hidden="true"><defs><marker id="aimHead" viewBox="0 0 18 10" refX="15" refY="5" markerWidth="11" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L18,5 L0,9 L4,5 z"/></marker></defs><path class="aim-line" marker-end="url(#aimHead)"/></svg>`
     + `<div class="aim-tip">${spellAct ? '上に払うと矢印のマスに置きます／横に払うと発動⇔セット、押して決定' : targets.length ? '矢印の先のマスへ、上に投げるように払ってください' : ''}</div>`
     + (loose.length ? `<button class="btn primary aim-act" type="button">${esc(defOf(S, u).name)}の効果を発動</button>` : '');
-  $('.droot').appendChild(layer);
+  $('.droot').appendChild(layer); toastDropNo(); // 137番：狙いを始めたら、前の「置けません」（出ている物・待っている物）は消す（知らせは1つずつ）
   const ghost = document.createElement('span');
   ghost.className = faceCls(defOf(S, u)) + ' aim-ghost';
   ghost.innerHTML = faceImg(u, defOf(S, u));
