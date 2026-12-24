@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261225-0137-2f500fde36';
-import { CARD_POOL } from '../data/cardpool.js?v=20261225-0137-2f500fde36';
-import { DECKS } from '../data/decks.js?v=20261225-0137-2f500fde36';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261225-0148-96781d0e81';
+import { CARD_POOL } from '../data/cardpool.js?v=20261225-0148-96781d0e81';
+import { DECKS } from '../data/decks.js?v=20261225-0148-96781d0e81';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -19,6 +19,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                    
                                                                                
                                           
+                                                                                                                                                          
  
 /** 手の書き方：{ do:'activate', code } など。answer は選択待ちへの答え */
                   
@@ -45,7 +46,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                               
                                                      
                                                    
-                                                                                                                                                                                    
+                                                                                                                                                                                                                                 
                                       
                 
                 
@@ -89,7 +90,7 @@ export const SCENES          = [
     id: 'mc-ojama', title: 'マリクリバース：おジャマトリオ（相手の場におジャマトークン3体）', say: '12-23 先輩の目の点検：相手の場に守備表示のおジャマトークン3体',
     check: 'トークンが3体、相手の場に出る。何が起きたか分かる',
     first: 0, turn: 3, sides: [{ hand: ['5738', FILLER], set: ['5738'] }, { hand: [FILLER] }],
-    steps: [{ name: 'おジャマトリオを発動', spec: { do: 'activate', code: '5738' }, shots: [0, 500, 1000, 1800, 2800, 4200, 6000] }],
+    steps: [{ name: 'おジャマトリオを発動', spec: { do: 'activate', code: '5738' }, shots: [0, 1000, 2800, 4200, 6000, 7000, 8000, 8500, 9000, 9500, 10000, 10500, 11000, 12000, 13500] }],
   },
   {
     id: 'mc-seal', title: 'マリクリバース：生贄封じの仮面（お互いリリースできない）', say: '12-23 先輩の目の点検：生贄封じの仮面を発動した後、アドバンス召喚ができない',
@@ -860,6 +861,27 @@ export const SCENES          = [
     real: { decks: ['dno12', '5m2qcka'], seed: 12 }, both: true, first: 1, sides: [{}, {}],
     steps: [{ name: '自動で進む', spec: { do: 'wait' }, shots: [10000, 20000, 30000, 40000, 50000, 60000, 75000, 90000] }],
   },
+  // 制作システム監査官5代目 12-24：130番・135番を門で必ず回す場面（即時修正担当の写しから。門 gate-play が1回ずつ回す）
+  {
+    id: 'pick-2rows', hold: true, title: '選ぶ印：上と下の2列に対象（サンダー・ブレイク）', say: '12-24 先輩「ダイヤが枠より下になっているのを修正。」',
+    check: '自分と相手の、モンスターの列と魔法・罠の列の両方に札があり、自分のモンスターの列と魔法・罠の列の両方に選べるダイヤが出て、どのダイヤも上の枠に隠れず、全部見える',
+    first: 0, turn: 3, sides: [{ mzone: ['6118', '4041', '6118'], set: ['5544'], up: ['6215', '6215'], hand: [FILLER, FILLER] }, { mzone: ['6118', '4041', '6118'], up: ['6215', '6215', '6215'], hand: [FILLER] }],
+    steps: [{ name: 'サンダー・ブレイクを発動', spec: { do: 'activate', code: '5544' }, shots: [800] },
+      { name: '捨てる手札を、これを選ぶ（1）', spec: { do: 'tap', sel: '[data-hnpick]', optional: true }, shots: [800, 1500] }],
+  },
+  {
+    id: 'pick-gy10', title: '選ぶ所（扇）：墓地の10枚から1枚選ぶ（デスグレムリン）。指で払うと付いてきて、速く払うと何枚も進む', say: '先輩 12-24「墓地のカード選択の時本当にスクロールしづらい。」',
+    check: '払った指に札が付いてくる。速く払うと何枚も進み、札1枚ずつにぴたっと止まる。端まで送れて、1枚目と10枚目を選べる',
+    hold: true, sides: [{ hand: ['5431', FILLER], mzone: [{ code: '5359', down: true }], gy: ['4041', '6118', '7094', '4842', '4909', '4355', '4861', '6215', '4007', '6661'] }, { hand: [FILLER] }],
+    steps: [{ name: '太陽の書を発動', spec: { do: 'activate', code: '5431' }, shots: [1500] },
+      { name: '裏側のデスグレムリンを選ぶ', spec: { do: 'answer', pick: ['5359'] }, shots: [1500, 3500] }],
+  },
+  {
+    id: 'pick-discard7', hold: true, title: '選ぶ所（扇）：捨てる手札を7枚から選ぶ（サンダー・ブレイクのコスト）。真ん中の大きな札がいちばん手前', say: '先輩 12-24 155番「選ぶ扇で、真ん中の大きな札が両隣の下に潜る」（監査官5代目：門と precheck の⑭で見る）',
+    check: '扇の真ん中の札が、どこへ送っても両隣より手前。外の札ほど奥',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], set: ['5544'], hand: ['4041', '6118', '7094', '4842', '4909', '4355', '4861'] }, { mzone: ['6118', '4041'], hand: [FILLER] }],
+    steps: [{ name: 'サンダー・ブレイクを発動', spec: { do: 'activate', code: '5544' }, shots: [800, 1500] }],
+  },
 ];
 
 export const sceneOf = (id        )                    => SCENES.find(s => s.id === id);
@@ -898,7 +920,7 @@ export function buildScene(sc       )            {
     for (const code of side.gy || []) moveCard(s, take(code), 'gy');
   }
   // 山の一番上（12-24 ルール係・60番）：左が一番上なので、右から順に上へ積む
-  for (const p of [0, 1]) [...(sc.sides[p].top || [])].reverse().forEach(t => { const code = typeof t === 'string' ? t : t.code, fromOpp = typeof t !== 'string' && t.from === 'opp', owner = (fromOpp ? 1 - p : p); const u = s.players[owner].deck.find(x => s.cards[x].code === code); if (u === undefined) throw new Error(`場面の山の上の札がない: ${code}`); moveCard(s, u, 'deck', { pile: p, faceUp: fromOpp }); if (fromOpp) s.cards[u].pub = true; });
+  for (const p of [0, 1]              ) [...(sc.sides[p].top || [])].reverse().forEach(t => { const code = typeof t === 'string' ? t : t.code, fromOpp = typeof t !== 'string' && t.from === 'opp', owner = (fromOpp ? 1 - p : p)            ; const u = s.players[owner].deck.find(x => s.cards[x].code === code); if (u === undefined) throw new Error(`場面の山の上の札がない: ${code}`); moveCard(s, u, 'deck', { pile: p, faceUp: fromOpp }); if (fromOpp) s.cards[u].pub = true; });
   s.turn = sc.turn ?? 3;
   if (sc.lp) { s.players[0].lp = sc.lp[0]; s.players[1].lp = sc.lp[1]; }
   s.turnPlayer = sc.first ?? 0;
