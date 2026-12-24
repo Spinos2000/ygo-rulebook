@@ -9,7 +9,10 @@ const RATE = 44100;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', spark: '877981__qvantor__whoosh-magic-sparkle.wav', flap: '389633__stubb__wing-flap-2.mp3' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const giveWay = () => new Promise(ok => setTimeout(ok, 0));   // 重い音の計算の合間に、画面へ道を譲る（残り表7・8番：押した後の0.3秒超の止まり。音は同じ）
+/** 重い音の計算の合間に、画面へ道を譲る（残り表7・8・演出係 12-24「リビングデッドでいつもフリーズ」）。順番待ちの列に並べて、次の重い計算との間に必ず1コマ描かせる（今までは2つの計算が続けて走って200msを超えて止まっていた）。音は同じ */
+let giveTail = Promise.resolve();
+const frameYield = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
+const giveWay = () => (giveTail = giveTail.then(frameYield));
 const PEAK = { a: .66, b: .94, pad: .17, ui: .15 };   // 重なっても 0.96 を超えない配分（一番大きいのは B の叩きつけ）
 
 /** 人の声（「あー」）らしい倍音の強さ。f0＝基の高さ */
@@ -29,13 +32,18 @@ function onsets(buf, want = 10) {
   return picked.map(x => Math.max(0, x.t - .012));
 }
 
-/** 音を並べる道具一式。ctx は OfflineAudioContext。seed を変えると細かい音の散り方が変わる */
+/** 残響の波形は毎回同じ数列。1回だけ計算して、あとは写す（kit は1回の発動で7回作られ、計算のたびに100ms近く止まっていた）。計算も片耳ずつ画面に道を譲りながら先に済ませておく（irWarm）。音は同じ */
+const IR = { kit: { secs: 2.4, fill: (d, ch) => { let s = 911 + ch * 37, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .65 * Math.exp(-i / (RATE * .8)) + .08; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * .7)) * (i < 700 ? i / 700 : 1); } } } };
+const irCache = {};
+const irBuild = (key, ch) => { const c = irCache[key] ||= []; if (!c[ch]) { const d = new Float32Array(Math.ceil(IR[key].secs * RATE)); IR[key].fill(d, ch); c[ch] = d; } return c[ch]; };
+const impulse = (ctx, key) => { const b = ctx.createBuffer(2, Math.ceil(IR[key].secs * RATE), RATE); b.copyToChannel(irBuild(key, 0), 0); b.copyToChannel(irBuild(key, 1), 1); return b; };
+const irWarm = async () => { for (const key of Object.keys(IR)) for (const ch of [0, 1]) { await giveWay(); irBuild(key, ch); } };
+
 function kit(ctx, src, seed) {
   const R = n => H(n + seed);
   const bus = ctx.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = 11000; bus.connect(ctx.destination); // 耳に痛い高音を削る
   // 残響（計算で作ったインパルス：低い音が長く残り、高い音は早く消える）
-  const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(2.4 * RATE), RATE);
-  for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let s = 911 + ch * 37, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .65 * Math.exp(-i / (RATE * .8)) + .08; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * .7)) * (i < 700 ? i / 700 : 1); } }
+  const verb = ctx.createConvolver(), vbuf = impulse(ctx, 'kit');
   verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = .55; verb.connect(wet).connect(bus);
   const toBus = (node, rv = 0) => { node.connect(bus); if (rv > 0) { const r = ctx.createGain(); r.gain.value = rv; node.connect(r).connect(verb); } };
   const panner = v => { const p = ctx.createStereoPanner(); p.pan.value = clamp(v, -1, 1); return p; };
@@ -304,6 +312,7 @@ async function makeUi(src, seed) { await giveWay();
 
 async function build(T, lead, seed) {
   const ctx = offline(1), src = {};
+  await irWarm();   // 残響の波形を先に、片耳ずつ作っておく
   await Promise.all(Object.entries(FILES).map(async ([key, f]) => {
     const res = await fetch(new URL('sfx/' + f, import.meta.url)); if (!res.ok) throw new Error('音が読めません ' + f);
     src[key] = await ctx.decodeAudioData(await res.arrayBuffer());

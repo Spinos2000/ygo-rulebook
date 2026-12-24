@@ -8,7 +8,10 @@ const RATE = 44100;
 const FILES = { boom: '856174__brktkrgll__sub-rumble.mp3', rumble: '431390__epicdude959__short-increasing-rumble.mp3', wind: '735350__vrymaa__wind-storm.mp3', hollow: '453850__kyles__wind-suck.mp3', whoosh: '446010__slavicmagic__backwards-whoosh.mp3', cards: '767310__hano-van-dalen__cards-dropping.mp3', spark: '877981__qvantor__whoosh-magic-sparkle.wav' };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const giveWay = () => new Promise(ok => setTimeout(ok, 0));   // 重い音の計算の合間に、画面へ道を譲る（残り表7・8番：押した後の0.3秒超の止まり。音は同じ）
+/** 重い音の計算の合間に、画面へ道を譲る（残り表7・8・演出係 12-24「リビングデッドでいつもフリーズ」）。順番待ちの列に並べて、次の重い計算との間に必ず1コマ描かせる（今までは2つの計算が続けて走って200msを超えて止まっていた）。音は同じ */
+let giveTail = Promise.resolve();
+const frameYield = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
+const giveWay = () => (giveTail = giveTail.then(frameYield));
 const PEAK = { a: .46, b: .94, pad: .17, ui: .15 };   // 重なっても 0.96 を超えない配分（一番大きいのは B の召喚の決め音）
 
 /** 人の声（「あー」）らしい倍音の強さ。f0＝基の高さ */
@@ -28,13 +31,23 @@ function onsets(buf, want = 10) {
   return picked.map(x => Math.max(0, x.t - .012));
 }
 
+/** 残響の波形は、seed に関係なく毎回同じ数列。1回だけ計算して、あとは写す（kit・tools は1回の発動で5回作られ、計算のたびに100ms近く止まっていた）。
+ *  計算も、片耳ずつ画面に道を譲りながら先に済ませておく（irWarm）。音は同じ */
+const IR = {
+  kit: { secs: 2.4, fill: (d, ch) => { let s = 911 + ch * 37, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .65 * Math.exp(-i / (RATE * .8)) + .08; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * .7)) * (i < 700 ? i / 700 : 1); } } },
+  tools: { secs: 2.8, fill: (d, ch) => { let s = 1511 + ch * 41, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; lp += (s / 1073741824 - 1 - lp) * .22; d[i] = lp * Math.exp(-i / (RATE * .85)) * (i < 1200 ? i / 1200 : 1); } } },
+};
+const irCache = {};
+const irBuild = (key, ch) => { const c = irCache[key] ||= []; if (!c[ch]) { const d = new Float32Array(Math.ceil(IR[key].secs * RATE)); IR[key].fill(d, ch); c[ch] = d; } return c[ch]; };
+const impulse = (ctx, key) => { const b = ctx.createBuffer(2, Math.ceil(IR[key].secs * RATE), RATE); b.copyToChannel(irBuild(key, 0), 0); b.copyToChannel(irBuild(key, 1), 1); return b; };
+const irWarm = async () => { for (const key of Object.keys(IR)) for (const ch of [0, 1]) { await giveWay(); irBuild(key, ch); } };
+
 /** 音を並べる道具一式。ctx は OfflineAudioContext。seed を変えると細かい音の散り方が変わる */
 function kit(ctx, src, seed) {
   const R = n => H(n + seed);
   const bus = ctx.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = 11000; bus.connect(ctx.destination); // 耳に痛い高音を削る
   // 残響（計算で作ったインパルス：低い音が長く残り、高い音は早く消える）
-  const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(2.4 * RATE), RATE);
-  for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let s = 911 + ch * 37, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .65 * Math.exp(-i / (RATE * .8)) + .08; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * .7)) * (i < 700 ? i / 700 : 1); } }
+  const verb = ctx.createConvolver(), vbuf = impulse(ctx, 'kit');
   verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = .55; verb.connect(wet).connect(bus);
   const toBus = (node, rv = 0) => { node.connect(bus); if (rv > 0) { const r = ctx.createGain(); r.gain.value = rv; node.connect(r).connect(verb); } };
   const panner = v => { const p = ctx.createStereoPanner(); p.pan.value = clamp(v, -1, 1); return p; };
@@ -157,8 +170,7 @@ function grind(k, ctx, out, at, env, cut, { pan = 0, rv = .2, grain = .022, hp =
 /** kit に grind を足した道具一式 */
 function tools(ctx, src, seed) {
   const k = kit(ctx, src, seed);
-  const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(2.8 * RATE), RATE);   // 墓地の広い残響
-  for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let s = 1511 + ch * 41, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; lp += (s / 1073741824 - 1 - lp) * .22; d[i] = lp * Math.exp(-i / (RATE * .85)) * (i < 1200 ? i / 1200 : 1); } }
+  const verb = ctx.createConvolver(), vbuf = impulse(ctx, 'tools');   // 墓地の広い残響
   verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = .5; verb.connect(wet).connect(ctx.destination);
   const out = (node, rv) => { node.connect(ctx.destination); if (rv > 0) { const r = ctx.createGain(); r.gain.value = rv; node.connect(r).connect(verb); } };
   return { ...k, grind: (at, env, cut, o) => grind(k, ctx, out, at, env, cut, o) };
@@ -256,16 +268,18 @@ async function partB(src, T, seed) { await giveWay();
 }
 
 /* ---------- pad：選んでいる間の、墓場の風と低い気配（つなぎ目の無い8秒の繰り返し） ---------- */
-function makePad(ac, seed) {
+async function makePad(ac, seed) {
   const RATE = 22050, L = 8, N = L * RATE, buf = ac.createBuffer(2, N, RATE), out = [buf.getChannelData(0), buf.getChannelData(1)], TAU = Math.PI * 2;
   const whole = f => Math.round(f * L) / L;
   // 低いうなり（半音ずれた2本のうなり）
   for (const [f, vol, sw] of [[41.2, .42, 1], [43.65, .3, 2], [82.4, .09, 3], [123.47, .035, 2]]) { const hz = whole(f); for (let n = 0; n < N; n++) { const t = n / RATE, v = Math.sin(TAU * hz * t) * vol * (.72 + .28 * Math.sin(TAU * sw * t / L + f)); out[0][n] += v; out[1][n] += v; } }
   // 風：高さがゆっくり上下する帯の雑音（1周ならしてから2周目を使うので、端がつながる）
   for (let c = 0; c < 2; c++) {
+    await giveWay();   // 1本ずつ画面に道を譲る（1回で約100ms止まっていた）
     const raw = new Float32Array(N); let s = 6100 + c * 91 + (seed * 11 | 0); for (let n = 0; n < N; n++) { s = (s * 48271) % 2147483647; raw[n] = s / 1073741824 - 1; }
     for (const [base, sweep, cyc, vol, q] of [[420, 160, 1 + c, .5, .09], [950, 380, 3 - c, .2, .06]]) {
       let low = 0, band = 0;
+      await giveWay();
       for (let pass = 0; pass < 2; pass++) for (let n = 0; n < N; n++) {
         const w = TAU * cyc * n / N, f = 2 * Math.sin(Math.PI * (base + sweep * Math.sin(w + c * 2)) / RATE);
         low += f * band; const high = raw[n] - low - q * 2 * band; band += f * high;
@@ -291,12 +305,13 @@ async function makeUi(src, seed) { await giveWay();
 
 async function build(T, lead, seed) {
   const ctx = offline(1), src = {};
+  await irWarm();   // 残響の波形を先に、片耳ずつ作っておく
   await Promise.all(Object.entries(FILES).map(async ([key, f]) => {
     const res = await fetch(new URL('sfx/' + f, import.meta.url)); if (!res.ok) throw new Error('音が読めません ' + f);
     src[key] = await ctx.decodeAudioData(await res.arrayBuffer());
   }));
   const [a, ui] = await Promise.all([partA(src, T, lead, seed), makeUi(src, seed)]);
-  const mixed = { a, ui, b: null, pad: makePad(ctx, seed) };
+  const mixed = { a, ui, b: null, pad: await makePad(ctx, seed) };
   mixed.rest = partB(src, T, seed).then(b => (mixed.b = b)).catch(e => console.warn('召喚の効果音：', e.message));   // 選ぶ所までに出来ていればよい
   return mixed;
 }
