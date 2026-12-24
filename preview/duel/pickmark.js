@@ -5,7 +5,7 @@
 //   印はその絵を CSS の steps で回すだけ（印ごとの GL・canvas は持たない＝軽い）。描けない端末（3Dが使えない・読み込めない）は、今までの平らなダイヤのまま。
 const HTML = '<span class="pm" aria-hidden="true"><i></i></span>';
 
-const FRAMES = 24, FW = 34, FH = 44, PX = 3;   // 1コマ＝CSSの 34×44px（画面の細かさ3倍で描く）
+const FRAMES = 24, FW = 30, FH = 40, PX = 4;   // 1コマ＝CSSの 30×40px（画面の細かさ4倍で描く）。盤では札の幅の約3分の1に縮めて出す（130b）
 const LOOKS = {
   on: { prop: '--pm-on', color: 0xc9b0ff, emissive: 0x7a38ff, glow: 'rgba(166,112,255,.95)' },   // ディメンションの結晶と同じ紫
   sel: { prop: '--pm-sel', color: 0xbfe0ff, emissive: 0x1f8cff, glow: 'rgba(90,180,255,.95)' },   // 選んだ印：同じ結晶の青
@@ -16,7 +16,7 @@ export function prepareGems() {
   if (sheets) return sheets;
   return sheets = (async () => {
     try {
-      const { THREE, environment } = await import('./lab-3d.js?v=20261225-0115-a7b47ce00e');
+      const { THREE, environment } = await import('./lab-3d.js?v=20261225-0119-2d99230066');
       const cv = document.createElement('canvas'); cv.width = FW * PX; cv.height = FH * PX;
       const renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, premultipliedAlpha: true }); renderer.setPixelRatio(1); renderer.setSize(FW * PX, FH * PX, false); renderer.setClearColor(0x000000, 0);
       const scene = new THREE.Scene(); scene.environment = environment(renderer);
@@ -24,19 +24,24 @@ export function prepareGems() {
       const cam = new THREE.PerspectiveCamera(26, FW / FH, .1, 50); cam.position.set(0, 1.5, 6.6); cam.lookAt(0, .05, 0);
       // コマ落ち 12-23：先に全部の宝石を出して、シェーダーを裏で組み立てる（1種類ごとに作って捨てると、毎回その場で組み立て直していた）。描くのは1種類ずつ、間に1コマ譲る
       const gems = Object.keys(LOOKS).map(k => { const L = LOOKS[k], mat = new THREE.MeshStandardMaterial({ color: L.color, metalness: .45, roughness: .2, emissive: L.emissive, emissiveIntensity: 1.15, flatShading: true });
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), mat); gem.scale.set(.86, 1.3, .86); scene.add(gem); return { k, L, mat, gem }; });
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), mat); gem.scale.set(.86, 1.3, .86); scene.add(gem);
+        gem.add(new THREE.LineSegments(new THREE.EdgesGeometry(gem.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85 }))); // 130b：面の境目に白い縁（ふちの光）
+        return { k, L, mat, gem }; });
       try { await renderer.compileAsync(scene, cam); } catch { /* 先に組み立てるのは任意 */ }
       for (const o of gems) o.gem.visible = false;
       const frameOff = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
       for (const { L, mat, gem } of gems) {
         await frameOff(); gem.visible = true;
         const sheet = document.createElement('canvas'); sheet.width = FW * PX * FRAMES; sheet.height = FH * PX; const g = sheet.getContext('2d');
-        for (let i = 0; i < FRAMES; i++) { gem.rotation.y = i / FRAMES * Math.PI * 2 + .3; renderer.render(scene, cam); g.drawImage(cv, i * FW * PX, 0); }
+        const gw = FW * PX * .78, gh = FH * PX * .78, gx = (FW * PX - gw) / 2, gy = FH * PX * .03; // 130b：結晶は1コマの上寄り、下に影の場所を空ける
+        for (let i = 0; i < FRAMES; i++) { gem.rotation.y = i / FRAMES * Math.PI * 2 + .3; renderer.render(scene, cam); const ox = i * FW * PX;
+          { const cx = ox + FW * PX / 2, cy = FH * PX * .9, rg = g.createRadialGradient(cx, cy, 0, cx, cy, FW * PX * .3); rg.addColorStop(0, 'rgba(0,0,0,.7)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.translate(cx, cy); g.scale(1, .32); g.translate(-cx, -cy); g.fillStyle = rg; g.fillRect(ox, cy - FW * PX * .3, FW * PX, FW * PX * .6); g.restore(); } // 下に落ちる小さな影
+          g.save(); g.shadowColor = L.glow; g.shadowBlur = 6 * PX; g.drawImage(cv, ox + gx, gy, gw, gh); g.restore(); g.drawImage(cv, ox + gx, gy, gw, gh); } // ふちの光のにじみ＋結晶
         gem.visible = false; scene.remove(gem); mat.dispose(); gem.geometry.dispose();
         const url = await new Promise(r => sheet.toBlob(b => r(b ? URL.createObjectURL(b) : ''), 'image/png'));
         if (url) { const st = document.documentElement.style; st.setProperty(L.prop, `url(${url})`); st.setProperty(L.prop + '-glow', L.glow); }
       }
-      { const st = document.documentElement.style; st.setProperty('--pm-w', FW + 'px'); st.setProperty('--pm-h', FH + 'px'); st.setProperty('--pm-top', '-42px'); st.setProperty('--pm-end', -FW * FRAMES + 'px'); st.setProperty('--pm-clip', 'none'); st.setProperty('--pm-bs', FW * FRAMES + 'px ' + FH + 'px'); st.setProperty('--pm-spin', 'pmSpin 1.7s steps(' + FRAMES + ') infinite'); }
+      { const st = document.documentElement.style; st.setProperty('--pm-w', FW + 'px'); st.setProperty('--pm-h', FH + 'px'); st.setProperty('--pm-top', '-38px'); st.setProperty('--pm-end', (FRAMES / (FRAMES - 1) * 100).toFixed(4) + '%'); st.setProperty('--pm-clip', 'none'); st.setProperty('--pm-bs', FRAMES * 100 + '% 100%'); /* 130b：割合で持つ（盤で小さく出しても、コマがずれない） */ st.setProperty('--pm-spin', 'pmSpin 1.7s steps(' + FRAMES + ') infinite'); }
       renderer.dispose(); renderer.forceContextLoss();
       return true;
     } catch (e) { console.warn('[ダイヤ] 立体の結晶を作れないので、平らなダイヤのまま', e && e.message); return false; }
