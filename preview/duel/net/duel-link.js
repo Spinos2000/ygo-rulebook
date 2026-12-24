@@ -4,10 +4,10 @@
 // - 部屋の部品（Room）は、サイトの room().join(name) と同じ形（presence・onPeers・leave）。
 //   本番ではサイトの Firestore の部屋を、試す時は下の「手元の部屋」を渡す
 // - 2台とも全部の情報を持つ作り（MASTERの決定）。相手の手札・伏せカードを画面で見せないのは画面の仕事
-import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261224-1401-0cec136c13';
-import { answerCandidates } from '../ai/cpu.js?v=20261224-1401-0cec136c13';
-import { CARD_POOL } from '../data/cardpool.js?v=20261224-1401-0cec136c13';
-import { DECKS } from '../data/decks.js?v=20261224-1401-0cec136c13';
+import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261224-1412-9eab202cf9';
+import { answerCandidates } from '../ai/cpu.js?v=20261224-1412-9eab202cf9';
+import { CARD_POOL } from '../data/cardpool.js?v=20261224-1412-9eab202cf9';
+import { DECKS } from '../data/decks.js?v=20261224-1412-9eab202cf9';
                                                                       
 
 /* ===================== 部屋（サイトの room() と同じ形） ===================== */
@@ -86,7 +86,7 @@ export function tabRoom(name        , uid        )       {
 
 /** お試し版・本番を作る時（scripts/build.mjs）に、できあがった .js ぜんぶの指紋をここに書きこむ（手元では 'dev'）。
  *  画面（app.js）にも同じ指紋が書かれるので、卓を開いた時に「app.js の指紋」とこれが同じか比べる（ちがえばページを読み直す） */
-export const BUILD_FP = 'net-7f6dd19a53';
+export const BUILD_FP = 'net-d498e12962';
 
 /* ===================== エンジンの指紋 ===================== */
 /**
@@ -130,6 +130,8 @@ export function inOrder(s           , a        )         {
 /** 見張りの時計がこれより長く止まっていたら「この端末が寝ていた」とみなして、待ち時間を数え直す。
  *  裏に回ったタブの時計は1分に1回まで間引かれる（Chrome）ので、それより長くする。「いなくなった」までの時間の半分より長くはしない（t20：間引きのたびに数え直して、3時間たっても「いなくなった」にならなかった） */
 export const SLEPT_MS = 90000;
+/** 相手が「画面を閉じた」と書いていった時は、いなくなったと決めるまで長く待つ（12-24：閉じている間は止まるので、相手を待たせる形。勝手に終わらせない） */
+export const HID_AWAY_MS = 600000;
 
 export function stateCheck(s           )         {
   const pl = s.players.map(P => [P.lp, P.hand, P.deck.length, P.mzone, P.szone, P.fzone, P.gy, P.banished]);
@@ -298,7 +300,7 @@ export class DuelLink {
    *  30秒ごとの書きこみとは分けて見るので、画面の「あと 0:00」と終わりの知らせがずれない（COLOの気づき：0:00から約8秒の間があった） */
           watchAway() {
     if (this.stopped) return;
-    const now = Date.now(), iv = Math.min(1000, this.o.heartbeatMs ?? 30000), away = this.o.awayMs ?? 180000;
+    const now = Date.now(), iv = Math.min(1000, this.o.heartbeatMs ?? 30000), away0 = this.o.awayMs ?? 180000, away = this.them?.hid ? Math.max(away0, HID_AWAY_MS) : away0;
     // スマホが裏に回る・画面が暗くなるなどで、自分の時計が止まっていた時は、戻ったばかりで相手の新しい知らせがまだ届いていない。
     // その時に「3分たった」と決めつけないよう、待ち時間を今から数え直す（接続が毎回切れる件の対策）
     if (this.lastBeat && now - this.lastBeat > Math.max(iv * 2.5, Math.min(SLEPT_MS, away / 2))) { this.lastSeen = now; if (this.chooserAt) this.chooserAt = now; }
@@ -372,6 +374,7 @@ export class DuelLink {
       const fresh = (d          ) => !!d && Date.now() - (d.at ?? 0) < (this.o.awayMs ?? 180000);
       if (mine && mine.app === 'ygo-duel' && mine.v === this.o.version && mine.end?.reason !== 'away' && mine.end?.reason !== 'nochoose' && mine.end?.reason !== 'desync' && (mine.start || mine.ops?.length) && fresh(mine)) {
         this.doc = { ...mine, ops: [...(mine.ops ?? [])], j: this.doc.j };
+        delete this.doc.hid; // 閉じた印は引きつがない（いま開いて入り直している）
         // 自分の欄が古い時（相手は、自分の欄にあるより多くの自分の操作を、もう入れている）は、相手の写しから自分の操作を取り直す（t25）
         const e = (o0?.presence                       )?.echo;
         if (e && e.round === this.doc.round && (e.ops?.length ?? 0) > this.doc.ops.length) this.doc.ops = [...e.ops];
@@ -563,6 +566,16 @@ export class DuelLink {
 
   /** 相手の欄が最後に書かれた時刻（Date.now() の形。まだ一度も無ければ 0）。画面の「つながりが切れました（あと○分）」用 */
   get lastSeenAt()         { return this.lastSeen; }
+  /** 相手が画面を閉じている（相手の欄の hid） */
+  get themHidden()          { return !!this.them?.hid; }
+  /** 自分の画面を閉じた／開いた：すぐ自分の欄に書く（相手の画面に待ちの知らせを出すため） */
+  setHidden(h) {
+    if (this.stopped || !!this.doc.hid === h) return;
+    if (h) this.doc.hid = true; else delete this.doc.hid;
+    this.doc.at = Date.now();
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    this.write();
+  }
 
   /** 子：［準備OK］を押した */
   setReady() { this.doc.ready = true; this.write(); }
