@@ -79,7 +79,7 @@ export function sharedSurfaces(prep = false) {   // prep＝裏の用意（使っ
     const p = fxPairs[i];
     if (p.low.r.getContext().isContextLost() || p.high.r.getContext().isContextLost()) { for (const x of [p.low, p.high]) { x.r.dispose(); x.r.domElement.remove(); } fxPairs.splice(i, 1); }
   }
-  const free = fxPairs.find(p => !p.held) || (prep ? fxPairs[0] : null);
+  const free = fxPairs.find(p => !p.held) || (prep ? fxPairs.find(p => !p.exclusive) || null : null);   // exclusive＝発動の光と霧（lab-castwait）が使っている組は、裏の用意にも貸さない（大きさを変えると光が崩れる）
   if (free) {   // 使っていない組が2つ以上あれば、余りは手放す（面の数を増やしたままにしない）
     for (let i = fxPairs.length - 1; i >= 0; i--) { const q = fxPairs[i]; if (q !== free && !q.held) { for (const x of [q.low, q.high]) { x.r.dispose(); x.r.forceContextLoss?.(); x.r.domElement.remove(); } fxPairs.splice(i, 1); } }
     return free;

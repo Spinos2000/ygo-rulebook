@@ -2,7 +2,7 @@
 // 絵は見本（lab-scenes.html）と同じ lab-cast.js。伏せた罠も同じ流れ・長さで、色だけ赤紫（12-14 先輩）。待っている間は自分も相手も卓をさわり、卓は何度も描き直されるので、
 // 盤の見た目は自分の <style> と data-fxw の印だけで変える（style の覚え戻しはしない。選ぶマスの光はそのまま見える）。
 // 使うのは対戦の差しこみ口（fx-plugin.js）だけ。盤面は渡された view（boardWindow の view()）と root で知る。長さはこちらで足さない
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { sharedSurfaces } from './lab-3d.js';
 import * as cast from './lab-cast.js?v=20270304000000';
 import { LEAD } from './lab-activate.js?v=20261207010000';
 import { watchSkip } from './lab-skip.js';
@@ -12,24 +12,19 @@ const GAP = 31;                 // 置いた後は1秒に約30回だけ描く（
 
 /** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
 const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
-let own = null, owner = null;
-function surfaces() {
-  if (own && !own.low.r.getContext().isContextLost() && !own.high.r.getContext().isContextLost()) return own; // 端末に消された面は作り直す
-  if (own) for (const s of [own.low, own.high]) { s.r.dispose(); s.r.domElement.remove(); }
-  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
-  const low = make(), high = make();
-  return own = { low, high, env: environment(high.r) };
-}
-const chainOpt = () => ({ surfaces: surfaces(), fit: .91, frames: false }); // 置き場の枠は本物の卓のまま
+let owner = null;
+// 描く面は、バトルの演出と共用の1組（lab-3d.js の sharedSurfaces）。発動の光と霧が出ている間は pair.held で押さえ、重なる効果の演出は別の組を作る（面の数を、使っていない時に増やさない・残り表20番・演出係 12-24）
+const chainOpt = pair => ({ surfaces: pair, fit: .91, frames: false }); // 置き場の枠は本物の卓のまま
 
 /** 発動の前に、描く部品（シェーダー）を裏で作っておく */
 export async function prepare() {
+  const pair = sharedSurfaces(true);
   for (const k of [{ trap: false }, { trap: true }, { dark: true }]) { // 魔法の色・罠の色・闇の色（早すぎた埋葬）
-    const api = cast.build({ host: null, chain: chainOpt(), ...k });
+    const api = cast.build({ host: null, chain: chainOpt(pair), ...k });
     try { await api.compile(() => !!owner); if (!owner) api.draw(0); }
     finally { api.dispose(); }
   }
-  if (!owner && own) park([own.low, own.high]);
+  if (!owner && !pair.held) park([pair.low, pair.high]);
 }
 
 /**
@@ -40,7 +35,7 @@ export function start(root, o) {
   owner?.end();
   const trap = o.kind === 'trap', darkTone = !trap && String(o.code) === '4966', LANDED = cast.LAND + 450; // ここで置き終わり（見本で「相手が考え中…」が出る所と同じ）
   const doc = root.ownerDocument, env = doc.defaultView, $ = q => root.querySelector(q);
-  const { low, high } = surfaces(), layers = [low.r.domElement, high.r.domElement];
+  const pair = sharedSurfaces(), { low, high } = pair, layers = [low.r.domElement, high.r.domElement]; pair.held = true; pair.exclusive = true;
   const style = doc.createElement('style'), mat = doc.createElement('div'), label = doc.createElement('div');
   const hidden = new Set([o.uid]); // 発動した本物の札は、始めから隠す（置き場に一瞬出ないように）
   const paintStyle = () => {
@@ -106,7 +101,7 @@ export function start(root, o) {
   let api = null, size = '', raf = 0, t0 = null, tLand = 0, last = 0, skipped = false, done = false, waiting = false, landedOk = null, unwatch = null, asked = false, pickOff = null;
   const landed = new Promise(ok => { landedOk = ok; });
   const sizeOf = v => [env.innerWidth, env.innerHeight, Math.round(v.w), Math.round(v.h)].join();
-  const build = () => { api?.dispose(); api = cast.build({ host, chain: chainOpt(), trap, dark: darkTone }); size = sizeOf(o.view()); };
+  const build = () => { api?.dispose(); api = cast.build({ host, chain: chainOpt(pair), trap, dark: darkTone }); size = sizeOf(o.view()); };
 
   label.textContent = '相手が考え中…';
   label.style.cssText = 'position:fixed;z-index:33;transform:translate(-50%,0);padding:8px 18px;border-radius:14px;background:#000c;color:#fff;font-size:15px;font-weight:800;white-space:nowrap;pointer-events:none;animation:fxwthink 1s ease-in-out infinite alternate;display:none';
@@ -140,10 +135,12 @@ export function start(root, o) {
     }
     env.requestAnimationFrame(() => { if (owner === my) for (const c of layers) c.style.opacity = '0'; });
     env.setTimeout(() => {
-      if (owner !== my) return; // 次の発動がもう同じ描く面を使っている
-      owner = null; api?.dispose(); api = null;
+      const mine = owner === my;   // 次の発動は、別の組の面を使っている
+      if (mine) owner = null;
+      try { api?.dispose(); } catch { /* 片づけは続ける */ } api = null;
       for (const c of layers) c.remove();
-      park([low, high]);
+      if (mine) park([low, high]);
+      pair.held = false; pair.exclusive = false;
     }, 700);
     landedOk();
   };
