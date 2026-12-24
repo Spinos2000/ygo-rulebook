@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-1531-c99c4d9781';
-import { CARD_POOL } from '../data/cardpool.js?v=20261224-1531-c99c4d9781';
-import { DECKS } from '../data/decks.js?v=20261224-1531-c99c4d9781';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261224-1553-bed5972940';
+import { CARD_POOL } from '../data/cardpool.js?v=20261224-1553-bed5972940';
+import { DECKS } from '../data/decks.js?v=20261224-1553-bed5972940';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
