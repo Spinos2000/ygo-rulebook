@@ -78,6 +78,7 @@ const tick = () => new Promise(ok => setTimeout(ok, 30));
  */
 export async function compileBit(scene, camera, faces, steps, stopped, opts) {
   const gone = () => !!stopped?.();
+  const frame = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(go); setTimeout(go, 120); });
   let last = performance.now();
   const breathe = async (force) => { if (!force && performance.now() - last < 40) return; await tick(); if (opts?.calm) await globalThis.__fxCalm?.(500, 3000); last = performance.now(); };   // 裏の準備は、押した直後を避ける
   const empty = new THREE.Scene();
@@ -108,7 +109,7 @@ export async function compileBit(scene, camera, faces, steps, stopped, opts) {
         camera.layers.set(layer); scene.environment = around; R.setRenderTarget(target);
         R.compile(only, camera, scene);
         R.setRenderTarget(null); camera.layers.mask = mask; scene.environment = kept; R.toneMapping = tm0;
-        await breathe();
+        await breathe(true); await frame(); await frame();   // 1枚ごとに2コマ空ける：GPUのリンクが続くと、メインが空いていても1コマが0.3秒遅れる（8番）
       }
       if (now) count(R, 0);
     }
