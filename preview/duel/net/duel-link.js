@@ -4,10 +4,10 @@
 // - 部屋の部品（Room）は、サイトの room().join(name) と同じ形（presence・onPeers・leave）。
 //   本番ではサイトの Firestore の部屋を、試す時は下の「手元の部屋」を渡す
 // - 2台とも全部の情報を持つ作り（MASTERの決定）。相手の手札・伏せカードを画面で見せないのは画面の仕事
-import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261227-0116-b24d29d9f6';
-import { answerCandidates } from '../ai/cpu.js?v=20261227-0116-b24d29d9f6';
-import { CARD_POOL } from '../data/cardpool.js?v=20261227-0116-b24d29d9f6';
-import { DECKS } from '../data/decks.js?v=20261227-0116-b24d29d9f6';
+import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261226-1455-89c9dd6f4c';
+import { answerCandidates } from '../ai/cpu.js?v=20261226-1455-89c9dd6f4c';
+import { CARD_POOL } from '../data/cardpool.js?v=20261226-1455-89c9dd6f4c';
+import { DECKS } from '../data/decks.js?v=20261226-1455-89c9dd6f4c';
                                                                       
 
 /* ===================== 部屋（サイトの room() と同じ形） ===================== */
@@ -60,9 +60,6 @@ export function tabRoom(name        , uid        )       {
     if (m.leave) known.delete(m.uid);
     // 入ってきたタブに、知っている欄を全部送り返す（頼んできたタブ自身の前の欄も。読み直したタブが前の操作を取り戻せるように＝Firestore と同じ形。💜MIMIの頼み）
     if (m.ask) { for (const [id, d] of docs) send({ uid: id, p: d.p, at: d.updatedAt }); if (m.uid !== uid && ready) { const f = ready; ready = null; setTimeout(f, 200); } return; } // 同じ時に開いたタブ（まだ欄が無い）がいる：待たずに始める
-    // 157番の守り（12-26）：ほかのタブが送り返した「自分の欄」は、まだ自分の欄が無い時（読み直した直後）だけ受け取る。
-    // もう自分で書いた後は、送り返された古い中身（閉じた印 hid など）で上書きしない
-    if (m.uid === uid && !m.leave && docs.has(uid)) return;
     if (m.leave) docs.delete(m.uid); else docs.set(m.uid, { p: m.p, updatedAt: m.at });
     tellAll();
   };
@@ -89,7 +86,7 @@ export function tabRoom(name        , uid        )       {
 
 /** お試し版・本番を作る時（scripts/build.mjs）に、できあがった .js ぜんぶの指紋をここに書きこむ（手元では 'dev'）。
  *  画面（app.js）にも同じ指紋が書かれるので、卓を開いた時に「app.js の指紋」とこれが同じか比べる（ちがえばページを読み直す） */
-export const BUILD_FP = 'net-b967da1a62';
+export const BUILD_FP = 'net-893e53782e';
 
 /* ===================== エンジンの指紋 ===================== */
 /**
