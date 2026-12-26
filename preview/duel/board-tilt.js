@@ -181,8 +181,10 @@ function go(b, next) {
   const from = getComputedStyle(b).transform, was = b.style.transform;
   drop();
   deg = next; layTilt(b);
-  if (!was || from === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
-  return new Promise(ok => {
+  const tag = () => { b.classList.toggle('tilt-play', deg === PLAY); }; // 残り表121（先輩 12-27）：45度の演出の間は、端の山の数字を隠す（卓が広がり画面の外へ出る）。戻り終わったら出す
+  if (next === PLAY) tag();
+  if (!was || from === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) { tag(); return Promise.resolve(); }
+  return new Promise(ok0 => { const ok = () => { tag(); ok0(); };
     const p = pend = { b, from: was, to: b.style.transform, ok };
     const loop = now => { step(now); if (anim && anim.b === b) requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
