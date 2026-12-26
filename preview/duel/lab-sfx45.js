@@ -7,12 +7,17 @@ const FILES = {
   rumble: '431390__epicdude959__short-increasing-rumble.mp3', flap: '389633__stubb__wing-flap-2.mp3', wind: '735350__vrymaa__wind-storm.mp3', sparkle: '877981__qvantor__whoosh-magic-sparkle.wav',
 };
 
+let giveTail = Promise.resolve();
+const frameYield = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
+const giveWay = () => (giveTail = giveTail.then(frameYield));   // 重い音の計算の合間に1コマ譲る（161番・音は同じ）
+
 async function mix(breaks) {
   const ctx = new OfflineAudioContext(2, Math.ceil(SEC * RATE), RATE), src = {};
   await Promise.all(Object.entries(FILES).map(async ([k, f]) => {
     const res = await fetch(new URL('sfx/' + f, import.meta.url)); if (!res.ok) throw new Error('音が読めません ' + f);
     src[k] = await ctx.decodeAudioData(await res.arrayBuffer());
   }));
+  await giveWay();
   const bus = ctx.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = 8500; bus.connect(ctx.destination); // 耳に痛い高音を削る
   /** name の from〜to 秒を、at 秒から鳴らす。env＝[秒, 大きさ] の並び（peak 1 ＝素材の山をそろえた大きさ）、pan＝[秒, -1〜1] の並び */
   const cue = (name, at, { from = 0, to, speed = 1, lp = 12000, hp = 20, env, pan = [[0, 0]] }) => {
@@ -43,20 +48,26 @@ async function mix(breaks) {
   // 小さな羽と光の粒のきらめき（風より控えめ）
   cue('sparkle', 6.9, { from: .2, to: 3.0, lp: 7000, env: [[.35, .1], [1.4, .13], [2.6, 0]], pan: [[0, -.55], [2.6, -.2]] });
   cue('sparkle', 7.9, { from: .35, to: 2.4, speed: .82, lp: 6000, env: [[.45, .08], [1.1, .07], [1.7, 0]], pan: [[0, .6], [1.7, .2]] });
+  await giveWay();
   const out = await ctx.startRendering();
 
+  await giveWay();
   // 大きさをそろえる
   const ch = [out.getChannelData(0), out.getChannelData(1)], w = .4 * RATE | 0; let loud = 0;
   for (let i = 0; i < out.length; i += w >> 2) { let s = 0; for (let j = i; j < i + w && j < out.length; j++) s += (ch[0][j] ** 2 + ch[1][j] ** 2) / 2; loud = Math.max(loud, Math.sqrt(s / w)); }
+  await giveWay();
   const k = .17 / loud; let peak = 0;
   for (const d of ch) for (let i = 0; i < d.length; i++) { const u = d[i] * k, a = Math.abs(u), o = a < .6 ? u : Math.sign(u) * (.6 + .32 * Math.tanh((a - .6) / .32)); d[i] = o; peak = Math.max(peak, Math.abs(o)); }
+  await giveWay();
   // 6.6秒から：札が割れる音を枚数分（全カード共通の部品。大きさをそろえた後に足す）
   const hit = await breakSound(RATE), total = Math.max(SEC, Math.max(0, ...[breaks].flat()) + hit.buffer.duration);
   // 長い余韻が切れないように、後ろに場所だけ足す（他の音はそのまま）
   let done = out;
   if (total > SEC) { done = new AudioBuffer({ numberOfChannels: 2, length: Math.ceil(total * RATE), sampleRate: RATE }); ch.forEach((d, c) => { done.getChannelData(c).set(d); ch[c] = done.getChannelData(c); }); }
   hit.addTo(ch, RATE, breaks);
+  await giveWay();
   peak = 0; for (const d of ch) for (const v of d) peak = Math.max(peak, Math.abs(v));
+  await giveWay();
   // 確認用：0.5秒ごとの左右の大きさ
   const level = Array.from({ length: Math.ceil(SEC * 2) }, (_, n) => ch.map(d => { let s = 0, c = 0; for (let i = n * RATE / 2 | 0; i < (n + 1) * RATE / 2 && i < d.length; i++) { s += d[i] * d[i]; c++; } return Math.round(Math.sqrt(s / Math.max(1, c)) * 100); }));
   return { buffer: done, peak, level };

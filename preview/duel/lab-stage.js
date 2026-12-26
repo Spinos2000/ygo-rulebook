@@ -87,13 +87,15 @@ function clear() {
 
 /** 発動の前に：描く場を作り、部品を1回作ってシェーダーを裏で用意し（待つ間も画面は動く・12-13 MOMO）、全部の物を出した状態で1コマ描いて捨てる。
  *  opts.keepLive＝演出を出している最中なら何もしない（描く面は1組なので、出ている演出を消さない）。返り値 false＝準備していない（後でもう一度） */
+// 裏の準備の段の間に、必ず1コマ（描画）を挟む：段が続けて走ると0.3秒を超える止まりになる（161番・ガイドを閉じた直後）
+const frameYield = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
 export async function prepare(file, mod, opts) {
   if (opts?.keepLive && live) return false;
   if (opts?.calm) await calm(1500, 10000);   // 裏の準備（opts.calm は、押した時に false になる＝すぐ要る時は待たない）
   if (opts?.keepLive && live) return false;
   {   // 描く面と景色（PMREM）は、部品を作る仕事とは別に先に済ませる（残り表7・8番：1つの仕事にまとまると0.3秒超）
     try { if (!globalThis.__fxPairs?.length) sharedSurfaces(true); } catch (e) { console.warn('[演出] 面の用意', e && e.message || e); }
-    await new Promise(ok => setTimeout(ok, 30));
+    await frameYield();
     if (opts?.calm) await calm(800, 6000);
     if (opts?.keepLive && live) return false;
   }
@@ -102,7 +104,7 @@ export async function prepare(file, mod, opts) {
   try {
     // 裏の用意は、描く時と同じ条件（描き先・光）で頼む。自分の描く面を持つ部品（lab-battle45.js）は compile() を持つ
     let job;
-    await new Promise(ok => setTimeout(ok, 30)); // 部品を作る重さと、裏の用意の依頼を分ける
+    await frameYield(); // 部品を作る重さと、裏の用意の依頼を分ける
     if (opts?.calm) await calm(800, 6000);
     if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; }
     if (p.part.compile) job = p.part.compile(() => !!(opts?.keepLive && live), opts);
@@ -111,9 +113,13 @@ export async function prepare(file, mod, opts) {
   } catch (e) { console.warn('[演出] 裏での用意ができない→描く時に作る', e && e.message || e); }
   if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; } // 待つ間に演出が始まった
   if (opts?.calm) await calm(800, 4000);
+  await frameYield();
+  if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; }
   p.part.draw(p.part.end / 3);
+  await frameYield();
   p.scene.traverse(o => { o.visible = true; o.frustumCulled = false; });
   p.render();
+  await frameYield();
   if (!p.own) stageCore().renderer.getContext().finish();
   release(p);
   if (!p.own) { const { renderer } = stageCore(); renderer.setRenderTarget(null); renderer.clear(); }
