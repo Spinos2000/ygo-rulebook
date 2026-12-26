@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261227-0210-d5d1d81148';
-import { CARD_POOL } from '../data/cardpool.js?v=20261227-0210-d5d1d81148';
-import { DECKS } from '../data/decks.js?v=20261227-0210-d5d1d81148';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261227-0217-b9d86f203c';
+import { CARD_POOL } from '../data/cardpool.js?v=20261227-0217-b9d86f203c';
+import { DECKS } from '../data/decks.js?v=20261227-0217-b9d86f203c';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -274,6 +274,14 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER, FILLER], set: ['6278'] }, { mzone: ['6118'], hand: [FILLER] }],
     cpu: [{ code: '6118', act: 'battle' }, { code: '6118', act: 'direct' }],
     steps: [{ name: '相手のバトルフェイズ・直接攻撃を見る', spec: { do: 'wait' }, shots: [2000, 4000, 6000, 6150, 6300, 6450, 6600, 6750, 6900, 7050, 7200, 7350, 7500, 8000, 10000] }],
+  },
+  {
+    // 170番（画面係X 12代目 12-27）：通し遊びの決着はCPUの勝ち（CPUの攻撃で自分のLPが0）。win-direct（自分の勝ち）は3.8秒で窓が出るが、通し遊びでは5〜14秒かかった
+    id: 'lose-direct', title: '負けの画面：CPUの直接攻撃1回で自分のLPが0になる（170番）', say: '170番：決着の帯「あなたの負け…」とCPUの最後のセリフは同時（帯と場所は重ならない）、帯が消えたら結果の窓（4秒以内）',
+    check: 'CPUの直接攻撃で自分のLPが0 → 帯「あなたの負け…」とCPUのセリフが同時 → 帯が消えたら結果の窓。決着から窓まで4秒以内・文字が切れない',
+    first: 1, turn: 4, lp: [100, 8000], sides: [{ hand: [FILLER, FILLER, FILLER] }, { mzone: ['6118'], hand: [FILLER] }],
+    cpu: [{ code: '6118', act: 'battle' }, { code: '6118', act: 'direct' }],
+    steps: [{ name: 'CPUの直接攻撃で負ける', spec: { do: 'wait' }, shots: [2000, 4000, 6000, 8000, 10000] }],
   },
   {
     // 163番（画面係X 11代目 12-26）：T3のバトルで「CPUが発動：トゥーン・ヂェミナイ・エルフ」の窓の［OK 処理へ］が効かず止まった（出たり出なかったり）
