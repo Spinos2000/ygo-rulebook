@@ -127,33 +127,34 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
 }
 
 /** 山をやわらかく抑えて、一番大きい所を target にそろえる */
-function level(channels, target, drive) {
-  let peak = 1e-6; for (const d of channels) for (const v of d) peak = Math.max(peak, Math.abs(v));
+async function level(channels, target, drive) {
+  const SL = 1 << 18;   // 約0.3MBずつ計算して、間に1コマ譲る（161番・結果は同じ）
+  let peak = 1e-6; for (const d of channels) for (let s = 0; s < d.length; s += SL) { for (let i = s, e = Math.min(d.length, s + SL); i < e; i++) peak = Math.max(peak, Math.abs(d[i])); await giveWay(); }
   const pre = target / peak * drive, knee = target * .7; let after = 1e-6;
-  for (const d of channels) for (let i = 0; i < d.length; i++) { let u = d[i] * pre; const a = Math.abs(u); if (a > knee) u = Math.sign(u) * (knee + (target - knee) * Math.tanh((a - knee) / (target - knee))); d[i] = u; after = Math.max(after, Math.abs(u)); }
-  const g = target / after; for (const d of channels) for (let i = 0; i < d.length; i++) d[i] *= g;
+  for (const d of channels) for (let s = 0; s < d.length; s += SL) { for (let i = s, e = Math.min(d.length, s + SL); i < e; i++) { let u = d[i] * pre; const a = Math.abs(u); if (a > knee) u = Math.sign(u) * (knee + (target - knee) * Math.tanh((a - knee) / (target - knee))); d[i] = u; after = Math.max(after, Math.abs(u)); } await giveWay(); }
+  const g = target / after; for (const d of channels) for (let s = 0; s < d.length; s += SL) { for (let i = s, e = Math.min(d.length, s + SL); i < e; i++) d[i] *= g; await giveWay(); }
 }
 
 /** 1曲ぶん作る：loop（つなぎ目の無い繰り返し）と outro（結び） */
 export async function compose(tune) {
-  const ctx = offline(tune.len + tune.room + 2.5); tune.play(band(ctx, { room: tune.room, wetLevel: tune.wet }));
+  const ctx = offline(tune.len + tune.room + 2.5), bd = band(ctx, { room: tune.room, wetLevel: tune.wet }); await giveWay(); tune.play(bd); await giveWay();
   const full = await ctx.startRendering(); await giveWay();
   const N = Math.round(tune.len * RATE), loop = ctx.createBuffer(2, N, RATE), ch = [0, 1].map(c => loop.getChannelData(c));
   for (let c = 0; c < 2; c++) { const src = full.getChannelData(c); for (let i = 0; i < src.length; i++) ch[c][i % N] += src[i]; }   // はみ出した余韻は頭に重ねる（つなぎ目が消える）
-  await giveWay(); level(ch, PEAK, tune.drive);
+  await level(ch, PEAK, tune.drive);
   if (!tune.outro) return { loop, outro: null };
-  const end = offline(tune.outroLen ?? 3.4); tune.outro(band(end, { room: tune.room, wetLevel: tune.wet }));
+  const end = offline(tune.outroLen ?? 3.4), bd2 = band(end, { room: tune.room, wetLevel: tune.wet }); await giveWay(); tune.outro(bd2); await giveWay();
   const outro = await end.startRendering(), oc = [0, 1].map(c => outro.getChannelData(c));
-  await giveWay(); level(oc, tune.outroPeak ?? PEAK * .9, tune.outroDrive ?? tune.drive);   // outroLen・outroPeak＝盛り上がる長い結びを書く曲だけ指定する
+  await level(oc, tune.outroPeak ?? PEAK * .9, tune.outroDrive ?? tune.drive);   // outroLen・outroPeak＝盛り上がる長い結びを書く曲だけ指定する
   const fade = Math.round(.5 * RATE); for (const d of oc) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
   return { loop, outro };
 }
 
 /** 始まりから終わりまで1本の曲を作る。tune＝{ len(秒), room, wet, drive, play(楽器) } */
 export async function composeScore(tune) {
-  const ctx = offline(tune.len); tune.play(band(ctx, { room: tune.room, wetLevel: tune.wet }));
+  const ctx = offline(tune.len), bd = band(ctx, { room: tune.room, wetLevel: tune.wet }); await giveWay(); tune.play(bd); await giveWay();
   const out = await ctx.startRendering(), ch = [0, 1].map(c => out.getChannelData(c));
-  await giveWay(); level(ch, PEAK, tune.drive);
+  await level(ch, PEAK, tune.drive);
   const fade = Math.round(.8 * RATE); for (const d of ch) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
   return out;
 }
@@ -326,10 +327,12 @@ export function cardBgm(sfx, spec) {
 const along = (pts, t) => { if (t <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [a, u] = pts[i - 1], [b, v] = pts[i]; return u + (v - u) * (t - a) / Math.max(1e-3, b - a); } return pts[pts.length - 1][1]; };
 
 /** 曲の波そのものを、場面ごとの下げ方と「効果音と足して LIMIT を超えない」に合わせて小さくする。曲と効果音は同じ時刻から鳴る */
-function bake(score, dips, fx) {
+async function bake(score, dips, fx) {
   const step = .01, SLIP = .06;
+  await giveWay();
   const curve = limitCurve(score.duration, step, t => along(dips, t), t => around(score, t - .02, t + .03), t => around(fx, t - SLIP, t + SLIP + step));
-  for (let c = 0; c < score.numberOfChannels; c++) { const d = score.getChannelData(c); for (let i = 0; i < d.length; i++) { const x = i / score.sampleRate / step, k = Math.min(curve.length - 2, x | 0); d[i] *= curve[k] + (curve[k + 1] - curve[k]) * Math.min(1, x - k); } }
+  await giveWay();
+  for (let c = 0; c < score.numberOfChannels; c++) { const d = score.getChannelData(c); for (let s = 0; s < d.length; s += 1 << 18) { for (let i = s, e = Math.min(d.length, s + (1 << 18)); i < e; i++) { const x = i / score.sampleRate / step, k = Math.min(curve.length - 2, x | 0); d[i] *= curve[k] + (curve[k + 1] - curve[k]) * Math.min(1, x - k); } await giveWay(); } }
   seen.delete(score);
   return score;
 }
@@ -339,7 +342,7 @@ function bake(score, dips, fx) {
 export function scoreBgm(sfx, spec) {
   const ch = bgmChannel();
   let score = null, startedAt = null, token = 0;
-  const ready = Promise.all([sfx.ready, composeScore(spec.tune)]).then(([, buf]) => { score = bake(buf, spec.dips, sfx.buffer?.()); }).catch(e => console.warn('BGM：', e.message));
+  const ready = Promise.all([sfx.ready, composeScore(spec.tune)]).then(async ([, buf]) => { score = await bake(buf, spec.dips, sfx.buffer?.()); }).catch(e => console.warn('BGM：', e.message));
   const go = () => { if (score && startedAt != null) ch.once(score, Math.max(0, (performance.now() - startedAt) / 1000)); };
   const play = elapsed => {
     sfx.play(elapsed); ch.stop(.06); unlock();
