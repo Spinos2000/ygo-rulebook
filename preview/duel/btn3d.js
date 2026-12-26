@@ -134,7 +134,7 @@ for (const [rad, z, al, dash, sp, w] of [[R + 6, 6, .6, 120, .02, 1.8], [R, 12, 
 const meridians = [];
 for (let i = 0; i < 3; i++) { const mr = ring(orb, R - 10, (R - 10) * .32, 1.6, 22, .7, { col: OR }, 'orb'); mr.rotation.z = i * Math.PI / 3; meridians.push(mr); }
 const gaugeMat = holo('float a = mod(1.5708 - atan(v.y, v.x), 6.2832) / 6.2832; float k = step(a, prog) * (.6 + .4 * smoothstep(prog - .12, prog, a)); float a0 = k * 1.5 * fl * gain; gl_FragColor = vec4(col * a0, a0);', { prog: { value: 0 }, col: { value: new THREE.Color(0xffe2a8) }, __decl: 'uniform float prog;' }, 'orb');
-add(orb, ringGeo(R + 12, R + 12, 4), gaugeMat, 20, 3);
+add(orb, ringGeo(R + 13, R + 13, 6.5), gaugeMat, 20, 3); // 太く（細い線にしない・先輩 12-26）
 const ORANGE = OR.clone(), BLUE = new THREE.Color(0x6fc4ff);
 // 目盛り（正円のまわり）
 (() => {
@@ -277,7 +277,8 @@ function frame(now) {
   pAsk = ask; pChoice = choice;
   const isPress = !!(d.c && d.c.classList.contains('press'));
   if (isPress && !wasPress) pressT = now; wasPress = isPress;
-  gauge = ask ? 1 : isPress ? Math.min(1, (now - pressT) / HOLD) : 0;
+  const dg = d.c && d.c.dataset.g; // 先輩 12-26：チェーンの問いの間は、app.js が数えた進み（0〜1）で縁の輪が1周する。回り切ったら SKIP
+  gauge = dg ? Math.min(1, +dg || 0) : isPress ? Math.min(1, (now - pressT) / HOLD) : 0;
   gaugeMat.uniforms.prog.value = gauge;
   m += (mTarget - m) * Math.min(1, dt * 7); if (Math.abs(mTarget - m) < .001) m = mTarget;
   const want = { orb: act(d.c) || act(d.menu) || isPress, YES: ask && (choice === 'YES' || act(d.yes)), NO: ask && (choice === 'NO' || act(d.no)), NEXT: act(d.back), END: act(d.end), UL: act(d.undo), LL: act(d.stop), UR: act(d.log), LR: act(d.sur) };

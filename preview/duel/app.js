@@ -1,31 +1,31 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261225-0603-5ad19aa200'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261225-0603-5ad19aa200';
-import { fullThink } from './ai/levels.js?v=20261225-0603-5ad19aa200';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261225-0603-5ad19aa200';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261225-0603-5ad19aa200';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261225-0603-5ad19aa200';
-import { createFxPlugin } from './fx-plugin.js?v=20261225-0603-5ad19aa200';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261225-0603-5ad19aa200';
-import { sigKey } from './sig.js?v=20261225-0603-5ad19aa200';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261225-0603-5ad19aa200';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261225-0603-5ad19aa200';
-import { firstEntrance } from './aces.js?v=20261225-0603-5ad19aa200';
-import { RULINGS } from './data/rulings.js?v=20261225-0603-5ad19aa200';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261225-0603-5ad19aa200';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261225-0603-5ad19aa200';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261225-0603-5ad19aa200';
+import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261226-1312-ff3dd8b516'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261226-1312-ff3dd8b516';
+import { fullThink } from './ai/levels.js?v=20261226-1312-ff3dd8b516';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261226-1312-ff3dd8b516';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261226-1312-ff3dd8b516';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261226-1312-ff3dd8b516';
+import { createFxPlugin } from './fx-plugin.js?v=20261226-1312-ff3dd8b516';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261226-1312-ff3dd8b516';
+import { sigKey } from './sig.js?v=20261226-1312-ff3dd8b516';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261226-1312-ff3dd8b516';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261226-1312-ff3dd8b516';
+import { firstEntrance } from './aces.js?v=20261226-1312-ff3dd8b516';
+import { RULINGS } from './data/rulings.js?v=20261226-1312-ff3dd8b516';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261226-1312-ff3dd8b516';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261226-1312-ff3dd8b516';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261226-1312-ff3dd8b516';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
 if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261225-0603-5ad19aa200';
+import { joinSiteRoom } from './net/site-room.js?v=20261226-1312-ff3dd8b516';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, releasable, releaseBlocked, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261225-0603-5ad19aa200';
-import { CARD_POOL } from './data/cardpool.js?v=20261225-0603-5ad19aa200';
-import { DECKS } from './data/decks.js?v=20261225-0603-5ad19aa200';
-import { SCRIPTS } from './cards/index.js?v=20261225-0603-5ad19aa200';
+} from './engine/game.js?v=20261226-1312-ff3dd8b516';
+import { CARD_POOL } from './data/cardpool.js?v=20261226-1312-ff3dd8b516';
+import { DECKS } from './data/decks.js?v=20261226-1312-ff3dd8b516';
+import { SCRIPTS } from './cards/index.js?v=20261226-1312-ff3dd8b516';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -1723,7 +1723,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261225-0603-5ad19aa200', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261226-1312-ff3dd8b516', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -3080,7 +3080,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261225-0603-5ad19aa200';
+const DUEL_BUILD = '20261226-1312-ff3dd8b516';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-574cf9efb0';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3690,12 +3690,37 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261225-0603-5ad19aa200')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261226-1312-ff3dd8b516')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
 let ovYes = false, ovAsked = false, ovAuto = false, ovBlinkT = null, ovBlinkS = null;
 const ovArrow = up => '<svg viewBox="0 0 34 26" aria-hidden="true">' + (up ? '<path d="M17 24 V3 M4 14 L17 3 L30 14"/>' : '<path d="M17 2 V23 M4 12 L17 23 L30 12"/>') + '</svg>';
+/** 先輩 12-26「チェーン時のOKの真ん中の丸のボタンの縁を一周回るゲージ…回り切ったら勝手にスキップ」：チェーンの問いの間、真ん中の丸の縁を1周するゲージ。
+ *  回り切ったら SKIP を押したのと同じ（自分の画面だけ。オンラインでも相手には関係ない）。BACK・OK・SKIP を押したらすぐ消す。
+ *  全文を開いている・カードを覗いている・演出の間は止める。時計は performance.now（pause-clock で、画面を隠している間は止まる）。
+ *  絵は真ん中の丸そのものに付ける：3Dのボタン（btn3d.js）は data-g を読んで縁の輪を描き、3Dでない時は丸の ::before が同じ輪になる */
+const CHAIN_AUTO_MS = 5000; // ゲージが1周する時間（ここ1か所で変える）
+let ovG = null, ovGStopS = null, ovPickNo = null;
+const ovGaugeHold = () => sheet === 'detail' || !!fan || fxN > 0 || !!($('#askDlg') && $('#askDlg').classList.contains('open')) || !!($('#chain') && $('#chain').classList.contains('open'));
+function ovGaugeClear() { const c = $('#ovBar .ov-c[data-ovc]'); if (c) { delete c.dataset.g; c.style.removeProperty('--ovg'); } }
+function ovGaugeStop() { ovG = null; ovGStopS = S; ovGaugeClear(); }
+function ovGaugeSync(c, asked) {
+  const on = !!asked && !ovYes && !!c && !c.disabled && ovGStopS !== S;
+  if (!on) { if (ovG) { ovG = null; ovGaugeClear(); } if (!asked) ovGStopS = null; return; }
+  if (ovG && ovG.s === S) return;
+  const timed = phaseTimed(); // CPU戦の「フェイズの確認」は前からの2.5秒の流し（phaseArm）が進める。ゲージはその見た目だけ
+  ovG = { s: S, used: 0, last: performance.now(), dur: timed ? 2500 : CHAIN_AUTO_MS, auto: !timed };
+  ovGaugeTick(ovG);
+}
+function ovGaugeTick(g) {
+  if (ovG !== g) return;
+  const now = performance.now(); if (!ovGaugeHold()) g.used += Math.min(100, now - g.last); g.last = now; // 1コマで100msより進めない（隠した後・重いコマで跳ばない）
+  const p = Math.min(1, g.used / g.dur), c = $('#ovBar .ov-c[data-ovc]');
+  if (c) { c.dataset.g = p.toFixed(3); c.style.setProperty('--ovg', (p * 360).toFixed(1) + 'deg'); }
+  if (p >= 1) { if (g.auto && ovPickNo && c && c.classList.contains('ov-chainq')) { ovGaugeStop(); ovPickNo(); } return; }
+  requestAnimationFrame(() => ovGaugeTick(g));
+}
 function ovSync(root, bar, nar, look, can, asked, eb) {
   root.classList.add('btn-oval');
   const win = asked ? null : ovWinC, wm = !!win; root.classList.toggle('ov-win', wm); // 152番：窓・演出が出ている間（ovWinCtx）
@@ -3707,7 +3732,7 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
       + '<div class="ov ov-q"><button type="button" class="ov-grip" data-ovgrip="1" aria-label="手札を出す（上へ）"><b data-k="u">' + ovArrow(true) + '</b></button><div class="ov-pill ov-quad"><button type="button" class="ov-ul" data-hn="undo" aria-label="一手戻す"><b>↶</b></button><button type="button" class="ov-ur" data-hn="log" aria-label="記録（LOG）"><b>LOG</b></button>'
       + '<button type="button" class="ov-ll" data-hn="stop" aria-label="一時停止"><b>⏸</b></button><button type="button" class="ov-lr" data-hn="surrender" aria-label="降参（SURRENDER）"><b>SURRENDER</b></button></div>'
       + '<button type="button" class="ov-c ov-menu" data-hn="menu" aria-label="MENU"><b>MENU</b></button></div>'
-      + '<style>' + OVWIN_CSS + CH153_CSS + '#ovBar .ov-c.ov-blink{animation:ovBlink .42s ease-in-out infinite alternate!important}@keyframes ovBlink{from{opacity:1;transform:scale(1)}to{opacity:.3;transform:scale(1.1)}}#ovBar .ov-yes.ov-off{opacity:.38}#ovBar .ov-yes b,#ovBar .ov-no b{font-weight:800}</style>'; // 真ん中 CHAIN の点滅・押せない BACK を薄く（先輩 12-24）
+      + '<style>' + OVWIN_CSS + CH153_CSS + '#ovBar .ov-c.ov-blink{animation:ovBlink .42s ease-in-out infinite alternate!important}@keyframes ovBlink{from{opacity:1;transform:scale(1)}to{opacity:.3;transform:scale(1.1)}}#ovBar .ov-yes.ov-off{opacity:.38}#ovBar .ov-yes b,#ovBar .ov-no b{font-weight:800}#ovBar .ov-c[data-g]:not(.press)::before{content:"";position:absolute;inset:-10px;border-radius:50%;pointer-events:none;background:conic-gradient(#ffe2a8 var(--ovg,0deg),rgba(255,226,168,.16) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));filter:drop-shadow(0 0 6px rgba(255,190,110,.95))}</style>'; // 真ん中 CHAIN の点滅・押せない BACK を薄く（先輩 12-24）
     ovWire(ov); ovWinWatch();
     if (B3D) mount3d(ov, root);
     const grid = $('#menu .menu-grid');
@@ -3740,7 +3765,7 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   if (!asked) { ovYes = false; ov.querySelector('.ov-pill').classList.remove('ov-yn'); }
   yesPickSync(root, asked);
   { const up = !!asked || wm, inDock = ov.parentNode !== root, z = up ? '95' : ''; if (ov.style.zIndex !== z || ov.style.position !== (up && inDock ? 'relative' : '')) { ov.style.zIndex = z; ov.style.position = up && inDock ? 'relative' : ''; } const dk = $('#dock'); if (dk) { const zd = up && inDock ? '95' : ''; if (dk.style.zIndex !== zd) dk.style.zIndex = zd; } } // 確認の間は、演出の間の「押せない幕」（.fx-busy::after, z-index 90）より上に出す（COLO 12-22：バトルの始めなど、演出の最中に出た確認のYESが押せず、2.5秒で流れた）
-  { const p2 = ov.querySelector('.ov-n .ov-pill'); if (p2) { phaseArm(); const on = asked && phaseTimed(), k = on ? String(phaseSeq) : ''; if (p2.dataset.tk !== k) { p2.dataset.tk = k; p2.querySelector('.ov-tm')?.remove(); if (on) { const i = document.createElement('i'); i.className = 'ov-tm'; p2.appendChild(i); } } } } // 2.5秒で流れる印（細い線が縮む）
+  { const p2 = ov.querySelector('.ov-n .ov-pill'); if (p2) { phaseArm(); const on = asked && phaseTimed(), k = on ? String(phaseSeq) : ''; if (p2.dataset.tk !== k) { p2.dataset.tk = k; p2.querySelector('.ov-tm')?.remove(); } } ovGaugeSync(c, asked); } // 2.5秒で流れる印は、真ん中の丸の縁のゲージにまとめた（先輩 12-26） // 2.5秒で流れる印（細い線が縮む）
   { const pl = ov.querySelector('.ov-n .ov-pill'), yy = ov.querySelector('.ov-yes'), nn = ov.querySelector('.ov-no'), on = !!(asked && !ovYes) || wm; // 152番：窓の間も同じ形。チェーンの確認の間は、左右が長押しなしでそのまま YES・NO（先輩 12-19）
     pl.classList.toggle('ov-yn', on); pl.classList.toggle('ov-direct', on); const bOK = wm ? !!win.back : bkOK; if (yy) { yy.hidden = !on; yy.classList.toggle('ov-off', !bOK); yy.setAttribute('aria-disabled', bOK ? 'false' : 'true'); yy.setAttribute('aria-label', wm ? 'BACK：ひとつ戻す・やめる' : 'BACK：ひとつ前に戻る'); } if (nn) { nn.hidden = !on; const sOK = !wm || !!win.skip; nn.classList.toggle('ov-off', !sOK); nn.setAttribute('aria-disabled', sOK ? 'false' : 'true'); nn.setAttribute('aria-label', wm ? 'SKIP：別の道（しない・いいえ など）' : 'SKIP：チェーンしない'); } pl.dataset.bk = bOK ? '1' : ''; }
   root.classList.toggle('ov-picking', ovYes && asked);
@@ -3866,9 +3891,10 @@ function ovWire(ov) {
   let ovEat = 0; // YES・NO を押した指の「押した」（click）が、YES・NO が消えた後ろの BACK・END に落ちて「一手戻す」にならないように、すぐ後の1回は食べる（COLO 12-22：YESの後に発動が戻っていた）
   ov.addEventListener('click', e => { if (performance.now() < ovEat && e.target.closest('.ov-n .ov-pill')) { ovEat = 0; e.stopPropagation(); e.preventDefault(); } }, true);
   const stopBlink = () => { clearTimeout(ovBlinkT); c.classList.remove('ov-blink'); };
-  const pickBack = () => { ovEat = performance.now() + 700; put(0); stopBlink(); if (ovWinC && !ovAsked) { ovRun(ovWinC.back); return; } if (pill.dataset.bk === '1') undo(true); }; // BACK（先輩 12-24）：自分が選んだ1つ前の画面へ
-  const pickYes = () => { ovEat = performance.now() + 700; put(0); stopBlink(); ovYes = true; phaseHoldS = S; clearTimeout(phaseT); yesGo(); hnBarSync(); }; // YES（COLO 12-22・作り直し）：線を止めて、発動できる札が1枚ならその場で発動、2枚以上なら名前を選ぶ窓。伏せ札を探して押す手順・手札を下げる動きは無くした // // YES＝2.5秒の線は止める。使える札が手札に無い（場の伏せ札）時は、手札を下げて卓を見る形に（背の低い画面で、手札が伏せ札を隠すため） // 使える札が手札にある時だけ手札を上げる（場の伏せ札なら、真上のまま光る札を押す）
-  const pickNo = () => { ovEat = performance.now() + 700; put(0); stopBlink(); if (ovWinC && !ovAsked) { ovRun(ovWinC.skip); return; } ovYes = false; $('#goBtn')?.click(); setTimeout(hnBarSync, 0); };
+  const pickBack = () => { ovGaugeStop(); ovEat = performance.now() + 700; put(0); stopBlink(); if (ovWinC && !ovAsked) { ovRun(ovWinC.back); return; } if (pill.dataset.bk === '1') undo(true); }; // BACK（先輩 12-24）：自分が選んだ1つ前の画面へ
+  const pickYes = () => { ovGaugeStop(); ovEat = performance.now() + 700; put(0); stopBlink(); ovYes = true; phaseHoldS = S; clearTimeout(phaseT); yesGo(); hnBarSync(); }; // YES（COLO 12-22・作り直し）：線を止めて、発動できる札が1枚ならその場で発動、2枚以上なら名前を選ぶ窓。伏せ札を探して押す手順・手札を下げる動きは無くした // // YES＝2.5秒の線は止める。使える札が手札に無い（場の伏せ札）時は、手札を下げて卓を見る形に（背の低い画面で、手札が伏せ札を隠すため） // 使える札が手札にある時だけ手札を上げる（場の伏せ札なら、真上のまま光る札を押す）
+  const pickNo = () => { ovGaugeStop(); ovEat = performance.now() + 700; put(0); stopBlink(); if (ovWinC && !ovAsked) { ovRun(ovWinC.skip); return; } ovYes = false; $('#goBtn')?.click(); setTimeout(hnBarSync, 0); };
+  ovPickNo = pickNo; // ゲージが回り切った時は SKIP と同じ（先輩 12-26）
   pill.addEventListener('pointerdown', e => { if (!pill.classList.contains('ov-direct')) return; x0 = e.clientX; lim = Math.max(40, pill.clientWidth / 2 - 56); pill.setPointerCapture(e.pointerId); c.classList.add('drag'); e.preventDefault(); });
   pill.addEventListener('pointermove', e => { if (x0 !== null) put(e.clientX - x0); });
   pill.addEventListener('pointerup', e => { if (x0 === null) return; const mv = e.clientX - x0, r = pill.getBoundingClientRect(); x0 = null; c.classList.remove('drag');
