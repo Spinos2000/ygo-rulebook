@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261228-2158-3bc7480ae4';
-import { CARD_POOL } from '../data/cardpool.js?v=20261228-2158-3bc7480ae4';
-import { DECKS } from '../data/decks.js?v=20261228-2158-3bc7480ae4';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261228-2304-bd253e13cb';
+import { CARD_POOL } from '../data/cardpool.js?v=20261228-2304-bd253e13cb';
+import { DECKS } from '../data/decks.js?v=20261228-2304-bd253e13cb';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -740,6 +740,13 @@ export const SCENES          = [
       { name: '上へ引っ張る（置けない）', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(2)', fy: .5, dy: -230, hold: 80 }, shots: [300] },
       { name: '知らせが出ている', spec: { do: 'expect', sel: '#toast:not([hidden])', msg: '置けない時に何も知らせない' }, shots: [] },
     ],
+  },
+  {
+    id: 'opp-tomb-ov', title: 'CPUが3D演出のあとに死皇帝の陵墓を発動：窓の間も下の楕円が画面の中で押せる（177番）', say: '門A 12-28（177番）：トゥーン844のターン1、CPUがテラ・フォーミング（3D演出）のあとに死皇帝の陵墓を発動した窓の間、下の楕円が y=1149 に下がって画面の外に出て、押す所が無くなり12分進まない',
+    check: '3D演出のあと（#fxmat-lower が残った卓）で、死皇帝の陵墓の「CPUが発動」の窓が出ている間、下の楕円（BACK・OK・SKIP）が画面の中に見えていて、真ん中の OK を指で押すと窓が閉じて先へ進む',
+    first: 1, turn: 4, chainWait: 'wait', sides: [{ hand: [FILLER] }, { hand: ['6759', FILLER] }],
+    cpu: [{ code: '6759', zone: 'hand' }], // 3D演出のあとに残る「演出の間は楕円を下げる」style（#fxmat-lower）は、門・点検が開いた直後に足す（ずれる操作）
+    steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 3000, 8000, 14000, 20000] }],
   },
   {
     id: 'own-set3', title: '自分が魔法・罠を3枚伏せる（手札あり）', say: '自分の番に、手札から魔法・罠を3枚続けて伏せる。着いた札が立体の手札の上に重ならない',

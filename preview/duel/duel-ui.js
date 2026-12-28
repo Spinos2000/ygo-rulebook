@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261228-2158-3bc7480ae4';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261228-2304-bd253e13cb';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -910,6 +910,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.btn-oval:not(.ov-asking) #chain.ch-holo { display: none !important }
 /* 演出の間の「押せない幕」（.fx-busy::after, z90）の上に BACK だけ出す。BACK は演出を止めて戻す作り（undoStopFx）なので、CPUの番の演出中でも押せる（遊ぶ係 12-23：種500・714で BACK が幕に覆われて押せない）。ほかのボタンは今までどおり幕の下 */
 .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar { z-index: 91 }
+/* 177番（画面係X 4代目 12-28）：3D演出（lab-battle45mid.js など）が一度動くと、卓に「演出の間（.fx-busy）は手札と下の楕円を 46vh 下げて消す」style（#fxmat-lower）が残る。そのあと、演出の途中で窓（CPUの発動の［処理へ］・チェーンの確かめ）が出ると、楕円が画面の外（844で y=1149）に下がったまま、押す所が無くなって対戦が止まった（死皇帝の陵墓の発動の演出は［処理へ］を待つ）。窓の間は、楕円だけ下げない（その style より強い形） */
+.droot.btn-oval.fx-busy:is(.ov-win, .ov-asking) #ovBar { transform: none !important; opacity: 1 !important }
+@media (min-width: 861px) { .droot.btn-oval.fx-busy:is(.ov-win, .ov-asking) #dock { transform: none !important; opacity: 1 !important } }   /* PC：楕円は下の欄（#dock）の中にあるので、欄も下げない */
 @media (min-width: 861px) { .droot.btn-oval #closeDuel:not([hidden]) { position: absolute; right: 8px; bottom: 6px; z-index: 2 } }   /* 残り表52番（12-23）：PCで「ルールブックに戻る」が卓の右下の角に重なっていた。下の欄の右下（卓がかからない所）に置く。文・機能はそのまま */
 /* 残り表53番（12-23）：チェーン待ちの吹き出し。①上の帯に「CPU 考え中…」が出ている間は、吹き出しの「CPUが考え中」の行は出さない（2つ出ていた。「チェーン1に応答するか考え中」の行は残す）。②PCでは、持ち上がった手札の札に隠れないよう、手札より手前に出す */
 .droot:has(:is(#cpuThink, #thinkSay):not([hidden])) .dock-status #actor { display: none }
@@ -1735,7 +1738,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261228-2158</p>
+    <p class="menu-note ver">版：20261228-2304</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
