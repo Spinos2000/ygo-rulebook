@@ -321,7 +321,8 @@ export function build(ctx) {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const backCanvas = host ? host.fx3dBack() : blank('#6b3a14'), back = tex(backCanvas);
   const list = ctx.cards?.length ? ctx.cards : [{ uid: 0, code: null, type: kind === 'spent' ? 'trap' : 'monster', seat: 0 }];
-  const END = DUR[kind] + (list.length - 1) * STAG;
+  const stag = ctx.stag > 0 ? ctx.stag : STAG; // 残り表117（12-28 画面係Y）：同時に起きる札を1枚ずつ見せる時は、呼ぶ側が間を広げる
+  const END = DUR[kind] + (list.length - 1) * stag;
 
   const motes = softMotes(highW, 700, { order: 3.6 }), puffs = smoke(highW, 260), stars = glints(highW, 220);
   const flakes = flakeKit(150, list[0].type === 'spell' ? TONE.spell : list[0].type === 'trap' ? TONE.trap : { flakeA: [1.2, .8, .25], flakeB: [1.9, 1.7, 1.2] });
@@ -343,7 +344,7 @@ export function build(ctx) {
       const zr = c.zone && view.zones[c.zone] ? view.zones[c.zone] : view.zones[`${seat}:mz:2`] || view.zones['0:mz:2'], slot = at(G.flat(zr));
       A = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006); s0 = (seen?.zone && seen.rect ? Math.min(at(G.flat(seen.rect)).w, slot.w * .95) : slot.w * .86) / CW;
     }
-    const o = { ...c, i, seat, delay: i * STAG, A, s0, gy, ban, face: tex(faceCanvas) };
+    const o = { ...c, i, seat, delay: i * stag, A, s0, gy, ban, face: tex(faceCanvas) };
     const card = o.card = fxCard(o.face, back, { o0: { value: o0 }, nz: { value: nz }, floor, set() {} }); highW.add(card.g);
     if (!c.token && (kind === 'break' || kind === 'release' || kind === 'spent')) { o.pile = pileGlow(GLOW[kind] || GLOW[c.type] || GLOW.monster, gy.w); o.pile.m.position.set(gy.x, gy.y, .02); highW.add(o.pile.m); }
     if (kind === 'mill') { const dk = at(G.flat(view.piles[`${seat}:deck`] || view.piles['0:deck'])); o.pile = pileGlow(GLOW.mill, Math.min(dk.w, dk.h)); o.pile.m.position.set(dk.x, dk.y, .02); highW.add(o.pile.m); }

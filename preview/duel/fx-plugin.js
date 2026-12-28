@@ -266,7 +266,7 @@ export function createFxPlugin(deps = {}) {
         fx3dCard: code => deps.cardImg(defs.get(String(code))), fx3dCardFull: code => deps.cardImg(defs.get(String(code)), undefined, undefined, true),
         fx3dHide: (uid, back) => view.hide(uid, back), fx3dOverlay: canvas => { root.appendChild(canvas); if (o.kind !== 'mill') hideAll(); requestAnimationFrame(ts => { try { o.onStart?.(ts); } catch { /* 任意 */ } }); }, // onStart(ts)：3Dが卓に出た時。ts＝3Dの時計の始まり（同じ回の requestAnimationFrame の時刻。残り表87：着いた順に墓地の数を足す）
       };
-      const run = graveMod.play({ host, kind: o.kind, cards });
+      const run = graveMod.play({ host, kind: o.kind, cards, ...(o.stag > 0 ? { stag: o.stag } : {}) });
       const abortG = () => { try { run.stop(); } catch { /* 任意 */ } };
       aborters.add(abortG);
       playing++;

@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261228-2123-c20b6cd27f';
-import { CARD_POOL } from '../data/cardpool.js?v=20261228-2123-c20b6cd27f';
-import { DECKS } from '../data/decks.js?v=20261228-2123-c20b6cd27f';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261228-2158-e0660b3b28';
+import { CARD_POOL } from '../data/cardpool.js?v=20261228-2158-e0660b3b28';
+import { DECKS } from '../data/decks.js?v=20261228-2158-e0660b3b28';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -125,6 +125,13 @@ export const SCENES          = [
     first: 1, turn: 4, sides: [{ fz: '7916' }, { hand: ['11851', FILLER] }],
     cpu: [{ code: '11851', zone: 'hand' }],
     steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 700, 1500, 2400, 3500, 5000, 7000] }],
+  },
+  {
+    id: 'opp-pay-say', title: 'CPUがLPを払って発動する時の一言（早すぎた埋葬・138番）', say: '結果が先：CPUの発動の一言が、札が場に見える前・LPを払って減る前に出る（ラー・死皇帝の陵墓・チキンレース）',
+    check: 'CPUの早すぎた埋葬が場に見えて、発動の窓が閉じて、見えるLPが800減ってから、CPUの一言が出る',
+    first: 1, turn: 4, sides: [{ hand: [FILLER], set: ['4909'] }, { hand: ['4966', FILLER], gy: ['4041'] }], // 自分にサイクロンを伏せる：チェーンの問いが出て、発動と処理が別の時に届く（ふだんの対戦で一言が出る形）
+    cpu: [{ code: '4966', zone: 'hand' }],
+    steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 1500, 3000, 4500, 6000, 8000, 10000] }],
   },
   {
     id: 'counter-chain', title: 'カウンター罠でチェーン2', say: 'カウンタートラップ発動時にもチェーンマークを出し、適切な間隔で進行するように設定',
