@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261228-2023-e19af5bd1c';
-import { CARD_POOL } from '../data/cardpool.js?v=20261228-2023-e19af5bd1c';
-import { DECKS } from '../data/decks.js?v=20261228-2023-e19af5bd1c';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261228-2123-c20b6cd27f';
+import { CARD_POOL } from '../data/cardpool.js?v=20261228-2123-c20b6cd27f';
+import { DECKS } from '../data/decks.js?v=20261228-2123-c20b6cd27f';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -249,6 +249,12 @@ export const SCENES          = [
     check: '①メタモルポットが光り、名前と効果がセリフ欄に出る ②お互いの手札が墓地へ ③5枚引く、が順に見える。終わった画面に飛ばない',
     first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER, FILLER] }, { mzone: [{ code: '4597', down: true }], hand: [FILLER, FILLER, FILLER] }],
     steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '4597' }, shots: [300, 700, 1000, 1250, 1500, 1750, 2000, 2300, 2700, 3200, 4000, 5500, 8000] }],
+  },
+  {
+    id: 'blackflame', title: '終焉の焔：黒焔トークン2体（そのターンは召喚できない）', say: '「トゥーンデッキ変わってます。すぐに適応して」（先輩 12-25・162番）',
+    check: '①終焉の焔の確認の窓 → ②自分の場に「黒焔トークン」2体が守備表示で出る ③終焉の焔は墓地へ ④手札の仮面竜は、そのターン召喚・特殊召喚できない（押しても召喚が出ない）。セットはできる',
+    first: 0, turn: 3, sides: [{ hand: ['7454', '6118', FILLER] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '終焉の焔を発動', spec: { do: 'activate', code: '7454' }, shots: [300, 800, 1500, 2500, 4000, 6000] }, { name: '待つ', spec: { do: 'wait' }, shots: [500, 2000] }],
   },
   {
     id: 'attack-break', title: '攻撃が通って割れる', say: '攻撃宣言のあと、間を置いてから割れるように（先輩 12-17）',
@@ -715,6 +721,17 @@ export const SCENES          = [
       { name: '2体目を押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
       { name: '上へ引っ張る', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [500] },
       { name: '理由が出ている', spec: { do: 'expect', sel: '#toast:not([hidden])', msg: '置けない時に何も知らせない' }, shots: [] },
+    ],
+  },
+  {
+    id: 'toast-tap', title: '知らせ（置けません）が出ている間も、その下の手札・ボタンを押せる', say: '門A 12-28（176番）：664の1戦で、下のボタン・手札が知らせ（div#toast）の裏にある記録が53回（長いもので7秒）',
+    check: '「置けません」が赤く出ている間に、知らせの真下の手札を指で押すと、その札が持ち上がる（知らせが押しを受け止めない）。下の楕円のボタンも押せる',
+    hold: true, first: 0, turn: 3, sides: [{ hand: [FILLER, FILLER, FILLER, FILLER, FILLER] }, { hand: [FILLER] }],
+    steps: [
+      { name: '1体目を召喚する', spec: { do: 'summon', code: FILLER }, shots: [1500] },
+      { name: '2枚目を押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(2)' }, shots: [600] },
+      { name: '上へ引っ張る（置けない）', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(2)', fy: .5, dy: -230, hold: 80 }, shots: [300] },
+      { name: '知らせが出ている', spec: { do: 'expect', sel: '#toast:not([hidden])', msg: '置けない時に何も知らせない' }, shots: [] },
     ],
   },
   {
