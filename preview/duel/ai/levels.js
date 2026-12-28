@@ -2,9 +2,9 @@
 // - やさしい：前のCPUの採点で候補を並べ、ときどき2番目・3番目の手を選ぶ（見えないカードは見ない）
 // - ふつう：理想のCPU（そのまま）
 // - 本気：理想のCPUに、考える量を約2倍・読む世界を多くして考えさせる。ロマンは無視して勝つことだけで手を選ぶ（見えないカードは推測のまま。ズルはしない）
-import { cpuDecide, scoreCandidates } from './cpu.js?v=20261228-1948-e54280e693';
-import { idealThink,                                 } from './ideal.js?v=20261228-1948-e54280e693';
-import { actorOf, opp, monstersOf, legalActions, currentStats, battleDamageZero, scriptOf, defOf, couldAttackNextBattle, fieldCards, poolDef } from '../engine/game.js?v=20261228-1948-e54280e693';
+import { cpuDecide, scoreCandidates } from './cpu.js?v=20261228-2023-e19af5bd1c';
+import { idealThink,                                 } from './ideal.js?v=20261228-2023-e19af5bd1c';
+import { actorOf, opp, monstersOf, legalActions, currentStats, battleDamageZero, scriptOf, defOf, couldAttackNextBattle, fieldCards, poolDef } from '../engine/game.js?v=20261228-2023-e19af5bd1c';
                                                             
 
                                                   
