@@ -1,5 +1,5 @@
 // 3Dの演出ページで共通：金の映りこみの景色と、光のにじみ
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+import * as THREE from './three.module.min.js';
 export { THREE };
 /* 卓のページの中で描く時（lab-stage.js）は、読み込む前に window.__fx3d = { q } を置く。ページの見た目や画素の比は書きかえない */
 const INLINE = window.__fx3d || null, params = new URLSearchParams(location.search);

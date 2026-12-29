@@ -8,7 +8,7 @@
 //  サブオブジェクト＝字（太いまま。光は字の外側だけ。内側は単色）
 //  メインエフェクト＝押した時：ばねで少し沈んでから戻る、面を光の波が広がる、輪が2重に広がる
 // 光源・環境マップ・後処理なし（加算の板と点だけ）。iPhoneで重くしない。
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+import * as THREE from './three.module.min.js?v=20261229-1509-0dc04a9c72';
 // 3Dの面が同じコマに重なって0.3秒止まらないよう、そのコマですでに40ms以上使っていたら、この面の描きは次のコマへ回す（連続では回さない・残り表7・8番）
 const gate3d = (key, now) => { const g = (globalThis.__fx3dGate ||= { now: -1, ms: 0, skip: {} }); if (g.now !== now) { g.now = now; g.ms = 0; } if (g.ms > 40 && !g.skip[key]) { g.skip[key] = 1; return false; } g.skip[key] = 0; return true; };
 const spent3d = (now, ms) => { const g = globalThis.__fx3dGate; if (g && g.now === now) g.ms += ms; };
