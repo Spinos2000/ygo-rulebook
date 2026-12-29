@@ -4,10 +4,10 @@
 // - 部屋の部品（Room）は、サイトの room().join(name) と同じ形（presence・onPeers・leave）。
 //   本番ではサイトの Firestore の部屋を、試す時は下の「手元の部屋」を渡す
 // - 2台とも全部の情報を持つ作り（MASTERの決定）。相手の手札・伏せカードを画面で見せないのは画面の仕事
-import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261229-1509-0dc04a9c72';
-import { answerCandidates } from '../ai/cpu.js?v=20261229-1509-0dc04a9c72';
-import { CARD_POOL } from '../data/cardpool.js?v=20261229-1509-0dc04a9c72';
-import { DECKS } from '../data/decks.js?v=20261229-1509-0dc04a9c72';
+import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261229-1516-80782bf1d6';
+import { answerCandidates } from '../ai/cpu.js?v=20261229-1516-80782bf1d6';
+import { CARD_POOL } from '../data/cardpool.js?v=20261229-1516-80782bf1d6';
+import { DECKS } from '../data/decks.js?v=20261229-1516-80782bf1d6';
                                                                       
 
 /* ===================== 部屋（サイトの room() と同じ形） ===================== */
