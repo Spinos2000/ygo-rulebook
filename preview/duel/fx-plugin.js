@@ -627,8 +627,9 @@ export function createFxPlugin(deps = {}) {
   async function prepared(stage, mod, row, opts = {}) {
     opts.keepLive = true;
     if (row.hold) { while (playing) await sleep(200); return mod.prepare(); } // hold:true＝自分で描く面を持つ「残る演出」
-    for (;;) {
-      while (playing) await sleep(200);
+    while (!opts.stop) { // opts.stop＝打ち切られた（60秒で終わらなかった）：裏で回し続けて GPU を使わない（12-29 演出）
+      while (playing && !opts.stop) await sleep(200);
+      if (opts.stop) return;
       if ((await stage.prepare(row.part, mod, opts)) !== false) return;
       await sleep(200);
     }
@@ -638,13 +639,14 @@ export function createFxPlugin(deps = {}) {
     if (parts.has(name) && !bg) { const o = prepOpts.get(name); if (o) o.calm = false; }   // 先に裏で始めていても、要る時は待たせない
     if (!parts.has(name)) {
       const popts = { calm: !!bg }; prepOpts.set(name, popts);
-      parts.set(name, (async () => {
+      let mine = null;
+      parts.set(name, mine = (async () => {
         const [stage, mod] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, `演出（${name}）`);
         if (mod.load) await withTimeout(Promise.resolve(mod.load()), prepMs, `演出の絵（${name}）`);
         await withTimeout(Promise.resolve(prepared(stage, mod, row, popts)), prepMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
         if (row.hold) loaded.set(name, mod);
         return { stage, mod, file: row.part, hold: !!row.hold };
-      })().catch(e => { log(`${name}：読めない→今の演出`, e && e.message); return null; }));
+      })().catch(e => { popts.stop = true; log(`${name}：読めない→今の演出（裏の準備は止める・30秒後にもう一度）`, e && e.message); setTimeout(() => { if (parts.get(name) === mine) parts.delete(name); }, 30000); return null; }));
     }
     return parts.get(name);
   };
