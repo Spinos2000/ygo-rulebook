@@ -322,5 +322,5 @@ let ready; const started = new Promise(r => { ready = r; }); // 描き始めて�
   let go = false; const start = () => { if (go) return; go = true; for (const o of hid) o.visible = false; requestAnimationFrame(frame); ready(); };
   try { renderer.compileAsync(scene, cam).then(start, start); } catch { start(); } setTimeout(start, 1500); }
 await started;
-return { stop() { alive = false; cv.remove(); renderer.dispose(); } };
+return { stop() { alive = false; cv.remove(); renderer.dispose(); renderer.forceContextLoss?.(); } };
 }

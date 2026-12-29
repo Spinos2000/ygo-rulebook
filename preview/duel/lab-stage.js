@@ -18,7 +18,7 @@ let core = null;
 /** 描く場・景色・にじみは、ページに1組だけ */
 function stageCore() {
   if (core && !core.renderer.getContext().isContextLost()) return core;
-  if (core) { core.renderer.dispose(); core.canvas.remove(); } // 端末に消された面は作り直す
+  if (core) { core.renderer.dispose(); core.renderer.forceContextLoss?.(); core.canvas.remove(); } // 端末に消された面は作り直す
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: BOARD });
   if (BOARD) { renderer.setClearColor(0x000000, 0); renderer.debug.checkShaderErrors = false; } // 対戦：誤りの確認の問い合わせは、裏の作業が終わるまで画面を待たせる
   const canvas = renderer.domElement;

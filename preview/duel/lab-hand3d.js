@@ -208,7 +208,7 @@ function layer({ root, face, sel, anchor, top }) {
   }
 
   const stop = () => {
-    canvas.remove(); renderer.dispose();
+    canvas.remove(); renderer.dispose(); renderer.forceContextLoss?.();
     removeEventListener('pointermove', move, opt); removeEventListener('pointerdown', downF, opt); removeEventListener('pointerup', upF, opt); removeEventListener('pointercancel', upF, opt);
   };
   canvas.addEventListener('webglcontextlost', () => { lost = true; });

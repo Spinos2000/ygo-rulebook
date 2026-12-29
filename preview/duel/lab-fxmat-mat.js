@@ -452,7 +452,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   }
   const ready = f => { if (mat) f(mat); else pending.push(f); };
   const pos = p => typeof p === 'string' ? zonePos.get(p) || null : p || null;
-  function stop() { if (dead) return; dead = true; if (plate.p) { scene.remove(plate.p.root); const pp = plate.p; afterCompile(() => pp.dispose()); plate.p = null; } cancelAnimationFrame(raf); style.remove(); canvas.remove(); if (mat) { scene.remove(mat.g); const old = mat; afterCompile(() => old.dispose()); mat = null; } afterCompile(() => renderer.dispose()); const b = root.getElementById?.('board'); if (b) b.style.zIndex = ''; }
+  function stop() { if (dead) return; dead = true; if (plate.p) { scene.remove(plate.p.root); const pp = plate.p; afterCompile(() => pp.dispose()); plate.p = null; } cancelAnimationFrame(raf); style.remove(); canvas.remove(); if (mat) { scene.remove(mat.g); const old = mat; afterCompile(() => old.dispose()); mat = null; } afterCompile(() => { renderer.dispose(); renderer.forceContextLoss?.(); }); const b = root.getElementById?.('board'); if (b) b.style.zIndex = ''; }
   canvas.addEventListener('webglcontextlost', () => { console.warn('[電子パネル] 描く面が失われた'); stop(); });
   raf = requestAnimationFrame(frame);
   return {
