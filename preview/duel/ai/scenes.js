@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261229-1000-3a215002c2';
-import { CARD_POOL } from '../data/cardpool.js?v=20261229-1000-3a215002c2';
-import { DECKS } from '../data/decks.js?v=20261229-1000-3a215002c2';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261229-1318-1f1d8c53d2';
+import { CARD_POOL } from '../data/cardpool.js?v=20261229-1318-1f1d8c53d2';
+import { DECKS } from '../data/decks.js?v=20261229-1318-1f1d8c53d2';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -717,6 +717,26 @@ export const SCENES          = [
       { name: '札を長く押して詳しい窓を開く', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(2)', fy: .5, dy: 0, hold: 700 }, shots: [900] },
       { name: '窓を閉じる', spec: { do: 'tap', sel: '#detailSheet [data-close]' }, shots: [3000] },
       { name: '立体の卓のまま（真ん中の光る板がある）', spec: { do: 'expect', sel: '#pmBand', msg: '窓を閉じたら平らな卓になった' }, shots: [] },
+    ],
+  },
+  {
+    id: 'barbaros-place', title: '神獣王バルバロスを置く：案内が押した時の召喚の方法と合う（リリースなし）', say: 'ルール 12-29（182番）：バルバロスを置くと案内が「召喚する（2体リリース）」なのに、押すとリリースなしで攻1900の召喚になった',
+    check: '自分の場にモンスターがいない時、バルバロスを持ち上げて上へ払うと、案内が「召喚する（リリースなし・攻1900）」。押すと攻1900で召喚される',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['7346', FILLER] }, { hand: [FILLER] }],
+    steps: [
+      { name: 'バルバロスを押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
+      { name: '上へ払う', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [700] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [300] },
+    ],
+  },
+  {
+    id: 'barbaros-place2', title: '神獣王バルバロスを置く：2体リリースもできる時は「リリースの数を選ぶ」', say: 'ルール 12-29（182番）の出し分け：場に2体いる時は、リリースなし・2体の両方が選べる',
+    check: '自分の場にモンスターが2体いる時、バルバロスを上へ払うと、案内が「召喚する（リリースの数を選ぶ）」。押すと、リリースの方法を選ぶ窓が出る',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['7346', FILLER], mzone: ['6118', '7094'] }, { hand: [FILLER] }],
+    steps: [
+      { name: 'バルバロスを押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
+      { name: '上へ払う', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [700] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [300] },
     ],
   },
   {

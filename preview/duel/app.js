@@ -1,31 +1,31 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261229-1000-3a215002c2'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261229-1000-3a215002c2';
-import { fullThink } from './ai/levels.js?v=20261229-1000-3a215002c2';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261229-1000-3a215002c2';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261229-1000-3a215002c2';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261229-1000-3a215002c2';
-import { createFxPlugin } from './fx-plugin.js?v=20261229-1000-3a215002c2';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261229-1000-3a215002c2';
-import { sigKey } from './sig.js?v=20261229-1000-3a215002c2';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261229-1000-3a215002c2';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261229-1000-3a215002c2';
-import { firstEntrance } from './aces.js?v=20261229-1000-3a215002c2';
-import { RULINGS } from './data/rulings.js?v=20261229-1000-3a215002c2';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261229-1000-3a215002c2';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261229-1000-3a215002c2';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261229-1000-3a215002c2';
+import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261229-1318-1f1d8c53d2'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261229-1318-1f1d8c53d2';
+import { fullThink } from './ai/levels.js?v=20261229-1318-1f1d8c53d2';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261229-1318-1f1d8c53d2';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261229-1318-1f1d8c53d2';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261229-1318-1f1d8c53d2';
+import { createFxPlugin } from './fx-plugin.js?v=20261229-1318-1f1d8c53d2';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261229-1318-1f1d8c53d2';
+import { sigKey } from './sig.js?v=20261229-1318-1f1d8c53d2';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261229-1318-1f1d8c53d2';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261229-1318-1f1d8c53d2';
+import { firstEntrance } from './aces.js?v=20261229-1318-1f1d8c53d2';
+import { RULINGS } from './data/rulings.js?v=20261229-1318-1f1d8c53d2';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261229-1318-1f1d8c53d2';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261229-1318-1f1d8c53d2';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261229-1318-1f1d8c53d2';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
-if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = new URL('./gsap.min.js?v=20261229-1000-3a215002c2', import.meta.url).href /* 12-29 先輩：外の配信元が読めない時も動くよう同梱 */; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261229-1000-3a215002c2';
+if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = new URL('./gsap.min.js?v=20261229-1318-1f1d8c53d2', import.meta.url).href /* 12-29 先輩：外の配信元が読めない時も動くよう同梱 */; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
+import { joinSiteRoom } from './net/site-room.js?v=20261229-1318-1f1d8c53d2';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, releasable, releaseBlocked, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261229-1000-3a215002c2';
-import { CARD_POOL } from './data/cardpool.js?v=20261229-1000-3a215002c2';
-import { DECKS } from './data/decks.js?v=20261229-1000-3a215002c2';
-import { SCRIPTS } from './cards/index.js?v=20261229-1000-3a215002c2';
+} from './engine/game.js?v=20261229-1318-1f1d8c53d2';
+import { CARD_POOL } from './data/cardpool.js?v=20261229-1318-1f1d8c53d2';
+import { DECKS } from './data/decks.js?v=20261229-1318-1f1d8c53d2';
+import { SCRIPTS } from './cards/index.js?v=20261229-1318-1f1d8c53d2';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -983,6 +983,7 @@ function queueBattleFx(prev, next) {
       if (fxMode() !== 'none') { try { plugged = await (typeof fx3dPlay === 'function' ? fx3dPlay : i => fxPlugin.tryPluginFx(ROOT, i))({ ...j.info, castUid: j.srcUid, stays: true }); } catch (e) { console.error(e); } } // stays: true＝使った札は部品が墓地へ運ばず、あとで間を置いて対戦の側が出す（先輩 12-17）
       seqFin(seqE);
       if ((j.info.dim && j.info.dim.choose) || j.info.reviveChoose || j.info.deckChoose || j.info.dealChoose) { dimLive = null; dimPass(false); } // 3Dの中で選ぶ形：3Dが終わったら、重ねない札の印と押しを戻す
+      if ((j.info.deckChoose || j.info.dealChoose) && deckCh) { deckCh = null; } // 残り表183（12-29）：3Dが出なかった・選ぶ前に終わった時、3Dの中で選ぶ印（deckCh）が残り、選ぶ窓も押せる物も出ず抜けられなかった。ふつうの選ぶ窓へ戻す（描き直しは演出の後に）
       if (plugged) fxmFx('plugin', j.srcUid, fxS);
       if (!plugged) fxPlugin.castEnd?.(); // 出せなかった時は、発動の演出を消してそのまま進む
       if (!plugged && j.owns && fxMode() !== 'none') { // 残り表117（12-28 画面係Y）：3Dが出せなかった時も、壊れた札を1枚ずつ墓地へ見せる（前は描き直しで2〜3枚が1コマで消え、墓地が0→2と飛んだ）
@@ -1743,7 +1744,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261229-1000-3a215002c2', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261229-1318-1f1d8c53d2', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -2970,7 +2971,7 @@ function renderDock() {
     // 発動できるカードは左に並べる（効果が複数あるカードは効果名も出す）
     const acts = activatableList(S, actorOf(S));
     const multi = uid => acts.filter(x => x.uid === uid).length > 1;
-    hint.textContent = acts.length ? (HN && BO ? '真ん中の OK でチェーンする、右の SKIP でしない、左の BACK でひとつ前に戻る（OK で発動。発動できる札が2枚以上なら、名前を選ぶ）' : '発動するなら、発動するカードのボタンを押す。しないなら「発動しない」を押す') : '';
+    hint.textContent = acts.length ? (HN && BO ? '真ん中の CHAIN? でチェーンする、右の SKIP でしない、左の BACK でひとつ前に戻る（CHAIN? で発動。発動できる札が2枚以上なら、名前を選ぶ）' : '発動するなら、発動するカードのボタンを押す。しないなら「発動しない」を押す') : '';
     const back = askPeek && askInfo() ? '<button class="btn" data-askback="1">確認に戻る</button>' : '';
     btns.innerHTML = back + (HN && BO ? [] : acts.slice(0, 3)).map(x => { // 試作版の丸ボタン（CHAIN）では、画面下の大きな「〜を発動」ボタンを出さない（先輩 12-21）：発動は CHAIN の正円→YES→光る札を押す
       const eff = (SCRIPTS[S.cards[x.uid].code]?.effects || []).find(e => e.id === x.effect);
@@ -3106,7 +3107,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261229-1000-3a215002c2';
+const DUEL_BUILD = '20261229-1318-1f1d8c53d2';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-b967da1a62';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3545,11 +3546,12 @@ function candidates(uid) {
       for (const type of SCRIPTS[c.code]?.cannotNormalSummon || d.frame === 'ritual' ? [] : ['normalSummon', 'setMonster']) {
         const label = type === 'normalSummon' ? '召喚する' : 'セットする';
         const vs = legal.filter(a => a.type === type && a.card === uid);
-        if (vs.length) vs.forEach(a => add(a.tributes.length ? `${label}（リリース：${a.tributes.map(nm).join('・')}）` : label, a, true, type === 'normalSummon'));
+        if (vs.length) vs.forEach(a => add(a.tributes.length ? `${label}（リリース：${a.tributes.map(nm).join('・')}）` : tributesFor(S, uid) > 0 ? `${label}（リリースなし${type === 'normalSummon' && noTribAtk(uid) != null ? `・攻${noTribAtk(uid)}` : ''}）` : label, a, true, type === 'normalSummon'));
         else add(label, { type, card: uid, tributes: [] }, false);
       }
       if (d.frame === 'ritual') out.push({ info: '儀式モンスターは儀式魔法で儀式召喚します。' });
       else if (SCRIPTS[c.code]?.cannotNormalSummon) out.push({ info: 'このカードは通常召喚できません。' });
+      else if (SCRIPTS[c.code]?.tributeOptions?.includes(0)) out.push({ info: `リリース（自分の場のモンスターを墓地へ送る）なし・${SCRIPTS[c.code].tributeOptions.filter(n => n > 0).join('体・')}体のどれでも召喚できます。` }); // 残り表182：神獣王バルバロス（リリースなしでも召喚できる）
       else if (tributesFor(S, uid) > 0) out.push({ info: `リリース（自分の場のモンスターを墓地へ送る）が${tributesFor(S, uid)}体必要です。` });
       else if (S.players[S.turnPlayer].normalSummonUsed) out.push({ info: '通常召喚（セットを含む）は、このターンもう行いました。' });
     } else add('セットする', { type: 'setSpellTrap', card: uid }, legal.some(a => a.type === 'setSpellTrap' && a.card === uid));
@@ -3717,7 +3719,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261229-1000-3a215002c2')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261229-1318-1f1d8c53d2')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -3798,7 +3800,7 @@ function ovSync(root, bar, nar, look, can, asked, eb) {
   root.classList.toggle('ov-picking', ovYes && asked);
   { const ch = $('#chain'); // YES のあと：帯は「光っている札を押して発動」の1行だけ（ボタンは出さない。光る札を直接押す）
     if (ch && ch.classList.contains('ch-holo')) { let bx = ch.querySelector('.ch-acts'); if (!(ovYes && asked)) { if (bx) bx.remove(); } else if (!bx) { bx = document.createElement('div'); bx.className = 'ch-acts'; bx.textContent = '発動する札を選ぶ'; ch.appendChild(bx); } } }
-  c.firstChild.textContent = asked ? (ovYes ? 'TAP' : 'OK') : wm ? 'OK' : reo ? 'PICK' : 'NEXT'; // 152番：チェーンするも OK（先輩 12-24）
+  c.firstChild.textContent = asked ? (ovYes ? 'TAP' : 'CHAIN?') : wm ? 'OK' : reo ? 'PICK' : 'NEXT'; // 152番：チェーンするも真ん中（先輩 12-24）。先輩 12-29「チェーンの時はokがchain?という感じに」：チェーンの問いの間は CHAIN?（窓の間は OK のまま）
   const ub = ov.querySelector('.ov-ul'); if (ub) ub.disabled = netMode() || !history.length;
   const sb = $('#stopBtn'), tb = ov.querySelector('[data-hn="stop"]'); if (sb && tb) { tb.disabled = sb.hidden; tb.firstChild.textContent = sb.getAttribute('aria-pressed') === 'true' ? '▶' : '⏸'; tb.classList.toggle('on', sb.getAttribute('aria-pressed') === 'true'); }
   const sd = $('#surrenderDock'), sg = ov.querySelector('[data-hn="surrender"]'); if (sd && sg) { sg.disabled = sd.hidden; const armed = sd.classList.contains('armed'); sg.classList.toggle('armed', armed); sg.firstChild.textContent = armed ? 'AGAIN?' : 'SURRENDER'; }
@@ -5747,7 +5749,21 @@ function aimTap(x, y, target) {
 
 /* ----- 置いた後：表・裏を切り替えて決定 ----- */
 /** リリースが必要なモンスターの召喚・セットは「アドバンス召喚・アドバンスセット」 */
-const modeLabel = (mode, u) => { const n = u != null && defOf(S, u).kind === 'monster' ? tributesFor(S, u) : 0; if (n > 0 && mode === 'summon') return `召喚する（${n}体リリース）`; if (n > 0 && mode === 'mset') return `セットする（${n}体リリース）`; if (mode === 'tomb') return `死皇帝の陵墓で召喚（${n * 1000}LP払う）`; if (mode === 'tombset') return `陵墓の効果でセット（${n * 1000}LP）`; return MODE_LABEL[mode]; };
+/** リリースなしで通常召喚した時の元々の攻撃力（神獣王バルバロス＝1900）。変わらない札は null */
+function noTribAtk(u) { try { const c = S.cards[u], st = SCRIPTS[c.code]?.statSet?.({ ...S, cards: { ...S.cards, [u]: { ...c, counters: { ...c.counters, tributes: 0 }, summonedHow: 'normal' } } }, u); return st ? st.atk : null; } catch { return null; } }
+const modeLabel = (mode, u, acts) => { let n = u != null && defOf(S, u).kind === 'monster' ? tributesFor(S, u) : 0;
+  // 残り表182（12-29）：リリースの数を選べる札（神獣王バルバロス）は、置いた所で選ばれる方法の数を書く。リリースなしだけなら「リリースなし」と元々の攻撃力（押すと攻1900で召喚される）
+  if (acts && n > 0 && (mode === 'summon' || mode === 'mset')) {
+    const ks = [...new Set(acts.filter(a => mode === 'summon' ? a.type === 'normalSummon' : a.type === 'setMonster').map(a => (a.tributes || []).length))];
+    if (ks.length > 1) return mode === 'summon' ? '召喚する（リリースの数を選ぶ）' : 'セットする（リリースの数を選ぶ）';
+    if (ks.length === 1 && ks[0] === 0) {
+      if (mode === 'mset') return 'セットする（リリースなし）';
+      const atk = noTribAtk(u);
+      return `召喚する（リリースなし${atk != null ? `・攻${atk}` : ''}）`;
+    }
+    if (ks.length === 1) n = ks[0];
+  }
+  if (n > 0 && mode === 'summon') return `召喚する（${n}体リリース）`; if (n > 0 && mode === 'mset') return `セットする（${n}体リリース）`; if (mode === 'tomb') return `死皇帝の陵墓で召喚（${n * 1000}LP払う）`; if (mode === 'tombset') return `陵墓の効果でセット（${n * 1000}LP）`; return MODE_LABEL[mode]; };
 const MODE_LABEL = { summon: '召喚する（攻撃表示）', mset: 'セットする（裏側守備表示）', activate: '発動する', sset: 'セットする', tomb: '死皇帝の陵墓で召喚', tombset: '死皇帝の陵墓でセット' };
 function placeModes(acts, t, u) {
   const d = defOf(S, u);
@@ -5772,7 +5788,7 @@ function drawPlace() {
   const w = Math.min(r.width, r.height * 59 / 86) * (def ? .7 : .92);
   const cls = back ? 'card back' : faceCls(d);
   layer.innerHTML = `<span class="${cls} place-ghost${def ? ' def' : ''}" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.top + r.height / 2).toFixed(0)}px;width:${w.toFixed(0)}px;font-size:${(w / 8).toFixed(1)}px">${back ? '' : faceImg(u, d)}</span>`
-    + `<div class="place-chip" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.bottom + 8).toFixed(0)}px"><b>${modeLabel(mode, u)}${modes.length > 2 ? `<span class="place-n">${m + 1}/${modes.length}</span>` : ''}</b>${modes.length > 2 ? `<span class="place-dots">${modes.map((x, i) => `<i class="${i === m ? 'on' : ''}">${esc(modeLabel(x, u))}</i>`).join('')}</span>` : ''}<small>タップで決定／横に払うと「${modes.length > 1 ? modeLabel(modes[(m + 1) % modes.length], u) : '切り替え'}」／下に払うとやめる</small><button class="place-x" type="button" aria-label="やめる">✕</button></div>`;
+    + `<div class="place-chip" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.bottom + 8).toFixed(0)}px"><b>${modeLabel(mode, u, place.acts)}${modes.length > 2 ? `<span class="place-n">${m + 1}/${modes.length}</span>` : ''}</b>${modes.length > 2 ? `<span class="place-dots">${modes.map((x, i) => `<i class="${i === m ? 'on' : ''}">${esc(modeLabel(x, u, place.acts))}</i>`).join('')}</span>` : ''}<small>タップで決定／横に払うと「${modes.length > 1 ? modeLabel(modes[(m + 1) % modes.length], u, place.acts) : '切り替え'}」／下に払うとやめる</small><button class="place-x" type="button" aria-label="やめる">✕</button></div>`;
   clampChip(layer);
 }
 /** 置いた後の説明が画面の外にはみ出さないよう、左右の位置を内側に寄せる */
