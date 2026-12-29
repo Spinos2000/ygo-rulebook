@@ -172,7 +172,7 @@ export function lpCurtain(maxMs) {
 export function createFxPlugin(deps = {}) {
   const importer = deps.importer || (u => import(u));
   const base = deps.base || (typeof import.meta !== 'undefined' ? import.meta.url : 'http://localhost/');
-  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 30000, prepMs = deps.prepMs ?? 150000, warmDelayMs = deps.warmDelayMs ?? 3000, warmGapMs = deps.warmGapMs ?? 600, barsMs = deps.barsMs ?? 320;
+  const loadMs = deps.loadMs ?? 2500, maxPlayMs = deps.maxPlayMs ?? 30000, prepMs = deps.prepMs ?? 60000, warmDelayMs = deps.warmDelayMs ?? 3000, warmGapMs = deps.warmGapMs ?? 600, barsMs = deps.barsMs ?? 320;
   const hideBars = lpCurtain(maxPlayMs + 2000);
   // LP の枠を戻し、出きってから次へ進む（演出の間に変わった LP は、この後の描き直しで数字が動くので、枠が見えてから分かる）
   const showBars = back => (back && back() ? new Promise(ok => setTimeout(ok, barsMs)) : Promise.resolve());
