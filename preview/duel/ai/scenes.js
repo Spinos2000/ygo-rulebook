@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261229-1325-853302705e';
-import { CARD_POOL } from '../data/cardpool.js?v=20261229-1325-853302705e';
-import { DECKS } from '../data/decks.js?v=20261229-1325-853302705e';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261229-1506-59632819e7';
+import { CARD_POOL } from '../data/cardpool.js?v=20261229-1506-59632819e7';
+import { DECKS } from '../data/decks.js?v=20261229-1506-59632819e7';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -737,6 +737,98 @@ export const SCENES          = [
       { name: 'バルバロスを押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
       { name: '上へ払う', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [700] },
       { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [300] },
+    ],
+  },
+  // 12-29 先輩「モンスター召喚時の操作を統一したい」（案A 置いて払う形に）：召喚の種類にかかわらず、出すマスに札を置いて見せ→横に払って形を切り替え→タップで決定
+  {
+    id: 'pos-proc-hand', title: '手札から特殊召喚（トゥーン・マーメイド）：置いて横に払うと表側攻撃⇔表側守備、タップで決定', say: '先輩 12-29「モンスター召喚時の操作を統一したい」（案A 置いて払う形に）',
+    check: '持ち上げて上へ払うと、マスに札が置かれ「特殊召喚する（表側攻撃表示）」。横に払うと横向きの「表側守備表示」に変わり、タップでそのマスに表側守備表示で出る（表示形式の窓は出ない）',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4734', FILLER], up: ['4798'] }, { hand: [FILLER] }],
+    steps: [
+      { name: 'マーメイドを押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
+      { name: '上へ払う', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [700] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
+      { name: '横に払う（表側守備表示へ）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [600] },
+      { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [900, 3000] },
+      { name: '表示形式の窓が出ていない', spec: { do: 'expect', sel: '#detailSheet.open', none: true, msg: '表示形式の窓が出た' }, shots: [] },
+    ],
+  },
+  {
+    id: 'pos-proc-adv', title: '特殊召喚もアドバンス召喚もできる札（レッドアイズ・ダークネスメタルドラゴン）：横に払う切り替えに特殊召喚も入る', say: '先輩 12-29（案A）：置く画面が「召喚する（2体リリース）」だけで、タップ後に窓で特殊召喚を選び、さらに表示形式の窓が出た',
+    check: '置くと「召喚する（2体リリース）」1/4。横に払うたびに セット→特殊召喚（表側攻撃）→特殊召喚（表側守備）。特殊召喚でタップすると、除外するドラゴンを場で選び、そのまま置いたマスに出る（窓は出ない）',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['7557', FILLER], mzone: ['6118', '6118'] }, { hand: [FILLER] }],
+    steps: [
+      { name: 'ダークネスメタルを押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
+      { name: '上へ払う', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [700] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
+      { name: '横に払う（セット）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [500] },
+      { name: '横に払う（特殊召喚）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [600] },
+      { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [1200] },
+      { name: '除外するドラゴンを場で押す', spec: { do: 'tap', sel: '#board .fp-on' }, shots: [900, 3000] },
+      { name: '表示形式の窓が出ていない', spec: { do: 'expect', sel: '#detailSheet.open', none: true, msg: '表示形式の窓が出た' }, shots: [] },
+    ],
+  },
+  {
+    id: 'pos-adv-many', title: 'アドバンス召喚でリリースの組が2つ以上：置いて決めた方だけを出し、組は場の札で選ぶ', say: '先輩 12-29（案A）：置く画面で召喚かセットかを選んだのに、タップ後の窓に両方がまた並んだ',
+    check: 'レベル5を置いて横に払い「セットする（1体リリース）」でタップすると、窓は出ず、場のリリースする札にダイヤ。押すと置いたマスに裏側守備でセットされる',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4368', FILLER], mzone: ['6118', '6118'] }, { hand: [FILLER] }],
+    steps: [
+      { name: '千年の盾を押して持ち上げる', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
+      { name: '上へ払う', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [700] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
+      { name: '横に払う（セット）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [500] },
+      { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [800] },
+      { name: '両方の並ぶ窓が出ていない', spec: { do: 'expect', sel: '#detailSheet.open', none: true, msg: '召喚・セットの両方が並ぶ窓が出た' }, shots: [] },
+      { name: 'リリースする札を押す', spec: { do: 'tap', sel: '#board .fp-on' }, shots: [900, 2500] },
+    ],
+  },
+  {
+    id: 'pos-oldrule', title: '古のルール（効果の特殊召喚）：出すマスに札が置かれ、横に払うと表側守備、ほかのマスを押すと置き直し、タップで決定', say: '先輩 12-29（案A）：下の窓で OK＝表側攻撃・SKIP＝表側守備だった',
+    check: '処理の後、窓ではなく真ん中のマスに青眼が置かれる。横に払うと横向き（表側守備表示）、左のマスを押すとそこへ移り、タップでそのマスに出る',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['6995', '4007', FILLER] }, { hand: [FILLER] }],
+    steps: [
+      { name: '古のルールを発動（青眼を選ぶ）', spec: { do: 'activate', code: '6995' }, shots: [2500, 5000] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない（窓のまま）' }, shots: [] },
+      { name: '横に払う（表側守備表示へ）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [600] },
+      { name: '左のマスを押して置き直す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"]' }, shots: [600] },
+      { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [900, 3000] },
+    ],
+  },
+  {
+    id: 'pos-reborn', title: '死者蘇生：3Dの中で横に滑らせるのでなく、卓のマスに置いて横に払う→タップ', say: '先輩 12-29（案A）：死者蘇生だけ3Dの中で横に滑らせて守備だった',
+    check: '発動の後、真ん中のマスに青眼が置かれ「特殊召喚する（表側攻撃表示）」。横に払って表側守備、タップで決定すると蘇生の演出がそのマスに降りる',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4842', FILLER], gy: ['4007'] }, { hand: [FILLER] }],
+    steps: [
+      { name: '死者蘇生を発動（青眼を選ぶ）', spec: { do: 'activate', code: '4842' }, shots: [3000, 6000] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
+      { name: '横に払う（表側守備表示へ）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [600] },
+      { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [1000, 4000, 8000] },
+    ],
+  },
+  {
+    id: 'pos-fusion', title: '融合：EXデッキから出す札も、マスに置いて横に払う→タップ', say: '先輩 12-29（案A）：融合・儀式は下の窓で OK＝表側攻撃・SKIP＝表側守備だった',
+    check: '融合の後、出るマスにサウザンド・アイズ・サクリファイスが置かれ、横に払うと表側守備、タップで決定',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4837', '4737', '4739'], extra: ['4740'] }, { hand: [FILLER] }],
+    steps: [
+      { name: '融合を発動', spec: { do: 'activate', code: '4837' }, shots: [3000, 6000] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
+      { name: '横に払う（表側守備表示へ）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [600] },
+      { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [1000, 4000] },
+    ],
+  },
+  {
+    id: 'pos-ritual', title: '儀式：リリースを選んだ後、出すマスに置いて横に払う→タップ', say: '先輩 12-29（案A）：融合・儀式は下の窓で OK＝表側攻撃・SKIP＝表側守備だった',
+    check: 'リリースを選ぶと、出すマスにマジシャン・オブ・ブラックカオスが置かれ、横に払うと表側守備、タップで決定',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4727', '4728', FILLER], mzone: ['4007'] }, { hand: [FILLER] }],
+    auto: [{ do: 'answer'         , pick: ['4007'] }], // ブラウザ無しの確かめ（test/scenes.test.ts）が答えるリリース。画面では指で選ぶ
+    steps: [
+      { name: '儀式魔法を発動', spec: { do: 'activate', code: '4727' }, shots: [3000] },
+      { name: '（処理を待つ）', spec: { do: 'wait' }, shots: [4000] },
+      { name: 'リリースする青眼を押す', spec: { do: 'tap', sel: '#detailSheet .optlist .cardopt:last-child' }, shots: [800] },
+      { name: '決める（真ん中の OK）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]', optional: true }, shots: [2500, 5000] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
+      { name: '横に払う（表側守備表示へ）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [600] },
+      { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [1000, 4000] },
     ],
   },
   {
