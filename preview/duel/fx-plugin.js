@@ -653,7 +653,7 @@ export function createFxPlugin(deps = {}) {
 
   /** デュエルを始める時などに、デッキに入っているカード名を渡して先に準備する（任意。しなくても、初めて出る時に準備する） */
   /** 先読みの全部が終わった時に解ける約束を、点検（門）が待てるように __fxWarmP に置く（12-29 演出・見た目も動きも変えない） */
-  const warm = names => { const p = warm0(names); if (names && names.length) globalThis.__fxWarmP = p; return p; };
+  const warm = names => { const p = warm0(names); if (names && names.length) globalThis.__fxWarmP = globalThis.__fxWarmP ? Promise.all([globalThis.__fxWarmP, p]) : p; return p; };
   async function warm0(names) {
     try {
       if (!canPlugin()) return;
