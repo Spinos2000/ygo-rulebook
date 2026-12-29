@@ -1,31 +1,31 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261229-1516-987be2169a'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261229-1516-987be2169a';
-import { fullThink } from './ai/levels.js?v=20261229-1516-987be2169a';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261229-1516-987be2169a';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261229-1516-987be2169a';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261229-1516-987be2169a';
-import { createFxPlugin } from './fx-plugin.js?v=20261229-1516-987be2169a';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261229-1516-987be2169a';
-import { sigKey } from './sig.js?v=20261229-1516-987be2169a';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261229-1516-987be2169a';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261229-1516-987be2169a';
-import { firstEntrance } from './aces.js?v=20261229-1516-987be2169a';
-import { RULINGS } from './data/rulings.js?v=20261229-1516-987be2169a';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261229-1516-987be2169a';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261229-1516-987be2169a';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261229-1516-987be2169a';
+import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261229-1723-b24d23c4db'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261229-1723-b24d23c4db';
+import { fullThink } from './ai/levels.js?v=20261229-1723-b24d23c4db';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261229-1723-b24d23c4db';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261229-1723-b24d23c4db';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261229-1723-b24d23c4db';
+import { createFxPlugin } from './fx-plugin.js?v=20261229-1723-b24d23c4db';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261229-1723-b24d23c4db';
+import { sigKey } from './sig.js?v=20261229-1723-b24d23c4db';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261229-1723-b24d23c4db';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261229-1723-b24d23c4db';
+import { firstEntrance } from './aces.js?v=20261229-1723-b24d23c4db';
+import { RULINGS } from './data/rulings.js?v=20261229-1723-b24d23c4db';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261229-1723-b24d23c4db';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261229-1723-b24d23c4db';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261229-1723-b24d23c4db';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
-if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = new URL('./gsap.min.js?v=20261229-1516-987be2169a', import.meta.url).href /* 12-29 先輩：外の配信元が読めない時も動くよう同梱 */; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261229-1516-987be2169a';
+if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = new URL('./gsap.min.js?v=20261229-1723-b24d23c4db', import.meta.url).href /* 12-29 先輩：外の配信元が読めない時も動くよう同梱 */; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
+import { joinSiteRoom } from './net/site-room.js?v=20261229-1723-b24d23c4db';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, releasable, releaseBlocked, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261229-1516-987be2169a';
-import { CARD_POOL } from './data/cardpool.js?v=20261229-1516-987be2169a';
-import { DECKS } from './data/decks.js?v=20261229-1516-987be2169a';
-import { SCRIPTS } from './cards/index.js?v=20261229-1516-987be2169a';
+} from './engine/game.js?v=20261229-1723-b24d23c4db';
+import { CARD_POOL } from './data/cardpool.js?v=20261229-1723-b24d23c4db';
+import { DECKS } from './data/decks.js?v=20261229-1723-b24d23c4db';
+import { SCRIPTS } from './cards/index.js?v=20261229-1723-b24d23c4db';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -1753,7 +1753,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261229-1516-987be2169a', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261229-1723-b24d23c4db', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -3116,7 +3116,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261229-1516-987be2169a';
+const DUEL_BUILD = '20261229-1723-b24d23c4db';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-b967da1a62';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3625,6 +3625,7 @@ function renderDetail() {
     return;
   }
   if (S.pending && castPick && castPick.p === S.pending) { el.innerHTML = `<h3>あなたの選択</h3><p class="prompt">${esc(S.pending.request.prompt)}</p><p class="tl">発動の光の中の、ダイヤの札を押して選びます。</p>`; return; } // 3Dの中で選ぶ間は、選ぶ窓を重ねない
+  if (S.pending && posOn()) { el.innerHTML = `<h3>あなたの選択</h3><p class="prompt">${esc(S.pending.request.prompt)}</p><p class="tl">卓のマスに置いた札を、横にドラッグすると表側攻撃表示⇔表側守備表示が切りかわります。クリックで決定します。</p>`; return; } // 12-29 先輩「PCも置いて払う形に」：OK＝攻撃・SKIP＝守備のボタンは出さない
   if (S.pending) { el.innerHTML = renderChoice(); return; }
   if (selected === null) {
     el.innerHTML = `<h3>カードを押してください</h3><p class="tl">押したカードの効果と、今できる操作がここに出ます。光っているカードは今発動できます。次のフェイズへは、下のボタンで進めます。</p>`;
@@ -3632,7 +3633,9 @@ function renderDetail() {
   }
   // 操作ボタンはカード名のすぐ下に置き、効果テキストはその後（スマホでスクロールせずに押せるように）
   const dOnly = detailOnly && detailOnly.u === selected && detailOnly.S === S ? detailOnly : null; // 12-29（案A）④：置いて決めた方（召喚かセット）だけ
-  const list = candidates(selected).filter(x => !dOnly || !x.a || dOnly.types.has(x.a.type));
+  const pcHand = !narrow() && !dOnly && S.cards[selected] && S.cards[selected].zone === 'hand' && defOf(S, selected).kind === 'monster'; // 12-29 先輩「PCも置いて払う形に」：PCの手札のモンスターは、召喚・セット・特殊召喚のボタンを出さない（押すと卓のマスに置いて選ぶ）
+  let list = candidates(selected).filter(x => !dOnly || !x.a || dOnly.types.has(x.a.type));
+  if (pcHand && list.some(x => x.ok && x.a && ['normalSummon', 'setMonster', 'procSummon'].includes(x.a.type))) list = [...list.filter(x => !(x.ok && x.a && ['normalSummon', 'setMonster', 'procSummon'].includes(x.a.type))), { info: '召喚・セット・特殊召喚は、手札の札を押す（または卓のマスへドラッグする）と、マスに置いて選べます。' }];
   const dsc = describe(selected);
   el.innerHTML = dsc.head + (list.length ? `<div class="acts">${list.map(x => x.info ? `<p class="info">${esc(x.info)}</p>` : `<button class="btn act${x.ok ? (x.primary ? ' go' : '') : ' off'}" data-act='${esc(JSON.stringify(x.a))}'>${esc(x.label)}</button>`).join('')}</div>` : '') + dsc.text;
 }
@@ -3729,7 +3732,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261229-1516-987be2169a')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261229-1723-b24d23c4db')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -5673,7 +5676,7 @@ function startAim(u, x, y, ts) {
   const layer = document.createElement('div');
   layer.className = 'aim-layer';
   layer.innerHTML = `<svg aria-hidden="true"><defs><marker id="aimHead" viewBox="0 0 18 10" refX="15" refY="5" markerWidth="11" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L18,5 L0,9 L4,5 z"/></marker></defs><path class="aim-line" marker-end="url(#aimHead)"/></svg>`
-    + `<div class="aim-tip">${spellAct ? '上に払うと矢印のマスに置きます／横に払うと発動⇔セット、押して決定' : targets.length ? '矢印の先のマスへ、上に投げるように払ってください' : ''}</div>`
+    + `<div class="aim-tip">${spellAct ? '上に払うと矢印のマスに置きます／横に払うと発動⇔セット、押して決定' : targets.length ? (narrow() ? '矢印の先のマスへ、上に投げるように払ってください' : '矢印の先のマスで離すと、そこに置きます') : ''}</div>`
     + (loose.length ? `<button class="btn primary aim-act" type="button">${esc(defOf(S, u).name)}の効果を発動</button>` : '');
   $('.droot').appendChild(layer); toastDropNo(); // 137番：狙いを始めたら、前の「置けません」（出ている物・待っている物）は消す（知らせは1つずつ）
   const ghost = document.createElement('span');
@@ -5794,16 +5797,28 @@ function placeModes(acts, t, u) {
   if (t.kind === 'mz') return [acts.some(a => a.type === 'normalSummon') && 'summon', acts.some(a => a.type === 'setMonster') && 'mset', acts.some(a => a.type === 'procSummon') && 'proc', acts.some(a => a.type === 'procSummon') && 'procdef', acts.some(isTombAct) && 'tomb', acts.some(isTombAct) && !SCRIPTS[S.cards[u].code]?.cannotSet && 'tombset'].filter(Boolean);
   return [acts.some(a => a.type === 'activate' && d.kind === 'spell') && 'activate', acts.some(a => a.type === 'setSpellTrap') && 'sset'].filter(Boolean);
 }
-function startPlace(u, acts, t) {
+function startPlace(u, acts, t, zones = null) { // zones：PCで押して置いた時の、置き直せる光るマス（12-29 先輩「PCも置いて払う形に」）
   const modes = placeModes(acts, t, u);
   if (!modes.length) return;
-  if (modes.length === 1) { placeConfirm(u, acts, t, modes[0]); return; }
+  if (modes.length === 1 && !zones) { placeConfirm(u, acts, t, modes[0]); return; } // PCは押しただけで出さない（置いて見せてからクリックで決定）
   const layer = document.createElement('div');
   layer.className = 'place-layer';
   $('.droot').appendChild(layer);
-  place = { u, acts, t, modes, m: 0, layer };
+  place = { u, acts, t, modes, m: 0, layer, zones: zones && zones.length > 1 ? zones : null };
   t.el.classList.add('aim-hover');
+  if (place.zones) for (const k of place.zones) zoneEl(k)?.classList.add('zone-pick');
   drawPlace();
+}
+/** PC：手札のモンスターを押した時、出せる時は空いているマス（真ん中から）に置いて見せる。置けない・手札から発動する効果もある札は false（右の欄で選ぶ） */
+function pcPlace(u) {
+  if (narrow() || !S || S.pending || fxN > 0 || aim || place) return false;
+  const acts = handActs(u);
+  if (defOf(S, u).kind !== 'monster' || !acts.length || zonelessActs(u, acts).length) return false;
+  const ts = aimTargets(u, acts).filter(t => t.kind === 'mz'); if (!ts.length) return false;
+  const t = [2, 1, 3, 0, 4].map(i => ts.find(x => x.idx === i)).find(Boolean) || ts[0];
+  if (!placeModes(acts, t, u).length) return false;
+  startPlace(u, acts, t, ts.map(x => x.key));
+  return !!place;
 }
 function drawPlace() {
   const { u, t, modes, m, layer } = place, mode = modes[m], d = defOf(S, u);
@@ -5812,7 +5827,7 @@ function drawPlace() {
   const w = Math.min(r.width, r.height * 59 / 86) * (def ? .7 : .92);
   const cls = back ? 'card back' : faceCls(d);
   layer.innerHTML = `<span class="${cls} place-ghost${def ? ' def' : ''}" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.top + r.height / 2).toFixed(0)}px;width:${w.toFixed(0)}px;font-size:${(w / 8).toFixed(1)}px">${back ? '' : faceImg(u, d)}</span>`
-    + `<div class="place-chip" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.bottom + 8).toFixed(0)}px"><b>${modeLabel(mode, u, place.acts)}${modes.length > 2 ? `<span class="place-n">${m + 1}/${modes.length}</span>` : ''}</b>${modes.length > 2 ? `<span class="place-dots">${modes.map((x, i) => `<i class="${i === m ? 'on' : ''}">${esc(modeLabel(x, u, place.acts))}</i>`).join('')}</span>` : ''}<small>タップで決定${modes.length > 1 ? `／横に払うと「${modeLabel(modes[(m + 1) % modes.length], u, place.acts)}」` : ''}${place.pos ? (place.pos.zones.length > 1 ? '／ほかの光るマスを押すとそこへ' : '') : '／下に払うとやめる'}</small>${place.pos ? '' : '<button class="place-x" type="button" aria-label="やめる">✕</button>'}</div>`;
+    + `<div class="place-chip" style="left:${(r.left + r.width / 2).toFixed(0)}px;top:${(r.bottom + 8).toFixed(0)}px"><b>${modeLabel(mode, u, place.acts)}${modes.length > 2 ? `<span class="place-n">${m + 1}/${modes.length}</span>` : ''}</b>${modes.length > 2 ? `<span class="place-dots">${modes.map((x, i) => `<i class="${i === m ? 'on' : ''}">${esc(modeLabel(x, u, place.acts))}</i>`).join('')}</span>` : ''}<small>${narrow() ? 'タップで決定' : 'クリックで決定'}${modes.length > 1 ? `／${narrow() ? '横に払う' : '横にドラッグする'}と「${modeLabel(modes[(m + 1) % modes.length], u, place.acts)}」` : ''}${(place.pos ? place.pos.zones : place.zones || []).length > 1 ? '／ほかの光るマスを押すとそこへ' : ''}${place.pos ? '' : narrow() ? '／下に払うとやめる' : '／✕でやめる'}</small>${place.pos ? '' : '<button class="place-x" type="button" aria-label="やめる">✕</button>'}</div>`;
   clampChip(layer);
 }
 /** 置いた後の説明が画面の外にはみ出さないよう、左右の位置を内側に寄せる */
@@ -5824,6 +5839,7 @@ function clampChip(layer) {
 }
 function endPlace() {
   if (!place) return;
+  if (place.zones) ROOT.querySelectorAll('#board .zone-pick').forEach(e => e.classList.remove('zone-pick'));
   place.t.el.classList.remove('aim-hover');
   place.layer.remove();
   place = null;
@@ -5836,10 +5852,17 @@ function placeGesture(dx, dy, target, x, y) {
   if (dy > 40 && dy > Math.abs(dx)) { cancel(); return; }                       // 下に払う：やめて手札に戻す
   if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) { place.m = (place.m + 1) % place.modes.length; drawPlace(); return; } // 横に払う：切り替え
   if (Math.hypot(dx, dy) > 30) return;                                          // 上に払う：何もしない
-  if (place.pos && place.pos.zones.length > 1 && typeof x === 'number') { // ほかの光るマスを押した：そこへ置き直す
-    const zEl = ROOT.elementsFromPoint(x, y).map(e => e.closest && e.closest('#board [data-zone]')).find(Boolean), k = zEl && zEl.dataset.zone;
-    if (k && k !== place.pos.key && place.pos.zones.includes(k)) { place.t.el.classList.remove('aim-hover'); place.pos.key = k; place.t = { el: zEl, kind: 'mz', idx: Number(k.split(':')[2]) }; zEl.classList.add('aim-hover'); drawPlace(); return; }
+  if (!narrow() && typeof x === 'number' && !(target && target.closest && target.closest('.place-chip'))) { // PC（12-29）：卓の外を押した時は決めない。手札の札を押した＝やめる（ほかの札ならその札を置き直す）
+    const hits = ROOT.elementsFromPoint(x, y), hc = !place.pos && hits.map(e => e.closest && e.closest('#hand0 [data-uid]')).find(Boolean);
+    if (hc) { const u2 = Number(hc.dataset.uid), same = u2 === place.u; endPlace(); selected = same ? null : u2; sheet = same ? null : 'detail'; render(); if (!same) pcPlace(u2); return; }
+    if (!hits.some(e => e.closest && e.closest('#board'))) { cancel(); return; }
   }
+  const zs = place.pos ? place.pos.zones : place.zones; // 置き直せる光るマス（効果の特殊召喚・PCで押して置いた時）
+  if (zs && zs.length > 1 && typeof x === 'number') { // ほかの光るマスを押した：そこへ置き直す
+    const zEl = ROOT.elementsFromPoint(x, y).map(e => e.closest && e.closest('#board [data-zone]')).find(Boolean), k = zEl && zEl.dataset.zone, cur = place.pos ? place.pos.key : `${ME()}:mz:${place.t.idx}`;
+    if (k && k !== cur && zs.includes(k)) { place.t.el.classList.remove('aim-hover'); if (place.pos) place.pos.key = k; place.t = { el: zEl, kind: 'mz', idx: Number(k.split(':')[2]) }; zEl.classList.add('aim-hover'); drawPlace(); return; }
+  }
+  if (place.zones) ROOT.querySelectorAll('#board .zone-pick').forEach(e => e.classList.remove('zone-pick'));
   const { u, acts, t, modes, m, layer } = place, pos = place.pos;
   // 置いたカードはすーっと消えて、そのまま召喚の演出（カードが着地する）につながる
   const g = layer.querySelector('.place-ghost'), chip = layer.querySelector('.place-chip');
@@ -5888,7 +5911,7 @@ function placeConfirm(u, acts, t, mode) {
 }
 /* ---------- 12-29 先輩（案A「置いて払う形に」）：効果・融合・儀式・死者蘇生などの特殊召喚の表示形式も、通常召喚と同じ「マスに置いて見せる→横に払って切り替え→タップで決定」 ----------
  * エンジンが「〜の表示形式」（表側攻撃表示・表側守備表示）を聞いた時、スマホでは窓（OK＝攻撃・SKIP＝守備）を出さず、出すマスに札を置いて見せる（place に pos を付けた形）。
- * そのあと「出すマス」も聞かれる時は、置いたマスで続けて答える（ほかの光るマスを押すと置き直せる）。PCは今までどおり右の欄のボタン（通常召喚もボタン） */
+ * そのあと「出すマス」も聞かれる時は、置いたマスで続けて答える（ほかの光るマスを押すと置き直せる）。12-29 先輩「PCも置いて払う形に」：PCも同じ（マウスで横にドラッグ＝切り替え・クリック＝決定。手札は押すと置く・上へドラッグで矢印） */
 let procIntent = null; // 手札から置いて特殊召喚した時に決めた { u, def, key }：聞かれたら自動で答える（procAuto）
 let posBusy = false;   // 表示形式とマスを続けて答えている間（死者蘇生の3Dの中のマス選びを出さない）
 let posView = null;    // 置くマスが手札に隠れていた時に、卓を見る形にする前の形
@@ -5914,7 +5937,7 @@ function posTarget(r) {
   return { u, zones: (ask ? free : [z]).map(i => `${row}:mz:${i}`), key: `${row}:mz:${z}` };
 }
 function renderPosPick() {
-  const r = narrow() && !fxSoon() && fxN === 0 && !fan && !(castPick && castPick.p === S.pending) && !(deckCh && deckCh.p === S.pending) ? posReq() : null;
+  const r = !fxSoon() && fxN === 0 && !fan && !(castPick && castPick.p === S.pending) && !(deckCh && deckCh.p === S.pending) ? posReq() : null;
   if (posOn() && (!r || place.pos.p !== S.pending)) posPickEnd();
   if (!r || procIntent || posBusy || aim || (place && !place.pos)) return;
   if (posOn()) { // 描き直しで盤の札・マスが作り直された時は、光と置いた札を付け直す
@@ -5933,7 +5956,7 @@ function renderPosPick() {
   for (const k of tg.zones) zoneEl(k)?.classList.add('zone-pick');
   drawPlace();
   // 置くマスが手札に隠れている時（390×664 など）は、選ぶ間だけ手札を下げる（置くマスを選ぶ時と同じ）
-  if (hvm !== 'look') { const t = ROOT.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!(t && t.closest && (t.closest('[data-zone]') === el || t.closest('.place-layer')))) { posView = hvm; setTimeout(() => { if (posOn()) setView('look'); }, 0); } }
+  if (narrow() && hvm !== 'look') { const t = ROOT.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!(t && t.closest && (t.closest('[data-zone]') === el || t.closest('.place-layer')))) { posView = hvm; setTimeout(() => { if (posOn()) setView('look'); }, 0); } }
 }
 function posPickEnd() {
   ROOT.querySelectorAll('#board .zone-pick').forEach(e => e.classList.remove('zone-pick'));
@@ -6034,7 +6057,9 @@ root.addEventListener('pointermove', e => {
 });
 let pcPull = null; // PC：手札の札をマウスで上へ引っ張った（残り表36番）
 root.addEventListener('pointerdown', e => { pcPull = null; if (narrow() || e.button > 0 || !S) return; const el = (e.target.closest && e.target.closest('#hand0 [data-uid]')) || (ROOT.elementsFromPoint ? ROOT.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest && x.closest('#hand0 [data-uid]')).find(Boolean) : null); if (el) pcPull = { u: Number(el.dataset.uid), x: e.clientX, y: e.clientY }; }); // 相手が考え中は、手札の層が下の欄の下に下がる（53番）ので、押した所の下の札も見る（36番・12-24）
-root.addEventListener('pointermove', e => { if (!pcPull) return; const dx = e.clientX - pcPull.x, dy = e.clientY - pcPull.y; if (Math.hypot(dx, dy) < 24) return; const u = pcPull.u; pcPull = null; if (fxN > 0) return; /* 演出の間は引っ張れない（何も知らせない・残り表101） */ if (!(dy > 0 && dy > Math.abs(dx)) && !handActs(u).length) pullNo(u); });
+root.addEventListener('pointermove', e => { if (!pcPull) return; const dx = e.clientX - pcPull.x, dy = e.clientY - pcPull.y; if (Math.hypot(dx, dy) < 24) return; const u = pcPull.u, p0 = pcPull; pcPull = null; if (fxN > 0) return; /* 演出の間は引っ張れない（何も知らせない・残り表101） */ if (!(dy > 0 && dy > Math.abs(dx)) && !handActs(u).length) { pullNo(u); return; }
+  // 12-29 先輩「PCも置いて払う形に」：手札のモンスターを上へドラッグすると、スマホと同じ矢印でマスへ（離したマスに置いて見せる）
+  if (-dy > Math.abs(dx) * .6 && !aim && !place && defOf(S, u).kind === 'monster' && handActs(u).length) { selected = u; startAim(u, p0.x, p0.y, e.timeStamp); aimMove(e.clientX, e.clientY, e.timeStamp); } });
 // 残り表101（12-24 先輩）：演出の間は手札をそもそも引っ張れない（.fx-busy の幕）。前は引くと「置けません：演出中です」を出していたが、出さない。手札は暗くして動かせないと見せる（duel-ui.js）
 root.addEventListener('pointerup', e => {
   pcPull = null;
@@ -6321,6 +6346,7 @@ root.addEventListener('click', e => {
     selected = u; sheet = 'detail';
     if (cardEl.closest('#pileDlg')) $('#pileDlg').hidden = true;
     render();
+    if (cardEl.closest('#hand0')) pcPlace(u); // 12-29 先輩「PCも置いて払う形に」：PCで手札のモンスターを押すと、空いているマスに置いて見せる（右の欄は説明のまま）
     return;
   }
   const pileEl = t.closest('[data-pile]');
@@ -6341,6 +6367,7 @@ document.addEventListener('keydown', e => {
     else if (!$('#rulingDlg').hidden) $('#rulingDlg').hidden = true;
     else if (!$('#pileDlg').hidden) $('#pileDlg').hidden = true;
     else if (!$('#menu').hidden) closeMenu();
+    else if (place && !place.pos) { endPlace(); selected = null; sheet = null; render(); } // PC：置いて見せている札をやめる（12-29）
     else closeSheets();
   }
 });

@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261229-1516-987be2169a';
-import { CARD_POOL } from '../data/cardpool.js?v=20261229-1516-987be2169a';
-import { DECKS } from '../data/decks.js?v=20261229-1516-987be2169a';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261229-1723-b24d23c4db';
+import { CARD_POOL } from '../data/cardpool.js?v=20261229-1723-b24d23c4db';
+import { DECKS } from '../data/decks.js?v=20261229-1723-b24d23c4db';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -829,6 +829,33 @@ export const SCENES          = [
       { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
       { name: '横に払う（表側守備表示へ）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [600] },
       { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [1000, 4000] },
+    ],
+  },
+  // 12-29 先輩「PCも置いて払う形に」：PC（マウス）で、手札を押すと空いているマスに置いて見せ、横にドラッグで切り替え、クリックで決定（右の欄の召喚・セットのボタンは出さない）
+  {
+    id: 'pc-place-click', title: 'PC：手札のモンスターを押すとマスに置かれ、横にドラッグでセット、ほかのマスを押すと置き直し、クリックで決定', say: '先輩 12-29「PCも置いて払う形に」',
+    check: '仮面竜を押すと真ん中のマスに置かれ「召喚する（攻撃表示）」。横にドラッグで裏の「セットする」。左のマスを押すとそこへ移り、クリックで裏側守備でセット。右の欄に召喚・セットのボタンは無い',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['6118', FILLER] }, { hand: [FILLER] }],
+    steps: [
+      { name: '仮面竜を押す', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [600] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない（右の欄のボタンのまま）' }, shots: [] },
+      { name: '右の欄に召喚のボタンが無い', spec: { do: 'expect', sel: '#detail .btn.act.go', none: true, msg: '右の欄に召喚のボタンが出た' }, shots: [] },
+      { name: '横にドラッグ（セット）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [500] },
+      { name: '左のマスを押して置き直す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:1"]' }, shots: [500] },
+      { name: 'クリックで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [900, 2500] },
+    ],
+  },
+  {
+    id: 'pc-place-drag', title: 'PC：手札のモンスターを押して✕でやめる・上へドラッグしてマスで離すと置かれる', say: '先輩 12-29「PCも置いて払う形に」',
+    check: '押して置いた札は✕で手札に戻る。上へドラッグすると矢印が出て、マスで離すとそこに置かれ、クリックで召喚',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['6118', FILLER] }, { hand: [FILLER] }],
+    steps: [
+      { name: '仮面竜を押す', spec: { do: 'tap', sel: '#hand0 > [data-uid]:nth-child(1)' }, shots: [500] },
+      { name: '✕でやめる', spec: { do: 'tap', sel: '.place-x' }, shots: [500] },
+      { name: '置く形が消えた', spec: { do: 'expect', sel: '.place-layer', none: true, msg: '✕でやめられない' }, shots: [] },
+      { name: '上へドラッグしてマスで離す', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -230, hold: 80 }, shots: [700] },
+      { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: 'ドラッグで置けない' }, shots: [] },
+      { name: 'クリックで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [900, 2500] },
     ],
   },
   {
