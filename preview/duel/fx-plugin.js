@@ -184,7 +184,16 @@ export function createFxPlugin(deps = {}) {
   const loaded = new Map(); // 読み終わった「残る演出」の部品（カード名 → mod）。ひとつ戻した時などに、すぐ出し直す
   const log = (...a) => { try { (deps.log || console.warn)('[演出の差しこみ口]', ...a); } catch { /* 記録できなくても続ける */ } };
 
-  const loadTable = () => tablePromise ||= withTimeout(importer(url(TABLE_FILE)), loadMs, '表').then(m => table = (m && m.default) || {}).catch(e => { log('表を読めない→今の演出', e && e.message); return table = {}; });
+  /* 表が loadMs（2.5秒）で読めなくても、読み込みは続ける。後から読めたら、覚えていた「出せない」を捨てて、以降の演出（墓地・召喚・発動）を戻す
+     （12-29 先輩「リリースのエフェクトってちゃんと出てる？」：新しいブラウザの1回目は、表が2.5秒を越えると、その対戦じゅう3Dの演出が全部出ず今の動きだけになっていた） */
+  const loadTable = () => tablePromise ||= (() => {
+    const imp = Promise.resolve(importer(url(TABLE_FILE)));
+    return withTimeout(imp, loadMs, '表').then(m => table = (m && m.default) || {}).catch(e => {
+      log('表を読めない→今の演出（読み込みは続ける）', e && e.message);
+      imp.then(m => { table = (m && m.default) || {}; castPromise = gravePromise = summonPromise = glowPromise = linkPromise = chainPromise = null; parts.clear(); log('表が後から読めた→演出を戻す'); }, () => {});
+      return table = {};
+    });
+  })();
   const rowOf = name => {
     const r = table && table[name];
     if (!r || typeof r !== 'object' || r.off || !r.part || (table.__off === true)) return null;
