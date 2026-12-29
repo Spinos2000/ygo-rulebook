@@ -5,10 +5,10 @@
 // どれも three は lab-3d.js と同じ cdnjs の 0.170.0 を使う（lab-45.html の対応表）。?ext=0 で使わない
 import { THREE, LIGHT, BOARD } from './lab-3d.js';
 
-const PP = 'https://cdn.jsdelivr.net/npm/postprocessing@6.39.6/build/index.js';
-const TQ = 'https://cdn.jsdelivr.net/npm/three.quarks@0.16.0/dist/three.quarks.esm.js';
-const TT = 'https://cdn.jsdelivr.net/npm/troika-three-text@0.54.0/dist/troika-three-text.esm.js';
-const FONT = 'https://cdn.jsdelivr.net/npm/@fontsource/m-plus-1p@5.3.1/files/m-plus-1p-japanese-700-normal.woff';
+const PP = new URL('./vend-postprocessing.js', import.meta.url).href;
+const TQ = new URL('./vend-three-quarks.js', import.meta.url).href;
+const TT = new URL('./vend-troika-text.js', import.meta.url).href;
+const FONT = new URL('./vend-mplus1p-700.woff', import.meta.url).href;
 
 export async function load(ms = 6000) {
   const late = new Promise(ok => setTimeout(() => ok(null), ms));

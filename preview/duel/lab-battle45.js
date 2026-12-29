@@ -144,7 +144,7 @@ export function battlePart(cfg) {
   const addNames = () => {
     if (document.querySelector('script[data-fx3d-names]')) return;
     const m = document.createElement('script'); m.type = 'importmap'; m.dataset.fx3dNames = '';
-    m.textContent = JSON.stringify({"imports":{"three":new URL('./three.module.min.js', import.meta.url).href,"quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.16.0/dist/quarks.core.esm.js","troika-three-utils":"https://cdn.jsdelivr.net/npm/troika-three-utils@0.54.0/dist/troika-three-utils.esm.js","troika-worker-utils":"https://cdn.jsdelivr.net/npm/troika-worker-utils@0.54.0/dist/troika-worker-utils.esm.js","bidi-js":"https://cdn.jsdelivr.net/npm/bidi-js@1.0.3/dist/bidi.mjs","webgl-sdf-generator":"https://cdn.jsdelivr.net/npm/webgl-sdf-generator@1.1.1/dist/webgl-sdf-generator.mjs"}});
+    m.textContent = JSON.stringify({"imports":{"three":new URL('./three.module.min.js', import.meta.url).href,"quarks.core":new URL('./vend-quarks-core.js', import.meta.url).href,"troika-three-utils":new URL('./vend-troika-utils.js', import.meta.url).href,"troika-worker-utils":new URL('./vend-troika-worker.js', import.meta.url).href,"bidi-js":new URL('./vend-bidi.js', import.meta.url).href,"webgl-sdf-generator":new URL('./vend-sdf.js', import.meta.url).href}});
     document.head.appendChild(m);
   };
   let ext = null, extWait = null; // 見本の追加の部品（光の筋・ゆがみ・火花と煙・3Dの文字）。遅い時は待たずに、そろった後の発動から使う

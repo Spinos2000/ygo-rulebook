@@ -21,8 +21,8 @@ const STRIKE = HOLD + 200, IMPACT = STRIKE + 50, GYGO = IMPACT + 1250, CALM = IM
 const HT = 3.85;   // サイクロンの高さ（札の横幅≒0.7 の盤の座標）
 
 /* 外の部品（版を固定した jsdelivr）。読めない物は使わない（?ext=0 でも使わない） */
-const PP = 'https://cdn.jsdelivr.net/npm/postprocessing@6.39.6/build/index.js';
-const TQ = 'https://cdn.jsdelivr.net/npm/three.quarks@0.16.0/dist/three.quarks.esm.js';
+const PP = new URL('./vend-postprocessing.js', import.meta.url).href;
+const TQ = new URL('./vend-three-quarks.js', import.meta.url).href;
 export async function loadExt(ms = 6000) {
   const late = new Promise(ok => setTimeout(() => ok(null), ms));
   const one = u => Promise.race([import(u).catch(e => { console.warn('追加の部品を読めません', u, e); return null; }), late]);
