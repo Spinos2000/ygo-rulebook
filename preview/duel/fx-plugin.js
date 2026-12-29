@@ -469,7 +469,8 @@ export function createFxPlugin(deps = {}) {
     const row = linkRow();
     if (!row) return null;
     const [, m] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, 'つながりの光');
-    try { const a = m.build({ host: null, pairs: [] }); await withTimeout(Promise.resolve(a.compile(() => false)), prepMs, 'つながりの光の準備'); a.draw(0); a.dispose(); } catch (e) { log('つながりの光の先の準備に失敗（出す時に準備する）', e && e.message); }
+    // 196番（12-30）：空の組で試し描きしても光の材（シェーダー）が作られず、六芒星の呪縛など最初の1回目の描き出しで0.23秒止まっていた。実物と同じ形の組（強める・弱める・結ぶだけ）で試し描きして先に作っておく（見た目は変えない）
+    try { const R = (l, t, w, h) => ({ left: l, top: t, width: w, height: h }), P = (i, b) => ({ from: { zone: `0:st:${i}`, seat: 0, uid: i * 2, rect: R(100 + i * 50, 300, 40, 58) }, to: { zone: `1:mz:${i}`, seat: 1, uid: i * 2 + 1, rect: R(200 + i * 50, 100, 40, 58) }, buff: b }); const a = m.build({ host: null, pairs: [P(0, true), P(1, false), P(2, null)] }); await withTimeout(Promise.resolve(a.compile(() => false)), prepMs, 'つながりの光の準備'); a.draw(0); a.dispose(); } catch (e) { log('つながりの光の先の準備に失敗（出す時に準備する）', e && e.message); }
     return (linkMod = m);
   })().catch(e => { log('つながりの光を読めない→出さない', e && e.message); return null; });
   const linkStop = () => { const c = linkCur; if (!c) return; linkCur = null; if (!c.stopped) { c.stopped = true; try { c.api.stop(); } catch { c.api.end = 0; } } };
