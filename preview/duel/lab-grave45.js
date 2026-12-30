@@ -529,9 +529,10 @@ export function build(ctx) {
     dispose() {
       if (gone) return;
       gone = true;
-      high.r.localClippingEnabled = false; high.r.setRenderTarget(null); high.r.clear(); canvas.remove();
+      const lent = (!high.hold && high.pair?.held);   // 裏の用意の片づけが、出ている演出の面を外さない（12-31：iPhone で準備が遅く、最初の演出と重なって消えた）
+      if (!lent) { high.r.localClippingEnabled = false; high.r.setRenderTarget(null); high.r.clear(); canvas.remove(); }
       highScene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); } });
-      park([high]); giveBack(high);
+      if (!lent) park([high]); giveBack(high);
     },
   };
   return api;
@@ -539,7 +540,7 @@ export function build(ctx) {
 
 /** 描く準備（対戦の差しこみ口が、デュエルの始めに1回呼ぶ。発動の時に固まらないように） */
 export async function prepare() {
-  for (const kind of Object.keys(DUR)) { const a = build({ host: null, kind }); await a.compile(() => false); a.draw(0); a.dispose(); }
+  for (const kind of Object.keys(DUR)) { while ((globalThis.__fxPairs || []).some(p => p.held)) await new Promise(ok => setTimeout(ok, 200)); const a = build({ host: null, kind }); await a.compile(() => false); a.draw(0); a.dispose(); }   // 出ている演出の面は使わない
 }
 /** 流す（組み立て→最初のコマはすぐ描く→終わったら片づける）。返り値 done は終わったら解ける */
 export function play(ctx) {
