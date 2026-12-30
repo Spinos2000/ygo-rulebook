@@ -699,8 +699,7 @@ export function createFxPlugin(deps = {}) {
       const name = info.name || (info.self && info.self.d && info.self.d.name);
       const row = name ? rowOf(name) : null;
       if (!row) return false;
-      const off = waitGlow(root, { cards: [{ uid: castUid ?? info.self?.uid }] }); // 準備が途中なら、今の演出に落とさず長めに待つ（待つ間は光る）。押されたので、その札の準備は急ぐ（loadPart が calm を外す）
-      const got = await withTimeout(loadPart(name, row), loadMs * 8, `準備が間に合わない（${name}）`).catch(e => { log(`${e && e.message}→今回は今の演出`); return null; }).finally(off);
+      const got = await withTimeout(loadPart(name, row), loadMs, `準備が間に合わない（${name}）`).catch(e => { log(`${e && e.message}→今回は今の演出`); return null; });
       if (!got) return false;
       if (cast && cast.uid === castUid) await cast.landed; // 置く途中で返事が決まっても、置き終わってから効果へ
       const { snap, defs } = snapshotOf({ ...info, name });
