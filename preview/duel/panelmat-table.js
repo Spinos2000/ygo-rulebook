@@ -4,16 +4,15 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261230-1142-986b6ed161';
-import { watchSlow, nextQuiet } from './solid.js?v=20261230-1142-986b6ed161';
-import { layTilt } from './board-tilt.js?v=20261230-1142-986b6ed161';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261230-0752-afa5d46bbe';
+import { watchSlow, nextQuiet } from './solid.js?v=20261230-0752-afa5d46bbe';
+import { layTilt } from './board-tilt.js?v=20261230-0752-afa5d46bbe';
 
 const MAT_FILE = 'lab-fxmat-mat.js', MAT_V = '20270324120000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
 #side1, #clock, #side0 { display: none !important }
-.droot:has(#result:not([hidden])) #hand1 { grid-row: 1 !important } .droot:has(#result:not([hidden])) #board, #result:not([hidden]) { grid-row: 2 !important }   /* 上の欄を消したので1段目が無い。決着の帯の段の番号も1つ上げる（2・3のままだと空いた1段目と間8pxができ、卓が8px動いた。残り表208番） */
 #board { grid-template-rows: repeat(12, var(--hr, 34px)) !important }
 #board { grid-template-columns: repeat(7, calc((100% - 24px) / 6.48)) !important; justify-content: center !important }   /* 端の列（デッキ・墓地・除外・フィールド・EX）も、真ん中の列と同じ幅にする */
 #board .mz:not(.opp) { grid-row: 8 / span 2 !important }
