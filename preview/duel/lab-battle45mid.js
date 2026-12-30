@@ -80,7 +80,7 @@ export async function compileBit(scene, camera, faces, steps, stopped, opts) {
   const gone = () => !!stopped?.();
   const frame = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(go); setTimeout(go, 120); });
   let last = performance.now();
-  const breathe = async (force) => { if (!force && performance.now() - last < 40) return; await tick(); if (opts?.calm) await globalThis.__fxCalm?.(500, 3000); last = performance.now(); };   // 裏の準備は、押した直後を避ける
+  const breathe = async (force) => { if (!force && performance.now() - last < 40) return; await tick(); if (opts?.calm) await globalThis.__fxCalm?.(500, 300); last = performance.now(); };   // 裏の準備は、押した直後を避ける
   const empty = new THREE.Scene();
   // 切り抜き面を使う素材は、面の数が違うと別のシェーダーになる。three はその数を「直前に描いた時の値」で決めるので、空の場を1回描いて合わせる
   const count = (R, n) => { R.clippingPlanes = Array.from({ length: n }, () => new THREE.Plane()); R.render(empty, camera); R.clippingPlanes = []; };
@@ -99,7 +99,7 @@ export async function compileBit(scene, camera, faces, steps, stopped, opts) {
     for (const [R, target, layer, around, tm] of faces) {
       const list = []; scene.traverse(o => { if (o.material && o.layers.mask & (1 << layer)) list.push(o); });
       list.sort((x, y) => clips(R, x) - clips(R, y));
-      let now = 0;
+      let now = 0, nth = 0;
       for (const o of list) {
         if (gone()) return false;
         const n = clips(R, o), only = { traverse: f => f(o), traverseVisible: () => {} }; // three の compile はこの2つしか呼ばない
@@ -109,7 +109,7 @@ export async function compileBit(scene, camera, faces, steps, stopped, opts) {
         camera.layers.set(layer); scene.environment = around; R.setRenderTarget(target);
         R.compile(only, camera, scene);
         R.setRenderTarget(null); camera.layers.mask = mask; scene.environment = kept; R.toneMapping = tm0;
-        await breathe(true); await frame(); await frame();   // 1枚ごとに2コマ空ける：GPUのリンクが続くと、メインが空いていても1コマが0.3秒遅れる（8番）
+        await breathe(); if (++nth % 4 === 0) { await frame(); await frame(); }   // 4枚に1回だけ2コマ空ける（12-30：1枚ごとだと iPhone で準備が60秒を越え、演出が全部出なかった）。元：1枚ごとに2コマ空ける：GPUのリンクが続くと、メインが空いていても1コマが0.3秒遅れる（8番）
       }
       if (now) count(R, 0);
     }

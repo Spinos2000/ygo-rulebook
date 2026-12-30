@@ -644,7 +644,7 @@ export function createFxPlugin(deps = {}) {
       parts.set(name, mine = (async () => {
         const [stage, mod] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, `演出（${name}）`);
         if (mod.load) await withTimeout(Promise.resolve(mod.load()), prepMs, `演出の絵（${name}）`);
-        await withTimeout(Promise.resolve(prepared(stage, mod, row, popts)), prepMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
+        await withTimeout(Promise.resolve(prepared(stage, mod, row, popts)), prepMs * 3, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）。iPhone では60秒で終わらず演出が全部出なかった（12-30）ので、打ち切りは3倍の長さにする
         if (row.hold) loaded.set(name, mod);
         return { stage, mod, file: row.part, hold: !!row.hold };
       })().catch(e => { popts.stop = true; log(`${name}：読めない→今の演出（裏の準備は止める・30秒後にもう一度）`, e && e.message); setTimeout(() => { if (parts.get(name) === mine) parts.delete(name); }, 30000); return null; }));

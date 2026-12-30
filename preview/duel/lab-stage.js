@@ -91,12 +91,12 @@ function clear() {
 const frameYield = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
 export async function prepare(file, mod, opts) {
   if (opts?.keepLive && live) return false;
-  if (opts?.calm) await calm(1500, 10000);   // 裏の準備（opts.calm は、押した時に false になる＝すぐ要る時は待たない）
+  if (opts?.calm) await calm(800, 2000);   // 裏の準備（opts.calm は、押した時に false になる＝すぐ要る時は待たない）
   if (opts?.keepLive && live) return false;
   {   // 描く面と景色（PMREM）は、部品を作る仕事とは別に先に済ませる（残り表7・8番：1つの仕事にまとまると0.3秒超）
     try { if (!globalThis.__fxPairs?.length) sharedSurfaces(true); } catch (e) { console.warn('[演出] 面の用意', e && e.message || e); }
     await frameYield();
-    if (opts?.calm) await calm(800, 6000);
+    if (opts?.calm) await calm(500, 1000);
     if (opts?.keepLive && live) return false;
   }
   clear();
@@ -105,14 +105,14 @@ export async function prepare(file, mod, opts) {
     // 裏の用意は、描く時と同じ条件（描き先・光）で頼む。自分の描く面を持つ部品（lab-battle45.js）は compile() を持つ
     let job;
     await frameYield(); // 部品を作る重さと、裏の用意の依頼を分ける
-    if (opts?.calm) await calm(800, 6000);
+    if (opts?.calm) await calm(500, 1000);
     if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; }
     if (p.part.compile) job = p.part.compile(() => !!(opts?.keepLive && live), opts);
     else { const { renderer, post } = stageCore(); renderer.setRenderTarget(post.target); job = renderer.compileAsync(p.scene, p.camera); renderer.setRenderTarget(null); }
     await Promise.race([job, new Promise(ok => setTimeout(ok, p.part.compile ? 150000 : 20000))]);   // 自分の面を持つ部品の下ごしらえは小分けに進むので最後まで待つ（20秒で打ち切ると、残りを描く時に一気にやって0.2〜0.35秒止まる＝23番）
   } catch (e) { console.warn('[演出] 裏での用意ができない→描く時に作る', e && e.message || e); }
   if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; } // 待つ間に演出が始まった
-  if (opts?.calm) await calm(800, 4000);
+  if (opts?.calm) await calm(500, 1000);
   await frameYield();
   if (opts?.keepLive && live) { p.part.aborted = true; release(p); return false; }
   p.part.draw(p.part.end / 3);
