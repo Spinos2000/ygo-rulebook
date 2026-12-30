@@ -699,7 +699,7 @@ export function createFxPlugin(deps = {}) {
       const name = info.name || (info.self && info.self.d && info.self.d.name);
       const row = name ? rowOf(name) : null;
       if (!row) return false;
-      const got = await withTimeout(loadPart(name, row), loadMs, `準備が間に合わない（${name}）`).catch(e => { log(`${e && e.message}→今回は今の演出`); return null; });
+      const got = await withTimeout(loadPart(name, row), loadMs, `準備が間に合わない（${name}）`).catch(e => { log(`${e && e.message}→今回は今の演出`); return null; }); // 12-31：待ちを loadMs の8倍にしたら、決めた場面（117番）が公開で戻った。待ちは元のまま。押された札の準備は、loadPart が calm を外して急ぐ
       if (!got) return false;
       if (cast && cast.uid === castUid) await cast.landed; // 置く途中で返事が決まっても、置き終わってから効果へ
       const { snap, defs } = snapshotOf({ ...info, name });
