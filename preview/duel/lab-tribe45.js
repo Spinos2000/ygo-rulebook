@@ -3017,17 +3017,16 @@ export function build(ctx) {
     dispose() {
       if (gone) return;
       gone = true;
-      const lent = (!high.hold && high.pair?.held);   // 裏の用意の片づけが、出ている演出の面を外さない（12-31：iPhone で準備が遅く、最初の演出と重なって消えた）
-      if (!lent) { high.r.setRenderTarget(null); high.r.clear(); canvas.style.translate = ''; canvas.remove(); }
+      high.r.setRenderTarget(null); high.r.clear(); canvas.style.translate = ''; canvas.remove();
       scene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.uniforms?.map?.value?.dispose(); } });
-      if (!lent) park([high]); giveBack(high);
+      park([high]); giveBack(high);
     },
   };
   return api;
 }
 
 export async function prepare() {
-  for (const kind of Object.keys(DUR)) { while ((globalThis.__fxPairs || []).some(p => p.held)) await new Promise(ok => setTimeout(ok, 200)); const a = build({ host: null, kind }); await a.compile(() => false); a.draw(0); a.dispose(); }   // 出ている演出の面は使わない
+  for (const kind of Object.keys(DUR)) { const a = build({ host: null, kind }); await a.compile(() => false); a.draw(0); a.dispose(); }
 }
 
 function blank(color) { const c = document.createElement('canvas'); c.width = 236; c.height = 344; const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 236, 344); return c; }

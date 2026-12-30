@@ -109,7 +109,7 @@ export async function compileBit(scene, camera, faces, steps, stopped, opts) {
         camera.layers.set(layer); scene.environment = around; R.setRenderTarget(target);
         R.compile(only, camera, scene);
         R.setRenderTarget(null); camera.layers.mask = mask; scene.environment = kept; R.toneMapping = tm0;
-        await breathe(); if (opts?.calm && ++nth % 4 === 0) { await frame(); await frame(); }   // 押された（opts.calm が false）時は2コマ待ちをやめて急ぐ（12-30：WebKit で1枚 35→14秒）   // 4枚に1回だけ2コマ空ける（12-30：1枚ごとだと iPhone で準備が60秒を越え、演出が全部出なかった）。元：1枚ごとに2コマ空ける：GPUのリンクが続くと、メインが空いていても1コマが0.3秒遅れる（8番）
+        await breathe(); if (++nth % 4 === 0) { await frame(); await frame(); }   // 4枚に1回だけ2コマ空ける（12-30：1枚ごとだと iPhone で準備が60秒を越え、演出が全部出なかった）。元：1枚ごとに2コマ空ける：GPUのリンクが続くと、メインが空いていても1コマが0.3秒遅れる（8番）
       }
       if (now) count(R, 0);
     }
