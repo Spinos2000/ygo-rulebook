@@ -296,9 +296,10 @@ export function build(ctx) {
     dispose() {
       if (gone) return;
       gone = true;
-      high.r.setRenderTarget(null); high.r.clear(); canvas.remove();
+      const lent = (!high.hold && high.pair?.held);   // 裏の用意の片づけが、出ている演出の面を外さない（12-31：iPhone で準備が遅く、最初の演出と重なって消えた）
+      if (!lent) { high.r.setRenderTarget(null); high.r.clear(); canvas.remove(); }
       scene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.uniforms?.map?.value?.dispose(); } });
-      park([high]); giveBack(high);
+      if (!lent) park([high]); giveBack(high);
     },
   };
   return api;
