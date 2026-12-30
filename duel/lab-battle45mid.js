@@ -4,7 +4,7 @@
 // 演出の部品（lab-○○45.js）は中身を変えずに使う。盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dMount・fx3dHide・fx3dLook・fx3dCard・fx3dBack）だけで知る
 // 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
 // （中間版は __fxplan を触らない：点々版の部品と同じ画面に出ても、お互いの切り替えが乱れないように）
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { release } from './lab-stage.js';
 import { battleDealTable } from './lab-dealing-battle.js?v=20270227000000';
 import * as momo from './lab-momo.js?v=20261205230933';
@@ -32,14 +32,8 @@ const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'of
 
 /* ---------- 描く面は、ページに下・上の1組だけ ---------- */
 let core = null;
-export function surfaces() {
-  // 端末が描く面を消した時（面の数の上限など）は、作り直す。消えた面のままだと、演出の時間だけ過ぎて何も映らない
-  if (core && !core.low.r.getContext().isContextLost() && !core.high.r.getContext().isContextLost()) return core;
-  if (core) for (const s of [core.low, core.high]) { s.r.dispose(); s.r.domElement.remove(); }
-  // checkShaderErrors を切る：誤りの確認の問い合わせは、裏で作っているシェーダーが終わるまで画面を待たせる
-  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
-  const low = make(), high = make();
-  return core = { low, high, env: environment(high.r) };
+export function surfaces(prep = false) {
+  return core = sharedSurfaces(prep);   // 描く面は、ページで1組を共用（lab-3d.js）
 }
 
 /* ---------- 画面の四角 → 傾きを外した盤面の四角（3Dデモは、傾ける前の場所を測って使う） ---------- */
@@ -82,10 +76,11 @@ const tick = () => new Promise(ok => setTimeout(ok, 30));
  * faces＝[描く面, 描き先, 層, 環境]、steps＝場面を進める関数（途中で増える物・点いたり消えたりする明かりの組み合わせも先に作る）。
  * stopped() が true になったら（演出が始まった）そこでやめて false
  */
-export async function compileBit(scene, camera, faces, steps, stopped) {
+export async function compileBit(scene, camera, faces, steps, stopped, opts) {
   const gone = () => !!stopped?.();
+  const frame = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(go); setTimeout(go, 120); });
   let last = performance.now();
-  const breathe = async () => { if (performance.now() - last < 40) return; await tick(); last = performance.now(); };
+  const breathe = async (force) => { if (!force && performance.now() - last < 40) return; await tick(); if (opts?.calm) await globalThis.__fxCalm?.(500, 3000); last = performance.now(); };   // 裏の準備は、押した直後を避ける
   const empty = new THREE.Scene();
   // 切り抜き面を使う素材は、面の数が違うと別のシェーダーになる。three はその数を「直前に描いた時の値」で決めるので、空の場を1回描いて合わせる
   const count = (R, n) => { R.clippingPlanes = Array.from({ length: n }, () => new THREE.Plane()); R.render(empty, camera); R.clippingPlanes = []; };
@@ -97,8 +92,11 @@ export async function compileBit(scene, camera, faces, steps, stopped) {
   const relight = () => { if (lit) lamps.forEach((l, i) => { l.visible = lit[i]; }); lit = null; };
   for (const step of lamps.length ? [...steps, dark] : steps) {
     if (gone()) return false;
+    await breathe(true);   // 場面を進める1回（最初の1回は札の部品の組み立てで 0.26〜0.33秒）が、前の仕事と続けて走らないよう、前後に必ず道を譲る（演出係 12-24・14番）
     step();
-    for (const [R, target, layer, around] of faces) {
+    await breathe(true);
+    if (gone()) return false;
+    for (const [R, target, layer, around, tm] of faces) {
       const list = []; scene.traverse(o => { if (o.material && o.layers.mask & (1 << layer)) list.push(o); });
       list.sort((x, y) => clips(R, x) - clips(R, y));
       let now = 0;
@@ -107,16 +105,17 @@ export async function compileBit(scene, camera, faces, steps, stopped) {
         const n = clips(R, o), only = { traverse: f => f(o), traverseVisible: () => {} }; // three の compile はこの2つしか呼ばない
         const mask = camera.layers.mask, kept = scene.environment;
         if (n !== now) count(R, now = n);
+        const tm0 = R.toneMapping; if (tm !== undefined) R.toneMapping = tm;   // 真上撮り（層3）は色の調整なしで描くので、その条件でも用意する
         camera.layers.set(layer); scene.environment = around; R.setRenderTarget(target);
         R.compile(only, camera, scene);
-        R.setRenderTarget(null); camera.layers.mask = mask; scene.environment = kept;
-        await breathe();
+        R.setRenderTarget(null); camera.layers.mask = mask; scene.environment = kept; R.toneMapping = tm0;
+        await breathe(true); await frame(); await frame();   // 1枚ごとに2コマ空ける：GPUのリンクが続くと、メインが空いていても1コマが0.3秒遅れる（8番）
       }
       if (now) count(R, 0);
     }
   }
   // 全部できるまで待つ（待つ間、画面は止まらない）
-  const all = () => [...new Set(faces.map(f => f[0]))].every(R => (R.info.programs || []).every(p => p.isReady()));
+  const all = () => [...new Set(faces.map(f => f[0]))].every(R => (R.info.programs || []).every(p => !p || p.isReady()));
   for (let i = 0; i < 400 && !all(); i++) await tick();
   relight();
   for (const R of new Set(faces.map(f => f[0]))) { await keepPrograms(R, breathe); if (gone()) return false; }
@@ -127,7 +126,7 @@ export async function compileBit(scene, camera, faces, steps, stopped) {
  * three は使う素材が無くなると捨てるので、使っている数を1つ多くしておく。中身もここで一度読んでおく（発動の時に読みに行かない） */
 async function keepPrograms(R, breathe) {
   for (const p of [...(R.info.programs || [])]) {
-    if (p.kept || !p.isReady()) continue;
+    if (!p || p.kept || !p.isReady()) continue;
     p.kept = true; p.usedTimes++;
     p.getUniforms(); p.getAttributes();
     await breathe();
@@ -153,7 +152,7 @@ export function battlePart(cfg) {
   const addNames = () => {
     if (document.querySelector('script[data-fx3d-names]')) return;
     const m = document.createElement('script'); m.type = 'importmap'; m.dataset.fx3dNames = '';
-    m.textContent = JSON.stringify({"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js","quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.16.0/dist/quarks.core.esm.js","troika-three-utils":"https://cdn.jsdelivr.net/npm/troika-three-utils@0.54.0/dist/troika-three-utils.esm.js","troika-worker-utils":"https://cdn.jsdelivr.net/npm/troika-worker-utils@0.54.0/dist/troika-worker-utils.esm.js","bidi-js":"https://cdn.jsdelivr.net/npm/bidi-js@1.0.3/dist/bidi.mjs","webgl-sdf-generator":"https://cdn.jsdelivr.net/npm/webgl-sdf-generator@1.1.1/dist/webgl-sdf-generator.mjs"}});
+    m.textContent = JSON.stringify({"imports":{"three":new URL('./three.module.min.js', import.meta.url).href,"quarks.core":new URL('./vend-quarks-core.js', import.meta.url).href,"troika-three-utils":new URL('./vend-troika-utils.js', import.meta.url).href,"troika-worker-utils":new URL('./vend-troika-worker.js', import.meta.url).href,"bidi-js":new URL('./vend-bidi.js', import.meta.url).href,"webgl-sdf-generator":new URL('./vend-sdf.js', import.meta.url).href}});
     document.head.appendChild(m);
   };
   let ext = null, extWait = null; // 見本の追加の部品（光の筋・ゆがみ・火花と煙・3Dの文字）。遅い時は待たずに、そろった後の発動から使う
@@ -180,6 +179,7 @@ export function battlePart(cfg) {
     if (s) try {
       sounds = await s.files();
       // 音は画面を一度でも押した後でないと出せない端末がある
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { try { globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); } catch { /* 音の無い端末 */ } }, { timeout: 4000 }); // 押す前に音の入れ物を作っておく（押した瞬間の止まりをなくす）
       if (s.unlock) document.addEventListener('pointerdown', () => sounds[0][s.unlock](), { capture: true, once: true });
     } catch (e) { console.warn('[演出] 音を読めません（絵だけ出します）', e); sounds = null; }
   }
@@ -189,7 +189,7 @@ export function battlePart(cfg) {
     if (snap && cfg.mine && !snap.me) throw new Error('相手が使った時の見え方はまだ無い');
     /* 卓が傾いている途中で測ると置き場・マスがずれる（下へ約25px）。傾きの動きを終わらせてから測る（先輩 12-14） */
     for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
-    const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces();
+    const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces(!host);
     const W = innerWidth, H = innerHeight;
 
     /* 席：下半分が自分の側 */
@@ -335,11 +335,11 @@ export function battlePart(cfg) {
 
     /* ---- 卓の見せ方デモ（演出 12-20）：案1＝演出の間だけ電子盤の点が溶けて今までの卓へ／案2＝電子盤のまま、環境の層（空・渦・光の粒・煙）を真上から撮って点の光にする／0＝今の対戦 ---- */
     const FMP = new URLSearchParams(location.search).get('fxplan') === '0' ? '0' : '3', fmIo = x => x * x * (3 - 2 * x);
-    let fmRt = null, fmBuf = null, fmCam = null, fmLut = null, fmK0 = 0, fmUp = true, castT0 = null;
+    let fmDummy = null, fmRt = null, fmBuf = null, fmCam = null, fmLut = null, fmK0 = 0, fmUp = true, castT0 = null;
     const fmPageK = k => { if (Math.abs(k - fmK0) > .004) { fmUp = k > fmK0; fmK0 = k; } return fmUp ? 1 - (1 - k) * (1 - k) : k * k; };   // 入り（暗くする）は 1-(1-k)^2、出（明るくする）は k^2
     const fmPage = k => { const c = [244, 245, 247].map((v, i) => Math.round(v + ([8, 12, 22][i] - v) * Math.max(0, Math.min(1, k)))).join(','); const bg = k > .004 ? 'rgb(' + c + ')' : ''; document.documentElement.style.background = document.body.style.background = bg; const dr = host?.fx3dRoot?.()?.querySelector?.('.droot'); if (dr) dr.style.setProperty('background', bg, bg ? 'important' : ''); };   // 電子盤の外の画面も、演出の間は暗くする（演出の上の黒い球などが、白い地に浮かないように）
     const fmReset = () => { fmPage(0); const pm = globalThis.__fxmatApi; if (!pm) return; try { pm.setDis(0); pm.setFx(null, 0); } catch { /* 無くてもよい */ } globalThis.__fxAmt = 0; globalThis.__fxLift = 0; };
-    const fmLower = () => { const r = host?.fx3dRoot?.(); if (!r || r.getElementById?.('fxmat-lower')) return; const s = r.ownerDocument.createElement('style'); s.id = 'fxmat-lower'; s.textContent = '.droot canvas.hand3d, #tray, #handHold, #dock, #ovBar { transition: transform .5s ease, opacity .4s ease; } .droot.fx-busy canvas.hand3d, .droot.fx-busy #tray, .droot.fx-busy #handHold, .droot.fx-busy #dock, .droot.fx-busy #ovBar { transform: translateY(46vh) !important; opacity: 0 !important; pointer-events: none !important; }'; r.appendChild(s); };   // 演出の間は、手札とボタンを下へ下げる（演出にかぶらないように）
+    const fmLower = () => { const r = host?.fx3dRoot?.(); if (!r || r.getElementById?.('fxmat-lower')) return; const s = r.ownerDocument.createElement('style'); s.id = 'fxmat-lower'; s.textContent = '.droot canvas.hand3d, #tray, #handHold, #dock, #ovBar { transition: transform .5s ease, opacity .4s ease; } .droot.fx-stage canvas.hand3d, .droot.fx-stage #tray, .droot.fx-stage #handHold, .droot.fx-stage #dock, .droot.fx-stage #ovBar { transform: translateY(46vh) !important; opacity: 0 !important; pointer-events: none !important; }'; r.appendChild(s); };   // 演出の間は、手札とボタンを下へ下げる（演出にかぶらないように）
     const blendMat = (t, on) => {
       const pm = globalThis.__fxmatApi; if (!pm || FMP === '0') return; fmLower();
       { const dg = globalThis.__fxDig, i0 = pm.info(), br0 = host.fx3dRoot?.()?.getElementById?.('board'); if (dg) { if (i0 && i0.cols && br0) dg.value.x = Math.max(5, br0.offsetWidth / i0.cols * 1.5 * low.r.getPixelRatio()); dg.value.y = 1; dg.value.z = t / 1000; dg.value.w = camera.position.length() || 900; } }   // 電子の質感の点の大きさ（卓の点の1.5倍）
@@ -439,13 +439,13 @@ export function battlePart(cfg) {
       waiting: () => manual && putTime === null,
       layout() {},
       /** 描く前に、シェーダーを裏で用意する（compileBit）。主な場面の本番の描画も1つずつして、間で画面に順番を返す */
-      async compile(stopped) {
+      async compile(stopped, opts) {
         const was = quiet, empty = new THREE.Scene(), at = [.25, .5, .8].map(k => LEAD + fx.end * k);
         if (picking) putTime = fx.hold;
-        const faces = [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env], ...(cfg.core ? [[high.r, null, 2, env]] : [])];
+        const faces = [[low.r, low.post.target, 1, null], [high.r, high.post.target, 0, env], ...(cfg.core ? [[high.r, null, 2, env]] : []), ...(FMP === '0' ? [] : [[high.r, (fmDummy ||= new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), fmDummy), 3, null, THREE.NoToneMapping]])];   // 卓の点にする真上撮り（層3）も
         // 始まりと終わりの場面も見る（明かりが消えている間は別の部品になる。抜けると発動の出だしで止まる）
-        const steps = [1, LEAD + fx.end * .02, ...at, LEAD + fx.end * .97].map(a => () => { quiet = true; frame(a); quiet = was; }); // 描かずにその場面へ進める
-        if (!(await compileBit(scene, camera, faces, steps, stopped))) return;
+        const steps = [1, LEAD + fx.end * .02, ...at, LEAD + fx.end * .97].map(a => () => { quiet = true; globalThis.__fxQuiet = true; try { frame(a); } finally { quiet = was; globalThis.__fxQuiet = false; } }); // 描かずにその場面へ進める（__fxQuiet＝裏の用意の最中。重い下準備を、ここでその場で済ませない）
+        if (!(await compileBit(scene, camera, faces, steps, stopped, opts))) return;
         // 光のにじみなどの仕上げの分と、主な場面の描画。ここで描くので、この後の draw() は描かない
         for (const draw of [() => low.post.render(empty, camera), () => highPost().render(empty, camera), ...at.map(a => () => frame(a))]) {
           if (stopped?.()) return;
@@ -737,5 +737,5 @@ export function battlePart(cfg) {
       done() { for (const el of placed.splice(0)) host.fx3dUnplace(el); },
     };
   }
-  return { build, load };
+  return { build, load, warm: surfaces };   // warm＝描く面と景色だけ先に作る（土台の prepare が、部品を作る前に別の仕事として頼む）
 }

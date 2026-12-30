@@ -2,7 +2,7 @@
 // cannon-es 0.20.0（MIT・版固定の jsdelivr）。始める前に全部の動きを計算して記録するので、再生中の計算はほぼ無く、
 // 同じ入力なら毎回同じ動き（?t= の静止画も、同じ絵になる）。読めない時は、はね返りの無い放物線で動く。
 // 単位は「札の幅＝1」。床は y＝floor の水平な面
-const SRC = 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
+const SRC = new URL('./vend-cannon.js', import.meta.url).href;
 
 export const load = (ms = 6000) => Promise.race([import(SRC), new Promise((_, ng) => setTimeout(() => ng(new Error('時間切れ')), ms))])
   .catch(e => { console.warn('動きの計算の部品を使えません', e); return null; });

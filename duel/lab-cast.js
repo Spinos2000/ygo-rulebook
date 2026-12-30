@@ -369,7 +369,7 @@ export function build(ctx) {
   };
 
   /* 卓の電子盤（点の面）へ、光と霧の真上の姿を渡す（対象を選ぶ間、卓全体が札の色に包まれて見えるように）。点の面の大きさ inf（panelmat の info()）に合わせて描き、画素の列を返す。呼ぶ側（lab-castwait.js）が pm.setFx へ渡す */
-  let fRt = null, fBuf = null, fCam = null, fLut = null;
+  let fRt = null, fBuf = null, fCam = null, fLut = null, fBusy = false, fGot = null, fGen = 0; // fGot：読み戻しが届いた最新の姿（158番）
   const feed = inf => {
     if (!inf || !inf.cols || !inf.rows) return null;
     if (!fRt || fRt.width !== inf.cols || fRt.height !== inf.rows) { fRt?.dispose(); fRt = new THREE.WebGLRenderTarget(inf.cols, inf.rows, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); fBuf = new Uint8Array(inf.cols * inf.rows * 4); fCam ||= new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50); }
@@ -378,6 +378,12 @@ export function build(ctx) {
     const R = low.r, rot = lowW.rotation.x, ac = R.autoClear;
     lowW.rotation.x = 0; lowW.updateMatrixWorld(true);
     R.setRenderTarget(fRt); R.setClearColor(0x000000, 1); R.autoClear = true; R.clear(); R.render(lowScene, fCam);
+    const lut = b => { if (tone === TONE.dark) { if (!fLut) { fLut = new Uint8Array(256); for (let i = 0; i < 256; i++) fLut[i] = Math.round(255 * Math.pow(i / 255, .62)); } for (let i = 0; i < b.length; i += 4) { b[i] = fLut[b[i]]; b[i + 1] = fLut[b[i + 1]]; b[i + 2] = fLut[b[i + 2]]; } } return b; };
+    if (R.readRenderTargetPixelsAsync && R.capabilities.isWebGL2) { // 158番：GPUの終わりを待たない読み戻し（届いた最新の姿を返す）
+      if (!fBusy) { fBusy = true; const g = fGen, n = inf.cols * inf.rows * 4, out = new Uint8Array(n); R.readRenderTargetPixelsAsync(fRt, 0, 0, inf.cols, inf.rows, out).then(() => { if (g === fGen) fGot = lut(out); }).catch(() => {}).finally(() => { fBusy = false; }); }
+      R.setRenderTarget(null); R.setClearColor(0x000000, 0); R.autoClear = ac; lowW.rotation.x = rot; lowW.updateMatrixWorld(true);
+      return fGot && fGot.length === inf.cols * inf.rows * 4 ? fGot : null;
+    }
     R.readRenderTargetPixels(fRt, 0, 0, inf.cols, inf.rows, fBuf);
     R.setRenderTarget(null); R.setClearColor(0x000000, 0); R.autoClear = ac; lowW.rotation.x = rot; lowW.updateMatrixWorld(true);
     if (tone === TONE.dark) { if (!fLut) { fLut = new Uint8Array(256); for (let i = 0; i < 256; i++) fLut[i] = Math.round(255 * Math.pow(i / 255, .62)); } for (let i = 0; i < fBuf.length; i += 4) { fBuf[i] = fLut[fBuf[i]]; fBuf[i + 1] = fLut[fBuf[i + 1]]; fBuf[i + 2] = fLut[fBuf[i + 2]]; } }   // 暗い色は点にすると消えるので持ち上げる

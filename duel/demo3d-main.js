@@ -137,7 +137,7 @@ function ready(file) {
   using = USE[file] ? { file, ...USE[file] } : null; seen = 0; active = null; picked = null;
   try { window.__duel.load(board(using || {})); } catch (e) { console.error(e); }
   // 3Dの部品を先に読んでおく（発動の瞬間に待たせない）
-  if (using) for (const href of [...(PARTS.has(file) ? [] : [`./${file}.js`]), './lab-3d.js', './lab-common.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }
+  if (using) for (const href of [...(PARTS.has(file) ? [] : [`./${file}.js`]), './lab-3d.js', './lab-common.js', new URL('./three.module.min.js', import.meta.url).href]) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }
   oppStep = 0; acted = false; appeared = false; last = null; since = performance.now(); chosen = null; targeted = null; attacker = null; fresh = [null, null];
   atStart = new Set(window.__duel.state.players.flatMap(P => P.mzone.filter(u => u != null)));
   hand0 = window.__duel.state.players.map(P => new Set(P.hand));

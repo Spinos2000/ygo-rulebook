@@ -1,7 +1,7 @@
 // CPU対戦の卓で、3Dデモ（lab-45.html）と同じ見え方の演出を出す土台（lab-stage.js の部品の形）。12-12 MOMO
 // 演出の部品（lab-○○45.js）は中身を変えずに使う。盤面は host の窓口（fx3dSnapshot・fx3dView・fx3dMount・fx3dHide・fx3dLook・fx3dCard・fx3dBack）だけで知る
 // 作り：盤面の下の面（雲・床など）と上の面（札・光）を差しこみ、傾いた盤面と同じカメラ（遠近900px・同じ角度と大きさ）で描く
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { release } from './lab-stage.js';
 import { battleDealTable } from './lab-dealing-battle.js?v=20270227000000';
 import * as momo from './lab-momo.js?v=20261205230933';
@@ -29,14 +29,8 @@ const muted = () => { try { return localStorage.getItem('gx-duel-sound') === 'of
 
 /* ---------- 描く面は、ページに下・上の1組だけ ---------- */
 let core = null;
-export function surfaces() {
-  // 端末が描く面を消した時（面の数の上限など）は、作り直す。消えた面のままだと、演出の時間だけ過ぎて何も映らない
-  if (core && !core.low.r.getContext().isContextLost() && !core.high.r.getContext().isContextLost()) return core;
-  if (core) for (const s of [core.low, core.high]) { s.r.dispose(); s.r.domElement.remove(); }
-  // checkShaderErrors を切る：誤りの確認の問い合わせは、裏で作っているシェーダーが終わるまで画面を待たせる
-  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
-  const low = make(), high = make();
-  return core = { low, high, env: environment(high.r) };
+export function surfaces(prep = false) {
+  return core = sharedSurfaces(prep);   // 描く面は、ページで1組を共用（lab-3d.js）
 }
 
 /* ---------- 画面の四角 → 傾きを外した盤面の四角（3Dデモは、傾ける前の場所を測って使う） ---------- */
@@ -113,7 +107,7 @@ export async function compileBit(scene, camera, faces, steps, stopped) {
     }
   }
   // 全部できるまで待つ（待つ間、画面は止まらない）
-  const all = () => [...new Set(faces.map(f => f[0]))].every(R => (R.info.programs || []).every(p => p.isReady()));
+  const all = () => [...new Set(faces.map(f => f[0]))].every(R => (R.info.programs || []).every(p => !p || p.isReady()));
   for (let i = 0; i < 400 && !all(); i++) await tick();
   relight();
   for (const R of new Set(faces.map(f => f[0]))) { await keepPrograms(R, breathe); if (gone()) return false; }
@@ -124,7 +118,7 @@ export async function compileBit(scene, camera, faces, steps, stopped) {
  * three は使う素材が無くなると捨てるので、使っている数を1つ多くしておく。中身もここで一度読んでおく（発動の時に読みに行かない） */
 async function keepPrograms(R, breathe) {
   for (const p of [...(R.info.programs || [])]) {
-    if (p.kept || !p.isReady()) continue;
+    if (!p || p.kept || !p.isReady()) continue;
     p.kept = true; p.usedTimes++;
     p.getUniforms(); p.getAttributes();
     await breathe();
@@ -150,7 +144,7 @@ export function battlePart(cfg) {
   const addNames = () => {
     if (document.querySelector('script[data-fx3d-names]')) return;
     const m = document.createElement('script'); m.type = 'importmap'; m.dataset.fx3dNames = '';
-    m.textContent = JSON.stringify({"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js","quarks.core":"https://cdn.jsdelivr.net/npm/quarks.core@0.16.0/dist/quarks.core.esm.js","troika-three-utils":"https://cdn.jsdelivr.net/npm/troika-three-utils@0.54.0/dist/troika-three-utils.esm.js","troika-worker-utils":"https://cdn.jsdelivr.net/npm/troika-worker-utils@0.54.0/dist/troika-worker-utils.esm.js","bidi-js":"https://cdn.jsdelivr.net/npm/bidi-js@1.0.3/dist/bidi.mjs","webgl-sdf-generator":"https://cdn.jsdelivr.net/npm/webgl-sdf-generator@1.1.1/dist/webgl-sdf-generator.mjs"}});
+    m.textContent = JSON.stringify({"imports":{"three":new URL('./three.module.min.js', import.meta.url).href,"quarks.core":new URL('./vend-quarks-core.js', import.meta.url).href,"troika-three-utils":new URL('./vend-troika-utils.js', import.meta.url).href,"troika-worker-utils":new URL('./vend-troika-worker.js', import.meta.url).href,"bidi-js":new URL('./vend-bidi.js', import.meta.url).href,"webgl-sdf-generator":new URL('./vend-sdf.js', import.meta.url).href}});
     document.head.appendChild(m);
   };
   let ext = null, extWait = null; // 見本の追加の部品（光の筋・ゆがみ・火花と煙・3Dの文字）。遅い時は待たずに、そろった後の発動から使う
@@ -186,7 +180,7 @@ export function battlePart(cfg) {
     if (snap && cfg.mine && !snap.me) throw new Error('相手が使った時の見え方はまだ無い');
     /* 卓が傾いている途中で測ると置き場・マスがずれる（下へ約25px）。傾きの動きを終わらせてから測る（先輩 12-14） */
     for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } }
-    const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces();
+    const view = host ? host.fx3dView() : dummyView(), G = geometry(view), { low, high, env } = surfaces(!host);
     const W = innerWidth, H = innerHeight;
 
     /* 席：下半分が自分の側 */
@@ -218,7 +212,7 @@ export function battlePart(cfg) {
     /* 発動した札：盤面にあればその場所、手札からの発動は空いている魔法・罠の場所 */
     const used = Object.values(view.cards).map(c => c.zone);
     const emptySt = [2, 1, 3, 0, 4].map(i => `${caster}:st:${i}`).find(z => view.zones[z] && !used.includes(z)) || `${caster}:st:2`;
-    const slotRect = G.flat(selfView?.zone ? view.zones[selfView.zone] : view.zones[snap?.selfAt] || view.zones[emptySt]); // selfAt＝手札から発動してもう墓地へ行った札の置き場
+    const slotRect = G.flat(selfView?.zone ? view.zones[selfView.zone] : view.zones[snap?.selfAt] || view.zones[emptySt]);
     const s = at(slotRect), side = Math.min(s.w, s.h), hand = at((caster === mineSeat ? view.hand0 : view.hand1) || slotRect), g = at(G.flat(view.piles[`${caster}:gy`]));
     const w = cfg.kind === 'aimed' || picking ? side : s.w;
     const cast = { face: partHost.fx3dCard(cfg.code), placed: true, from: { x: hand.x, y: hand.y, w }, to: { x: s.x, y: s.y, w: w * .86 }, gy: { x: g.x, y: g.y, w: w * .7 } };
@@ -671,5 +665,5 @@ export function battlePart(cfg) {
       done() { for (const el of placed.splice(0)) host.fx3dUnplace(el); },
     };
   }
-  return { build, load };
+  return { build, load, warm: surfaces };   // warm＝描く面と景色だけ先に作る（土台の prepare が、部品を作る前に別の仕事として頼む）
 }

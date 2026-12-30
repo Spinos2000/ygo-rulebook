@@ -4,10 +4,10 @@
 // - 部屋の部品（Room）は、サイトの room().join(name) と同じ形（presence・onPeers・leave）。
 //   本番ではサイトの Firestore の部屋を、試す時は下の「手元の部屋」を渡す
 // - 2台とも全部の情報を持つ作り（MASTERの決定）。相手の手札・伏せカードを画面で見せないのは画面の仕事
-import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261222-0009-779ef72e1a';
-import { answerCandidates } from '../ai/cpu.js?v=20261222-0009-779ef72e1a';
-import { CARD_POOL } from '../data/cardpool.js?v=20261222-0009-779ef72e1a';
-import { DECKS } from '../data/decks.js?v=20261222-0009-779ef72e1a';
+import { createGame, applyAction, actorOf, legalActions } from '../engine/game.js?v=20261230-1142-986b6ed161';
+import { answerCandidates } from '../ai/cpu.js?v=20261230-1142-986b6ed161';
+import { CARD_POOL } from '../data/cardpool.js?v=20261230-1142-986b6ed161';
+import { DECKS } from '../data/decks.js?v=20261230-1142-986b6ed161';
                                                                       
 
 /* ===================== 部屋（サイトの room() と同じ形） ===================== */
@@ -41,12 +41,15 @@ export function memoryHub() {
 /** 同じPCの2つのタブをつなぐ部屋（BroadcastChannel）。Firebaseなしで画面を試す時に使う */
 export function tabRoom(name        , uid        )       {
   const ch = new BroadcastChannel('ygo-duel-room:' + name);
+  // 出た後（leave で閉じた後）に送ると「Channel is closed」のエラーになる（12-23 オンライン2画面・親の画面）。閉じた後は送らない
+  let closed = false;
+  const send = (m         ) => { if (closed) return; try { ch.postMessage(m); } catch { /* 閉じたあと */ } };
   const docs = new Map                                           ();
   const subs = new Set            ();
   const tellAll = () => subs.forEach(f => f());
   // 「部屋の様子を教えて」（ask）の聞き直し（t12）：①答えが来るまで、少しずつ聞き直す（相手のタブが裏で眠っていて、最初の1回を聞きのがすことがある）
   // ②知らないタブ（戻ってきた相手）から知らせが来たら、1回聞き直す（自分の前の欄を、そのタブが持っているかもしれない）
-  const ask = () => { try { ch.postMessage({ uid, ask: true, at: Date.now() }); } catch { /* 閉じたあと */ } };
+  const ask = () => send({ uid, ask: true, at: Date.now() });
   const known = new Set        ();
   let answered = false, tries = 0, ready                      = null;
   const again = setInterval(() => { if (answered || ++tries > 10) { clearInterval(again); return; } ask(); }, 1000);
@@ -56,7 +59,10 @@ export function tabRoom(name        , uid        )       {
     if (m.uid !== uid && !m.ask && !m.leave) { if (!known.has(m.uid)) { known.add(m.uid); if (answered) ask(); } if (!answered) { answered = true; clearInterval(again); const f = ready; ready = null; if (f) setTimeout(f, 50); } }
     if (m.leave) known.delete(m.uid);
     // 入ってきたタブに、知っている欄を全部送り返す（頼んできたタブ自身の前の欄も。読み直したタブが前の操作を取り戻せるように＝Firestore と同じ形。💜MIMIの頼み）
-    if (m.ask) { for (const [id, d] of docs) ch.postMessage({ uid: id, p: d.p, at: d.updatedAt }); if (m.uid !== uid && ready) { const f = ready; ready = null; setTimeout(f, 200); } return; } // 同じ時に開いたタブ（まだ欄が無い）がいる：待たずに始める
+    if (m.ask) { for (const [id, d] of docs) send({ uid: id, p: d.p, at: d.updatedAt }); if (m.uid !== uid && ready) { const f = ready; ready = null; setTimeout(f, 200); } return; } // 同じ時に開いたタブ（まだ欄が無い）がいる：待たずに始める
+    // 157番の守り（12-26）：ほかのタブが送り返した「自分の欄」は、まだ自分の欄が無い時（読み直した直後）だけ受け取る。
+    // もう自分で書いた後は、送り返された古い中身（閉じた印 hid など）で上書きしない
+    if (m.uid === uid && !m.leave && docs.has(uid)) return;
     if (m.leave) docs.delete(m.uid); else docs.set(m.uid, { p: m.p, updatedAt: m.at });
     tellAll();
   };
@@ -64,7 +70,8 @@ export function tabRoom(name        , uid        )       {
   return {
     presence: async p => {
       const d = { p: JSON.parse(JSON.stringify(p ?? {})), updatedAt: Date.now() };
-      docs.set(uid, d); ch.postMessage({ uid, p: d.p, at: d.updatedAt }); tellAll();
+      if (closed) return;
+      docs.set(uid, d); send({ uid, p: d.p, at: d.updatedAt }); tellAll();
     },
     onPeers: cb => {
       const f = () => cb({ peers: [...docs].map(([id, d]) => ({ uid: id, isMe: id === uid, presence: d.p, updatedAt: d.updatedAt })) });
@@ -76,13 +83,13 @@ export function tabRoom(name        , uid        )       {
       if (!answered) ready = go;
       return () => { started = true; clearTimeout(first); subs.delete(f); };
     },
-    leave: async () => { clearInterval(again); docs.delete(uid); ch.postMessage({ uid, leave: true, at: Date.now() }); ch.close(); },
+    leave: async () => { if (closed) return; clearInterval(again); docs.delete(uid); send({ uid, leave: true, at: Date.now() }); closed = true; ch.close(); },
   };
 }
 
 /** お試し版・本番を作る時（scripts/build.mjs）に、できあがった .js ぜんぶの指紋をここに書きこむ（手元では 'dev'）。
  *  画面（app.js）にも同じ指紋が書かれるので、卓を開いた時に「app.js の指紋」とこれが同じか比べる（ちがえばページを読み直す） */
-export const BUILD_FP = 'net-298446cbd2';
+export const BUILD_FP = 'net-70cd04755f';
 
 /* ===================== エンジンの指紋 ===================== */
 /**
@@ -126,6 +133,8 @@ export function inOrder(s           , a        )         {
 /** 見張りの時計がこれより長く止まっていたら「この端末が寝ていた」とみなして、待ち時間を数え直す。
  *  裏に回ったタブの時計は1分に1回まで間引かれる（Chrome）ので、それより長くする。「いなくなった」までの時間の半分より長くはしない（t20：間引きのたびに数え直して、3時間たっても「いなくなった」にならなかった） */
 export const SLEPT_MS = 90000;
+/** 相手が「画面を閉じた」と書いていった時は、いなくなったと決めるまで長く待つ（12-24：閉じている間は止まるので、相手を待たせる形。勝手に終わらせない） */
+export const HID_AWAY_MS = 600000;
 
 export function stateCheck(s           )         {
   const pl = s.players.map(P => [P.lp, P.hand, P.deck.length, P.mzone, P.szone, P.fzone, P.gy, P.banished]);
@@ -164,6 +173,8 @@ export function stateCheck(s           )         {
                       
                                     
                   
+                        
+                
                    
                 
            
@@ -294,7 +305,7 @@ export class DuelLink {
    *  30秒ごとの書きこみとは分けて見るので、画面の「あと 0:00」と終わりの知らせがずれない（COLOの気づき：0:00から約8秒の間があった） */
           watchAway() {
     if (this.stopped) return;
-    const now = Date.now(), iv = Math.min(1000, this.o.heartbeatMs ?? 30000), away = this.o.awayMs ?? 180000;
+    const now = Date.now(), iv = Math.min(1000, this.o.heartbeatMs ?? 30000), away0 = this.o.awayMs ?? 180000, away = this.them?.hid ? Math.max(away0, HID_AWAY_MS) : away0;
     // スマホが裏に回る・画面が暗くなるなどで、自分の時計が止まっていた時は、戻ったばかりで相手の新しい知らせがまだ届いていない。
     // その時に「3分たった」と決めつけないよう、待ち時間を今から数え直す（接続が毎回切れる件の対策）
     if (this.lastBeat && now - this.lastBeat > Math.max(iv * 2.5, Math.min(SLEPT_MS, away / 2))) { this.lastSeen = now; if (this.chooserAt) this.chooserAt = now; }
@@ -368,6 +379,7 @@ export class DuelLink {
       const fresh = (d          ) => !!d && Date.now() - (d.at ?? 0) < (this.o.awayMs ?? 180000);
       if (mine && mine.app === 'ygo-duel' && mine.v === this.o.version && mine.end?.reason !== 'away' && mine.end?.reason !== 'nochoose' && mine.end?.reason !== 'desync' && (mine.start || mine.ops?.length) && fresh(mine)) {
         this.doc = { ...mine, ops: [...(mine.ops ?? [])], j: this.doc.j };
+        delete this.doc.hid; // 閉じた印は引きつがない（いま開いて入り直している）
         // 自分の欄が古い時（相手は、自分の欄にあるより多くの自分の操作を、もう入れている）は、相手の写しから自分の操作を取り直す（t25）
         const e = (o0?.presence                       )?.echo;
         if (e && e.round === this.doc.round && (e.ops?.length ?? 0) > this.doc.ops.length) this.doc.ops = [...e.ops];
@@ -559,6 +571,16 @@ export class DuelLink {
 
   /** 相手の欄が最後に書かれた時刻（Date.now() の形。まだ一度も無ければ 0）。画面の「つながりが切れました（あと○分）」用 */
   get lastSeenAt()         { return this.lastSeen; }
+  /** 相手が画面を閉じている（相手の欄の hid） */
+  get themHidden()          { return !!this.them?.hid; }
+  /** 自分の画面を閉じた／開いた：すぐ自分の欄に書く（相手の画面に待ちの知らせを出すため） */
+  setHidden(h         ) {
+    if (this.stopped || !!this.doc.hid === h) return;
+    if (h) this.doc.hid = true; else delete this.doc.hid;
+    this.doc.at = Date.now();
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    this.write();
+  }
 
   /** 子：［準備OK］を押した */
   setReady() { this.doc.ready = true; this.write(); }

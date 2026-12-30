@@ -8,7 +8,10 @@
 //  サブオブジェクト＝字（太いまま。光は字の外側だけ。内側は単色）
 //  メインエフェクト＝押した時：ばねで少し沈んでから戻る、面を光の波が広がる、輪が2重に広がる
 // 光源・環境マップ・後処理なし（加算の板と点だけ）。iPhoneで重くしない。
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+import * as THREE from './three.module.min.js'; // 版の印（?v=）は付けない（scripts/build.mjs が除く）：付くと別の URL＝THREE が2つ読まれる
+// 3Dの面が同じコマに重なって0.3秒止まらないよう、そのコマですでに40ms以上使っていたら、この面の描きは次のコマへ回す（連続では回さない・残り表7・8番）
+const gate3d = (key, now) => { const g = (globalThis.__fx3dGate ||= { now: -1, ms: 0, skip: {} }); if (g.now !== now) { g.now = now; g.ms = 0; } if (g.ms > 40 && !g.skip[key]) { g.skip[key] = 1; return false; } g.skip[key] = 0; return true; };
+const spent3d = (now, ms) => { const g = globalThis.__fx3dGate; if (g && g.now === now) g.ms += ms; };
 
 const A = 172, B = 43, R = 52;          // 楕円の半幅・半高（縦:横＝1:4）、正円の半径（px）
 
@@ -19,7 +22,7 @@ const FONT = '700 {S}px Oswald, "Arial Narrow", "Helvetica Neue", Arial, sans-se
 
 const cv = document.createElement('canvas'); cv.id = 'ovCv3d'; cv.setAttribute('aria-hidden', 'true'); ov.insertBefore(cv, ov.firstChild);
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.debug.checkShaderErrors = false; // 誤りの確認の問い合わせは、裏で作っているシェーダーが終わるまで画面を待たせる（残り表23）
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(24, 1, 10, 4000);
@@ -101,7 +104,7 @@ function makePiece(key, poly, color) {
 }
 {
   const L = sidePoly(-1), Rr = sidePoly(1), h = GAP / 2;
-  makePiece('NEXT', L, OR); makePiece('END', Rr, CY); makePiece('YES', L, new THREE.Color(0x5affb4)); makePiece('NO', Rr, RD);
+  makePiece('NEXT', L, OR); makePiece('END', Rr, CY); makePiece('YES', L, CY); /* チェーンの確認の左＝BACK（先輩 12-24） */ makePiece('NO', Rr, RD);
   makePiece('UL', clip(L, 0, 1, h), CY); makePiece('LL', clip(L, 0, -1, h), CY); makePiece('UR', clip(Rr, 0, 1, h), CY); makePiece('LR', clip(Rr, 0, -1, h), RD);
 }
 // 縁の外の目盛り（HUDの刻み）
@@ -131,7 +134,7 @@ for (const [rad, z, al, dash, sp, w] of [[R + 6, 6, .6, 120, .02, 1.8], [R, 12, 
 const meridians = [];
 for (let i = 0; i < 3; i++) { const mr = ring(orb, R - 10, (R - 10) * .32, 1.6, 22, .7, { col: OR }, 'orb'); mr.rotation.z = i * Math.PI / 3; meridians.push(mr); }
 const gaugeMat = holo('float a = mod(1.5708 - atan(v.y, v.x), 6.2832) / 6.2832; float k = step(a, prog) * (.6 + .4 * smoothstep(prog - .12, prog, a)); float a0 = k * 1.5 * fl * gain; gl_FragColor = vec4(col * a0, a0);', { prog: { value: 0 }, col: { value: new THREE.Color(0xffe2a8) }, __decl: 'uniform float prog;' }, 'orb');
-add(orb, ringGeo(R + 12, R + 12, 4), gaugeMat, 20, 3);
+add(orb, ringGeo(R + 13, R + 13, 6.5), gaugeMat, 20, 3); // 太く（細い線にしない・先輩 12-26）
 const ORANGE = OR.clone(), BLUE = new THREE.Color(0x6fc4ff);
 // 目盛り（正円のまわり）
 (() => {
@@ -209,7 +212,8 @@ const lblCache = new Map(), planeKey = new WeakMap();
 const cached = (key, mk) => { let t = lblCache.get(key); if (!t) { t = mk(); lblCache.set(key, t); } return t; };
 const setLabel = (plane, key, mk) => { key += fontsOk() ? '' : '|nf'; if (planeKey.get(plane) === key) return;   /* 字体が読めた時にも描き直す（読めない間に別の字体で描いた絵を覚えたままにしない） */ planeKey.set(plane, key); plane.material.map = cached(key, mk); plane.material.needsUpdate = true; };
 const JPFONT = '700 {S}px "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif';
-const fontsOk = () => { try { return document.fonts.check('700 30px Oswald') && document.fonts.check('700 30px "Zen Kaku Gothic New"'); } catch { return true; } };   /* Oswald が読めてから描き直す（読めない間に別の字体で描いて覚えてしまうと、iPhoneでBがRに見える） */
+let fOk = false, fAt = -1e9; // 読めたかの答えを覚える（毎コマ全部の札で document.fonts.check を呼ぶと、遅い端末で1押しあたり0.1秒以上かかった・コマ落ち 12-23）。読めるまでは0.5秒おきに確かめ直す
+const fontsOk = () => { if (fOk) return true; const n = performance.now(); if (n - fAt < 500) return false; fAt = n; try { fOk = document.fonts.check('700 30px Oswald') && document.fonts.check('700 30px "Zen Kaku Gothic New"'); } catch { fOk = true; } return fOk; };   /* Oswald が読めてから描き直す（読めない間に別の字体で描いて覚えてしまうと、iPhoneでBがRに見える） */
 const nextTex = (sub, col) => tex(130 + PAD, 44 + PAD, (x) => { x.translate((130 + PAD) / 2 - 75, PAD / 2); x.fillStyle = col || ORC; x.shadowColor = ORG; x.textAlign = 'center';
   const put = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 12; x.fillText(t, 75, y); x.shadowBlur = 5; x.fillText(t, 75, y); x.shadowBlur = 0; x.fillText(t, 75, y); };
   const crisp = (t, y, sz, ls) => { x.font = FONT.replace('{S}', sz); x.letterSpacing = ls + 'px'; x.shadowBlur = 0; x.lineJoin = 'round'; x.lineWidth = 3.2; x.strokeStyle = 'rgba(60,18,0,.95)'; x.strokeText(t, 75, y); x.fillStyle = '#ffffff'; x.fillText(t, 75, y); x.lineWidth = 1.3; x.strokeStyle = 'rgba(90,30,0,.9)'; x.strokeText(t, 75, y); };   /* 略称（BP・SP…）は光でにじませず、濃い縁取り＋白で、Bの穴も読めるように（先輩 12-19 BPがRPに見えた） */
@@ -238,7 +242,7 @@ ov.addEventListener('pointerdown', (e) => {
   if (b.classList.contains('ov-c')) { ripple(0, 0, b.classList.contains('ov-menu') ? 0x6fc4ff : 0xff9a3c, R * 2.8); return; }
   const p = local(e); if (!p) return; const k = b.dataset.hn;
   { const pk = b.classList.contains('ov-l') ? 'NEXT' : b.classList.contains('ov-r') ? 'END' : b.classList.contains('ov-yes') ? 'YES' : b.classList.contains('ov-no') ? 'NO' : b.classList.contains('ov-ul') ? 'UL' : b.classList.contains('ov-ll') ? 'LL' : b.classList.contains('ov-ur') ? 'UR' : b.classList.contains('ov-lr') ? 'LR' : ''; if (pieces[pk]) pieces[pk].wp = 0; }
-  ripple(p.x, p.y, k === 'surrender' ? 0xff5a4a : k === 'go' || b.classList.contains('ov-yes') ? (b.classList.contains('ov-yes') ? 0x5affb4 : 0xff9a3c) : b.classList.contains('ov-no') ? 0xff5a4a : 0x58d4ff, 140);
+  ripple(p.x, p.y, k === 'surrender' ? 0xff5a4a : k === 'go' || b.classList.contains('ov-yes') ? (b.classList.contains('ov-yes') ? 0x58d4ff : 0xff9a3c) : b.classList.contains('ov-no') ? 0xff5a4a : 0x58d4ff, 140);
 }, true);
 
 /* ---- 大きさ：画面に合わせて、DOM のボタン（--ovs）と3Dを同じ倍率にする ---- */
@@ -257,6 +261,8 @@ function layout() {
 let nextG = 1.5, glT = 0; let last = performance.now(), T = 0, pAsk = false, pChoice = null, alive = true;
 function frame(now) {
   if (!alive) return; requestAnimationFrame(frame);
+  if (!gate3d('btn', now)) return;
+  const t0_ = performance.now();
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (document.hidden || !ov.isConnected || getComputedStyle(ov).display === 'none') { cv.style.visibility = 'hidden'; return; }
   if (!layout()) { cv.style.visibility = 'hidden'; return; } cv.style.visibility = '';
@@ -271,17 +277,18 @@ function frame(now) {
   pAsk = ask; pChoice = choice;
   const isPress = !!(d.c && d.c.classList.contains('press'));
   if (isPress && !wasPress) pressT = now; wasPress = isPress;
-  gauge = ask ? 1 : isPress ? Math.min(1, (now - pressT) / HOLD) : 0;
+  const dg = d.c && d.c.dataset.g; // 先輩 12-26：チェーンの問いの間は、app.js が数えた進み（0〜1）で縁の輪が1周する。回り切ったら SKIP
+  gauge = dg ? Math.min(1, +dg || 0) : isPress ? Math.min(1, (now - pressT) / HOLD) : 0;
   gaugeMat.uniforms.prog.value = gauge;
   m += (mTarget - m) * Math.min(1, dt * 7); if (Math.abs(mTarget - m) < .001) m = mTarget;
   const want = { orb: act(d.c) || act(d.menu) || isPress, YES: ask && (choice === 'YES' || act(d.yes)), NO: ask && (choice === 'NO' || act(d.no)), NEXT: act(d.back), END: act(d.end), UL: act(d.undo), LL: act(d.stop), UR: act(d.log), LR: act(d.sur) };
   for (const k in pTarget) pTarget[k] = want[k] ? 1 : 0;
   for (const k in press) { pv[k] += ((pTarget[k] - press[k]) * 520 - pv[k] * 26) * dt; press[k] += pv[k] * dt; }     // ばね：少し沈んでから戻る
-  const off = { NEXT: !!(d.back && d.back.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
+  const off = { YES: !!(d.yes && d.yes.classList.contains('ov-off')), NO: !!(d.no && d.no.classList.contains('ov-off')), NEXT: !!(d.back && d.back.disabled), END: !!(d.end && d.end.disabled), UL: !!(d.undo && d.undo.disabled), LL: !!(d.stop && d.stop.disabled), UR: !!(d.log && d.log.disabled), LR: !!(d.sur && d.sur.disabled) };
   const ho = clamp(1 - m * 1.6), lo = clamp(m * 1.6 - .6), so = press.orb;
   const tv = { NEXT: ask ? 0 : ho, END: ask ? 0 : ho, YES: ask ? ho : 0, NO: ask ? ho : 0, UL: lo, LL: lo, UR: lo, LR: lo };
   /* 文字（今の言葉に合わせる） */
-  setLabel(lab.YES, 'YES', () => word('YES', 25, '#d4ffe8', 'rgba(60,255,160,1)')); setLabel(lab.NO, 'NO', () => word('NO', 25, RDC, RDG));
+  setLabel(lab.YES, 'BACK', () => word('BACK', 25, CYC, CYG)); setLabel(lab.NO, 'SKIP', () => word('SKIP', 25, RDC, RDG)); // チェーンの確認：左 BACK・真ん中 CHAIN・右 SKIP（先輩 12-24）
   setLabel(lab.UR, 'LOG', () => word('LOG', 21, CYC, CYG, 90, 36)); setLabel(orbLab.MENU, 'MENU', () => word('MENU', 22, CYC, CYG, 130, 44));
   setLabel(lab.NEXT, 'BACK', () => word('BACK', 25, CYC, CYG));
   const eAgain = txt(d.end, 'END') !== 'END', sAgain = txt(d.sur, 'SURRENDER') !== 'SURRENDER', paused = txt(d.stop, '⏸') === '▶';
@@ -296,15 +303,24 @@ function frame(now) {
     if (pc.wp >= 0) { pc.wp += dt / .65; if (pc.wp >= 1) pc.wp = -1; } pc.fm.uniforms.wv.value = pc.wp;
     if (pc.g.visible) { const d0 = (T * 44 + pc.off) % pc.per[pc.per.length - 1]; pc.run.forEach((q, j) => { let d = ((d0 - j * 7) % pc.per[pc.per.length - 1] + pc.per[pc.per.length - 1]) % pc.per[pc.per.length - 1], i = 0; while (i < pc.poly.length - 1 && pc.per[i + 1] < d) i++;
       const P = pc.poly[i], Q = pc.poly[(i + 1) % pc.poly.length], k2 = (d - pc.per[i]) / ((pc.per[i + 1] - pc.per[i]) || 1); q.position.set(P.x + (Q.x - P.x) * k2, P.y + (Q.y - P.y) * k2, 24); q.material.color.copy(pc.fm.uniforms.col.value).lerp(WH, .55); q.material.opacity = q.userData.o * v * .95; }); } }
-  const orbOff = mode === 'hand' && !ask && !!(d.c && d.c.disabled), ready = !!(d.c && d.c.classList.contains('ov-ready')) && !ask, od = orbOff ? .42 : 1;
-  orbLab.CHAIN.material.opacity = clamp(1 - m * 2) * (orbOff ? .55 : 1); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
-  orb.position.z = -so * 8; orb.scale.setScalar(1 - so * .045); dust.material.uniforms.mx.value = m;
-  const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) if (mm !== gaugeMat) { mm.uniforms.col.value.copy(c); mm.uniforms.gain.value = od * (ready ? 1 + .22 * (.5 + .5 * Math.sin(T * 5.5)) : 1); }
+  const orbOff = mode === 'hand' && !!(d.c && d.c.disabled), ready = !!(d.c && d.c.classList.contains('ov-ready')) && !ask, od = orbOff ? .42 : 1;
+  const blink = ask && !!(d.c && d.c.classList.contains('ov-blink')), bkv = blink ? .5 + .5 * Math.sin(T * 15) : 0; // 2秒押されない時、真ん中の CHAIN を強く点滅（先輩 12-24）
+  orbLab.CHAIN.material.opacity = clamp(1 - m * 2) * (orbOff ? .55 : 1) * (blink ? .35 + .65 * bkv : 1); orbLab.MENU.material.opacity = clamp(m * 2 - 1);
+  orb.position.z = -so * 8; orb.scale.setScalar(1 - so * .045 + bkv * .07); dust.material.uniforms.mx.value = m;
+  const c = ORANGE.clone().lerp(BLUE, m); for (const mm of mats.orb) if (mm !== gaugeMat) { mm.uniforms.col.value.copy(c); mm.uniforms.gain.value = od * (ready ? 1 + .22 * (.5 + .5 * Math.sin(T * 5.5)) : 1) * (blink ? .45 + 1.25 * bkv : 1); }
   meridians.forEach((r, i) => { r.rotation.z = i * Math.PI / 3 + T * .25; r.scale.y = .55 + .45 * Math.abs(Math.cos(T * .6 + i * 1.05)); });
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt / .75; if (r.t < 0) continue; r.m.visible = true; if (r.t >= 1) { root.remove(r.m); r.m.material.dispose(); r.m.geometry.dispose(); ripples.splice(i, 1); continue; }
     const e = 1 - (1 - r.t) ** 3, s = r.size * e + 24; r.m.scale.set(s, s * (r.size > 100 ? 1 : .5), 1); r.m.material.opacity = (1 - r.t) * .85; }
   renderer.render(scene, cam);
+  spent3d(now, performance.now() - t0_);
 }
-requestAnimationFrame(frame);
-return { stop() { alive = false; cv.remove(); renderer.dispose(); } };
+let ready; const started = new Promise(r => { ready = r; }); // 描き始めてから返す（それまでは今のボタンのまま。b3d の印は返った後に付く）
+/* 先に組み立てる（コマ落ち 12-23）：初めて出た時・初めて押した時に、シェーダーをその場で組み立てて画面が止まっていた（窓を閉じた時 0.13秒）。隠れている物も一度だけ見せて、裏で組み立てる。光の輪は1つ残して、消すたびに組み立て直さない */
+{ const keep = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ripTex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); keep.visible = false; root.add(keep);
+  const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
+  // 組み立てが終わってから描き始める（描き始めると、終わっていないシェーダーをその場で待って0.1〜0.4秒止まった・残り表23）。1.5秒で待つのをやめる
+  let go = false; const start = () => { if (go) return; go = true; for (const o of hid) o.visible = false; requestAnimationFrame(frame); ready(); };
+  try { renderer.compileAsync(scene, cam).then(start, start); } catch { start(); } setTimeout(start, 1500); }
+await started;
+return { stop() { alive = false; cv.remove(); renderer.dispose(); renderer.forceContextLoss?.(); } };
 }

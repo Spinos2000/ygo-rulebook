@@ -13,16 +13,20 @@ const KEEP = 'gx-bgm';          // オフにしたことを覚える
 
 export const offline = sec => new OfflineAudioContext(2, Math.ceil(sec * RATE), RATE);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+let giveTail = Promise.resolve();
+const frameYield = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
+const giveWay = () => (giveTail = giveTail.then(frameYield));   // 1コマ必ず描いてから次へ（順に並ぶ）   // 重い音の計算の合間に、画面へ道を譲る（残り表7・8番：押した後の0.3秒超の止まり。音は同じ）
 const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, Bb: 10, B: 11 };
 /** 'A4' → 440 */
 const hz = name => { const m = /^([A-G][#b]?)(\d)$/.exec(name); return 440 * 2 ** ((SEMI[m[1]] + (Number(m[2]) + 1) * 12 - 69) / 12); };
 
+const irCache = new Map();
 /** 楽器一式（曲を並べる道具）。ctx は OfflineAudioContext */
 export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
   const bus = ctx.createBiquadFilter(); bus.type = 'highpass'; bus.frequency.value = 75; // 小さいスピーカーで鳴らない低音は削る
   const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.frequency.value = 9000; bus.connect(top).connect(ctx.destination);
   const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(room * RATE), RATE);
-  for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let s = 2221 + ch * 53, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; lp += (s / 1073741824 - 1 - lp) * .3; d[i] = lp * Math.exp(-i / (RATE * room * .3)) * (i < 900 ? i / 900 : 1); } }
+  for (let ch = 0; ch < 2; ch++) { const key = room + ':' + ch; let d = irCache.get(key); if (!d) { d = new Float32Array(vbuf.length); let s = 2221 + ch * 53, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; lp += (s / 1073741824 - 1 - lp) * .3; d[i] = lp * Math.exp(-i / (RATE * room * .3)) * (i < 900 ? i / 900 : 1); } irCache.set(key, d); } vbuf.copyToChannel(d, ch); }   // 同じ部屋の響きは1回だけ計算して使い回す（音は同じ・曲ごとに数十msの計算が走っていた）
   verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = wetLevel; verb.connect(wet).connect(bus);
   const out = (node, rv, pan = 0) => { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); node.connect(p); p.connect(bus); if (rv > 0) { const r = ctx.createGain(); r.gain.value = rv; p.connect(r).connect(verb); } };
   const waveOf = amps => { const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1); amps.forEach((a, i) => { imag[i + 1] = a; }); return ctx.createPeriodicWave(real, imag); };
@@ -123,33 +127,34 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
 }
 
 /** 山をやわらかく抑えて、一番大きい所を target にそろえる */
-function level(channels, target, drive) {
-  let peak = 1e-6; for (const d of channels) for (const v of d) peak = Math.max(peak, Math.abs(v));
+async function level(channels, target, drive) {
+  const SL = 1 << 18;   // 約0.3MBずつ計算して、間に1コマ譲る（161番・結果は同じ）
+  let peak = 1e-6; for (const d of channels) for (let s = 0; s < d.length; s += SL) { for (let i = s, e = Math.min(d.length, s + SL); i < e; i++) peak = Math.max(peak, Math.abs(d[i])); await giveWay(); }
   const pre = target / peak * drive, knee = target * .7; let after = 1e-6;
-  for (const d of channels) for (let i = 0; i < d.length; i++) { let u = d[i] * pre; const a = Math.abs(u); if (a > knee) u = Math.sign(u) * (knee + (target - knee) * Math.tanh((a - knee) / (target - knee))); d[i] = u; after = Math.max(after, Math.abs(u)); }
-  const g = target / after; for (const d of channels) for (let i = 0; i < d.length; i++) d[i] *= g;
+  for (const d of channels) for (let s = 0; s < d.length; s += SL) { for (let i = s, e = Math.min(d.length, s + SL); i < e; i++) { let u = d[i] * pre; const a = Math.abs(u); if (a > knee) u = Math.sign(u) * (knee + (target - knee) * Math.tanh((a - knee) / (target - knee))); d[i] = u; after = Math.max(after, Math.abs(u)); } await giveWay(); }
+  const g = target / after; for (const d of channels) for (let s = 0; s < d.length; s += SL) { for (let i = s, e = Math.min(d.length, s + SL); i < e; i++) d[i] *= g; await giveWay(); }
 }
 
 /** 1曲ぶん作る：loop（つなぎ目の無い繰り返し）と outro（結び） */
 export async function compose(tune) {
-  const ctx = offline(tune.len + tune.room + 2.5); tune.play(band(ctx, { room: tune.room, wetLevel: tune.wet }));
-  const full = await ctx.startRendering();
+  const ctx = offline(tune.len + tune.room + 2.5), bd = band(ctx, { room: tune.room, wetLevel: tune.wet }); await giveWay(); tune.play(bd); await giveWay();
+  const full = await ctx.startRendering(); await giveWay();
   const N = Math.round(tune.len * RATE), loop = ctx.createBuffer(2, N, RATE), ch = [0, 1].map(c => loop.getChannelData(c));
   for (let c = 0; c < 2; c++) { const src = full.getChannelData(c); for (let i = 0; i < src.length; i++) ch[c][i % N] += src[i]; }   // はみ出した余韻は頭に重ねる（つなぎ目が消える）
-  level(ch, PEAK, tune.drive);
+  await level(ch, PEAK, tune.drive);
   if (!tune.outro) return { loop, outro: null };
-  const end = offline(tune.outroLen ?? 3.4); tune.outro(band(end, { room: tune.room, wetLevel: tune.wet }));
+  const end = offline(tune.outroLen ?? 3.4), bd2 = band(end, { room: tune.room, wetLevel: tune.wet }); await giveWay(); tune.outro(bd2); await giveWay();
   const outro = await end.startRendering(), oc = [0, 1].map(c => outro.getChannelData(c));
-  level(oc, tune.outroPeak ?? PEAK * .9, tune.outroDrive ?? tune.drive);   // outroLen・outroPeak＝盛り上がる長い結びを書く曲だけ指定する
+  await level(oc, tune.outroPeak ?? PEAK * .9, tune.outroDrive ?? tune.drive);   // outroLen・outroPeak＝盛り上がる長い結びを書く曲だけ指定する
   const fade = Math.round(.5 * RATE); for (const d of oc) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
   return { loop, outro };
 }
 
 /** 始まりから終わりまで1本の曲を作る。tune＝{ len(秒), room, wet, drive, play(楽器) } */
 export async function composeScore(tune) {
-  const ctx = offline(tune.len); tune.play(band(ctx, { room: tune.room, wetLevel: tune.wet }));
+  const ctx = offline(tune.len), bd = band(ctx, { room: tune.room, wetLevel: tune.wet }); await giveWay(); tune.play(bd); await giveWay();
   const out = await ctx.startRendering(), ch = [0, 1].map(c => out.getChannelData(c));
-  level(ch, PEAK, tune.drive);
+  await level(ch, PEAK, tune.drive);
   const fade = Math.round(.8 * RATE); for (const d of ch) for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
   return out;
 }
@@ -185,7 +190,7 @@ function limitCurve(sec, step, want, own, others) {
 }
 
 let audio = null;
-const unlock = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } };
+const unlock = () => { try { audio ||= (globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)()); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } };
 
 /** BGM の鳴らし口（ページに1つ使う）。繰り返し1本と結び1本を受け持つ */
 export function bgmChannel() {
@@ -322,10 +327,12 @@ export function cardBgm(sfx, spec) {
 const along = (pts, t) => { if (t <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [a, u] = pts[i - 1], [b, v] = pts[i]; return u + (v - u) * (t - a) / Math.max(1e-3, b - a); } return pts[pts.length - 1][1]; };
 
 /** 曲の波そのものを、場面ごとの下げ方と「効果音と足して LIMIT を超えない」に合わせて小さくする。曲と効果音は同じ時刻から鳴る */
-function bake(score, dips, fx) {
+async function bake(score, dips, fx) {
   const step = .01, SLIP = .06;
+  await giveWay();
   const curve = limitCurve(score.duration, step, t => along(dips, t), t => around(score, t - .02, t + .03), t => around(fx, t - SLIP, t + SLIP + step));
-  for (let c = 0; c < score.numberOfChannels; c++) { const d = score.getChannelData(c); for (let i = 0; i < d.length; i++) { const x = i / score.sampleRate / step, k = Math.min(curve.length - 2, x | 0); d[i] *= curve[k] + (curve[k + 1] - curve[k]) * Math.min(1, x - k); } }
+  await giveWay();
+  for (let c = 0; c < score.numberOfChannels; c++) { const d = score.getChannelData(c); for (let s = 0; s < d.length; s += 1 << 18) { for (let i = s, e = Math.min(d.length, s + (1 << 18)); i < e; i++) { const x = i / score.sampleRate / step, k = Math.min(curve.length - 2, x | 0); d[i] *= curve[k] + (curve[k + 1] - curve[k]) * Math.min(1, x - k); } await giveWay(); } }
   seen.delete(score);
   return score;
 }
@@ -335,7 +342,7 @@ function bake(score, dips, fx) {
 export function scoreBgm(sfx, spec) {
   const ch = bgmChannel();
   let score = null, startedAt = null, token = 0;
-  const ready = Promise.all([sfx.ready, composeScore(spec.tune)]).then(([, buf]) => { score = bake(buf, spec.dips, sfx.buffer?.()); }).catch(e => console.warn('BGM：', e.message));
+  const ready = Promise.all([sfx.ready, composeScore(spec.tune)]).then(async ([, buf]) => { score = await bake(buf, spec.dips, sfx.buffer?.()); }).catch(e => console.warn('BGM：', e.message));
   const go = () => { if (score && startedAt != null) ch.once(score, Math.max(0, (performance.now() - startedAt) / 1000)); };
   const play = elapsed => {
     sfx.play(elapsed); ch.stop(.06); unlock();

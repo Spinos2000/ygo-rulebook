@@ -1,5 +1,5 @@
 // 3Dの演出ページで共通：金の映りこみの景色と、光のにじみ
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+import * as THREE from './three.module.min.js';
 export { THREE };
 /* 卓のページの中で描く時（lab-stage.js）は、読み込む前に window.__fx3d = { q } を置く。ページの見た目や画素の比は書きかえない */
 const INLINE = window.__fx3d || null, params = new URLSearchParams(location.search);
@@ -25,6 +25,28 @@ export function environment(renderer) {
   const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, .03).texture; pm.dispose(); return t;
 }
 
+/** 立体の面の支度を、1つずつ別の仕事で進める（卓・手札・相手の手札の3つを同じ仕事で支度すると0.3〜0.5秒止まる：残り表57番・演出係 12-24）。
+ *  ① 周りの景色（environment）を作る ② シェーダーの組み立て（0.1〜0.3秒の止まり）を、本番と同じ材質の見本（warm・画面の外）で並行して先に済ませる。
+ *  返す Promise は、描いてよくなったら解ける。それまで呼び出し側は、描かず・今の札を隠さずに待つ（先輩の目には、今の札のまま。見え方は変わらない）。 */
+let prepLine = Promise.resolve();
+export function prepare3d(renderer, scene, camera, warm) {
+  const turn = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 0)));   // 画面を1コマ描いてから、次の支度
+  const run = prepLine.then(turn).then(async () => {
+    try { scene.environment = environment(renderer); } catch { /* 景色なしでも描ける */ }
+    if (!warm || !renderer.compileAsync) return;
+    try {
+      await turn();
+      warm.position.set(1e5, 1e5, 0); scene.add(warm);
+      const job = renderer.compileAsync(scene, camera).catch(() => {});
+      warm.userData.job = job;   // 組み立てが終わるまで、支度用の物を捨てない（捨てると three の確認が空の物を読んで止まる）
+      await Promise.race([job, new Promise(ok => setTimeout(ok, 1500))]);
+      scene.remove(warm);
+    } catch { /* 先に組み立てなくても、今までどおり最初の1枚で組み立てる */ }
+  });
+  prepLine = run.catch(() => {});
+  return run;
+}
+
 /** 光のにじみ：まぶしい所だけを小さくしてぼかし、足して重ねる */
 export function bloomPipeline(renderer) {
   const rt = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
@@ -46,4 +68,24 @@ export function bloomPipeline(renderer) {
       final.uniforms.map.value = main.texture; final.uniforms.s1.value = a.texture; final.uniforms.s2.value = c.texture; draw(final, null);
     },
   };
+}
+
+/* ---------- 演出の描く面：下・上の1組を、ページで共用する（残り表20番：本物の対戦で面が15個になっていた）----------
+   バトルの演出・剣・墓地・召喚は、同じ時に1つだけ出る。同じ1組を順番に使う（shader も同じ面に溜まる）。
+   held（剣が卓に残っている間）の組は使わず、別の組を作る。端末に消された組は作り直す */
+const fxPairs = (globalThis.__fxPairs ||= []);
+export function sharedSurfaces(prep = false) {   // prep＝裏の用意（使っている最中の組でも、そのまま借りる：用意と本番が同じ面で重なっても、描く呼び出しは順番に済む）
+  for (let i = fxPairs.length - 1; i >= 0; i--) {
+    const p = fxPairs[i];
+    if (p.low.r.getContext().isContextLost() || p.high.r.getContext().isContextLost()) { for (const x of [p.low, p.high]) { x.r.dispose(); x.r.forceContextLoss?.(); x.r.domElement.remove(); } fxPairs.splice(i, 1); }
+  }
+  const free = fxPairs.find(p => !p.held) || (prep ? fxPairs.find(p => !p.exclusive) || null : null);   // exclusive＝発動の光と霧（lab-castwait）が使っている組は、裏の用意にも貸さない（大きさを変えると光が崩れる）
+  if (free) {   // 使っていない組が2つ以上あれば、余りは手放す（面の数を増やしたままにしない）
+    for (let i = fxPairs.length - 1; i >= 0; i--) { const q = fxPairs[i]; if (q !== free && !q.held) { for (const x of [q.low, q.high]) { x.r.dispose(); x.r.forceContextLoss?.(); x.r.domElement.remove(); } fxPairs.splice(i, 1); } }
+    return free;
+  }
+  const make = () => { const r = new THREE.WebGLRenderer({ alpha: true, antialias: false }); r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false; return { r, post: bloomPipeline(r) }; };
+  const low = make(), high = make(), p = { low, high, env: environment(high.r), held: false };
+  fxPairs.push(p);
+  return p;
 }

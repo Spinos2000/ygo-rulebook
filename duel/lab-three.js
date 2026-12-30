@@ -1,5 +1,5 @@
 // Three.js 版（本当の3D）：厚みのある櫃・横に滑る蓋・3方向に回りながら穴へ落ちる。穴と盤面のゆがみはシェーダー
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+import * as THREE from './three.module.min.js';
 import { state, seg, out, lerp, SEEDS, boardCanvas, cardCanvas, chestCanvas, dotCanvas, CHEST, run, fail } from './lab-common.js';
 
 async function main() {

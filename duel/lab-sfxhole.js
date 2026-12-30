@@ -114,14 +114,14 @@ async function mix(cues, lead) {
 }
 
 let audio = null;
-export function unlockHole() { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } }
+export function unlockHole() { try { audio ||= (globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)()); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } }
 /** cardSound（羽根帚）と同じ使い方。play には「演出の最初（発動モーションの始まり）からの経過ミリ秒」を返す関数を渡す */
 export function holeSound(cues, lead) {
   const enabled = () => { try { return localStorage.getItem('gx-duel-sound') !== 'off'; } catch { return true; } };
   let mixed = null, failed = null, playing = null, token = 0;
   const ready = mix(cues, lead).then(m => { mixed = m; return m; }).catch(e => { failed = e; console.warn('効果音：', e.message); return null; });
   const stop = () => { token++; if (playing) { try { playing.stop(); } catch { /* もう止まっている */ } playing.disconnect(); playing = null; } };
-  const unlock = () => { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); };
+  const unlock = () => { audio ||= (globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)()); if (audio.state === 'suspended') audio.resume(); };
   const play = elapsed => {
     stop(); if (!enabled()) return;
     unlock(); const mine = token, asked = performance.now();

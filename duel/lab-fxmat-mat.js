@@ -11,7 +11,10 @@
 //        メインオブジェクトエフェクト＝枠の下に落ちる影と、光る時の枠のにじみ・サブオブジェクト＝矢印の先頭を走る光・メインエフェクト＝矢印が順に光って形になる動き
 // 座標：原点＝マットの中心、X＝右、Y＝上（相手側が＋）、Z＝手前（高さ）。長さの単位は px（傾けていない盤の上の px）
 import './lab-fx3d-flag.js';
-import { THREE, environment } from './lab-3d.js';
+import { THREE, environment, prepare3d } from './lab-3d.js';
+// 3Dの面が同じコマに重なって0.3秒止まらないよう、そのコマですでに40ms以上使っていたら、この面の描きは次のコマへ回す（連続では回さない・残り表7・8番）
+const gate3d = (key, now) => { const g = (globalThis.__fx3dGate ||= { now: -1, ms: 0, skip: {} }); if (g.now !== now) { g.now = now; g.ms = 0; } if (g.ms > 40 && !g.skip[key]) { g.skip[key] = 1; return false; } g.skip[key] = 0; return true; };
+const spent3d = (now, ms) => { const g = globalThis.__fx3dGate; if (g && g.now === now) g.ms += ms; };
 
 const COL = { opp: [.16, .5, 1], own: [1, .5, .1], target: [.25, .66, 1], attack: [1, .14, .1], steel: [.78, .82, .9] };
 const HOLO = { opp: [.62, .86, 1], own: [1, .82, .6] };   // ホログラムの枠の色（相手側は青白・自分側は暖かい白）
@@ -152,6 +155,9 @@ const waveOff = (x, t) => { const e = .6 + .4 * Math.sin(t * .31 + 1.3 * Math.si
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /* ---------- マット本体：パネル・枠・矢印の光の地図（盤にも見比べにも同じものを使う） ---------- */
+// three の compileAsync は、組み立て中の材料を何度も見に行く。その間に材料や描く面を捨てると 'reading isReady' のエラーになる（chain-ask 844・演出係 12-24）→ 終わるまで捨てるのを待つ
+let compiling = 0; const lateDrop = [];
+const afterCompile = f => { if (compiling) lateDrop.push(f); else f(); };
 export class PanelMat {
   /* detail＝パネルの細かさ（1＝はじめの大きさ・2＝半分・3＝3分の1。隙間はどれも ごく細い線） */
   constructor({ w, h, renderer, fixed = -1, cellMin = 9, maxCells = 4200, detail = 1, shape = 'square', edge = 0, edgeAmp = 0 }) {
@@ -212,7 +218,7 @@ export class PanelMat {
     }
     for (const [k, fr] of this.frames) if (!seen.has(k)) { this.dropFrame(fr); this.frames.delete(k); }
   }
-  dropFrame(fr) { this.frameGroup.remove(fr.sh); fr.sh.geometry.dispose(); fr.sm.dispose(); }
+  dropFrame(fr) { this.frameGroup.remove(fr.sh); fr.sh.geometry.dispose(); afterCompile(() => fr.sm.dispose()); }
 
   /* 枠を光らせる／戻す */
   glow(key, on, kind) { const c = COL[kind] || (key && +String(key)[0] === 0 ? COL.own : COL.opp); if (on) this.litKeys.set(key, { c, t: this.now || 0 }); else this.litKeys.delete(key); }
@@ -228,7 +234,7 @@ export class PanelMat {
     this.litKeys.clear();
   }
   get busy() { return this.arrows.length > 0; }
-  spec(a) { const c = this.unit, sl = Math.max(1, globalThis.__panelSlow || 1); return a.kind === 'attack' ? { sw: c * 2.3, hw: c * 6.4, hl: c * 12, Ls: c * 36, col: COL.attack, spd: 380 / sl } : { sw: c * 1.4, hw: c * 4.6, hl: c * 9.5, Ls: c * 28, col: COL.target, spd: 330 / sl }; }
+  spec(a) { const c = this.unit, sl = Math.max(1, globalThis.__panelSlow || 1); return a.kind === 'attack' ? { sw: c * 3.6, hw: c * 9.5, hl: c * 16, Ls: c * 40, col: COL.attack, spd: 380 / sl } : { sw: c * 1.4, hw: c * 4.6, hl: c * 9.5, Ls: c * 28, col: COL.target, spd: 330 / sl }; }
   cycle(a) { const K = this.spec(a), L = Math.hypot(a.bx - a.ax, a.by - a.ay) || 1; a.T = Math.max(650, L / K.spd * 1000); return a.T + FADE_OUT + GAP; }
 
   /* いま飛んでいる矢印の形を、パネルの光の地図に描く */
@@ -256,7 +262,7 @@ export class PanelMat {
         const k = (j * cols + i) * 4; for (let c = 0; c < 3; c++) data[k + c] = Math.min(255, data[k + c] + K.col[c] * (v + trail) / 1.5 * 255); data[k + 3] = Math.max(data[k + 3], lane * 255, trail * 255);
       }
       if (a.from && ph < T * .6) frameWant.set(a.from, { c: K.col, v: 1 - ph / (T * .6) * .6 });                // 飛び立つ置き場の枠が光る
-      if (a.to && ph >= T * .85) frameWant.set(a.to, { c: K.col, v: out });                                      // 着いた置き場の枠が光って消える
+      if (a.to && ph >= T * .5) frameWant.set(a.to, { c: K.col, v: out });                                      // 着いた置き場の枠が光って消える
     }
     this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true;
     return frameWant;
@@ -338,7 +344,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   const style = document.createElement('style'); style.textContent = CLEAR;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 1, 10);
   camera.position.z = E; camera.updateMatrixWorld();
-  scene.environment = environment(renderer);
+  let envReady = false; prepare3d(renderer, scene, camera, null).then(() => { envReady = true; });   // 周りの景色は別の仕事で作る（支度が済むまで描かない・今の地は隠さない。残り表57番）
   scene.add(new THREE.AmbientLight(0xffffff, .5));
   const sun = new THREE.DirectionalLight(0xeaf0ff, 1.4); sun.position.set(-.4, -.7, .9); scene.add(sun);
   const SC = new THREE.Matrix4(), M = new THREE.Matrix4(), N = new THREE.Matrix4(), S = new THREE.Matrix4().makeScale(1, -1, 1), T = new THREE.Matrix4().makeTranslation(0, 0, E);
@@ -352,16 +358,20 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   };
   let detail = detail0, shape = shape0, mat = null, matSize = '', raf = 0, dead = false, size = '', mine = true, zonePos = new Map(), boardNow = null;
+  let compiled = null;
   const pending = [];   // 作る前に呼ばれた操作
   const plate = { canvas: null, p: null, rev: 0, seen: 0, cur: 0, shown: 0, trail: 0, op: 1, last: -1, t0: -9e9, up: [0, 0, 0, 0, 0, 0] };   // 中央の光の板
 
   let fps = 0, fN = 0, fT = 0;
   function frame(now) {
     if (dead) return; raf = requestAnimationFrame(frame);
+    if (!gate3d('mat', now)) return;
     fN++; if (now - fT > 1000) { fps = Math.round(fN * 1000 / (now - fT)); fN = 0; fT = now; }
-    try { draw(now); } catch (e) { console.warn('[電子パネル] 描けない', e); stop(); }
+    const t0 = performance.now();
+    try { draw(now); spent3d(now, performance.now() - t0); } catch (e) { console.warn('[電子パネル] 描けない', e); stop(); }
   }
   function draw(now) {
+    if (!envReady) return;
     globalThis.__tiltStep?.(now);   // 傾ける動きを、このコマの分まで進めてから読む（札の厚みの面と同じ値になる）
     const board = root.getElementById('board'), droot = board?.closest('.droot'); if (!board || !droot) return;
     if (!style.isConnected) root.appendChild(style);
@@ -382,8 +392,9 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     const hx = Math.max(-x0, x1), uw = Math.round(hx * 2), uh = y1 - y0, edge = uh / 2 * .3, amp = .42 * edge, mw = uw, mh = Math.round(uh + 2 * (2 * amp + 14));   // 左右の縁はまっすぐ・手前と奥の縁は波（波の幅の分だけ、上下に余白）
     const ox = 0, oy = Math.round((y0 + y1) / 2), key = mw + 'x' + mh + 'd' + detail + shape;
     if (!mat || key !== matSize) {
-      if (mat) { scene.remove(mat.g); mat.dispose(); }
+      if (mat) { scene.remove(mat.g); const old = mat; afterCompile(() => old.dispose()); }
       mat = new PanelMat({ w: mw, h: mh, renderer, detail, shape, edge, edgeAmp: amp }); matSize = key; scene.add(mat.g); globalThis.__pmat = mat;
+      if (!compiled && renderer.compileAsync) { compiled = 'wait'; compiling++; renderer.compileAsync(scene, camera).catch(() => {}).finally(() => { compiled = 'done'; compiling--; if (!compiling) lateDrop.splice(0).forEach(f => { try { f(); } catch {} }); }); } // 最初の1コマで止まらないよう、シェーダーの組み立ては並行して先に済ませる（残り表57番・演出係 12-24）。済むまでは描かない（数十ms）
       mat.setLevels(mine ? DARK : BRIGHT, mine ? BRIGHT : DARK); mat.uni.uLevel.value.set(...mat.target);
       for (const f of pending.splice(0)) f(mat);
     }
@@ -399,7 +410,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     mat.setFrames(list); mat.zonePos = zonePos;
     mat.update(now, now / 1000);
     plateDraw(now, board, droot, cs, origin, bw, bh, raw);
-    renderer.render(scene, camera);
+    if (compiled !== 'wait') renderer.render(scene, camera);
   }
   /* 中央の光の板：相手の手前の列と自分の列の真ん中に、卓から少し浮かせて置く。立てる角度は卓の傾きに合わせる */
   function plateDraw(now, board, droot, cs, origin, bw, bh, raw) {
@@ -408,7 +419,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     const P = plate.p;
     const bandEl = board.querySelector('#pmBand'), op = bandEl ? parseFloat(getComputedStyle(bandEl).opacity) : 1;   // 演出の間は消える（fx-plugin が帯の透明度を下げる）
     const over = !!droot.querySelector('#result:not([hidden])');
-    const opp = raw.filter(f => /^1:mz:/.test(f.key)), own = raw.filter(f => /^0:mz:/.test(f.key));
+    const z0 = raw.filter(f => /^0:mz:/.test(f.key)), z1 = raw.filter(f => /^1:mz:/.test(f.key)), my = z => z.reduce((t, f) => t + f.y, 0) / Math.max(1, z.length), top = my(z1) >= my(z0), opp = top ? z1 : z0, own = top ? z0 : z1;   // 上（相手）と下（自分）は、画面の高さで決める（オンラインの子は、自分が 1 番の席なので、番号では逆になる：先輩 12-23 残り表45番）
     if (!opp.length || !own.length || over || !(op > .02)) { P.root.visible = false; return; }
     const oppLow = Math.min(...opp.map(f => f.y - f.h / 2)), ownTop = Math.max(...own.map(f => f.y + f.h / 2)), avail = oppLow - ownTop;
     const x0 = Math.min(...own.map(f => f.x - f.w / 2)), x1 = Math.max(...own.map(f => f.x + f.w / 2));
@@ -441,7 +452,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   }
   const ready = f => { if (mat) f(mat); else pending.push(f); };
   const pos = p => typeof p === 'string' ? zonePos.get(p) || null : p || null;
-  function stop() { if (dead) return; dead = true; if (plate.p) { scene.remove(plate.p.root); plate.p.dispose(); plate.p = null; } cancelAnimationFrame(raf); style.remove(); canvas.remove(); if (mat) { scene.remove(mat.g); mat.dispose(); mat = null; } renderer.dispose(); const b = root.getElementById?.('board'); if (b) b.style.zIndex = ''; }
+  function stop() { if (dead) return; dead = true; if (plate.p) { scene.remove(plate.p.root); const pp = plate.p; afterCompile(() => pp.dispose()); plate.p = null; } cancelAnimationFrame(raf); style.remove(); canvas.remove(); if (mat) { scene.remove(mat.g); const old = mat; afterCompile(() => old.dispose()); mat = null; } afterCompile(() => { renderer.dispose(); renderer.forceContextLoss?.(); }); const b = root.getElementById?.('board'); if (b) b.style.zIndex = ''; }
   canvas.addEventListener('webglcontextlost', () => { console.warn('[電子パネル] 描く面が失われた'); stop(); });
   raf = requestAnimationFrame(frame);
   return {

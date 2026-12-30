@@ -8,6 +8,10 @@ const PEAK = { a: .28, b: .28, pad: .03, ui: .12 };   // 重なっても 0.96 �
 export { RATE, TAU, kit, finish, offline, choir, deep, clamp };
 const H = n => { const v = Math.sin(n * 91.73 + 7.1) * 43758.5453; return v - Math.floor(v); };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+/** 重い音の計算の合間に、画面へ道を譲る（残り表7・8・演出係 12-24「リビングデッドでいつもフリーズ」）。順番待ちの列に並べて、次の重い計算との間に必ず1コマ描かせる（今までは2つの計算が続けて走って200msを超えて止まっていた）。音は同じ */
+let giveTail = Promise.resolve();
+const frameYield = () => new Promise(ok => { let d = false; const go = () => { if (!d) { d = true; ok(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); });
+const giveWay = () => (giveTail = giveTail.then(frameYield));
 
 /** 録音の中の「札が当たる瞬間」を大きい順に拾う（秒） */
 function onsets(buf, want = 10) {
@@ -18,13 +22,18 @@ function onsets(buf, want = 10) {
   return picked.map(x => Math.max(0, x.t - .012));
 }
 
-/** 音を並べる道具一式。ctx は OfflineAudioContext。seed を変えると細かい音の散り方が変わる */
+/** 残響の波形は毎回同じ数列。1回だけ計算して、あとは写す。計算も片耳ずつ画面に道を譲りながら先に済ませておく（irWarm・音は同じ） */
+const IR = { kit: { secs: 3.8, fill: (d, ch) => { let s = 733 + ch * 41, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .6 * Math.exp(-i / (RATE * 1.1)) + .12; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * 1.35)) * (i < 1500 ? i / 1500 : 1) * .62; } } } };
+const irCache = {};
+const irBuild = (key, ch) => { const c = irCache[key] ||= []; if (!c[ch]) { const d = new Float32Array(Math.ceil(IR[key].secs * RATE)); IR[key].fill(d, ch); c[ch] = d; } return c[ch]; };
+const impulse = (ctx, key) => { const b = ctx.createBuffer(2, Math.ceil(IR[key].secs * RATE), RATE); b.copyToChannel(irBuild(key, 0), 0); b.copyToChannel(irBuild(key, 1), 1); return b; };
+const irWarm = async () => { for (const key of Object.keys(IR)) for (const ch of [0, 1]) { await giveWay(); irBuild(key, ch); } };
+
 function kit(ctx, src, seed) {
   const R = n => H(n + seed);
   const bus = ctx.createBiquadFilter(); bus.type = 'lowpass'; bus.frequency.value = 14000; bus.Q.value = .5; bus.connect(ctx.destination);
   // 残響（計算で作ったインパルス：低い音が長く残り、高い音は早く消える。広い空間の遠鳴り）
-  const verb = ctx.createConvolver(), vbuf = ctx.createBuffer(2, Math.ceil(3.8 * RATE), RATE);
-  for (let ch = 0; ch < 2; ch++) { const d = vbuf.getChannelData(ch); let s = 733 + ch * 41, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .6 * Math.exp(-i / (RATE * 1.1)) + .12; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * 1.35)) * (i < 1500 ? i / 1500 : 1) * .62; } }
+  const verb = ctx.createConvolver(), vbuf = impulse(ctx, 'kit');
   verb.buffer = vbuf; const wet = ctx.createGain(); wet.gain.value = .55; verb.connect(wet).connect(bus);
   const toBus = (node, rv = 0) => { node.connect(bus); if (rv > 0) { const r = ctx.createGain(); r.gain.value = rv; node.connect(r).connect(verb); } };
   const panner = v => { const p = ctx.createStereoPanner(); p.pan.value = clamp(v, -1, 1); return p; };
@@ -148,7 +157,7 @@ const glint = (k, at, vol, { speed = 1, pan = [[0, 0]], len = 2.2 } = {}) => k.c
 const swellTo = (k, src, at, vol, speed = 1) => { const wl = src.whoosh.duration / speed; k.cue('whoosh', at - wl * .9, { speed, hp: 220, lp: 5000, env: [[wl * .6, vol * .7], [wl * .85, vol], [wl * .93, 0]], rv: .8 }); };
 
 /* ---------- A：始まり〜選べるようになるまで（和音と低いうねりは曲 lab-bgmterra.js に任せ、ここは要る所だけ） ---------- */
-async function partA(src, T, lead, seed) {
+async function partA(src, T, lead, seed) { await giveWay();
   const E = ms => lead + ms / 1000, ctx = offline(E(T.HOLD) + 1.6), k = kit(ctx, src, seed);
   k.card(0, .82, .4, -.35, .92);                                                                    // 札を置く
   // ── 蘇りの広がり：しずくが落ちて、光の粒と息が外へ広がる
@@ -165,7 +174,7 @@ async function partA(src, T, lead, seed) {
   [740, 1108.7].forEach((f, i) => crystal(k, E(T.DECK) + i * .13, f, .1 - i * .035, { pan: .65, len: 1.6, attack: .14 }));
   // ── 札が扇に開く
   for (let i = 0; i < 4; i++) { const at = E(T.FAN) + i * .13; breath(k, at - .1, .3, .18, 900, 2000, { pan0: .55, pan1: -.5 + i * .33, n: 63 + i }); k.card(i + 1, at + .09, .3, -.5 + i * .33, 1.05); }
-  return finish(await ctx.startRendering(), PEAK.a, 1.8);
+  { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, PEAK.a, 1.8); }
 }
 
 /* ---------- pad：選んでいる間（曲がオフでも無音にならない、ごく小さな空気だけ。つなぎ目の無い8秒） ---------- */
@@ -180,7 +189,7 @@ function makePad(ac, seed) {
 }
 
 /* ---------- B：選んだ後（時刻は止まっていた HOLD を 0 とする） ---------- */
-async function partB(src, T, seed) {
+async function partB(src, T, seed) { await giveWay();
   const S = ms => (ms - T.HOLD) / 1000, ctx = offline(S(T.END) + 1.8), k = kit(ctx, src, seed);
   const full = S(T.FULL), brk = S(T.BREAK), gather = S(T.GATHER), shape = S(T.SHAPE), leave = S(T.LEAVE), arrive = S(T.ARRIVE);
   // ── 札がその場で光にほどける
@@ -202,11 +211,11 @@ async function partB(src, T, seed) {
   k.card(4, arrive, .45, -.08, 1.0);
   // ── テラ・フォーミングの札が墓地へ（控えめに）
   k.card(3, S(T.CAST + 900), .26, .55, .95);
-  return finish(await ctx.startRendering(), PEAK.b, 1.8);
+  { const r_ = await ctx.startRendering(); await giveWay(); return finish(r_, PEAK.b, 1.8); }
 }
 
 /* ---------- 選んだ瞬間の反応音 ---------- */
-async function makeUi(src, seed) {
+async function makeUi(src, seed) { await giveWay();
   const ctx = offline(1.2), k = kit(ctx, src, seed);
   k.card(2, 0, .16, 0, 1.15);
   crystal(k, .002, 587.3, .2, { len: 1.0, attack: .012 }); crystal(k, .05, 880, .11, { len: .9, attack: .02 });
@@ -214,12 +223,13 @@ async function makeUi(src, seed) {
 }
 
 async function build(T, lead, seed) {
+  await irWarm();   // 残響の波形を先に、片耳ずつ作っておく
   const ctx = offline(1), src = {};
   await Promise.all(Object.entries(FILES).map(async ([key, f]) => {
     const res = await fetch(new URL('sfx/' + f, import.meta.url)); if (!res.ok) throw new Error('音が読めません ' + f);
     src[key] = await ctx.decodeAudioData(await res.arrayBuffer());
   }));
-  const pad = makePad(ctx, seed);
+  await giveWay(); const pad = makePad(ctx, seed);
   const [a, ui] = await Promise.all([partA(src, T, lead, seed), makeUi(src, seed)]);
   const mixed = { a, ui, pad, b: null };
   mixed.rest = partB(src, T, seed).then(b => (mixed.b = b)).catch(e => console.warn('効果音（後半）：', e.message));
@@ -227,7 +237,7 @@ async function build(T, lead, seed) {
 }
 
 let audio = null;
-const unlockAudio = () => { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } };
+const unlockAudio = () => { try { audio ||= (globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)()); if (audio.state === 'suspended') audio.resume(); } catch { /* 音が使えない端末 */ } };
 
 /** T＝部品の時刻表(ms)、lead＝前に付く発動モーションの長さ(ms)。
     play()＝最初から、frame(演出の最初からのms, 札を選んだか) を毎コマ、ui(種類) は操作のたび */

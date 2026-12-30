@@ -96,26 +96,48 @@ const CLOUD_FS = `precision highp float;
     col = mix(col, vec3(.2, .22, .48), (1. - smoothstep(base - .02, base + .1, p.y)) * .6);
     vec2 q = min(px, vec2(${CWpx}., ${CHpx}.) - px); a *= smoothstep(0., 22., min(q.x, q.y));
     gl_FragColor = vec4(col * a, a); }`;
-let ATLAS = null;
-function cloudAtlas() {
-  if (ATLAS) return ATLAS;
+let ATLAS = null, JOB = null;
+/* 雲の絵（4×4）は重い計算なので、読みこんだ後の暇な時に、1枚ずつ・裏で描いておく（END で一度に描くと約1.1秒止まった・12-23）。先に必要になったら、残りをその場で描く */
+function atlasJob() {
+  if (JOB) return JOB;
   const cv = document.createElement('canvas'); cv.width = CWpx * COLS; cv.height = CHpx * ROWS;
   const gc = document.createElement('canvas'); gc.width = cv.width; gc.height = cv.height;
   const gl = gc.getContext('webgl', { premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
-  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
-  const pg = gl.createProgram(); gl.attachShader(pg, sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }')); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, CLOUD_FS)); gl.linkProgram(pg); gl.useProgram(pg);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(pg, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = n => gl.getUniformLocation(pg, n);
-  for (let k = 0; k < COLS * ROWS; k++) {
-    const x = (k % COLS) * CWpx, y = Math.floor(k / COLS) * CHpx, c = cloudShape(k);
-    gl.viewport(x, y, CWpx, CHpx); gl.uniform2f(U('org'), x, y); gl.uniform1f(U('seed'), k * 7.31 + 1.7); gl.uniform1f(U('base'), c.base); gl.uniform3fv(U('B'), c.balls);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-  cv.getContext('2d').drawImage(gc, 0, 0);
-  const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
-  ATLAS = new THREE.CanvasTexture(cv); ATLAS.colorSpace = THREE.SRGBColorSpace; ATLAS.anisotropy = 4;
+  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+  const pg = gl.createProgram(); gl.attachShader(pg, sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }')); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, CLOUD_FS)); gl.linkProgram(pg);
+  const par = gl.getExtension('KHR_parallel_shader_compile');
+  JOB = { cv, gc, gl, pg, par, k: 0, done: false, U: null, ready() { return !par || gl.getProgramParameter(pg, par.COMPLETION_STATUS_KHR); },
+    step() { // 1枚描く（最初の1回は、使う準備もする）
+      if (this.done) return;
+      if (!this.U) {
+        if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(pg));
+        gl.useProgram(pg); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(pg, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        this.U = n => gl.getUniformLocation(pg, n);
+      }
+      const k = this.k++, U = this.U, x = (k % COLS) * CWpx, y = Math.floor(k / COLS) * CHpx, c = cloudShape(k);
+      gl.viewport(x, y, CWpx, CHpx); gl.uniform2f(U('org'), x, y); gl.uniform1f(U('seed'), k * 7.31 + 1.7); gl.uniform1f(U('base'), c.base); gl.uniform3fv(U('B'), c.balls);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      cv.getContext('2d').drawImage(gc, x, y, CWpx, CHpx, x, y, CWpx, CHpx);   // 描いた1枚だけ写す
+      if (this.k >= COLS * ROWS) { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); this.done = true; if (ATLAS) ATLAS.needsUpdate = true; }
+    } };
+  return JOB;
+}
+function cloudAtlas() {
+  if (ATLAS) return ATLAS;
+  const j = atlasJob(); ATLAS = new THREE.CanvasTexture(j.cv); ATLAS.colorSpace = THREE.SRGBColorSpace; ATLAS.anisotropy = 4;   // 最初は空の絵で返し、裏で1枚ずつ描いて、描き終わったら差しかえる（演出を準備する間に止まらない）
+  bakeAtlas();
   return ATLAS;
+}
+let baking = false;
+async function bakeAtlas() {
+  if (baking) return; baking = true;
+  try {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), j = atlasJob();
+    await wait(50);
+    for (let i = 0; i < 150 && !j.ready() && !j.done; i++) await wait(20);
+    while (!j.done) { j.step(); await wait(40); }
+  } catch { /* 描けなければ雲は出ない（演出は進む） */ }
 }
 
 /** 雲の層：いつも画面の方を向く雲を、高さと奥行きを変えて並べる（流れる速さの差で視差が出る）。遠い雲（hz）ほど夜の青に霞んで薄い */

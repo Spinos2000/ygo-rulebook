@@ -5,7 +5,7 @@
 // 除外・捨てるは札だけが変わる（裂け目・炎・光の尾などは使わない。先輩 12-14）。墓地へ行く時の行き先は置き場の真ん中
 // ctx：{ host: { fx3dView, fx3dCard, fx3dCardFull, fx3dBack, fx3dHide, fx3dOverlay(canvas) } | null, kind, cards: [{ uid, code, type:'monster'|'spell'|'trap', seat, zone?, rect?（手札の四角） }] }
 // 盤の見た目は一切さわらない。描く面は1回の演出に1枚ずつ借りるので、ほかの演出と同時に流せる。音はまだ
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
 import { shards as flakeKit, TONE } from './lab-cast.js?v=20261218010000';
@@ -29,12 +29,11 @@ const GLOW = { break: [.3, 1.5, 1.2], release: [1.6, 1.2, .5], mill: [.55, 1.15,
 /** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
 const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
 const pool = globalThis.__fxSurfPool ||= []; // 墓地・召喚の演出で、同じ描く面を回して使う（端末の面の数の上限を超えない）
-function borrow() {
-  while (pool.length) { const s = pool.pop(); if (!s.r.getContext().isContextLost()) return s; s.r.dispose(); }
-  const r = new THREE.WebGLRenderer({ alpha: true, antialias: false });
-  r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false;
-  return { r, post: bloomPipeline(r), env: environment(r) };
+function borrow(hold) {   // 描く面は、バトルの演出と同じ1組を順番に使う（残り表20番：面の数）。使っている間は ほかに使わせない
+  const pair = sharedSurfaces(!hold); if (hold) pair.held = true;   // 裏の用意（host が無い）は、使っている最中の組でも借りて、止めない
+  return { r: pair.high.r, post: pair.high.post, env: pair.env, pair, hold };
 }
+const giveBack = h => { if (h.pair && h.hold) h.pair.held = false; };
 
 const NOISE = `
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -287,7 +286,7 @@ function broken(scene, face, back, seed) {
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
   for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } } // 傾きの途中で測ると置き場がずれる
-  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(), env = high.env;
+  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(!!host), env = high.env;
   const W = innerWidth, H = innerHeight, deg = G.deg;
   const K = Math.min(G.board.width / 5.8, G.board.height / 7.6);
   const at = r => ({ x: (r.left + r.width / 2 - view.cx) / K, y: -(r.top + r.height / 2 - view.cy) / K, w: r.width / K, h: r.height / K });
@@ -322,7 +321,8 @@ export function build(ctx) {
   const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const backCanvas = host ? host.fx3dBack() : blank('#6b3a14'), back = tex(backCanvas);
   const list = ctx.cards?.length ? ctx.cards : [{ uid: 0, code: null, type: kind === 'spent' ? 'trap' : 'monster', seat: 0 }];
-  const END = DUR[kind] + (list.length - 1) * STAG;
+  const stag = ctx.stag > 0 ? ctx.stag : STAG; // 残り表117（12-28 画面係Y）：同時に起きる札を1枚ずつ見せる時は、呼ぶ側が間を広げる
+  const END = DUR[kind] + (list.length - 1) * stag;
 
   const motes = softMotes(highW, 700, { order: 3.6 }), puffs = smoke(highW, 260), stars = glints(highW, 220);
   const flakes = flakeKit(150, list[0].type === 'spell' ? TONE.spell : list[0].type === 'trap' ? TONE.trap : { flakeA: [1.2, .8, .25], flakeB: [1.9, 1.7, 1.2] });
@@ -344,9 +344,9 @@ export function build(ctx) {
       const zr = c.zone && view.zones[c.zone] ? view.zones[c.zone] : view.zones[`${seat}:mz:2`] || view.zones['0:mz:2'], slot = at(G.flat(zr));
       A = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006); s0 = (seen?.zone && seen.rect ? Math.min(at(G.flat(seen.rect)).w, slot.w * .95) : slot.w * .86) / CW;
     }
-    const o = { ...c, i, seat, delay: i * STAG, A, s0, gy, ban, face: tex(faceCanvas) };
+    const o = { ...c, i, seat, delay: i * stag, A, s0, gy, ban, face: tex(faceCanvas) };
     const card = o.card = fxCard(o.face, back, { o0: { value: o0 }, nz: { value: nz }, floor, set() {} }); highW.add(card.g);
-    if (kind === 'break' || kind === 'release' || kind === 'spent') { o.pile = pileGlow(GLOW[kind] || GLOW[c.type] || GLOW.monster, gy.w); o.pile.m.position.set(gy.x, gy.y, .02); highW.add(o.pile.m); }
+    if (!c.token && (kind === 'break' || kind === 'release' || kind === 'spent')) { o.pile = pileGlow(GLOW[kind] || GLOW[c.type] || GLOW.monster, gy.w); o.pile.m.position.set(gy.x, gy.y, .02); highW.add(o.pile.m); }
     if (kind === 'mill') { const dk = at(G.flat(view.piles[`${seat}:deck`] || view.piles['0:deck'])); o.pile = pileGlow(GLOW.mill, Math.min(dk.w, dk.h)); o.pile.m.position.set(dk.x, dk.y, .02); highW.add(o.pile.m); }
     if (kind === 'break') { o.broken = broken(highW, o.face, back, i * 31 + 5); }
     if (kind === 'release') {
@@ -408,7 +408,7 @@ export function build(ctx) {
         }
         br.dust.instanceMatrix.needsUpdate = true;
       }
-      o.pile.set(bump(t, GO + 520, GO + 880));
+      o.pile?.set(bump(t, GO + 520, GO + 880));
       lamp.color.setRGB(.8, .9, 1); lamp.position.set(o.A.x - .5, o.A.y + .5, 1.3); lamp.intensity = 4 * bump(t, STRIKE, STRIKE + 420);
     },
     release(o, t, clock) {
@@ -437,7 +437,7 @@ export function build(ctx) {
         const q = (t / (170 + hash(n + 300) * 120) + hash(n + 301)) % 1, line = seg(t, 470, 1130);
         stars.put(o.A.x + (hash(n + 302 + Math.floor(t / 210)) - .5) * CW * o.s0, o.A.y + (line - .5) * CH * o.s0 + q * .1, P0.z + .08 + q * .15, .1 + hash(n + 303) * .16, [2.4, 1.9, .9], Math.sin(q * Math.PI) * (1 - seg(t, 1050, 1150)));
       }
-      o.pile.set(bump(t, 950, 1400));
+      o.pile?.set(bump(t, 950, 1400));
       lamp.color.setRGB(1, .8, .4); lamp.position.set(o.A.x, o.A.y, 1.6); lamp.intensity = 3 * bump(t, 100, 1350);
     },
     banish(o, t, clock) {
@@ -464,7 +464,7 @@ export function build(ctx) {
         if (n % 2) puffs.put(x, y, z, .12 + hash(n + 4) * .2, [.34, .32, .33], Math.sin(q * Math.PI) * .6);
         motes.put(x + (hash(n + 5) - .5) * .12, y, z + .03, .02 + hash(n + 6) ** 2 * .07, rgbAt(col, [1.8, 1.8, 1.8], hash(n + 7) * .5).map(v => v * 1.6), Math.sin(q * Math.PI));
       }
-      o.pile.set(bump(t, 700, 1000));
+      o.pile?.set(bump(t, 700, 1000));
       lamp.color.setRGB(...col); lamp.position.set(o.A.x, o.A.y, .8); lamp.intensity = 3.5 * bump(t, 150, 950);
     },
     discard(o, t, clock) {
@@ -482,7 +482,7 @@ export function build(ctx) {
       P0.set(lerp(o.A.x, o.gy.x, k), lerp(o.A.y, o.gy.y, k), lerp(o.A.z, .08, k) + .1 * seg(t, 180, 300) * (1 - k) + Math.sin(turn * Math.PI) * o.gy.w * .5);
       set(c, P0, lerp(o.s0, sEnd, k), 0, Math.PI * (1 - turn), 0);
       c.u.rimC.value.setRGB(.45, .75, 1.3); c.u.rim.value = bump(t, 120, 1150) * .8;
-      o.pile.set(bump(t, 0, 800) * .75);
+      o.pile?.set(bump(t, 0, 800) * .75);
     },
   };
 
@@ -531,7 +531,7 @@ export function build(ctx) {
       gone = true;
       high.r.localClippingEnabled = false; high.r.setRenderTarget(null); high.r.clear(); canvas.remove();
       highScene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); } });
-      park([high]); pool.push(high);
+      park([high]); giveBack(high);
     },
   };
   return api;

@@ -11,6 +11,8 @@ export function setSoundEnabled(v) {
   try { localStorage.setItem('gx-duel-sound', v ? 'on' : 'off'); } catch { /* 保存できない環境 */ }
   if (v) unlock();
 }
+// 押す前の暇な時に、音の入れ物（止まった状態）を先に作っておく。押した瞬間の0.2〜0.3秒の止まりをなくす（残り表57番・演出係 12-23）
+if (typeof requestIdleCallback === 'function' && enabled) requestIdleCallback(() => { try { globalThis.__fxAudioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); } catch { /* 音の無い端末 */ } }, { timeout: 4000 });
 /** ブラウザは操作の後でないと音を出せないので、クリック時に呼ぶ */
 export function unlock() {
   if (!enabled) return;
@@ -18,7 +20,7 @@ export function unlock() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      ctx = new AC();
+      ctx = (globalThis.__fxAudioCtx ||= new AC()); // 演出の音と同じ1つを使う（残り表57番：押した瞬間に作ると0.2〜0.3秒止まる）
       master = ctx.createGain();
       master.gain.value = 0.35;
       master.connect(ctx.destination);

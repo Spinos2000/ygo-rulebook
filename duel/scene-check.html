@@ -33,9 +33,9 @@ body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Ze
 <div id="duel-host"></div>
 <div id="scene-list" hidden></div>
 <script type="module">
-import { mountDuel } from './embed.js?v=20261222-0009-779ef72e1a';
-import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261222-0009-779ef72e1a';
-import { cpuDecide } from './ai/cpu.js?v=20261222-0009-779ef72e1a';
+import { mountDuel } from './embed.js?v=20261230-1142-986b6ed161';
+import { SCENES, sceneOf, buildScene, actionFor, answerFor, cpuDecider } from './ai/scenes.js?v=20261230-1142-986b6ed161';
+import { cpuDecide } from './ai/cpu.js?v=20261230-1142-986b6ed161';
 // 場面の撮影台：?case=名前 で決めた盤面から始める。撮影台本（scripts/shots.mjs）は window.__scene を通して、手を進める・待つ・確かめる
 const q = new URLSearchParams(location.search), id = q.get('case'), sc = id ? sceneOf(id) : null;
 const errors = [];
@@ -134,7 +134,7 @@ if (!sc) {
     return { out };
   })();
   window.__scene = {
-    id: sc.id, title: sc.title, say: sc.say, check: sc.check, steps: sc.steps.map(s => ({ name: s.name, shots: s.shots })), errors,
+    id: sc.id, title: sc.title, say: sc.say, check: sc.check, steps: sc.steps.map(s => ({ name: s.name, shots: s.shots, soft: s.soft })), errors,
     ready: () => !!(api() && api().state()),
     start() { if (!pilot) pilot = setInterval(tick, 200); },
     /** 1手進める。出せなければ { ok:false }（撮影は続ける） */
@@ -143,17 +143,32 @@ if (!sc) {
       if (!st || !a) return { ok: false, msg: '手が無い' };
       const sp = st.spec;
       if (sp.do === 'wait') return { ok: true };
+      if (sp.do === 'expect') { const e = root().querySelector(sp.sel) || document.querySelector(sp.sel); return !!e === !sp.none ? { ok: true } : { ok: false, msg: sp.msg || `${sp.sel} が${sp.none ? 'ある' : '無い'}` }; } // 確かめ：その物があるか（none＝無いこと）
+      if (sp.do === 'flick') { // 札をつかんで払う（撮影台本が本物の指で押す→hold ms 待つ→dx・dy 動かして離す）。fy＝札のどの高さをつかむか（0上〜1下）
+        const b = root().querySelector(sp.sel); if (!b) return { ok: false, msg: `札が無い（${sp.sel}）` };
+        const q = b.getBoundingClientRect(), x = Math.round(q.left + q.width / 2), y = Math.round(q.top + q.height * (sp.fy ?? .5));
+        return { ok: true, flick: { x, y, x1: x + (sp.dx || 0), y1: y + (sp.dy ?? -200), hold: sp.hold || 0 } };
+      }
+      if (sp.do === 'key') { document.dispatchEvent(new KeyboardEvent('keydown', { key: sp.key, ctrlKey: !!sp.ctrl, bubbles: true })); return { ok: true }; } // キー入力（BACK＝Ctrl+Z。点検用）
+      if (sp.do === 'swipe') { // 手札の欄を下へ払う（先輩の指の動き。#tray に pointerdown→pointerup を送る）
+        const b = root().querySelector(sp.sel || '#tray'); if (!b) return { ok: false, msg: `欄が無い（${sp.sel || '#tray'}）` };
+        const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + Math.min(40, q.height / 2), o = { bubbles: true, composed: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: x };
+        const go = () => { b.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientY: y })); b.dispatchEvent(new PointerEvent('pointerup', { ...o, clientY: y + (sp.dy ?? 120) })); };
+        if (sp.after) setTimeout(go, sp.after); else go(); return { ok: true }; // after＝この ms 後に払う（次の手のあとに払いたい時）
+      }
       if (sp.do === 'tap') { // 実際に押す：場所を返し、撮影台本が画面のその場所を押す。押す所に別の物が重なっていれば blocked に名前を入れる
-        const b = root().querySelector(sp.sel) || document.querySelector(sp.sel); if (!b && sp.optional) return { ok: true }; if (!b) return { ok: false, msg: `ボタンが無い（${sp.sel}／ページ内の選ぶボタン d${document.querySelectorAll('#dimension').length}・r${root().querySelectorAll('#dimension').length}・ask${document.querySelectorAll('.ask').length}/${root().querySelectorAll('.ask').length} ${[...document.querySelectorAll('button[data-s]'), ...root().querySelectorAll('button[data-s]')].map(x => x.dataset.s + ':' + x.dataset.i + (x.style.display === 'none' ? '×' : '')).join(' ')}）` }; // 3Dの選びの案内は body の直下に出る
+        let b = root().querySelector(sp.sel) || document.querySelector(sp.sel); if (!b && sp.optional) return { ok: true };
+        if (b && !b.getClientRects().length && root().querySelector('.droot.btn-oval')) { const k = (b.dataset && b.dataset.ovk) || (b.matches('[data-fanundo]') ? 'BACK' : b.matches('[data-fanskip], [data-ans="false"], [data-end="again"]') ? 'SKIP' : b.matches('[data-end="home"]') ? 'BACK' : 'OK'); const o = root().querySelector(k === 'OK' ? '#ovBar .ov-c[data-ovc]' : k === 'BACK' ? '#ovBar .ov-yes' : '#ovBar .ov-no'); if (o) b = o; } // 152番（12-25）：窓の専用ボタンは隠れて、下の楕円が押す所
+        if (!b) return { ok: false, msg: `ボタンが無い（${sp.sel}／ページ内の選ぶボタン d${document.querySelectorAll('#dimension').length}・r${root().querySelectorAll('#dimension').length}・ask${document.querySelectorAll('.ask').length}/${root().querySelectorAll('.ask').length} ${[...document.querySelectorAll('button[data-s]'), ...root().querySelectorAll('button[data-s]')].map(x => x.dataset.s + ':' + x.dataset.i + (x.style.display === 'none' ? '×' : '')).join(' ')}）` }; // 3Dの選びの案内は body の直下に出る
         const q = b.getBoundingClientRect(); let x = Math.round(q.left + q.width / 2), y = Math.round(q.top + q.height / 2);
         // 札が重なる扇では、真ん中が隣の札に隠れる。押せる場所（その札が一番上に見える所）が札の中にあれば、そこを押す
         { const hit = (px, py) => { const t = root().elementFromPoint(px, py); return t && (t === b || b.contains(t)); };
           if (!hit(x, y)) outer: for (const fy of [.5, .35, .65, .2, .8]) for (let fx = .05; fx < 1; fx += .1) { const px = Math.round(q.left + q.width * fx), py = Math.round(q.top + q.height * fy); if (hit(px, py)) { x = px; y = py; break outer; } } }
         const top = root().elementFromPoint(x, y), okHit = (top && (top === b || b.contains(top))) || (sp.three && (!top || top.tagName === 'BODY' || top.tagName === 'BUTTON' || !!(top.closest && top.closest('#dimension')))), // three＝3Dの面が押しを受けて選ぶ札（盤のDOMの札の場所を押す）：3Dの案内・面の上なら、押せたとみなす
            nm = e => e ? (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).trim().split(/\s+/).slice(0, 2).join('.') : '')) : '何も無い';
-        return { ok: true, tap: { x, y, sel: sp.sel, blocked: okHit ? '' : nm(top) } };
+        const cs = getComputedStyle(b); window.__tapDbg = { disabled: b.disabled, um: !!root().querySelector('#undoMini') && root().querySelector('#undoMini').disabled, top: (() => { const e = root().elementFromPoint(x, y); return e && (e.tagName + '.' + e.className); })() }; const all = [...root().querySelectorAll(sp.sel)].map(el => { const r = el.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + 'x' + Math.round(r.height) + (el.closest('#ovBar') ? '#ovBar' : el.parentElement && el.parentElement.className); }).join(' | '); const ob = root().querySelector('#ovBar'), obr = ob && ob.getBoundingClientRect(); return { ok: true, tap: { x, y, sel: sp.sel, dbg: window.__tapDbg, blocked: okHit ? '' : nm(top) + `（押す所 ${x},${y} 画面 ${innerWidth}×${innerHeight}・ボタン ${Math.round(q.left)},${Math.round(q.top)},${Math.round(q.width)}×${Math.round(q.height)}・同じ名前の物 ${all}・ovBar ${obr ? Math.round(obr.top) + ',' + Math.round(obr.height) : '無し'}・規則 ${(() => { const o = []; const sh = [...root().styleSheets, ...(root().adoptedStyleSheets || [])]; for (const ss of sh) { try { for (const r of ss.cssRules) { const walk = rr => { if (rr.cssRules && !rr.selectorText) { for (const q of rr.cssRules) walk(q); return; } if (rr.style && rr.style.transform && rr.selectorText && /ovBar|\.dock|#ov/.test(rr.selectorText)) { let m = false; try { m = ob.matches(rr.selectorText); } catch {} if (m) o.push(rr.selectorText.slice(-70) + '{' + rr.style.transform + '}'); } }; walk(r); } } catch {} } return o.join(' ; '); })()}・祖先 ${(() => { const o = []; for (let e = ob; e; e = e.parentElement || (e.getRootNode && e.getRootNode().host)) { const c = getComputedStyle(e); if (c.transform !== 'none' || c.filter !== 'none' || c.perspective !== 'none' || c.contain !== 'none' || c.willChange !== 'auto' || c.position === 'fixed') o.push((e.id ? '#' + e.id : e.tagName) + '.' + String(e.className).slice(0, 30) + ' tf=' + c.transform + ' st=' + (e.getAttribute && e.getAttribute('style')) + ' an=' + c.animationName + ' pos=' + c.position + ' wc=' + c.willChange + ' h=' + Math.round(e.getBoundingClientRect().height)); } return o.join(' / '); })()}・visibility ${cs.visibility}・pointer-events ${cs.pointerEvents}）` } };
       }
-      if (sp.do === 'click' && sp.sel) { const e = [...document.querySelectorAll(sp.sel)].find(el => { const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && r.top > 0 && r.top < innerHeight - 8 && r.left > 0 && r.left < innerWidth - 8; }); if (!e) return sp.optional ? { ok: true } : { ok: false, msg: '押せる札が見つからない（' + sp.sel + '）' }; const r = e.getBoundingClientRect(); return { ok: true, tap: { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), sel: sp.sel, blocked: '' } }; } // 3Dの部品が画面（document）に置く押せる札（流れてくる候補など）を、その場の位置で押す
+      if (sp.do === 'click' && sp.sel) { const e = [...document.querySelectorAll(sp.sel), ...root().querySelectorAll(sp.sel)].find(el => { const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && r.top > 0 && r.top < innerHeight - 8 && r.left > 0 && r.left < innerWidth - 8; }); if (!e) return sp.optional ? { ok: true } : { ok: false, msg: '押せる札が見つからない（' + sp.sel + '）' + ' 候補' + [...document.querySelectorAll(sp.sel), ...root().querySelectorAll(sp.sel)].map(el => { const q = el.getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map(Math.round).join(','); }).join('|') }; const r = e.getBoundingClientRect(); return { ok: true, tap: { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), sel: sp.sel, blocked: '' } }; } // 3Dの部品が画面（document）に置く押せる札（流れてくる候補など）を、その場の位置で押す
       if (sp.do === 'click') { const f = innerWidth < 600 && sp.n ? sp.n : sp, x = Math.round(innerWidth * f.fx), y = Math.round(innerHeight * f.fy); let t = document.elementFromPoint(x, y); const sr = host.shadowRoot && host.shadowRoot.elementFromPoint(x, y); const hit = t && (t.tagName === 'BUTTON' || (t.closest && t.closest('#dimension')) || (sp.three && t.id === 'duel-host')); /* three＝発動の光の中（3Dの面）が受ける押し */ return { ok: true, tap: { x, y, sel: '(画面の' + Math.round(sp.fx * 100) + '%,' + Math.round(sp.fy * 100) + '%)', blocked: hit ? '' : ((t ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') + '.' + String(t.className && t.className.baseVal === undefined ? t.className : '').trim().split(/\s+/).slice(0, 2).join('.') : '無し') + ' / 中:' + (sr ? sr.tagName.toLowerCase() + '.' + String(sr.className && sr.className.baseVal === undefined ? sr.className : '').trim().split(/\s+/).slice(0, 2).join('.') : '無し')) } }; } // 画面の割合の場所を、そのまま押す（3Dの中の札など）
       if (sp.do === 'asksay') return a.askSay() ? { ok: true } : { ok: false, msg: '相手の場に札が無い' };
       if (sp.do === 'dimpick') return a.dimPick() || sp.optional ? { ok: true } : { ok: false, msg: '3Dの選びが出ていない' }; // 3Dの選びを、先頭の候補で選び終える（点検用）
@@ -179,10 +194,10 @@ if (!sc) {
     /** 手札の扇が閉じた回数（先輩 12-17）：毎フレーム、両者の手札の各札の位置を測り、扇の幅が（同じ枚数で）開いた時の8割より小さいコマを「閉じた」と数える。
      *  自分で払った形（操作・卓を見る形・しまった）の間は数えない */
     handStats() { return hand.out(); },
-    info() { const a = api(), S = a && a.state(); return S ? { turn: S.turn, phase: S.phase, chain: S.chain.length, winner: S.winner, lp: S.players.map(p => p.lp), log: S.log.slice(-14).map(x => x.text) } : null; },
+    info() { const a = api(), S = a && a.state(); return S ? { turn: S.turn, phase: S.phase, chain: S.chain.length, winner: S.winner, lp: S.players.map(p => p.lp), log: S.log.slice(-14).map(x => x.text), stages: ((window.__duel && window.__duel.fxLog) || []).filter(x => x.kind === "stage").slice(-40).map(x => [Math.round(x.t), x.key].join(" ")), seq: ((window.__seq && window.__seq.log) || []).slice(-30).map(e => `${Math.round(e.s)} ${e.k} ${e.e === null ? "-" : Math.round(e.e - e.s)}`), fx: ((window.__duel && window.__duel.fxLog) || []).slice(-40).map(x => [Math.round(x.t), x.kind, x.uid, x.key || ''].join(' ')) } : null; },
   };
   // 試し対戦と同じ口：決まった盤面・決まったCPU。戦績・保存はしない
-  mountDuel(host, { test: { state: () => buildScene(sc), decide: cpu } });
+  mountDuel(host, { test: { state: () => buildScene(sc), decide: cpu, chainWait: sc.chainWait } });
   if (q.get('auto') !== '0' && q.get('manual') === '1') window.__scene.start();
 }
 </script>

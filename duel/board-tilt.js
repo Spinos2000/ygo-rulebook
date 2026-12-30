@@ -4,7 +4,7 @@
 const P = 900, MS = 350, REST = 26, PLAY = 45, OUT = .12;
 // 手札の3つの見え方（先輩 12-16）：ふだん＝26度／操作の形＝40度（上へずらして縮め、下に空きを作る）／卓を見る形＝ほぼ真上（7度）。演出の45度はどの形でも同じ
 const HV_DEG = { normal: REST, ops: 40, look: 7 };
-let hv = 'normal', hvFitC = null;
+let hv = 'normal', hvFitC = null, hvFitM = null;
 const restDeg = () => HV_DEG[hv];
 let deg = REST, anim = null, pend = null, fit = null;   // pend＝始めると決めたが、まだ最初のコマが来ていない動き（行き先はもう盤面に入れてある）
 /** 3Dデモ・見本の画面は、その画面の側で傾けるので何もしない */
@@ -17,12 +17,16 @@ function layCells(b) {
   const mid = e => e.offsetLeft + e.offsetWidth / 2, pitch = (mid(z4) - mid(z0)) / 4;
   /* 枠と枠のすき間は、縦も横も、端の列（デッキ・墓地・除外・EX・フィールド）も、どこも同じ（G）にそろえる */
   const fm = 4 * u, G = (innerWidth <= 600 ? 8 : 12) * u + 2 * fm, P = z0.offsetWidth + G;   // 見えるすき間は 8/12px のまま。枠の線を、札のまわりに余白が見えるよう fm ずつ外へ広げる分（両側で 2fm）、置き場どうしを離す
+  // 測るのは全部先に、書くのは後でまとめて（残り表14・23 12-24）：書いた後に測ると、そのたびに卓の全部の画面の計算をやり直していた（1回15〜20ms×3）。
+  // ここで書く --fm・--tx・--tp・--dg・--ty は、置き場の translate（と3Dの面が読む値）だけで、offset の寸法は変わらない＝測る値は前と同じ
+  const tp = 2 * P + (z0.offsetWidth + pile.offsetWidth) / 2 + G - Math.abs(mid(pile) - (mid(z0) + mid(z4)) / 2);
+  const st0 = $('.st:not(.opp)[data-zone$=":0"]'), gv = st0 ? st0.offsetTop - z0.offsetTop - z0.offsetHeight : G;
+  const old = { '--tx': (z0.offsetWidth - pitch).toFixed(2) + 'px', '--tp': (164.5 * u + 5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px', '--dg': '0px' };   // 枠のすき間をそろえる前の置き方（卓の大きさ＝ズーム率を決める時だけ使う。枠の大きさを前の版と同じにするため）
   b.style.setProperty('--fm', fm.toFixed(1) + 'px');
   b.style.setProperty('--tx', (P - pitch).toFixed(2) + 'px');
-  b.style.setProperty('--tp', (2 * P + (z0.offsetWidth + pile.offsetWidth) / 2 + G - Math.abs(mid(pile) - (mid(z0) + mid(z4)) / 2)).toFixed(2) + 'px');
-  const st0 = $('.st:not(.opp)[data-zone$=":0"]'), gv = st0 ? st0.offsetTop - z0.offsetTop - z0.offsetHeight : G;
+  b.style.setProperty('--tp', tp.toFixed(2) + 'px');
   b.style.setProperty('--dg', (G - gv).toFixed(2) + 'px');   // 縦のすき間をGにする分だけ、魔法罠の段（と同じ段の山）を外へずらす
-  b._old = { '--tx': (z0.offsetWidth - pitch).toFixed(2) + 'px', '--tp': (164.5 * u + 5 * u - Math.abs(mid(pile) - w / 2)).toFixed(2) + 'px', '--dg': '0px' };   // 枠のすき間をそろえる前の置き方（卓の大きさ＝ズーム率を決める時だけ使う。枠の大きさを前の版と同じにするため）
+  b._old = old;
   b.style.setProperty('--ty', (20 * u).toFixed(1) + 'px');
 }
 const oldLay = b => { const o = b._old || {}, keep = Object.keys(o).map(k => [k, b.style.getPropertyValue(k)]); for (const k in o) b.style.setProperty(k, o[k]); return () => { for (const [k, v] of keep) v ? b.style.setProperty(k, v) : b.style.removeProperty(k); }; };
@@ -44,22 +48,42 @@ function fitOf0(b, d, dy, out) {
 /** 画面からはみ出す置き場の枚数と名前を、画面の内側へ寄せる */
 function keepTags(b) {
   const k = fit ? (deg === PLAY ? fit.play : hv === 'normal' ? fit.rest : fit.cur || 1) : 1;
-  for (const n of b.querySelectorAll('[data-pile] .cnt, [data-pile] .pl')) {
-    n.style.translate = '';
-    if (getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
-    const q = n.getBoundingClientRect(), move = q.left < 2 ? 2 - q.left : q.right > innerWidth - 2 ? innerWidth - 2 - q.right : 0;
-    if (move) n.style.translate = `${(move / k).toFixed(1)}px 0`;
+  const ns = [...b.querySelectorAll('[data-pile] .cnt, [data-pile] .pl')];
+  for (const n of ns) n.style.translate = '';
+  for (const n of ns) if (!n.style.display && getComputedStyle(n).display === 'inline') n.style.display = 'inline-block';
+  // 傾いた面の上なので、1回のずらしでは数pxずれる。測り直して、もう1回寄せる（12-23 自動点検：右端で2〜4px切れた）
+  // 測るのは全部まとめて、動かすのも全部まとめて（札ごとに測ると、札の数だけ画面の計算をやり直して、配る時に0.09秒止まっていた・コマ落ち 12-23）
+  const tx = ns.map(() => 0);
+  for (let i = 0; i < 3; i++) {
+    const mv = ns.map(n => { const q = n.getBoundingClientRect(); return q.left < 4 ? 4 - q.left : q.right > innerWidth - 4 ? innerWidth - 4 - q.right : 0; });
+    if (mv.every(m => Math.abs(m) < .5)) break;
+    ns.forEach((n, j) => { if (Math.abs(mv[j]) < .5) return; tx[j] += mv[j] / k; n.style.translate = `${tx[j].toFixed(1)}px 0`; });
   }
 }
+/** 数字の寄せは、次のコマの始め（描く前）にまとめて1回（描き直しのたびに盤面の中が変わるので、その場で測ると画面の計算をやり直していた・残り表5・7 12-23） */
+const ktQ = new Set(); let ktRaf = 0;
+function keepTagsSoon(b) { ktQ.add(b); if (!ktRaf) ktRaf = requestAnimationFrame(() => { ktRaf = 0; const bs = [...ktQ]; ktQ.clear(); for (const x of bs) if (x.isConnected) keepTags(x); }); }
 /** 操作の形・卓を見る形：決まった高さの枠（盤面のふだんの上端〜ボタンの欄の上）にぴったり収める大きさとずらし */
 function hvFit(b, r, d, dy, cy) {
   const rq = r.getBoundingClientRect(), top0 = rq.top + flatTop(b, r) - 4;
   let bot0 = innerHeight - 8;
-  const dk = r.querySelector('#dock'), s0 = r.querySelector('#side0');
-  if (dk && dk.offsetHeight > 0 && innerHeight - dk.offsetHeight > top0 + 80) bot0 = Math.min(bot0, innerHeight - dk.offsetHeight - 6); // 欄は画面の下に固定。出てくる動き（ずらし）の途中でも、置き場所そのものから測る
+  const dk = r.querySelector('#dock'), s0 = r.querySelector('#side0'), ov = r.querySelector('#ovBar');
+  // スマホの卓を見る形では、下の欄（#dock）は隠れていて、見えるのは丸いボタン（#ovBar・画面の下に固定）だけ。隠れた欄の文の長さ（相手の番は文がよく変わる・iPhoneでは折り返しが変わる）で卓が上下しないよう、ボタンの置き場所から測る（先輩 12-22「相手の番にガクガク」）
+  const dkHidden = dk && getComputedStyle(dk).visibility === 'hidden', ovTop = ov && ov.offsetHeight > 0 && getComputedStyle(ov).position === 'fixed' && getComputedStyle(ov).visibility !== 'hidden' ? ov.offsetTop : 0;
+  if (dkHidden && ovTop > top0 + 80) bot0 = Math.min(bot0, ovTop - 9);
+  else if (dk && dk.offsetHeight > 0 && innerHeight - dk.offsetHeight > top0 + 80) bot0 = Math.min(bot0, innerHeight - dk.offsetHeight - 6); // 欄は画面の下に固定。出てくる動き（ずらし）の途中でも、置き場所そのものから測る
   if (s0 && getComputedStyle(s0).position === 'fixed') { const q = s0.getBoundingClientRect(); if (q.top > top0 + 80) bot0 = Math.min(bot0, q.top - 4); }
   const key = [hv, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(top0), Math.round(bot0)].join();
   if (hvFitC && hvFitC.key === key) return hvFitC;
+  // 残り表124（12-24）：下の欄の高さ（bot0）だけが変わった時（召喚・トークン・「処理へ」・NEXT の後にボタンが増減する）、卓の置き場の四角を全部測り直していた（4倍の時で約140ms）。
+  // 置き場の形（角度・卓の大きさ・画面の大きさ・遠近の中心）が同じ間は、測った値を使い回し、大きさとずらしだけ計算し直す
+  const mk = [hv, d, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, dy.toFixed(1), Math.round(cy), b.style.getPropertyValue('--fm')].join();
+  const mm = hvFitM && hvFitM.key === mk && hvFitM.b === b && hvFitM.old === b._old ? hvFitM : hvFit0(b, d, dy, cy, mk);
+  const k = Math.max(.3, Math.min(mm.kw, (bot0 - top0) / Math.max(1, mm.hi - mm.lo)));
+  hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (mm.lo + mm.hi) / 2 };
+  return hvFitC;
+}
+function hvFit0(b, d, dy, cy, mk) {
   const back = oldLay(b);   // ズーム率は、置き場を前の位置に置いて測る
   const kw0 = fitOf(b, d, dy), q = b.getBoundingClientRect(), lo = q.top - cy, hi = q.bottom - cy;
   // 操作の形・卓を見る形では、デッキ・EX・墓地の札と数字まで、卓の全部が画面の横幅に入る大きさにする
@@ -73,9 +97,31 @@ function hvFit(b, r, d, dy, cy) {
     far = Math.max(far, f2);
   }
   const kw = far > 0 ? Math.min(kw0, (innerWidth / 2 - 6) / far) : kw0;
-  const k = Math.max(.3, Math.min(kw, (bot0 - top0) / Math.max(1, hi - lo)));
-  hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (lo + hi) / 2 };
-  return hvFitC;
+  hvFitM = { key: mk, b, old: b._old, kw, lo, hi };
+  return hvFitM;
+}
+/** 残り表40番（12-23）：390×664 などの背の低いスマホで、ふだんの形の卓の下の段（自分の魔法・罠と山）が手札の台に隠れていた。
+ * 手札の台が開いている時、ふだんの大きさで卓の下の端が台の上の端より下に来る時だけ、卓の上の端はそのままに、下の端が台の上に来る大きさへ縮める。重ならない画面（844・PC）は今までどおり */
+let shortC = null;
+function shortFit(b, r, d, dy, cy, k0, up0, pc = false) {
+  if ((innerWidth > 860) !== pc || !fit) return null;
+  const tr = r.querySelector('#tray'); if (!tr || r.classList.contains('tray-closed') || r.classList.contains('hv-look')) return null;
+  // PC：手札は #tray ではなく #hand0 の札（台の高さ0）。いちばん上の札の上の端を下の限りにする
+  let tq = tr.getBoundingClientRect(); if (pc) { tq = null; for (const c of r.querySelectorAll('#hand0 .card')) { const q = c.getBoundingClientRect(); if (q.height && (!tq || q.top < tq.top)) tq = q; } if (!tq) return null; }
+  if (!tq.height) return null;
+  const bot = tq.top + (pc ? 12 : -6), key = [b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(bot), Math.round(cy), d, k0.toFixed(4), up0.toFixed(1)].join();
+  if (shortC && shortC.key === key) return shortC.g;
+  const was = b.style.transform; b.style.transform = pose(d, 1, 0, dy);
+  let lo = Infinity, hi = -Infinity;
+  for (const e of b.querySelectorAll('[data-zone], [data-pile]')) { const q = e.getBoundingClientRect(); if (!q.width) continue; lo = Math.min(lo, q.top - cy); hi = Math.max(hi, q.bottom - cy); }
+  b.style.transform = was;
+  let g = null;
+  if (Number.isFinite(lo) && hi > lo && cy + up0 + k0 * hi > bot) {
+    const top = cy + up0 + k0 * lo, k = Math.max(k0 * .72, Math.min(k0, (bot - top) / (hi - lo)));
+    g = { k, up: top - cy - k * lo };
+  }
+  shortC = { key, g };
+  return g;
 }
 /** 今の角度に合わせる（画面や盤面の大きさが変わった時も呼ぶ） */
 export function layTilt(b) {
@@ -83,11 +129,11 @@ export function layTilt(b) {
   const w = b.offsetWidth, h = b.offsetHeight, r = b.closest('.droot'); if (!w || !h || !r || !b.querySelector('[data-pile]')) return;
   if (!b.dataset.tilt) {
     b.dataset.tilt = '1';
-    new MutationObserver(() => keepTags(b)).observe(b, { childList: true, subtree: true });
+    new MutationObserver(() => keepTagsSoon(b)).observe(b, { childList: true, subtree: true });
   }
   const cy = r.getBoundingClientRect().top + flatTop(b, r) + h / 2, dy = innerHeight / 2 - cy, key = [w, h, innerWidth, innerHeight].join();
   if (!fit || fit.key !== key || fit.b !== b) {
-    anim = null; if (pend) { pend.ok(); pend = null; }
+    drop();
     layCells(b);
     fit = { key, b, rest: fitOf(b, REST, dy, .62), play: fitOf0(b, PLAY, dy, .62) }; // ふだんの形：手札が見えている時の卓は、前の大きめのズームに戻す（先輩 12-16。端まで入れる形は、操作・卓を見る形の方）。演出の45度も、3Dデモと同じ近さに戻す（先輩 12-17「3D演出の際もフィールドが遠くなっている」）
   }
@@ -95,20 +141,20 @@ export function layTilt(b) {
   // 演出の間は、盤面の真ん中を少し上へ（デモと同じ392px。低い画面・PCでは画面の高さに合わせる）
   const on = deg === PLAY, at = innerWidth <= 860 ? Math.min(392, innerHeight * .4645) : innerHeight * .4645;
   let t;
-  if (on) t = pose(deg, fit.play, at - cy, dy);
-  else if (hv === 'normal' && !b.dataset.mat) { fit.cur = fit.rest; t = pose(deg, fit.rest, 0, dy); }   // 電子パネルのマット（data-mat）の卓は真ん中を広げて高いので、画面の枠にぴったり収める（操作の形と同じ式）
-  else { const g = hvFit(b, r, deg, dy, cy); fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }
+  if (on) { t = pose(deg, fit.play, at - cy, dy); const g = innerWidth > 860 ? shortFit(b, r, deg, dy, cy, fit.play, at - cy, true) : null; if (g) t = pose(deg, g.k, g.up, dy); }   // 残り表42：PCの45度（ガイドの窓・演出の間）も、卓の下の段が手札の台に隠れる時だけ縮める
+  else if (hv === 'normal' && !b.dataset.mat) { const g = shortFit(b, r, deg, dy, cy, fit.rest, 0); fit.cur = g ? g.k : fit.rest; t = g ? pose(deg, g.k, g.up, dy) : pose(deg, fit.rest, 0, dy); }   // 背の低いスマホ（残り表40番）：手札の台が自分の場の段に重なる時だけ、上の端はそのままで卓を少し縮めて、手札の台の上に収める   // 電子パネルのマット（data-mat）の卓は真ん中を広げて高いので、画面の枠にぴったり収める（操作の形と同じ式）
+  else { let g = hvFit(b, r, deg, dy, cy); if (hv === 'normal') g = shortFit(b, r, deg, dy, cy, g.k, g.up, innerWidth > 860) || g; fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }   // マットの卓のふだんの形も、手札の台に重なる時だけ縮める（残り表40番）
   if (pend) pend.to = t;
   if (anim) anim.to = t;   // 動いている最中は、行き先だけ差しかえる（途中の見た目は動きの側が決める）
   else if (b.style.transform !== t) b.style.transform = t;
-  keepTags(b);
+  keepTagsSoon(b);
 }
 /** 角度を変える。場所を測れるように、形はすぐ変えて、見た目だけ次の描画から動かす。動き終わったら解決する */
 export function tiltTo(b, play) { return go(b, play ? PLAY : restDeg()); }
 /** 手札の見え方を変える（'normal' | 'ops' | 'look'）。演出の間は覚えるだけで、演出が終わって角度が戻る時に反映される */
 export function setHv(b, mode) {
   if (!HV_DEG[mode] || hv === mode) return Promise.resolve();
-  hv = mode; hvFitC = null;
+  hv = mode; hvFitC = null; hvFitM = null;
   return deg === PLAY ? Promise.resolve() : go(b, restDeg());
 }
 export const hvMode = () => hv;
@@ -126,19 +172,23 @@ function step(now) {
   if (!f || !g || f.length !== g.length) { a.b.style.transform = a.to; finish(a); return; }
   let i = 0; a.b.style.transform = a.to.replace(NUM, () => { const v = +f[i] + (+g[i] - +f[i]) * e; i++; return v.toFixed(4); });
 }
-function finish(a) { if (anim === a) anim = null; a.ok(); }
+function finish(a) { if (anim === a) anim = null; keepTags(a.b); a.ok(); }   // 傾け終わった形で、数字を画面の内側へ寄せ直す
+/** 動きを打ち切る時も、待っている側へ「終わった」を必ず知らせる（知らせないと、演出が傾きの終わりを待ち続け、CPUの番が止まる 12-23） */
+function drop() { const a = anim; anim = null; if (a) { keepTags(a.b); a.ok(); } if (pend) { const q = pend; pend = null; q.ok(); } }
 globalThis.__tiltStep = step;
 function go(b, next) {
   if (OFF || !b || deg === next) { if (!OFF && b) layTilt(b); return Promise.resolve(); }
   const from = getComputedStyle(b).transform, was = b.style.transform;
-  anim = null; if (pend) { pend.ok(); pend = null; }
+  drop();
   deg = next; layTilt(b);
-  if (!was || from === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
-  return new Promise(ok => {
+  const tag = () => { b.classList.toggle('tilt-play', deg === PLAY); }; // 残り表121（先輩 12-27）：45度の演出の間は、端の山の数字を隠す（卓が広がり画面の外へ出る）。戻り終わったら出す
+  if (next === PLAY) tag();
+  if (!was || from === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) { tag(); return Promise.resolve(); }
+  return new Promise(ok0 => { const ok = () => { tag(); ok0(); };
     const p = pend = { b, from: was, to: b.style.transform, ok };
     const loop = now => { step(now); if (anim && anim.b === b) requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
-    setTimeout(() => { if (pend === p) { pend = null; ok(); } else if (anim && anim.ok === ok) { b.style.transform = anim.to; finish(anim); } }, MS + 120);
+    setTimeout(() => { if (pend === p) pend = null; else if (anim && anim.ok === ok) { b.style.transform = anim.to; finish(anim); } ok(); }, MS + 120); // 何があっても、時間が来たら終わりを知らせる
   });
 }
 export const tilting = () => !!anim;

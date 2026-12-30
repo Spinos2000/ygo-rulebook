@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261222-0009-779ef72e1a';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261230-1142-986b6ed161';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -230,7 +230,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px }
 /* 裏面：面全体の渦と、中央の黒い楕円 */
 .card.back { background: var(--back-img) center / 100% 100% no-repeat, #5e3517; color: #f0dcc4; border-color: #24150b }
-.card.back .bn { margin-top: auto; background: rgba(15,9,5,.75); border-radius: 3px; padding: 1px 2px; font-size: .85em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all }
+.card.back .bn { margin-top: auto; background: rgba(15,9,5,.75); border-radius: 3px; padding: 1px 2px; font-size: 1em; font-weight: 800; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all }
 .card.back .bn.pu { opacity: .85; font-size: .75em; -webkit-line-clamp: 2; border: 1px dashed rgba(255,255,255,.5) }
 .pu-note { margin: 6px 0 0; padding: 6px 8px; border: 1px dashed var(--line, #999); border-radius: 10px; font-size: 13px }
 .pu-note small { display: block; color: var(--muted, #666); font-size: 11px }
@@ -292,6 +292,8 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .loghead h3 { margin: 0; font-size: 13px; letter-spacing: .06em }
 #log { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 12px }
 #log li { padding: 3px 0; border-bottom: 1px solid var(--line) }
+/* 残り表34（12-23）：PCで右の欄の記録が画面の下にはみ出した（最後の行が切れる）。右の欄を画面の高さに収め、記録はその残りの高さでスクロールする */
+@media (min-width: 861px) { .droot .sidecol { display: flex; flex-direction: column; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 76px) } .droot .sidecol > * { flex: none } .droot .sidecol > #logSheet:not([hidden]) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column } .droot #logSheet > #log { flex: 0 1 auto; min-height: 0 } }
 #log li.turn { color: var(--accent); font-weight: 700; padding-top: 8px }
 
 /* ---------- メニュー・墓地などの重ねて出す画面 ---------- */
@@ -345,6 +347,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 @media (max-width: 860px) { .fan-area .card { font-size: 8.5px } }
 /* カードの移動・発動・ターン・勝敗の演出（押した操作は下の画面に通す） */
 .fly-layer, .late-layer { position: fixed; inset: 0; pointer-events: none; z-index: 27 }
+.fly-layer.fly-under { z-index: 7 } /* 手札から場へ置く札の着く所：立体の手札（z8）の後ろ */
 .fly-layer .card, .late-layer .card { box-shadow: 0 8px 18px rgba(0,0,0,.45) }
 .fx-cross { position: fixed; pointer-events: none }
 .fx-cross::before, .fx-cross::after { content: ""; position: absolute; left: -10%; top: 46%; width: 120%; height: 9%; border-radius: 4px; background: #ff4a3d; box-shadow: 0 0 12px #ff4a3d }
@@ -358,7 +361,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fx-banner.lose b { color: #b9c3d6; font-size: clamp(30px, 8vw, 52px) }
 /* 攻撃の演出を描く全画面のキャンバス（押した操作は下の画面に通す） */
 .fx-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 26; display: none }
-#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-h) + 24px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); border-radius: 10px; padding: 9px 16px; max-width: min(520px, calc(100vw - 32px)); box-shadow: var(--shadow); z-index: 40; font-weight: 500 }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-h) + 24px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); border-radius: 10px; padding: 9px 16px; max-width: min(520px, calc(100vw - 32px)); box-shadow: var(--shadow); z-index: 40; font-weight: 500; pointer-events: none }
 #toast[data-bad="1"] { background: var(--bad); color: #fff }
 /* CPU が考えている間の小さな表示 */
 .pstrip .think { font-size: .78rem; color: var(--sub); font-weight: 600; letter-spacing: .04em; animation: thinkPulse 1.2s ease-in-out infinite }
@@ -444,6 +447,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .net-modes .btn { display: grid; gap: 2px; min-height: 52px } .net-modes small { font-size: 11px; font-weight: 500 }
 .net-wide { width: 100%; min-height: 48px; margin-top: 8px }
 .net-join { display: grid; grid-template-columns: 1fr auto; gap: 8px }
+#netDlg .net-box .net-joinbox { position: sticky; bottom: -16px; z-index: 1; margin: 0 -16px -16px; padding: 1px 16px 16px; background: var(--panel) } /* 低い画面（664）で待っている人が並ぶと、「つなぐ」が窓の下で切れた。キーの欄とつなぐは窓の下にいつも見せる（残り表65番） */
 .net-join input { font-family: var(--num); font-size: 22px; letter-spacing: .2em; text-align: center; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); min-width: 0 }
 .net-st { font-weight: 700; text-align: center; margin: 12px 0 }
 .net-err { color: var(--bad); font-size: 13px; font-weight: 700 }
@@ -464,6 +468,12 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.net-on #undo, .droot.net-on #undoMini, .droot.net-on label[for="cpuSpeed"], .droot.net-on label[for="mode"], .droot.net-on label[for="deck0"], .droot.net-on label[for="deck1"], .droot.net-on label[for="first"], .droot.net-on #newDuel { display: none !important }
 .su-net { margin-bottom: 10px; border-style: dashed }
 .droot.fx-busy::after { content: ""; position: fixed; inset: 0; z-index: 90; touch-action: none; cursor: default }
+/* 残り表101（12-24 先輩「そもそも引っ張れないように」）：演出の間は手札を引っ張れない（上の幕が押しを受ける）。今は動かせないと分かるように、手札を少しだけ暗くする。演出が終われば幕と一緒にすぐ戻る（待ちは足さない）。答えを求めている間（ov-asking）は暗くしない */
+.droot #hand0 > [data-uid], .droot #tray + canvas.hand3d { transition: filter .12s ease-out }
+.droot.fx-busy:not(.ov-asking) :is(#hand0 > [data-uid], #tray + canvas.hand3d) { filter: brightness(.72) saturate(.85) }
+/* 先輩 12-24 12:07「チェーン選択の際に手札のカードは触れないようにして」：チェーンの問い（ov-asking）の間は、手札の札を持ち上げる・引っ張るの両方をできなくし、101と同じく少し暗くする（手札の開け閉めは今までどおり） */
+.droot.ov-asking #hand0 > [data-uid] { pointer-events: none }
+.droot.ov-asking :is(#hand0 > [data-uid], #tray + canvas.hand3d) { filter: brightness(.72) saturate(.85) }
 /* 準備画面の間は、後ろの盤面と手札（前の対戦のカード）をぼかして、読めないようにする */
 .droot:has(#setup:not([hidden])) :is(#board, #hand0, #hand1, .tray) { filter: blur(6px); transition: filter .2s }
 /* 先輩 12-16（点検4）：オンライン対戦の準備を開いている間は、後ろに別の対戦（保存中のCPU対戦）の盤面を見せない */
@@ -605,7 +615,17 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 /* ?hand=new：PCで、自分の手札の下半分が下のボタンの欄に隠れない・「発動したカード」の欄が盤の後ろに隠れない */
 @media (min-width: 861px) { .droot.hn-on #board { max-width: max(300px, calc((100vh - 395px) / 1.14)) } }
 @media (min-width: 861px) { .droot.hn-on .dock { padding-top: 6px; padding-bottom: 6px; row-gap: 4px } .droot.hn-on #goBtn { min-height: 44px } .droot.hn-on .dock-extra .btn { min-height: 34px } }
-@media (min-width: 861px) { .droot.hn-on #hand0 { margin-bottom: 14px } }
+@media (min-width: 861px) { .droot.hn-on #hand0 { grid-column: 1 / -1; margin: -74px 0 0 } }   /* PC：手札が左の1列だけに入り、BACKに重なって左が切れていた（12-23 遊ぶ係）。卓の幅の真ん中に、下のボタンの上へ */
+/* 残り表42番（12-23 ルール・CPU）PC：卓が左に寄り、右の欄との間が大きく空いていた。卓（と手札・下のボタン）を画面の真ん中に寄せる。右の欄はそのまま右。卓の点の面（3D）は卓の約1.95倍の幅に広がるので、それが右の欄にかからない所まで寄せる */
+@media (min-width: 1200px) { .droot.hn-on .app { max-width: 1880px } .droot.hn-on .table { margin-left: clamp(0px, calc(100% + 8px - 1.95 * max(300px, calc((100vh - 395px) / 1.14))), 378px) } }
+/* 残り表42番 PC：縦が1100px以下の画面で、手札が自分の魔法・罠の段を覆っていた（卓と下のボタンの間に、手札の高さが入りきらない）。縦900px以下は手札を少し小さくし（札の幅84→70px、780px以下は66px）、卓の下・ボタンの上に並べる。広い画面・スマホは変えない */
+@media (min-width: 861px) and (max-height: 900px) { .droot.hn-on .tray #hand0 { --cw: 70px; margin-top: -14px } }
+@media (min-width: 861px) and (max-height: 780px) { .droot.hn-on .tray #hand0 { --cw: 66px; margin-top: -8px } }
+@media (min-width: 861px) and (min-height: 901px) and (max-height: 1100px) { .droot.hn-on .tray #hand0 { margin-top: calc(138px - 20vh) } }
+/* 残り表42番 PC：サイトの中の卓では、下のボタン（BACK・NEXT・END）が下の欄の左の列だけに入り、卓より左にずれていた（右の列は「ルールブックに戻る」）。下の欄の幅いっぱいにして、卓の真ん中にそろえる */
+@media (min-width: 861px) { .droot.hn-on.btn-oval .dock #ovBar { grid-column: 1 / -1 } }
+/* 残り表34番（12-23 ルール・CPU）PC：場の魔法・罠の「通常魔法」などの種類の字が、欄の幅で切れていた。字の間を詰め、切らずに見せる（スマホは変えない） */
+@media (min-width: 861px) { .droot .zone .card .tb .kd { overflow: visible; letter-spacing: -.08em } }
 .droot.hn-on #chain { position: relative; z-index: 9 }
 /* ?hand=new：チェーンの確認は、細い帯だけ（窓で盤を隠さない）。押すのは下のボタン */
 .droot #askDlg.hnb:not([hidden]) { display: block; inset: auto; left: 8px; right: 8px; top: 112px; padding: 0; background: none; pointer-events: none; z-index: 31 }
@@ -675,6 +695,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
   .droot.hn-nar .tray { bottom: var(--hn-b, 46px) }
   .droot.hn-nar .tray-handle { display: none }
   .droot.hn-nar .fan-layer:not(.cpu) { padding-bottom: calc(var(--hn-b, 46px) + 8px) }
+  @media (max-height: 700px) { .droot.hn-nar .fan-layer:not(.cpu) { padding-bottom: calc(var(--hn-b, 46px) + 40px) } }   /* 残り表40番（12-23）：背の低いスマホで、選ぶ窓の「決定」と下の BACK・NEXT・END が近くて押し間違えそう。間を指1本分あける */
   .droot.hn-nar .hn-info p { max-height: 4.6em }
 }
 /* PC：窓枠の箱をやめ、元のボタンは隠して（動きは新しいボタンから元のボタンを押す）、ホログラムのボタンだけ出す */
@@ -704,6 +725,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 #ovBar { --ovc: 62px }
 .ov-pill { position: relative; height: 44px; border-radius: 999px; overflow: hidden; display: flex; align-items: stretch; border: 1.5px solid rgba(170,230,255,.95);
   background: linear-gradient(rgba(26,62,116,.62), rgba(10,30,70,.55)); box-shadow: 0 0 10px rgba(90,200,255,.7), inset 0 0 10px rgba(120,210,255,.35); backdrop-filter: blur(1px) }
+.ov-pill .ov-tm { display: block; position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: linear-gradient(90deg, #7ee7ff, #b8f3ff); border-radius: 0 3px 3px 0; box-shadow: 0 0 8px #7ee7ff; z-index: 4; pointer-events: none; animation: ovtimer 2.5s linear forwards; }
+@media (prefers-reduced-motion: reduce) { .ov-pill .ov-tm { animation-duration: 2.5s } }
+@keyframes ovtimer { from { width: 100%; } to { width: 0; } }
 .ov-pill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 38%, rgba(190,240,255,.34) 50%, transparent 62%) -140% 0 / 220% 100% no-repeat, repeating-linear-gradient(0deg, rgba(255,255,255,.09) 0 1px, transparent 1px 3px); pointer-events: none; animation: holoSweep 3.6s linear infinite }
 .ov-pill button { flex: 1 1 0; border: 0; background: none; color: #fff; cursor: pointer; font-family: Oswald, "Zen Kaku Gothic New", sans-serif; text-shadow: 0 0 3px #04122c, 0 0 8px rgba(110,215,255,.95) }
 .ov-pill b { font-weight: 700; font-size: 17px; letter-spacing: .12em }
@@ -729,6 +753,21 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 @keyframes ovTap { 0%, 100% { box-shadow: 0 0 0 3px #ffe08a, 0 0 14px 4px rgba(255,224,138,.8) } 50% { box-shadow: 0 0 0 5px #fff2b8, 0 0 34px 14px rgba(255,224,138,1) } }
 
 @media (max-width: 860px) { .droot.hn-nar .sheet { bottom: var(--hn-b, 0px); max-height: calc(78vh - var(--hn-b, 0px)) } }   /* 詳細の板は、下のボタンの上に載せる（ボタンと重ならない） */
+/* 先輩 12-23「色も形もそろえる」：カードの詳しい窓・選ぶ窓も、チェーンの窓・下のボタンと同じ青い光る板（卓と同じ世界。白い窓にしない） */
+.droot.hn-holo #detailSheet { --panel: #10264f; --panel-2: #163262; --ink: #eef7ff; --sub: #b9d5f2; --line: rgba(140,220,255,.42); --edge: rgba(140,220,255,.55); --accent-soft: rgba(255,140,60,.22);
+  background: linear-gradient(180deg, rgba(16,42,92,.97), rgba(6,18,46,.98)); color: var(--ink); border: 1px solid rgba(120,215,255,.62); box-shadow: 0 -6px 28px rgba(60,180,255,.36), inset 0 1px 0 rgba(170,235,255,.45) }
+@media (max-width: 860px) { .droot.hn-holo #detailSheet { border-bottom: none } }
+.droot.hn-holo #detailSheet .sheet-head::before { background: rgba(140,220,255,.65) }
+.droot.hn-holo #detailSheet .btn:not(.go):not(.primary) { background: rgba(140,220,255,.10); box-shadow: 0 0 8px rgba(90,200,255,.25) }
+.droot.hn-holo #detailSheet .opt { background: rgba(140,220,255,.08) }
+.droot.hn-holo #detailSheet .opt.on { background: rgba(255,140,60,.22) }
+/* 手札の扇で選ぶ時の、下の説明の箱とボタンも同じ青い光る板 */
+.droot.hn-holo .fan-layer.hn .hn-info { background: linear-gradient(180deg, rgba(16,42,92,.95), rgba(6,18,46,.96)); color: #eef7ff; border: 1px solid rgba(120,215,255,.62); box-shadow: 0 0 18px rgba(60,180,255,.36), inset 0 1px 0 rgba(170,235,255,.45) }
+.droot.hn-holo .fan-layer.hn .hn-info small { color: #b9d5f2 }
+/* 先輩 12-23「色も形もそろえる」（残り表38番）：ガイド・CPUが発動の窓・デュエルの準備の窓も、選ぶ窓の説明の箱と同じ青い光る板に。文・ボタン・機能はそのまま。色の変数だけ、この3つの箱の中で青の板用に入れかえる */
+.droot.hn-holo :is(#guideBox, #askBox, #setup .su-box) { --panel: #0d2656; --panel-2: rgba(30,74,140,.55); --ink: #eef7ff; --sub: #b9d5f2; --line: rgba(120,215,255,.38); --edge: rgba(120,215,255,.62); --accent-soft: rgba(255,140,60,.2);
+  background: linear-gradient(180deg, rgba(16,42,92,.96), rgba(6,18,46,.97)) !important; color: #eef7ff !important; border: 1px solid rgba(120,215,255,.62) !important; border-radius: 14px !important; box-shadow: 0 0 18px rgba(60,180,255,.36), inset 0 1px 0 rgba(170,235,255,.45) !important }
+.droot.hn-holo .fan-layer.hn .fan-btns .btn:not(.ghost) { background: linear-gradient(180deg, #ff8a3d, #e05a12); color: #fff; border: 1px solid rgba(255,200,150,.8); box-shadow: 0 0 14px rgba(255,130,50,.55) }
 /* 上の「発動したカード（チェーン…）」の帯が出ている間は、セリフの吹き出しをその下に出す（文が重ならない） */
 @media (max-width: 860px) { .droot:not(.btn-oval):has(#chain:not([hidden])) #speech { top: 118px !important; transform: translate(-50%, 0) !important } }
 /* 詳細の板が開いている間は、対象の矢印・枠を板の下に（札名に重ならない） */
@@ -815,6 +854,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.b3d #ovBar .ov-c { transform: translateX(var(--kx, 0px)) !important }
 .droot.b3d #ovBar :is(.ov-pill b, .ov-c b, .ov-yes b, .ov-no b) { opacity: 0 }
 .droot.b3d #ovBar .ov-rip { display: none }
+/* 先輩 12-22「メニューを開くときボタンを消してください。被ってしまう」：窓（メニュー・準備・墓地の一覧・ガイドなど）が開いている間は、下のボタンを出さない。選ぶ窓（askDlg）はボタンを使うので別 */
+.droot:has(.overlay:not(.ask):not([hidden])):not(:has(#askDlg:not([hidden]):not(.hnb), .fan-layer.cpu .cpu-eff-ok)) #ovBar { display: none !important }
+/* 163番（画面係X 11代目 12-26）：墓地の一覧・公式Q&Aなどを開いている間に、CPUの発動の確認の窓（askDlg・その窓より上）が出ると、下の楕円まで消えて［OK 処理へ］を押す所が無くなり、対戦が止まった。確認の窓が出ている間は、ほかの窓が後ろに開いていても楕円を出す。隣：相手が手札に加えた札の知らせ（［OK 確認した］・幕の上 z91）も同じ */
 /* チェーンの確認（先輩 12-19）：下のピンクの「チェーンする」ボタンと、上の「発動したカード」枠・卓の上の説明をやめ、3Dボタンのすぐ上に、同じホログラムの帯を1つ出す */
 .droot.btn-oval:has(#chain.ch-holo:not([hidden])) .dock .act-card { display: none !important }
 /* PC：卓を真上にした時（hv-look）の下の欄が、ボタン（3Dの絵）を切り取らないように（先輩 12-19） */
@@ -866,6 +908,23 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.btn-oval:not(.hv-look) .phase-axis .pa-tick.cur { font-weight: 700 !important; box-shadow: 0 0 12px rgba(255,150,60,.95) }
 /* 効果の説明の窓は、確認が出ていて、卓を真上から見ている時だけ（手札を開くと閉じる）（先輩 12-19） */
 .droot.btn-oval:not(.ov-asking) #chain.ch-holo { display: none !important }
+/* 演出の間の「押せない幕」（.fx-busy::after, z90）の上に BACK だけ出す。BACK は演出を止めて戻す作り（undoStopFx）なので、CPUの番の演出中でも押せる（遊ぶ係 12-23：種500・714で BACK が幕に覆われて押せない）。ほかのボタンは今までどおり幕の下 */
+.droot.btn-oval.fx-busy:not(.ov-asking) #ovBar { z-index: 91 }
+/* 177番（画面係X 4代目 12-28）：3D演出（lab-battle45mid.js など）が一度動くと、卓に「演出の間（.fx-busy）は手札と下の楕円を 46vh 下げて消す」style（#fxmat-lower）が残る。そのあと、演出の途中で窓（CPUの発動の［処理へ］・チェーンの確かめ）が出ると、楕円が画面の外（844で y=1149）に下がったまま、押す所が無くなって対戦が止まった（死皇帝の陵墓の発動の演出は［処理へ］を待つ）。窓の間は、楕円だけ下げない（その style より強い形） */
+.droot.btn-oval.fx-busy:is(.ov-win, .ov-asking) #ovBar { transform: none !important; opacity: 1 !important }
+@media (min-width: 861px) { .droot.btn-oval.fx-busy:is(.ov-win, .ov-asking) #dock { transform: none !important; opacity: 1 !important } }   /* PC：楕円は下の欄（#dock）の中にあるので、欄も下げない */
+@media (min-width: 861px) { .droot.btn-oval #closeDuel:not([hidden]) { position: absolute; right: 8px; bottom: 6px; z-index: 2 } }   /* 残り表52番（12-23）：PCで「ルールブックに戻る」が卓の右下の角に重なっていた。下の欄の右下（卓がかからない所）に置く。文・機能はそのまま */
+/* 残り表53番（12-23）：チェーン待ちの吹き出し。①上の帯に「CPU 考え中…」が出ている間は、吹き出しの「CPUが考え中」の行は出さない（2つ出ていた。「チェーン1に応答するか考え中」の行は残す）。②PCでは、持ち上がった手札の札に隠れないよう、手札より手前に出す */
+.droot:has(:is(#cpuThink, #thinkSay):not([hidden])) .dock-status #actor { display: none }
+@media (min-width: 861px) { .droot .dock-status { position: relative; z-index: 60 } }
+@media (min-width: 861px) { .droot:has(#actor.thinking) #tray { z-index: 6 } .droot:has(#actor.thinking) #tray + canvas.hand3d { z-index: 5 !important } }   /* 残り表53番（12-24）：相手が考え中の間は、手札の層を下の欄（z7）より下げて、吹き出し（下の欄の中）が手札に隠れないように。相手が動いている間は手札を押せないので、押す動きは変わらない */
+@media (min-width: 861px) { .droot.btn-oval.fx-busy:not(.ov-asking) .dock { z-index: 91 } }   /* 残り表50番（12-23）：PCでは下の欄(.dock, sticky z7)が1つの層になり、中の z91 が幕(z90)の下に潜って、押せる見た目の BACK が幕に覆われていた。演出の間だけ欄ごと幕の上に出す（欄は押さない、BACK だけ押せる） */
+.droot.btn-oval.fx-busy:not(.ov-asking) #ovBar * { pointer-events: none !important }
+.droot.btn-oval.fx-busy:not(.ov-asking) #ovBar :is(.ov-l, .ov-ul):not(:disabled), .droot.btn-oval.fx-busy:not(.ov-asking) #ovBar :is(.ov-l, .ov-ul):not(:disabled) * { pointer-events: auto !important }
+/* 窓（CPUの発動の確かめ・チェーンの確かめ）が、下の帯（#ovBar, z41）の下に隠れないよう、帯の分を空けて窓をその上に収める。文が長い時は、カードの文が窓の中でスクロールし、「処理へ」などのボタンはいつも帯の上に見える（残り表4番 12-23：種162・390×714で処理へが押せず止まった） */
+.droot.btn-oval .overlay.ask:not([hidden]):not(.hnb) { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) }
+.droot.btn-oval .overlay.ask:not([hidden]):not(.hnb) .ask-box { max-height: 100% }
+@media (min-width: 861px) { .droot.btn-oval .overlay.ask:not([hidden]):not(.hnb) { padding-bottom: 142px } }
 .droot.ov-picking #chain.ch-holo .ch-row, .droot.ov-picking #chain.ch-holo .ch-tx, .droot.ov-picking #chain.ch-holo .ch-more { display: none }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
 @media (prefers-reduced-motion: reduce) { .ch-holo::before { animation: none } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
@@ -878,12 +937,14 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .hn-info b { font-family: var(--display); font-weight: 700; font-size: 16px }
 .hn-info small { color: var(--sub); font-size: 12px; font-weight: 700 }
 .hn-info p { margin: 2px 0 0; font-size: 13px; font-weight: 600; line-height: 1.5; max-height: 6.2em; overflow: auto }
+.hn-info p.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent) } /* 残り表39：下に続きがある間だけ、下の端をぼかす */
 .fan-layer.hn .fan-btns .btn { min-height: 44px; min-width: 120px; font-weight: 800 }
 /* 押したカードの効果 */
 .fan-info { width: min(560px, calc(100% - 24px)); background: var(--panel); color: var(--ink); border: 2px solid var(--edge); border-radius: 14px; box-shadow: 3px 3px 0 var(--edge); padding: 8px 12px; display: grid; gap: 2px; flex: none; margin-top: 6px }
 .fan-info b { font-family: var(--display); font-size: 15px }
 .fan-info small { color: var(--sub); font-size: 11px }
 .fan-info p { margin: 2px 0 0; font-size: 12px; line-height: 1.55; max-height: 7.8em; overflow: auto }
+.fan-info p.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent) } /* 残り表39：下に続きがある間だけ、下の端をぼかす */
 .fan-info .fan-hint { font-size: 11px; font-weight: 700; color: var(--me) }
 /* サーチ（デッキから選ぶ）：墓地と同じ扇の左右スクロール（No.4）。真ん中のカードを押すと選ぶ。選べないカードは後ろの扇に薄く */
 .fan-layer > .fan-car { flex: none; width: 100%; margin: 0; padding-top: 18px; padding-bottom: 22px; --pw: clamp(120px, 38vw, 190px) }
@@ -912,11 +973,12 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .optlist.cards { display: flex; gap: 10px; overflow-x: auto; overflow-y: visible; max-height: none; scroll-snap-type: x mandatory; padding: 10px 2px 8px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain }
 .opt.cardopt { flex: 0 0 auto; width: 104px; scroll-snap-align: center; align-items: center; text-align: center; padding: 6px; gap: 3px; position: relative; min-height: 0; border-radius: 12px }
 .opt.cardopt > .card { position: relative; width: 100%; font-size: 8.5px; pointer-events: none }
-.opt.cardopt small { font-size: 11px; line-height: 1.3; color: var(--ink); font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; width: 100% }
+.opt.cardopt small { font-size: 11px; line-height: 1.3; color: var(--ink); font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; /* 12-24：長い名前（ライトロード・ハンター ライコウ）が2行で切れていた */ -webkit-box-orient: vertical; overflow: hidden; width: 100% }
 .opt.cardopt small.wh { font-weight: 500; color: var(--sub); font-size: 10px }
 .opt.cardopt .on-mark { position: absolute; top: 2px; right: 2px; z-index: 3; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); border: 2px solid var(--edge); font-weight: 900; line-height: 20px; display: none }
 .opt.cardopt.on .on-mark { display: block }
 .opt.cardopt.on > .card { box-shadow: 0 0 0 3px var(--accent) }
+@media (min-width: 861px) { .optlist.cards { flex-wrap: wrap; gap: 8px; overflow-x: hidden; overflow-y: auto; max-height: max(220px, calc(100dvh - 390px)); scroll-snap-type: none; padding: 10px 4px 8px; overscroll-behavior: contain } .opt.cardopt { width: calc((100% - 16px) / 3); box-sizing: border-box; padding: 6px 4px } }   /* 12-29 PC：右の欄で札が横にはみ出し、3枚目が切れ4枚目が画面の外だった（マウスでは横に送れない）。3枚ずつ折り返し、多い時は欄の中を縦に送る（決定が画面の外へ出ない） */
 /* ロックオンの照準 */
 .fx-lock { position: fixed; z-index: 30; pointer-events: none; border-radius: 50%; border: 3px solid var(--lc); box-shadow: 0 0 12px var(--lc), inset 0 0 12px var(--lc);
   background: radial-gradient(circle, transparent 46%, transparent 47%), linear-gradient(var(--lc), var(--lc)) center / 3px 100% no-repeat, linear-gradient(var(--lc), var(--lc)) center / 100% 3px no-repeat;
@@ -959,6 +1021,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 #stopBtn[aria-pressed="true"] { background: var(--accent); border-color: var(--edge); color: var(--accent-ink) }
 /* 見出し：サイトと同じ赤い斜めの帯 */
 .top { border-bottom: 2px solid var(--line) }
+/* 残り表46（12-23）：演出の間・窓を開いている間は、上の帯だけが白く残って見えた（「T7」が白い帯で切れて見える）。その間は帯の背景を暗い色にして、字を明るくする（透明にすると明るい卓の上で字が消えた） */
+.droot:is(.fx-busy, .fx-stage, :has(.overlay:not([hidden]):not(.hnb))) .top { background: rgba(8, 16, 36, .82); border-bottom-color: transparent; color: #e8f0ff; transition: background-color .2s ease }
 .top h1 { font-weight: 700; font-size: 16px; color: #fff; background: var(--opp); border: 2px solid var(--edge); padding: 1px 12px; box-shadow: 3px 3px 0 var(--edge); transform: skewX(-8deg); margin-left: 4px }
 #phases li button, #phases li span { border-radius: 8px; border: 1.5px solid var(--line); font-family: var(--num); letter-spacing: .04em }
 #phases li.cur span { background: var(--accent); border: 2px solid var(--edge); color: var(--accent-ink); box-shadow: 2px 2px 0 var(--edge) }
@@ -976,6 +1040,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 /* デュエルマット（緑のまま）を外枠で囲む */
 #board { border: 2px solid var(--edge); box-shadow: 4px 4px 0 var(--edge), inset 0 0 0 1px color-mix(in srgb, var(--mat-line) 40%, transparent) }
 .pile .cnt { border: 1.5px solid var(--edge); font-family: var(--num); font-weight: 600 }
+#board.tilt-play .pile .cnt { visibility: hidden } /* 残り表121（先輩 12-27）：45度の演出の間は山の数字を隠す（画面の外へはみ出していた）。ふだんの角度に戻り終わったら出す */
 .badge { border: 1px solid var(--edge) }
 /* 操作ドック・パネル・メニュー */
 .dock { border: 2px solid var(--edge); border-bottom: none; box-shadow: 0 -2px 0 color-mix(in srgb, var(--edge) 25%, transparent) }
@@ -1004,7 +1069,11 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .ctr .orbs { display: inline-flex; gap: 2px }
 .ctr .orbs i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .18); border: 1px solid rgba(201, 167, 255, .55) }
 .ctr .orbs i.on { background: radial-gradient(circle at 35% 35%, #fff, #c9a7ff 55%, #7f57d8); border-color: #e9dcff; box-shadow: 0 0 5px #c9a7ff }
+/* 残り表33（12-23）：傾けた卓では、フィールドゾーンの列は画面の端から半分外へ出る。数（時計など）を札の真ん中から内側へ伸ばして、画面の中に残す（相手の列は右の端・自分の列は左の端） */
+#board[data-tilt] .fz.opp .ctr { left: auto; right: 50%; transform: none } #board[data-tilt] .fz:not(.opp) .ctr { left: 50%; transform: none }
 .ctr.turns { background: color-mix(in srgb, var(--accent) 92%, #000); color: var(--accent-ink) }
+/* 先輩 12-22「元々のカウンターのUIは手札を閉じた時に反映、通常時はおはじき」：魔力カウンターの数字の帯は、手札を閉じた時（卓を見る形）だけ出す。ふだんは卓の立体のおはじき（lab-table3d.js）が数を見せる */
+.droot[data-marbles]:not(.hv-look) .ctr.magic { display: none }
 .ctr.magic.ready { animation: ctrIn .35s ease-out, ctrPulse2 1.2s ease-in-out infinite }
 @keyframes ctrPulse2 { 50% { box-shadow: 1px 1px 0 var(--edge), 0 0 10px #c9a7ff } }
 .ctr.turns.ready { background: #ff8ad8; color: #2a0b22; animation: ctrIn .35s ease-out, ctrPulse 1.4s ease-in-out infinite }
@@ -1032,7 +1101,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 /* 名前の板 */
 :is(#board, .fly-layer) .zone > .card:not(.back) .top { display: flex; left: 5%; right: 5%; top: 3.6%; height: 9.2%; padding: 0 .08em 0 .1em; gap: .05em; align-items: center; border-radius: .03em; border: .02em solid rgba(0,0,0,.7);
   background: linear-gradient(180deg, rgba(255,236,190,.55), rgba(255,220,150,.15) 45%, rgba(0,0,0,.12) 55%, rgba(255,220,150,.2)); box-shadow: inset 0 0 .06em rgba(0,0,0,.4) }
-:is(#board, .fly-layer) .zone > .card:not(.back) .top .n { font-family: 'Shippori Mincho B1', var(--body), serif; font-weight: 800; font-size: .5em; line-height: 1; color: #151210; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: clip; display: block }
+:is(#board, .fly-layer) .zone > .card:not(.back) .top .n { font-family: 'Shippori Mincho B1', var(--body), serif; font-weight: 800; font-size: calc(.5em * min(1, 11.5 / var(--nl, 1))); line-height: 1; color: #151210; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: clip; display: block }
 :is(#board, .fly-layer) .zone > .card.f-spell .top .n, :is(#board, .fly-layer) .zone > .card.f-trap .top .n { color: #fff; text-shadow: 0 .03em 0 rgba(0,0,0,.7) }
 /* 属性：金の輪に色の玉と一文字 */
 :is(#board, .fly-layer) .zone > .card:not(.back) .at { width: 2.5em; height: 2.5em; line-height: 2.5em; font-size: .29em; padding: 0; border: none; border-radius: 50%; flex: none; text-align: center; color: #fff; font-weight: 800; text-shadow: 0 0 .25em #000;
@@ -1058,6 +1127,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad { position: static; border: none; display: flex; align-items: center; justify-content: center; gap: .08em; font-family: var(--num); font-weight: 700; line-height: 1; letter-spacing: -.03em; text-shadow: none; white-space: nowrap; font-size: 1em }
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad i { display: none }
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad > span:first-child { font-size: 1.5em; color: #fff3d4; text-shadow: 0 0 .1em rgba(255,200,90,.5) }
+@media (min-width: 861px) { :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad { font-size: 1.5em } }   /* 残り表42番（12-23）：PCで、場の札の攻守の数字が小さすぎる（約4.7px）。PCだけ1.5倍にする（スマホは変えない） */
+@media (max-width: 860px) { :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad { font-size: 1.25em } }   /* 残り表61番（12-23）：スマホ(390)で場の札の攻守の数字が約5pxで読めなかった（ラーの上がった数字など）。PCの約1.5倍と同じ考えで、スマホは約1.25倍（札の幅に収まる範囲） */
+.droot :is(#board, #tray, #hand0, canvas.hand3d, #ovBar, .dock, .overlay) { -webkit-user-select: none; user-select: none } .droot .overlay > .box { -webkit-user-select: text; user-select: text }   /* 12-24 CODE：PCで手札・卓からドラッグすると、窓の文が選ばれて青くなった。ドラッグを始めた所が卓・手札・下のボタン・窓の後ろの暗い所なら選びを始めない（窓の中から始めれば文は選べる） */
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad > span:last-child { font-size: 1em; color: #cdb27c }
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad > span:last-child::before { content: "/"; color: #8a7650; margin-right: .06em; font-size: .85em }
 :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad .up { color: #8dffb0 !important } :is(#board, .fly-layer) .zone > .card:not(.back) .tb .ad .dn { color: #ff9a9a !important }
@@ -1158,6 +1230,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .tg-ring { fill: none; stroke-width: 3; stroke-dasharray: 6 4; animation: aimDash .6s linear infinite }
 /* ダメージの数字（動かさずに少しの間だけ出す） */
 .dmg-num { position: fixed; transform: translate(-50%, -50%); z-index: 34; pointer-events: none; color: #ff6b6b; font: 700 34px/1 Oswald, var(--display, sans-serif); -webkit-text-stroke: 4px #1a0a0a; paint-order: stroke fill }
+.droot:has(.fx-banner.win, .fx-banner.lose) .dmg-num { opacity: 0; transition: opacity .25s ease-out } /* 170番（画面係X 12代目 12-27）：決着の帯「あなたの負け…」が出たら、最後のダメージの数字は帯の真ん中に重ねず、すっと消す（数字は帯の前に0.4〜0.5秒だけ出ている） */
+.droot.end-wait .dock-status { visibility: hidden } /* 170番：決着の帯・最後のセリフの間は、PCの手札の上の札「あなたの負け／あなたのLPが0になった」を出さない（帯と同じことを同時に言う。結果の窓が同じことを言う。#result と同じ扱い） */
 .fan-layer.topreveal { justify-content: center; overflow: hidden }
 .topreveal .fan-head { background: rgba(0,0,0,.6); border-radius: 10px; padding: 6px 12px }
 .fan-layer.topreveal > .fan-head { margin-top: auto }
@@ -1193,12 +1267,34 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .pm.sel { filter: drop-shadow(0 0 6px var(--pm-sel-glow, var(--me))) drop-shadow(0 2px 2px rgba(0,0,0,.55)); animation: none }
 .pm.sel > i { background-image: var(--pm-sel, linear-gradient(135deg, #fff 0%, #bfe4ff 30%, var(--me) 100%)) }
 @keyframes pmBob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+/* 残り表130（先輩 12-25 iPhone「ダイヤがまだ透けてる」「小さく立体的にして」・画面係Y・130b）：盤のマスのダイヤは、マスの上へはみ出させず、マスの中に置く。
+   盤は preserve-3d なので、iPhone はマスどうしの重なりを奥行きで決める。はみ出した所が上の段の札と重なると、その札の裏に潜っていた。マスの中なら、ほかのマスと重ならず、奥行きの順に頼らない（マスの中の重なりは z-index のまま）。
+   大きさは札の幅の約3分の1（マスの cqw）。上の端から3px、揺れは下へ3pxまで（マスの外へ出ない）。光と影は結晶の絵そのもの（pickmark.js）に描いてあるので、filter は使わない */
+#board > .zone > .pm { top: 3px; width: 38cqw; height: calc(38cqw * 4 / 3); margin-left: -19cqw; animation: pmBobIn 1.4s ease-in-out infinite }
+@keyframes pmBobIn { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(3px) } }
+.pm, .pm.sel, .fan-area .card.picked > .pm { filter: none }
 @keyframes pmSpin { from { background-position: 0 0 } to { background-position: var(--pm-end, -720px) 0 } }
 @media (prefers-reduced-motion: reduce) { .pm, .pm > i { animation: none } }
+/* 先輩 12-24「ダイヤが枠より下になっているのを修正。」・「青い枠が被っている」（iPhone）：盤が立体（preserve-3d）の時、iPhone は z-index ではなく奥行きで重なりを決めるので、
+   上の段のマスの枠・札が、下の段のマスから上へ浮くダイヤ・光る枠の上に描かれていた。印や光る枠の付いたマスだけ、ほんの少しだけ手前（translateZ）へ出す。画面で下の段ほど手前（--zr）。
+   平らな盤の時は z-index で同じ順にする。どちらも盤（#board）の中だけの順（盤のマス ＜ 印・枠 ＜ 手札・扇 ＜ 窓）。即時修正担当 */
+#board > .st.opp { --zr: 1 } #board > .mz.opp { --zr: 2 } #board > .mz:not(.opp) { --zr: 3 } #board > .st:not(.opp) { --zr: 4 }
+#board > :is(.opp[data-pile$=":deck"], .opp[data-pile$=":extra"]) { --zr: 0 } #board > :is(.opp[data-pile$=":gy"], .fz.opp) { --zr: 1 } #board > [data-pile$=":banished"] { --zr: 2 }
+#board > :is(.fz:not(.opp), :not(.opp)[data-pile$=":gy"]) { --zr: 3 } #board > :is(:not(.opp)[data-pile$=":extra"], :not(.opp)[data-pile$=":deck"]) { --zr: 4 }
+#board > .zone:is(.pm-host, .zone-pick, .aim-ok, .aim-hover, :has(> .card:is(.fp-on, .fp-sel, .can, .sel, .atk-src))) { z-index: calc(2 + var(--zr, 0)); transform: translateZ(calc(.25px + var(--zr, 0) * .25px)) }
+/* 残り表174（即時修正担当 12-28・WebKit）：置き場（デッキ・EX・墓地・除外）の数字と名前は、画面の外へはみ出さないよう隣のマスの上へ寄せてある（board-tilt.js keepTags）。
+   隣のマスが選べる・光る時に手前へ出ると、寄せた数字がそのマスの札の裏になっていた。置き場は、光るマス（いちばん手前で 1.25px・z-index 6）より少しだけ手前に置く（見た目は変わらない。置き場の札がほかのマスへ重なる所は無い） */
+#board > .zone.pile { z-index: 7; transform: translateZ(1.5px) }
+/* 同じ形で、盤のいちばん下の段（手前に傾いた所）が手札の上に描かれないよう、手札の台と手札の厚みの面を奥行きでも盤より前に置く（見た目は変わらない） */
+.droot.hn-on :is(#tray, canvas.hand3d) { translate: 0 0 400px }
+/* CODE 13:00 の決め：相手の手札の扇（.hn-ofan）が、相手の列の選べるダイヤ・札を隠す。相手の列から選ぶ間だけ、扇を薄くして、選べる物を先に見せる（扇の場所・形は変えない） */
+.droot:has(#board > .opp:is(.pm-host, .zone-pick, .aim-ok), #board > .opp > .card:is(.fp-on, .fp-sel, .atk-src)) .hn-ofan { opacity: .28; transition: top .45s cubic-bezier(.2,.9,.25,1), opacity .2s }
 .zone-tip.top-line { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 12px; left: 332px; transform: none; max-width: max(380px, calc(100vw - 332px - 160px)); padding: 5px 18px; z-index: 60 }
 .zone-tip.top-line small { overflow-wrap: anywhere }
+.dock.pc-pend .dock-status { visibility: hidden } /* 残り表100：PCで自分が選ぶ間、卓の下の案内は出さない（右の欄に同じ案内） */
 .zone-tip .fp-btns { display: flex; gap: 8px; justify-content: center; margin-top: 6px }
 .zone-tip .fp-btns .btn { min-height: 36px; pointer-events: auto }
+.zone-tip .fp-btns .btn:not(.primary) { color: #fff; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.55); font-weight: 800; min-width: 120px } /* 残り表95：［選ばない］が白い地に白い文字で読めなかった。手札の扇の［ひとつ戻す］と同じ、暗い帯の上の白い文字・白い枠 */
 .zone-tip b { font-size: 14px } .zone-tip small { font-size: 11px; font-weight: 600; opacity: .85; overflow-wrap: anywhere }
 .mill-layer { position: fixed; inset: 0; z-index: 30; background: rgba(6,14,10,.55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: none }
 .mill-head { display: grid; justify-items: center; gap: 2px; color: #fff; text-align: center }
@@ -1432,6 +1528,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot .btn.ghost { box-shadow: none !important }
 .droot .su-deck { border: 1px solid var(--line) !important; border-radius: 6px !important; background: var(--panel) !important; box-shadow: none !important }
 .droot .su-deck.on { border: 2px solid var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, var(--panel)) !important }
+/* 残り表44（12-23）：オンラインの部屋で「公式試合・練習」の選んだ方が、決める橙のボタンと同じ色で見分けられなかった。選んだ方は、準備のデッキを選んだ時と同じ印（橙の枠と薄い色）にする */
+.droot .net-modes .btn.net-mode.on { border: 2px solid var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, var(--panel)) !important; color: var(--ink) !important }
 .droot .box { border: 1px solid var(--line) !important; border-radius: 8px !important; box-shadow: var(--shadow) !important }
 .droot .pstrip { border: 1px solid var(--line) !important; border-radius: 6px !important; box-shadow: none !important }
 .droot .pstrip.me { border-left: 4px solid var(--accent) !important } .droot .pstrip.opp { border-left: 4px solid var(--opp) !important }
@@ -1457,6 +1555,8 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 
 /* 選ぶボタンは、全部横長の長方形を縦に1列（12-11 先輩） */
 .droot .su-grid, .droot .net-modes { grid-template-columns: minmax(0, 1fr) }
+/* 残り表31（12-23）：縦の短い画面（664・714）で、オンラインの部屋の［つなぐ］が窓の下にはみ出した。窓を画面の高さいっぱいまで使い、すき間を少し詰める（文・ボタン・並びはそのまま） */
+@media (max-height: 760px) { .droot #netDlg .net-box { max-height: 100% } .droot #netDlg .net-key { padding: 6px 10px; margin: 6px 0 } .droot #netDlg .net-key b { font-size: 28px; line-height: 1.15 } .droot #netDlg .net-q { margin: 8px 0 4px } .droot #netDlg .net-row { margin: 4px 0 } .droot #netDlg .net-modes .btn { min-height: 44px } .droot #netDlg .net-wide { min-height: 44px; margin-top: 6px } }
 .droot .su-deck { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-content: center; align-items: center; min-height: 58px; padding: 8px 16px }
 .droot .su-deck b { grid-column: 1; font-size: 16.5px }
 .droot .su-deck small { grid-column: 1; font-size: 12px; font-weight: 700 }
@@ -1472,6 +1572,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot .ask-head .ask-tag { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: #fff; background: var(--accent) }
 .droot .ask-head .ask-tag.k-trap { background: #993556 } .droot .ask-head .ask-tag.k-spell { background: #0f6e56 } .droot .ask-head .ask-tag.k-mon { background: #b4561a }
 .droot .ask-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.droot .ask-card.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent) } /* 残り表32：下に続きがある間だけ、下の端をぼかす */
 .droot .ask-face { --cw: clamp(118px, 34vw, 210px); width: var(--cw); font-size: calc(var(--cw) / 8); pointer-events: none; box-shadow: 0 10px 26px rgba(0,0,0,.45); animation: askIn .32s cubic-bezier(.2,.8,.2,1) both }
 @keyframes askIn { from { transform: scale(.7) translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .droot .ask-face { animation: none } }
@@ -1545,7 +1646,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .cpu-eff-ok { display: block; margin: 8px 0 0 auto; min-height: 40px; padding: 6px 20px; border-radius: 999px; border: 2px solid var(--edge); background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 800; cursor: pointer }
 .cpu-eff b { display: block; font-size: 15px; font-weight: 800 } .cpu-eff small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin: 1px 0 4px } .cpu-eff p { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5 }
 /* 決着の帯：卓の下の段に置くと、大きくした卓と手札の下に埋もれる（先輩 12-17「表示が埋もれていた」）。卓と同じ段の真ん中＝フェイズの枠の所に重ねて、いつも手前に出す */
-.droot:has(#result:not([hidden])) #hand1 { grid-row: 2 } .droot:has(#result:not([hidden])) #board { grid-row: 3 }
+.droot:has(#result:not([hidden])) #hand1 { grid-row: 2 } .droot:has(#result:not([hidden])) #board { grid-row: 3 } /* 自分の手札は卓の下のまま（決着の後に、空いた1段目＝卓の上へ動いて見えた。残り表54番）。チェーン・手札・下のボタンは段の番号を決めず、卓の後に順に並べる（番号を決めると、隠れたチェーンの段が空いて間が8px増え、手札が下へずれた。残り表208番） */
 .droot:has(#result:not([hidden])) .phase-axis { visibility: hidden } /* 決着のあとは、フェイズの枠の代わりに帯を出す */
 #result:not([hidden]) { grid-row: 3; grid-column: 1 / -1; align-self: center; justify-self: center; position: relative; z-index: 6; width: max-content; max-width: 88%; padding: 6px 16px; font-size: 15px; line-height: 1.35; text-wrap: balance }
 /* ===== 先輩 12-17：相手のセリフは画面の一番上（LP・時計・相手の手札・3Dの札に重ねない）。LP・時計は縦を縮める ===== */
@@ -1624,6 +1725,7 @@ ${HV_MARKUP}
       <label class="check" id="hideOppRow"><input type="checkbox" id="hideOpp"> 2人対戦で、自分の番でない人の手札を隠す</label>
       <label for="first">先攻<select id="first"><option value="0">あなた</option><option value="1">相手</option><option value="r">ランダム</option></select></label>
       <label for="chainMode">発動するか聞くタイミング<select id="chainMode"><option value="auto">相手が動いた時だけ（おすすめ）</option><option value="always">自分が発動できる時はいつも</option><option value="never">聞かない（✋を押した時だけ）</option></select></label>
+      <label for="chainWait">発動するかの確認の待ち方（相手の番のフェイズで、発動できる伏せ札がある時）<select id="chainWait"><option value="timed">2.5秒で流れる（おすすめ）</option><option value="wait">無限に待つ（押すまで流れない）</option></select></label>
       <label for="fxMode">攻撃の演出<select id="fxMode"><option value="full">あり</option><option value="short">短く（2倍速）</option><option value="none">なし</option></select></label>
       <label for="cpuSpeed">CPUの速さ<select id="cpuSpeed"><option value="slow">ゆっくり</option><option value="normal" selected>ふつう</option><option value="fast">はやい</option></select></label>
     </div>
@@ -1637,7 +1739,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261222-0009</p>
+    <p class="menu-note ver">版：20261230-1142</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">

@@ -8,7 +8,7 @@
 //  サブオブジェクト＝字（太いまま。光は字の外側だけ。内側は単色）
 //  メインエフェクト＝押した時：ばねで少し沈んでから戻る、面を光の波が広がる、輪が2重に広がる
 // 光源・環境マップ・後処理なし（加算の板と点だけ）。iPhoneで重くしない。
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+import * as THREE from './three.module.min.js';
 
 const A = 172, B = 43, R = 52;          // 楕円の半幅・半高（縦:横＝1:4）、正円の半径（px）
 

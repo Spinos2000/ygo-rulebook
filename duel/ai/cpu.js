@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261222-0009-779ef72e1a';
+import { applyAction, legalActions, fieldCards, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261230-1142-986b6ed161';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -28,12 +28,27 @@ export const DEFAULT_WEIGHTS = {
   threatW: 0.5,         // 相手の次のバトルで受ける損害（LPと倒されるモンスター）の重み。相手の手札・伏せカードで変わるので割り引く
   lethal: 20000,        // 相手の場のモンスターだけで次のバトルで負ける盤面の減点
   doomed: 0.15,         // エンドフェイズに全て破壊される（ユベル－Das Abscheulich Ritter など）モンスターの価値の割合
+  toonWorld: 1000,      // 自分の場に表側の「トゥーン・ワールド」がある（トゥーンの特殊召喚・直接攻撃の土台。払った1000LPを取り戻す分）
+  toonAtk: 0.35,        // 「トゥーン・ワールド」の下で、相手に表側のトゥーンがいない時、自分の表側トゥーンの攻撃力ごとの価値（毎ターン直接攻撃できる）
+  toonAreaDup: 1500,    // 「レベル制限B地区」を2枚並べる減点（1枚ごと）
+  toonAreaStall: 500,   // B地区が相手のLV4以上を守備に縛っている価値（体ごと・2体まで）
+  toonAreaLock: 900,    // B地区が自分のLV4以上のトゥーンを守備にして直接攻撃を止める減点（体ごと。ワールドがある時）
+  toonBigHand: 400,     // B地区が無い時の、手札のブルーアイズ・トゥーン・ドラゴンとトゥーン・デーモン（出して押し切る）
+  toonSetTrap: 220,     // 伏せたマジック・ガードナー・耐える罠（トゥーンの回し方：序盤は札を伏せて耐える）。手札のままだと「出さない方が高い」点数になり、手札に溜まっていた
+  toonWorldHand: 600,   // 場にトゥーン・ワールドが無い時の、手札のトゥーン・ワールド1枚の価値（もくじでワールドを取らず、出せない大型を取って負けていた。dno15 総当たり 21.8%→29.6%、12-22）
+  toonGuard: 400,       // マジック・ガードナーのカウンター（効果で破壊されない）を、ワールド・強者の苦痛に置いた時の加点（1枚につき最大2つまで）
+  pendingHand: 0.9,     // 封印の黄金櫃などで除外し、あとで手札に戻る札の価値（手札の何割か）。数えていないと「手札が1枚減るだけ」に見え、黄金櫃を27回中1回しか使わなかった（12-23）
+  setCap: 2,            // 自分の伏せ札（魔法・罠ゾーンの裏側）を、満額で数える枚数。相手のハーピィの羽根帚・大嵐がまだ墓地・除外に見えていない時（全デッキに入っている）
+  setCapClear: 3,       // 相手の羽根帚・大嵐が墓地・除外に見えた後の枚数
+  setOver: 0.4,         // それより多い伏せ札の価値の割合（罠480×0.4＝192 ＜ 手札360：3枚目からは手札に残す。先輩 12-23「CPU魔法罠伏せすぎじゃない？」）
   margin: 30,           // これ以上良くならない行動はしない
   previewMix: 0,        // メインフェイズ1の判断で、その後のバトルの結果をどれだけ混ぜるか（0〜1）
 };
                                              
 
                              
+                                                              
+                        
                                          
                  
                       
@@ -64,6 +79,80 @@ function cardValueOnField(s           , uid        , viewer          , w        
   if (c.zone === 'fzone') return w.fieldSpell;
   if (d.subtype === '永続' && c.equippedTo === null) return w.contST;
   return w.faceUpST;
+}
+
+/** トゥーン・ワールド（4798）が自分の場に表側であると、自分のトゥーンは特殊召喚でき、相手にトゥーンがいなければ直接攻撃できる（公開情報だけで数える） */
+function toonBonus(s           , p          , viewer          , w         )         {
+  if (!w.toonWorld) return 0;
+  const faceUpST = spellTrapsOf(s, p).filter(u => s.cards[u].faceUp);
+  const world = faceUpST.some(u => s.cards[u].code === '4798');
+  const area = faceUpST.filter(u => defOf(s, u).name === 'レベル制限B地区').length; // B地区は守備表示にする効果。自分のLV4以上も守備にするので、「外す」が回し方の一部
+  const isToon = (u        ) => isFaceUpMonster(s, u) && defOf(s, u).name.includes('トゥーン');
+  let v = 0;
+  // トゥーンのデッキ（自分のカードにトゥーン・ワールドがある）だけ。前はどのデッキでもミラーフォース・魔法の筒・和睦などの伏せに足していて、
+  // 伏せ札の価値が手札の約2倍になり、全デッキが罠を全部伏せていた（先輩 12-23「CPU魔法罠伏せすぎじゃない？」）
+  if (p === viewer && hasToonWorld(s, p)) for (const u of spellTrapsOf(s, p)) if (!s.cards[u].faceUp && TOON_SET.test(defOf(s, u).name)) v += w.toonSetTrap; // 自分の伏せ札だけ（相手の伏せ札は見ない）
+  for (const u of faceUpST) if (s.cards[u].code === '4798' || defOf(s, u).name === '強者の苦痛') v += Math.min(s.cards[u].counters.guard ?? 0, 2) * w.toonGuard; // カウンターが置かれた枚数（公開情報）
+  if (area > 1) v -= (area - 1) * w.toonAreaDup; // 2枚目以降は意味がない
+  if (area > 0) {
+    // 序盤：相手のLV4以上の攻撃役を守備に縛る間は価値がある。中盤：自分の攻撃役（LV4のゴブリン・ヂェミナイなど）が出そろったら、自分の足かせ
+    const oppBig = monstersOf(s, opp(p)).filter(u => isFaceUpMonster(s, u) && (defOf(s, u).level ?? 0) >= 4).length;
+    const mineLv4 = monstersOf(s, p).filter(u => isToon(u) && (defOf(s, u).level ?? 0) >= 4).length;
+    v += Math.min(oppBig, 2) * w.toonAreaStall - (world ? mineLv4 * w.toonAreaLock : 0);
+  }
+  if (!world) { if (w.toonWorldHand && p === viewer && s.players[p].hand.some(u => s.cards[u].code === '4798')) v += w.toonWorldHand; return v; }
+  const oppToon = monstersOf(s, opp(p)).some(isToon);
+  v += w.toonWorld;
+  if (!oppToon) for (const u of monstersOf(s, p)) if (isToon(u) && s.cards[u].position === 'atk') v += currentStats(s, u).atk * w.toonAtk;
+  // 最後：B地区が無い間は、手札のブルーアイズ・トゥーン・ドラゴンやトゥーン・デーモン（LV6以上）を出して高火力で押し切れる
+  if (area === 0) for (const u of s.players[p].hand) if (['ブルーアイズ・トゥーン・ドラゴン', 'トゥーン・デーモン'].includes(defOf(s, u).name)) v += w.toonBigHand;
+  return v;
+}
+
+/** p の墓地・除外に、表側で「ハーピィの羽根帚」「大嵐」が見えている（公開情報だけ。相手の手札・デッキは見ない） */
+const MASS_REMOVAL = /^(ハーピィの羽根帚|大嵐)$/;
+function massRemovalSeen(s           , p          )          {
+  const pl = s.players[p];
+  return pl.gy.some(u => MASS_REMOVAL.test(defOf(s, u).name)) || pl.banished.some(u => s.cards[u].faceUp && MASS_REMOVAL.test(defOf(s, u).name));
+}
+
+/** p のカード（デッキ・手札・場・墓地すべて）にトゥーン・ワールドがあるか。自分のデッキの中身なので見てよい */
+const toonDeckCache = new WeakMap                            ();
+function hasToonWorld(s           , p          )          {
+  let r = toonDeckCache.get(s.cards);
+  if (!r) { r = [false, false]; for (const c of Object.values(s.cards)) if (c.code === '4798') r[c.owner] = true; toonDeckCache.set(s.cards, r); }
+  return r[p];
+}
+
+/**
+ * CPUが伏せても発動しない札（CPU同士132戦で、伏せて残った回数のうち発動が1割未満。12-24 測定）。伏せると魔法・罠のマスを埋めたまま残るので、手札に残す。
+ * カウンター罠（神の宣告・神の警告・マジック・ジャマー・ネクロバレーの王墓 など）も、払うLPや手札に見合う点数にならず、ほぼ発動しない
+ */
+const CPU_NEVER_USES = /^(バースト・リバース|もの忘れ|おジャマトリオ|闇の取引|復活の墓穴|ディメンション・マジック)$/;
+/** トゥーンの回し方で伏せて耐える札（先輩の回し方） */
+const TOON_SET = /マジック・ガードナー|光の護封剣|威嚇する咆哮|和睦の使者|聖なるバリア|魔法の筒|悪魔の手鏡|魔法効果の矢/;
+/** 伏せ札の合計が上限に届いていても、もう1枚まで伏せてよい札（相手の番に使う意味が大きい物：相手の攻撃を止める・返す罠） */
+const KEY_DEFENSE = /^(聖なるバリア －ミラーフォース－|魔法の筒|和睦の使者|威嚇する咆哮|次元幽閉|奈落の落とし穴|激流葬)$/;
+/** p の場の伏せ札（魔法・罠ゾーンの裏側。装備されたモンスターは数えない）の数 */
+const faceDownSets = (s           , p          ) => s.players[p].szone.filter(u => u !== null && !s.cards[u].faceUp && s.cards[u].equippedTo === null).length;
+/**
+ * 新しく伏せてよいか（先輩 12-23・12-24「CPU魔法罠伏せすぎじゃない？」）：
+ * - CPUが発動しない札は伏せない
+ * - 場の伏せ札の合計は、ふだん setCap 枚まで（相手の羽根帚・大嵐が墓地・除外に見えた後は setCapClear 枚）
+ * - 速攻魔法と、相手の攻撃を止める罠は、相手に次のバトルで攻撃できるモンスターがいる時だけ、もう1枚まで
+ * フィールド魔法はフィールドゾーンに置くので数えない
+ */
+function setAllowed(s           , me          , uid        , w         )          {
+  const d = defOf(s, uid);
+  if (d.kind === 'spell' && d.subtype === 'フィールド') return true;
+  if ((d.kind === 'trap' && d.subtype === 'カウンター') || CPU_NEVER_USES.test(d.name)) return false;
+  // 速攻魔法以外の魔法は、自分のメインフェイズにしか発動できないので、伏せても使い道が無い（今発動できない融合・サイバーダーク・インパクト！などが溜まっていた）。
+  // 手札が7枚以上でエンドフェイズに捨てる時と、トゥーンのデッキの回し方（光の護封剣・マジック・ガードナーを伏せて耐える）だけは伏せてよい
+  if (d.kind === 'spell' && d.subtype !== '速攻' && s.players[me].hand.length <= 6 && !(hasToonWorld(s, me) && TOON_SET.test(d.name))) return false;
+  const n = faceDownSets(s, me), cap = massRemovalSeen(s, opp(me)) ? w.setCapClear : w.setCap;
+  if (n < cap) return true;
+  const key = (d.kind === 'spell' && d.subtype === '速攻') || KEY_DEFENSE.test(d.name);
+  return key && n < cap + 1 && monstersOf(s, opp(me)).some(u => couldAttackNextBattle(s, u));
 }
 
 const handCardValue = (s           , uid        , w         ) => {
@@ -136,8 +225,16 @@ function evalW(s           , viewer          , w         )         {
     const pl = s.players[p];
     let v = 8000 * (1 - Math.exp(-pl.lp / w.lpScale));
     for (const u of monstersOf(s, p)) v += cardValueOnField(s, u, viewer, w) * (wipers.some(x => x !== u) ? w.doomed : 1);
-    for (const u of spellTrapsOf(s, p)) v += cardValueOnField(s, u, viewer, w);
+    let sets = 0;
+    const cap = p === viewer ? (massRemovalSeen(s, opp(p)) ? w.setCapClear : w.setCap) : Infinity;
+    for (const u of spellTrapsOf(s, p)) {
+      const c = s.cards[u];
+      // 自分の伏せ札：cap 枚を超えた分は、まとめて壊される（羽根帚・大嵐）・使い切れない分として割り引く。人の上手な遊び方は2〜3枚まで
+      const over = p === viewer && !c.faceUp && c.zone === 'szone' && c.equippedTo === null && ++sets > cap;
+      v += cardValueOnField(s, u, viewer, w) * (over ? w.setOver : 1);
+    }
     v += p === viewer ? pl.hand.reduce((a, u) => a + handCardValue(s, u, w), 0) : pl.hand.length * w.oppHand;
+    for (const l of s.lingering) if (l.type === 'returnAtStandby' && l.player === p && l.uid != null && s.cards[l.uid]?.zone === 'banished') v += w.pendingHand * (p === viewer ? handCardValue(s, l.uid, w) : w.oppHand);
     for (const u of pl.gy) {
       const d = defOf(s, u);
       if (d.kind === 'monster' && d.frame === 'normal') v += w.gyNormal;
@@ -145,6 +242,7 @@ function evalW(s           , viewer          , w         )         {
     }
     if (pl.deck.length < 4) v -= (4 - pl.deck.length) * 600;
     v -= exposure(s, p, viewer, w);
+    v += toonBonus(s, p, viewer, w);
     score += sign * v;
   }
   return score;
@@ -343,13 +441,49 @@ export function scoreCandidates(s           , opt             = {})            {
   // フェイズを進める行動も、同じ物差し（バトルの結果込み）で比べる
   const base                = advance ? (preview && advance.type === 'nextPhase' && advance.to === 'battle' ? { action: advance, score: T.withBattlePreview(s, turn) } : one(advance)) : null;
   let plays = acts.filter(a => a.type !== 'nextPhase' && a.type !== 'endTurn');
+  // 今発動できる魔法（速攻魔法以外）は、伏せずに発動する。伏せても自分のメインフェイズにしか発動できないので、伏せる意味が無い。
+  // 点数が同じ（伏せてから発動＝発動）だと先に並ぶ「伏せる」を選び、通常魔法まで伏せていた（先輩 12-23「CPU魔法罠伏せすぎじゃない？」）
+  const canAct = new Set(plays.filter(a => a.type === 'activate').map(a => (a                    ).card));
+  plays = plays.filter(a => { if (a.type !== 'setSpellTrap' || !canAct.has(a.card)) return true; const d = defOf(s, a.card); return d.kind !== 'spell' || d.subtype === '速攻'; });
   // バトルフェイズに入る前は、罠・魔法のセットを後回しにする（バトルの結果を見てからメインフェイズ2でセットする）
   if (s.phase === 'main1' && advance?.type === 'nextPhase' && advance.to === 'battle') plays = plays.filter(a => a.type !== 'setSpellTrap');
+  plays = plays.filter(a => a.type !== 'setSpellTrap' || setAllowed(s, me, a.card, T.w));
   plays = plays.slice(0, opt.maxCandidates ?? 60);
   return { list: plays.map(scoreMain), base: base ?? (acts[0] ? { action: acts[0], score: -Infinity } : null), margin };
 }
 
 /** 点数の一番高い行動（何もしない行動は margin だけ有利に扱う） */
+/**
+ * 自分の場の札だけが失われる発動か（12-24 先輩「相手の場にモンスターがいないのに、ブラック・ホールで自分のライコウだけを壊した。おかしいよね？」）。
+ * 発動を処理し終えるまで進め、場から消えた札を数える。発動した札そのものは数えない。
+ * 自分が1枚以上失い、相手が失う数が自分以下なら true（場を全部壊す札は「相手が失う物が多い時だけ」。サイクロンで自分の札を割る手も入る）
+ */
+export function selfLoss(s           , a        , me          )                                          {
+  if (a.type !== 'activate') return null;
+  const before = (p          ) => fieldCards(s, p).filter(u => u !== a.card).map(u => `${u}:${s.cards[u].serial}`);
+  const mine0 = before(me), theirs0 = before(opp(me));
+  if (!mine0.length) return null;
+  let t           ;
+  try { t = applyAction(s, a); } catch { return null; }
+  for (let i = 0; i < 30 && t.winner === null && (t.pending || t.chain.length > 0 || t.window.kind !== 'open'); i++) {
+    try { t = applyAction(t, cpuDecide(t, { depth: 0, planSteps: 0, noWipeGuard: true })); } catch { break; }
+  }
+  const alive = (p          ) => new Set(fieldCards(t, p).map(u => `${u}:${t.cards[u].serial}`));
+  const am = alive(me), at = alive(opp(me));
+  const gone = (list          , now             ) => list.filter(k => !now.has(k) && !(alive(opp(me)).has(k) || alive(me).has(k))).length;
+  return { mine: gone(mine0, new Set([...am, ...at])), theirs: gone(theirs0, new Set([...am, ...at])) };
+}
+/** 場を全部壊す札の発動か（ブラック・ホール・激流葬・混沌帝龍など。「自分フィールドの」だけを壊す札は入れない） */
+export function isWipe(s           , a        )          {
+  if (a.type !== 'activate') return false;
+  const e = (scriptOf(s, a.card).effects ?? []).find(x => x.id === (a                       ).effect) ?? (scriptOf(s, a.card).effects ?? [])[0];
+  return !!e && /^フィールドの(他の)?(モンスター|カード)を全て破壊/.test((e.label ?? "").replace(/^[①-⑩]：/, "").replace(/^[^、]*、(?=フィールド)/, ""));
+}
+/** 12-24 CODEの決め：場を全部壊す札は、相手の場の札が自分より多く減る時だけ使う（相手の場にモンスターが0の時、墓地をそろえるためには使わない。
+ * 墓地をそろえる手は、戦闘・リリース・コストなど、ほかの道を先にする。そのターンに勝ちきれる時は、levelThink の先の「とどめ」が先に選ぶ）。
+ * 場を全部壊す札でない手（次の召喚の準備になる手など）は、ここでは外さない */
+export const selfLossBad = (s           , a        , r                                         ) => !!r && isWipe(s, a) && r.theirs <= r.mine;
+
 export function pickBest(set           )         {
   let best = set.base, bestScore = set.base ? set.base.score + set.margin : -Infinity;
   for (const c of set.list) if (c.score > bestScore) { bestScore = c.score; best = c; }
@@ -365,6 +499,8 @@ export function cpuDecide(s           , opt             = {})         {
     for (const c of set.list) if (c.score > bs) { bs = c.score; best = c; }
     return best ? best.action : { type: 'answer', value: defaultAnswer(s, s.pending.request) };
   }
+  // 12-24：場を全部壊す札で、相手の場が自分より減らない手は、ほかに手がある時は選ばない（先輩「このブラックホールはなに？」・144番）
+  if (!opt.noWipeGuard) { const me = actorOf(s); const bad = set.list.filter(c => isWipe(s, c.action) && selfLossBad(s, c.action, selfLoss(s, c.action, me))); if (bad.length && (set.base || set.list.length > bad.length)) return pickBest({ ...set, list: set.list.filter(c => !bad.includes(c)), base: set.base && bad.includes(set.base) ? undefined : set.base }); }
   return pickBest(set);
 }
 

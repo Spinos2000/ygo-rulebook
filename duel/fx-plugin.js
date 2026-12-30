@@ -184,7 +184,16 @@ export function createFxPlugin(deps = {}) {
   const loaded = new Map(); // 読み終わった「残る演出」の部品（カード名 → mod）。ひとつ戻した時などに、すぐ出し直す
   const log = (...a) => { try { (deps.log || console.warn)('[演出の差しこみ口]', ...a); } catch { /* 記録できなくても続ける */ } };
 
-  const loadTable = () => tablePromise ||= withTimeout(importer(url(TABLE_FILE)), loadMs, '表').then(m => table = (m && m.default) || {}).catch(e => { log('表を読めない→今の演出', e && e.message); return table = {}; });
+  /* 表が loadMs（2.5秒）で読めなくても、読み込みは続ける。後から読めたら、覚えていた「出せない」を捨てて、以降の演出（墓地・召喚・発動）を戻す
+     （12-29 先輩「リリースのエフェクトってちゃんと出てる？」：新しいブラウザの1回目は、表が2.5秒を越えると、その対戦じゅう3Dの演出が全部出ず今の動きだけになっていた） */
+  const loadTable = () => tablePromise ||= (() => {
+    const imp = Promise.resolve(importer(url(TABLE_FILE)));
+    return withTimeout(imp, loadMs, '表').then(m => table = (m && m.default) || {}).catch(e => {
+      log('表を読めない→今の演出（読み込みは続ける）', e && e.message);
+      imp.then(m => { table = (m && m.default) || {}; castPromise = gravePromise = summonPromise = glowPromise = linkPromise = chainPromise = null; parts.clear(); log('表が後から読めた→演出を戻す'); }, () => {});
+      return table = {};
+    });
+  })();
   const rowOf = name => {
     const r = table && table[name];
     if (!r || typeof r !== 'object' || r.off || !r.part || (table.__off === true)) return null;
@@ -248,7 +257,7 @@ export function createFxPlugin(deps = {}) {
       const cards = o.cards.map(c => {
         const d = c.d || null, owner = c.owner ?? 0, code = d ? String(d.code ?? d.name) : null;
         if (code) defs.set(code, d);
-        const x = { uid: c.uid, code, type: d?.kind || 'monster', seat: owner, zone: c.zone || now.cards[c.uid]?.zone || null };
+        const x = { uid: c.uid, code, type: d?.kind || 'monster', seat: owner, zone: c.zone || now.cards[c.uid]?.zone || null, ...(c.token ? { token: true } : {}) }; // トークン（墓地へ行かない）は部品が墓地の山の光を出さない
         if (o.kind === 'spent' && !x.zone) x.zone = `${owner}:st:2`;
         if (o.kind === 'discard') { // 手札の札の場所と傾き。見えない札（相手の伏せた手札）は手札の真ん中
           const el = c.uid != null ? root.querySelector?.(`#hand0 [data-uid="${c.uid}"], #hand1 [data-uid="${c.uid}"]`) : null;
@@ -264,11 +273,13 @@ export function createFxPlugin(deps = {}) {
       const host = {
         fx3dRoot: () => root, fx3dView: () => now, fx3dBack: () => deps.backImg(),
         fx3dCard: code => deps.cardImg(defs.get(String(code))), fx3dCardFull: code => deps.cardImg(defs.get(String(code)), undefined, undefined, true),
-        fx3dHide: (uid, back) => view.hide(uid, back), fx3dOverlay: canvas => { root.appendChild(canvas); if (o.kind !== 'mill') hideAll(); },
+        fx3dHide: (uid, back) => view.hide(uid, back), fx3dOverlay: canvas => { root.appendChild(canvas); if (o.kind !== 'mill') hideAll(); requestAnimationFrame(ts => { try { o.onStart?.(ts); } catch { /* 任意 */ } }); }, // onStart(ts)：3Dが卓に出た時。ts＝3Dの時計の始まり（同じ回の requestAnimationFrame の時刻。残り表87：着いた順に墓地の数を足す）
       };
-      const run = graveMod.play({ host, kind: o.kind, cards });
+      const run = graveMod.play({ host, kind: o.kind, cards, ...(o.stag > 0 ? { stag: o.stag } : {}) });
+      const abortG = () => { try { run.stop(); } catch { /* 任意 */ } };
+      aborters.add(abortG);
       playing++;
-      return withTimeout(run.done, maxPlayMs, '墓地の演出').then(() => true, e => { log('墓地の演出の途中で失敗', e && e.message); return true; }).finally(() => { playing--; run.stop(); });
+      return withTimeout(run.done, maxPlayMs, '墓地の演出').then(() => true, e => { log('墓地の演出の途中で失敗', e && e.message); return true; }).finally(() => { playing--; aborters.delete(abortG); run.stop(); });
     } catch (e) { log('墓地の演出を出せない', e && e.message); return Promise.resolve(false); }
   }
   /* ---------- 普通の召喚の演出（表の __summon の部品。12-14 演出） ----------
@@ -306,7 +317,7 @@ export function createFxPlugin(deps = {}) {
         const secret = o.kind === 'set' && (side === 1 || !!hand?.classList.contains('back')); // 中身を見せないセット
         const code = c.d && !secret ? String(c.d.code ?? c.d.name) : null;
         if (code) defs.set(code, c.d);
-        const x = { uid: c.uid, code, seat: side, zone, atk: c.atk ?? c.d?.atk, def: c.def ?? c.d?.def, rect: c.rect, angle: c.angle, ...(c.from ? { from: c.from } : {}) };
+        const x = { uid: c.uid, code, seat: side, zone, atk: c.atk ?? c.d?.atk, def: c.def ?? c.d?.def, rect: c.rect, angle: c.angle, ...(c.defense ? { defense: true } : {}), ...(c.from ? { from: c.from } : {}) };
         if (!x.rect && o.kind !== 'flip' && (o.kind !== 'high' || (c.from ?? 'hand') === 'hand')) { // high は、手札から出す時だけ手札の四角を渡す（それ以外は置き場の真上に現れる）
           const r = (hand || (side ? root.querySelector?.('#hand1') : root.querySelector?.('#hand0')))?.getBoundingClientRect();
           if (r) { const w = hand ? Math.min(hand.offsetWidth || r.width, 200) : Math.min(40, r.width); x.rect = { left: r.left + (r.width - w) / 2, top: r.top + (r.height - w * 86 / 59) / 2, width: w, height: w * 86 / 59 }; }
@@ -458,7 +469,8 @@ export function createFxPlugin(deps = {}) {
     const row = linkRow();
     if (!row) return null;
     const [, m] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, 'つながりの光');
-    try { const a = m.build({ host: null, pairs: [] }); await withTimeout(Promise.resolve(a.compile(() => false)), prepMs, 'つながりの光の準備'); a.draw(0); a.dispose(); } catch (e) { log('つながりの光の先の準備に失敗（出す時に準備する）', e && e.message); }
+    // 196番（12-30）：空の組で試し描きしても光の材（シェーダー）が作られず、六芒星の呪縛など最初の1回目の描き出しで0.23秒止まっていた。実物と同じ形の組（強める・弱める・結ぶだけ）で試し描きして先に作っておく（見た目は変えない）
+    try { const R = (l, t, w, h) => ({ left: l, top: t, width: w, height: h }), P = (i, b) => ({ from: { zone: `0:st:${i}`, seat: 0, uid: i * 2, rect: R(100 + i * 50, 300, 40, 58) }, to: { zone: `1:mz:${i}`, seat: 1, uid: i * 2 + 1, rect: R(200 + i * 50, 100, 40, 58) }, buff: b }); const a = m.build({ host: null, pairs: [P(0, true), P(1, false), P(2, null)] }); await withTimeout(Promise.resolve(a.compile(() => false)), prepMs, 'つながりの光の準備'); a.draw(0); a.dispose(); } catch (e) { log('つながりの光の先の準備に失敗（出す時に準備する）', e && e.message); }
     return (linkMod = m);
   })().catch(e => { log('つながりの光を読めない→出さない', e && e.message); return null; });
   const linkStop = () => { const c = linkCur; if (!c) return; linkCur = null; if (!c.stopped) { c.stopped = true; try { c.api.stop(); } catch { c.api.end = 0; } } };
@@ -613,29 +625,37 @@ export function createFxPlugin(deps = {}) {
   }
 
   /** 描く準備。シェーダーは裏で作るので時間がかかっても画面は止まらない。演出が始まったら中断して、終わってからやり直す */
-  async function prepared(stage, mod, row) {
+  async function prepared(stage, mod, row, opts = {}) {
+    opts.keepLive = true;
     if (row.hold) { while (playing) await sleep(200); return mod.prepare(); } // hold:true＝自分で描く面を持つ「残る演出」
-    for (;;) {
-      while (playing) await sleep(200);
-      if ((await stage.prepare(row.part, mod, { keepLive: true })) !== false) return;
+    while (!opts.stop) { // opts.stop＝打ち切られた（60秒で終わらなかった）：裏で回し続けて GPU を使わない（12-29 演出）
+      while (playing && !opts.stop) await sleep(200);
+      if (opts.stop) return;
+      if ((await stage.prepare(row.part, mod, opts)) !== false) return;
       await sleep(200);
     }
   }
-  const loadPart = (name, row) => {
+  const prepOpts = new Map();   // 準備のしかた（calm＝押した直後を避けて裏で進める。押されて今すぐ要る時は false にする）
+  const loadPart = (name, row, bg) => {
+    if (parts.has(name) && !bg) { const o = prepOpts.get(name); if (o) o.calm = false; }   // 先に裏で始めていても、要る時は待たせない
     if (!parts.has(name)) {
-      parts.set(name, (async () => {
+      const popts = { calm: !!bg }; prepOpts.set(name, popts);
+      let mine = null;
+      parts.set(name, mine = (async () => {
         const [stage, mod] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, `演出（${name}）`);
         if (mod.load) await withTimeout(Promise.resolve(mod.load()), prepMs, `演出の絵（${name}）`);
-        await withTimeout(Promise.resolve(prepared(stage, mod, row)), prepMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
+        await withTimeout(Promise.resolve(prepared(stage, mod, row, popts)), prepMs, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）
         if (row.hold) loaded.set(name, mod);
         return { stage, mod, file: row.part, hold: !!row.hold };
-      })().catch(e => { log(`${name}：読めない→今の演出`, e && e.message); return null; }));
+      })().catch(e => { popts.stop = true; log(`${name}：読めない→今の演出（裏の準備は止める・30秒後にもう一度）`, e && e.message); setTimeout(() => { if (parts.get(name) === mine) parts.delete(name); }, 30000); return null; }));
     }
     return parts.get(name);
   };
 
   /** デュエルを始める時などに、デッキに入っているカード名を渡して先に準備する（任意。しなくても、初めて出る時に準備する） */
-  async function warm(names) {
+  /** 先読みの全部が終わった時に解ける約束を、点検（門）が待てるように __fxWarmP に置く（12-29 演出・見た目も動きも変えない） */
+  const warm = names => { const p = warm0(names); if (names && names.length) globalThis.__fxWarmP = globalThis.__fxWarmP ? Promise.all([globalThis.__fxWarmP, p]) : p; return p; };
+  async function warm0(names) {
     try {
       if (!canPlugin()) return;
       await loadTable();
@@ -656,11 +676,21 @@ export function createFxPlugin(deps = {}) {
       if (needGlow) { await loadGlow(); await sleep(warmGapMs); } // 効果発動の光もどの対戦でも使う
       if (needChain) { await loadChain(); await sleep(warmGapMs); } // チェーンの演出（2つ以上積まれた時）もどの対戦でも使う
       if (needLink) { await loadLink(); await sleep(warmGapMs); } // つながりの光（装備・ユニオン・永続罠）もどの対戦でも使う
-      for (const n of list) { await loadPart(n, rowOf(n)); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
+      for (const n of list) { await loadPart(n, rowOf(n), true); await sleep(warmGapMs); } // 1つずつ順に。間は画面に譲る
     } catch (e) { log('先の準備に失敗', e && e.message); }
   }
 
   /** true＝演出を出した（呼び出し側は今の演出を出さない）／false＝何も出していない（今の演出を出す） */
+  /** 動いている演出を途中で止めるための登録（BACK：先輩 12-22「いつでも一つ戻る」）。止めると、片付けて盤面を元の見た目に戻す */
+  const aborters = new Set();
+  const abortAll = () => {
+    for (const a of [...aborters]) { try { a(); } catch { /* 止められなくても進む */ } }
+    aborters.clear();
+    try { castEnd(); } catch { /* 任意 */ }
+    try { glowStopAll?.(); } catch { /* 任意 */ }
+    try { linkStop(); } catch { /* 任意 */ }
+    try { chainEnd(chainCur); } catch { /* 任意 */ }
+  };
   async function tryPluginFx(root, info) {
     try {
       if (!info || !canPlugin()) return false;
@@ -705,9 +735,11 @@ export function createFxPlugin(deps = {}) {
       return await new Promise(resolve => {
         let handle = null, done = false;
         const bars = hideBars(root);
+        const abortMe = () => finish(false);
+        aborters.add(abortMe);
         const finish = (ok = true) => {
           if (done) return;
-          done = true; clearTimeout(guard); clearTimeout(after);
+          done = true; aborters.delete(abortMe); clearTimeout(guard); clearTimeout(after);
           try { handle && handle.close && handle.close(); } catch (e) { log('片付けに失敗', e && e.message); }
           try { view.restore(); } catch (e) { log('盤面を戻すのに失敗', e && e.message); }
           const used = ok && spend ? grave(root, { kind: 'spent', cards: [spend] }) : null; // 同じコマの中で続けて描く（間があかない）
@@ -779,7 +811,7 @@ export function createFxPlugin(deps = {}) {
   /** このカードの3D演出を出せる見込みがあるか（表をまだ読んでいなければ読み始めて false） */
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
-  const api = { lockWatch, setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castChoose, castChooseCancel, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
+  const api = { lockWatch, setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, has, sustain, busy, castReady, castStart, castWait, castAsk, castChoose, castChooseCancel, abortAll, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
   globalThis.__fxPlugin = api;   // 電子パネルの卓（panelmat-table.js）が、使えない手札の原因の波紋を付けるための口
   return api;
 }

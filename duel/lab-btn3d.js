@@ -5,7 +5,7 @@
 //  メインオブジェクト＝楕円の光の枠（光の層を奥行きに重ねる＋目盛り）／メインオブジェクトエフェクト＝半透明の面の走査線・流れる光の筋・ちらつき
 //  サブオブジェクト＝正円の投影レンズ（回る光の輪を何重にも重ね、中心が明るく外へ薄く）／メインエフェクト＝押した時の沈み・光の輪の波紋
 // 光源・環境マップ・後処理なし（加算の板だけ）。iPhoneで重くしない。
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.170.0/three.module.min.js';
+import * as THREE from './three.module.min.js';
 
 const A = 172, B = 43, R = 52;          // 楕円の半幅・半高（縦:横＝1:4）、正円の半径（px）
 const TILT = 26 * Math.PI / 180;        // 卓のふだんの角度

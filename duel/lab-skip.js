@@ -17,8 +17,14 @@ function onField(e) {
 }
 
 /** onSkip を、ダブルタップで1回だけ呼ぶ。返り値を呼ぶと聞くのをやめる（押しかけの指の残りは、少しの間だけ受け止めてからやめる） */
+/** 152番（先輩 12-24）：下の真ん中の OK でも早送りできるように、いま聞いている聞き手を外から呼べるようにする（ダブルタップと同じ働き） */
+const LIVE = new Set();
+globalThis.__fxSkipLive = () => LIVE.size > 0;
+globalThis.__fxSkipNow = () => { const f = [...LIVE].pop(); if (f) f(); return !!f; };
 export function watchSkip(onSkip) {
   let last = 0, taken = 0, done = false, off = false;
+  const fire = () => { LIVE.delete(fire); if (done) return; done = true; taken = performance.now(); try { onSkip(); } catch (err) { console.warn('[演出] 飛ばせない', err && err.message || err); } };
+  LIVE.add(fire);
   const listen = e => {
     if (!e.isTrusted || !onField(e)) return; // 演出が自分で押すボタン（作りものの指）は通す
     const now = performance.now();
@@ -29,7 +35,7 @@ export function watchSkip(onSkip) {
       if (!done) {
         const twice = now - last < TWICE;
         last = twice ? 0 : now;
-        if (twice) { done = true; try { onSkip(); } catch (err) { console.warn('[演出] 飛ばせない', err && err.message || err); } }
+        if (twice) { done = true; LIVE.delete(fire); try { onSkip(); } catch (err) { console.warn('[演出] 飛ばせない', err && err.message || err); } }
       }
     }
     e.stopImmediatePropagation();
@@ -38,6 +44,7 @@ export function watchSkip(onSkip) {
   for (const t of TYPES) addEventListener(t, listen, { capture: true, passive: false });
   const remove = () => { for (const t of TYPES) removeEventListener(t, listen, { capture: true }); };
   return () => {
+    LIVE.delete(fire);
     if (off) return; off = true;
     const wait = TAIL - (performance.now() - taken);
     if (wait > 0) { done = true; taken = performance.now(); setTimeout(remove, TAIL); } else remove();

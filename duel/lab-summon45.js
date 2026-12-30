@@ -7,7 +7,7 @@
 //        flip＝反転召喚（伏せ札の端が持ち上がり、縦に向きを変えながらめくれて表になり、下りる時に光が一筋なでる）
 // ctx：{ host: { fx3dRoot?, fx3dView, fx3dCard, fx3dBack, fx3dHide, fx3dOverlay(canvas) } | null, kind, cards: [{ uid, code, seat, zone:'0:mz:2', atk?, def?（卓の札の数字欄の形にする）, rect?（手札の四角）, angle?（手札の傾き） }] }
 // 最後のコマは、卓の札とぴったり同じ場所・大きさ。終わったら呼び出し側が卓を描き直して本物に替える。音はまだ
-import { THREE, environment, bloomPipeline } from './lab-3d.js';
+import { THREE, environment, bloomPipeline, sharedSurfaces } from './lab-3d.js';
 import { geometry, dummyView, compileBit } from './lab-battle45.js?v=20261218010000';
 import { softMotes } from './lab-soft.js';
 
@@ -27,12 +27,11 @@ const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v
 /** 使っていない描く面は小さくする（iPhone は画面の大きさの面を持ったままだと、端末に消されやすい）。次に使う時は大きさを決め直すので、そのまま使える */
 const park = s => { for (const x of s) { x.r.setSize(1, 1, false); x.post.size(1, 1); } };
 const pool = globalThis.__fxSurfPool ||= []; // 墓地・召喚の演出で、同じ描く面を回して使う（端末の面の数の上限を超えない）
-function borrow() {
-  while (pool.length) { const s = pool.pop(); if (!s.r.getContext().isContextLost()) return s; s.r.dispose(); }
-  const r = new THREE.WebGLRenderer({ alpha: true, antialias: false });
-  r.setClearColor(0x000000, 0); r.debug.checkShaderErrors = false;
-  return { r, post: bloomPipeline(r), env: environment(r) };
+function borrow(hold) {   // 描く面は、バトルの演出と同じ1組を順番に使う（残り表20番：面の数）。使っている間は ほかに使わせない
+  const pair = sharedSurfaces(!hold); if (hold) pair.held = true;   // 裏の用意（host が無い）は、使っている最中の組でも借りて、止めない
+  return { r: pair.high.r, post: pair.high.post, env: pair.env, pair, hold };
 }
+const giveBack = h => { if (h.pair && h.hold) h.pair.held = false; };
 
 /* 札：厚みの縁と、しなる表と裏。sheen＝表面をなでる光の筋（位置）、shine＝その強さ、rim＝縁の光 */
 export function card3(face, back) {
@@ -99,7 +98,7 @@ function shadow(scene, w) {
 export function build(ctx) {
   const kind = ctx.kind, host = ctx.host || null;
   for (const a of host?.fx3dRoot?.()?.querySelector('#board')?.getAnimations?.() || []) { try { a.finish(); } catch { /* 終わりの無い動きはそのまま */ } } // 傾きの途中で測ると置き場がずれる
-  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(), env = high.env;
+  const view = host ? host.fx3dView() : dummyView(), G = geometry(view), high = borrow(!!host), env = high.env;
   const W = innerWidth, H = innerHeight, deg = G.deg;
   const K = Math.min(G.board.width / 5.8, G.board.height / 7.6);
   const at = r => ({ x: (r.left + r.width / 2 - view.cx) / K, y: -(r.top + r.height / 2 - view.cy) / K, w: r.width / K, h: r.height / K });
@@ -139,7 +138,7 @@ export function build(ctx) {
   const motes = softMotes(table, 500, { order: 3.6 });
   const items = list.map((c, i) => {
     const seat = c.seat ?? 0, zr = view.zones[c.zone] || view.zones[`${seat}:mz:2`] || view.zones['0:mz:2'], slot = at(G.flat(zr));
-    const B = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), sB = slot.w * (kind === 'set' ? fitDef : fit) / CW;
+    const B = new THREE.Vector3(slot.x, slot.y, THICK / 2 + .006), sB = slot.w * (kind === 'set' || c.defense ? fitDef : fit) / CW;   // 守備表示のトークンは、最初から守備表示の大きさ（描き直しで小さく変わらない）
     let A = B.clone(), s0 = kind === 'flip' ? slot.w * fitDef / CW : sB, angle = 0;
     if (kind !== 'flip') {
       const hand = seat === 0 ? view.hand0 : view.hand1;
@@ -174,7 +173,7 @@ export function build(ctx) {
       P0.z = lerp(P0.z, o.B.z, fall);
       const s = lerp(lerp(o.s0 * (1 + .08 * lift), o.sB * 1.14, e), o.sB, fall);
       const flipIn = o.seat ? Math.PI * (1 - io(seg(t, 180, 520))) : 0; // 相手の手札は裏向きから、飛びながら表に
-      set(o, P0, s, G.deg * (1 - io(seg(t, 120, 620))), flipIn, -o.angle * (1 - lift), seg(t, 150, 300));
+      set(o, P0, s, G.deg * (1 - io(seg(t, 120, 620))), flipIn, o.defense ? lerp(-o.angle * (1 - lift), SIDE, io(seg(t, 150, 700))) : -o.angle * (1 - lift), seg(t, 150, 300));   // 守備表示は、降りながら横向きになる（光・動きは今のまま）
       u.bend.value = spring(t - 800, .11, 70) * (1 - seg(t, 940, 1000));
       o.ring.set(bump(t, 795, 1000) * .9, out(seg(t, 800, 1000)));
       const q = seg(t, 800, 990);
@@ -299,7 +298,7 @@ export function build(ctx) {
       gone = true;
       high.r.setRenderTarget(null); high.r.clear(); canvas.remove();
       scene.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) { if (!m) continue; m.map?.dispose(); m.uniforms?.map?.value?.dispose(); } });
-      park([high]); pool.push(high);
+      park([high]); giveBack(high);
     },
   };
   return api;

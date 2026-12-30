@@ -4,15 +4,16 @@
 //   ・番の側が明るい（.droot の turn-me／turn-opp を見る）・攻撃と効果の対象の矢印（app.js が 'panelmat' の知らせを出す）
 //   ・演出の間は、真ん中の2段・相手の手札を消す（fx-plugin.js の lpCurtain）
 // 使えない・重い端末・動きを減らす設定・読み込みの失敗・遅い時は、今の卓のまま（戻る）。URL に ?mat=off でも今の卓。
-import { deviceCanPlugin } from './fx-plugin.js?v=20261222-0009-779ef72e1a';
-import { watchSlow } from './solid.js?v=20261222-0009-779ef72e1a';
-import { layTilt } from './board-tilt.js?v=20261222-0009-779ef72e1a';
+import { deviceCanPlugin } from './fx-plugin.js?v=20261230-1142-986b6ed161';
+import { watchSlow, nextQuiet } from './solid.js?v=20261230-1142-986b6ed161';
+import { layTilt } from './board-tilt.js?v=20261230-1142-986b6ed161';
 
-const MAT_FILE = 'lab-fxmat-mat.js', MAT_V = '20270306000000';   // マットの部品を直した時は、日付を変える
+const MAT_FILE = 'lab-fxmat-mat.js', MAT_V = '20270324120000';   // マットの部品を直した時は、日付を変える
 
 /* お互いのエリアの間を広げ、真ん中に2段を置く。自分側の置き場だけを下へずらす（相手側は元のまま）。上のLP・タイマーの欄は、真ん中の板に入れ替える */
 const WIDE = `
 #side1, #clock, #side0 { display: none !important }
+.droot:has(#result:not([hidden])) #hand1 { grid-row: 1 !important } .droot:has(#result:not([hidden])) #board, #result:not([hidden]) { grid-row: 2 !important }   /* 上の欄を消したので1段目が無い。決着の帯の段の番号も1つ上げる（2・3のままだと空いた1段目と間8pxができ、卓が8px動いた。残り表208番） */
 #board { grid-template-rows: repeat(12, var(--hr, 34px)) !important }
 #board { grid-template-columns: repeat(7, calc((100% - 24px) / 6.48)) !important; justify-content: center !important }   /* 端の列（デッキ・墓地・除外・フィールド・EX）も、真ん中の列と同じ幅にする */
 #board .mz:not(.opp) { grid-row: 8 / span 2 !important }
@@ -64,6 +65,7 @@ export async function mountPanelTable(root) {
     if (/[?&]mat=off(&|$)/.test(location.search) || /[?&]tilt=0(&|$)/.test(location.search) || /\/(demo3d|lab-)[^/]*$/.test(location.pathname)) return null;   // 傾けない画面・見本の画面には敷かない（盤の傾きの上に敷くため）
     globalThis.__fx3d ||= { q: 'sp' };
     const mod = await import(new URL(MAT_FILE, import.meta.url).href + '?v=' + MAT_V);
+    await nextQuiet(); // 卓を開いた直後の詰まりが終わってから描く面を作る（残り表14・57）
     if (globalThis.__demoOwnFx) return null;
     const droot0 = root.querySelector('.droot'); if (!droot0) return null;
     const api = mod.mountPanelMat({ root, detail: 3, shape: 'round' }); if (!api) return null;
@@ -75,6 +77,7 @@ export async function mountPanelTable(root) {
     mark(true); every(() => { const b = root.getElementById('board'); if (b && !b.dataset.mat) mark(true); globalThis.__fxPlugin?.lockWatch?.(root); }, 500);   // 使えない手札の原因の札の赤い波紋（fx-plugin の lockWatch。付け済みなら何もしない）   // 卓が作り直されても印を付け直す
 
     /* 真ん中の上段：相手のLP・タイマー・自分のLP（いまの欄の値を読む。卓が作り直されても入れ直す） */
+    const upsT = { t: null, u: 1.3 }; // 卓の傾きの形と、それで決めた起こす割合（同じ形なら測り直さない・残り表5・7 12-23）
     const band = () => {
       const board = root.getElementById('board'); if (!board) return;
       let el = board.querySelector('#pmBand');
@@ -86,7 +89,7 @@ export async function mountPanelTable(root) {
       set('.lp.opp small', think ? '考え中…' : (txt(s1, '.who') || 'CPU'));
       set('.lp.opp b', txt(s1, '.lp')); set('.lp.me b', txt(s0, '.lp'));
       set('.clock .t', txt(ck, '.ck-t')); set('.clock .a', txt(ck, '.ck-a'));
-      { const m = (getComputedStyle(board).transform.match(/matrix3d\(([^)]+)\)/) || [])[1]; const c = m && Number(m.split(',')[5]); const u = c > .3 ? Math.min(1.6, 1 / c) : 1.3; if (el.dataset.ups !== u.toFixed(2)) { el.dataset.ups = u.toFixed(2); el.style.setProperty('--ups', u.toFixed(3)); } } // 卓の傾きで縮んだ縦の分だけ起こす
+      { const bt = board.style.transform; if (bt !== upsT.t || !bt) { const m = (getComputedStyle(board).transform.match(/matrix3d\(([^)]+)\)/) || [])[1]; const c = m && Number(m.split(',')[5]); upsT.t = bt; upsT.u = c > .3 ? Math.min(1.6, 1 / c) : 1.3; } const u = upsT.u; if (el.dataset.ups !== u.toFixed(2)) { el.dataset.ups = u.toFixed(2); el.style.setProperty('--ups', u.toFixed(3)); } } // 卓の傾きで縮んだ縦の分だけ起こす
     };
 
     /* 中央の光の板の絵（canvas）：数字・名前・時間・フェイズの字を、DOMの欄から読んで描く。変わった時だけ描き直す（時間は毎秒1回） */
@@ -143,7 +146,7 @@ export async function mountPanelTable(root) {
       api.clear();
       const p = pairs && pairs[0]; if (!p) return;
       const from = zoneOf(p[0]); let to = zoneOf(p[1]);
-      if (!to && p[1] == null && kind === 'attack') { const z = root.querySelector('#board .st.opp[data-zone$=":2"]'); to = z && z.dataset.zone; }   // ダイレクトアタック＝相手の陣地の奥へ
+      if (!to && p[1] == null && kind === 'attack') { const fz = from && root.querySelector('#board [data-zone="' + from + '"]'), foe = !!(fz && fz.classList.contains('opp')), z = root.querySelector(foe ? '#board .st:not(.opp)[data-zone$=":2"]' : '#board .st.opp[data-zone$=":2"]'); to = z && z.dataset.zone; }   // ダイレクトアタック＝守る側の陣地の奥へ（CPUの攻撃なら手前＝自分の側。先輩 12-22「ダイレクトアタックの方向をこちらにむけて」）
       if (from && to) { api.arrow({ from, to, kind }); if (once) onceT = setTimeout(() => api.clear(), 1500); }   // 攻撃の知らせは1回分だけ（飛び終わったら消える）
     };
     droot0.addEventListener('panelmat', onMat);
