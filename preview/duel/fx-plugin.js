@@ -681,8 +681,8 @@ export function createFxPlugin(deps = {}) {
   }
 
   /** 対戦の始めの「読み込み」（12-31 先輩）：共通の3D（発動・召喚・リリース・墓地・光・チェーン・つながり）と、渡された札の部品を、休まず（calm なし）順に準備する。
-   *  onProgress(済んだ数, 全部の数)。全部終わるか maxMs（既定90秒）で解ける。1つ失敗しても続ける（その分は今の演出） */
-  async function warmNow(names, onProgress, maxMs = 90000) {
+   *  onProgress(済んだ数, 全部の数)。全部終わるか maxMs（既定40秒。越えたら対戦を始め、準備は裏で続く）で解ける。1つ失敗しても続ける（その分は今の演出） */
+  async function warmNow(names, onProgress, maxMs = 40000) {
     const rep = (d, t) => { try { onProgress?.(d, t); } catch { /* 表示は任意 */ } };
     const body = (async () => {
       if (!canPlugin()) return 0;
