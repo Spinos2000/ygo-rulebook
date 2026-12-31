@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261230-1142-986b6ed161';
-import { CARD_POOL } from '../data/cardpool.js?v=20261230-1142-986b6ed161';
-import { DECKS } from '../data/decks.js?v=20261230-1142-986b6ed161';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261231-1513-3e18be689a';
+import { CARD_POOL } from '../data/cardpool.js?v=20261231-1513-3e18be689a';
+import { DECKS } from '../data/decks.js?v=20261231-1513-3e18be689a';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -803,6 +803,18 @@ export const SCENES          = [
       { name: '置く形になっている', spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
       { name: '横に払う（表側守備表示へ）', spec: { do: 'flick', sel: '.place-ghost', dx: 120, dy: 0, hold: 60 }, shots: [600] },
       { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [1000, 4000, 8000] },
+    ],
+  },
+  {
+    id: 'pick-reborn-both', title: '死者蘇生：自分と相手の墓地の札を、大きい札を横に送って選ぶ', say: '先輩 12-31 14:58「これだと小さすぎてどれがどのカードだかわからない」（残り表220）',
+    check: '発動の後、盤の上に小さく並ばず、大きい札が横に並ぶ（左＝自分・右＝相手の印）。真ん中の札の名前・攻守が読め、真ん中の札を押すとマスに置く形になる',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4842', FILLER], gy: ['4041', '6118', '4007'] }, { hand: [FILLER], gy: ['7094', '7193', '6076'] }],
+    steps: [
+      { name: '死者蘇生を発動', spec: { do: 'activate', code: '4842' }, shots: [3000, 6000] },
+      { name: '大きい札の扇が出ている', spec: { do: 'expect', sel: '.fan-layer.hn .own-tag.foe', msg: '自分と相手の印のある扇が出ない' }, shots: [] },
+      { name: '真ん中の札（ブラック・マジシャン）を押して選ぶ', spec: { do: 'tap', sel: '.fan-layer.hn .fan-area .card' }, shots: [1500, 4000] },
+      { name: '置く形になっている', soft: true, spec: { do: 'expect', sel: '.place-chip', msg: '置く形が出ない' }, shots: [] },
+      { name: 'タップで決定', soft: true, spec: { do: 'tap', sel: '.place-ghost' }, shots: [1000, 4000] },
     ],
   },
   {

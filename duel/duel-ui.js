@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261230-1142-986b6ed161';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261231-1513-3e18be689a';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -355,6 +355,14 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent }
 .fx-ring { position: fixed; width: 90px; height: 90px; border-radius: 50%; border: 4px solid; box-shadow: 0 0 18px currentColor; pointer-events: none }
 .fx-banner { position: fixed; left: 50%; top: 42%; transform: translate(-50%,-50%); padding: 14px 60px; color: #fff; text-align: center; white-space: nowrap;
   background: linear-gradient(90deg, transparent, rgba(10,14,20,.85) 18%, rgba(10,14,20,.85) 82%, transparent); border-block: 2px solid var(--accent) }
+/* 対戦の始めの読み込み（3D演出の準備・12-31）：今の卓の帯と同じ色・太さ。進み具合の帯は、止まって見えないよう光が流れ続ける */
+.fx-loading { position: fixed; inset: 0; z-index: 2147483001; display: grid; place-content: center; justify-items: center; gap: 14px; background: rgba(10,14,20,.9); color: #fff; text-align: center; pointer-events: auto; font-family: var(--display) }
+.fx-loading b { font-weight: 700; font-size: clamp(20px, 5vw, 30px); letter-spacing: .08em }
+.fx-loading .fl-n { font-weight: 700; font-size: clamp(16px, 4vw, 22px); letter-spacing: .06em }
+.fx-loading .fl-bar { position: relative; width: min(70vw, 320px); height: 12px; border: 2px solid var(--accent); border-radius: 7px; overflow: hidden }
+.fx-loading .fl-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s }
+.fx-loading .fl-bar::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent); animation: flslide 1.2s linear infinite }
+@keyframes flslide { from { left: -30% } to { left: 100% } }
 .fx-banner b { font-family: var(--display); font-weight: 700; font-size: clamp(22px, 5vw, 34px); letter-spacing: .08em }
 .fx-banner.opp { border-color: var(--opp) }
 .fx-banner.win b { color: #ffe08a; font-size: clamp(30px, 8vw, 52px) }
@@ -933,6 +941,9 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .fan-layer.hn .fan-area.drag .card { transition: none }
 .fan-layer.hn .fan-area .card.picked { box-shadow: 0 0 0 4px var(--accent), 0 0 24px 8px color-mix(in srgb, var(--accent) 70%, transparent) }
 .fan-layer.hn .fan-area .card.dim { filter: grayscale(.8) brightness(.55) }
+.fan-area .card .own-tag { position: absolute; left: 50%; top: calc(100% + .35em); transform: translateX(-50%); white-space: nowrap; font-style: normal; font-weight: 800; font-size: 1.15em; line-height: 1; padding: .3em .6em; border-radius: 999px; color: #fff; border: 1px solid rgba(255,255,255,.7); pointer-events: none } /* 残り表220：自分と相手の両方の墓地から選ぶ時、札の下に持ち主を出す（札の絵の一部・重ねない） */
+.fan-area .card .own-tag.own { background: #c8323c }
+.fan-area .card .own-tag.foe { background: #2a5bd0 }
 .hn-info { width: min(620px, calc(100% - 24px)); background: var(--panel); color: var(--ink); border: 2px solid var(--edge); border-radius: 14px; box-shadow: 3px 3px 0 var(--edge); padding: 8px 12px; display: grid; gap: 2px; flex: none; margin-top: 4px }
 .hn-info b { font-family: var(--display); font-weight: 700; font-size: 16px }
 .hn-info small { color: var(--sub); font-size: 12px; font-weight: 700 }
@@ -1726,7 +1737,7 @@ ${HV_MARKUP}
       <label for="first">先攻<select id="first"><option value="0">あなた</option><option value="1">相手</option><option value="r">ランダム</option></select></label>
       <label for="chainMode">発動するか聞くタイミング<select id="chainMode"><option value="auto">相手が動いた時だけ（おすすめ）</option><option value="always">自分が発動できる時はいつも</option><option value="never">聞かない（✋を押した時だけ）</option></select></label>
       <label for="chainWait">発動するかの確認の待ち方（相手の番のフェイズで、発動できる伏せ札がある時）<select id="chainWait"><option value="timed">2.5秒で流れる（おすすめ）</option><option value="wait">無限に待つ（押すまで流れない）</option></select></label>
-      <label for="fxMode">攻撃の演出<select id="fxMode"><option value="full">あり</option><option value="short">短く（2倍速）</option><option value="none">なし</option></select></label>
+      <label for="fxMode">演出<select id="fxMode"><option value="full">あり</option><option value="short">短く（2倍速）</option><option value="none">なし</option></select></label>
       <label for="cpuSpeed">CPUの速さ<select id="cpuSpeed"><option value="slow">ゆっくり</option><option value="normal" selected>ふつう</option><option value="fast">はやい</option></select></label>
     </div>
     <p class="menu-note" id="menuLevel" hidden></p>
@@ -1739,7 +1750,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261230-1142</p>
+    <p class="menu-note ver">版：20261231-1513</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
