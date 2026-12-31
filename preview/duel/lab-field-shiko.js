@@ -118,7 +118,7 @@ async function main() {
 
   // ---------- 共通の値 ----------
   const U = { time: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
-  const TS = .6, OS = .55, TOP_Z = 1.1 * TS, OB_H = 3.3 * OS;   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
+  const TS = .6, OS = 1.5, OW = .8, TOP_Z = 1.1 * TS, OB_H = 3.3 * OS;   // OS＝オベリスクの高さの倍率・OW＝太さの倍率   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
   // 小さい塔＝山札とエクストラデッキの置き場の下（自分・相手の4つ）。大きなオベリスク＝中央UI（LPの台とフェイズの帯）のすぐ左右
   const pileAt = q => { const e = root.querySelector('#board [data-pile="' + q + '"]'), rc = e && zoneFlat.get(e); return rc ? toLocal(rc) : null; };
@@ -201,9 +201,9 @@ async function main() {
     g.lineWidth = 3; g.beginPath(); g.moveTo(10, 4); g.lineTo(10, 508); g.moveTo(118, 4); g.lineTo(118, 508); g.stroke();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; return t; })();
   const stoneU = { time: U.time, flick: U.flick, L: lightU, tc: tcU, rune: { value: runeT } };
-  const stone = (kind, off) => new THREE.ShaderMaterial({ uniforms: { ...stoneU, kind: { value: kind }, off: { value: off }, glowK: { value: 0 } },
+  const stone = (kind, off) => new THREE.ShaderMaterial({ uniforms: { ...stoneU, kind: { value: kind }, off: { value: off }, glowK: { value: 0 }, alp: { value: 1 } },
     vertexShader: `varying vec2 vuv; varying vec3 n, vl; uniform vec3 off; void main(){ vuv = uv; n = normal; vl = position + off; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec2 vuv; varying vec3 n, vl; uniform float time, flick, kind, glowK; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune; ${NOISE}
+    fragmentShader: `varying vec2 vuv; varying vec3 n, vl; uniform float time, flick, kind, glowK, alp; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune; ${NOISE}
       void main(){
         if (vl.z < -.002) discard;      // 地面の下は見せない（景色の面と別の層なので、ここで切る）
         vec3 N = normalize(n); vec3 Ld = normalize(vec3(-.45, .55, .62));
@@ -236,14 +236,14 @@ async function main() {
           col += vec3(.2, .6, 1.4) * (1. - smoothstep(.0, .02, ed)) * glowK * .25;   // 角の細い光
         }
         if (cap) col = vec3(.55, .92, 1.7) * (.85 + .3 * flick) * glowK + col * .15;
-        gl_FragColor = vec4(col, 1.); }` });
+        gl_FragColor = vec4(col * alp, alp); }`, transparent: true });
   const geoZ = (g, z = 0, rz = 0) => { g.rotateX(Math.PI / 2); if (rz) g.rotateZ(rz); g.translate(0, 0, z); return g; };
   const box = (w, d, h, z) => new THREE.BoxGeometry(w, d, h).translate(0, 0, z + h / 2);
   const shadowT = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 6, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,.65)'); gr.addColorStop(.55, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
   const risers = [];
   const addRiser = (idx, parts, x, y, h, delay, dur, sc = 1) => { const g = new THREE.Group(), off = new THREE.Vector3(x, y, -h); const mats = [];
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.2 * sc, 2.2 * sc), new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, depthWrite: false, opacity: 0 })); sh.position.set(x, y, .015); sh.renderOrder = -1; sh.visible = false; tableM.add(sh);
-    for (const [geo, kind] of parts) { geo.scale(sc, sc, sc); const m = stone(kind, off); mats.push(m); g.add(new THREE.Mesh(geo, m)); }
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.2 * (sc > 1 ? OW : sc), 2.2 * (sc > 1 ? OW : sc)), new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, depthWrite: false, opacity: 0 })); sh.position.set(x, y, .015); sh.renderOrder = -1; sh.visible = false; tableM.add(sh);
+    for (const [geo, kind] of parts) { if (sc > 1) geo.scale(OW, OW, sc); else geo.scale(sc, sc, sc); const m = stone(kind, off); if (sc > 1) m.uniforms.alp.value = .55; mats.push(m); g.add(new THREE.Mesh(geo, m)); }
     g.position.set(x, y, -h); g.visible = false; tableM.add(g); risers.push({ g, idx, h, off, mats, delay, dur, x, y, sh }); return g; };
   TP.forEach((p, i) => addRiser(i, [[box(.62, .62, .26, 0), 0], [box(.42, .42, .5, .26), 0], [box(.5, .5, .1, .76), 0], [geoZ(new THREE.CylinderGeometry(.27, .17, .2, 14, 1, true), .86 + .1), 3], [box(.3, .3, .2, .76), 0]], p[0], p[1], TOP_Z, i * 160, 1100, TS));
   OP.forEach((p, i) => addRiser(4 + i, [[box(1.2, 1.2, .16, 0), 0], [box(.9, .9, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.2, .36, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.CylinderGeometry(.24, .3, .09, 4, 1), OB_H - .55 + .32 + .03, Math.PI / 4), 3], [geoZ(new THREE.ConeGeometry(.2, .5, 4, 1), OB_H - .55 + .32 + .09 + .25, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 1500, OS));
@@ -318,6 +318,11 @@ async function main() {
   const placeCard = (zone, srcSel) => { const src = root.querySelector(srcSel); if (!zone || !src) return null; const c = src.cloneNode(true); c.dataset.uid = String(99100 + clones.length); c.style.visibility = 'hidden'; zone.appendChild(c); clones.push(c); return c; };
   const resetClones = () => { clones.forEach(c => c.remove()); clones.length = 0; };
   const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); win.__fxmatApi?.setFloor?.(Math.max(g, d)); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#10132a 0%,#2a2540 45%,#4a3836 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
+  // 大きなオベリスク：電子盤の中央の板（本物の動き：角度で起き上がる）の左右の端が画面のどこに見えるかを毎コマ読み、そのすぐ外の床（卓の面）に立てる
+  const rayC = new THREE.Raycaster(), ndcV = new THREE.Vector2(), invM = new THREE.Matrix4(), oV = new THREE.Vector3(), dV = new THREE.Vector3();
+  const placeObelisks = () => { const ps = win.__plateScr; if (!ps) return; invM.copy(tableM.matrixWorld).invert();
+    [0, 1].forEach(i => { const p = ps[i]; if (!p) return; ndcV.set(p[0] / W * 2 - 1, 1 - p[1] / H * 2); rayC.setFromCamera(ndcV, camera); oV.copy(rayC.ray.origin).applyMatrix4(invM); dV.copy(rayC.ray.direction).transformDirection(invM); if (Math.abs(dV.z) < 1e-4) return;
+      const t = -oV.z / dV.z, gx = oV.x + t * dV.x + (i ? 1 : -1) * (.6 * OW + .1), gy = oV.y + t * dV.y; const r = riseK(4 + i); if (!r) return; r.x = gx; r.y = gy; r.g.position.x = gx; r.g.position.y = gy; r.off.copy(r.g.position); r.sh.position.set(gx, gy, .015); RV[4 + i].x = gx; RV[4 + i].y = gy; LV[4 + i].x = gx; LV[4 + i].y = gy; }); };
   const riseK = i => risers.find(r => r.idx === i);
   const setRise = (i, p) => { const r = riseK(i); if (!r) return; RV[i].z = p; r.g.visible = p > .001; r.sh.visible = p > .001; r.sh.material.opacity = Math.min(1, p * 1.5); r.g.position.z = -r.h * (1 - p); r.off.copy(r.g.position); };
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
@@ -405,6 +410,7 @@ async function main() {
     matU.gridK.value = look.grid; matU.sandK.value = look.sand; dustU.dens.value = look.dust; tcU.value.set(...look.torch);
     palU.cb.value.set(...look.fl[0]); palU.cc.value.set(...look.fl[1]); palU.ch.value.set(...look.fl[2]);
     syncTilt(); watchDuel(now);
+    placeObelisks();
     if (!P.get('nr')) { low.r.render(low.scene, camera); mid.r.render(mid.scene, camera); high.r.render(high.scene, camera); }
     if (recording) frames.push([now - last, performance.now() - t]);
     last = now; requestAnimationFrame(frameFn);
