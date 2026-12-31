@@ -34,6 +34,7 @@ function onsets(buf, want = 10) {
 
 /** 残響の波形は毎回同じ数列。1回だけ計算して、あとは写す（kit は1回の発動で7回作られ、計算のたびに100ms近く止まっていた）。計算も片耳ずつ画面に道を譲りながら先に済ませておく（irWarm）。音は同じ */
 const IR = { kit: { secs: 2.4, fill: (d, ch) => { let s = 911 + ch * 37, lp = 0; for (let i = 0; i < d.length; i++) { s = (s * 48271) % 2147483647; const n = s / 1073741824 - 1, k = .65 * Math.exp(-i / (RATE * .8)) + .08; lp += (n - lp) * k; d[i] = lp * Math.exp(-i / (RATE * .7)) * (i < 700 ? i / 700 : 1); } } } };
+const waveCache = new WeakMap();
 const irCache = {};
 const irBuild = (key, ch) => { const c = irCache[key] ||= []; if (!c[ch]) { const d = new Float32Array(Math.ceil(IR[key].secs * RATE)); IR[key].fill(d, ch); c[ch] = d; } return c[ch]; };
 const impulse = (ctx, key) => { const b = ctx.createBuffer(2, Math.ceil(IR[key].secs * RATE), RATE); b.copyToChannel(irBuild(key, 0), 0); b.copyToChannel(irBuild(key, 1), 1); return b; };
@@ -105,9 +106,8 @@ function kit(ctx, src, seed) {
   const choir = (at, notes, env, { rv = .7, spread = .75, bend = 1 } = {}) => {
     const end = at + env[env.length - 1][0];
     notes.forEach((f, i) => {
-      const amps = vowel(f), real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1);
-      amps.forEach((a, k) => { imag[k + 1] = a; });
-      const wave = ctx.createPeriodicWave(real, imag);
+      const wc = waveCache.get(ctx) || waveCache.set(ctx, new Map()).get(ctx); let wave = wc.get(f);   // 同じ音の波形は作り直さない（作るたびに数十ms止まる）
+      if (!wave) { const amps = vowel(f), real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1); amps.forEach((a, k) => { imag[k + 1] = a; }); wave = ctx.createPeriodicWave(real, imag); wc.set(f, wave); }
       for (const det of [-1, 1]) {
         const o = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(), g = ctx.createGain(), p = panner((notes.length > 1 ? i / (notes.length - 1) * 2 - 1 : 0) * spread * .7 + det * .25);
         o.setPeriodicWave(wave); o.frequency.setValueAtTime(f * (1 + det * .0035), at); if (bend !== 1) o.frequency.exponentialRampToValueAtTime(f * bend * (1 + det * .0035), end);
