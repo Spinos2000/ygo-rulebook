@@ -129,7 +129,12 @@ const HALO_F = `precision highp float; varying vec2 vUv;
   }`;
 let FLOORP = 0;   // 陵墓の見本：床の点を消す割合（作り直された盤にも毎回かける）
 const FRFADE = { value: 1 };   // 案1：置き場の枠（光の枠）を、点が溶ける間にすっと消す
-const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t, uFr; uniform vec3 c, lc;
+/* 陵墓の見本：大オベリスクの画面の形（四角2つ）。枠の「面」（ホログラムの板・影）だけ、ここを抜いて柱を見せる。枠の線は残す */
+const PQ = { value: Array.from({ length: 8 }, () => new THREE.Vector2()) }, PQS = { value: new THREE.Vector3(1, 1, 0) };
+globalThis.__pq = pts => { if (!pts) { PQS.value.z = 0; return; } for (let i = 0; i < 8; i++) PQ.value[i].set(pts[i * 2], pts[i * 2 + 1]); PQS.value.set(innerHeight, Math.min(2, devicePixelRatio || 1), 1); };
+const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t, uFr; uniform vec3 c, lc; uniform vec2 uPq[8]; uniform vec3 uPs;
+  float quadIn(vec2 p, vec2 a, vec2 b, vec2 c2, vec2 d){ vec2 ce = (a + b + c2 + d) * .25; float m = 1e5; vec2 q0[4]; q0[0] = a; q0[1] = b; q0[2] = c2; q0[3] = d;
+    for (int i = 0; i < 4; i++) { vec2 s = q0[i], e = i == 3 ? q0[0] : q0[i == 0 ? 1 : i == 1 ? 2 : 3]; vec2 ed = e - s; float len = max(length(ed), .001); float k = ed.x * (p.y - s.y) - ed.y * (p.x - s.x), kc = ed.x * (ce.y - s.y) - ed.y * (ce.x - s.x); m = min(m, k * (kc < 0. ? -1. : 1.) / len); } return m; }
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
   void main(){ vec2 p = (v - .5) * (hf * 2. + 80.); float d = abs(sdBox(p, hf, rad));
     float sh = exp(-pow(abs(sdBox(p - vec2(2., -7.), hf, rad)) / 7., 2.)) * .55;      // 浮いた枠が床に落とす影（少し手前下へずれる）
@@ -138,9 +143,10 @@ const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t, uFr;
     float sd = sdBox(p, hf, rad), ins = 1. - smoothstep(-1.2, .6, sd);
     float rim = exp(-pow(max(-sd, 0.) / 7., 2.)) * .34, body = .07 + .09 * v.y, scan = .72 + .28 * sin(p.y * 1.57);
     float bnd = exp(-pow((fract((p.x * .6 + p.y) / 260. - t * .11) - .5) * 5.5, 2.)) * .09;
-    float fa = ins * (body * scan + rim + bnd) * (.8 + .6 * lit);
+    float pm = 0.; if (uPs.z > .5) { vec2 fp = vec2(gl_FragCoord.x, uPs.x * uPs.y - gl_FragCoord.y) / uPs.y; pm = max(smoothstep(-8., 0., quadIn(fp, uPq[0], uPq[1], uPq[2], uPq[3])), smoothstep(-8., 0., quadIn(fp, uPq[4], uPq[5], uPq[6], uPq[7]))); }
+    float fa = ins * (body * scan + rim + bnd) * (.8 + .6 * lit) * (1. - pm);
     float aw = max(fwidth(sd), .35), ln = (1. - smoothstep(1.7 - aw, 1.7 + aw, abs(sd)));     // 枠の線：図形でなく、距離から描く＝どの角度・倍率でも縁がなめらか
-    float sa = sh * (1. - lit * .5), tb = sa + gl + fa; if (tb + ln < .004) discard;
+    float sa = sh * (1. - lit * .5) * (1. - pm), tb = sa + gl + fa; if (tb + ln < .004) discard;
     vec3 cf = mix(c, vec3(1.), .28), cb = (vec3(0., 0., .02) * sa + c * gl + cf * fa) / max(tb, .0001); float ab = clamp(tb, 0., 1.);
     float oa = ln + ab * (1. - ln); gl_FragColor = vec4((mix(lc, vec3(1.), .78) * ln + cb * ab * (1. - ln)) / max(oa, .0001), oa * uFr); }`;
 
@@ -211,7 +217,7 @@ export class PanelMat {
       if (!fr) {
         const rad = Math.min(f.w, f.h) * .2;
         const hb = HOLO[String(f.key)[0] === '0' ? 'own' : 'opp'];
-        const sm = new THREE.ShaderMaterial({ uniforms: { uFr: FRFADE, hf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, rad: { value: rad }, lit: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Vector3(...hb) }, lc: { value: new THREE.Vector3(...hb) } },
+        const sm = new THREE.ShaderMaterial({ uniforms: { uPq: PQ, uPs: PQS, uFr: FRFADE, hf: { value: new THREE.Vector2(f.w / 2, f.h / 2) }, rad: { value: rad }, lit: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Vector3(...hb) }, lc: { value: new THREE.Vector3(...hb) } },
           transparent: true, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: SHADOW });
         const sh = new THREE.Mesh(new THREE.PlaneGeometry(f.w + 80, f.h + 80), sm); sh.renderOrder = 1;
         this.frameGroup.add(sh);

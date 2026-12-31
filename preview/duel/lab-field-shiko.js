@@ -479,6 +479,8 @@ async function main() {
     for (let i = 0; i < 4; i++) { const k = torches[i].material.uniforms.str.value / 1.3; LV[i].w = k * (.85 + .15 * Math.sin(s * (13 + i * 3.1) + i) * (.7 + .3 * Math.sin(s * 5.3 + i * 2))) * 1.6; }
     matU.gridK.value = look.grid; matU.sandK.value = look.sand; dustU.dens.value = look.dust; tcU.value.set(...look.torch);
     palU.cb.value.set(...look.fl[0]); palU.cc.value.set(...look.fl[1]); palU.ch.value.set(...look.fl[2]);
+    { const pts = []; for (const rr of risers) if (rr.idx >= 4 && rr.g.visible) { const gx = rr.g.position.x, gy = rr.g.position.y, gz = rr.g.position.z; for (const [dx, z, hw] of [[-1, .32, .5], [1, .32, .5], [1, OB_H - .14, .36], [-1, OB_H - .14, .36]]) { const v = new THREE.Vector3(gx + dx * hw, gy, gz + z).applyMatrix4(tableM.matrixWorld).project(camera); pts.push((v.x + 1) / 2 * W, (1 - v.y) / 2 * H); } }
+      if (win.__pq) win.__pq(pts.length === 16 ? pts : null); }
     { const g = win.__plateGeo; if (g) brickU.pl.value.set(g.x / K, g.y / K, g.w / K, g.h / K); }
     if (stairG.visible && now - lastStair > 700) { lastStair = now; buildStairs(); }   // 置き場の並びが変わったら、階段の外わくも測り直す
     syncTilt(); watchDuel(now);
