@@ -29,18 +29,17 @@ main().catch(e => { console.error(e); const w = $('wait'); w.hidden = false; w.t
 
 async function main() {
   // ---------- 本物の卓を開く（lab-45.js と同じ） ----------
-  const frame = $('table'); frame.src = 'demo3d.html';
+  const frame = $('table'); frame.src = 'field-table.html';
   const win = await new Promise((ok, ng) => {
     const t0 = performance.now(), iv = setInterval(() => {
       const w = frame.contentWindow;
-      if (w?.__duel?.state && w.fx3dBoard && w.document.getElementById('duel-host')?.shadowRoot?.querySelector('#board [data-uid]')) { clearInterval(iv); ok(w); }
+      if (w?.__duel?.state && w.fx3dMakeBoard && w.document.getElementById('duel-host')?.shadowRoot?.querySelector('#board [data-uid]')) { clearInterval(iv); ok(w); }
       else if (performance.now() - t0 > 90000) { clearInterval(iv); ng(new Error('卓が開けません')); }
       else $('wait').textContent = `読み込み中…（卓 ${Math.round((performance.now() - t0) / 1000)}秒）`;
     }, 100);
   });
   const HAND = ['6759', '4909', '5649'];   // 死皇帝の陵墓・サイクロン・召喚できるモンスター（熟練の黒魔術師）
-  const makeBoard = () => win.fx3dMakeBoard({ hand0: HAND, sets: { 0: [], 1: [] } });
-  win.__duel.load(makeBoard());
+  const makeBoard = () => win.fx3dMakeBoard();
   const doc = win.document, root = doc.getElementById('duel-host').shadowRoot;
   const hide = doc.createElement('style'); hide.textContent = '#list,#bar,#opts,#open,#shield{display:none!important}'; doc.head.appendChild(hide);
   const board = root.getElementById('board');
@@ -51,6 +50,7 @@ async function main() {
   const surface = z => { const c = doc.createElement('canvas'); c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z; board.parentNode.insertBefore(c, board); return c; };
   const mk = z => { const r = new THREE.WebGLRenderer({ canvas: surface(z), alpha: true, antialias: false, powerPreference: 'high-performance' }); r.setClearColor(0x000000, 0); r.outputColorSpace = THREE.SRGBColorSpace; return r; };
   const low = { r: mk(0), scene: new THREE.Scene() }, high = { r: mk(3), scene: new THREE.Scene() };
+  { const pm = root.querySelector('canvas.panelmat'); if (pm) pm.parentNode.insertBefore(low.r.domElement, pm); }   // 景色の面は本番の電子盤（枠・LP・フェイズの板）より下。床の点が消えると景色が見える
   const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000);
   const ratio = Math.min(1.25, devicePixelRatio || 1);
 
@@ -61,13 +61,11 @@ async function main() {
   if (painted[0]) mat.style.backgroundImage = win.getComputedStyle(painted[0]).backgroundImage;
   board.parentNode.insertBefore(mat, board.parentNode.querySelector('canvas'));
   for (const e of painted) e.style.backgroundImage = 'none';
-  for (const e of [board, ...root.querySelectorAll('header, #side0, #side1, #hand1, #tray, #hand0, #handHold')]) {
-    if (win.getComputedStyle(e).position === 'static') e.style.position = 'relative';
-    e.style.zIndex = e === board ? 1 : /^(tray|hand0|handHold)$/.test(e.id) ? 30 : 5;
-  }
+  if (win.getComputedStyle(board).position === 'static') board.style.position = 'relative';
+  const panel = root.querySelector('canvas.panelmat');   // 本番の電子盤のマット（全画面の面）。景色の間はこれを薄くして、方眼・砂丘の面に入れかえる
   // 景色の間は盤の枠線も青く（案で変える）。--fF は景色の変わり具合
   const sty = doc.createElement('style'); root.appendChild(sty);
-  const setLine = () => { sty.textContent = look.line === 0 ? '' : `#board [data-zone],#board [data-pile]{border-color:color-mix(in srgb,${look.line === 2 ? '#9fd0ff' : '#6fb0ff'} calc(var(--fF,0)*85%),var(--d-mat-line))!important}`; };
+  const setLine = () => { sty.textContent = ''; return; `#board [data-zone],#board [data-pile]{border-color:color-mix(in srgb,${look.line === 2 ? '#9fd0ff' : '#6fb0ff'} calc(var(--fF,0)*85%),var(--d-mat-line))!important}`; };
   setLine();
 
   // ---------- 盤の大きさと傾き ----------
@@ -120,7 +118,7 @@ async function main() {
   const TOP_Z = 1.1, OB_H = 3.3;
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
   const TP = [[-TX, BH / 2 + .1], [TX, BH / 2 + .1], [-TX, -BH / 2 - .1], [TX, -BH / 2 - .1]];   // 四隅の松明の塔（マットの四隅）
-  const OP = [[-2.3, .12], [2.3, .12]];                                                                     // 大きなオベリスク（中央UIの左右）
+  const OP = [[-2.3, .4], [2.3, .4]];                                                                     // 大きなオベリスク（中央UIの左右）
   const LV = Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0));                                    // 光：松明4・オベリスクの足元2・召喚1（x, y, 高さ, 強さ）
   TP.forEach((p, i) => LV[i].set(p[0], p[1], TOP_Z + .15, 0)); OP.forEach((p, i) => LV[4 + i].set(p[0], p[1], .6, 0));
   const RV = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 1));                                    // 生える物：x, y, 生えた割合, 高さ
@@ -311,7 +309,7 @@ async function main() {
   const clones = [];
   const placeCard = (zone, srcSel) => { const src = root.querySelector(srcSel); if (!zone || !src) return null; const c = src.cloneNode(true); c.dataset.uid = String(99100 + clones.length); c.style.visibility = 'hidden'; zone.appendChild(c); clones.push(c); return c; };
   const resetClones = () => { clones.forEach(c => c.remove()); clones.length = 0; };
-  const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); mat.style.opacity = String(1 - g); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#10132a 0%,#2a2540 45%,#4a3836 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
+  const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); win.__fxmatApi?.setFloor?.(Math.max(g, d)); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#10132a 0%,#2a2540 45%,#4a3836 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
   const riseK = i => risers.find(r => r.idx === i);
   const setRise = (i, p) => { const r = riseK(i); if (!r) return; RV[i].z = p; r.g.visible = p > .001; r.g.position.z = -r.h * (1 - p); r.off.copy(r.g.position); };
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
@@ -379,9 +377,10 @@ async function main() {
 
   // ---------- 本番の操作を見張る：死皇帝の陵墓が場に出たら景色が始まり、場から無くなったら（サイクロンなど）元のマットに戻る。戻ったら手札を配り直す ----------
   let fzOn = false, resetAt = 0;
+  const askOpen = () => { const a = root.querySelector('#askDlg'); return !!(a && !a.hidden); };
   const watchDuel = now => {
     const S = win.__duel.state; if (!S) return;
-    const u = S.players[0].fzone, on = u != null && S.cards[u].code === '6759' && S.cards[u].faceUp;
+    const u = S.players[0].fzone, on = u != null && S.cards[u].code === '6759' && S.cards[u].faceUp && (fzOn || (S.chain.length === 0 && !askOpen()));   // 発動の確認の窓（OK）が閉じて、効果の処理が終わってから景色を始める
     if (on && !fzOn) { fzOn = true; resetAt = 0; if (state === 5) STEPS[1](); STEPS[2](); }
     else if (!on && fzOn) { fzOn = false; if (state >= 2 && state !== 5) STEPS[5](); resetAt = now + 6500; }
     if (resetAt && now > resetAt) { resetAt = 0; win.__duel.load(makeBoard()); }

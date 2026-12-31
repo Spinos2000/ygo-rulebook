@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>卓（陵墓の見本用）</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Oswald:wght@500;700&display=swap"></noscript>
+<style>
+/* 対戦画面そのものは duel-ui.js（Shadow DOM の中）。このページは色を --d-* で渡すだけ */
+:root {
+  /* ルールブックのサイト（デザイン v5・3寮カラー）と同じ色 */
+  --d-bg: #F4F5F7; --d-panel: #FFFFFF; --d-panel-2: #EEF0F3; --d-ink: #0F1B33; --d-sub: #5D667A; --d-line: #DDE0E6; --d-edge: #DDE0E6;
+  --d-mat: #13223F; --d-mat-2: #0F1B33; --d-mat-line: #4A5A7C; --d-mat-ink: #D5DCEA;
+  --d-accent: #D2440E; --d-accent-ink: #0F1B33; --d-opp: #2F6BD8; --d-me: #D2440E; --d-bad: #D8423B;
+  --d-shadow: 0 10px 30px rgba(10, 30, 20, .18);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --d-bg: #0C1426; --d-panel: #132038; --d-panel-2: #1A2A48; --d-ink: #F2F4F8; --d-sub: #93A0BC; --d-line: #25375A; --d-edge: #25375A;
+  --d-mat: #0F1B33; --d-mat-2: #0A1426; --d-mat-line: #3A4C70; --d-mat-ink: #D5DCEA; --d-accent: #D2440E; --d-opp: #4C8DFF; --d-me: #FF7A40; --d-bad: #FF5A52;
+  --d-shadow: 0 10px 30px rgba(0, 0, 0, .5); color-scheme: dark;
+}
+body { margin: 0; background: var(--d-bg); color: var(--d-ink); font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 500 }
+[hidden] { display: none !important }
+</style>
+<div id="duel-host"></div>
+<script>
+/* 本番の電子盤の部品（panelmat-table.js が読む lab-fxmat-mat.js）を、床の点だけ消せる写し（field-fxmat-mat.js）に差しかえてから、卓を開く。名前と版は panelmat-table.js から読む */
+(async () => {
+  try {
+    const t = await (await fetch('./panelmat-table.js', { cache: 'no-store' })).text(), m = /MAT_FILE = '([^']+)', MAT_V = '([^']+)'/.exec(t);
+    if (m) { const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports: { ['./' + m[1] + '?v=' + m[2]]: './field-fxmat-mat.js' } }); document.head.appendChild(map); }
+  } catch (e) { /* 差しかえられない時は本番の部品のまま */ }
+  const main = document.createElement('script'); main.type = 'module'; main.src = './field-table-main.js'; document.body.appendChild(main);
+})();
+</script>
