@@ -683,23 +683,30 @@ export function createFxPlugin(deps = {}) {
   /** 対戦の始めの「読み込み」（12-31 先輩）：共通の3D（発動・召喚・リリース・墓地・光・チェーン・つながり）と、渡された札の部品を、休まず（calm なし）順に準備する。
    *  onProgress(済んだ数, 全部の数)。全部終わるか maxMs（既定40秒。越えたら対戦を始め、準備は裏で続く）で解ける。1つ失敗しても続ける（その分は今の演出） */
   async function warmNow(names, onProgress, maxMs = 40000) {
+    let commonDone = false, onCommon = null; // 12-31 先輩「召喚やリリースの演出を先に」：共通の演出（発動・召喚・リリース／墓地・光・チェーン・つながり）は、40秒を越えても済むまで待つ（最長150秒）。札ごとの3Dだけ40秒で打ち切って裏で続ける
     const rep = (d, t) => { try { onProgress?.(d, t); } catch { /* 表示は任意 */ } };
     const body = (async () => {
       if (!canPlugin()) return 0;
       await loadTable();
       const steps = [];
+      let nCommon = 0;
       steps.push(loadCast);
       if (summonRow()) steps.push(loadSummon);
       if (graveRow()) steps.push(loadGrave);
       if (glowRow()) steps.push(loadGlow);
       if (chainRow()) steps.push(loadChain);
       if (linkRow()) steps.push(loadLink);
+      nCommon = steps.length;
       for (const n of [...new Set(names || [])]) { const row = rowOf(n); if (row) steps.push(() => loadPart(n, row, false)); }
       let done = 0; rep(0, steps.length);
-      for (const st of steps) { try { await st(); } catch (e) { log('読み込みの1つが失敗', e && e.message); } rep(++done, steps.length); await sleep(0); }
+      for (const st of steps) { try { await st(); } catch (e) { log('読み込みの1つが失敗', e && e.message); } rep(++done, steps.length); if (done >= nCommon && !commonDone) { commonDone = true; onCommon?.(); } await sleep(0); }
       return steps.length;
     })().catch(e => { log('読み込みに失敗', e && e.message); return 0; });
-    return Promise.race([body, new Promise(ok => setTimeout(() => ok(-1), maxMs))]);
+    return new Promise(ok => {
+      body.then(ok);
+      setTimeout(() => ok(-1), 150000);
+      setTimeout(() => { if (commonDone) ok(-1); else onCommon = () => ok(-1); }, maxMs);
+    });
   }
 
   /** true＝演出を出した（呼び出し側は今の演出を出さない）／false＝何も出していない（今の演出を出す） */
