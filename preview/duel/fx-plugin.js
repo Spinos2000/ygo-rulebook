@@ -851,7 +851,7 @@ export function createFxPlugin(deps = {}) {
     let gl = '?'; try { gl = webglOk(globalThis.document) ? 'ok' : 'NG'; } catch (e) { gl = 'エラー'; }
     const st = m => (m ? '済' : '無'), card = [...partState].map(([n, s]) => `${n.slice(0, 5)}:${s}`).join(' ');
     return [
-      `使える:${canPlugin()}  CPU${nav.hardwareConcurrency}・メモリ${nav.deviceMemory}・動き減${rm}・3D設定:${off === 'off' ? 'オフ' : 'オン'}・webgl:${gl}`,
+      `使える:${canPlugin()}  CPU${nav.hardwareConcurrency}・メモリ${nav.deviceMemory}・動き減${rm}・演出設定:${off === 'off' ? 'なし' : (globalThis.localStorage?.getItem('gx-duel-fx') === 'short' ? '短く' : 'あり')}・webgl:${gl}`,
       `表:${table ? '読めた' : '未'}  共通 発動${st(castMod)}・召喚${st(summonMod)}・墓地${st(graveMod)}・光${st(glowMod)}・鎖${st(chainMod)}・つながり${st(linkMod)}`,
       `札ごと ${card || '(まだ無し)'}`,
       `直近 tryPluginFx:${last.tryPluginFx || '-'} grave:${last.grave || '-'} summon:${last.summon || '-'}`,
