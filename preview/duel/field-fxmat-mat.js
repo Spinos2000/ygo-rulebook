@@ -435,7 +435,7 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     P.root.visible = true; P.root.position.set(cx + ox, yBase + oy, lift);
     P.tilt.rotation.x = Math.max(.32, th * .75 + .1);
     P.body.position.y = h / 2;
-    P.root.updateMatrixWorld(true); { const sc = [-1, 1].map(sg => { const v = new THREE.Vector3(sg * w / 2, h * .5, 0); P.body.localToWorld(v); v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); globalThis.__plateScr = sc; }   // 陵墓の見本：板の左右の端が画面のどこに見えるか（塔を板の左右に立てるため）
+    P.root.updateMatrixWorld(true); { const sc = [-1, 1].map(sg => { const v = new THREE.Vector3(sg * w / 2, h * .5, 0); P.body.localToWorld(v); v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); globalThis.__plateScr = sc; globalThis.__plateGeo = { x: cx + ox, y: ownTop + avail / 2 + oy, w, h }; }   // 陵墓の見本：板の左右の端が画面のどこに見えるか（塔を板の左右に立てるため）
     if (plate.seen !== plate.rev) { plate.seen = plate.rev; P.tex.needsUpdate = true; }
     if (plate.last !== plate.cur) { if (plate.last >= 0) plate.t0 = now; plate.last = plate.cur; }   // フェイズが進んだ：光が流れて、次の板が浮いてふわっと強く光る
     plate.shown += (plate.cur - plate.shown) * Math.min(1, .16); plate.trail += (plate.shown - plate.trail) * Math.min(1, .07);

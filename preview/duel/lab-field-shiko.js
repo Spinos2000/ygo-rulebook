@@ -100,8 +100,10 @@ async function main() {
     const m = POSE.exec(t); if (!m) return;
     const up = +m[1], k = +m[2], dy = +m[3]; tiltDeg = +m[6];
     tableG.rotation.x = tableM.rotation.x = tableH.rotation.x = -tiltDeg * Math.PI / 180; for (const g of [tableG, tableM, tableH]) g.updateMatrixWorld(true);
-    camera.zoom = k; camera.setViewOffset(W, H, (k - 1) * (cx - W / 2), H / 2 - (cy + k * dy + up), W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    mat.style.transform = t;
+    { const og = getComputedStyle(board).transformOrigin.split(' ').map(parseFloat), dX = og[0] - org[0], dY = og[1] - org[1], th = tiltDeg * Math.PI / 180;   // 盤の変形の中心は、角度で盤の高さが変わると動く：動いた分だけ、卓の組の位置と、画面の消失点をずらす
+      const ppx = cx + dX, ppy = cy + dY + up + k * dy; for (const g of [tableG, tableM, tableH]) { g.position.set(0, dy, 0); g.updateMatrixWorld(true); }   // 本番の傾け（perspective は盤の中心から dy 下を消失点にして k 倍）と同じ式：消失点＝(cx, cy+up+k·dy)、卓の原点はそこから dy 上
+      camera.zoom = k; camera.setViewOffset(W, H, W / 2 - ppx, H / 2 - ppy, W, H); } camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    mat.style.transform = t; { const og = getComputedStyle(board).transformOrigin; mat.style.transformOrigin = og; }
     for (const f of [...torches, summonFlame]) f.rotation.x = tiltDeg * Math.PI / 180;
   };
   for (let k = 0; k < 40 && !board.querySelector('#pmBand'); k++) await new Promise(ok => setTimeout(ok, 250));   // 電子盤の中央の帯ができるまで待つ（オベリスクの位置の元）
@@ -122,7 +124,7 @@ async function main() {
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
   // 小さい塔＝山札とエクストラデッキの置き場の下（自分・相手の4つ）。大きなオベリスク＝中央UI（LPの台とフェイズの帯）のすぐ左右
   const pileAt = q => { const e = root.querySelector('#board [data-pile="' + q + '"]'), rc = e && zoneFlat.get(e); return rc ? toLocal(rc) : null; };
-  const TP = [['0:deck', -TX, -BH / 2], ['0:extra', TX, -BH / 2], ['1:deck', TX, BH / 2], ['1:extra', -TX, BH / 2]].map(([k, fx, fy]) => { const p = pileAt(k); return p ? [p.x, p.y - p.h * 1.2] : [fx, fy]; });
+  const TP = [['0:deck', -TX, -BH / 2], ['0:extra', TX, -BH / 2], ['1:deck', TX, BH / 2], ['1:extra', -TX, BH / 2]].map(([k, fx, fy]) => { const p = pileAt(k); return p ? [p.x + (p.x < 0 ? 1 : -1) * (p.w * .5 + .12), p.y + (p.y > 0 ? 1 : -1) * (p.h * .5 + .3)] : [fx, fy]; });
   const OP = (() => { const bd = root.querySelector('#board #pmBand'), rc = bd && zoneFlat.get(bd); if (!rc) return [[-2.3, .4], [2.3, .4]]; const b = toLocal(rc), hw = 1.42; return [[b.x - hw - .75, b.y], [b.x + hw + .75, b.y]]; })();                                                                     // 大きなオベリスク（中央UIの左右）
   const LV = Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0));                                    // 光：松明4・オベリスクの足元2・召喚1（x, y, 高さ, 強さ）
   TP.forEach((p, i) => LV[i].set(p[0], p[1], TOP_Z + .15, 0)); OP.forEach((p, i) => LV[4 + i].set(p[0], p[1], .6, 0));
@@ -320,9 +322,9 @@ async function main() {
   const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); win.__fxmatApi?.setFloor?.(Math.max(g, d)); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#10132a 0%,#2a2540 45%,#4a3836 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
   // 大きなオベリスク：電子盤の中央の板（本物の動き：角度で起き上がる）の左右の端が画面のどこに見えるかを毎コマ読み、そのすぐ外の床（卓の面）に立てる
   const rayC = new THREE.Raycaster(), ndcV = new THREE.Vector2(), invM = new THREE.Matrix4(), oV = new THREE.Vector3(), dV = new THREE.Vector3();
-  const placeObelisks = () => { const ps = win.__plateScr; if (!ps) return; invM.copy(tableM.matrixWorld).invert();
-    [0, 1].forEach(i => { const p = ps[i]; if (!p) return; ndcV.set(p[0] / W * 2 - 1, 1 - p[1] / H * 2); rayC.setFromCamera(ndcV, camera); oV.copy(rayC.ray.origin).applyMatrix4(invM); dV.copy(rayC.ray.direction).transformDirection(invM); if (Math.abs(dV.z) < 1e-4) return;
-      const t = -oV.z / dV.z, gx = oV.x + t * dV.x + (i ? 1 : -1) * (.6 * OW + .1), gy = oV.y + t * dV.y; const r = riseK(4 + i); if (!r) return; r.x = gx; r.y = gy; r.g.position.x = gx; r.g.position.y = gy; r.off.copy(r.g.position); r.sh.position.set(gx, gy, .015); RV[4 + i].x = gx; RV[4 + i].y = gy; LV[4 + i].x = gx; LV[4 + i].y = gy; }); };
+  const placeObelisks = () => { const g = win.__plateGeo; if (!g) return;   // 電子盤の板の位置（卓の面の座標）をそのまま読む：板と同じ高さの段で、板の左右のすぐ横の床
+    [0, 1].forEach(i => { const r = riseK(4 + i); if (!r) return; const gx = (g.x + (i ? 1 : -1) * (g.w * .47)) / K + (i ? 1 : -1) * (.6 * OW + .06), gy = g.y / K; if (Math.abs(r.x - gx) < 1e-4 && Math.abs(r.y - gy) < 1e-4) return;
+      r.x = gx; r.y = gy; r.g.position.x = gx; r.g.position.y = gy; r.off.copy(r.g.position); r.sh.position.set(gx, gy, .015); RV[4 + i].x = gx; RV[4 + i].y = gy; LV[4 + i].x = gx; LV[4 + i].y = gy; }); };
   const riseK = i => risers.find(r => r.idx === i);
   const setRise = (i, p) => { const r = riseK(i); if (!r) return; RV[i].z = p; r.g.visible = p > .001; r.sh.visible = p > .001; r.sh.material.opacity = Math.min(1, p * 1.5); r.g.position.z = -r.h * (1 - p); r.off.copy(r.g.position); };
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
