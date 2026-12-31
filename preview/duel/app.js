@@ -1,31 +1,31 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261231-1946-86f9a6320f'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
-import { aceInfo, aceCodes } from './ai/aces.js?v=20261231-1946-86f9a6320f';
-import { fullThink } from './ai/levels.js?v=20261231-1946-86f9a6320f';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261231-1946-86f9a6320f';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261231-1946-86f9a6320f';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20261231-1946-86f9a6320f';
-import { createFxPlugin } from './fx-plugin.js?v=20261231-1946-86f9a6320f';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261231-1946-86f9a6320f';
-import { sigKey } from './sig.js?v=20261231-1946-86f9a6320f';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261231-1946-86f9a6320f';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261231-1946-86f9a6320f';
-import { firstEntrance } from './aces.js?v=20261231-1946-86f9a6320f';
-import { RULINGS } from './data/rulings.js?v=20261231-1946-86f9a6320f';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261231-1946-86f9a6320f';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261231-1946-86f9a6320f';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261231-1946-86f9a6320f';
+import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20261231-2005-2241c6596d'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
+import { aceInfo, aceCodes } from './ai/aces.js?v=20261231-2005-2241c6596d';
+import { fullThink } from './ai/levels.js?v=20261231-2005-2241c6596d';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20261231-2005-2241c6596d';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20261231-2005-2241c6596d';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20261231-2005-2241c6596d';
+import { createFxPlugin } from './fx-plugin.js?v=20261231-2005-2241c6596d';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20261231-2005-2241c6596d';
+import { sigKey } from './sig.js?v=20261231-2005-2241c6596d';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20261231-2005-2241c6596d';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20261231-2005-2241c6596d';
+import { firstEntrance } from './aces.js?v=20261231-2005-2241c6596d';
+import { RULINGS } from './data/rulings.js?v=20261231-2005-2241c6596d';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20261231-2005-2241c6596d';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20261231-2005-2241c6596d';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20261231-2005-2241c6596d';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
-if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = new URL('./gsap.min.js?v=20261231-1946-86f9a6320f', import.meta.url).href /* 12-29 先輩：外の配信元が読めない時も動くよう同梱 */; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20261231-1946-86f9a6320f';
+if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = new URL('./gsap.min.js?v=20261231-2005-2241c6596d', import.meta.url).href /* 12-29 先輩：外の配信元が読めない時も動くよう同梱 */; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
+import { joinSiteRoom } from './net/site-room.js?v=20261231-2005-2241c6596d';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, releasable, releaseBlocked, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20261231-1946-86f9a6320f';
-import { CARD_POOL } from './data/cardpool.js?v=20261231-1946-86f9a6320f';
-import { DECKS } from './data/decks.js?v=20261231-1946-86f9a6320f';
-import { SCRIPTS } from './cards/index.js?v=20261231-1946-86f9a6320f';
+} from './engine/game.js?v=20261231-2005-2241c6596d';
+import { CARD_POOL } from './data/cardpool.js?v=20261231-2005-2241c6596d';
+import { DECKS } from './data/decks.js?v=20261231-2005-2241c6596d';
+import { SCRIPTS } from './cards/index.js?v=20261231-2005-2241c6596d';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -1760,7 +1760,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20261231-1946-86f9a6320f', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20261231-2005-2241c6596d', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -3160,7 +3160,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20261231-1946-86f9a6320f';
+const DUEL_BUILD = '20261231-2005-2241c6596d';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-70cd04755f';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3783,7 +3783,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261231-1946-86f9a6320f')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20261231-2005-2241c6596d')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -4744,7 +4744,15 @@ function ghost(m, rect) {
   if (m.face) el.innerHTML = faceImg(m.u, m.d);
   Object.assign(el.style, { position: 'fixed', left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', margin: 0, fontSize: Math.max(6, rect.width / 8.4) + 'px', zIndex: 2 });
   flyLayer().appendChild(el);
+  if (m.face) fitGhostName(el);
   return el;
+}
+/** 残り表226：小さく飛ぶ札（CPUの手札の扇から出る札など）は、名前が枠で「手…」と切れていた。名前を枠に収まる大きさにする。収まらないほど小さい札は、切れた字を出さない（行き先の札に名前が出る） */
+function fitGhostName(el) {
+  const n = el.querySelector('.top .n'); if (!n || n.scrollWidth <= n.clientWidth + 1) return;
+  const k = n.clientWidth / n.scrollWidth;
+  if (n.clientWidth >= 8 && k > .4) { n.style.fontSize = (parseFloat(getComputedStyle(n).fontSize) * k * .95).toFixed(2) + 'px'; n.style.textOverflow = 'clip'; }
+  if (n.scrollWidth > n.clientWidth + 1) n.style.visibility = 'hidden';
 }
 /** 行き先が盤面のマスの時の、置いた後と同じ見た目の写し（大きさは行き先、位置は出発点の真ん中） */
 function placedGhost(destEl, toR, start) {
