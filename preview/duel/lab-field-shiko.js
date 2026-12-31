@@ -124,7 +124,9 @@ async function main() {
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
   // 小さい塔＝山札とエクストラデッキの置き場の下（自分・相手の4つ）。大きなオベリスク＝中央UI（LPの台とフェイズの帯）のすぐ左右
   const pileAt = q => { const e = root.querySelector('#board [data-pile="' + q + '"]'), rc = e && zoneFlat.get(e); return rc ? toLocal(rc) : null; };
-  const TP = [['0:deck', -TX, -BH / 2], ['0:extra', TX, -BH / 2], ['1:deck', TX, BH / 2], ['1:extra', -TX, BH / 2]].map(([k, fx, fy]) => { const p = pileAt(k); return p ? [p.x + (p.x < 0 ? 1 : -1) * (p.w * .5 + .12), p.y + (p.y > 0 ? 1 : -1) * (p.h * .5 + .3)] : [fx, fy]; });
+  // 角の山札・EXの置き場と、同じ列で隣の置き場の、ちょうど間（盤の縁の塔の横位置）。左右対称・上下の列で同じ
+  const nbX = p => { let best = null; for (const [e, rc] of zoneFlat) { if (!e.dataset || !(e.dataset.zone || e.dataset.pile)) continue; const l = toLocal(rc); if (Math.abs(l.y - p.y) > .4 || Math.abs(l.x - p.x) < .3 || (l.x - p.x) * p.x > 0) continue; if (best === null || Math.abs(l.x - p.x) < Math.abs(best - p.x)) best = l.x; } return best === null ? p.x + (p.x < 0 ? 1 : -1) * (p.w * .5 + .12) : (p.y < 0 ? best : (p.x + best) / 2); };   // 下の列は手前で大きく見えるので、隣の置き場の真ん中（画面でも角の置き場と隣の間に見える）・上の列は間
+  const TP = [['0:deck', -TX, -BH / 2], ['0:extra', TX, -BH / 2], ['1:deck', TX, BH / 2], ['1:extra', -TX, BH / 2]].map(([k, fx, fy]) => { const p = pileAt(k); return p ? [nbX(p), p.y + (p.y > 0 ? 1 : -1) * (p.h * .5 + .3)] : [fx, fy]; });
   const OP = (() => { const bd = root.querySelector('#board #pmBand'), rc = bd && zoneFlat.get(bd); if (!rc) return [[-2.3, .4], [2.3, .4]]; const b = toLocal(rc), hw = 1.42; return [[b.x - hw - .75, b.y], [b.x + hw + .75, b.y]]; })();                                                                     // 大きなオベリスク（中央UIの左右）
   const LV = Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0));                                    // 光：松明4・オベリスクの足元2・召喚1（x, y, 高さ, 強さ）
   TP.forEach((p, i) => LV[i].set(p[0], p[1], TOP_Z + .15, 0)); OP.forEach((p, i) => LV[4 + i].set(p[0], p[1], .6, 0));
