@@ -78,7 +78,7 @@ async function main() {
   const tableH = new THREE.Group(); tableH.scale.setScalar(K); tableH.rotation.x = -TILT;     // 上の面用の同じ傾き
   low.scene.add(tableG); high.scene.add(tableH);
   const worldL = new THREE.Group(), worldH = new THREE.Group(); low.scene.add(worldL); high.scene.add(worldH);
-  const SC = P.get("sc") ? +P.get("sc") : .9, DY = () => innerHeight * (innerWidth < 700 ? .05 : .03);
+  const SC = P.get("sc") ? +P.get("sc") : (innerWidth < 700 ? .78 : .9), DY = () => innerHeight * (innerWidth < 700 ? .05 : .03);
   const tiltCss = () => { const dx = W / 2 - cx, dy = H / 2 - cy; return `translate(0px,${DY()}px) scale(${SC}) translate(${dx}px,${dy}px) perspective(${PERSP}px) translate(${-dx}px,${-dy}px) rotateX(26deg)`; };
   const size = () => {
     W = innerWidth; H = innerHeight;
@@ -100,8 +100,8 @@ async function main() {
   // ---------- 共通の値 ----------
   const U = { time: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
   const TOP_Z = 1.1, OB_H = 3.3;
-  const TP = [[-2.95, BH / 2 + .12], [2.95, BH / 2 + .12], [-2.95, -BH / 2 - .12], [2.95, -BH / 2 - .12]];   // 四隅の松明の塔（マットの四隅）
-  const OP = [[-2.5, .12], [2.5, .12]];                                                                     // 大きなオベリスク（中央UIの左右）
+  const TP = [[-3.15, BH / 2 + .1], [3.15, BH / 2 + .1], [-3.15, -BH / 2 - .1], [3.15, -BH / 2 - .1]];   // 四隅の松明の塔（マットの四隅）
+  const OP = [[-3.05, .12], [3.05, .12]];                                                                     // 大きなオベリスク（中央UIの左右）
   const LV = Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0));                                    // 光：松明4・オベリスクの足元2・召喚1（x, y, 高さ, 強さ）
   TP.forEach((p, i) => LV[i].set(p[0], p[1], TOP_Z + .15, 0)); OP.forEach((p, i) => LV[4 + i].set(p[0], p[1], .6, 0));
   const RV = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 1));                                    // 生える物：x, y, 生えた割合, 高さ
@@ -135,21 +135,25 @@ async function main() {
           float h0 = HS(q), e = .06;
           vec3 N = normalize(vec3(-(HS(q + vec2(e, 0.)) - h0) / e * .75, -(HS(q + vec2(0., e)) - h0) / e * .75, 1.));
           float dif = max(dot(N, normalize(vec3(-.45, .55, .62))), 0.);
-          vec3 alb = mix(vec3(.62, .44, .26), vec3(.95, .76, .5), fbm(q * 2.5) * .7 + .3 * h0 * .6) * sandK;
-          vec3 sand = alb * (vec3(.3, .22, .19) + vec3(.62, .58, .72) * dif * .6);
+          vec3 alb = mix(vec3(.66, .47, .28), vec3(.92, .74, .5), fbm(q * 3.) * .35 + h0 * .25) * sandK;
+          float rpl = sin(q.y * 5. + fbm(q * 1.3 + vec2(-time * .05, 0.)) * 6.) * .5 + .5; vec3 N2 = normalize(N + vec3(0., (rpl - .5) * .5, 0.)); float dif2 = max(dot(N2, normalize(vec3(-.45, .55, .62))), 0.);
+          vec3 sand = alb * (vec3(.2, .15, .15) + vec3(.8, .72, .82) * dif2 * .95);
+          float cres = smoothstep(.35, .0, abs(dif - .5)) * smoothstep(.2, .6, h0); sand += vec3(1., .85, .6) * cres * .08;
           vec3 P = vec3(q, 0.);
           for (int i = 0; i < 7; i++) sand += alb * lightAt(N, P, L[i], i < 4 ? tc * .85 : (i < 6 ? vec3(.12, .4, 1.) : vec3(.5, .8, 1.5)));
           float wisp = smoothstep(.55, .9, fbm(vec2(q.x * .45 - time * .8, q.y * 3.2)));      // 砂の流れ（風で筋が流れる）
           sand += vec3(.75, .65, .5) * wisp * .07;
           vec2 bd = abs(q) - vec2(2.95, bh + .1); sand *= 1. - .3 * smoothstep(.5, -.3, max(bd.x, bd.y));   // 札の下は少し落ち着かせる
           float rim = exp(-pow((rde - rd) * 1.1, 2.)); sand += vec3(.9, .6, .3) * rim * .12;
+          float far = smoothstep(1., 15., q.y); sand = mix(sand, vec3(.34, .3, .4) + sand * .25, far * .6); sand *= 1. - .25 * far;   // 奥ほど霞む
           col = mix(gridCol * (1. - .45 * inD), sand, inD);
         }
         // 影（月の光で塔の影が砂に落ちる）／生える時の地割れの光
         vec2 sd = normalize(vec2(.45, -.55)); float sh = 0., cr = 0.;
         for (int i = 0; i < 6; i++) { vec4 a = R[i]; if (a.z > .001) { float len = a.w * a.z * .9; vec2 pa = q - a.xy; float t = clamp(dot(pa, sd) / max(len, .001), 0., 1.); float d = length(pa - sd * len * t);
             float wid = mix(i > 3 ? .62 : .34, .08, t); sh = max(sh, smoothstep(wid, wid * .35, d) * (1. - .4 * t));
-            cr += exp(-pow((length(pa) - (.45 + a.z * 1.1)) * 4.5, 2.)) * (1. - a.z) * (.4 + .6 * noise(pa * 6. + time)); } }
+            float la = length(pa); cr += exp(-pow((la - (.45 + a.z * 1.1)) * 4.5, 2.)) * (1. - a.z) * (.4 + .6 * noise(pa * 6. + time));
+            cr += smoothstep(.05, .0, abs(fbm(pa * 3. + float(i) * 7.) - .5)) * smoothstep(1.7 * (.3 + a.z), .3, la) * (1. - smoothstep(.75, 1., a.z)) * 1.2; } }
         col *= 1. - .62 * sh; col += vec3(.2, .7, 1.6) * cr * .8;
         float rw = length(q - wave.xy); col += vec3(.35, .8, 1.5) * exp(-pow((rw - wave.z) * 1.1, 2.)) * step(0., wave.z) * .45;
         col *= 1. - .35 * smoothstep(7., 17., length(q * vec2(.8, .6)));
@@ -179,14 +183,36 @@ async function main() {
     vertexShader: `varying vec2 vuv; varying vec3 n, vl; uniform vec3 off; void main(){ vuv = uv; n = normal; vl = position + off; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec2 vuv; varying vec3 n, vl; uniform float time, flick, kind, glowK; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune; ${NOISE}
       void main(){
-        vec3 N = normalize(n); float zz = vl.z * (kind > .5 && kind < 1.5 ? 4.2 : 9.); float course = abs(fract(zz) - .5);
-        float st = fbm(vl.xy * 3.4 + vl.z * 2.2) * .7 + .3 * noise(vl.xy * 14. + vl.z * 9.);
-        vec3 alb = mix(vec3(.17, .145, .13), vec3(.5, .42, .33), st) * (1. - .5 * smoothstep(.4, .5, course));
-        vec3 col = alb * (vec3(.09, .11, .18) + vec3(.5, .56, .95) * max(dot(N, normalize(vec3(-.45, .55, .62))), 0.) * .85);
-        for (int i = 0; i < 7; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; col += alb * (i < 4 ? tc : vec3(.16, .5, 1.2)) * max(dot(N, v), 0.) * L[i].w * 1.3 / (1. + d * d * .22); }
-        col += vec3(.1, .45, 1.2) * exp(-vl.z * 1.6) * (.3 + .7 * st) * glowK * .5 * (kind > .5 && kind < 1.5 ? 1. : 0.);   // 足元に漏れる青い光
-        if (kind > .5 && kind < 1.5) { float r = texture2D(rune, vec2(vuv.x * 2., vuv.y)).r; float flow = .5 + .5 * sin(time * 2.2 - vuv.y * 16.); col += vec3(.12, .55, 1.5) * r * flow * glowK * 1.3; }
-        if (kind > 1.5 && kind < 2.5) col = vec3(.5, .9, 1.7) * (.85 + .3 * flick) * glowK + col * .2;
+        vec3 N = normalize(n); vec3 Ld = normalize(vec3(-.45, .55, .62));
+        bool obe = kind > .5 && kind < 1.5, cap = kind > 1.5 && kind < 2.5, gold = kind > 2.5;
+        vec2 fu = obe ? vec2(fract(vuv.x * 4.), vuv.y) : vuv; float ed = min(min(fu.x, 1. - fu.x), obe ? 1. : min(fu.y, 1. - fu.y));
+        vec3 alb; float rough = 0.;
+        if (gold) { alb = vec3(.95, .68, .25); rough = 1.; }
+        else if (obe) {   // 一枚岩：縦の筋・風化・足元の砂
+          float st = fbm(vec2(fu.x * 9., vl.z * 2.2)) * .6 + .4 * noise(vec2(fu.x * 40., vl.z * 14.)); alb = mix(vec3(.11, .1, .12), vec3(.36, .33, .31), st);
+          alb *= .75 + .5 * smoothstep(0., 2.6, vl.z); alb = mix(alb, vec3(.55, .42, .28) * .8, exp(-vl.z * 3.5) * .6);
+          alb *= .8 + .25 * smoothstep(.03, .0, abs(fract(vl.z * 1.6) - .5) - .47);
+        } else {          // 積んだ石：ずらした目地・石ごとの色・欠け
+          float rowH = .21; float row = floor(vl.z / rowH); vec2 bp = vec2((vl.x + vl.y) * 2.2 + row * .47, vl.z / rowH); vec2 bid = vec2(floor(bp.x), row);
+          float bh = hash(bid); vec2 bf = vec2(fract(bp.x), fract(bp.y)); float md = min(min(bf.x, 1. - bf.x) * .9, min(bf.y, 1. - bf.y));
+          float mortar = smoothstep(.0, .07, md); float chip = noise(vl.xy * 18. + vl.z * 11. + bh * 9.);
+          alb = mix(vec3(.18, .15, .13), vec3(.55, .46, .35), bh * .7 + .3 * fbm(vl.xy * 5. + vl.z * 3.)) * (.45 + .55 * mortar) * (.85 + .3 * chip);
+          N = normalize(N + vec3(0., 0., 0.) + (1. - mortar) * .35 * vec3(bf.x < .5 ? 1. : -1., 0., bf.y < .5 ? 1. : -1.) * .3);
+        }
+        float bevel = smoothstep(.0, .07, ed);          // 面取り：ふちが明るく、すぐ内側が少し暗い
+        float hi = (1. - smoothstep(.0, .035, ed)) * .5, ao = .75 + .25 * smoothstep(.0, .22, ed);
+        float dif = max(dot(N, Ld), 0.);
+        vec3 col = alb * (vec3(.13, .12, .17) + vec3(.8, .74, .9) * dif * .95) * ao + vec3(1., .9, .75) * hi * dif * (gold ? 1.4 : .55);
+        if (gold) col += alb * pow(max(dot(reflect(-Ld, N), vec3(0., -.5, .87)), 0.), 8.) * .8;
+        for (int i = 0; i < 7; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; float nd = max(dot(N, v), 0.); col += alb * (i < 4 ? tc : vec3(.16, .5, 1.2)) * (nd + (gold ? pow(nd, 6.) * 1.5 : 0.)) * L[i].w * 1.3 / (1. + d * d * .22); }
+        if (obe) {
+          col += vec3(.1, .45, 1.2) * exp(-vl.z * 1.5) * glowK * .45;
+          vec2 ru = vec2(fu.x * 1.2 - .1, vuv.y * 1.); float r = texture2D(rune, vec2(fu.x * 2., vuv.y)).r; float flow = .5 + .5 * sin(time * 2.2 - vl.z * 5.);
+          col *= 1. - .5 * smoothstep(.0, .5, r) * glowK;                       // 刻印は彫り込み（まわりが暗く）
+          col += vec3(.12, .55, 1.5) * r * (.45 + .55 * flow) * glowK * 1.4;
+          col += vec3(.2, .6, 1.4) * (1. - smoothstep(.0, .02, ed)) * glowK * .25;   // 角の細い光
+        }
+        if (cap) col = vec3(.55, .92, 1.7) * (.85 + .3 * flick) * glowK + col * .15;
         gl_FragColor = vec4(col, 1.); }` });
   const geoZ = (g, z = 0, rz = 0) => { g.rotateX(Math.PI / 2); if (rz) g.rotateZ(rz); g.translate(0, 0, z); return g; };
   const box = (w, d, h, z) => new THREE.BoxGeometry(w, d, h).translate(0, 0, z + h / 2);
@@ -194,8 +220,8 @@ async function main() {
   const addRiser = (idx, parts, x, y, h, delay, dur) => { const g = new THREE.Group(), off = new THREE.Vector3(x, y, -h); const mats = [];
     for (const [geo, kind] of parts) { const m = stone(kind, off); mats.push(m); g.add(new THREE.Mesh(geo, m)); }
     g.position.set(x, y, -h); g.visible = false; tableG.add(g); risers.push({ g, idx, h, off, mats, delay, dur, x, y }); return g; };
-  TP.forEach((p, i) => addRiser(i, [[box(.62, .62, .26, 0), 0], [box(.42, .42, .5, .26), 0], [box(.5, .5, .1, .76), 0], [geoZ(new THREE.CylinderGeometry(.27, .17, .2, 12, 1, true), .86 + .1), 0], [box(.3, .3, .2, .76), 0]], p[0], p[1], TOP_Z, i * 160, 1100));
-  OP.forEach((p, i) => addRiser(4 + i, [[box(1.2, 1.2, .16, 0), 0], [box(.9, .9, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.2, .36, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.ConeGeometry(.2, .5, 4, 1), OB_H - .55 + .32 + .25, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 1500));
+  TP.forEach((p, i) => addRiser(i, [[box(.62, .62, .26, 0), 0], [box(.42, .42, .5, .26), 0], [box(.5, .5, .1, .76), 0], [geoZ(new THREE.CylinderGeometry(.27, .17, .2, 14, 1, true), .86 + .1), 3], [box(.3, .3, .2, .76), 0]], p[0], p[1], TOP_Z, i * 160, 1100));
+  OP.forEach((p, i) => addRiser(4 + i, [[box(1.2, 1.2, .16, 0), 0], [box(.9, .9, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.2, .36, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.CylinderGeometry(.24, .3, .09, 4, 1), OB_H - .55 + .32 + .03, Math.PI / 4), 3], [geoZ(new THREE.ConeGeometry(.2, .5, 4, 1), OB_H - .55 + .32 + .09 + .25, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 1500));
 
   // ---------- 粒（風に流れる砂・松明の火の粉） ----------
   const dotT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -288,7 +314,10 @@ async function main() {
       setTimeout(() => {
         risers.forEach(r => { setTimeout(() => {
           fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.5 : .8, 6);
-          tween(r.dur, p => { const e = r.idx > 3 ? eout(p) : eout(p); setRise(r.idx, e); r.mats.forEach(m => { m.uniforms.glowK.value = seg(p, .35, 1); });
+          let puffed = false, landed = false;
+          tween(r.dur, p => { const e = p < .2 ? eio(p / .2) * .05 : .05 + .95 * eout(seg(p, .2, 1)); setRise(r.idx, e); r.mats.forEach(m => { m.uniforms.glowK.value = seg(p, .35, 1); });
+            const jit = (p < .2 ? .012 * Math.sin(p * 400) : 0) + (p > .88 ? .05 * Math.sin(p * 520) * (1 - seg(p, .88, 1)) : 0); r.g.position.x = r.x + jit * (r.idx > 3 ? 1.4 : 1);   // せり上がる前の地鳴りと、着地の揺れ
+            if (!puffed && p > .45) { puffed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.1 : .6, 10); } if (!landed && p > .9) { landed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.9 : 1, 4); }
             if (r.idx > 3) LV[r.idx].w = seg(p, .5, 1) * 1.6; else setFlame(r.idx, seg(p, .75, 1)); });
         }, r.delay + (r.idx > 3 ? 0 : 600)); });
       }, 2000);
