@@ -44,7 +44,7 @@ async function main() {
   const hide = doc.createElement('style'); hide.textContent = '#list,#bar,#opts,#open,#shield{display:none!important}'; doc.head.appendChild(hide);
   const board = root.getElementById('board');
   await new Promise(ok => { let last = '', same = 0; const t0 = performance.now(), iv = setInterval(() => { const b = board.getBoundingClientRect(), now = [b.top, b.height].map(Math.round).join(); same = now === last ? same + 250 : 0; last = now; if ((same >= 1500 && performance.now() - t0 > 2500) || performance.now() - t0 > 12000) { clearInterval(iv); ok(); } }, 250); });
-  { const st = doc.createElement('style'); st.textContent = '#board [data-zone*=":fz:"]{visibility:hidden}'; root.appendChild(st); }   // フィールド魔法ゾーンは無くす方向（暫定）
+  // フィールド魔法の置き場は本番と同じに見せる（隠さない・先輩 12-31）   // フィールド魔法ゾーンは無くす方向（暫定）
 
   // ---------- 描く面：下（札より奥）と上（札より手前） ----------
   const surface = z => { const c = doc.createElement('canvas'); c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z; board.parentNode.insertBefore(c, board); return c; };
