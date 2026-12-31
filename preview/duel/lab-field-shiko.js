@@ -38,11 +38,14 @@ async function main() {
       else $('wait').textContent = `読み込み中…（卓 ${Math.round((performance.now() - t0) / 1000)}秒）`;
     }, 100);
   });
+  const HAND = ['6759', '4909', '5649'];   // 死皇帝の陵墓・サイクロン・召喚できるモンスター（熟練の黒魔術師）
+  const makeBoard = () => win.fx3dMakeBoard({ hand0: HAND, sets: { 0: [], 1: [] } });
+  win.__duel.load(makeBoard());
   const doc = win.document, root = doc.getElementById('duel-host').shadowRoot;
   const hide = doc.createElement('style'); hide.textContent = '#list,#bar,#opts,#open,#shield{display:none!important}'; doc.head.appendChild(hide);
   const board = root.getElementById('board');
   await new Promise(ok => { let last = '', same = 0; const t0 = performance.now(), iv = setInterval(() => { const b = board.getBoundingClientRect(), now = [b.top, b.height].map(Math.round).join(); same = now === last ? same + 250 : 0; last = now; if ((same >= 1500 && performance.now() - t0 > 2500) || performance.now() - t0 > 12000) { clearInterval(iv); ok(); } }, 250); });
-  for (const e of board.querySelectorAll('[data-zone*=":fz:"]')) e.style.visibility = 'hidden';   // フィールド魔法ゾーンは無くす方向（暫定）
+  { const st = doc.createElement('style'); st.textContent = '#board [data-zone*=":fz:"]{visibility:hidden}'; root.appendChild(st); }   // フィールド魔法ゾーンは無くす方向（暫定）
 
   // ---------- 描く面：下（札より奥）と上（札より手前） ----------
   const surface = z => { const c = doc.createElement('canvas'); c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z; board.parentNode.insertBefore(c, board); return c; };
@@ -53,7 +56,7 @@ async function main() {
 
   // プレイマットの色は卓の盤から外し、1枚下の板に移す（景色が見えるように）
   const painted = [board, ...board.querySelectorAll('*')].filter(e => win.getComputedStyle(e).backgroundImage.startsWith('radial-gradient') && e.getBoundingClientRect().width > Math.min(innerWidth, board.getBoundingClientRect().width) * .8);
-  const mat = doc.createElement('div'), br = board.getBoundingClientRect();
+  const mat = doc.createElement('div'), br = (() => { const t = board.style.transform; board.style.transform = 'none'; const q = board.getBoundingClientRect(); board.style.transform = t; return q; })();
   mat.style.cssText = `position:fixed;left:${br.left}px;top:${br.top}px;width:${br.width}px;height:${br.height}px;z-index:0;pointer-events:none`;
   if (painted[0]) mat.style.backgroundImage = win.getComputedStyle(painted[0]).backgroundImage;
   board.parentNode.insertBefore(mat, board.parentNode.querySelector('canvas'));
@@ -68,31 +71,45 @@ async function main() {
   setLine();
 
   // ---------- 盤の大きさと傾き ----------
-  const rect = win.fx3dBoard().board, b0 = board.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+  // 傾きは本番の board-tilt.js が決める（手札を払う・ホイール）。ここは傾ける前の寸法と原点を測り、毎コマ board の transform を読んで3Dを合わせる
+  const t00 = board.style.transform; board.style.transform = 'none';
+  const rect = board.getBoundingClientRect(), b0 = rect, org = getComputedStyle(board).transformOrigin.split(' ').map(parseFloat);
+  const cx = b0.left + org[0], cy = b0.top + org[1];
+  board.style.transform = t00;
   const K = rect.width / 5.8;                                      // 1単位＝盤の幅の 1/5.8 の px
   const BH = rect.height / K;                                      // 盤の高さ（単位）
-  board.style.transformOrigin = mat.style.transformOrigin = `${cx - b0.left}px ${cy - b0.top}px`;
+  mat.style.transformOrigin = `${org[0]}px ${org[1]}px`;
   let W = 0, H = 0;
   const tableG = new THREE.Group(); tableG.scale.setScalar(K); tableG.rotation.x = -TILT;
   const tableH = new THREE.Group(); tableH.scale.setScalar(K); tableH.rotation.x = -TILT;     // 上の面用の同じ傾き
   low.scene.add(tableG); high.scene.add(tableH);
-  let tiltDeg = P.get("ang") ? +P.get("ang") : 26;
+  let tiltDeg = 26;
   const worldL = new THREE.Group(), worldH = new THREE.Group(); low.scene.add(worldL); high.scene.add(worldH);
-  const SC = P.get("sc") ? +P.get("sc") : (innerWidth < 700 ? .78 : .9), DY = () => innerHeight * (innerWidth < 700 ? .05 : .03);
-  const tiltCss = (deg = tiltDeg) => { const dx = W / 2 - cx, dy = H / 2 - cy; return `translate(0px,${DY()}px) scale(${SC}) translate(${dx}px,${dy}px) perspective(${PERSP}px) translate(${-dx}px,${-dy}px) rotateX(${deg}deg)`; };
   const size = () => {
     W = innerWidth; H = innerHeight;
     for (const s of [low, high]) { s.r.setPixelRatio(ratio); s.r.setSize(W, H, false); }
-    camera.fov = 2 * Math.atan(H / 2 / PERSP) * 180 / Math.PI; camera.aspect = W / H; camera.position.set(0, 0, PERSP); camera.lookAt(0, 0, 0); camera.zoom = SC; camera.setViewOffset(W, H, -(cx - W / 2) * (1 - SC), -((cy - H / 2) * (1 - SC) + DY()), W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    camera.fov = 2 * Math.atan(H / 2 / PERSP) * 180 / Math.PI; camera.aspect = W / H; camera.position.set(0, 0, PERSP); camera.lookAt(0, 0, 0); 
     for (const g of [tableG, tableH]) { g.position.set(cx - W / 2, -(cy - H / 2), 0); g.updateMatrixWorld(true); }
   };
   size();
+  // 本番の傾け（board-tilt.js）が board に書く pose を読む：translateY(up) scale(k) translateY(dy) perspective(900) translateY(-dy) rotateX(deg)。
+  // 3Dの組・カメラ・マットの板を同じ値で動かす＝角度を変えると、塔・砂丘・方眼がマットと一緒に傾く（常に同じ座標軸）
+  const POSE = /translateY\(([-\d.e]+)px\)\s*scale\(([-\d.e]+)\)\s*translateY\(([-\d.e]+)px\)\s*perspective\(([\d.]+)px\)\s*translateY\(([-\d.e]+)px\)\s*rotateX\(([-\d.e]+)deg\)/;
+  let lastPose = '';
+  const syncTilt = () => {
+    const t = board.style.transform; if (t === lastPose) return; lastPose = t;
+    const m = POSE.exec(t); if (!m) return;
+    const up = +m[1], k = +m[2], dy = +m[3]; tiltDeg = +m[6];
+    tableG.rotation.x = tableH.rotation.x = -tiltDeg * Math.PI / 180; for (const g of [tableG, tableH]) g.updateMatrixWorld(true);
+    camera.zoom = k; camera.setViewOffset(W, H, W / 2 - cx, H / 2 - (cy + k * dy + up), W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    mat.style.transform = t;
+    for (const f of [...torches, summonFlame]) f.rotation.x = tiltDeg * Math.PI / 180;
+  };
   // 傾ける前の各マスの位置を控える
   const zoneFlat = new Map();
-  board.style.transform = mat.style.transform = '';
+  { const t = board.style.transform; board.style.transform = 'none';
   for (const z of root.querySelectorAll('#board [data-zone], #board [data-pile]')) zoneFlat.set(z, z.getBoundingClientRect());
-  board.style.transform = mat.style.transform = tiltCss();
+  board.style.transform = t; }
   const wp = (x, y, z = 0) => new THREE.Vector3(x, y, z).applyMatrix4(tableG.matrixWorld);   // 卓の点 → 画面の世界
   const ndc = (x, y, z = 0) => wp(x, y, z).project(camera);
   const toLocal = r => ({ x: (r.left + r.width / 2 - cx) / K, y: -(r.top + r.height / 2 - cy) / K, w: r.width / K, h: r.height / K });
@@ -101,8 +118,9 @@ async function main() {
   // ---------- 共通の値 ----------
   const U = { time: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
   const TOP_Z = 1.1, OB_H = 3.3;
-  const TP = [[-3.15, BH / 2 + .1], [3.15, BH / 2 + .1], [-3.15, -BH / 2 - .1], [3.15, -BH / 2 - .1]];   // 四隅の松明の塔（マットの四隅）
-  const OP = [[-3.05, .12], [3.05, .12]];                                                                     // 大きなオベリスク（中央UIの左右）
+  const TX = Math.min(3.15, innerWidth / 2 / K - .2);
+  const TP = [[-TX, BH / 2 + .1], [TX, BH / 2 + .1], [-TX, -BH / 2 - .1], [TX, -BH / 2 - .1]];   // 四隅の松明の塔（マットの四隅）
+  const OP = [[-2.3, .12], [2.3, .12]];                                                                     // 大きなオベリスク（中央UIの左右）
   const LV = Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0));                                    // 光：松明4・オベリスクの足元2・召喚1（x, y, 高さ, 強さ）
   TP.forEach((p, i) => LV[i].set(p[0], p[1], TOP_Z + .15, 0)); OP.forEach((p, i) => LV[4 + i].set(p[0], p[1], .6, 0));
   const RV = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 1));                                    // 生える物：x, y, 生えた割合, 高さ
@@ -267,7 +285,7 @@ async function main() {
   const torches = TP.map(() => { const f = flame(1.5, 2.6, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); tableH.add(f); return f; });   // 炎はマットの3Dの組（tableH）の子：卓が傾くと一緒に動く。親の傾きを打ち消して画面の正面を向く
   TP.forEach((p, i) => { torches[i].position.set(p[0], p[1], TOP_Z + .08); torches[i].scale.setScalar(.42); });
   const summonFlame = flame(1.3, 2.9, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); summonFlame.renderOrder = 7; tableH.add(summonFlame);
-  const flameUp = () => { for (const f of [...torches, summonFlame]) f.rotation.x = tiltDeg * Math.PI / 180; };
+  
   const ringT = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.translate(256, 256); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 236, 0, 7); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 214, 0, 7); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.stroke();
     for (let i = 0; i < 12; i++) { g.save(); g.rotate(i / 12 * 6.2832); g.beginPath(); g.moveTo(0, -214); g.lineTo(0, -236); g.moveTo(-10, -178); g.lineTo(0, -196); g.lineTo(10, -178); g.stroke(); g.restore(); }
     g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 * 2; g.lineTo(Math.sin(a) * 150, -Math.cos(a) * 150); } g.stroke(); g.beginPath(); for (let i = 0; i <= 3; i++) { const a = i / 3 * 6.2832; g.lineTo(Math.sin(a) * 150, -Math.cos(a) * 150); } g.stroke();
@@ -282,11 +300,6 @@ async function main() {
   const tombFace = new THREE.CanvasTexture(win.fx3dCard('6759')); tombFace.colorSpace = THREE.SRGBColorSpace; tombFace.anisotropy = 4;
   const tombCard = new THREE.Mesh(new THREE.PlaneGeometry(CWpx, CHpx), new THREE.MeshBasicMaterial({ map: tombFace, transparent: true, toneMapped: false })); tombCard.visible = false; tombCard.renderOrder = 9; worldH.add(tombCard);
   const hdr = root.querySelector('header');
-
-  // 卓の角度：マットの組（tableG・tableH）と盤のCSSを同じ角度で回す。塔・炎・砂丘・方眼は全部その子なので、常にマットと同じ座標軸
-  const setTilt = deg => { tiltDeg = deg; const rad = deg * Math.PI / 180; tableG.rotation.x = tableH.rotation.x = -rad; for (const g of [tableG, tableH]) g.updateMatrixWorld(true); board.style.transform = mat.style.transform = tiltCss(deg); flameUp(); };
-  setTilt(tiltDeg);
-  const goTilt = deg => { const d0 = tiltDeg; tween(800, p => setTilt(d0 + (deg - d0) * eio(p))); document.querySelectorAll('[data-ang]').forEach(b => b.classList.toggle('on', +b.dataset.ang === deg)); };
 
   // ---------- 場面 ----------
   const tw = []; const tween = (dur, fn, done) => { tw.push({ t0: performance.now(), dur, fn, done }); };
@@ -304,7 +317,7 @@ async function main() {
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
   const hideAll = () => { risers.forEach(r => setRise(r.idx, 0)); torches.forEach((_, i) => setFlame(i, 0)); LV[4].w = LV[5].w = LV[6].w = 0; summonFlame.visible = false; ringBig.visible = false; ringMe.visible = false; tombCard.visible = false; matPlane.visible = false; mist.forEach(m => { m.visible = false; }); dust.visible = false; risers.forEach(r => r.mats.forEach(m => { m.uniforms.glowK.value = 0; })); };
   const STEPS = {
-    1() { state = 1; tw.length = 0; resetClones(); hideAll(); U.G.value = 0; U.D.value = 0; matU.wave.value.z = -9; setF(0, 0); setUi(); $('chip').hidden = true; },
+    1() { state = 1; tw.length = 0; resetClones(); hideAll(); U.G.value = 0; U.D.value = 0; matU.wave.value.z = -9; setF(0, 0); setUi(); },
     2() {
       if (state < 1) STEPS[1](); state = 2; setUi();
       matPlane.visible = true; dust.visible = true; mist.forEach(m => { m.visible = true; });
@@ -329,7 +342,7 @@ async function main() {
         }, r.delay + (r.idx > 3 ? 0 : 600)); });
       }, 2000);
       // ③ 背景が、中心から滲むように砂丘へ
-      setTimeout(() => { tween(3200, p => { U.D.value = eio(p); setF(1, U.D.value); }, () => { U.D.value = 1; $('chip').hidden = false; }); }, 2700);
+      setTimeout(() => { tween(3200, p => { U.D.value = eio(p); setF(1, U.D.value); }, () => { U.D.value = 1; }); }, 2700);
     },
     3() {
       if (state < 2) { STEPS[2](); setTimeout(STEPS[3], 6200); return; }
@@ -353,7 +366,7 @@ async function main() {
     },
     5() {
       if (state < 2) { STEPS[2](); setTimeout(STEPS[5], 6400); return; }
-      state = 5; setUi(); $('chip').hidden = true;
+      state = 5; setUi();
       // 破壊：松明が消え → 塔が砕けて沈み → 砂丘が中心へ縮み → 方眼が消えて、元のマットに戻る
       risers.forEach(r => fxBurst(r.x, r.y, 1, 1.4, 6));
       ringBig.visible = true; ringBig.position.set(0, 0, .015);
@@ -362,6 +375,16 @@ async function main() {
       tween(2200, p => { U.D.value = 1 - eio(seg(p, .15, 1)); setF(1, U.D.value); }, () => { U.D.value = 0; });
       setTimeout(() => tween(1400, p => { U.G.value = 1 - eio(p); setF(U.G.value, 0); }, () => { hideAll(); U.G.value = 0; setF(0, 0); }), 1900);
     },
+  };
+
+  // ---------- 本番の操作を見張る：死皇帝の陵墓が場に出たら景色が始まり、場から無くなったら（サイクロンなど）元のマットに戻る。戻ったら手札を配り直す ----------
+  let fzOn = false, resetAt = 0;
+  const watchDuel = now => {
+    const S = win.__duel.state; if (!S) return;
+    const u = S.players[0].fzone, on = u != null && S.cards[u].code === '6759' && S.cards[u].faceUp;
+    if (on && !fzOn) { fzOn = true; resetAt = 0; if (state === 5) STEPS[1](); STEPS[2](); }
+    else if (!on && fzOn) { fzOn = false; if (state >= 2 && state !== 5) STEPS[5](); resetAt = now + 6500; }
+    if (resetAt && now > resetAt) { resetAt = 0; win.__duel.load(makeBoard()); }
   };
 
   // ---------- 毎コマ ----------
@@ -374,21 +397,16 @@ async function main() {
     for (let i = 0; i < 4; i++) { const k = torches[i].material.uniforms.str.value / 1.3; LV[i].w = k * (.85 + .15 * Math.sin(s * (13 + i * 3.1) + i) * (.7 + .3 * Math.sin(s * 5.3 + i * 2))) * 1.6; }
     matU.gridK.value = look.grid; matU.sandK.value = look.sand; dustU.dens.value = look.dust; tcU.value.set(...look.torch);
     palU.cb.value.set(...look.fl[0]); palU.cc.value.set(...look.fl[1]); palU.ch.value.set(...look.fl[2]);
-    low.r.render(low.scene, camera); high.r.render(high.scene, camera);
+    syncTilt(); watchDuel(now);
+    if (!P.get('nr')) { low.r.render(low.scene, camera); high.r.render(high.scene, camera); }
     if (recording) frames.push([now - last, performance.now() - t]);
     last = now; requestAnimationFrame(frameFn);
   };
-  window.__field = { goTilt, setTilt, risers, camera, low, high, wp, steps: STEPS, state: () => state, U, look: () => look, rec(on) { recording = on; if (on) frames = []; return frames; }, frames: () => frames, win, counts: () => ({ low: low.r.info.render.calls, high: high.r.info.render.calls, tris: low.r.info.render.triangles + high.r.info.render.triangles }), board: () => ({ rect, cx, cy, K }) };
-  const setLookUi = () => document.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', LOOKS[b.dataset.look] === look));
-  document.querySelectorAll('[data-ang]').forEach(b => { b.onclick = () => goTilt(+b.dataset.ang); b.classList.toggle('on', +b.dataset.ang === tiltDeg); });
-  document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => STEPS[+b.dataset.step]());
-  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { look = LOOKS[b.dataset.look]; setLookUi(); setLine(); });
-  $('auto').onclick = () => { STEPS[1](); let d = 700; for (const [i, g] of [[2, 7000], [3, 2600], [4, 1800], [5, 4200]]) { setTimeout(STEPS[i], d); d += g; } };
-  $('shut').onclick = () => $('bar').classList.add('shut'); $('tg').onclick = () => $('bar').classList.remove('shut');
+  window.__field = { toLocal, zoneFlat, K, BH, cxy: () => [cx, cy], risers, camera, low, high, wp, steps: STEPS, state: () => state, U, look: () => look, rec(on) { recording = on; if (on) frames = []; return frames; }, frames: () => frames, win, counts: () => ({ low: low.r.info.render.calls, high: high.r.info.render.calls, tris: low.r.info.render.triangles + high.r.info.render.triangles }), board: () => ({ rect, cx, cy, K }) };
   window.addEventListener('resize', () => location.reload());
   // 先に一度、出す物を全部見える状態で描いて、描く準備（シェーダー）を済ませる
   { const all = [...risers.map(r => r.g), ...torches, summonFlame, ringBig, ringMe, tombCard, matPlane, dust, ...mist]; all.forEach(o => { o.visible = true; }); const g0 = U.G.value, d0 = U.D.value; U.G.value = 1; U.D.value = 1; low.r.render(low.scene, camera); high.r.render(high.scene, camera); U.G.value = g0; U.D.value = d0; hideAll(); }
-  setLookUi(); STEPS[1]();
+  STEPS[1]();
   if (P.get('ui') === '0') document.body.classList.add('clean');
   const first = +P.get('step'); if (first > 1) STEPS[first]();
   $('wait').hidden = true;
