@@ -32,9 +32,10 @@ export function band(ctx, { room = 2.6, wetLevel = .42 } = {}) {
   const waveOf = amps => { const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1); amps.forEach((a, i) => { imag[i + 1] = a; }); return ctx.createPeriodicWave(real, imag); };
   const pipe = waveOf([1, .62, .3, .34, .04, .16, 0, .12, 0, .03, 0, .04]);   // オルガンの管の重なり
   const bowed = waveOf(Array.from({ length: 24 }, (_, i) => 1 / (i + 1) ** 1.05));
-  const ooh = f => waveOf(Array.from({ length: 20 }, (_, i) => { const x = f * (i + 1); if (x > 3600) return 0; return [[420, 110, 1], [760, 120, .6], [2400, 220, .07]].reduce((s, [F, B, a]) => s + a / (1 + ((x - F) / B) ** 2), .05) / (i + 1) ** .55; }));
+  const wcache = new Map(), memo = (k, make) => wcache.get(k) || (wcache.set(k, make()), wcache.get(k));   // 同じ音の波形は作り直さない（作るたびに止まる）
+  const ooh = f => memo('o' + f, () => waveOf(Array.from({ length: 20 }, (_, i) => { const x = f * (i + 1); if (x > 3600) return 0; return [[420, 110, 1], [760, 120, .6], [2400, 220, .07]].reduce((s, [F, B, a]) => s + a / (1 + ((x - F) / B) ** 2), .05) / (i + 1) ** .55; })));
   const round = waveOf([1, .2, .09, .03, .015]);   // 笛の丸い響き
-  const aah = f => waveOf(Array.from({ length: 16 }, (_, i) => { const x = f * (i + 1); if (x > 4800) return 0; return [[700, 130, 1], [1100, 150, .55], [2700, 260, .16]].reduce((s, [F, B, a]) => s + a / (1 + ((x - F) / B) ** 2), .04) / (i + 1) ** .5; }));
+  const aah = f => memo('a' + f, () => waveOf(Array.from({ length: 16 }, (_, i) => { const x = f * (i + 1); if (x > 4800) return 0; return [[700, 130, 1], [1100, 150, .55], [2700, 260, .16]].reduce((s, [F, B, a]) => s + a / (1 + ((x - F) / B) ** 2), .04) / (i + 1) ** .5; })));
 
   /** 持続する楽器の1音：立ち上がり → 伸ばす → 離す。vib＝[速さHz, 深さ(高さの割合), かかり始め秒] */
   const held = (wave, at, f, len, vol, { attack = .08, release = .3, det = .003, vib, lp, pan = 0, rv = .5, swell = 1 } = {}) => {
