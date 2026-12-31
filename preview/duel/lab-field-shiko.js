@@ -112,7 +112,7 @@ async function main() {
 
   // ---------- マット（床）：方眼 → 砂丘。マットと同じ面（26度）に描く ----------
   const matU = { ...U, L: lightU, R: riseU, tc: tcU, gridK: { value: look.grid }, sandK: { value: look.sand }, wave: { value: new THREE.Vector3(0, 0, -9) }, bh: { value: BH / 2 } };
-  const matPlane = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShaderMaterial({ uniforms: matU, depthWrite: true,
+  const matPlane = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.ShaderMaterial({ uniforms: matU, depthWrite: true,
     vertexShader: `varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec2 q; uniform float time, G, D, flick, gridK, sandK, bh; uniform vec3 tc, wave; uniform vec4 L[7]; uniform vec4 R[6]; ${NOISE}
       float HS(vec2 p){ float v = p.y * .3 + sin(p.x * .21 + 1.) * 1.3 + fbm(p * .11) * 2.6; float f = fract(v);
@@ -120,7 +120,7 @@ async function main() {
         float rp = sin(p.y * 5. + fbm(p * 1.3 + vec2(-time * .05, 0.)) * 6.); return h * 1.6 + rp * .06 * (1. - h * .6) + noise(p * 6.) * .03; }
       vec3 lightAt(vec3 N, vec3 P, vec4 l, vec3 col){ vec3 v = l.xyz - P; float d = length(v); v /= d; return col * max(dot(N, v), 0.) * l.w / (1. + d * d * .32); }
       void main(){
-        float r = length(q); float re = r + (fbm(q * .55 + 2.) - .5) * 1.8; float rg = G * 36.;
+        float r = length(q); float re = r + (fbm(q * .55 + 2.) - .5) * 1.8; float rg = G * 36. + smoothstep(.8, 1., G) * 400.;
         if (re > rg) discard;
         // ① 方眼：マットの背景が方眼になり、中心から画面全体へ広がる
         vec3 base = vec3(.035, .07, .16) * (.8 + .5 * fbm(q * .35));
@@ -130,7 +130,7 @@ async function main() {
         vec3 gc = vec3(.15, .62, 1.5);
         vec3 gridCol = base + gc * (l1 * .38 + l2 * .85) * gridK * pulse + gc * lead * (.3 + l1 * .7 + l2 * 1.1) * gridK;
         // ② 砂丘：中心から滲むように変わる
-        float rd = D * 40. - 4., rde = r + (fbm(q * .45 + 7.) - .5) * 7.; float inD = smoothstep(rd, rd - 4., rde);
+        float rd = D * 40. - 4. + smoothstep(.8, 1., D) * 400., rde = r + (fbm(q * .45 + 7.) - .5) * 7.; float inD = smoothstep(rd, rd - 4., rde);
         vec3 col = gridCol;
         if (inD > .002) {
           float h0 = HS(q), e = .06;
@@ -298,7 +298,7 @@ async function main() {
   const clones = [];
   const placeCard = (zone, srcSel) => { const src = root.querySelector(srcSel); if (!zone || !src) return null; const c = src.cloneNode(true); c.dataset.uid = String(99100 + clones.length); c.style.visibility = 'hidden'; zone.appendChild(c); clones.push(c); return c; };
   const resetClones = () => { clones.forEach(c => c.remove()); clones.length = 0; };
-  const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); mat.style.opacity = String(1 - g); root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
+  const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); mat.style.opacity = String(1 - g); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#10132a 0%,#2a2540 45%,#4a3836 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
   const riseK = i => risers.find(r => r.idx === i);
   const setRise = (i, p) => { const r = riseK(i); if (!r) return; RV[i].z = p; r.g.visible = p > .001; r.g.position.z = -r.h * (1 - p); r.off.copy(r.g.position); };
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
