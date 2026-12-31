@@ -49,8 +49,8 @@ async function main() {
   // ---------- 描く面：下（札より奥）と上（札より手前） ----------
   const surface = z => { const c = doc.createElement('canvas'); c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z; board.parentNode.insertBefore(c, board); return c; };
   const mk = z => { const r = new THREE.WebGLRenderer({ canvas: surface(z), alpha: true, antialias: false, powerPreference: 'high-performance' }); r.setClearColor(0x000000, 0); r.outputColorSpace = THREE.SRGBColorSpace; return r; };
-  const low = { r: mk(0), scene: new THREE.Scene() }, high = { r: mk(3), scene: new THREE.Scene() };
-  { const pm = root.querySelector('canvas.panelmat'); if (pm) pm.parentNode.insertBefore(low.r.domElement, pm); }   // 景色の面は本番の電子盤（枠・LP・フェイズの板）より下。床の点が消えると景色が見える
+  const low = { r: mk(0), scene: new THREE.Scene() }, mid = { r: mk(0), scene: new THREE.Scene() }, high = { r: mk(3), scene: new THREE.Scene() };
+  { const pm = root.querySelector('canvas.panelmat'); if (pm) pm.parentNode.insertBefore(low.r.domElement, pm); if (pm) pm.parentNode.insertBefore(mid.r.domElement, pm.nextSibling); }   // 塔・炎は電子盤の枠より手前（札・LPの板の入った board より奥）   // 景色の面は本番の電子盤（枠・LP・フェイズの板）より下。床の点が消えると景色が見える
   const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000);
   const ratio = Math.min(1.25, devicePixelRatio || 1);
 
@@ -79,15 +79,16 @@ async function main() {
   mat.style.transformOrigin = `${org[0]}px ${org[1]}px`;
   let W = 0, H = 0;
   const tableG = new THREE.Group(); tableG.scale.setScalar(K); tableG.rotation.x = -TILT;
+  const tableM = new THREE.Group(); tableM.scale.setScalar(K); tableM.rotation.x = -TILT; mid.scene.add(tableM);
   const tableH = new THREE.Group(); tableH.scale.setScalar(K); tableH.rotation.x = -TILT;     // 上の面用の同じ傾き
   low.scene.add(tableG); high.scene.add(tableH);
   let tiltDeg = 26;
   const worldL = new THREE.Group(), worldH = new THREE.Group(); low.scene.add(worldL); high.scene.add(worldH);
   const size = () => {
     W = innerWidth; H = innerHeight;
-    for (const s of [low, high]) { s.r.setPixelRatio(ratio); s.r.setSize(W, H, false); }
+    for (const s of [low, mid, high]) { s.r.setPixelRatio(ratio); s.r.setSize(W, H, false); }
     camera.fov = 2 * Math.atan(H / 2 / PERSP) * 180 / Math.PI; camera.aspect = W / H; camera.position.set(0, 0, PERSP); camera.lookAt(0, 0, 0); 
-    for (const g of [tableG, tableH]) { g.position.set(cx - W / 2, -(cy - H / 2), 0); g.updateMatrixWorld(true); }
+    for (const g of [tableG, tableM, tableH]) { g.position.set(cx - W / 2, -(cy - H / 2), 0); g.updateMatrixWorld(true); }
   };
   size();
   // 本番の傾け（board-tilt.js）が board に書く pose を読む：translateY(up) scale(k) translateY(dy) perspective(900) translateY(-dy) rotateX(deg)。
@@ -98,15 +99,17 @@ async function main() {
     const t = board.style.transform; if (t === lastPose) return; lastPose = t;
     const m = POSE.exec(t); if (!m) return;
     const up = +m[1], k = +m[2], dy = +m[3]; tiltDeg = +m[6];
-    tableG.rotation.x = tableH.rotation.x = -tiltDeg * Math.PI / 180; for (const g of [tableG, tableH]) g.updateMatrixWorld(true);
-    camera.zoom = k; camera.setViewOffset(W, H, W / 2 - cx, H / 2 - (cy + k * dy + up), W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    tableG.rotation.x = tableM.rotation.x = tableH.rotation.x = -tiltDeg * Math.PI / 180; for (const g of [tableG, tableM, tableH]) g.updateMatrixWorld(true);
+    camera.zoom = k; camera.setViewOffset(W, H, (k - 1) * (cx - W / 2), H / 2 - (cy + k * dy + up), W, H); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     mat.style.transform = t;
     for (const f of [...torches, summonFlame]) f.rotation.x = tiltDeg * Math.PI / 180;
   };
+  for (let k = 0; k < 40 && !board.querySelector('#pmBand'); k++) await new Promise(ok => setTimeout(ok, 250));   // 電子盤の中央の帯ができるまで待つ（オベリスクの位置の元）
   // 傾ける前の各マスの位置を控える
   const zoneFlat = new Map();
   { const t = board.style.transform; board.style.transform = 'none';
   for (const z of root.querySelectorAll('#board [data-zone], #board [data-pile]')) zoneFlat.set(z, z.getBoundingClientRect());
+  const bd = board.querySelector('#pmBand'); if (bd) zoneFlat.set(bd, bd.getBoundingClientRect());
   board.style.transform = t; }
   const wp = (x, y, z = 0) => new THREE.Vector3(x, y, z).applyMatrix4(tableG.matrixWorld);   // 卓の点 → 画面の世界
   const ndc = (x, y, z = 0) => wp(x, y, z).project(camera);
@@ -117,8 +120,10 @@ async function main() {
   const U = { time: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
   const TOP_Z = 1.1, OB_H = 3.3;
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
-  const TP = [[-TX, BH / 2 + .1], [TX, BH / 2 + .1], [-TX, -BH / 2 - .1], [TX, -BH / 2 - .1]];   // 四隅の松明の塔（マットの四隅）
-  const OP = [[-2.3, .4], [2.3, .4]];                                                                     // 大きなオベリスク（中央UIの左右）
+  // 小さい塔＝山札とエクストラデッキの置き場の下（自分・相手の4つ）。大きなオベリスク＝中央UI（LPの台とフェイズの帯）のすぐ左右
+  const pileAt = q => { const e = root.querySelector('#board [data-pile="' + q + '"]'), rc = e && zoneFlat.get(e); return rc ? toLocal(rc) : null; };
+  const TP = [['0:deck', -TX, -BH / 2], ['0:extra', TX, -BH / 2], ['1:deck', TX, BH / 2], ['1:extra', -TX, BH / 2]].map(([k, fx, fy]) => { const p = pileAt(k); return p ? [p.x, p.y - p.h * .28] : [fx, fy]; });
+  const OP = (() => { const bd = root.querySelector('#board #pmBand'), rc = bd && zoneFlat.get(bd); if (!rc) return [[-2.3, .4], [2.3, .4]]; const b = toLocal(rc), hw = 1.62; return [[b.x - hw - .75, b.y], [b.x + hw + .75, b.y]]; })();                                                                     // 大きなオベリスク（中央UIの左右）
   const LV = Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0));                                    // 光：松明4・オベリスクの足元2・召喚1（x, y, 高さ, 強さ）
   TP.forEach((p, i) => LV[i].set(p[0], p[1], TOP_Z + .15, 0)); OP.forEach((p, i) => LV[4 + i].set(p[0], p[1], .6, 0));
   const RV = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 1));                                    // 生える物：x, y, 生えた割合, 高さ
@@ -200,6 +205,7 @@ async function main() {
     vertexShader: `varying vec2 vuv; varying vec3 n, vl; uniform vec3 off; void main(){ vuv = uv; n = normal; vl = position + off; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec2 vuv; varying vec3 n, vl; uniform float time, flick, kind, glowK; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune; ${NOISE}
       void main(){
+        if (vl.z < -.002) discard;      // 地面の下は見せない（景色の面と別の層なので、ここで切る）
         vec3 N = normalize(n); vec3 Ld = normalize(vec3(-.45, .55, .62));
         bool obe = kind > .5 && kind < 1.5, cap = kind > 1.5 && kind < 2.5, gold = kind > 2.5;
         vec2 fu = obe ? vec2(fract(vuv.x * 4.), vuv.y) : vuv; float ed = min(min(fu.x, 1. - fu.x), obe ? 1. : min(fu.y, 1. - fu.y));
@@ -236,7 +242,7 @@ async function main() {
   const risers = [];
   const addRiser = (idx, parts, x, y, h, delay, dur) => { const g = new THREE.Group(), off = new THREE.Vector3(x, y, -h); const mats = [];
     for (const [geo, kind] of parts) { const m = stone(kind, off); mats.push(m); g.add(new THREE.Mesh(geo, m)); }
-    g.position.set(x, y, -h); g.visible = false; tableG.add(g); risers.push({ g, idx, h, off, mats, delay, dur, x, y }); return g; };
+    g.position.set(x, y, -h); g.visible = false; tableM.add(g); risers.push({ g, idx, h, off, mats, delay, dur, x, y }); return g; };
   TP.forEach((p, i) => addRiser(i, [[box(.62, .62, .26, 0), 0], [box(.42, .42, .5, .26), 0], [box(.5, .5, .1, .76), 0], [geoZ(new THREE.CylinderGeometry(.27, .17, .2, 14, 1, true), .86 + .1), 3], [box(.3, .3, .2, .76), 0]], p[0], p[1], TOP_Z, i * 160, 1100));
   OP.forEach((p, i) => addRiser(4 + i, [[box(1.2, 1.2, .16, 0), 0], [box(.9, .9, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.2, .36, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.CylinderGeometry(.24, .3, .09, 4, 1), OB_H - .55 + .32 + .03, Math.PI / 4), 3], [geoZ(new THREE.ConeGeometry(.2, .5, 4, 1), OB_H - .55 + .32 + .09 + .25, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 1500));
 
@@ -280,7 +286,7 @@ async function main() {
         float tur = fbm(vec2(x * 3. + seed, h * 2.2 - time * 2.2)); float core = body * smoothstep(.2, .85, tur + .35 - h * .65); core *= smoothstep(1., .55, h) * smoothstep(0., .05, h);
         vec3 col = cb * body + cc * core * 1.2 + ch * pow(core, 2.8) * .9; col *= str; gl_FragColor = vec4(col, clamp(max(col.r, max(col.g, col.b)), 0., 1.)); }` });
   const flame = (w, h, pal) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), flameMat(pal)); m.frustumCulled = false; m.visible = false; m.renderOrder = 4; return m; };
-  const torches = TP.map(() => { const f = flame(1.5, 2.6, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); tableH.add(f); return f; });   // 炎はマットの3Dの組（tableH）の子：卓が傾くと一緒に動く。親の傾きを打ち消して画面の正面を向く
+  const torches = TP.map(() => { const f = flame(1.5, 2.6, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); tableM.add(f); return f; });   // 炎はマットの3Dの組（tableH）の子：卓が傾くと一緒に動く。親の傾きを打ち消して画面の正面を向く
   TP.forEach((p, i) => { torches[i].position.set(p[0], p[1], TOP_Z + .08); torches[i].scale.setScalar(.42); });
   const summonFlame = flame(1.3, 2.9, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); summonFlame.renderOrder = 7; tableH.add(summonFlame);
   
@@ -397,7 +403,7 @@ async function main() {
     matU.gridK.value = look.grid; matU.sandK.value = look.sand; dustU.dens.value = look.dust; tcU.value.set(...look.torch);
     palU.cb.value.set(...look.fl[0]); palU.cc.value.set(...look.fl[1]); palU.ch.value.set(...look.fl[2]);
     syncTilt(); watchDuel(now);
-    if (!P.get('nr')) { low.r.render(low.scene, camera); high.r.render(high.scene, camera); }
+    if (!P.get('nr')) { low.r.render(low.scene, camera); mid.r.render(mid.scene, camera); high.r.render(high.scene, camera); }
     if (recording) frames.push([now - last, performance.now() - t]);
     last = now; requestAnimationFrame(frameFn);
   };
