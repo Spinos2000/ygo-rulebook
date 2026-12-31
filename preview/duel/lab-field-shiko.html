@@ -3,7 +3,7 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#f5f2eb;font-family:"Hiragino Sans","Yu Gothic",sans-serif;font-weight:700;color:#fff}
 #table{position:absolute;inset:0;width:100%;height:100%;border:0}
-#chip{position:fixed;left:8px;top:104px;z-index:9;padding:4px 10px;border-radius:12px;border:2px solid #38b6ff;background:rgba(8,20,48,.85);font-size:13px;font-weight:800;color:#cfeaff}
+#chip{position:fixed;left:8px;top:152px;z-index:9;padding:4px 10px;border-radius:12px;border:2px solid #38b6ff;background:rgba(8,20,48,.85);font-size:13px;font-weight:800;color:#cfeaff}
 #bar{position:fixed;left:0;right:0;top:0;display:flex;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box;background:rgba(5,8,18,.92);z-index:20}
 #bar .row{display:flex;gap:4px}
 #bar button{flex:1 1 0;min-width:0;min-height:44px;border-radius:8px;border:2px solid #f1c95b;background:#1c2742;color:#ffe9a8;font:800 13px/1.15 inherit;padding:0 2px;white-space:nowrap}
@@ -18,7 +18,7 @@ body.clean #bar,body.clean #chip,body.clean #tg{display:none}
 <body>
 <iframe id="table" title="卓" tabindex="-1" scrolling="no"></iframe>
 <div id="chip" hidden>場：死皇帝の陵墓</div>
-<div id="bar"><div class="row"><button data-step="1">①ふつう</button><button data-step="2">②発動</button><button data-step="3">③召喚</button><button data-step="4">④伏せる</button><button data-step="5">⑤破壊</button></div><div class="row lk"><button id="auto">▶通し</button><button data-look="a">案A うす</button><button data-look="b">案B ふつう</button><button data-look="c">案C こい</button><button id="shut">閉じる</button></div></div>
+<div id="bar"><div class="row"><button data-step="1">①ふつう</button><button data-step="2">②発動</button><button data-step="3">③召喚</button><button data-step="4">④伏せる</button><button data-step="5">⑤破壊</button></div><div class="row lk"><button id="auto">▶通し</button><button data-look="a">案A うす</button><button data-look="b">案B ふつう</button><button data-look="c">案C こい</button><button id="shut">閉じる</button></div><div class="row lk"><button data-ang="26">角度 26°</button><button data-ang="45">45°</button><button data-ang="60">60°</button><button data-ang="15">15°</button></div></div>
 <button id="tg">操作</button>
 <div id="wait">読み込み中…</div>
 <script type="module" src="./lab-field-shiko.js"></script>

@@ -77,9 +77,10 @@ async function main() {
   const tableG = new THREE.Group(); tableG.scale.setScalar(K); tableG.rotation.x = -TILT;
   const tableH = new THREE.Group(); tableH.scale.setScalar(K); tableH.rotation.x = -TILT;     // 上の面用の同じ傾き
   low.scene.add(tableG); high.scene.add(tableH);
+  let tiltDeg = P.get("ang") ? +P.get("ang") : 26;
   const worldL = new THREE.Group(), worldH = new THREE.Group(); low.scene.add(worldL); high.scene.add(worldH);
   const SC = P.get("sc") ? +P.get("sc") : (innerWidth < 700 ? .78 : .9), DY = () => innerHeight * (innerWidth < 700 ? .05 : .03);
-  const tiltCss = () => { const dx = W / 2 - cx, dy = H / 2 - cy; return `translate(0px,${DY()}px) scale(${SC}) translate(${dx}px,${dy}px) perspective(${PERSP}px) translate(${-dx}px,${-dy}px) rotateX(26deg)`; };
+  const tiltCss = (deg = tiltDeg) => { const dx = W / 2 - cx, dy = H / 2 - cy; return `translate(0px,${DY()}px) scale(${SC}) translate(${dx}px,${dy}px) perspective(${PERSP}px) translate(${-dx}px,${-dy}px) rotateX(${deg}deg)`; };
   const size = () => {
     W = innerWidth; H = innerHeight;
     for (const s of [low, high]) { s.r.setPixelRatio(ratio); s.r.setSize(W, H, false); }
@@ -263,9 +264,10 @@ async function main() {
         float tur = fbm(vec2(x * 3. + seed, h * 2.2 - time * 2.2)); float core = body * smoothstep(.2, .85, tur + .35 - h * .65); core *= smoothstep(1., .55, h) * smoothstep(0., .05, h);
         vec3 col = cb * body + cc * core * 1.2 + ch * pow(core, 2.8) * .9; col *= str; gl_FragColor = vec4(col, clamp(max(col.r, max(col.g, col.b)), 0., 1.)); }` });
   const flame = (w, h, pal) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), flameMat(pal)); m.frustumCulled = false; m.visible = false; m.renderOrder = 4; return m; };
-  const torches = TP.map(() => { const f = flame(1.5, 2.6, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); worldH.add(f); return f; });
-  TP.forEach((p, i) => { torches[i].position.copy(wp(p[0], p[1], TOP_Z + .08)); torches[i].position.z += 10; torches[i].scale.setScalar(K * .42); });
-  const summonFlame = flame(1.3, 2.9, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); summonFlame.renderOrder = 7; worldH.add(summonFlame);
+  const torches = TP.map(() => { const f = flame(1.5, 2.6, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); tableH.add(f); return f; });   // 炎はマットの3Dの組（tableH）の子：卓が傾くと一緒に動く。親の傾きを打ち消して画面の正面を向く
+  TP.forEach((p, i) => { torches[i].position.set(p[0], p[1], TOP_Z + .08); torches[i].scale.setScalar(.42); });
+  const summonFlame = flame(1.3, 2.9, { cb: { value: palU.cb.value }, cc: { value: palU.cc.value }, ch: { value: palU.ch.value } }); summonFlame.renderOrder = 7; tableH.add(summonFlame);
+  const flameUp = () => { for (const f of [...torches, summonFlame]) f.rotation.x = tiltDeg * Math.PI / 180; };
   const ringT = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.translate(256, 256); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 236, 0, 7); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 214, 0, 7); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 150, 0, 7); g.stroke();
     for (let i = 0; i < 12; i++) { g.save(); g.rotate(i / 12 * 6.2832); g.beginPath(); g.moveTo(0, -214); g.lineTo(0, -236); g.moveTo(-10, -178); g.lineTo(0, -196); g.lineTo(10, -178); g.stroke(); g.restore(); }
     g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 * 2; g.lineTo(Math.sin(a) * 150, -Math.cos(a) * 150); } g.stroke(); g.beginPath(); for (let i = 0; i <= 3; i++) { const a = i / 3 * 6.2832; g.lineTo(Math.sin(a) * 150, -Math.cos(a) * 150); } g.stroke();
@@ -280,6 +282,11 @@ async function main() {
   const tombFace = new THREE.CanvasTexture(win.fx3dCard('6759')); tombFace.colorSpace = THREE.SRGBColorSpace; tombFace.anisotropy = 4;
   const tombCard = new THREE.Mesh(new THREE.PlaneGeometry(CWpx, CHpx), new THREE.MeshBasicMaterial({ map: tombFace, transparent: true, toneMapped: false })); tombCard.visible = false; tombCard.renderOrder = 9; worldH.add(tombCard);
   const hdr = root.querySelector('header');
+
+  // 卓の角度：マットの組（tableG・tableH）と盤のCSSを同じ角度で回す。塔・炎・砂丘・方眼は全部その子なので、常にマットと同じ座標軸
+  const setTilt = deg => { tiltDeg = deg; const rad = deg * Math.PI / 180; tableG.rotation.x = tableH.rotation.x = -rad; for (const g of [tableG, tableH]) g.updateMatrixWorld(true); board.style.transform = mat.style.transform = tiltCss(deg); flameUp(); };
+  setTilt(tiltDeg);
+  const goTilt = deg => { const d0 = tiltDeg; tween(800, p => setTilt(d0 + (deg - d0) * eio(p))); document.querySelectorAll('[data-ang]').forEach(b => b.classList.toggle('on', +b.dataset.ang === deg)); };
 
   // ---------- 場面 ----------
   const tw = []; const tween = (dur, fn, done) => { tw.push({ t0: performance.now(), dur, fn, done }); };
@@ -329,10 +336,10 @@ async function main() {
       state = 3; setUi();
       const zone = myZones().filter(empty).sort((a, b) => Math.abs(toLocal(zoneFlat.get(a)).x - .5) - Math.abs(toLocal(zoneFlat.get(b)).x - .5))[0] || myZones()[3]; if (!zone) return;
       const lz = toLocal(zoneFlat.get(zone)), c = placeCard(zone, '#board [data-zone^="0:mz"] [data-uid]:not(.back)') || placeCard(zone, '#board [data-uid]:not(.back)');
-      summonFlame.visible = true; summonFlame.position.copy(wp(lz.x, lz.y - .3, 0)); summonFlame.position.z += 8; ringMe.visible = true; ringMe.position.set(lz.x, lz.y, .015);
+      summonFlame.visible = true; summonFlame.position.set(lz.x, lz.y - .3, .12); ringMe.visible = true; ringMe.position.set(lz.x, lz.y, .015);
       LV[6].set(lz.x, lz.y, .5, 0);
       fxBurst(lz.x, lz.y, 0, 1.1, 18);
-      tween(1500, p => { const f = seg(p, 0, .3) * (1 - seg(p, .55, 1)); summonFlame.material.uniforms.str.value = f * 1.6; summonFlame.scale.setScalar(CWpx * (.65 + .4 * eout(seg(p, 0, .4))));
+      tween(1500, p => { const f = seg(p, 0, .3) * (1 - seg(p, .55, 1)); summonFlame.material.uniforms.str.value = f * 1.6; summonFlame.scale.setScalar(CWpx / K * (.65 + .4 * eout(seg(p, 0, .4))));
         ringMe.material.uniforms.a.value = f * .9; ringMe.scale.setScalar(lz.w * (.3 + eout(seg(p, 0, .5)) * .85) * 1.17); ringMe.material.uniforms.spin.value = p * 2; LV[6].w = f * 3;
         if (c) { c.style.visibility = p > .22 ? 'visible' : 'hidden'; c.style.transform = `scale(${.2 + .8 * eout(seg(p, .22, .6))})`; c.style.transformOrigin = '50% 70%'; } },
       () => { summonFlame.visible = false; ringMe.visible = false; LV[6].w = 0; if (c) { c.style.transform = ''; c.style.visibility = 'visible'; } });
@@ -371,8 +378,9 @@ async function main() {
     if (recording) frames.push([now - last, performance.now() - t]);
     last = now; requestAnimationFrame(frameFn);
   };
-  window.__field = { risers, camera, low, high, wp, steps: STEPS, state: () => state, U, look: () => look, rec(on) { recording = on; if (on) frames = []; return frames; }, frames: () => frames, win, counts: () => ({ low: low.r.info.render.calls, high: high.r.info.render.calls, tris: low.r.info.render.triangles + high.r.info.render.triangles }), board: () => ({ rect, cx, cy, K }) };
+  window.__field = { goTilt, setTilt, risers, camera, low, high, wp, steps: STEPS, state: () => state, U, look: () => look, rec(on) { recording = on; if (on) frames = []; return frames; }, frames: () => frames, win, counts: () => ({ low: low.r.info.render.calls, high: high.r.info.render.calls, tris: low.r.info.render.triangles + high.r.info.render.triangles }), board: () => ({ rect, cx, cy, K }) };
   const setLookUi = () => document.querySelectorAll('[data-look]').forEach(b => b.classList.toggle('on', LOOKS[b.dataset.look] === look));
+  document.querySelectorAll('[data-ang]').forEach(b => { b.onclick = () => goTilt(+b.dataset.ang); b.classList.toggle('on', +b.dataset.ang === tiltDeg); });
   document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => STEPS[+b.dataset.step]());
   document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { look = LOOKS[b.dataset.look]; setLookUi(); setLine(); });
   $('auto').onclick = () => { STEPS[1](); let d = 700; for (const [i, g] of [[2, 7000], [3, 2600], [4, 1800], [5, 4200]]) { setTimeout(STEPS[i], d); d += g; } };
