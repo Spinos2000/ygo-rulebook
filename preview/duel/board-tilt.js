@@ -45,13 +45,6 @@ function fitOf0(b, d, dy, out) {
   const k = Math.min(1.35, half / far, (half - 1) / main);
   return Number.isFinite(k) && k > 0 ? k : 1;
 }
-/** 残り表221（12-31）：今の置き場の並び（--tp）で、山（墓地・デッキ・除外・EX）の札の左右の端まで画面の内側（端から6px）に入る大きさ。ふだんの形の上限にする（電子マットが敷かれる前・敷けない遅い端末も、始めから山を押せる） */
-function pileK(b, d, dy) {
-  b.style.transform = pose(d, 1, 0, dy);
-  const o = b.getBoundingClientRect(), cx = o.left + o.width / 2; let far = 0;
-  for (const e of b.querySelectorAll("[data-pile]")) { const g = e.getBoundingClientRect(); if (g.width) far = Math.max(far, Math.abs(g.left - cx), Math.abs(g.right - cx)); }
-  return far > 0 ? (innerWidth / 2 - 6) / far : Infinity;
-}
 /** 画面からはみ出す置き場の枚数と名前を、画面の内側へ寄せる */
 function keepTags(b) {
   const k = fit ? (deg === PLAY ? fit.play : hv === 'normal' ? fit.rest : fit.cur || 1) : 1;
@@ -66,6 +59,11 @@ function keepTags(b) {
     if (mv.every(m => Math.abs(m) < .5)) break;
     ns.forEach((n, j) => { if (Math.abs(mv[j]) < .5) return; tx[j] += mv[j] / k; n.style.translate = `${tx[j].toFixed(1)}px 0`; });
   }
+  /* 残り表221（12-31 先輩が選んだ「前の大きさに戻す」）：卓は大きいまま（左右の列は画面の外へ見切れる・12-05）、山の押せる所だけを札の要素の中（::before）で画面の内側へ広げ、画面の中で押せる幅を約47px（44px以上）にする。はみ出しの大きい山（390×844 のデッキ）は、隣の魔法・罠のマスの端に押せる所がかかる。
+   * 右へはみ出した山は左へ、左へはみ出した山は右へ、画面の中で細い山（マットが敷かれる前）は左右へ。測るのは全部先に、書くのは後でまとめて */
+  const ps = [...b.querySelectorAll("[data-pile]")], W = innerWidth;
+  const pm = ps.map(e => { const q = e.getBoundingClientRect(); if (!q.width || !e.offsetWidth) return null; const s = q.width / e.offsetWidth, want = 47 - (Math.min(q.right, W) - Math.max(q.left, 0)); if (want <= 0) return [0, 0]; return q.right > W ? [want / s, 0] : q.left < 0 ? [0, want / s] : [want / 2 / s, want / 2 / s]; });
+  ps.forEach((e, i) => { const m = pm[i]; if (!m) return; const l = m[0].toFixed(1) + "px", r = m[1].toFixed(1) + "px"; if (e.style.getPropertyValue("--hl") !== l) e.style.setProperty("--hl", l); if (e.style.getPropertyValue("--hr") !== r) e.style.setProperty("--hr", r); });
 }
 /** 数字の寄せは、次のコマの始め（描く前）にまとめて1回（描き直しのたびに盤面の中が変わるので、その場で測ると画面の計算をやり直していた・残り表5・7 12-23） */
 const ktQ = new Set(); let ktRaf = 0;
@@ -87,7 +85,7 @@ function hvFit(b, r, d, dy, cy) {
   const mk = [hv, d, b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, dy.toFixed(1), Math.round(cy), b.style.getPropertyValue('--fm')].join();
   const mm = hvFitM && hvFitM.key === mk && hvFitM.b === b && hvFitM.old === b._old ? hvFitM : hvFit0(b, d, dy, cy, mk);
   const k = Math.max(.3, Math.min(mm.kw, (bot0 - top0) / Math.max(1, mm.hi - mm.lo)));
-  hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (mm.lo + mm.hi) / 2, top0 };
+  hvFitC = { key, k, up: (top0 + bot0) / 2 - cy - k * (mm.lo + mm.hi) / 2 };
   return hvFitC;
 }
 function hvFit0(b, d, dy, cy, mk) {
@@ -103,9 +101,6 @@ function hvFit0(b, d, dy, cy, mk) {
     for (const e of b.querySelectorAll('[data-pile], [data-zone]')) { const g = e.getBoundingClientRect(); if (!g.width) continue; const m = g.width / Math.max(1, e.offsetWidth) * fm; f2 = Math.max(f2, Math.abs(g.left - m - cx), Math.abs(g.right + m - cx)); }
     far = Math.max(far, f2);
   }
-  /* 残り表221（12-31）：上の far は前の置き場（狭い並び）で数えるので、今の広い並び（--tp）では、ふだんの形の電子マットの卓で自分の墓地・デッキ・除外の束が画面の右へ約3分の2はみ出し、押せる幅が28pxだった（390×844）。
-   * 今の並びで、置き場の山の札の左右の端まで画面の内側（端から6px）に入る大きさを上限にする（はみ出さない画面＝664・PCは今までどおり） */
-  for (const e of b.querySelectorAll('[data-pile]')) { const g = e.getBoundingClientRect(); if (g.width) far = Math.max(far, Math.abs(g.left - cx), Math.abs(g.right - cx)); }
   const kw = far > 0 ? Math.min(kw0, (innerWidth / 2 - 6) / far) : kw0;
   hvFitM = { key: mk, b, old: b._old, kw, lo, hi };
   return hvFitM;
@@ -113,22 +108,21 @@ function hvFit0(b, d, dy, cy, mk) {
 /** 残り表40番（12-23）：390×664 などの背の低いスマホで、ふだんの形の卓の下の段（自分の魔法・罠と山）が手札の台に隠れていた。
  * 手札の台が開いている時、ふだんの大きさで卓の下の端が台の上の端より下に来る時だけ、卓の上の端はそのままに、下の端が台の上に来る大きさへ縮める。重ならない画面（844・PC）は今までどおり */
 let shortC = null;
-function shortFit(b, r, d, dy, cy, k0, up0, pc = false, top0 = Infinity) {
+function shortFit(b, r, d, dy, cy, k0, up0, pc = false) {
   if ((innerWidth > 860) !== pc || !fit) return null;
   const tr = r.querySelector('#tray'); if (!tr || r.classList.contains('tray-closed') || r.classList.contains('hv-look')) return null;
   // PC：手札は #tray ではなく #hand0 の札（台の高さ0）。いちばん上の札の上の端を下の限りにする
   let tq = tr.getBoundingClientRect(); if (pc) { tq = null; for (const c of r.querySelectorAll('#hand0 .card')) { const q = c.getBoundingClientRect(); if (q.height && (!tq || q.top < tq.top)) tq = q; } if (!tq) return null; }
   if (!tq.height) return null;
-  const bot = tq.top + (pc ? 12 : -6), key = [b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(bot), Math.round(cy), d, k0.toFixed(4), up0.toFixed(1), Math.round(top0)].join();
+  const bot = tq.top + (pc ? 12 : -6), key = [b.offsetWidth, b.offsetHeight, innerWidth, innerHeight, Math.round(bot), Math.round(cy), d, k0.toFixed(4), up0.toFixed(1)].join();
   if (shortC && shortC.key === key) return shortC.g;
   const was = b.style.transform; b.style.transform = pose(d, 1, 0, dy);
   let lo = Infinity, hi = -Infinity;
   for (const e of b.querySelectorAll('[data-zone], [data-pile]')) { const q = e.getBoundingClientRect(); if (!q.width) continue; lo = Math.min(lo, q.top - cy); hi = Math.max(hi, q.bottom - cy); }
   b.style.transform = was;
-  /* 残り表221：卓の大きさが横幅で決まった時（はみ出さない大きさ）は、枠の真ん中に置いた卓の上の端が枠の上より下にある。手札の台に重なって縮める時は、枠の上の端（top0）から測る（真ん中から測ると、要らないほど小さくなった） */
   let g = null;
   if (Number.isFinite(lo) && hi > lo && cy + up0 + k0 * hi > bot) {
-    const top = Math.min(cy + up0 + k0 * lo, top0), k = Math.max(k0 * .72, Math.min(k0, (bot - top) / (hi - lo)));
+    const top = cy + up0 + k0 * lo, k = Math.max(k0 * .72, Math.min(k0, (bot - top) / (hi - lo)));
     g = { k, up: top - cy - k * lo };
   }
   shortC = { key, g };
@@ -146,7 +140,7 @@ export function layTilt(b) {
   if (!fit || fit.key !== key || fit.b !== b) {
     drop();
     layCells(b);
-    fit = { key, b, rest: fitOf(b, REST, dy, .62), play: fitOf0(b, PLAY, dy, .62) }; fit.rest = Math.min(fit.rest, pileK(b, REST, dy)); // ふだんの形：手札が見えている時の卓は、前の大きめのズームに戻す（先輩 12-16。端まで入れる形は、操作・卓を見る形の方）。演出の45度も、3Dデモと同じ近さに戻す（先輩 12-17「3D演出の際もフィールドが遠くなっている」）
+    fit = { key, b, rest: fitOf(b, REST, dy, .62), play: fitOf0(b, PLAY, dy, .62) }; // ふだんの形：手札が見えている時の卓は、前の大きめのズームに戻す（先輩 12-16。端まで入れる形は、操作・卓を見る形の方）。演出の45度も、3Dデモと同じ近さに戻す（先輩 12-17「3D演出の際もフィールドが遠くなっている」）
   }
   // 演出の45度の大きさは、今の置き場（広い並び）で測る：魔法罠・モンスターの端のマスが画面から切れない（先輩 12-21 B案。山の列は半分まで外へ）
   // 演出の間は、盤面の真ん中を少し上へ（デモと同じ392px。低い画面・PCでは画面の高さに合わせる）
@@ -154,7 +148,7 @@ export function layTilt(b) {
   let t;
   if (on) { t = pose(deg, fit.play, at - cy, dy); const g = innerWidth > 860 ? shortFit(b, r, deg, dy, cy, fit.play, at - cy, true) : null; if (g) t = pose(deg, g.k, g.up, dy); }   // 残り表42：PCの45度（ガイドの窓・演出の間）も、卓の下の段が手札の台に隠れる時だけ縮める
   else if (hv === 'normal' && !b.dataset.mat) { const g = shortFit(b, r, deg, dy, cy, fit.rest, 0); fit.cur = g ? g.k : fit.rest; t = g ? pose(deg, g.k, g.up, dy) : pose(deg, fit.rest, 0, dy); }   // 背の低いスマホ（残り表40番）：手札の台が自分の場の段に重なる時だけ、上の端はそのままで卓を少し縮めて、手札の台の上に収める   // 電子パネルのマット（data-mat）の卓は真ん中を広げて高いので、画面の枠にぴったり収める（操作の形と同じ式）
-  else { let g = hvFit(b, r, deg, dy, cy); if (hv === 'normal') g = shortFit(b, r, deg, dy, cy, g.k, g.up, innerWidth > 860, g.top0) || g; fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }   // マットの卓のふだんの形も、手札の台に重なる時だけ縮める（残り表40番）
+  else { let g = hvFit(b, r, deg, dy, cy); if (hv === 'normal') g = shortFit(b, r, deg, dy, cy, g.k, g.up, innerWidth > 860) || g; fit.cur = g.k; t = pose(deg, g.k, g.up, dy); }   // マットの卓のふだんの形も、手札の台に重なる時だけ縮める（残り表40番）
   if (pend) pend.to = t;
   if (anim) anim.to = t;   // 動いている最中は、行き先だけ差しかえる（途中の見た目は動きの側が決める）
   else if (b.style.transform !== t) b.style.transform = t;
