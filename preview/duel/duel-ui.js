@@ -1,6 +1,6 @@
 // 対戦画面の見た目（CSS）と骨組み（HTML）。Shadow DOM の中に入れるので、置き場所のページのスタイルとぶつからない。
 // 色は置き場所のページが --d-* で渡す（単独のページ index.html、ルールページのどちらでも）。渡されない色は下の既定値になる。
-import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261231-1513-1398322a69';
+import { HV_CSS, HV_MARKUP } from './hand-views.js?v=20261231-1726-f2905fcb03';
 /** 裏面の絵：面全体の渦（22本の腕が中心へ絞られていく）と、金の縁取りの黒い楕円 */
 function backSvg() {
   const cx = 29.5, cy = 43, N = 22, cols = ['#b5743a', '#6e3f1c', '#d0914c', '#55300f', '#a2652f', '#84502a', '#c4823f', '#4a2a10'];
@@ -936,6 +936,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 .droot.ov-picking #chain.ch-holo .ch-row, .droot.ov-picking #chain.ch-holo .ch-tx, .droot.ov-picking #chain.ch-holo .ch-more { display: none }   /* YES のあと、光る札（手札・場）を押す間は帯をしまう（手札にかぶせない。丸は TAP と出る） */
 @media (prefers-reduced-motion: reduce) { .ch-holo::before { animation: none } }
 /* ?hand=new：扇のまま横に送る選ぶ窓 */
+.fan-layer.hn { padding-top: calc(env(safe-area-inset-top, 0px) + 56px) } @media (max-width: 860px) { .fan-layer.hn { padding-top: calc(env(safe-area-inset-top, 0px) + 42px) } } /* 残り表223（12-31）：扇の見出しが上の欄（スマホ＝T3 の台・高さ35px／PC＝題とターンの欄・高さ49px）にかかっていた。見出しを欄の下から始める */
 .fan-layer.hn .fan-area { overflow: visible; touch-action: pan-y; user-select: none; width: 100%; max-width: none }
 .fan-layer.hn .fan-area .card { transition: transform .28s cubic-bezier(.2,.8,.2,1); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.5) }
 .fan-layer.hn .fan-area.drag .card { transition: none }
@@ -1180,6 +1181,7 @@ ja-ph { word-break: keep-all; overflow-wrap: break-word }
 #board[data-tilt] > :is(.mz, .st):is(:not(.opp)[data-zone$=":4"], .opp[data-zone$=":0"]) { --c: 2 }
 #board[data-tilt] > :is(.pile.opp:not([data-pile$=":extra"]), .pile:not(.opp)[data-pile$=":extra"], .fz:not(.opp)) { translate: calc(-1 * var(--tp, 0px)) 0 }
 #board[data-tilt] > :is(.pile:not(.opp):not([data-pile$=":extra"]), .pile.opp[data-pile$=":extra"], .fz.opp) { translate: var(--tp, 0px) 0 }
+#board[data-tilt] > .zone.pile::before { content: ""; position: absolute; inset: -5px } /* 残り表221（12-31）：傾けた卓の奥の山（除外など）は 390px で幅43pxほどに縮む。見た目は変えずに、押せる所だけ外へ5px広げて44px以上にする（すき間は約11pxなので隣のマスにはかからない） */
 /* フィールド魔法の枠：何も置いていない時も、ほかの枠と同じに見せる（先輩 12-16） */
 #board > .zone.opp:not(.pile) { border-color: color-mix(in srgb, var(--mat-line) 60%, var(--opp) 40%) }
 @media (max-width: 860px) {
@@ -1750,7 +1752,7 @@ ${HV_MARKUP}
       <button class="btn danger" id="surrender">降参する</button>
     </div>
     <p class="menu-note">LP（ライフポイント）を先に0にした方が負けです。1ターンは「ドロー → スタンバイ → メイン1 → バトル → メイン2 → エンド」の順に進み、上の帯に今のフェイズが出ます。カードを押すと、そのカードでできる操作が出ます。光っているカードは今発動できます。墓地・除外・EXデッキの枠を押すと中身を見られます。<span class="pc-only">Ctrl+Z でひとつ戻せます。</span></p>
-    <p class="menu-note ver">版：20261231-1513</p>
+    <p class="menu-note ver">版：20261231-1726</p>
   </div>
 </div>
 <div class="overlay su" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
