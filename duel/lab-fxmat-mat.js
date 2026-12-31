@@ -362,10 +362,11 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
   const pending = [];   // 作る前に呼ばれた操作
   const plate = { canvas: null, p: null, rev: 0, seen: 0, cur: 0, shown: 0, trail: 0, op: 1, last: -1, t0: -9e9, up: [0, 0, 0, 0, 0, 0] };   // 中央の光の板
 
-  let fps = 0, fN = 0, fT = 0;
+  let fps = 0, fN = 0, fT = 0, thinFlip = false;
   function frame(now) {
     if (dead) return; raf = requestAnimationFrame(frame);
     if (!gate3d('mat', now)) return;
+    { const dr = root.querySelector('.droot'); if (dr && dr.classList.contains('fx-stage') && (thinFlip = !thinFlip)) return; }   // 218：3D演出の間（卓は暗く下がっている）は、卓の描きを1コマおきにして、演出の重さを分ける
     fN++; if (now - fT > 1000) { fps = Math.round(fN * 1000 / (now - fT)); fN = 0; fT = now; }
     const t0 = performance.now();
     try { draw(now); spent3d(now, performance.now() - t0); } catch (e) { console.warn('[電子パネル] 描けない', e); stop(); }

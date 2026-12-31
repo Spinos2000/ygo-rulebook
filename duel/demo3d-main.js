@@ -62,6 +62,8 @@ function board(cfg = {}) {
   if (cfg.hand0) sc.hand[0] = cfg.hand0;
   if (cfg.hand1) sc.hand[1] = cfg.hand1;
   if (cfg.mons0) sc.mons[0] = cfg.mons0;
+  if (cfg.sets) sc.set = cfg.sets;   // 伏せ札を全部指定（陵墓の見本：伏せ札なし）
+  if (cfg.mons) sc.mons = cfg.mons;
   // 使うカードが手札に無ければ入れる。伏せて使う札（set0）は手札に入れない
   if (cfg.set0) { sc.set[0] = cfg.set0; sc.hand[0] = ['8993', '6161', '5328']; }
   else if (cfg.card && !cfg.mons0 && !cfg.hand0 && !sc.hand[0].includes(cfg.card)) sc.hand[0] = [cfg.card, ...sc.hand[0].slice(0, 4)];
@@ -84,6 +86,7 @@ function board(cfg = {}) {
   return s;
 }
 try { window.__duel.load(board()); } catch (e) { console.error(e); }
+window.fx3dMakeBoard = board;   // 見本ページが、決めた手札で盤面を作り直すための口（lab-field-shiko.js）
 
 /** 演出のページが、卓の位置を知るための窓口（parent.fx3dBoard()） */
 window.fx3dBoard = () => {

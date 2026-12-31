@@ -59,6 +59,11 @@ function keepTags(b) {
     if (mv.every(m => Math.abs(m) < .5)) break;
     ns.forEach((n, j) => { if (Math.abs(mv[j]) < .5) return; tx[j] += mv[j] / k; n.style.translate = `${tx[j].toFixed(1)}px 0`; });
   }
+  /* 残り表221（12-31 先輩が選んだ「前の大きさに戻す」）：卓は大きいまま（左右の列は画面の外へ見切れる・12-05）、山の押せる所だけを札の要素の中（::before）で画面の内側へ広げ、画面の中で押せる幅を約47px（44px以上）にする。はみ出しの大きい山（390×844 のデッキ）は、隣の魔法・罠のマスの端に押せる所がかかる。
+   * 右へはみ出した山は左へ、左へはみ出した山は右へ、画面の中で細い山（マットが敷かれる前）は左右へ。測るのは全部先に、書くのは後でまとめて */
+  const ps = [...b.querySelectorAll("[data-pile]")], W = innerWidth;
+  const pm = ps.map(e => { const q = e.getBoundingClientRect(); if (!q.width || !e.offsetWidth) return null; const s = q.width / e.offsetWidth, want = 47 - (Math.min(q.right, W) - Math.max(q.left, 0)); if (want <= 0) return [0, 0]; return q.right > W ? [want / s, 0] : q.left < 0 ? [0, want / s] : [want / 2 / s, want / 2 / s]; });
+  ps.forEach((e, i) => { const m = pm[i]; if (!m) return; const l = m[0].toFixed(1) + "px", r = m[1].toFixed(1) + "px"; if (e.style.getPropertyValue("--hl") !== l) e.style.setProperty("--hl", l); if (e.style.getPropertyValue("--hr") !== r) e.style.setProperty("--hr", r); });
 }
 /** 数字の寄せは、次のコマの始め（描く前）にまとめて1回（描き直しのたびに盤面の中が変わるので、その場で測ると画面の計算をやり直していた・残り表5・7 12-23） */
 const ktQ = new Set(); let ktRaf = 0;
