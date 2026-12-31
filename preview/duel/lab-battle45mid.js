@@ -687,7 +687,8 @@ export function battlePart(cfg) {
     const CH = d.choose || globalThis.__dimChoose?.(d, view, caster) || null, MANUAL = !!(CH && host);   // __dimChoose＝点検・試し用の差しこみ口
     const rels = CH ? CH.rels : [d.rel], foeList = CH ? CH.foes : d.foes, zoneList = CH ? CH.zones : [];
     const hi = CH ? -1 : d.hand.findIndex(c => c.uid === d.pick), fi = CH ? -1 : d.foes.findIndex(c => c.uid === d.foe);
-    if (!CH && (hi < 0 || fi < 0)) throw new Error('選んだ札が見つからない');
+    const noFoe = !CH && d.foe == null && !d.foes.length && !!globalThis.__fxmatApi;   // 壊さない形は、電子盤の卓の見本（lab-dimension45m2.js）だけが対応（無い時は今の演出）
+    if (!CH && (hi < 0 || (fi < 0 && !noFoe))) throw new Error('選んだ札が見つからない');
     for (const k of [...rels.map(c => c.zone), ...(CH ? zoneList : [d.zone]), ...foeList.map(c => c.zone)]) if (!view.zones[k]) throw new Error(`マスが見つからない：${k}`);
 
     /* 盤の上の札の大きさ（傾ける前）。部品は組み立ての時に傾ける前の場所を測る */

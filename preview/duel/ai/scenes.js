@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261231-1814-6ea12ef34f';
-import { CARD_POOL } from '../data/cardpool.js?v=20261231-1814-6ea12ef34f';
-import { DECKS } from '../data/decks.js?v=20261231-1814-6ea12ef34f';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20261231-1946-2313d2c573';
+import { CARD_POOL } from '../data/cardpool.js?v=20261231-1946-2313d2c573';
+import { DECKS } from '../data/decks.js?v=20261231-1946-2313d2c573';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -503,6 +503,20 @@ export const SCENES          = [
     steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [300, 1200, 2400, 4000, 6000, 8000, 9500, 11000, 12500, 14000, 15500, 17000, 18500, 20000, 22000, 24000, 26000, 28000, 30000] }],
   },
   {
+    id: 'fx-dimension-nofoe', title: '演出：ディメンション・マジック（壊さない形）', say: '相手のモンスターがいない時に、手札のディメンション・マジックを発動する',
+    check: '壊す札の無い／自分の札を壊す形でも、3Dの棺と鎖が出る（今の2Dの演出に切り替わらない）・終わりで元の卓に戻る',
+    sides: [{ hand: ['5752', '4041'], mzone: ['4041'] }, { hand: [FILLER], mzone: [] }],
+    auto: Array.from({ length: 6 }, () => ({ do: 'answer'         , pick: ['4041'], yes: false })),
+    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [1200, 4000, 8000, 11000, 14000, 17000, 20000, 24000] }],
+  },
+  {
+    id: 'fx-dimension-own', title: '演出：ディメンション・マジック（自分の札を壊す形）', say: '相手のモンスターがいない時に、自分のモンスターを壊す',
+    check: '壊す札の無い／自分の札を壊す形でも、3Dの棺と鎖が出る（今の2Dの演出に切り替わらない）・終わりで元の卓に戻る',
+    sides: [{ hand: ['5752', '4041'], mzone: ['4041', '6118'] }, { hand: [FILLER], mzone: [] }],
+    auto: Array.from({ length: 6 }, () => ({ do: 'answer'         , pick: ['6118'], yes: true })),
+    steps: [{ name: 'ディメンション・マジックを発動', spec: { do: 'activate', code: '5752' }, shots: [1200, 4000, 8000, 11000, 14000, 17000, 20000, 24000] }],
+  },
+  {
     id: 'fx-foolish', title: '演出（案2）：おろかな埋葬（電子盤の点々）', say: '手札のおろかな埋葬で、デッキのモンスターを墓地へ送る',
     check: '背景が点々で流れ、卓の真ん中からずれない・終わりで元の卓に戻る・手札とボタンが演出にかぶらない',
     hold: true, sides: [{ hand: ['5236', FILLER], deck: ['4041', '4739'] }, { hand: [FILLER] }],
@@ -793,6 +807,19 @@ export const SCENES          = [
       { name: '左のマスを押して置き直す', spec: { do: 'tap', sel: '#board [data-zone="0:mz:0"]' }, shots: [600] },
       { name: 'タップで決定', spec: { do: 'tap', sel: '.place-ghost' }, shots: [900, 3000] },
     ],
+  },
+  {
+    id: 'pull-bh-chaos', title: '手札から引っ張る：ブラック・ホールの発動と混沌帝龍の特殊召喚（残り表224）', say: '門A 12-31 版1814 PC「手札を引っ張って何も起きない」（ブラック・ホール・混沌帝龍）',
+    check: '自分のメインで、ブラック・ホールを上へ引っ張って置くと発動できる。混沌帝龍は墓地の光（青眼）と闇（ブラック・マジシャン）を除外して手札から特殊召喚できる',
+    hold: true, first: 0, turn: 3, sides: [{ hand: ['4342', '5860', FILLER], gy: ['4041', '4007'] }, { hand: [FILLER], mzone: ['7094'] }],
+    steps: [{ name: '見る', spec: { do: 'wait' }, shots: [1500] }],
+  },
+  {
+    id: 'cpu-hand-delete', title: 'CPUが手札から手札抹殺を発動（名前の切れ・残り表226）', say: '門A 12-31 版1814 PC「手札抹殺」の字が枠で切れた',
+    check: 'CPUの手札から発動する手札抹殺の札の名前が、枠で切れない',
+    first: 1, turn: 4, sides: [{ hand: [FILLER, FILLER] }, { hand: ['4821', FILLER, FILLER] }],
+    cpu: [{ code: '4821', zone: 'hand' }],
+    steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [1500, 3000, 4500, 6000] }],
   },
   {
     id: 'pos-reborn', title: '死者蘇生：3Dの中で横に滑らせるのでなく、卓のマスに置いて横に払う→タップ', say: '先輩 12-29（案A）：死者蘇生だけ3Dの中で横に滑らせて守備だった',
