@@ -2,7 +2,7 @@
 // 考え方：候補の行動を1つずつ試し、その先を自分の次の判断の場面まで進め、盤面を点数にして一番高いものを選ぶ。
 // 点数には公開情報だけを使う（相手の手札・裏側のカード・デッキの中身は見ない）。
 // 先読みの中の相手は、表側でフィールドにあるカード（公開情報）の効果だけを使うと考える。
-import { applyAction, legalActions, fieldCards, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261231-1355-bb67764bfd';
+import { applyAction, legalActions, fieldCards, validateAnswer, actorOf, defOf, monstersOf, spellTrapsOf, currentStats, canAttack, opp, isOnField, couldAttackNextBattle, scriptOf, isFaceUpMonster, monsterNegated } from '../engine/game.js?v=20261231-1402-8534fab035';
                                                                                      
 
 /** 盤面の点数の重み（scripts/cpu-tune.mjs で CPU 同士を対戦させて調整した値） */
@@ -49,6 +49,8 @@ export const DEFAULT_WEIGHTS = {
                              
                                                               
                         
+                                                                              
+                          
                                          
                  
                       
@@ -484,6 +486,49 @@ export function isWipe(s           , a        )          {
  * 場を全部壊す札でない手（次の召喚の準備になる手など）は、ここでは外さない */
 export const selfLossBad = (s           , a        , r                                         ) => !!r && isWipe(s, a) && r.theirs <= r.mine;
 
+/**
+ * 死者蘇生を「使える時にすぐ使う」のをやめる（先輩 12-31「勝ち筋や逆転時ではなく、使える時に使っているのをやめさせて」）。
+ * 発動を処理し終えるまで進め、場に出たモンスターを見る。次のどれでもない時は「雑な蘇生」として、ほかに手がある時は選ばない（手札に持っておく）：
+ *  ① このターンに勝てる（相手の場にモンスターがいなくて、攻撃できる攻撃力の合計が相手のLP以上）
+ *  ② 相手の表側の一番強いモンスターより攻撃力が高い（倒せる・止められる）
+ *  ③ 自分のLPが危ない（相手の場だけで次のバトルにLPの半分以上を受ける）時に、受けるダメージが減る
+ *  ④ 相手の墓地のモンスターを奪う（攻撃力1500以上）　⑤ 攻撃力2400以上の強い札　⑥ 手札の上級モンスターのリリースがそろう
+ * 蘇生できなかった時（無効にされた時など）は止めない
+ */
+export const REVIVE_CODES = new Set(['4842']);
+export function reviveCheck(s           , a        , me          )                                                           {
+  if (a.type !== 'activate' || !REVIVE_CODES.has(s.cards[a.card]?.code) || s.cards[a.card].zone !== 'hand' && s.cards[a.card].zone !== 'szone') return null;
+  const o = opp(me);
+  const mine0 = new Set(monstersOf(s, me));
+  let t           ;
+  try { t = applyAction(s, a); } catch { return null; }
+  for (let i = 0; i < 30 && t.winner === null && (t.pending || t.chain.length > 0 || t.window.kind !== 'open'); i++) {
+    try { t = applyAction(t, cpuDecide(t, { depth: 0, planSteps: 0, noWipeGuard: true })); } catch { break; }
+  }
+  if (t.winner === me) return { bad: false, uid: null, why: '勝ち' };
+  const up = monstersOf(t, me).filter(u => !mine0.has(u));
+  if (!up.length) return null;
+  const u = up[0], atk = currentStats(t, u).atk;
+  const canHit = s.phase === 'main1' && s.turn > 1;
+  const oppMons = monstersOf(t, o);
+  if (canHit && !oppMons.length) {
+    const sum = monstersOf(t, me).filter(x => t.cards[x].faceUp && t.cards[x].position === 'atk' && canAttack(t, x)).reduce((v, x) => v + currentStats(t, x).atk, 0);
+    if (sum >= t.players[o].lp) return { bad: false, uid: u, why: '勝ち筋' };
+  }
+  const shown = oppMons.filter(x => t.cards[x].faceUp).map(x => currentStats(t, x).atk);
+  if (shown.length && atk > Math.max(...shown)) return { bad: false, uid: u, why: '一番強い札より上' };
+  const lp = s.players[me].lp, d0 = battleThreat(s, me, me).damage;
+  if (d0 * 2 >= lp && battleThreat(t, me, me).damage < d0) return { bad: false, uid: u, why: '壁' };
+  if (s.cards[u].owner === o && atk >= 1500) return { bad: false, uid: u, why: '奪う' };
+  if (atk >= 2400) return { bad: false, uid: u, why: '強い札' };
+  if (!t.players[me].normalSummonUsed) {
+    const n0 = mine0.size, n1 = monstersOf(t, me).length;
+    const need = t.players[me].hand.map(h => defOf(t, h)).filter(d => d.kind === 'monster' && (d.level ?? 0) >= 5).map(d => ((d.level ?? 0) >= 7 ? 2 : 1));
+    if (need.some(k => n0 < k && n1 >= k)) return { bad: false, uid: u, why: 'リリース' };
+  }
+  return { bad: true, uid: u, why: '雑' };
+}
+
 export function pickBest(set           )         {
   let best = set.base, bestScore = set.base ? set.base.score + set.margin : -Infinity;
   for (const c of set.list) if (c.score > bestScore) { bestScore = c.score; best = c; }
@@ -501,6 +546,8 @@ export function cpuDecide(s           , opt             = {})         {
   }
   // 12-24：場を全部壊す札で、相手の場が自分より減らない手は、ほかに手がある時は選ばない（先輩「このブラックホールはなに？」・144番）
   if (!opt.noWipeGuard) { const me = actorOf(s); const bad = set.list.filter(c => isWipe(s, c.action) && selfLossBad(s, c.action, selfLoss(s, c.action, me))); if (bad.length && (set.base || set.list.length > bad.length)) return pickBest({ ...set, list: set.list.filter(c => !bad.includes(c)), base: set.base && bad.includes(set.base) ? undefined : set.base }); }
+  // 12-31：雑な死者蘇生（勝ち筋・逆転・壁などにならない蘇生）は、ほかに手がある時は選ばない
+  if (!opt.noWipeGuard && !opt.noReviveGuard) { const me = actorOf(s); const bad = set.list.filter(c => reviveCheck(s, c.action, me)?.bad); if (bad.length && (set.base || set.list.length > bad.length)) return pickBest({ ...set, list: set.list.filter(c => !bad.includes(c)) }); }
   return pickBest(set);
 }
 
