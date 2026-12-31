@@ -182,7 +182,8 @@ export function createFxPlugin(deps = {}) {
   const parts = new Map(); // カード名 → Promise<{ mod, file } | null>（失敗は null で覚える）
   const holds = new Map(); // 卓に残る演出（光の護封剣）：札の番号 → { handle, turns, name }
   const loaded = new Map(); // 読み終わった「残る演出」の部品（カード名 → mod）。ひとつ戻した時などに、すぐ出し直す
-  const log = (...a) => { try { (deps.log || console.warn)('[演出の差しこみ口]', ...a); } catch { /* 記録できなくても続ける */ } };
+  const logRing = [], partState = new Map(); // ?diag=1 の板用：直近のログ5行・札ごとの準備の状態
+  const log = (...a) => { try { logRing.push(a.map(x => String(x)).join(' ').slice(0, 110)); if (logRing.length > 5) logRing.shift(); } catch { /* 板用 */ } try { (deps.log || console.warn)('[演出の差しこみ口]', ...a); } catch { /* 記録できなくても続ける */ } };
 
   /* 表が loadMs（2.5秒）で読めなくても、読み込みは続ける。後から読めたら、覚えていた「出せない」を捨てて、以降の演出（墓地・召喚・発動）を戻す
      （12-29 先輩「リリースのエフェクトってちゃんと出てる？」：新しいブラウザの1回目は、表が2.5秒を越えると、その対戦じゅう3Dの演出が全部出ず今の動きだけになっていた） */
@@ -641,13 +642,15 @@ export function createFxPlugin(deps = {}) {
     if (!parts.has(name)) {
       const popts = { calm: !!bg }; prepOpts.set(name, popts);
       let mine = null;
+      partState.set(name, '途中');
       parts.set(name, mine = (async () => {
         const [stage, mod] = await withTimeout(Promise.all([loadStage(), importer(url(row.part, row.v))]), prepMs, `演出（${name}）`);
         if (mod.load) await withTimeout(Promise.resolve(mod.load()), prepMs, `演出の絵（${name}）`);
         await withTimeout(Promise.resolve(prepared(stage, mod, row, popts)), prepMs * 3, `描く準備（${name}）`); // 発動の前に済ませる（本番で固まらない）。iPhone では60秒で終わらず演出が全部出なかった（12-30）ので、打ち切りは3倍の長さにする
         if (row.hold) loaded.set(name, mod);
+        partState.set(name, '済');
         return { stage, mod, file: row.part, hold: !!row.hold };
-      })().catch(e => { popts.stop = true; log(`${name}：読めない→今の演出（裏の準備は止める・30秒後にもう一度）`, e && e.message); setTimeout(() => { if (parts.get(name) === mine) parts.delete(name); }, 30000); return null; }));
+      })().catch(e => { popts.stop = true; partState.set(name, /終わらない/.test(String(e && e.message)) ? '打ち切り' : '失敗'); log(`${name}：読めない→今の演出（裏の準備は止める・30秒後にもう一度）`, e && e.message); setTimeout(() => { if (parts.get(name) === mine) parts.delete(name); }, 30000); return null; }));
     }
     return parts.get(name);
   };
@@ -841,6 +844,23 @@ export function createFxPlugin(deps = {}) {
   const has = name => { try { if (!canPlugin()) return false; if (!table) { loadTable(); return false; } return !!rowOf(name); } catch { return false; } };
 
   const api = { lockWatch, setOnLoaded: f => { onLoaded = f; }, tryPluginFx, warm, warmNow, has, sustain, busy, castReady, castStart, castWait, castAsk, castChoose, castChooseCancel, abortAll, castEnd, casting, grave, summon, glow, glowHas, glowStop, glowStopAll, glowUids, link, linkHide, linkPulse, linkUids, chain, chainHide, chainOn };
+  /* ?diag=1 の板用（先輩の実機で、演出が出ない原因を決める。ふだんの画面には出ない） */
+  const last = {};
+  for (const k of ['tryPluginFx', 'grave', 'summon']) { const f = api[k]; if (typeof f !== 'function') continue; api[k] = (...a) => { const r = f(...a); try { Promise.resolve(r).then(v => { last[k] = `${v ? 'true' : 'false'}@${Math.round(performance.now() / 1000)}s`; }, () => { last[k] = 'エラー'; }); } catch { /* 板用 */ } return r; }; }
+  api.diag = () => {
+    const nav = globalThis.navigator || {}, rm = (() => { try { return globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return '?'; } })();
+    const off = (() => { try { return globalThis.localStorage.getItem('ygo-fx-plugin'); } catch { return '?'; } })();
+    let gl = '?'; try { gl = webglOk(globalThis.document) ? 'ok' : 'NG'; } catch (e) { gl = 'エラー'; }
+    const st = m => (m ? '済' : '無'), card = [...partState].map(([n, s]) => `${n.slice(0, 5)}:${s}`).join(' ');
+    return [
+      `使える:${canPlugin()}  CPU${nav.hardwareConcurrency}・メモリ${nav.deviceMemory}・動き減${rm}・off=${off}・webgl:${gl}`,
+      `表:${table ? '読めた' : '未'}  共通 発動${st(castMod)}・召喚${st(summonMod)}・墓地${st(graveMod)}・光${st(glowMod)}・鎖${st(chainMod)}・つながり${st(linkMod)}`,
+      `札ごと ${card || '(まだ無し)'}`,
+      `直近 tryPluginFx:${last.tryPluginFx || '-'} grave:${last.grave || '-'} summon:${last.summon || '-'}`,
+      `GLの面 組${(globalThis.__fxPairs || []).length}(×2)・作った${globalThis.__glMade ?? '?'}・失われた${globalThis.__glLost ?? '?'}`,
+      ...logRing.map(l => `ログ ${l}`),
+    ];
+  };
   globalThis.__fxPlugin = api;   // 電子パネルの卓（panelmat-table.js）が、使えない手札の原因の波紋を付けるための口
   return api;
 }
