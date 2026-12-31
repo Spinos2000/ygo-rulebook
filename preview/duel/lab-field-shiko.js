@@ -389,6 +389,7 @@ async function main() {
   document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => STEPS[+b.dataset.step]());
   document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { look = LOOKS[b.dataset.look]; setLookUi(); setLine(); });
   $('auto').onclick = () => { STEPS[1](); let d = 700; for (const [i, g] of [[2, 3800], [3, 2600], [4, 1800], [5, 3200]]) { setTimeout(STEPS[i], d); d += g; } };
+  $('shut').onclick = () => $('bar').classList.add('shut'); $('tg').onclick = () => $('bar').classList.remove('shut');
   window.addEventListener('resize', () => location.reload());
   // 先に一度、出す物を全部見える状態で描いて、描く準備（シェーダー）を済ませる
   { const all = [...obs, ...flames, ...beams, ...pools, summonFlame, ringBig, ringMe, poolS, tombCard]; all.forEach(o => { o.visible = true; }); const f0 = U.F.value; U.F.value = 1; low.r.render(low.scene, camera); high.r.render(high.scene, camera); U.F.value = f0; all.forEach(o => { o.visible = false; }); }
