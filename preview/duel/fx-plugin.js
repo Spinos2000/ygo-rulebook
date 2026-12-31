@@ -51,12 +51,10 @@ function webglOk(doc) {
   return true;
 }
 
-/** 端末が重い・動きを減らす設定・WebGLが無い時は、差しこみ口を使わない（今の演出のまま） */
+/** プレイ設定で3D演出をオフにした時・WebGLが作れない時は、差しこみ口を使わない（今の演出のまま） */
 export function deviceCanPlugin(env = globalThis) {
   try {
-    if (env.navigator && env.navigator.hardwareConcurrency && env.navigator.hardwareConcurrency <= 2) return false;
-    if (env.navigator && env.navigator.deviceMemory && env.navigator.deviceMemory <= 2) return false;
-    if (env.matchMedia && env.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    // 12-31 先輩「低電力モードやiPhoneの設定に左右されずに演出が出るように」：CPUの数・メモリ・動きを減らす設定では止めない。止めるのは、プレイ設定の「3D演出：オフ」とWebGLが作れない時だけ
     const off = (() => { try { return env.localStorage && env.localStorage.getItem('ygo-fx-plugin'); } catch { return null; } })();
     if (off === 'off') return false;
     if (/[?&]fx=2d(&|$)/.test(String((env.location && env.location.search) || ''))) return false;
@@ -853,7 +851,7 @@ export function createFxPlugin(deps = {}) {
     let gl = '?'; try { gl = webglOk(globalThis.document) ? 'ok' : 'NG'; } catch (e) { gl = 'エラー'; }
     const st = m => (m ? '済' : '無'), card = [...partState].map(([n, s]) => `${n.slice(0, 5)}:${s}`).join(' ');
     return [
-      `使える:${canPlugin()}  CPU${nav.hardwareConcurrency}・メモリ${nav.deviceMemory}・動き減${rm}・off=${off}・webgl:${gl}`,
+      `使える:${canPlugin()}  CPU${nav.hardwareConcurrency}・メモリ${nav.deviceMemory}・動き減${rm}・3D設定:${off === 'off' ? 'オフ' : 'オン'}・webgl:${gl}`,
       `表:${table ? '読めた' : '未'}  共通 発動${st(castMod)}・召喚${st(summonMod)}・墓地${st(graveMod)}・光${st(glowMod)}・鎖${st(chainMod)}・つながり${st(linkMod)}`,
       `札ごと ${card || '(まだ無し)'}`,
       `直近 tryPluginFx:${last.tryPluginFx || '-'} grave:${last.grave || '-'} summon:${last.summon || '-'}`,
