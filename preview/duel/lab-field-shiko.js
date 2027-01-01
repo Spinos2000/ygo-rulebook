@@ -122,7 +122,7 @@ async function main() {
 
   // ---------- 共通の値 ----------
   const U = { time: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
-  const TS = .6, OS = 1.0, OW = .9, TOP_Z = 1.1 * TS, OB_H = 3.9 * OS;   // OS＝オベリスクの高さの倍率・OW＝太さの倍率   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
+  const OSW = .82, TS = .6, OS = 1.0, OW = .9, TOP_Z = 1.1 * TS, OB_H = 3.9 * OS;   // OS＝オベリスクの高さの倍率・OW＝太さの倍率   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
   // 小さい塔＝山札とエクストラデッキの置き場の下（自分・相手の4つ）。大きなオベリスク＝中央UI（LPの台とフェイズの帯）のすぐ左右
   const pileAt = q => { const e = root.querySelector('#board [data-pile="' + q + '"]'), rc = e && zoneFlat.get(e); return rc ? toLocal(rc) : null; };
@@ -219,8 +219,8 @@ async function main() {
         vec3 alb; float rough = 0.;
         if (gold) { alb = vec3(.95, .68, .25); rough = 1.; }
         else if (obe) {   // 砂岩の大きなブロックを積んだ柱：ブロックごとの目地・面取り・欠け・粒
-          vec2 q = vec2(fu.x * .9, vl.z); float cz = vl.z * 2.1; float cr = floor(cz), cf = fract(cz);
-          float bx = fu.x * 1.7 + hash(vec2(cr, 1.7)) * 3.; float bi = floor(bx), bf = fract(bx); float bk = hash(vec2(bi, cr));
+          vec2 q = vec2(fu.x * .9, vl.z); float cz = vl.z * 3.2; float cr = floor(cz), cf = fract(cz);
+          float bx = fu.x * 2.7 + hash(vec2(cr, 1.7)) * 3.; float bi = floor(bx), bf = fract(bx); float bk = hash(vec2(bi, cr));
           float mortar = smoothstep(.0, .06, cf) * smoothstep(.0, .06, 1. - cf) * smoothstep(.0, .05, bf) * smoothstep(.0, .05, 1. - bf);
           float ee = min(min(bf, 1. - bf) * .6, min(cf, 1. - cf));
           float gr = fbm(q * 14.) * .6 + noise(q * 55.) * .4;
@@ -249,8 +249,8 @@ async function main() {
         if (gold) col += alb * pow(max(dot(reflect(-Ld, N), vec3(0., -.5, .87)), 0.), 8.) * .8;
         for (int i = 0; i < 7; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; float nd = max(dot(N, v), 0.); col += alb * (i < 4 ? tc : vec3(1., .6, .25)) * (nd + (gold ? pow(nd, 6.) * 1.5 : 0.)) * L[i].w * 1.3 / (1. + d * d * .22); }
         if (snd) col = alb * (.62 + .55 * dif) * ao;
-        if (stp) { float tr = step(.7, N.z), dd = fract(vl.z / .17); float lip = (1. - tr) * smoothstep(.86, .99, dd);
-          col = alb * (tr * 1.02 + (1. - tr) * (.16 + .2 * dd)) * (.8 + .2 * ao) + vec3(1., .86, .55) * lip * .55 + vec3(1., .88, .6) * tr * (1. - smoothstep(.0, .06, ed)) * .35; }
+        if (stp) { float tr = step(.7, N.z), dd = fract(vl.z / .3); float lip = (1. - tr) * smoothstep(.86, .99, dd);
+          col = alb * (tr * (.5 + .52 * smoothstep(-1.5, .0, vl.z - 3.6)) + (1. - tr) * (.07 + .1 * dd)) * (.8 + .2 * ao) + vec3(1., .86, .55) * lip * .55 + vec3(1., .88, .6) * tr * (1. - smoothstep(.0, .06, ed)) * .35; }
         float alpha = alp;
         if (obe) { float cov = 0.; vec2 fp = vec2(gl_FragCoord.x, scr.x * scr.y - gl_FragCoord.y) / scr.y; for (int i = 0; i < 14; i++) { if (float(i) < ncard) { vec4 rc = cardR[i]; vec2 dd2 = max(rc.xy - fp, fp - rc.zw); cov = max(cov, 1. - smoothstep(-6., 6., max(dd2.x, dd2.y))); } } alpha = alp * .96 * mix(1., .8, cov); }
         if (cap) col = vec3(.55, .92, 1.7) * (.85 + .3 * flick) * glowK + col * .15;
@@ -261,13 +261,13 @@ async function main() {
   const risers = [];
   const addRiser = (idx, parts, x, y, h, delay, dur, sc = 1) => { const g = new THREE.Group(), off = new THREE.Vector3(x, y, -h); const mats = [];
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.2 * (sc > 1 ? OW : sc), 2.2 * (sc > 1 ? OW : sc)), new THREE.MeshBasicMaterial({ map: shadowT, transparent: true, depthWrite: false, opacity: 0 })); sh.position.set(x, y, .015); sh.renderOrder = -1; sh.visible = false; tableM.add(sh);
-    for (const [geo, kind] of parts) { if (sc > 1) geo.scale(OW, OW, sc); else geo.scale(sc, sc, sc); const m = stone(kind, off); if (sc > 1) m.uniforms.alp.value = 1; mats.push(m); g.add(new THREE.Mesh(geo, m)); }
+    for (const [geo, kind] of parts) { if (sc > 1) geo.scale(OW, OW, sc); else if (idx >= 4) geo.scale(OSW, OSW, 1); else geo.scale(sc, sc, sc); const m = stone(kind, off); if (sc > 1) m.uniforms.alp.value = 1; mats.push(m); g.add(new THREE.Mesh(geo, m)); }
     g.position.set(x, y, -h); g.visible = false; tableM.add(g); risers.push({ g, idx, h, off, mats, delay, dur, x, y, sh }); return g; };
   TP.forEach((p, i) => addRiser(i, [[box(.62, .62, .26, 0), 0], [box(.42, .42, .5, .26), 0], [box(.5, .5, .1, .76), 0], [geoZ(new THREE.CylinderGeometry(.27, .17, .2, 14, 1, true), .86 + .1), 3], [box(.3, .3, .2, .76), 0]], p[0], p[1], TOP_Z, i * 160, 1100, TS));
   OP.forEach((p, i) => addRiser(4 + i, [[box(.96, .96, .16, 0), 0], [box(.8, .8, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.34, .5, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.CylinderGeometry(.38, .42, .09, 4, 1), OB_H - .55 + .32 + .03, Math.PI / 4), 3], [geoZ(new THREE.ConeGeometry(.38, .62, 4, 1), OB_H - .55 + .32 + .09 + .31, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 1500, OS));
 
   // ---------- 盤の四方から外へ下りる石の階段（盤を高い台に見せる）：盤と同じ座標・同じ組（tableM）に付く ----------
-  const stairG = new THREE.Group(), stairMats = [], stairMat = stone(4, new THREE.Vector3(0, 0, .17 * 20)); stairMats.push(stairMat); stairG.visible = false; tableG.add(stairG); let lastZB = 0, stairKey = '', lastStair = 0, lastCards = 0;
+  const stairG = new THREE.Group(), stairMats = [], stairMat = stone(4, new THREE.Vector3(0, 0, .3 * 12)); stairMats.push(stairMat); stairG.visible = false; tableG.add(stairG); let lastZB = 0, stairKey = '', lastStair = 0, lastCards = 0;
   const stairDecor = new THREE.Group(); stairG.add(stairDecor); const sandMat = stone(5, new THREE.Vector3(0, 0, 3.4)); stairMats.push(sandMat);
   const groundU = { ro: { value: new THREE.Vector2(5, 5) }, alp: { value: 0 } };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShaderMaterial({ uniforms: groundU, transparent: true, depthWrite: true,
@@ -294,7 +294,7 @@ async function main() {
     { const pl = ['0:deck', '1:deck', '0:extra', '1:extra'].map(pileAt).filter(Boolean); if (pl.length === 4) { mx = Math.max(...pl.map(l => Math.abs(l.x) + l.w / 2)); my = Math.max(...pl.map(l => Math.abs(l.y) + l.h / 2)); } }   // 山札・EXの置き場（塔と同じ元の値）が取れるなら、それで外わくを決める
     const x0 = -mx, x1 = mx, y0 = -my, y1 = my, key = [x1, y1].map(v => v.toFixed(2)).join(); if (key === stairKey || !(x1 > .5)) return; stairKey = key;
     for (const c of [...stairG.children]) if (c.userData.slab) { stairG.remove(c); c.geometry.dispose(); }
-    const M = .1, D = .36, DH = .17, NS = 4, mat = stairMat;
+    const M = .1, D = .4, DH = .3, NS = 5, mat = stairMat;
     const occ = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), new THREE.MeshBasicMaterial({ colorWrite: false })); occ.renderOrder = -3; occ.userData.slab = 1; stairG.add(occ);   // 盤の面（見えない・奥行きだけ）：盤より下の壁を隠す
     const slab = (xa, xb, ya, yb, zt) => { const m = new THREE.Mesh(new THREE.BoxGeometry(xb - xa, yb - ya, zt + NS * DH + .3).translate((xa + xb) / 2, (ya + yb) / 2, (zt - NS * DH - .3) / 2), mat); m.userData.slab = 1; stairG.add(m); };
     brick.position.set(0, 0, 0); brickU.bb.value.set((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0 + 2 * M, y1 - y0 + 2 * M); brick.scale.set(x1 - x0 + 2 * M, y1 - y0 + 2 * M, 1);
