@@ -1,5 +1,5 @@
 // フィールド魔法の演出・骨組み（陵墓 37fda312 のコピー）。作り方は docs/fx-field-template.md。次のフィールド魔法は、これを写して【札ごと】と書いた所だけ替える。
-// 【札ごと】の目印（検索して替える所）：CARD（札の番号・手札）／LOOKS（色）／TP（小物の置き場）・OP（大物の置き場）／addRiser（大物・小物の形）／stairDecor（階段の飾り）／matPlane の sand・HS・sky（床の景色）／STEPS[2]（段の秒数）／夜の色 vec3(.34,.44,.72)。
+// 【札ごと】の目印（先輩の呼び名で。検索して替える所）：①背景（砂漠の大地）＝LOOKS（色）・matPlane の sand・HS・sky（床の景色）・光の広がり方／②フィールドオブジェクト（階段と土台）＝stairDecor・階段まわり／③サブオブジェクト（小さいオベリスクと炎）＝TP（置き場）・addRiser（小物の形）／④メインオブジェクト（大きなオベリスク・中央UIの左右）＝OP（置き場）・addRiser（大物の形）／共通＝CARD（札の番号・手札）・STEPS[2]（段の秒数・12秒前後）・夜の色 vec3(.34,.44,.72)（5. 落ち着く）。サブ・メインに当たる物が無さそうな札でも、4つ必ず作る。ホログラムの線はどの札でも青。
 // 変えない所（どの札でも同じ）：窓を閉じる→盤が変わる→ホログラム（線→色）→大物が生える→灯り→夜 の段の作り／gInv・setStairs・hz/cz（ホログラム）／FD（炎のフェード）／matPlane.depthTest=false（盤が青くならない）／shake（小刻み）。
 // 元の陵墓の説明：景色は卓の奥ではなく、プレイマットと同じ座標軸（26度に傾いた面）に描く。
 // 6素材：メイン背景＝床の景色／背景エフェクト＝砂の流れ・霧／メインオブジェクト＝大物／サブオブジェクト＝小物の塔／サブ＝地割れ・土煙・火の粉／メインエフェクト＝燃える縁・ホログラム。
@@ -439,7 +439,7 @@ async function main() {
       fxBurst(0, 0, 0, 1.2, 14);
       tween(4200, p => { U.FD.value = eio(seg(p, .58, .97)); U.G.value = p; emU.rg.value = p * 9; emU.on.value = 1 - U.FD.value; U.D.value = Math.max(0, (p - .2) / .8); setF(U.G.value, U.D.value); matU.wave.value.z = -9; }, () => { U.G.value = 1; U.D.value = 1; U.FD.value = 1; emU.on.value = 0; });
       // 先輩 01-01：① 炎がジリジリ砂漠に（上）→ ② ホログラムのように階段と土台が出る（小刻みに揺れる）→ ③ オベリスクがゆっくり生える（小刻みに揺れる）
-      const shake = (ms, amp) => { const fe = win.frameElement; if (!fe) return; const n = Math.round(ms / 34); fe.animate(Array.from({ length: n + 1 }, (_, k) => { const env = Math.min(1, k / 6, (n - k) / 6), ph = k * 2.7; return { transform: `translate(${Math.sin(ph * 1.9) * amp * env}px, ${Math.cos(ph * 2.6) * amp * .8 * env}px) scale(1.012)` }; }), { duration: ms, easing: 'linear' }); };
+      const shake = (ms, amp) => { const fe = root.host; if (!fe) return; /* 卓の中身を全部（盤・置いた札・手札・中央UI・ボタン・3Dの面）入れた host ごと揺らす（対戦につないだ版と同じ） */ const n = Math.round(ms / 34); fe.animate(Array.from({ length: n + 1 }, (_, k) => { const env = Math.min(1, k / 6, (n - k) / 6), ph = k * 2.7; return { transform: `translate(${Math.sin(ph * 1.9) * amp * env}px, ${Math.cos(ph * 2.6) * amp * .8 * env}px) scale(1.012)` }; }), { duration: ms, easing: 'linear' }); };
       const grow = r => { fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.5 : .8, 6); const zr = r.h + 1.2;
         let puffed = false, landed = false;
         tween(r.dur, p => { const e = p < .12 ? eio(p / .12) * .04 : .04 + .96 * eio(seg(p, .12, 1)); setRise(r.idx, e); r.g.position.z = 0; r.off.copy(r.g.position); r.mats.forEach(m => { m.uniforms.glowK.value = seg(p, .35, 1); m.uniforms.hz.value = p >= 1 ? 99 : eio(seg(p, 0, .55)) * zr * 1.05; m.uniforms.cz.value = p >= 1 ? 99 : eio(seg(p, .22, 1)) * (zr + 2.7); });
