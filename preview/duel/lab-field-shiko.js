@@ -171,14 +171,14 @@ async function main() {
           vec3 alb = mix(vec3(.66, .47, .28), vec3(.92, .74, .5), fbm(q * 3.) * .35 + h0 * .25) * sandK;
           float rpl = sin(q.y * 5. + fbm(q * 1.3 + vec2(-time * .05, 0.)) * 6.) * .5 + .5; vec3 N2 = normalize(N + vec3(0., (rpl - .5) * .5, 0.)); float dif2 = max(dot(N2, normalize(vec3(-.45, .55, .62))), 0.);
           vec3 sand = alb * (vec3(.2, .15, .15) + vec3(.8, .72, .82) * dif2 * .95);
-          float cres = smoothstep(.35, .0, abs(dif - .5)) * smoothstep(.2, .6, h0); sand += vec3(1., .85, .6) * cres * .08;
+          float cres = smoothstep(.35, .0, abs(dif - .5)) * smoothstep(.2, .6, h0); sand += vec3(1., .85, .6) * cres * .08; sand *= vec3(.34, .44, .72);   // 真夜中の冷たい砂
           vec3 P = vec3(q, 0.);
           for (int i = 0; i < 7; i++) sand += alb * lightAt(N, P, L[i], i < 4 ? tc * .85 : (i < 6 ? vec3(.12, .4, 1.) : vec3(.5, .8, 1.5)));
           float wisp = smoothstep(.55, .9, fbm(vec2(q.x * .45 - time * .8, q.y * 3.2)));      // 砂の流れ（風で筋が流れる）
           sand += vec3(.75, .65, .5) * wisp * .07;
           vec2 bd = abs(q) - vec2(2.95, bh + .1); sand *= 1. - .3 * smoothstep(.5, -.3, max(bd.x, bd.y));   // 札の下は少し落ち着かせる
           float rim = exp(-pow((rde - rd) * 1.1, 2.)); sand += vec3(.9, .6, .3) * rim * .12;
-          float far = smoothstep(1., 15., q.y); sand = mix(sand, vec3(.34, .3, .4) + sand * .25, far * .6); sand *= 1. - .25 * far;   // 奥ほど霞む
+          float far = smoothstep(1., 15., q.y); sand = mix(sand, vec3(.05, .07, .15) + sand * .25, far * .6); sand *= 1. - .25 * far;   // 奥ほど霞む
           col = mix(gridCol * (1. - .45 * inD), sand, inD);
         }
         // 影（月の光で塔の影が砂に落ちる）／生える時の地割れの光
@@ -254,11 +254,13 @@ async function main() {
         float dif = max(dot(N, Ld), 0.);
         vec3 col = (obe ? alb * (vec3(.2, .12, .09) + vec3(1.55, 1.12, .7) * dif * .95) * ao : alb * (vec3(.3, .21, .13) + vec3(1.5, 1.1, .7) * dif * .95) * ao) + vec3(1., .9, .75) * hi * dif * (gold ? 1.4 : .55);
         if (gold) col += alb * pow(max(dot(reflect(-Ld, N), vec3(0., -.5, .87)), 0.), 8.) * .8;
+        if (!(stp || snd)) col *= vec3(.34, .44, .72);   // 真夜中：月明かりの冷たい青。松明の炎の光だけが暖かく足される
         for (int i = 0; i < 7; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; float nd = max(dot(N, v), 0.); col += alb * (i < 4 ? tc : vec3(1., .6, .25)) * (nd + (gold ? pow(nd, 6.) * 1.5 : 0.)) * L[i].w * 1.3 / (1. + d * d * .22); }
         if (snd) col = alb * (.62 + .55 * dif) * ao;
         if (stp) { float tr = step(.7, N.z), dd = fract(vl.z / .3); float lip = (1. - tr) * smoothstep(.86, .99, dd);
           float jn = min(abs(fract(vl.x / .46 + floor(vl.z / .3) * .5) - .5), abs(fract(vl.y / .46 + floor(vl.z / .3) * .5) - .5)); float jnt = 1. - .5 * (1. - smoothstep(.0, .05, jn)) * tr;   // 段の上にも、床と同じレンガの目地
           col = alb * jnt * (tr * (.5 + .52 * smoothstep(-1.5, .0, vl.z - 3.6)) + (1. - tr) * (.07 + .1 * dd)) * (.8 + .2 * ao) + vec3(1., .86, .55) * lip * .55 + vec3(1., .88, .6) * tr * (1. - smoothstep(.0, .06, ed)) * .35; }
+        if (stp || snd) { col *= vec3(.34, .44, .72); for (int i = 0; i < 4; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; col += alb * vec3(1.2, .66, .32) * (max(dot(N, v), 0.) * .7 + .3) * L[i].w * .55 / (1. + d * d * .45); } }
         float alpha = alp;
         if (obe) { float cov = 0.; vec2 fp = vec2(gl_FragCoord.x, scr.x * scr.y - gl_FragCoord.y) / scr.y; for (int i = 0; i < 14; i++) { if (float(i) < ncard) { vec4 rc = cardR[i]; vec2 dd2 = max(rc.xy - fp, fp - rc.zw); cov = max(cov, 1. - smoothstep(-6., 6., max(dd2.x, dd2.y))); } } alpha = alp * .96 * mix(1., .8, cov); }
         if (cap) col = vec3(.55, .92, 1.7) * (.85 + .3 * flick) * glowK + col * .15;
@@ -286,17 +288,18 @@ async function main() {
     vertexShader: 'varying vec2 vp; void main(){ vp = position.xy; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 vp; uniform vec2 ro; uniform float alp, hp, cq; ${NOISE}
       void main(){ vec2 q = max(abs(vp) - ro, 0.); float dist = length(q); float a = (1. - smoothstep(.0, 2.6, dist)) * alp * smoothstep(.0, 2.6, cq * 11.7 - length(vp)); float g1 = fbm(vp * 1.7), rp = sin(vp.x * 6. + vp.y * 2. + g1 * 7.) * .5 + .5;
-        vec3 c = mix(vec3(.62, .46, .26), vec3(.92, .74, .46), g1 * .7 + rp * .2 + noise(vp * 18.) * .15) * (.8 + .15 * smoothstep(.0, 2., dist)); gl_FragColor = vec4(c * a, a); }` })); ground.renderOrder = -2; ground.frustumCulled = false; stairG.add(ground); stairMats.push({ uniforms: groundU });
-  const brickU = { hp: holoHp, cq: holoCq, time: U.time, bb: { value: new THREE.Vector4(0, 0, 8, 8) }, pl: { value: new THREE.Vector4(0, 0, 3.6, .9) }, Z: { value: Array.from({ length: 32 }, () => new THREE.Vector4(0, 0, 0, 0)) }, alp: { value: 0 } };
+        vec3 c = mix(vec3(.62, .46, .26), vec3(.92, .74, .46), g1 * .7 + rp * .2 + noise(vp * 18.) * .15) * (.8 + .15 * smoothstep(.0, 2., dist)) * vec3(.34, .44, .72); gl_FragColor = vec4(c * a, a); }` })); ground.renderOrder = -2; ground.frustumCulled = false; stairG.add(ground); stairMats.push({ uniforms: groundU });
+  const brickU = { L: lightU, tc: tcU, hp: holoHp, cq: holoCq, time: U.time, bb: { value: new THREE.Vector4(0, 0, 8, 8) }, pl: { value: new THREE.Vector4(0, 0, 3.6, .9) }, Z: { value: Array.from({ length: 32 }, () => new THREE.Vector4(0, 0, 0, 0)) }, alp: { value: 0 } };
   const brick = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: brickU, transparent: true, depthWrite: true,
     vertexShader: 'varying vec2 vp; uniform vec4 bb; void main(){ vp = bb.xy + position.xy * bb.zw; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position.xy * bb.zw / vec2(1.) / bb.zw * vec2(1.), 0., 1.); }',
-    fragmentShader: `varying vec2 vp; uniform vec4 bb, pl, Z[32]; uniform float alp, hp, cq, time; ${NOISE}
+    fragmentShader: `varying vec2 vp; uniform vec4 bb, pl, Z[32], L[7]; uniform vec3 tc; uniform float alp, hp, cq, time; ${NOISE}
       void main(){ vec2 p = vp; float row = floor(p.y / .3); float bxv = p.x / .46 + row * .5 + hash(vec2(row, 2.)) * .5; vec2 id = vec2(floor(bxv), row); vec2 f = vec2(fract(bxv), fract(p.y / .3));
         float md = min(min(f.x, 1. - f.x) * .46, min(f.y, 1. - f.y) * .3); float mortar = smoothstep(.0, .03, md); float bh = hash(id); float gr = fbm(p * 5.) * .6 + noise(p * 24.) * .25;
         vec3 c = mix(vec3(.76, .58, .32), vec3(1., .88, .64), bh * .5 + gr * .5) * (.8 + .38 * hash(id + 3.)) * (.22 + .78 * mortar) * 1.08; c *= 1. + .35 * (1. - smoothstep(.0, .07, md)) * mortar;
         float zd = 0.; for (int i = 0; i < 32; i++) { vec2 d = max(abs(p - Z[i].xy) - Z[i].zw, 0.); zd = max(zd, (1. - smoothstep(.0, .1, length(d))) * step(.01, Z[i].z)); } c *= 1. - .42 * zd;
         float ed2 = min(bb.z * .5 - abs(p.x - bb.x), bb.w * .5 - abs(p.y - bb.y)); c *= .72 + .28 * smoothstep(.0, .6, ed2);   // 盤のふちは、段の影で少し暗く（床から階段へ自然につなぐ）
         vec2 q = abs(p - (pl.xy + vec2(0., -.3))) - pl.zw * .5; float sd = length(max(q, 0.)) + min(max(q.x, q.y), 0.); c *= 1. - .78 * (1. - smoothstep(-.1, .7, sd));
+        { vec3 c0 = c; c = c0 * vec3(.34, .44, .72); for (int i = 0; i < 4; i++) { float d = length(vec3(p, 0.) - L[i].xyz); c += c0 * vec3(1.2, .66, .32) * L[i].w * .4 / (1. + d * d * .55); } }   // 真夜中：床は冷たく暗く、松明のまわりだけ暖かい
         float hf = hp * 11.7 - length(vp), cf = cq * 11.7 - length(vp); if (hf < 0.) discard; float solid = smoothstep(.0, 2.6, cf), fr = exp(-pow(hf / .08, 2.)) * (1. - solid); float ln = (1. - mortar) * (.55 + .45 * (.5 + .5 * sin(time * 7. + length(vp))));
         c = mix(vec3(.35, 1.3, 2.2) * ln * 1.7, c, solid) + vec3(.6, 1.6, 2.4) * fr * 1.4; float aa = mix(clamp(ln, 0., 1.) * .95, alp, solid); if (aa < .03) discard;
         gl_FragColor = vec4(c * aa, aa); }` })); { let zi = 0; for (const [e, rc] of zoneFlat) { if (!e.dataset || !(e.dataset.zone || e.dataset.pile) || zi >= 32) continue; const l = toLocal(rc); if (Math.abs(l.y) > 3.4) continue; brickU.Z.value[zi++].set(l.x, l.y, l.w / 2, l.h / 2); } }
@@ -402,7 +405,7 @@ async function main() {
   const clones = [];
   const placeCard = (zone, srcSel) => { const src = root.querySelector(srcSel); if (!zone || !src) return null; const c = src.cloneNode(true); c.dataset.uid = String(99100 + clones.length); c.style.visibility = 'hidden'; zone.appendChild(c); clones.push(c); return c; };
   const resetClones = () => { clones.forEach(c => c.remove()); clones.length = 0; };
-  const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); win.__fxmatApi?.setFloor?.(Math.min(1, Math.max(g * 1.9, d))); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#10132a 0%,#2a2540 45%,#4a3836 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
+  const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); win.__fxmatApi?.setFloor?.(Math.min(1, Math.max(g * 1.9, d))); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#04060f 0%,#0a1024 45%,#141a2c 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
   // 大きなオベリスク：電子盤の中央の板（本物の動き：角度で起き上がる）の左右の端が画面のどこに見えるかを毎コマ読み、そのすぐ外の床（卓の面）に立てる
   const rayC = new THREE.Raycaster(), ndcV = new THREE.Vector2(), invM = new THREE.Matrix4(), oV = new THREE.Vector3(), dV = new THREE.Vector3();
   const placeObelisks = () => { const g = win.__plateGeo; if (!g) return;   // 電子盤の板の位置（卓の面の座標）をそのまま読む：板と同じ高さの段で、板の左右のすぐ横の床
