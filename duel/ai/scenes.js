@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-0426-7f101f4e0b';
-import { CARD_POOL } from '../data/cardpool.js?v=20270101-0426-7f101f4e0b';
-import { DECKS } from '../data/decks.js?v=20270101-0426-7f101f4e0b';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-0835-a68364e61a';
+import { CARD_POOL } from '../data/cardpool.js?v=20270101-0835-a68364e61a';
+import { DECKS } from '../data/decks.js?v=20270101-0835-a68364e61a';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -470,6 +470,23 @@ export const SCENES          = [
     first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['7094'], set: ['4887'], hand: [FILLER] }],
     cpu: [{ code: '4887', zone: 'szone' }],
     steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '7094' }, shots: [300, 8000, 11000, 13000, 15000, 17000, 19000, 21000, 23500, 26000] }],
+  },
+  {
+    // 231番（即時修正担当 1-1・門A 0121 664）：魔法の筒の効果ダメージで、台のLPが処理の始まりから約2.7秒動かなかった
+    id: 'cpu-cylinder', title: 'CPUの伏せた魔法の筒が、こちらの攻撃をはね返す（効果ダメージ・231番）', say: '自分のモンスターで攻撃 → CPUの魔法の筒でその攻撃力分のダメージ',
+    check: '効果の処理が始まってから0.5秒以内に、自分の台のLPが動き始める',
+    first: 0, turn: 3, sides: [{ mzone: ['6118'], hand: [FILLER] }, { mzone: ['7094'], set: ['5124'], hand: [FILLER] }],
+    cpu: [{ code: '5124', zone: 'szone' }],
+    steps: [{ name: 'バトルへ', spec: { do: 'nextPhase', to: 'battle' }, shots: [300] }, { name: '攻撃する', spec: { do: 'attack', code: '6118', target: '7094' }, shots: [300, 3000, 6000, 9000, 12000, 15000] }],
+  },
+  {
+    // 234番（即時修正担当 1-1・門A 0426 664 種13）：「置けません：通常召喚…」の知らせが出ている間に、自分の発動の問いの窓が開き、1.8秒重なった
+    id: 'toast-ask', title: '「置けません」の知らせの後に、自分の発動の問いの窓が開く（知らせは1つずつ・234番）', say: '通常召喚の後、手札のモンスターを引っ張る（置けません）→ すぐライラの効果を発動',
+    check: '問いの窓が開いた時、「置けません」の知らせが消えていて、2つが同時に見えない',
+    sides: [{ mzone: ['7592'], hand: [FILLER, FILLER, FILLER] }, { set: ['4842'], hand: [FILLER] }],
+    steps: [{ name: '手札のモンスターを通常召喚', spec: { do: 'summon', code: FILLER }, shots: [300, 3000] },
+      { name: '手札のもう1枚を上へ払う（置けません）', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -260, hold: 60 }, shots: [300] },
+      { name: 'ライラの効果を発動', spec: { do: 'activate', code: '7592' }, shots: [300, 1000, 2000, 3500] }],
   },
   {
     id: 'fx-cyclone', title: '演出（案2）：サイクロン（電子盤の点々）', say: '手札のサイクロンで相手の伏せ札を壊す',
