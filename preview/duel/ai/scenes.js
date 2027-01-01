@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-0835-0fa1f8c99d';
-import { CARD_POOL } from '../data/cardpool.js?v=20270101-0835-0fa1f8c99d';
-import { DECKS } from '../data/decks.js?v=20270101-0835-0fa1f8c99d';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-1143-3ab66f95bf';
+import { CARD_POOL } from '../data/cardpool.js?v=20270101-1143-3ab66f95bf';
+import { DECKS } from '../data/decks.js?v=20270101-1143-3ab66f95bf';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -487,6 +487,14 @@ export const SCENES          = [
     steps: [{ name: '手札のモンスターを通常召喚', spec: { do: 'summon', code: FILLER }, shots: [300, 3000] },
       { name: '手札のもう1枚を上へ払う（置けません）', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -260, hold: 60 }, shots: [300] },
       { name: 'ライラの効果を発動', spec: { do: 'activate', code: '7592' }, shots: [300, 1000, 2000, 3500] }],
+  },
+  {
+    // 235番（画面係X 1-1・門A 0835 664/PC）：CPUのセリフが、列で番が来てから話すまでの間に出た「置けません」と重なり、読めない速さで消えた
+    id: 'speech-toast', title: 'CPUのセリフ（切り札への反応）の直後に「置けません」を出す（知らせは1つずつ・235番）', say: 'サイバー・ダーク・エッジを通常召喚（CPUが反応する）→ すぐ手札のもう1枚を上へ払う（置けません）',
+    check: 'セリフと「置けません」が同時に見えない。セリフは2.4秒以上続けて読める',
+    sides: [{ hand: ['6831', FILLER, FILLER] }, { hand: [FILLER] }],
+    steps: [{ name: 'サイバー・ダーク・エッジを通常召喚', spec: { do: 'summon', code: '6831' }, shots: [300, 1200] },
+      { name: '手札のもう1枚を上へ払う（置けません）', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -260, hold: 60 }, shots: [300, 1500, 3000, 4500, 6000, 7500, 9000] }],
   },
   {
     id: 'fx-cyclone', title: '演出（案2）：サイクロン（電子盤の点々）', say: '手札のサイクロンで相手の伏せ札を壊す',
