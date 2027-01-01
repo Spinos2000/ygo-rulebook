@@ -1,5 +1,5 @@
 // 死皇帝の陵墓：対戦につなぐ部品（見本ページ lab-field-shiko.js と同じ作りを、対戦の卓の中で動かす。自動で作った写し：直す時は見本ページと両方）。
-// 差しこみ口の表で hold:true の行が使う形：{ load, prepare, hold(host, opts) }。発動（opts.activate）で流れが始まり、場から無くなったら（破壊・サイクロンなど）元のマットに戻る。場に残っている間は景色を保つ。
+// 差しこみ口の部品の形（lab-stage.js の build）。発動（opts.activate）で流れが始まり、場から無くなったら（破壊・サイクロンなど）元のマットに戻る。場に残っている間は景色を保つ。
 // 作り方の本：docs/fx-field-template.md　揺れは卓全体（duel-host）を数px動かす
 import { THREE } from './lab-3d.js';
 
@@ -27,20 +27,19 @@ const VERT_UV = `varying vec2 vuv; void main(){ vuv = uv; gl_Position = projecti
 const CODE = '6759';
 let active = null;   // 今動いている1つ（陵墓は同時に1つ）
 
-export const load = () => {};
-export async function prepare() {}
-
-/** 発動から始めて、場にある間ずっと景色を保つ。返り値：done（流れの前半が終わると解ける）・turns・busy・end(why)・close()・alive */
-export function hold(host, { activate = false } = {}) {
+/**
+ * 差しこみ口の部品の形（lab-stage.js）：build({ host })。発動の再生（host に札の写しがある時だけ）で始まり、流れの前半（燃える→ホログラム）の8.5秒で「再生終わり」を返す。
+ * 景色そのものは、この部品が自分の描く面で持ち、場に陵墓がある間ずっと保つ（場から無くなったら自分で元のマットに戻す）。描く準備（host が無い）では何もしない。
+ * 札が場にあるかは、この部品が対戦の状態を自分で見張る（fzone は卓に残る演出の一覧に載らないため）。
+ */
+export function build({ host } = {}) {
+  const inert = { layout() {}, draw() {}, end: 100, compile: async () => {} };
+  if (!host || !host.fx3dRoot || !host.fx3dSnapshot || !host.fx3dSnapshot()) return inert;
   active?.kill();
-  let resolveDone; const done = new Promise(ok => { resolveDone = ok; });
-  const ctl = { kill() {}, stop: false, resolveDone };
-  const handle = { done, alive: true, turns() {}, busy() {}, end() {}, close() { ctl.kill(); } };   // end（sustain が呼ぶ）は無視：フィールドの札は sustain の一覧に無いので、場を離れたかは自分で見張る
-  ctl.handle = handle;
-  if (!activate) { handle.alive = false; resolveDone(); return handle; }
+  const ctl = { kill() {}, stop: false, resolveDone() {}, handle: { alive: true } };
   active = ctl;
   run(host, ctl).catch(e => { console.error('[陵墓]', e); ctl.kill(); });
-  return handle;
+  return { layout() {}, draw() {}, end: 8500, compile: async () => {} };
 }
 
 async function run(host, ctl) {
