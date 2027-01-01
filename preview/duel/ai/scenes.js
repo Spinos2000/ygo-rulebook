@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-2011-06eabd575d';
-import { CARD_POOL } from '../data/cardpool.js?v=20270101-2011-06eabd575d';
-import { DECKS } from '../data/decks.js?v=20270101-2011-06eabd575d';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-2032-2cab4ae53a';
+import { CARD_POOL } from '../data/cardpool.js?v=20270101-2032-2cab4ae53a';
+import { DECKS } from '../data/decks.js?v=20270101-2032-2cab4ae53a';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -961,10 +961,11 @@ export const SCENES          = [
   },
   {
     id: 'own-tomb-skip', title: '自分が死皇帝の陵墓を発動して、演出の途中でダブルタップで飛ばす（すぐ最後の形）', say: '01-01 先輩：画面を押すと飛ばせる（すぐ最後の形になる。止まり0）',
-    check: '演出の途中でダブルタップ→約0.5秒で階段・オベリスク・松明・夜の最後の形になり、止まりなく先へ進む',
+    check: '演出の途中で下の OK（またはダブルタップ）→約0.5秒で階段・オベリスク・松明・夜の最後の形になり、止まりなく先へ進む',
     first: 0, turn: 3, sides: [{ hand: ['6759', FILLER] }, { hand: [FILLER, FILLER] }],
-    steps: [{ name: '死皇帝の陵墓を発動', spec: { do: 'activate', code: '6759' }, shots: [0, 2500, 5000] },
-      { name: '画面をダブルタップして飛ばす', spec: { do: 'click', fx: .5, fy: .42, twice: true }, shots: [200, 500, 1000, 2000, 4000] }],
+    steps: [{ name: '死皇帝の陵墓を発動', spec: { do: 'activate', code: '6759' }, shots: [0, 2500, 5000, 7500] },
+      { name: '下の真ん中の OK を押して飛ばす（スマホの楕円。同じ働きがダブルタップ）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]', optional: true }, shots: [200, 500, 1000, 2000, 4000] },
+      { name: '画面をダブルタップ（演出が終わっていれば何も起きない）', spec: { do: 'click', fx: .5, fy: .42, twice: true, three: true }, shots: [500], soft: true }],
   },
   {
     id: 'own-tomb-break', title: '死皇帝の陵墓が壊されて、全てがガラスのように割れて元のマットに戻る', say: '01-01 先輩：場から除かれた時（破壊・張り替え）は、全てが一瞬にしてガラスのように割れる',

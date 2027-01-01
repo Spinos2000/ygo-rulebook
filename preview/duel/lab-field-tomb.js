@@ -432,7 +432,7 @@ async function run(host, ctl) {
   embers.frustumCulled = false; embers.renderOrder = 9; tableH.add(embers);
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
   const hideAll = () => { setStairs(0); risers.forEach(r => setRise(r.idx, 0)); torches.forEach((_, i) => setFlame(i, 0)); LV[4].w = LV[5].w = LV[6].w = 0; summonFlame.visible = false; ringBig.visible = false; ringMe.visible = false; tombCard.visible = false; matPlane.visible = false; mist.forEach(m => { m.visible = false; }); dust.visible = false; risers.forEach(r => r.mats.forEach(m => { m.uniforms.glowK.value = 0; })); };
-  const timers = [], anims = [], grown = new Set(); let skipFn = null, skipped = false;
+  const timers = [], anims = [], grown = new Set(); let skipFn = null, skipped = false, wantSkip = false;
   const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
   const STEPS = {
     1() { state = 1; tw.length = 0; resetClones(); hideAll(); U.FD.value = 0; U.G.value = 0; U.D.value = 0; matU.wave.value.z = -9; setF(0, 0); setUi(); },
@@ -461,6 +461,7 @@ async function run(host, ctl) {
       skipFn = () => { if (skipped) return; skipped = true; noBurst = true; timers.forEach(clearTimeout); anims.forEach(a => { try { a.cancel(); } catch { /* 任意 */ } });
         setStairs(1, 1); risers.forEach(r => { if (!grown.has(r)) grow(r); });
         for (const a of tw.splice(0)) { try { a.fn(1); a.done?.(); } catch { /* 任意 */ } } U.G.value = 1; U.D.value = 1; U.FD.value = 1; emU.on.value = 0; noBurst = false; };
+      if (wantSkip) skipFn();   // 始まる前（読み込み中）に押されていたら、始まってすぐ最後の形へ
     },
     3() {
       if (state < 2) { STEPS[2](); setTimeout(STEPS[3], 12800); return; }
@@ -573,7 +574,7 @@ async function run(host, ctl) {
   { const all = [...risers.map(r => r.g), ...torches, summonFlame, ringBig, ringMe, matPlane, dust, ...mist]; all.forEach(o => { o.visible = true; }); const g0 = U.G.value, d0 = U.D.value; U.G.value = 1; U.D.value = 1;
     try { await Promise.all([low, mid, high].map(x => x.r.compileAsync(x.scene, camera))); } catch { /* 準備は任意：無ければ最初の描きで作る */ }
     U.G.value = g0; U.D.value = d0; hideAll(); }
-  ctl.skip = () => { try { skipFn?.(); } catch { /* 任意 */ } };
+  ctl.skip = () => { try { if (skipFn) skipFn(); else wantSkip = true; } catch { /* 任意 */ } };
   ctl.kill = () => {
     if (ctl.stop) return; ctl.stop = true; tw.length = 0; fzOn = false;
     try { win.__fxmatApi?.setFloor?.(0); win.__fxmatApi?.setField?.(false); root.host.style.removeProperty('--fF'); } catch { /* 片付けは任意 */ }
