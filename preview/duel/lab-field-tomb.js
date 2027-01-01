@@ -1,4 +1,4 @@
-// 死皇帝の陵墓：対戦につなぐ部品（見本ページ lab-field-shiko.js と同じ作りを、対戦の卓の中で動かす。自動で作った写し：直す時は見本ページと両方）。
+// 死皇帝の陵墓：対戦につなぐ部品（見本ページ lab-field-shiko.js と同じ作りを、対戦の卓の中で動かす。自動で作った写し：直す時は見本ページと両方）。 【01-01 違い】この写しは、押して飛ばす（skip）と、場から除かれた時のガラスの割れ（shatter）を足してある（見本ページにはまだ無い）。
 // 差しこみ口の部品の形（lab-stage.js の build）。発動（opts.activate）で流れが始まり、場から無くなったら（破壊・サイクロンなど）元のマットに戻る。場に残っている間は景色を保つ。
 // 作り方の本：docs/fx-field-template.md　揺れは卓全体（duel-host）を数px動かす
 import { THREE } from './lab-3d.js';
@@ -39,7 +39,7 @@ export function build({ host } = {}) {
   const ctl = { kill() {}, stop: false, resolveDone() {}, handle: { alive: true } };
   active = ctl;
   run(host, ctl).catch(e => { console.error('[陵墓]', e); ctl.kill(); });
-  return { layout() {}, draw() {}, end: 8500, compile: async () => {} };
+  return { layout() {}, draw() {}, end: 8500, skip() { ctl.skip?.(); }, compile: async () => {} };
 }
 
 async function run(host, ctl) {
@@ -401,7 +401,8 @@ async function run(host, ctl) {
   const tw = []; const tween = (dur, fn, done) => { tw.push({ t0: performance.now(), dur, fn, done }); };
   let state = 0;
   const setUi = () => document.querySelectorAll('[data-step]').forEach(b => b.classList.toggle('on', +b.dataset.step === state));
-  const fxBurst = (x, y, kind, amp = 1, z = 6) => { burstU.origin.value.copy(wp(x, y, 0)); burstU.origin.value.z += z; burstU.t0.value = U.time.value; burstU.kind.value = kind; burstU.amp.value = amp; };
+  let noBurst = false;
+  const fxBurst = (x, y, kind, amp = 1, z = 6) => { if (noBurst) return; burstU.origin.value.copy(wp(x, y, 0)); burstU.origin.value.z += z; burstU.t0.value = U.time.value; burstU.kind.value = kind; burstU.amp.value = amp; };
   const myZones = () => [...root.querySelectorAll('#board [data-zone^="0:mz"]')], myST = () => [...root.querySelectorAll('#board [data-zone^="0:st"]')];
   const empty = el => !el.querySelector('[data-uid]');
   const clones = [];
@@ -431,6 +432,8 @@ async function run(host, ctl) {
   embers.frustumCulled = false; embers.renderOrder = 9; tableH.add(embers);
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
   const hideAll = () => { setStairs(0); risers.forEach(r => setRise(r.idx, 0)); torches.forEach((_, i) => setFlame(i, 0)); LV[4].w = LV[5].w = LV[6].w = 0; summonFlame.visible = false; ringBig.visible = false; ringMe.visible = false; tombCard.visible = false; matPlane.visible = false; mist.forEach(m => { m.visible = false; }); dust.visible = false; risers.forEach(r => r.mats.forEach(m => { m.uniforms.glowK.value = 0; })); };
+  const timers = [], anims = [], grown = new Set(); let skipFn = null, skipped = false;
+  const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
   const STEPS = {
     1() { state = 1; tw.length = 0; resetClones(); hideAll(); U.FD.value = 0; U.G.value = 0; U.D.value = 0; matU.wave.value.z = -9; setF(0, 0); setUi(); },
     2() {
@@ -440,20 +443,24 @@ async function run(host, ctl) {
       fxBurst(0, 0, 0, 1.2, 14);
       tween(4200, p => { U.FD.value = eio(seg(p, .58, .97)); U.G.value = p; emU.rg.value = p * 9; emU.on.value = 1 - U.FD.value; U.D.value = Math.max(0, (p - .2) / .8); setF(U.G.value, U.D.value); matU.wave.value.z = -9; }, () => { U.G.value = 1; U.D.value = 1; U.FD.value = 1; emU.on.value = 0; });
       // 先輩 01-01：① 炎がジリジリ砂漠に（上）→ ② ホログラムのように階段と土台が出る（小刻みに揺れる）→ ③ オベリスクがゆっくり生える（小刻みに揺れる）
-      const shake = (ms, amp) => { const fe = root.host; if (!fe) return; const n = Math.round(ms / 34); fe.animate(Array.from({ length: n + 1 }, (_, k) => { const env = Math.min(1, k / 6, (n - k) / 6), ph = k * 2.7; return { transform: `translate(${Math.sin(ph * 1.9) * amp * env}px, ${Math.cos(ph * 2.6) * amp * .8 * env}px) scale(1.012)` }; }), { duration: ms, easing: 'linear' }); };
-      const grow = r => { fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.5 : .8, 6); const zr = r.h + 1.2;
+      const shake = (ms, amp) => { const fe = root.host; if (!fe) return; const n = Math.round(ms / 34); anims.push(fe.animate(Array.from({ length: n + 1 }, (_, k) => { const env = Math.min(1, k / 6, (n - k) / 6), ph = k * 2.7; return { transform: `translate(${Math.sin(ph * 1.9) * amp * env}px, ${Math.cos(ph * 2.6) * amp * .8 * env}px) scale(1.012)` }; }), { duration: ms, easing: 'linear' })); };
+      const grow = r => { grown.add(r); fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.5 : .8, 6); const zr = r.h + 1.2;
         let puffed = false, landed = false;
         tween(r.dur, p => { const e = p < .12 ? eio(p / .12) * .04 : .04 + .96 * eio(seg(p, .12, 1)); setRise(r.idx, e); r.g.position.z = 0; r.off.copy(r.g.position); r.mats.forEach(m => { m.uniforms.glowK.value = seg(p, .35, 1); m.uniforms.hz.value = p >= 1 ? 99 : eio(seg(p, 0, .55)) * zr * 1.05; m.uniforms.cz.value = p >= 1 ? 99 : eio(seg(p, .22, 1)) * (zr + 2.7); });
           const jit = (p < .2 ? .012 * Math.sin(p * 400) : 0) + (p > .9 ? .05 * Math.sin(p * 520) * (1 - seg(p, .9, 1)) : 0); r.g.position.x = r.x + jit * (r.idx > 3 ? 1.4 : 1);
           if (!puffed && p > .45) { puffed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.1 : .6, 10); } if (!landed && p > .92) { landed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.9 : 1, 4); }
           if (r.idx > 3) LV[r.idx].w = seg(p, .5, 1) * 1.6; else setFlame(r.idx, seg(p, .75, 1)); }); };
-      setTimeout(() => {   // ② ホログラム：階段・床・土台が、真ん中から外へ光の縁で組み上がる。そのあと四隅の松明の台
+      later(() => {   // ② ホログラム：階段・床・土台が、真ん中から外へ光の縁で組み上がる。そのあと四隅の松明の台
         shake(3400, 2.6); tween(3400, p => { setStairs(Math.min(1, p / .6), eio(seg(p, .3, 1))); }, () => setStairs(1));
-        risers.filter(r => r.idx < 4).forEach(r => setTimeout(() => grow(r), 2000 + r.idx * 160));
+        risers.filter(r => r.idx < 4).forEach(r => later(() => grow(r), 2000 + r.idx * 160));
       }, 4200);
-      setTimeout(() => {   // ③ オベリスクがゆっくり生える
-        shake(4600, 3.2); risers.filter(r => r.idx > 3).forEach(r => setTimeout(() => grow(r), r.delay));
+      later(() => {   // ③ オベリスクがゆっくり生える
+        shake(4600, 3.2); risers.filter(r => r.idx > 3).forEach(r => later(() => grow(r), r.delay));
       }, 7900);
+      // 飛ばし（先輩 01-01：画面を押すと、すぐ最後の形になる）：待っている手順を止め、まだ始めていない物も含めて全部を最後の形まで進める
+      skipFn = () => { if (skipped) return; skipped = true; noBurst = true; timers.forEach(clearTimeout); anims.forEach(a => { try { a.cancel(); } catch { /* 任意 */ } });
+        setStairs(1, 1); risers.forEach(r => { if (!grown.has(r)) grow(r); });
+        for (const a of tw.splice(0)) { try { a.fn(1); a.done?.(); } catch { /* 任意 */ } } U.G.value = 1; U.D.value = 1; U.FD.value = 1; emU.on.value = 0; noBurst = false; };
     },
     3() {
       if (state < 2) { STEPS[2](); setTimeout(STEPS[3], 12800); return; }
@@ -490,10 +497,54 @@ async function run(host, ctl) {
 
   // ---------- 本番の操作を見張る：死皇帝の陵墓が場に出たら景色が始まり、場から無くなったら（サイクロンなど）元のマットに戻る。戻ったら手札を配り直す ----------
   let fzOn = false, startedAt = performance.now();
+  // ---------- 場から除かれた時（先輩 01-01）：全てが一瞬にしてガラスのように割れて、元のマットへ戻る ----------
+  // いま見えている3つの面（下・中・上）をそのまま写し取り、三角の破片に切って四方へ飛ばす。写し取った直後に本物の景色は片付け、下に元のマットが出る
+  let shattered = false;
+  const shatter = async () => {
+    if (shattered || ctl.stop) return; shattered = true; fzOn = false;
+    try { skipFn?.(); } catch { /* 任意 */ }   // 途中なら最後の形まで進めてから割る
+    const layers = [];
+    try {
+      for (const x of [low, mid, high]) {
+        x.r.render(x.scene, camera);
+        const src = x.r.domElement, c = doc.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+        layers.push({ c, css: src.style.cssText, src, parent: src.parentNode });
+      }
+    } catch { ctl.kill(); return; }
+    const blobs = await Promise.all(layers.map(l => new Promise(ok => { try { l.c.toBlob(ok); } catch { ok(null); } })));
+    if (ctl.stop) return;
+    const Wp = innerWidth, Hp = innerHeight, cols = 3, rows = 4, rnd = (a, b) => a + Math.random() * (b - a);
+    const V = []; for (let j = 0; j <= rows; j++) { V.push([]); for (let i = 0; i <= cols; i++) { const edge = i === 0 || j === 0 || i === cols || j === rows; V[j].push([i / cols * Wp + (edge ? 0 : rnd(-.3, .3) * Wp / cols), j / rows * Hp + (edge ? 0 : rnd(-.3, .3) * Hp / rows)]); } }
+    // 割れの中心は、卓の真ん中（カードが場から除かれた所＝盤の中心）
+    const ix = cx, iy = cy, tris = [];
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = V[j][i], b = V[j][i + 1], c = V[j + 1][i + 1], d = V[j + 1][i]; if (Math.random() < .5) { tris.push([a, b, c], [a, c, d]); } else { tris.push([a, b, d], [b, c, d]); } }
+    const made = [], urls = [];
+    layers.forEach((l, li) => {
+      if (!blobs[li]) return; const url = URL.createObjectURL(blobs[li]); urls.push(url);
+      const box = doc.createElement('div'); box.style.cssText = l.css + ';overflow:visible'; box.removeAttribute('width'); l.parent.insertBefore(box, l.src); made.push(box);
+      for (const t of tris) {
+        const xs = t.map(p => p[0]), ys = t.map(p => p[1]), L = Math.min(...xs), T = Math.min(...ys), w = Math.max(...xs) - L, h = Math.max(...ys) - T;
+        const el = doc.createElement('div');
+        el.style.cssText = `position:absolute;left:${L}px;top:${T}px;width:${w}px;height:${h}px;background:url(${url}) ${-L}px ${-T}px/${Wp}px ${Hp}px no-repeat;clip-path:polygon(${t.map(p => `${p[0] - L}px ${p[1] - T}px`).join(',')});pointer-events:none`;
+        box.appendChild(el);
+        const mx = L + w / 2 - ix, my = T + h / 2 - iy, dist = Math.hypot(mx, my) || 1, ux = mx / dist, uy = my / dist, kick = rnd(70, 190) * (1.25 - Math.min(1, dist / Math.hypot(Wp, Hp)) * .6), grav = rnd(160, 420), ang = rnd(-110, 110), rx = rnd(-1, 1), ry = rnd(-1, 1);
+        el.animate([
+          { transform: 'perspective(700px) none', opacity: 1 },
+          { transform: `perspective(700px) translate(${ux * kick * .45}px,${uy * kick * .45 - 8}px) rotate3d(${rx},${ry},.3,${ang * .35}deg)`, opacity: 1, offset: .28 },
+          { transform: `perspective(700px) translate(${ux * kick}px,${uy * kick + grav}px) rotate3d(${rx},${ry},.3,${ang}deg)`, opacity: 0 }], { duration: rnd(720, 980), delay: rnd(0, 70), easing: 'cubic-bezier(.3,0,.75,1)', fill: 'both' });
+      }
+    });
+    // 割れた瞬間の白い光（ガラスに当たった光）
+    const fl = doc.createElement('div'); fl.style.cssText = `position:fixed;inset:0;z-index:5;pointer-events:none;background:radial-gradient(circle at ${ix}px ${iy}px,rgba(235,248,255,.85),rgba(150,200,255,.25) 30%,transparent 60%)`; (made[0]?.parentNode || board.parentNode).appendChild(fl); made.push(fl);
+    fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'both' });
+    setTimeout(() => { for (const m of made) m.remove(); for (const u of urls) URL.revokeObjectURL(u); }, 1400);
+    ctl.kill();   // 写し取った後は、本物の景色を片付けて元のマットへ（破片は上に残り、落ちながら消える）
+  };
+
   const watchDuel = now => {
     const S = win.__duel?.state; if (!S) return;
     const on = S.players.some(p => p.fzone != null && S.cards[p.fzone].code === CODE && S.cards[p.fzone].faceUp);
-    if (!on && fzOn && performance.now() - startedAt > 1500) { fzOn = false; if (state >= 2 && state !== 5) STEPS[5](); setTimeout(() => ctl.kill(), 3600); }
+    if (!on && fzOn && performance.now() - startedAt > 1500) { fzOn = false; shatter(); }
     if (S.winner != null && fzOn) { fzOn = false; ctl.kill(); }
   };
 
@@ -522,6 +573,7 @@ async function run(host, ctl) {
   { const all = [...risers.map(r => r.g), ...torches, summonFlame, ringBig, ringMe, matPlane, dust, ...mist]; all.forEach(o => { o.visible = true; }); const g0 = U.G.value, d0 = U.D.value; U.G.value = 1; U.D.value = 1;
     try { await Promise.all([low, mid, high].map(x => x.r.compileAsync(x.scene, camera))); } catch { /* 準備は任意：無ければ最初の描きで作る */ }
     U.G.value = g0; U.D.value = d0; hideAll(); }
+  ctl.skip = () => { try { skipFn?.(); } catch { /* 任意 */ } };
   ctl.kill = () => {
     if (ctl.stop) return; ctl.stop = true; tw.length = 0; fzOn = false;
     try { win.__fxmatApi?.setFloor?.(0); win.__fxmatApi?.setField?.(false); root.host.style.removeProperty('--fF'); } catch { /* 片付けは任意 */ }
