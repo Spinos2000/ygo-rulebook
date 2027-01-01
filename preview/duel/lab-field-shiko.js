@@ -192,7 +192,7 @@ async function main() {
         col *= 1. - .35 * smoothstep(7., 17., length(q * vec2(.8, .6)));
         gl_FragColor = vec4(col, max(burnA, inD));
       }`, transparent: true }));
-  matPlane.position.z = -.012; matPlane.material.depthWrite = false; matPlane.frustumCulled = false; matPlane.renderOrder = -10; tableG.add(matPlane);
+  matPlane.position.z = -.012; matPlane.material.depthWrite = false; matPlane.material.depthTest = false; matPlane.frustumCulled = false; matPlane.renderOrder = -10; tableG.add(matPlane);
   // 低くたちこめる砂の霧（高さ違いの2枚＝角度で見え方が変わる）
   const mist = [.16, .5].map((z, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(26, 22), new THREE.ShaderMaterial({ uniforms: { ...U, lay: { value: i } }, transparent: true, depthWrite: false,
     vertexShader: `varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
@@ -255,7 +255,8 @@ async function main() {
         for (int i = 0; i < 7; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; float nd = max(dot(N, v), 0.); col += alb * (i < 4 ? tc : vec3(1., .6, .25)) * (nd + (gold ? pow(nd, 6.) * 1.5 : 0.)) * L[i].w * 1.3 / (1. + d * d * .22); }
         if (snd) col = alb * (.62 + .55 * dif) * ao;
         if (stp) { float tr = step(.7, N.z), dd = fract(vl.z / .3); float lip = (1. - tr) * smoothstep(.86, .99, dd);
-          col = alb * (tr * (.5 + .52 * smoothstep(-1.5, .0, vl.z - 3.6)) + (1. - tr) * (.07 + .1 * dd)) * (.8 + .2 * ao) + vec3(1., .86, .55) * lip * .55 + vec3(1., .88, .6) * tr * (1. - smoothstep(.0, .06, ed)) * .35; }
+          float jn = min(abs(fract(vl.x / .46 + floor(vl.z / .3) * .5) - .5), abs(fract(vl.y / .46 + floor(vl.z / .3) * .5) - .5)); float jnt = 1. - .5 * (1. - smoothstep(.0, .05, jn)) * tr;   // 段の上にも、床と同じレンガの目地
+          col = alb * jnt * (tr * (.5 + .52 * smoothstep(-1.5, .0, vl.z - 3.6)) + (1. - tr) * (.07 + .1 * dd)) * (.8 + .2 * ao) + vec3(1., .86, .55) * lip * .55 + vec3(1., .88, .6) * tr * (1. - smoothstep(.0, .06, ed)) * .35; }
         float alpha = alp;
         if (obe) { float cov = 0.; vec2 fp = vec2(gl_FragCoord.x, scr.x * scr.y - gl_FragCoord.y) / scr.y; for (int i = 0; i < 14; i++) { if (float(i) < ncard) { vec4 rc = cardR[i]; vec2 dd2 = max(rc.xy - fp, fp - rc.zw); cov = max(cov, 1. - smoothstep(-6., 6., max(dd2.x, dd2.y))); } } alpha = alp * .96 * mix(1., .8, cov); }
         if (cap) col = vec3(.55, .92, 1.7) * (.85 + .3 * flick) * glowK + col * .15;
@@ -288,6 +289,7 @@ async function main() {
         float md = min(min(f.x, 1. - f.x) * .46, min(f.y, 1. - f.y) * .3); float mortar = smoothstep(.0, .03, md); float bh = hash(id); float gr = fbm(p * 5.) * .6 + noise(p * 24.) * .25;
         vec3 c = mix(vec3(.76, .58, .32), vec3(1., .88, .64), bh * .5 + gr * .5) * (.8 + .38 * hash(id + 3.)) * (.22 + .78 * mortar) * 1.08; c *= 1. + .35 * (1. - smoothstep(.0, .07, md)) * mortar;
         float zd = 0.; for (int i = 0; i < 32; i++) { vec2 d = max(abs(p - Z[i].xy) - Z[i].zw, 0.); zd = max(zd, (1. - smoothstep(.0, .1, length(d))) * step(.01, Z[i].z)); } c *= 1. - .42 * zd;
+        float ed2 = min(bb.z * .5 - abs(p.x - bb.x), bb.w * .5 - abs(p.y - bb.y)); c *= .72 + .28 * smoothstep(.0, .6, ed2);   // 盤のふちは、段の影で少し暗く（床から階段へ自然につなぐ）
         vec2 q = abs(p - (pl.xy + vec2(0., -.3))) - pl.zw * .5; float sd = length(max(q, 0.)) + min(max(q.x, q.y), 0.); c *= 1. - .78 * (1. - smoothstep(-.1, .7, sd));
         gl_FragColor = vec4(c * alp, alp); }` })); { let zi = 0; for (const [e, rc] of zoneFlat) { if (!e.dataset || !(e.dataset.zone || e.dataset.pile) || zi >= 32) continue; const l = toLocal(rc); if (Math.abs(l.y) > 3.4) continue; brickU.Z.value[zi++].set(l.x, l.y, l.w / 2, l.h / 2); } }
   brick.renderOrder = -9; brick.material.depthTest = false; brick.frustumCulled = false; brick.visible = false; tableG.add(brick);
