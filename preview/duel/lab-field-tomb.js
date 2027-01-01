@@ -571,15 +571,19 @@ async function run(host, ctl) {
     last = now; requestAnimationFrame(frameFn);
   };
   // 先に一度、出す物を全部見える状態にして、描く準備（シェーダー）を裏で済ませる（止まりを出さないため、同期で描かず compileAsync）
+  let compiling = null;   // 下ごしらえ中に片付けが来ても、終わるまで面は捨てない（捨てると three の中で「null の trim」が出る）
   { const all = [...risers.map(r => r.g), ...torches, summonFlame, ringBig, ringMe, matPlane, dust, ...mist]; all.forEach(o => { o.visible = true; }); const g0 = U.G.value, d0 = U.D.value; U.G.value = 1; U.D.value = 1;
-    try { await Promise.all([low, mid, high].map(x => x.r.compileAsync(x.scene, camera))); } catch { /* 準備は任意：無ければ最初の描きで作る */ }
+    compiling = Promise.all([low, mid, high].map(x => x.r.compileAsync(x.scene, camera))).catch(() => { /* 準備は任意：無ければ最初の描きで作る */ });
+    await compiling; compiling = null;
     U.G.value = g0; U.D.value = d0; hideAll(); }
   ctl.skip = () => { try { if (skipFn) skipFn(); else wantSkip = true; } catch { /* 任意 */ } };
   ctl.kill = () => {
     if (ctl.stop) return; ctl.stop = true; tw.length = 0; fzOn = false;
     try { win.__fxmatApi?.setFloor?.(0); win.__fxmatApi?.setField?.(false); root.host.style.removeProperty('--fF'); } catch { /* 片付けは任意 */ }
     for (const f of undo) { try { f(); } catch { /* 任意 */ } }
-    for (const x of [low, mid, high]) { try { x.r.dispose(); x.r.forceContextLoss(); x.r.domElement.remove(); } catch { /* 任意 */ } }
+    const dropGL = () => { for (const x of [low, mid, high]) { try { x.r.dispose(); x.r.forceContextLoss(); x.r.domElement.remove(); } catch { /* 任意 */ } } };
+    for (const x of [low, mid, high]) { try { x.r.domElement.style.display = 'none'; } catch { /* 任意 */ } }
+    if (compiling) compiling.then(dropGL, dropGL); else dropGL();
     ctl.handle.alive = false; ctl.resolveDone(); if (active === ctl) active = null;
   };
   if (ctl.stop) return;
