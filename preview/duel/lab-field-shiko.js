@@ -121,7 +121,7 @@ async function main() {
 
 
   // ---------- 共通の値 ----------
-  const U = { time: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
+  const U = { time: { value: 0 }, FD: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
   const OSW = .82, TS = .6, OS = 1.0, OW = .9, TOP_Z = 1.1 * TS, OB_H = 3.9 * OS;   // OS＝オベリスクの高さの倍率・OW＝太さの倍率   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
   // 小さい塔＝山札とエクストラデッキの置き場の下（自分・相手の4つ）。大きなオベリスク＝中央UI（LPの台とフェイズの帯）のすぐ左右
@@ -141,13 +141,13 @@ async function main() {
   const matU = { ...U, L: lightU, R: riseU, tc: tcU, gridK: { value: look.grid }, sandK: { value: look.sand }, wave: { value: new THREE.Vector3(0, 0, -9) }, bh: { value: BH / 2 } };
   const matPlane = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.ShaderMaterial({ uniforms: matU, depthWrite: true,
     vertexShader: `varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec2 q; uniform float time, G, D, flick, gridK, sandK, bh; uniform vec3 tc, wave; uniform vec4 L[7]; uniform vec4 R[6]; ${NOISE}
+    fragmentShader: `varying vec2 q; uniform float time, FD, G, D, flick, gridK, sandK, bh; uniform vec3 tc, wave; uniform vec4 L[7]; uniform vec4 R[6]; ${NOISE}
       float HS(vec2 p){ float v = p.y * .3 + sin(p.x * .21 + 1.) * 1.3 + fbm(p * .11) * 2.6; float f = fract(v);
         float h = f < .78 ? pow(f / .78, 1.5) : pow((1. - f) / .22, .8); h = h * h * (3. - 2. * h);                  // 風上はゆるく・風下は急な、砂丘の稜線
         float rp = sin(p.y * 5. + fbm(p * 1.3 + vec2(-time * .05, 0.)) * 6.); return h * 1.6 + rp * .06 * (1. - h * .6) + noise(p * 6.) * .03; }
       vec3 lightAt(vec3 N, vec3 P, vec4 l, vec3 col){ vec3 v = l.xyz - P; float d = length(v); v /= d; return col * max(dot(N, v), 0.) * l.w / (1. + d * d * .32); }
       void main(){
-        float r = length(q); float re = r + (fbm(q * .55 + 2.) - .5) * 1.8; float rg = G * 9. + smoothstep(.8, 1., G) * 400.;
+        float r = length(q); float re = r + (fbm(q * .55 + 2.) - .5) * 1.8; float rg = G * 9. + smoothstep(.93, 1., G) * 400.;
         float tl = fbm(q * 1.9 + vec2(time * .3, -time * 1.7)), tl2 = fbm(q * 5.5 + vec2(-time * .5, -time * 2.6)); float ahead = re + (tl - .5) * 2.6 + (tl2 - .5) * .9 - rg;   // 炎の舌：縁が細かく揺れ、紙が燃えるように進む
         if (ahead > 3.2) discard;
         // ① 方眼：マットの背景が方眼になり、中心から画面全体へ広がる
@@ -159,7 +159,7 @@ async function main() {
         float tb = -ahead; float hot = exp(-pow(tb / .32, 2.)) * (.6 + .8 * tl2), fl = smoothstep(-3., .2, tb) * (1. - smoothstep(.2, 2.6, tb)) * (.5 + 1.1 * tl);
         float emb = smoothstep(.6, .8, fbm(q * 8. + vec2(0., -time * .5))) * (.5 + .5 * sin(time * 6. + q.x * 9. + q.y * 5.)) * smoothstep(.3, 1.5, tb) * (1. - smoothstep(4., 9., tb));
         vec3 charC = vec3(.045, .022, .016) * (.7 + .6 * fbm(q * 4.)) + vec3(.5, .13, .03) * smoothstep(0., 1.6, tb) * (1. - smoothstep(1.6, 4., tb)) * (.4 + .6 * tl2);   // 焦げた紙：縁のすぐ後ろは赤黒くくすぶる
-        vec3 gridCol = charC + vec3(1.9, 1.5, .7) * hot + vec3(1.7, .55, .12) * fl * step(-3., tb) + vec3(1.6, .5, .1) * emb * .9;
+        vec3 gridCol = charC + (vec3(1.9, 1.5, .7) * hot + vec3(1.7, .55, .12) * fl * step(-3., tb) + vec3(1.6, .5, .1) * emb * .9) * (1. - FD);   // FD＝炎の消え具合（0→1 でだんだん薄くなる）
         float burnA = tb >= 0. ? 1. : clamp(fl * .8, 0., 1.) * smoothstep(.0, .04, G);   // 縁の外：炎だけが少し見える
         // ② 砂丘：中心から滲むように変わる
         float rd = D * 9.3 - 1.6 + smoothstep(.8, 1., D) * 400., rde = r + (fbm(q * .45 + 7.) - .5) * 7.; float inD = smoothstep(rd, rd - 1.6, r + (fbm(q * 1.4 + 7.) - .5) * 3.2 + (tl2 - .5) * .8);
@@ -427,13 +427,13 @@ async function main() {
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
   const hideAll = () => { setStairs(0); risers.forEach(r => setRise(r.idx, 0)); torches.forEach((_, i) => setFlame(i, 0)); LV[4].w = LV[5].w = LV[6].w = 0; summonFlame.visible = false; ringBig.visible = false; ringMe.visible = false; tombCard.visible = false; matPlane.visible = false; mist.forEach(m => { m.visible = false; }); dust.visible = false; risers.forEach(r => r.mats.forEach(m => { m.uniforms.glowK.value = 0; })); };
   const STEPS = {
-    1() { state = 1; tw.length = 0; resetClones(); hideAll(); U.G.value = 0; U.D.value = 0; matU.wave.value.z = -9; setF(0, 0); setUi(); },
+    1() { state = 1; tw.length = 0; resetClones(); hideAll(); U.FD.value = 0; U.G.value = 0; U.D.value = 0; matU.wave.value.z = -9; setF(0, 0); setUi(); },
     2() {
       if (state < 1) STEPS[1](); state = 2; setUi();
       matPlane.visible = true; dust.visible = true; mist.forEach(m => { m.visible = true; });
       // 先輩 01-01：魔法陣と、フィールド魔法の札がもう一度出る所は無し。窓を閉じたら：① 盤の中心から水がにじむように赤い光が広がる → ② どんどん砂漠になる → ③ 画面が大きく揺れながら、オベリスクがゆっくり生える
       fxBurst(0, 0, 0, 1.2, 14);
-      tween(4200, p => { U.G.value = p; emU.rg.value = p * 9; emU.on.value = p < .85 ? 1 : Math.max(0, 1 - (p - .85) / .15); U.D.value = Math.max(0, (p - .2) / .8); setF(U.G.value, U.D.value); matU.wave.value.z = -9; }, () => { U.G.value = 1; U.D.value = 1; emU.on.value = 0; });
+      tween(4200, p => { U.FD.value = eio(seg(p, .58, .97)); U.G.value = p; emU.rg.value = p * 9; emU.on.value = 1 - U.FD.value; U.D.value = Math.max(0, (p - .2) / .8); setF(U.G.value, U.D.value); matU.wave.value.z = -9; }, () => { U.G.value = 1; U.D.value = 1; U.FD.value = 1; emU.on.value = 0; });
       // 先輩 01-01：① 炎がジリジリ砂漠に（上）→ ② ホログラムのように階段と土台が出る（小刻みに揺れる）→ ③ オベリスクがゆっくり生える（小刻みに揺れる）
       const shake = (ms, amp) => { const fe = win.frameElement; if (!fe) return; const n = Math.round(ms / 34); fe.animate(Array.from({ length: n + 1 }, (_, k) => { const env = Math.min(1, k / 6, (n - k) / 6), ph = k * 2.7; return { transform: `translate(${Math.sin(ph * 1.9) * amp * env}px, ${Math.cos(ph * 2.6) * amp * .8 * env}px) scale(1.012)` }; }), { duration: ms, easing: 'linear' }); };
       const grow = r => { fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.5 : .8, 6); const zr = r.h + 1.2;
