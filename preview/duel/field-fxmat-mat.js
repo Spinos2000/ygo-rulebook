@@ -321,7 +321,7 @@ const rrShape = (w, h, r) => { const s = new THREE.Shape(), x = w / 2, y = h / 2
 function plateMake(canvas) {
   const L = PLATE, root = new THREE.Group(), tilt = new THREE.Group(), body = new THREE.Group();
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const T = 10;   // 板の厚み（px）
+  const T = 28;   // 板の厚み（px）：陵墓の見本＝中央UIが盤から浮いて厚く見える（先輩 01-01）
   const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat()); mark.renderOrder = 12;
   body.add(mark); tilt.add(body); root.add(tilt);
   const px = L.pad / 1280, py = L.pad / (1280 / L.ratio);
@@ -330,7 +330,7 @@ function plateMake(canvas) {
     const u0 = c.x0 - px, u1 = c.x1 + px, v0 = 1 - (c.y1 + py), v1 = 1 - (c.y0 - py), uv = g.geometry.attributes.uv;   // 光る縁の分まで、この板の絵を切り出す
     uv.setXY(0, u0, v1); uv.setXY(1, u1, v1); uv.setXY(2, u0, v0); uv.setXY(3, u1, v0); uv.needsUpdate = true;
     const slab = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: c.warm ? 0xb4601f : 0x1f78b4, transparent: true, opacity: .5, depthWrite: false })); slab.renderOrder = 10;
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), softMat('0.,0.,.015', .85)); shadow.renderOrder = 1;
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), softMat('0.,0.,.015', .98)); shadow.renderOrder = 1;
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat()); glow.renderOrder = 2; if (c.warm) glow.material.uniforms.c.value.set(1, .62, .26);
     body.add(slab, g); root.add(shadow, glow); return { c, g, slab, shadow, glow, key: '' };
   });
@@ -456,9 +456,9 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
       if (k.key !== pk) { k.key = pk; k.slab.geometry.dispose(); k.slab.geometry = new THREE.ExtrudeGeometry(rrShape(bw2, bh2, 22 / 1280 * w), { depth: P.T, bevelEnabled: false, curveSegments: 6 }); }
       let up = 0; if (c.ph != null) { const tg = c.ph === plate.cur ? 1 : 0; plate.up[c.ph] += (tg - plate.up[c.ph]) * .14; up = plate.up[c.ph] * 7; }   // 今のフェイズの板は少し浮く
       k.slab.position.set(cxp, cyp, -P.T - .3 + up); k.g.scale.set(bw2 + 2 * padx, bh2 + 2 * pady, 1); k.g.position.set(cxp, cyp, .4 + up);
-      k.g.material.opacity = op; k.slab.material.opacity = .5 * op;
+      k.g.material.opacity = op; k.slab.material.opacity = .92 * op;
       const v0 = 1 - c.y1, v1 = 1 - c.y0;   // 板の下の縁・上の縁（板の高さに対する割合）
-      k.shadow.position.set(cxp, (v0 + v1) / 2 * dy, -lift + .6); k.shadow.scale.set(bw2 * 1.1, (v1 - v0) * dy * .9 + 16, 1); k.shadow.material.uniforms.k.value = op;
+      k.shadow.position.set(cxp, (v0 + v1) / 2 * dy, -lift + .6); k.shadow.scale.set(bw2 * 1.16, (v1 - v0) * dy * .9 + 34, 1); k.shadow.material.uniforms.k.value = op;
       k.glow.position.set(cxp, v0 * dy - 5, -lift + .8); k.glow.scale.set(bw2 * 1.04, 22, 1); k.glow.material.uniforms.k.value = op;
     }
   }
