@@ -150,12 +150,12 @@ async function main() {
         float r = length(q); float re = r + (fbm(q * .55 + 2.) - .5) * 1.8; float rg = G * 36. + smoothstep(.8, 1., G) * 400.;
         if (re > rg) discard;
         // ① 方眼：マットの背景が方眼になり、中心から画面全体へ広がる
-        vec3 base = vec3(.035, .07, .16) * (.8 + .5 * fbm(q * .35));
+        vec3 base = vec3(.16, .035, .03) * (.8 + .6 * fbm(q * .35 + time * .05));
         vec2 u1 = q / .5, u2 = q / 2.5; vec2 g1 = abs(fract(u1 - .5) - .5) / (fwidth(u1) * 1.2), g2 = abs(fract(u2 - .5) - .5) / (fwidth(u2) * 1.8);
         float l1 = 1. - clamp(min(g1.x, g1.y), 0., 1.), l2 = 1. - clamp(min(g2.x, g2.y), 0., 1.);
-        float pulse = .65 + .35 * sin(time * 1.6 - r * .9), lead = smoothstep(2.6, 0., rg - re) * (1. - smoothstep(.9, 1., G));
-        vec3 gc = vec3(.15, .62, 1.5);
-        vec3 gridCol = base + gc * (l1 * .38 + l2 * .85) * gridK * pulse + gc * lead * (.3 + l1 * .7 + l2 * 1.1) * gridK;
+        float pulse = .65 + .35 * sin(time * 1.6 - r * .9), lead = smoothstep(6., 0., rg - re) * (1. - smoothstep(.9, 1., G));
+        vec3 gc = vec3(1.5, .3, .1);
+        vec3 gridCol = base * (.8 + .4 * pulse) + gc * lead * (.55 + .5 * fbm(q * .8 - time * .2)) + gc * .18 * (1. - lead) * smoothstep(rg, rg - 14., re) * pulse;   // 赤い光が水のようににじむ（方眼の線は使わない）
         // ② 砂丘：中心から滲むように変わる
         float rd = D * 40. - 4. + smoothstep(.8, 1., D) * 400., rde = r + (fbm(q * .45 + 7.) - .5) * 7.; float inD = smoothstep(rd, rd - 4., rde);
         vec3 col = gridCol;
@@ -264,7 +264,7 @@ async function main() {
     for (const [geo, kind] of parts) { if (sc > 1) geo.scale(OW, OW, sc); else if (idx >= 4) geo.scale(OSW, OSW, 1); else geo.scale(sc, sc, sc); const m = stone(kind, off); if (sc > 1) m.uniforms.alp.value = 1; mats.push(m); g.add(new THREE.Mesh(geo, m)); }
     g.position.set(x, y, -h); g.visible = false; tableM.add(g); risers.push({ g, idx, h, off, mats, delay, dur, x, y, sh }); return g; };
   TP.forEach((p, i) => addRiser(i, [[box(.62, .62, .26, 0), 0], [box(.42, .42, .5, .26), 0], [box(.5, .5, .1, .76), 0], [geoZ(new THREE.CylinderGeometry(.27, .17, .2, 14, 1, true), .86 + .1), 3], [box(.3, .3, .2, .76), 0]], p[0], p[1], TOP_Z, i * 160, 1100, TS));
-  OP.forEach((p, i) => addRiser(4 + i, [[box(.96, .96, .16, 0), 0], [box(.8, .8, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.34, .5, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.CylinderGeometry(.38, .42, .09, 4, 1), OB_H - .55 + .32 + .03, Math.PI / 4), 3], [geoZ(new THREE.ConeGeometry(.38, .62, 4, 1), OB_H - .55 + .32 + .09 + .31, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 1500, OS));
+  OP.forEach((p, i) => addRiser(4 + i, [[box(.96, .96, .16, 0), 0], [box(.8, .8, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.34, .5, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.CylinderGeometry(.38, .42, .09, 4, 1), OB_H - .55 + .32 + .03, Math.PI / 4), 3], [geoZ(new THREE.ConeGeometry(.38, .62, 4, 1), OB_H - .55 + .32 + .09 + .31, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 3400, OS));
 
   // ---------- 盤の四方から外へ下りる石の階段（盤を高い台に見せる）：盤と同じ座標・同じ組（tableM）に付く ----------
   const stairG = new THREE.Group(), stairMats = [], stairMat = stone(4, new THREE.Vector3(0, 0, .3 * 12)); stairMats.push(stairMat); stairG.visible = false; tableG.add(stairG); let lastZB = 0, stairKey = '', lastStair = 0, lastCards = 0;
@@ -279,9 +279,9 @@ async function main() {
   const brick = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: brickU, transparent: true, depthWrite: true,
     vertexShader: 'varying vec2 vp; uniform vec4 bb; void main(){ vp = bb.xy + position.xy * bb.zw; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position.xy * bb.zw / vec2(1.) / bb.zw * vec2(1.), 0., 1.); }',
     fragmentShader: `varying vec2 vp; uniform vec4 bb, pl, Z[32]; uniform float alp; ${NOISE}
-      void main(){ vec2 p = vp; float row = floor(p.y / .34); float bxv = p.x / .74 + row * .5 + hash(vec2(row, 2.)) * .5; vec2 id = vec2(floor(bxv), row); vec2 f = vec2(fract(bxv), fract(p.y / .34));
-        float md = min(min(f.x, 1. - f.x) * .74, min(f.y, 1. - f.y) * .34); float mortar = smoothstep(.0, .035, md); float bh = hash(id); float gr = fbm(p * 5.) * .6 + noise(p * 24.) * .25;
-        vec3 c = mix(vec3(.66, .48, .26), vec3(.96, .8, .5), bh * .55 + gr * .45) * (.42 + .58 * mortar); c *= 1. + .35 * (1. - smoothstep(.0, .07, md)) * mortar;
+      void main(){ vec2 p = vp; float row = floor(p.y / .3); float bxv = p.x / .46 + row * .5 + hash(vec2(row, 2.)) * .5; vec2 id = vec2(floor(bxv), row); vec2 f = vec2(fract(bxv), fract(p.y / .3));
+        float md = min(min(f.x, 1. - f.x) * .46, min(f.y, 1. - f.y) * .3); float mortar = smoothstep(.0, .03, md); float bh = hash(id); float gr = fbm(p * 5.) * .6 + noise(p * 24.) * .25;
+        vec3 c = mix(vec3(.76, .58, .32), vec3(1., .88, .64), bh * .5 + gr * .5) * (.8 + .38 * hash(id + 3.)) * (.22 + .78 * mortar) * 1.08; c *= 1. + .35 * (1. - smoothstep(.0, .07, md)) * mortar;
         float zd = 0.; for (int i = 0; i < 32; i++) { vec2 d = max(abs(p - Z[i].xy) - Z[i].zw, 0.); zd = max(zd, (1. - smoothstep(.0, .1, length(d))) * step(.01, Z[i].z)); } c *= 1. - .42 * zd;
         vec2 q = abs(p - (pl.xy + vec2(0., -.3))) - pl.zw * .5; float sd = length(max(q, 0.)) + min(max(q.x, q.y), 0.); c *= 1. - .78 * (1. - smoothstep(-.1, .7, sd));
         gl_FragColor = vec4(c * alp, alp); }` })); { let zi = 0; for (const [e, rc] of zoneFlat) { if (!e.dataset || !(e.dataset.zone || e.dataset.pile) || zi >= 32) continue; const l = toLocal(rc); if (Math.abs(l.y) > 3.4) continue; brickU.Z.value[zi++].set(l.x, l.y, l.w / 2, l.h / 2); } }
@@ -402,31 +402,24 @@ async function main() {
     2() {
       if (state < 1) STEPS[1](); state = 2; setUi();
       matPlane.visible = true; dust.visible = true; mist.forEach(m => { m.visible = true; });
-      const c = tombCard; c.visible = true; c.material.opacity = 1; const y0 = -H * .5 + CHpx * .4;
-      c.position.set(0, y0, 40); c.scale.setScalar(.8);
-      tween(560, p => { const e = eout(p); c.position.set(0, y0 + (H * .06 - y0) * e, 40); c.scale.setScalar(.8 + 1.4 * e); });
-      // ① 方眼：マットが方眼になって、中心から画面いっぱいへ
+      // 先輩 01-01：魔法陣と、フィールド魔法の札がもう一度出る所は無し。窓を閉じたら：① 盤の中心から水がにじむように赤い光が広がる → ② どんどん砂漠になる → ③ 画面が大きく揺れながら、オベリスクがゆっくり生える
+      fxBurst(0, 0, 0, 1.2, 14);
+      tween(2800, p => { U.G.value = eio(p); setF(U.G.value, 0); matU.wave.value.z = -9; }, () => { U.G.value = 1; });
+      setTimeout(() => { tween(3400, p => { U.D.value = eio(p); setF(1, U.D.value); }, () => { U.D.value = 1; }); }, 1500);
       setTimeout(() => {
-        fxBurst(0, 0, 0, 1.6, 40); ringBig.visible = true; ringBig.position.set(0, 0, .015);
-        tween(1500, p => { U.G.value = eout(p); setF(U.G.value, 0); ringBig.material.uniforms.a.value = (1 - p) * .9 * seg(p, 0, .12); ringBig.scale.setScalar(.4 + p * 1.8); ringBig.material.uniforms.spin.value = p * 1.6; matU.wave.value.set(0, 0, p * 13); }, () => { ringBig.visible = false; matU.wave.value.z = -9; U.G.value = 1; });
-      }, 560);
-      setTimeout(() => { tween(520, p => { const e = eio(p); c.position.set(-W * .3 * e, H * (.06 + .34 * e), 40); c.scale.setScalar(2.2 - 1.9 * e); c.material.opacity = 1 - e; }, () => { c.visible = false; c.material.opacity = 1; }); }, 1500);
-      // ② 塔が下から生える：オベリスク2本（中央UIの左右）→ 四隅の小さな松明の塔
-      setTimeout(() => {
+        const fe = win.frameElement; if (fe) fe.animate(Array.from({ length: 40 }, (_, k) => { const a = Math.pow(1 - k / 39, 1.3) * 16, ph = k * 2.4; return { transform: `translate(${Math.sin(ph * 1.7) * a}px, ${Math.cos(ph * 2.3) * a * .8}px) scale(1.04)` }; }), { duration: 3600, easing: 'linear' });   // 大きな揺れ（だんだん静まる）
         risers.forEach(r => { setTimeout(() => {
           fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.5 : .8, 6);
           let puffed = false, landed = false;
-          tween(r.dur, p => { const e = p < .2 ? eio(p / .2) * .05 : .05 + .95 * eout(seg(p, .2, 1)); setRise(r.idx, e); r.mats.forEach(m => { m.uniforms.glowK.value = seg(p, .35, 1); });
-            const jit = (p < .2 ? .012 * Math.sin(p * 400) : 0) + (p > .88 ? .05 * Math.sin(p * 520) * (1 - seg(p, .88, 1)) : 0); r.g.position.x = r.x + jit * (r.idx > 3 ? 1.4 : 1);   // せり上がる前の地鳴りと、着地の揺れ
-            if (!puffed && p > .45) { puffed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.1 : .6, 10); } if (!landed && p > .9) { landed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.9 : 1, 4); }
+          tween(r.dur, p => { const e = p < .12 ? eio(p / .12) * .04 : .04 + .96 * eio(seg(p, .12, 1)); setRise(r.idx, e); r.mats.forEach(m => { m.uniforms.glowK.value = seg(p, .35, 1); });
+            const jit = (p < .2 ? .012 * Math.sin(p * 400) : 0) + (p > .9 ? .05 * Math.sin(p * 520) * (1 - seg(p, .9, 1)) : 0); r.g.position.x = r.x + jit * (r.idx > 3 ? 1.4 : 1);
+            if (!puffed && p > .45) { puffed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.1 : .6, 10); } if (!landed && p > .92) { landed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.9 : 1, 4); }
             if (r.idx > 3) LV[r.idx].w = seg(p, .5, 1) * 1.6; else setFlame(r.idx, seg(p, .75, 1)); });
-        }, r.delay + (r.idx > 3 ? 0 : 600)); });
-      }, 2000);
-      // ③ 背景が、中心から滲むように砂丘へ
-      setTimeout(() => { tween(3200, p => { U.D.value = eio(p); setF(1, U.D.value); }, () => { U.D.value = 1; }); }, 2700);
+        }, r.delay + (r.idx > 3 ? 0 : 900)); });
+      }, 3800);
     },
     3() {
-      if (state < 2) { STEPS[2](); setTimeout(STEPS[3], 6200); return; }
+      if (state < 2) { STEPS[2](); setTimeout(STEPS[3], 8200); return; }
       state = 3; setUi();
       const zone = myZones().filter(empty).sort((a, b) => Math.abs(toLocal(zoneFlat.get(a)).x - .5) - Math.abs(toLocal(zoneFlat.get(b)).x - .5))[0] || myZones()[3]; if (!zone) return;
       const lz = toLocal(zoneFlat.get(zone)), c = placeCard(zone, '#board [data-zone^="0:mz"] [data-uid]:not(.back)') || placeCard(zone, '#board [data-uid]:not(.back)');
@@ -446,7 +439,7 @@ async function main() {
       c.animate([{ transform: 'translateY(160px) scale(1.15)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.2,.8,.3,1)' });
     },
     5() {
-      if (state < 2) { STEPS[2](); setTimeout(STEPS[5], 6400); return; }
+      if (state < 2) { STEPS[2](); setTimeout(STEPS[5], 8400); return; }
       state = 5; setUi();
       // 破壊：松明が消え → 塔が砕けて沈み → 砂丘が中心へ縮み → 方眼が消えて、元のマットに戻る
       risers.forEach(r => fxBurst(r.x, r.y, 1, 1.4, 6));
