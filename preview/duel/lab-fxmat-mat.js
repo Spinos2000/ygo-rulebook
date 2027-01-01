@@ -59,7 +59,7 @@ const VERT = `varying vec3 vN; varying vec2 vU, vCell, vP, vW; varying float vSi
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`;
 const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP, vW; varying float vSide, vH, vFl, vSw, vSm;
   ${COMMON}
-  uniform float time, uFixed, uRad, uRound, uAlpha, uHH, uDis, uFxA; uniform vec2 uLevel, size, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
+  uniform float time, uFixed, uRad, uRound, uAlpha, uHH, uDis, uFxA, uFloor; uniform vec2 uLevel, size, grid; uniform sampler2D light; uniform vec3 cOpp, cOwn;
   ${WAVEU}
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
@@ -68,6 +68,7 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
     if (cov < .01) discard;
     { vec2 ed2 = min(vCell, 1. - vCell) * size / (size.y * vec2(.3, .3)); float ee = smoothstep(0., 1., min(ed2.x, ed2.y)); cov *= mix(1., ee * ee, uFxA); if (cov < .01) discard; }      // 演出の間：電子盤のふちは、四角く切れずに、卓へ溶けて消える
     if (uDis > .001) { float dth = hash(floor(vCell * grid) + vec2(3.7, 1.3)); if (dth < uDis * 1.3 - .14 + .14 * vSw) discard; }      // 案1：点が1つずつ消えて、今までの卓が現れる
+    if (uFloor > .001) { float rr = length((vCell - .5) * size) / (length(size) * .5); float dth2 = rr + .06 * hash(floor(vCell * grid) + vec2(5.1, 2.9)); if (dth2 < uFloor * 1.12 - .04) discard; }      // 燃える縁に合わせて：床の点は、真ん中から外へ順に消える（ばらばらに消えるとモザイクに見える）      // 陵墓の見本：床の点だけが1つずつ消える（枠・中央の板は残す）
     vec4 sa = uFixed < 0. ? sideAt(vCell.x, vSide, 2. / grid.y) : vec4(uFixed, 0., 0., 0.);
     float own = sa.x, gap = sa.y, trail = sa.z, tOwn = sa.w;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .4);
@@ -125,6 +126,7 @@ const HALO_F = `precision highp float; varying vec2 vUv;
     col += mix(area, vec3(.8, .86, 1.), .45) * (sm * .55 + sm2 * .3) * lv * .55 * uHalo * (1. - min(1., acc.a * 2.));      // 煙：番の側ほど濃く立ちのぼる（暗い側はうっすら）
     gl_FragColor = vec4(col * hcov, 1.);
   }`;
+let FLOORP = 0, FLD = 0;   // 陵墓などフィールド魔法の演出（lab-field-tomb.js）：床の点を消す割合／厚い板にするか（ふだんは 0＝今までと同じ）
 const FRFADE = { value: 1 };   // 案1：置き場の枠（光の枠）を、点が溶ける間にすっと消す
 const SHADOW = `varying vec2 v; uniform vec2 hf; uniform float rad, lit, t, uFr; uniform vec3 c, lc;
   float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
@@ -171,7 +173,7 @@ export class PanelMat {
     this.arrows = []; this.frames = new Map(); this.dirty = true; this.litKeys = new Map();
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, .5);
     this.uni = { time: { value: 0 }, uFixed: { value: fixed }, uRad: { value: Math.min(w, h) * .05 }, uRound: { value: shape === 'round' ? 1 : 0 }, uAlpha: { value: A_PANEL }, uLevel: { value: new THREE.Vector2(DARK, BRIGHT) }, size: { value: new THREE.Vector2(w, h) }, grid: { value: new THREE.Vector2(cols, rows) }, light: { value: this.tex }, cOpp: { value: new THREE.Vector3(...COL.opp) }, cOwn: { value: new THREE.Vector3(...COL.own) }, uHH: { value: h / 2 - edgeAmp } };
-    this.uni.uDis = { value: 0 }; this.uni.uFxA = { value: 0 }; this.fxData = null; this.fxAmtV = 0; this.fxGain = .9; this.edge = edge; this.waveData = new Float32Array(cols * 6 * 4); this.waveTex = new THREE.DataTexture(this.waveData, cols, 6, THREE.RGBAFormat, THREE.FloatType); this.waveTex.minFilter = this.waveTex.magFilter = THREE.NearestFilter; this.waveTex.needsUpdate = true; this.uni.uWave = { value: this.waveTex };
+    this.uni.uDis = { value: 0 }; this.uni.uFloor = { value: 0 }; this.uni.uFxA = { value: 0 }; this.fxData = null; this.fxAmtV = 0; this.fxGain = .9; this.edge = edge; this.waveData = new Float32Array(cols * 6 * 4); this.waveTex = new THREE.DataTexture(this.waveData, cols, 6, THREE.RGBAFormat, THREE.FloatType); this.waveTex.minFilter = this.waveTex.magFilter = THREE.NearestFilter; this.waveTex.needsUpdate = true; this.uni.uWave = { value: this.waveTex };
     const mat = new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: VERT, fragmentShader: FRAG });
     this.panels = new THREE.InstancedMesh(box, mat, cols * rows); this.panels.frustumCulled = false; this.panels.renderOrder = 0;
     const o = new THREE.Object3D();
@@ -278,7 +280,8 @@ export class PanelMat {
     const fxOn = !!this.fxData && this.fxAmtV > .001;
     if (!this.busy && !fxOn && this.cleared !== true) { this.data.fill(0); this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true; } this.cleared = !this.busy && !fxOn;
     if (fxOn) { if (!this.busy) this.data.fill(0); const f = this.fxData, d = this.data, G = this.fxGain; for (let k = 0, n = Math.min(d.length, f.length); k < n; k += 4) { d[k] = Math.min(255, d[k] + f[k] * G); d[k + 1] = Math.min(255, d[k + 1] + f[k + 1] * G); d[k + 2] = Math.min(255, d[k + 2] + f[k + 2] * G); } this.tex.needsUpdate = true; if (this.tex2) this.tex2.needsUpdate = true; }
-    this.haloU.uHalo.value = Math.max(0, 1 - this.uni.uDis.value * 1.5) * (1 + this.fxAmtV * .6);
+    this.uni.uFloor.value = FLOORP; if (FLOORP > 0 || this._fl) { this._fl = FLOORP > 0; this.panels.visible = FLOORP < .97; this.plate.visible = FLOORP < .3 && this.uni.uDis.value < .62; }
+    this.haloU.uHalo.value = Math.max(0, 1 - this.uni.uDis.value * 1.5) * (1 + this.fxAmtV * .6) * (1 - Math.min(1, this.uni.uFloor.value * 1.2));
     for (const [k, v] of this.litKeys) want.set(k, { c: v.c, v: 1 });
     for (const [k, fr] of this.frames) {
       const w = want.get(k), goal = w ? w.v : 0; fr.lit += (goal - fr.lit) * (goal > fr.lit ? .22 : .12);
@@ -439,15 +442,17 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     P.mark.scale.set(span * w, (L.phY1 - L.phY0) * h * 1.04, 1); P.mark.position.set(((mx0 + mx1) / 2 - .5) * w, (.5 - (L.phY0 + L.phY1) / 2) * h, 1.2 + 7);
     P.mark.material.uniforms.asp.value = (span * w) / ((L.phY1 - L.phY0) * h); P.mark.material.uniforms.t.value = now / 1000; P.mark.material.uniforms.k.value = op * (1 + 1.1 * fl);
     P.mark.material.uniforms.col.value.set(mine ? 1 : .3, mine ? .5 : .72, mine ? .16 : 1);   // 自分の番は橙・相手の番は青
-    const rx = P.tilt.rotation.x, dy = h * Math.cos(rx), pk = Math.round(w) + '', padx = L.pad / 1280 * w, pady = L.pad / (1280 / L.ratio) * h;
+    if (FLD) { P.root.updateMatrixWorld(true); const sc = [-1, 1].map(sg => { const v = new THREE.Vector3(sg * w / 2, h * .5, 0); P.body.localToWorld(v); v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); globalThis.__plateScr = sc; globalThis.__plateGeo = { x: cx + ox, y: ownTop + avail / 2 + oy, w, h }; }   // フィールド魔法の演出：板の位置（大物を板の左右に立てるため）
+    const TT = FLD ? 28 : P.T;
+    const rx = P.tilt.rotation.x, dy = h * Math.cos(rx), pk = Math.round(w) + (FLD ? 'f' : '') + '', padx = L.pad / 1280 * w, pady = L.pad / (1280 / L.ratio) * h;
     for (const k of P.cells) {   // 板は1枚ずつ別。それぞれに厚み・影・下の光の筋がある
       const c = k.c, bw2 = (c.x1 - c.x0) * w, bh2 = (c.y1 - c.y0) * h, cxp = ((c.x0 + c.x1) / 2 - .5) * w, cyp = (.5 - (c.y0 + c.y1) / 2) * h;
-      if (k.key !== pk) { k.key = pk; k.slab.geometry.dispose(); k.slab.geometry = new THREE.ExtrudeGeometry(rrShape(bw2, bh2, 22 / 1280 * w), { depth: P.T, bevelEnabled: false, curveSegments: 6 }); }
+      if (k.key !== pk) { k.key = pk; k.slab.geometry.dispose(); k.slab.geometry = new THREE.ExtrudeGeometry(rrShape(bw2, bh2, 22 / 1280 * w), { depth: TT, bevelEnabled: false, curveSegments: 6 }); }
       let up = 0; if (c.ph != null) { const tg = c.ph === plate.cur ? 1 : 0; plate.up[c.ph] += (tg - plate.up[c.ph]) * .14; up = plate.up[c.ph] * 7; }   // 今のフェイズの板は少し浮く
-      k.slab.position.set(cxp, cyp, -P.T - .3 + up); k.g.scale.set(bw2 + 2 * padx, bh2 + 2 * pady, 1); k.g.position.set(cxp, cyp, .4 + up);
-      k.g.material.opacity = op; k.slab.material.opacity = .5 * op;
+      k.slab.position.set(cxp, cyp, -TT - .3 + up); k.g.scale.set(bw2 + 2 * padx, bh2 + 2 * pady, 1); k.g.position.set(cxp, cyp, .4 + up);
+      k.g.material.opacity = op; k.slab.material.opacity = (FLD ? .92 : .5) * op;
       const v0 = 1 - c.y1, v1 = 1 - c.y0;   // 板の下の縁・上の縁（板の高さに対する割合）
-      k.shadow.position.set(cxp, (v0 + v1) / 2 * dy, -lift + .6); k.shadow.scale.set(bw2 * 1.1, (v1 - v0) * dy * .9 + 16, 1); k.shadow.material.uniforms.k.value = op;
+      k.shadow.position.set(cxp, (v0 + v1) / 2 * dy, -lift + .6); k.shadow.scale.set(bw2 * (FLD ? 1.16 : 1.1), (v1 - v0) * dy * .9 + (FLD ? 34 : 16), 1); k.shadow.material.uniforms.k.value = op * (FLD ? 1.15 : 1);
       k.glow.position.set(cxp, v0 * dy - 5, -lift + .8); k.glow.scale.set(bw2 * 1.04, 22, 1); k.glow.material.uniforms.k.value = op;
     }
   }
@@ -461,6 +466,8 @@ export function mountPanelMat({ root, detail: detail0 = 2, shape: shape0 = 'roun
     setShape(v) { shape = v === 'square' ? 'square' : 'round'; },     // パネルの形（丸・四角）
     setDetail(k) { detail = k; },                                  // パネルの細かさ（1＝はじめ・2＝半分・3＝3分の1）
     get detail() { return detail; }, get fps() { return fps; },
+    setFloor(p) { FLOORP = p; },     // フィールド魔法の演出：床の点が消えて、後ろの景色が見える（0＝電子盤／1＝床なし）
+    setField(on) { FLD = on ? 1 : 0; },     // フィールド魔法の演出の間だけ、中央の板を厚く
     setTurn(m) { mine = !!m; ready(x => x.setTurn(mine)); },
     setDis(p) { FRFADE.value = 1 - Math.max(0, Math.min(1, p * 1.8)); ready(x => { x.uni.uDis.value = p; if (x.old) { x.old.material.opacity = Math.min(1, p * 1.6); x.old.visible = p > .005; } if (x.plate) x.plate.visible = p < .62; }); },     // 案1：0＝電子盤／1＝今までの卓（点が1つずつ消え、最後に枠の光がすっと消える）
     setFx(buf, amt) { ready(x => { x.fxData = buf; x.fxAmtV = amt; x.uni.uFxA.value = amt; }); },     // 案2：演出の絵（点の数ぶんの RGBA）を、点の光の地図へ入れる。amt＝ふだんの光を消す割合
