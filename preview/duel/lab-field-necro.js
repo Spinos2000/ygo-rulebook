@@ -1,4 +1,4 @@
-// 王家の眠る谷－ネクロバレーの演出（デモ）：フィールド魔法テンプレを写して作った。酷暑の砂漠の谷（強い日差し・熱い砂・陽炎）／フィールドオブジェクト＝左右の崖と岩の階段・祈りの台／サブオブジェクト＝同じ意匠の小さい柱（上にオレンジの炎）／メインオブジェクト＝中央UI左右のエジプトの太い円柱（パピルスの柱頭・ヒエログリフの浮き彫り）／テーマカラー＝砂金色。揺れは無し。WebGLの面は1つ（層は2Dに写す）。
+// 王家の眠る谷－ネクロバレーの演出（デモ）：フィールド魔法テンプレを写して作った。酷暑の砂漠の谷（強い日差し・熱い砂・陽炎）／フィールドオブジェクト＝左右の崖と岩の階段・祈りの台／サブオブジェクト＝同じ意匠の小さい柱（上にオレンジの炎）／奥（相手側）＝神殿の塔門の壁（ヒエログリフと人物の浮き彫り）／メインオブジェクト＝中央UI左右のエジプトの太い円柱（パピルスの柱頭・ヒエログリフの浮き彫り）／テーマカラー＝砂金色。揺れは無し。WebGLの面は1つ（層は2Dに写す）。
 // 【札ごと】の目印（先輩の呼び名で。検索して替える所）：①背景（砂漠の大地）＝LOOKS（色）・matPlane の sand・HS・sky（床の景色）・光の広がり方／②フィールドオブジェクト（階段と土台）＝stairDecor・階段まわり／③サブオブジェクト（小さいオベリスクと炎）＝TP（置き場）・addRiser（小物の形）／④メインオブジェクト（大きなオベリスク・中央UIの左右）＝OP（置き場）・addRiser（大物の形）／共通＝CARD（札の番号・手札）・STEPS[2]（段の秒数・12秒前後）・夜の色 vec3(.34,.44,.72)（5. 落ち着く）。サブ・メインに当たる物が無さそうな札でも、4つ必ず作る。ホログラムの線はどの札でも青。
 // 変えない所（どの札でも同じ）：窓を閉じる→盤が変わる→ホログラム（線→色）→大物が生える→灯り→夜 の段の作り／gInv・setStairs・hz/cz（ホログラム）／FD（炎のフェード）／matPlane.depthTest=false（盤が青くならない）／shake（小刻み）。
 // 元の陵墓の説明：景色は卓の奥ではなく、プレイマットと同じ座標軸（26度に傾いた面）に描く。
@@ -234,14 +234,31 @@ async function main() {
         else if (h < .88) m = step(abs(f.x) * 1.1, .3 - (f.y + .3) * .5) * step(-.3, f.y) * step(f.y, .3) * (1. - step(abs(f.x), .06) * step(f.y, .1));   // 三角・鳥
         else m = step(abs(f.x), .26) * step(abs(f.y), .05) + step(abs(f.x), .05) * step(abs(f.y), .3) * step(.0, f.x) + step(abs(f.y + .22), .05) * step(abs(f.x), .16);   // 王のしるし
         return clamp(m, 0., 1.); }
+      float figH(vec2 f){ float m = step(length(f - vec2(0., .34)), .085) + step(abs(f.x), .11) * step(abs(f.y - .43), .035) * .8;   // 人物の横向きの像：頭・かんむり
+        m += step(abs(f.x + .01), .075) * step(abs(f.y - .06), .2);                               // 胴
+        m += (step(abs(f.x + .05), .03) + step(abs(f.x - .04), .03)) * step(abs(f.y + .3), .16);   // 脚
+        m += step(abs(f.x - .13), .11) * step(abs(f.y - .13), .022) + step(abs(f.x - .2), .022) * step(abs(f.y - .05), .1);   // 前にのばした腕・供え物
+        return clamp(m, 0., 1.); }
+      float wallH(vec2 p, float z){ vec2 q = vec2(p.x / 1.05, z / 1.05), id = floor(q), f = fract(q) - .5; float hh = hash(id + 3.1), fg = 0.;
+        if (hash(id + 9.7) > .5) f.x = -f.x;
+        if (hh > .38 && hh < .8) fg = figH(f);
+        float gl = hh >= .8 || hh <= .38 ? glyphH(vec2(p.x, z) / .19) : 0.;
+        float zone = smoothstep(.5, .7, z) * (1. - smoothstep(1.55, 1.75, z)); return max(fg, gl) * zone; }
+      
       void main(){
         if (vl.z < -.002) discard;      // 地面の下は見せない（景色の面と別の層なので、ここで切る）
-        vec3 N = normalize(n); vec3 Ld = normalize(vec3(-.45, .55, .62));
-        bool obe = kind > .5 && kind < 2.5, cap = false, gold = kind > 2.5 && kind < 3.5, stp = kind > 3.5 && kind < 4.5, snd = kind > 4.5 && kind < 6.5, rock = kind > 6.5 && kind < 7.5, vdk = kind > 7.5 && kind < 8.5, carv = kind > 8.5, colm = kind > 9.5;
+        vec3 N = normalize(n); vec3 Ld = kind > 12.5 ? normalize(vec3(-.32, -.5, .62)) : normalize(vec3(-.45, .55, .62));
+        bool obe = kind > .5 && kind < 2.5, cap = false, gold = kind > 2.5 && kind < 3.5, stp = kind > 3.5 && kind < 4.5, snd = kind > 4.5 && kind < 6.5, rock = kind > 6.5 && kind < 7.5, vdk = kind > 7.5 && kind < 8.5, carv = kind > 8.5, colm = kind > 9.5 && kind < 12.5, wall = kind > 12.5;
         vec2 fu = obe ? vec2(fract(vuv.x * 4.), vuv.y) : vuv; float ed = min(min(fu.x, 1. - fu.x), obe ? 1. : min(fu.y, 1. - fu.y));
         vec3 alb; float rough = 0.; float lnm = 1. - smoothstep(.0, .045, ed);
         if (gold) { alb = vec3(.95, .68, .25); rough = 1.; }
-        else if (colm) {   // エジプトの柱：砂岩の肌・円周にそった縦の帯・ヒエログリフの浮き彫り（凹凸の陰影）・パピルスの柱頭のひだ
+        else if (wall) {   // 神殿の塔門の壁：砂岩のきめ・人物とヒエログリフの浮き彫り（凹凸の陰影）・下ほど砂でよごれる
+          vec3 T = normalize(vec3(-n.y, n.x, 0.)), Bv = vec3(0., 0., 1.); float u = dot(vl.xy, T.xy), zz = vl.z, e = .05, side = step(abs(n.z), .7);
+          float h0 = wallH(vec2(u, 0.), zz) * side, du = (wallH(vec2(u + e, 0.), zz) * side - h0) / e, dv = (wallH(vec2(u, 0.), zz + e) * side - h0) / e;
+          float g1 = fbm(vec2(u * 2.2, zz * 2.6)), g2 = noise(vec2(u * 50., zz * 50.));
+          alb = mix(vec3(.74, .58, .38), vec3(.95, .82, .6), g1 * .6 + g2 * .3) * (1. - .5 * h0) * (1. - .28 * smoothstep(.9, .0, zz) * (.5 + g1));
+          N = normalize(N - T * du * .6 - Bv * dv * .6 + (vec3(noise(vl.yz * 24.), noise(vl.xz * 24.), noise(vl.xy * 24.)) - .5) * .16);
+        } else if (colm) {   // エジプトの柱：砂岩の肌・円周にそった縦の帯・ヒエログリフの浮き彫り（凹凸の陰影）・パピルスの柱頭のひだ
           float ang = atan(n.y, n.x), rad = kind > 11.5 ? .24 : .41, cell = kind > 11.5 ? .1 : .21, cap = kind > 10.5 && kind < 11.5 ? 1. : 0.;
           vec2 uv = vec2(ang * rad, vl.z) / cell; float side = step(abs(n.z), .5), e = .06;
           float band = smoothstep(.0, .1, abs(fract(uv.y / 9. + .5) - .5) - .012) * step(.5, fract(uv.y / 9. + .5) + .6);
@@ -338,10 +355,15 @@ async function main() {
     if (!narrow) { const XC = TX + 1.95;   // 崖は盤（置き場・山札・EX）の外側：置き場・LPの枠にかぶらない
       cl(8, -XC, 0, [[rockGeo(1.25, BHh + 2.2, 1.7, 0, 0, 0, 1.3), 7], [rockGeo(1.2, BHh * .6, 1.5, 1.2, -.1, .7, 4.1), 7], [rockGeo(1.0, BHh * .5, 1.2, 1.4, -.15, -.9, 7.7), 7], [rockGeo(.8, 1.3, .8, .2, .8, 1.8, 2.2), 7]], 3.4, 0);
       cl(9, XC, 0, [[rockGeo(1.25, BHh + 2.2, 1.8, 0, 0, 0, 5.3), 7], [rockGeo(1.2, BHh * .6, 1.4, 1.3, .1, -.6, 8.1), 7], [rockGeo(1.0, BHh * .5, 1.3, 1.5, .15, .9, 3.3), 7], [rockGeo(.8, 1.3, .8, .2, -.8, -1.8, 9.2), 7]], 3.6, 200);
-    } else { const X = TX - .3, Y = TPtop + 1.55;   // スマホ幅：奥の左右の角に岩山
+    } else { const X = TX + .15, Y = TPtop + .9;   // スマホ幅：奥の左右の角に岩山
       cl(8, -X, Y, [[rockGeo(2.0, 1.8, 1.7, 0, 0, 0, 1.3), 7], [rockGeo(1.2, 1.2, 1.6, 1.1, .1, .1, 4.1), 7], [rockGeo(.9, .9, 1.2, .2, .9, -.7, 6.2), 7]], 3.2, 0);
       cl(9, X, Y, [[rockGeo(2.0, 1.8, 1.8, 0, 0, 0, 5.3), 7], [rockGeo(1.2, 1.2, 1.5, 1.2, -.1, .1, 8.1), 7], [rockGeo(.9, .9, 1.1, .2, -.9, -.7, 3.3), 7]], 3.4, 200); }
-    cl(10, 0, TPtop + 2.9, [[rockGeo(5.6, 1.6, 1.3, 0, 0, 0, 2.4), 7], [rockGeo(2.4, 1.2, 1.2, .7, -1.5, .1, 6.6), 7], [rockGeo(2.0, 1.1, 1.1, .6, 1.8, -.1, 9.9), 7]], 3.0, 400); }
+    // 奥（相手側）：神殿の塔門。少しすぼまる2つの大きな塔・中央の低い門と入口・軒・小窓。壁一面に浮き彫り
+    { const tw = TX * .66, gw = TX * .58, td = .62, th = 1.7, tx = gw / 2 + tw / 2 + .02;
+      const tower = (dx) => { const g = new THREE.BoxGeometry(tw, td, th), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getZ(i) + th / 2) / th, f = 1 - .13 * t; p.setX(i, p.getX(i) * f); p.setY(i, p.getY(i) * f); } g.translate(dx, 0, th / 2); g.computeVertexNormals(); return g; };
+      cl(10, 0, TPtop + .72, [[tower(-tx), 13], [tower(tx), 13], [rg(tw * .92, td * 1.06, .16, th, -tx), 9], [rg(tw * .92, td * 1.06, .16, th, tx), 9],
+        [rg(gw + .06, td * .78, 1.0, 0), 13], [rg(gw + .12, td * .84, .12, 1.0), 9], [rg(gw * .42, .08, .74, 0, 0, -td * .4), 8], [rg(gw * .5, .1, .07, .76, 0, -td * .4), 3],
+        [rg(.14, .08, .16, 1.45, -tx * 1.1, -td * .4), 8], [rg(.14, .08, .16, 1.45, tx * 1.1, -td * .4), 8]], 3.3, 400); } }
 
   // ---------- 盤の四方から外へ下りる石の階段（盤を高い台に見せる）：盤と同じ座標・同じ組（tableM）に付く ----------
   const stairG = new THREE.Group(), stairMats = [], stairMat = stone(4, new THREE.Vector3(0, 0, .3 * 12)); stairMats.push(stairMat); stairG.visible = false; tableG.add(stairG); let lastZB = 0, stairKey = '', lastStair = 0, lastCards = 0;
