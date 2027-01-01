@@ -1,31 +1,31 @@
 // 対戦画面（第5段階：CPU対戦）。エンジンは ./engine/game.js、CPU は ./ai/cpu.js
 // 画面の考え方：やることは画面下の「操作ドック」にまとめる。カードを押すと、PCは右の欄、スマホは下から出るシートに操作が出る。
-import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20270101-1143-c43ee3a0df'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
-import { aceInfo, aceCodes } from './ai/aces.js?v=20270101-1143-c43ee3a0df';
-import { fullThink } from './ai/levels.js?v=20270101-1143-c43ee3a0df';
-import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20270101-1143-c43ee3a0df';
-import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20270101-1143-c43ee3a0df';
-import { rarityOf, cardImg, backImg } from './fx.js?v=20270101-1143-c43ee3a0df';
-import { createFxPlugin } from './fx-plugin.js?v=20270101-1143-c43ee3a0df';
-import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20270101-1143-c43ee3a0df';
-import { sigKey } from './sig.js?v=20270101-1143-c43ee3a0df';
-import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20270101-1143-c43ee3a0df';
-import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20270101-1143-c43ee3a0df';
-import { firstEntrance } from './aces.js?v=20270101-1143-c43ee3a0df';
-import { RULINGS } from './data/rulings.js?v=20270101-1143-c43ee3a0df';
-import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20270101-1143-c43ee3a0df';
-import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20270101-1143-c43ee3a0df';
-import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20270101-1143-c43ee3a0df';
+import { BG_RUN, bgHidden, humanHidden, pauseTimeout as setTimeout, pauseClear as clearTimeout, pauseNow } from './pause-clock.js?v=20270101-1245-ba8e7c1807'; // 一番先に読む：画面が隠れている間は止める（12-24 先輩）。app.js の setTimeout はここの止まる版
+import { aceInfo, aceCodes } from './ai/aces.js?v=20270101-1245-ba8e7c1807';
+import { fullThink } from './ai/levels.js?v=20270101-1245-ba8e7c1807';
+import { lineFor, effectLine, randomPersona, PERSONA_KEYS } from './lines.js?v=20270101-1245-ba8e7c1807';
+import { play, unlock, soundEnabled, setSoundEnabled } from './sound.js?v=20270101-1245-ba8e7c1807';
+import { rarityOf, cardImg, backImg } from './fx.js?v=20270101-1245-ba8e7c1807';
+import { createFxPlugin } from './fx-plugin.js?v=20270101-1245-ba8e7c1807';
+import { layTilt, tiltTo, tilting, flatTop, setHv } from './board-tilt.js?v=20270101-1245-ba8e7c1807';
+import { sigKey } from './sig.js?v=20270101-1245-ba8e7c1807';
+import { syncMarks, clearMarks, hostOf } from './pickmark.js?v=20270101-1245-ba8e7c1807';
+import { playerName, whoText, whoNames, resultText, oppWord } from './names.js?v=20270101-1245-ba8e7c1807';
+import { firstEntrance } from './aces.js?v=20270101-1245-ba8e7c1807';
+import { RULINGS } from './data/rulings.js?v=20270101-1245-ba8e7c1807';
+import { rulingsFor, nameIndex, linkNames, rulingsHtml } from './rulings.js?v=20270101-1245-ba8e7c1807';
+import { GUIDE_KEY, guidePages, guideHtml } from './guide.js?v=20270101-1245-ba8e7c1807';
+import { DuelLink, tabRoom, BUILD_FP } from './net/duel-link.js?v=20270101-1245-ba8e7c1807';
 /* カードの動き（引く・召喚・墓地へ・除外・攻撃）は GSAP（無料・商用可）。版は固定。読みこめない時は今までの動き（先輩 12-07「全て採用」） */
-if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = new URL('./gsap.min.js?v=20270101-1143-c43ee3a0df', import.meta.url).href /* 12-29 先輩：外の配信元が読めない時も動くよう同梱 */; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
-import { joinSiteRoom } from './net/site-room.js?v=20270101-1143-c43ee3a0df';
+if (!window.gsap && !document.querySelector('script[data-gsap]')) { const gs = document.createElement('script'); gs.src = new URL('./gsap.min.js?v=20270101-1245-ba8e7c1807', import.meta.url).href /* 12-29 先輩：外の配信元が読めない時も動くよう同梱 */; gs.async = true; gs.dataset.gsap = '1'; document.head.appendChild(gs); }
+import { joinSiteRoom } from './net/site-room.js?v=20270101-1245-ba8e7c1807';
 import {
   createGame, applyAction, legalActions, defOf, monstersOf, releasable, releaseBlocked, currentAtk, currentDef, PHASE_LABEL, tributesFor, setPool,
   actorOf, activatableList, whyIllegal, cardLocks, cardLockCauses,
-} from './engine/game.js?v=20270101-1143-c43ee3a0df';
-import { CARD_POOL } from './data/cardpool.js?v=20270101-1143-c43ee3a0df';
-import { DECKS } from './data/decks.js?v=20270101-1143-c43ee3a0df';
-import { SCRIPTS } from './cards/index.js?v=20270101-1143-c43ee3a0df';
+} from './engine/game.js?v=20270101-1245-ba8e7c1807';
+import { CARD_POOL } from './data/cardpool.js?v=20270101-1245-ba8e7c1807';
+import { DECKS } from './data/decks.js?v=20270101-1245-ba8e7c1807';
+import { SCRIPTS } from './cards/index.js?v=20270101-1245-ba8e7c1807';
 
 /* ---------- 描き直しの寸法読みをまとめる（残り表5・7・8・14・23 12-23 作り直し） ----------
  * DOMを書いた後に寸法を読むと、そのたびに画面の計算（スタイル・配置）をやり直す。描き直し1回で約18回やり直して、押した後に0.1〜1秒止まっていた。
@@ -1766,7 +1766,7 @@ const waiting = new Map();
 function getWorker() {
   if (worker || workerBroken) return worker;
   try {
-    worker = new Worker(new URL('./ai/worker.js?v=20270101-1143-c43ee3a0df', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
+    worker = new Worker(new URL('./ai/worker.js?v=20270101-1245-ba8e7c1807', import.meta.url), { type: 'module' }); if (DIAG) dg.mode = 'worker';
     worker.onmessage = e => {
       // 考えている途中の知らせ（0.3秒ごと）：表示だけ変えて、答えの待ちは続ける
       if (e.data && e.data.progress) { if (e.data.id === reqId) thinkProgress(e.data.frac, e.data.critical); return; }
@@ -3196,7 +3196,7 @@ const ONLINE = true; // 12-04 先輩：オンライン対戦の入口を本番�
 const NET_AWAY_SHOW = 45000; // 相手の知らせがこれだけ来なかったら「つながりが切れたかも」を出す（3分で終わりは通信の部品が決める）
 let netUi = null; // 相手を探している間：{ step, key, myKey, deck, mode, host, room, link, status, peerName }
 /** 版の印：「duel-ui.js の版の文字」-「指紋」（scripts/build.mjs が書きこむ。同じ印を net/duel-link.js の BUILD_FP にも書きこむ） */
-const DUEL_BUILD = '20270101-1143-c43ee3a0df';
+const DUEL_BUILD = '20270101-1245-ba8e7c1807';
 /** 対戦の版（12-11）：ルールと通信のファイルだけの印（scripts/build.mjs が書きこむ）。演出・音・見た目だけの更新では変わらない。net/duel-link.js の BUILD_FP も同じ印 */
 const NET_BUILD = 'net-70cd04755f';
 const BUILT = !DUEL_BUILD.startsWith('__');
@@ -3819,7 +3819,7 @@ let b3dState = 0; // 0＝まだ　1＝読み込み中　2＝出ている　-1＝
 function mount3d(ov, root) {
   if (b3dState) return; b3dState = 1;
   // 3Dボタンの準備（描く板を作る所で約0.25秒止まる）は、卓が開いて手札を配る動きが終わってから（コマ落ち 12-23）
-  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20270101-1143-c43ee3a0df')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
+  new Promise(r => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : r()), 1600)).then(() => import('./btn3d.js?v=20270101-1245-ba8e7c1807')).then(m => m.mountBtn3d(ov)).then(() => { b3dState = 2; root.classList.add('b3d'); }).catch(e => { b3dState = -1; console.warn('btn3d', e); });
 }
 let hnNext = null;
 /** ?btn=oval（デモ版）：細い楕円の真ん中に正円。手札あり＝左NEXT・右END・正円CHAIN／手札を下げた形・相手の番＝楕円を四分割（左上↶・左下⏸・右上LOG・右下SURRENDER）＋正円MENU（先輩 12-18） */
@@ -6614,7 +6614,7 @@ export function boot(root, opts = {}) {
   // 動作確認用：開発者ツールから状態を読み書きできるようにする
   // 自分が選ぶ番になったら、相手の「考え中…」の吹き出しを消す（演出の間は画面の更新が止まるので、ここで見張る。案内と重ならない。先輩 12-21）
   setInterval(() => { try { if (castPick && S && S.pending !== castPick.p) { castPick = null; fxPlugin.castChooseCancel?.(); } if (S && S.pending && !isRemote(S.pending.request.player)) { const t = ROOT.querySelector('#thinkSay'); if (t && !t.hidden) { clearTimeout(thinkShowT); setThinking(false); } } } catch { /* 画面が無い間は何もしない */ } }, 250);
-  window.__duel = { get casting() { return typeof fxPlugin !== 'undefined' ? (fxPlugin.casting?.() || null) : null; }, /* 見張り用：演出の記録（fxRec を見る） */ get fxLog() { return fxLog; }, fxLogClear() { fxLog.length = 0; }, /* 場面の撮影台（scene-check.html）用の口：ふだんの対戦では呼ばれない */ scene: { act(action) { run(action); return !!S; }, select(u) { selected = u; sheet = 'detail'; render(); return true; }, askSay() { const u = S.players[OPP()].mzone.find(x => x !== null && x !== undefined); if (u === undefined) return false; askSay({ uid: u, top: null }); return true; }, /* 点検用：相手の場の札を、相手のセリフ欄に出す */ dimPick() { if (!dimManualFn || !dimManualInfo) return false; dimManualFn(dimManualInfo); return true; }, pile(p, k) { showPile(p, k); return true; }, state() { return S; }, busy() { return fxN > 0 || !!thinking || noticeReady() || (!!S && S.winner === null && isRemote(actorOf(S))); }, notice() { return noticeReady(); }, why() { return { fxN, thinking: !!thinking, castHold: !!castHold, cast: !!(fxPlugin.casting && fxPlugin.casting()), jobs: heldAnims.length }; }, actor() { return S ? actorOf(S) : null; }, /* 157番の守りの確かめ（gate-scenes・12-26 即時修正担当4代目）：①表なのに閉じた印を書き直すか ②画面の盤面が通信の部品の最新とちがうまま2秒で写すか（1秒では写さない）③部屋が送り返した古い自分の欄で上書きしないか。通信はしない（タブの部屋は場面の中だけ） */ async net157() { const nap = ms => new Promise(r => setTimeout(r, ms)); for (let k = 0; k < 100 && (fxN > 0 || netPaceT); k++) await nap(100); const keep = { net, mySeat }, X = { ...S }, hid = []; net = { link: { state: X, setHidden(h) { hid.push(h); }, send() { return false; } }, oppName: '確かめ', ui: null }; netGuard157(); const early = S === X; netGuard157(); for (let k = 0; k < 30 && S !== X; k++) await nap(100); const fixed = S === X; net = keep.net; mySeat = keep.mySeat; netLag = null; netLagN = 0; render(); const nm = 't157-' + Math.random().toString(36).slice(2), A = tabRoom(nm, 'A'), B = tabRoom(nm, 'B'); let mine = null; const off = A.onPeers(ch => { const m = ch.peers.find(p => p.isMe); mine = m ? m.presence : null; }); await A.presence({ hid: true }); await nap(150); await A.presence({ ok: 1 }); await nap(150); const C = new BroadcastChannel('ygo-duel-room:' + nm); C.postMessage({ uid: 'A', p: { hid: true }, at: 1 }); await nap(1500); const echo = !!(mine && mine.hid); off(); C.close(); await A.leave(); await B.leave(); return { hidFix: hid.includes(false), early, fixed, echo }; } }, /* DEMO用：操作ガイドを開く（DEMOでは見たことを覚えない） */ openGuide(i) { openGuide(i || 0); }, /* 確かめ用：オンライン対戦の準備の窓を開く（スイッチ ONLINE が入っている時だけ） */ openNet() { if (ONLINE) openNet(); }, /* 確かめ用：オンライン対戦の席（0／1）と相手の名前で見た画面にする（通信はしない）。null で元にもどす */ previewSeat(seat, name) { if (seat == null) { mySeat = 0; net = null; } else { mySeat = seat; net = { link: null, oppName: name || '相手' }; $('#mode').value = 'hot'; } render(); }, get state() { return S; }, speak(t) { speak(t); }, act(a) { run(a); }, review(tr) { if (tr) trace = tr; showReview(); }, get cpu() { return { thinking: thinking === S, ready: !!ready, waiting: waiting.size, worker: !!worker, workerBroken, timer: cpuTimer, trace: trace.length }; }, load(s) { clearTimeout(cpuTimer); oppWait = null; glowDone.clear(); costShown.clear(); askNotes = []; heldAnims = []; dimDrop(); earlySig.clear(); S = s; history = []; selected = null; pick = []; lastLp = [s.players[0].lp, s.players[1].lp]; render(); } };
+  window.__duel = { get casting() { return typeof fxPlugin !== 'undefined' ? (fxPlugin.casting?.() || null) : null; }, /* 見張り用：演出の記録（fxRec を見る） */ get fxLog() { return fxLog; }, fxLogClear() { fxLog.length = 0; }, /* 場面の撮影台（scene-check.html）用の口：ふだんの対戦では呼ばれない */ scene: { act(action) { run(action); return !!S; }, select(u) { selected = u; sheet = 'detail'; render(); return true; }, askSay() { const u = S.players[OPP()].mzone.find(x => x !== null && x !== undefined); if (u === undefined) return false; askSay({ uid: u, top: null }); return true; }, cpuSay(t) { speak(String(t || 'CPUの一言（点検用）'), 'opp'); return true; }, /* 235番：CPUの一言を、本物の列（speak）に並べる（点検用） */ /* 点検用：相手の場の札を、相手のセリフ欄に出す */ dimPick() { if (!dimManualFn || !dimManualInfo) return false; dimManualFn(dimManualInfo); return true; }, pile(p, k) { showPile(p, k); return true; }, state() { return S; }, busy() { return fxN > 0 || !!thinking || noticeReady() || (!!S && S.winner === null && isRemote(actorOf(S))); }, notice() { return noticeReady(); }, why() { return { fxN, thinking: !!thinking, castHold: !!castHold, cast: !!(fxPlugin.casting && fxPlugin.casting()), jobs: heldAnims.length }; }, actor() { return S ? actorOf(S) : null; }, /* 157番の守りの確かめ（gate-scenes・12-26 即時修正担当4代目）：①表なのに閉じた印を書き直すか ②画面の盤面が通信の部品の最新とちがうまま2秒で写すか（1秒では写さない）③部屋が送り返した古い自分の欄で上書きしないか。通信はしない（タブの部屋は場面の中だけ） */ async net157() { const nap = ms => new Promise(r => setTimeout(r, ms)); for (let k = 0; k < 100 && (fxN > 0 || netPaceT); k++) await nap(100); const keep = { net, mySeat }, X = { ...S }, hid = []; net = { link: { state: X, setHidden(h) { hid.push(h); }, send() { return false; } }, oppName: '確かめ', ui: null }; netGuard157(); const early = S === X; netGuard157(); for (let k = 0; k < 30 && S !== X; k++) await nap(100); const fixed = S === X; net = keep.net; mySeat = keep.mySeat; netLag = null; netLagN = 0; render(); const nm = 't157-' + Math.random().toString(36).slice(2), A = tabRoom(nm, 'A'), B = tabRoom(nm, 'B'); let mine = null; const off = A.onPeers(ch => { const m = ch.peers.find(p => p.isMe); mine = m ? m.presence : null; }); await A.presence({ hid: true }); await nap(150); await A.presence({ ok: 1 }); await nap(150); const C = new BroadcastChannel('ygo-duel-room:' + nm); C.postMessage({ uid: 'A', p: { hid: true }, at: 1 }); await nap(1500); const echo = !!(mine && mine.hid); off(); C.close(); await A.leave(); await B.leave(); return { hidFix: hid.includes(false), early, fixed, echo }; } }, /* DEMO用：操作ガイドを開く（DEMOでは見たことを覚えない） */ openGuide(i) { openGuide(i || 0); }, /* 確かめ用：オンライン対戦の準備の窓を開く（スイッチ ONLINE が入っている時だけ） */ openNet() { if (ONLINE) openNet(); }, /* 確かめ用：オンライン対戦の席（0／1）と相手の名前で見た画面にする（通信はしない）。null で元にもどす */ previewSeat(seat, name) { if (seat == null) { mySeat = 0; net = null; } else { mySeat = seat; net = { link: null, oppName: name || '相手' }; $('#mode').value = 'hot'; } render(); }, get state() { return S; }, speak(t) { speak(t); }, act(a) { run(a); }, review(tr) { if (tr) trace = tr; showReview(); }, get cpu() { return { thinking: thinking === S, ready: !!ready, waiting: waiting.size, worker: !!worker, workerBroken, timer: cpuTimer, trace: trace.length }; }, load(s) { clearTimeout(cpuTimer); oppWait = null; glowDone.clear(); costShown.clear(); askNotes = []; heldAnims = []; dimDrop(); earlySig.clear(); S = s; history = []; selected = null; pick = []; lastLp = [s.players[0].lp, s.players[1].lp]; render(); } };
   if (opts.standalone) {
     window.claude?.hot?.snapshot?.(() => ({ v: 4, S, history: history.slice(-30), mode: $('#mode').value }));
     window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

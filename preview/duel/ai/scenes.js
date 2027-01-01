@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-1143-c43ee3a0df';
-import { CARD_POOL } from '../data/cardpool.js?v=20270101-1143-c43ee3a0df';
-import { DECKS } from '../data/decks.js?v=20270101-1143-c43ee3a0df';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-1245-ba8e7c1807';
+import { CARD_POOL } from '../data/cardpool.js?v=20270101-1245-ba8e7c1807';
+import { DECKS } from '../data/decks.js?v=20270101-1245-ba8e7c1807';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -32,7 +32,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
                                                                                    
                         
                                                                     
@@ -493,7 +493,8 @@ export const SCENES          = [
     id: 'speech-toast', title: 'CPUのセリフ（切り札への反応）の直後に「置けません」を出す（知らせは1つずつ・235番）', say: 'サイバー・ダーク・エッジを通常召喚（CPUが反応する）→ すぐ手札のもう1枚を上へ払う（置けません）',
     check: 'セリフと「置けません」が同時に見えない。セリフは2.4秒以上続けて読める',
     sides: [{ hand: ['6831', FILLER, FILLER] }, { hand: [FILLER] }],
-    steps: [{ name: 'サイバー・ダーク・エッジを通常召喚', spec: { do: 'summon', code: '6831' }, shots: [300, 1200] },
+    steps: [{ name: 'サイバー・ダーク・エッジを通常召喚', spec: { do: 'summon', code: '6831' }, shots: [300, 4000] },
+      { name: 'CPUの一言を列に並べる（切り札への反応と同じ道）', spec: { do: 'asksay', cpu: 'サイバー・ダーク・エッジかぁ……ちょっとピンチかも。' }, shots: [50] },
       { name: '手札のもう1枚を上へ払う（置けません）', spec: { do: 'flick', sel: '#hand0 > [data-uid]:nth-child(1)', fy: .5, dy: -260, hold: 60 }, shots: [300, 1500, 3000, 4500, 6000, 7500, 9000] }],
   },
   {
