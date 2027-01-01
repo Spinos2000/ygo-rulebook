@@ -213,9 +213,10 @@ async function main() {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping; return t; })();
   const cardR = Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, 0, 0)), cardU = { value: cardR }, ncardU = { value: 0 };   // 盤の上の札の画面の四角（大オベリスクはここだけ透かす）
   const stoneU = { cardR: cardU, ncard: ncardU, scr: { value: new THREE.Vector3(0, 0, 1) }, time: U.time, flick: U.flick, L: lightU, tc: { value: new THREE.Vector3(1.1, .78, .42) }, rune: { value: runeT } };
-  const stone = (kind, off) => new THREE.ShaderMaterial({ uniforms: { ...stoneU, kind: { value: kind }, off: { value: off }, glowK: { value: 0 }, alp: { value: 1 } },
-    vertexShader: `varying vec2 vuv; varying vec3 n, vl; uniform vec3 off; void main(){ vuv = uv; n = normal; vl = position + off; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec2 vuv; varying vec3 n, vl; uniform float time, flick, kind, glowK, alp; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune; uniform vec4 cardR[14]; uniform float ncard; uniform vec3 scr; ${NOISE}
+  const holoHp = { value: 0 };   // 階段・土台のホログラム（0＝まだ無い／1＝できあがり）：真ん中から外へ光の縁が広がり、光の線→石になる
+  const stone = (kind, off) => new THREE.ShaderMaterial({ uniforms: { ...stoneU, hp: holoHp, kind: { value: kind }, off: { value: off }, glowK: { value: 0 }, alp: { value: 1 } },
+    vertexShader: `varying vec2 vuv, vwp; varying vec3 n, vl; uniform vec3 off; void main(){ vuv = uv; n = normal; vl = position + off; vwp = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
+    fragmentShader: `varying vec2 vuv, vwp; varying vec3 n, vl; uniform float time, flick, kind, glowK, alp, hp; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune; uniform vec4 cardR[14]; uniform float ncard; uniform vec3 scr; ${NOISE}
       void main(){
         if (vl.z < -.002) discard;      // 地面の下は見せない（景色の面と別の層なので、ここで切る）
         vec3 N = normalize(n); vec3 Ld = normalize(vec3(-.45, .55, .62));
@@ -258,6 +259,8 @@ async function main() {
           float jn = min(abs(fract(vl.x / .46 + floor(vl.z / .3) * .5) - .5), abs(fract(vl.y / .46 + floor(vl.z / .3) * .5) - .5)); float jnt = 1. - .5 * (1. - smoothstep(.0, .05, jn)) * tr;   // 段の上にも、床と同じレンガの目地
           col = alb * jnt * (tr * (.5 + .52 * smoothstep(-1.5, .0, vl.z - 3.6)) + (1. - tr) * (.07 + .1 * dd)) * (.8 + .2 * ao) + vec3(1., .86, .55) * lip * .55 + vec3(1., .88, .6) * tr * (1. - smoothstep(.0, .06, ed)) * .35; }
         float alpha = alp;
+        if (stp || snd) { float f = hp * 11.7 - length(vwp); if (f < 0.) discard; float solid = smoothstep(.5, 2.6, f), fr = exp(-pow(f / .1, 2.)); float jn2 = stp ? min(abs(fract(vl.x / .46 + floor(vl.z / .3) * .5) - .5), abs(fract(vl.y / .46 + floor(vl.z / .3) * .5) - .5)) : 1.; float lines = max(1. - smoothstep(.0, .07, ed), 1. - smoothstep(.0, .05, jn2)); float scan = .5 + .5 * sin(vl.z * 50. + vwp.y * 8. - time * 9.);
+          vec3 hc = vec3(.08, .55, 1.3) * (.2 + .4 * scan) + vec3(.35, 1.3, 2.) * lines * 1.5; col = mix(hc + col * .12, col, solid) + vec3(.6, 1.6, 2.4) * fr * 1.6; alpha = alp * mix(.62, 1., solid); }
         if (obe) { float cov = 0.; vec2 fp = vec2(gl_FragCoord.x, scr.x * scr.y - gl_FragCoord.y) / scr.y; for (int i = 0; i < 14; i++) { if (float(i) < ncard) { vec4 rc = cardR[i]; vec2 dd2 = max(rc.xy - fp, fp - rc.zw); cov = max(cov, 1. - smoothstep(-6., 6., max(dd2.x, dd2.y))); } } alpha = alp * .96 * mix(1., .8, cov); }
         if (cap) col = vec3(.55, .92, 1.7) * (.85 + .3 * flick) * glowK + col * .15;
         gl_FragColor = vec4(col * alpha, alpha); }`, transparent: true });
@@ -270,28 +273,30 @@ async function main() {
     for (const [geo, kind] of parts) { if (sc > 1) geo.scale(OW, OW, sc); else if (idx >= 4) geo.scale(OSW, OSW, 1); else geo.scale(sc, sc, sc); const m = stone(kind, off); if (sc > 1) m.uniforms.alp.value = 1; mats.push(m); g.add(new THREE.Mesh(geo, m)); }
     g.position.set(x, y, -h); g.visible = false; tableM.add(g); risers.push({ g, idx, h, off, mats, delay, dur, x, y, sh }); return g; };
   TP.forEach((p, i) => addRiser(i, [[box(.62, .62, .26, 0), 0], [box(.42, .42, .5, .26), 0], [box(.5, .5, .1, .76), 0], [geoZ(new THREE.CylinderGeometry(.27, .17, .2, 14, 1, true), .86 + .1), 3], [box(.3, .3, .2, .76), 0]], p[0], p[1], TOP_Z, i * 160, 1100, TS));
-  OP.forEach((p, i) => addRiser(4 + i, [[box(.96, .96, .16, 0), 0], [box(.8, .8, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.34, .5, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.CylinderGeometry(.38, .42, .09, 4, 1), OB_H - .55 + .32 + .03, Math.PI / 4), 3], [geoZ(new THREE.ConeGeometry(.38, .62, 4, 1), OB_H - .55 + .32 + .09 + .31, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 3400, OS));
+  OP.forEach((p, i) => addRiser(4 + i, [[box(.96, .96, .16, 0), 0], [box(.8, .8, .16, .16), 0], [geoZ(new THREE.CylinderGeometry(.34, .5, OB_H - .55, 4, 10, true), .32 + (OB_H - .55) / 2, Math.PI / 4), 1], [geoZ(new THREE.CylinderGeometry(.38, .42, .09, 4, 1), OB_H - .55 + .32 + .03, Math.PI / 4), 3], [geoZ(new THREE.ConeGeometry(.38, .62, 4, 1), OB_H - .55 + .32 + .09 + .31, Math.PI / 4), 2]], p[0], p[1], OB_H, 0, 4400, OS));
 
   // ---------- 盤の四方から外へ下りる石の階段（盤を高い台に見せる）：盤と同じ座標・同じ組（tableM）に付く ----------
   const stairG = new THREE.Group(), stairMats = [], stairMat = stone(4, new THREE.Vector3(0, 0, .3 * 12)); stairMats.push(stairMat); stairG.visible = false; tableG.add(stairG); let lastZB = 0, stairKey = '', lastStair = 0, lastCards = 0;
   const stairDecor = new THREE.Group(); stairG.add(stairDecor); const sandMat = stone(5, new THREE.Vector3(0, 0, 3.4)); stairMats.push(sandMat);
-  const groundU = { ro: { value: new THREE.Vector2(5, 5) }, alp: { value: 0 } };
+  const groundU = { hp: holoHp, ro: { value: new THREE.Vector2(5, 5) }, alp: { value: 0 } };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShaderMaterial({ uniforms: groundU, transparent: true, depthWrite: true,
     vertexShader: 'varying vec2 vp; void main(){ vp = position.xy; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 vp; uniform vec2 ro; uniform float alp; ${NOISE}
-      void main(){ vec2 q = max(abs(vp) - ro, 0.); float dist = length(q); float a = (1. - smoothstep(.0, 2.6, dist)) * alp; float g1 = fbm(vp * 1.7), rp = sin(vp.x * 6. + vp.y * 2. + g1 * 7.) * .5 + .5;
+    fragmentShader: `varying vec2 vp; uniform vec2 ro; uniform float alp, hp; ${NOISE}
+      void main(){ vec2 q = max(abs(vp) - ro, 0.); float dist = length(q); float a = (1. - smoothstep(.0, 2.6, dist)) * alp * smoothstep(.0, 2.6, hp * 11.7 - length(vp)); float g1 = fbm(vp * 1.7), rp = sin(vp.x * 6. + vp.y * 2. + g1 * 7.) * .5 + .5;
         vec3 c = mix(vec3(.62, .46, .26), vec3(.92, .74, .46), g1 * .7 + rp * .2 + noise(vp * 18.) * .15) * (.8 + .15 * smoothstep(.0, 2., dist)); gl_FragColor = vec4(c * a, a); }` })); ground.renderOrder = -2; ground.frustumCulled = false; stairG.add(ground); stairMats.push({ uniforms: groundU });
-  const brickU = { bb: { value: new THREE.Vector4(0, 0, 8, 8) }, pl: { value: new THREE.Vector4(0, 0, 3.6, .9) }, Z: { value: Array.from({ length: 32 }, () => new THREE.Vector4(0, 0, 0, 0)) }, alp: { value: 0 } };
+  const brickU = { hp: holoHp, time: U.time, bb: { value: new THREE.Vector4(0, 0, 8, 8) }, pl: { value: new THREE.Vector4(0, 0, 3.6, .9) }, Z: { value: Array.from({ length: 32 }, () => new THREE.Vector4(0, 0, 0, 0)) }, alp: { value: 0 } };
   const brick = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: brickU, transparent: true, depthWrite: true,
     vertexShader: 'varying vec2 vp; uniform vec4 bb; void main(){ vp = bb.xy + position.xy * bb.zw; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position.xy * bb.zw / vec2(1.) / bb.zw * vec2(1.), 0., 1.); }',
-    fragmentShader: `varying vec2 vp; uniform vec4 bb, pl, Z[32]; uniform float alp; ${NOISE}
+    fragmentShader: `varying vec2 vp; uniform vec4 bb, pl, Z[32]; uniform float alp, hp, time; ${NOISE}
       void main(){ vec2 p = vp; float row = floor(p.y / .3); float bxv = p.x / .46 + row * .5 + hash(vec2(row, 2.)) * .5; vec2 id = vec2(floor(bxv), row); vec2 f = vec2(fract(bxv), fract(p.y / .3));
         float md = min(min(f.x, 1. - f.x) * .46, min(f.y, 1. - f.y) * .3); float mortar = smoothstep(.0, .03, md); float bh = hash(id); float gr = fbm(p * 5.) * .6 + noise(p * 24.) * .25;
         vec3 c = mix(vec3(.76, .58, .32), vec3(1., .88, .64), bh * .5 + gr * .5) * (.8 + .38 * hash(id + 3.)) * (.22 + .78 * mortar) * 1.08; c *= 1. + .35 * (1. - smoothstep(.0, .07, md)) * mortar;
         float zd = 0.; for (int i = 0; i < 32; i++) { vec2 d = max(abs(p - Z[i].xy) - Z[i].zw, 0.); zd = max(zd, (1. - smoothstep(.0, .1, length(d))) * step(.01, Z[i].z)); } c *= 1. - .42 * zd;
         float ed2 = min(bb.z * .5 - abs(p.x - bb.x), bb.w * .5 - abs(p.y - bb.y)); c *= .72 + .28 * smoothstep(.0, .6, ed2);   // 盤のふちは、段の影で少し暗く（床から階段へ自然につなぐ）
         vec2 q = abs(p - (pl.xy + vec2(0., -.3))) - pl.zw * .5; float sd = length(max(q, 0.)) + min(max(q.x, q.y), 0.); c *= 1. - .78 * (1. - smoothstep(-.1, .7, sd));
-        gl_FragColor = vec4(c * alp, alp); }` })); { let zi = 0; for (const [e, rc] of zoneFlat) { if (!e.dataset || !(e.dataset.zone || e.dataset.pile) || zi >= 32) continue; const l = toLocal(rc); if (Math.abs(l.y) > 3.4) continue; brickU.Z.value[zi++].set(l.x, l.y, l.w / 2, l.h / 2); } }
+        float hf = hp * 11.7 - length(vp); if (hf < 0.) discard; float solid = smoothstep(.5, 2.6, hf), fr = exp(-pow(hf / .1, 2.)); float scan = .5 + .5 * sin(p.y * 40. - time * 9. + p.x * 2.);
+        vec3 hc = vec3(.08, .55, 1.3) * (.2 + .4 * scan) + vec3(.35, 1.3, 2.) * (1. - mortar) * 1.5; c = mix(hc + c * .12, c, solid) + vec3(.6, 1.6, 2.4) * fr * 1.6; float aa = alp * mix(.62, 1., solid);
+        gl_FragColor = vec4(c * aa, aa); }` })); { let zi = 0; for (const [e, rc] of zoneFlat) { if (!e.dataset || !(e.dataset.zone || e.dataset.pile) || zi >= 32) continue; const l = toLocal(rc); if (Math.abs(l.y) > 3.4) continue; brickU.Z.value[zi++].set(l.x, l.y, l.w / 2, l.h / 2); } }
   brick.renderOrder = -9; brick.material.depthTest = false; brick.frustumCulled = false; brick.visible = false; tableG.add(brick);
   const buildStairs = () => {   // 盤の外わく：その時の置き場を、盤を平らにして測り直す（大きさはぶれるので、中心と間隔の比で決める）
     const t = board.style.transform, tr0 = board.style.transition; board.style.transition = 'none'; board.style.transform = 'none'; const rs = new Map(); for (const z of root.querySelectorAll('#board [data-zone], #board [data-pile]')) rs.set(z, z.getBoundingClientRect()); board.style.transform = t; void board.offsetWidth; board.style.transition = tr0;
@@ -401,7 +406,8 @@ async function main() {
     [0, 1].forEach(i => { const r = riseK(4 + i); if (!r) return; const gx = (g.x + (i ? 1 : -1) * (g.w * .47)) / K + (i ? 1 : -1) * (.6 * OW + .06), gy = g.y / K; if (Math.abs(r.x - gx) < 1e-4 && Math.abs(r.y - gy) < 1e-4) return;
       r.x = gx; r.y = gy; r.g.position.x = gx; r.g.position.y = gy; r.off.copy(r.g.position); r.sh.position.set(gx, gy, .015); RV[4 + i].x = gx; RV[4 + i].y = gy; LV[4 + i].x = gx; LV[4 + i].y = gy; }); };
   const riseK = i => risers.find(r => r.idx === i);
-  const setRise = (i, p) => { if (i === 4) { if (p > .001) buildStairs(); stairG.visible = p > .001; brick.visible = p > .001; mat.style.display = p > .001 ? 'none' : ''; brickU.alp.value = Math.min(1, p * 1.5); stairMats.forEach(m => { m.uniforms.alp.value = Math.min(1, p * 1.5); }); } const r = riseK(i); if (!r) return; RV[i].z = p; r.g.visible = p > .001; r.sh.visible = p > .001; r.sh.material.opacity = Math.min(1, p * 1.5); r.g.position.z = -r.h * (1 - p); r.off.copy(r.g.position); };
+  const setStairs = p => { if (p > .001) buildStairs(); stairG.visible = p > .001; brick.visible = p > .001; mat.style.display = p > .001 ? 'none' : ''; holoHp.value = p; brickU.alp.value = p > .001 ? 1 : 0; stairMats.forEach(m => { m.uniforms.alp.value = p > .001 ? 1 : 0; }); };
+  const setRise = (i, p) => { const r = riseK(i); if (!r) return; RV[i].z = p; r.g.visible = p > .001; r.sh.visible = p > .001; r.sh.material.opacity = Math.min(1, p * 1.5); r.g.position.z = -r.h * (1 - p); r.off.copy(r.g.position); };
   // 燃える縁の火の粉（先輩 01-01：炎っぽく）：縁の半径のまわりから、細かい火の粉が立ちのぼって消える（全部 GPU で動く）
   const EMN = 240, emSd = new Float32Array(EMN * 4); for (let i = 0; i < EMN * 4; i++) emSd[i] = Math.random();
   const emG = new THREE.BufferGeometry(); emG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(EMN * 3), 3)); emG.setAttribute('sd', new THREE.BufferAttribute(emSd, 4));
@@ -416,7 +422,7 @@ async function main() {
       gl_FragColor = vec4(mix(vec3(1., .88, .45), vec3(1., .3, .04), vh) * a * 1.8, a); }` }));
   embers.frustumCulled = false; embers.renderOrder = 9; tableH.add(embers);
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
-  const hideAll = () => { risers.forEach(r => setRise(r.idx, 0)); torches.forEach((_, i) => setFlame(i, 0)); LV[4].w = LV[5].w = LV[6].w = 0; summonFlame.visible = false; ringBig.visible = false; ringMe.visible = false; tombCard.visible = false; matPlane.visible = false; mist.forEach(m => { m.visible = false; }); dust.visible = false; risers.forEach(r => r.mats.forEach(m => { m.uniforms.glowK.value = 0; })); };
+  const hideAll = () => { setStairs(0); risers.forEach(r => setRise(r.idx, 0)); torches.forEach((_, i) => setFlame(i, 0)); LV[4].w = LV[5].w = LV[6].w = 0; summonFlame.visible = false; ringBig.visible = false; ringMe.visible = false; tombCard.visible = false; matPlane.visible = false; mist.forEach(m => { m.visible = false; }); dust.visible = false; risers.forEach(r => r.mats.forEach(m => { m.uniforms.glowK.value = 0; })); };
   const STEPS = {
     1() { state = 1; tw.length = 0; resetClones(); hideAll(); U.G.value = 0; U.D.value = 0; matU.wave.value.z = -9; setF(0, 0); setUi(); },
     2() {
@@ -425,20 +431,24 @@ async function main() {
       // 先輩 01-01：魔法陣と、フィールド魔法の札がもう一度出る所は無し。窓を閉じたら：① 盤の中心から水がにじむように赤い光が広がる → ② どんどん砂漠になる → ③ 画面が大きく揺れながら、オベリスクがゆっくり生える
       fxBurst(0, 0, 0, 1.2, 14);
       tween(4200, p => { U.G.value = p; emU.rg.value = p * 9; emU.on.value = p < .85 ? 1 : Math.max(0, 1 - (p - .85) / .15); U.D.value = Math.max(0, (p - .2) / .8); setF(U.G.value, U.D.value); matU.wave.value.z = -9; }, () => { U.G.value = 1; U.D.value = 1; emU.on.value = 0; });
-      setTimeout(() => {
-        const fe = win.frameElement; if (fe) fe.animate(Array.from({ length: 40 }, (_, k) => { const a = Math.pow(1 - k / 39, 1.3) * 16, ph = k * 2.4; return { transform: `translate(${Math.sin(ph * 1.7) * a}px, ${Math.cos(ph * 2.3) * a * .8}px) scale(1.04)` }; }), { duration: 3600, easing: 'linear' });   // 大きな揺れ（だんだん静まる）
-        risers.forEach(r => { setTimeout(() => {
-          fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.5 : .8, 6);
-          let puffed = false, landed = false;
-          tween(r.dur, p => { const e = p < .12 ? eio(p / .12) * .04 : .04 + .96 * eio(seg(p, .12, 1)); setRise(r.idx, e); r.mats.forEach(m => { m.uniforms.glowK.value = seg(p, .35, 1); });
-            const jit = (p < .2 ? .012 * Math.sin(p * 400) : 0) + (p > .9 ? .05 * Math.sin(p * 520) * (1 - seg(p, .9, 1)) : 0); r.g.position.x = r.x + jit * (r.idx > 3 ? 1.4 : 1);
-            if (!puffed && p > .45) { puffed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.1 : .6, 10); } if (!landed && p > .92) { landed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.9 : 1, 4); }
-            if (r.idx > 3) LV[r.idx].w = seg(p, .5, 1) * 1.6; else setFlame(r.idx, seg(p, .75, 1)); });
-        }, r.delay + (r.idx > 3 ? 0 : 900)); });
-      }, 4400);
+      // 先輩 01-01：① 炎がジリジリ砂漠に（上）→ ② ホログラムのように階段と土台が出る（小刻みに揺れる）→ ③ オベリスクがゆっくり生える（小刻みに揺れる）
+      const shake = (ms, amp) => { const fe = win.frameElement; if (!fe) return; const n = Math.round(ms / 34); fe.animate(Array.from({ length: n + 1 }, (_, k) => { const env = Math.min(1, k / 6, (n - k) / 6), ph = k * 2.7; return { transform: `translate(${Math.sin(ph * 1.9) * amp * env}px, ${Math.cos(ph * 2.6) * amp * .8 * env}px) scale(1.012)` }; }), { duration: ms, easing: 'linear' }); };
+      const grow = r => { fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.5 : .8, 6);
+        let puffed = false, landed = false;
+        tween(r.dur, p => { const e = p < .12 ? eio(p / .12) * .04 : .04 + .96 * eio(seg(p, .12, 1)); setRise(r.idx, e); r.mats.forEach(m => { m.uniforms.glowK.value = seg(p, .35, 1); });
+          const jit = (p < .2 ? .012 * Math.sin(p * 400) : 0) + (p > .9 ? .05 * Math.sin(p * 520) * (1 - seg(p, .9, 1)) : 0); r.g.position.x = r.x + jit * (r.idx > 3 ? 1.4 : 1);
+          if (!puffed && p > .45) { puffed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.1 : .6, 10); } if (!landed && p > .92) { landed = true; fxBurst(r.x, r.y, 1, r.idx > 3 ? 1.9 : 1, 4); }
+          if (r.idx > 3) LV[r.idx].w = seg(p, .5, 1) * 1.6; else setFlame(r.idx, seg(p, .75, 1)); }); };
+      setTimeout(() => {   // ② ホログラム：階段・床・土台が、真ん中から外へ光の縁で組み上がる。そのあと四隅の松明の台
+        shake(3400, 2.6); tween(3400, p => { setStairs(p); }, () => setStairs(1));
+        risers.filter(r => r.idx < 4).forEach(r => setTimeout(() => grow(r), 2000 + r.idx * 160));
+      }, 4200);
+      setTimeout(() => {   // ③ オベリスクがゆっくり生える
+        shake(4600, 3.2); risers.filter(r => r.idx > 3).forEach(r => setTimeout(() => grow(r), r.delay));
+      }, 7900);
     },
     3() {
-      if (state < 2) { STEPS[2](); setTimeout(STEPS[3], 9000); return; }
+      if (state < 2) { STEPS[2](); setTimeout(STEPS[3], 12800); return; }
       state = 3; setUi();
       const zone = myZones().filter(empty).sort((a, b) => Math.abs(toLocal(zoneFlat.get(a)).x - .5) - Math.abs(toLocal(zoneFlat.get(b)).x - .5))[0] || myZones()[3]; if (!zone) return;
       const lz = toLocal(zoneFlat.get(zone)), c = placeCard(zone, '#board [data-zone^="0:mz"] [data-uid]:not(.back)') || placeCard(zone, '#board [data-uid]:not(.back)');
@@ -458,13 +468,13 @@ async function main() {
       c.animate([{ transform: 'translateY(160px) scale(1.15)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.2,.8,.3,1)' });
     },
     5() {
-      if (state < 2) { STEPS[2](); setTimeout(STEPS[5], 9200); return; }
+      if (state < 2) { STEPS[2](); setTimeout(STEPS[5], 13000); return; }
       state = 5; setUi();
       // 破壊：松明が消え → 塔が砕けて沈み → 砂丘が中心へ縮み → 方眼が消えて、元のマットに戻る
       risers.forEach(r => fxBurst(r.x, r.y, 1, 1.4, 6));
       ringBig.visible = true; ringBig.position.set(0, 0, .015);
       tween(900, p => { const s = 1 - p; for (let i = 0; i < 4; i++) setFlame(i, s); LV[4].w = LV[5].w = 1.6 * s; });
-      tween(1500, p => { const e = eio(seg(p, .1, 1)); risers.forEach(r => { setRise(r.idx, 1 - e); r.mats.forEach(m => { m.uniforms.glowK.value = 1 - e; }); }); ringBig.material.uniforms.a.value = (1 - p) * .6 * seg(p, 0, .1); ringBig.scale.setScalar(2 - p * 1.6); ringBig.material.uniforms.spin.value = -p * 1.4; });
+      tween(1500, p => { const e = eio(seg(p, .1, 1)); setStairs(1 - e); risers.forEach(r => { setRise(r.idx, 1 - e); r.mats.forEach(m => { m.uniforms.glowK.value = 1 - e; }); }); ringBig.material.uniforms.a.value = (1 - p) * .6 * seg(p, 0, .1); ringBig.scale.setScalar(2 - p * 1.6); ringBig.material.uniforms.spin.value = -p * 1.4; });
       tween(2200, p => { U.D.value = 1 - eio(seg(p, .15, 1)); setF(1, U.D.value); }, () => { U.D.value = 0; });
       setTimeout(() => tween(1400, p => { U.G.value = 1 - eio(p); setF(U.G.value, 0); }, () => { hideAll(); U.G.value = 0; setF(0, 0); }), 1900);
     },
