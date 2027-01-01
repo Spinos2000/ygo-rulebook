@@ -1,4 +1,4 @@
-// 王家の眠る谷－ネクロバレーの演出（デモ）：フィールド魔法テンプレを写して作った。酷暑の砂漠の谷（強い日差し・熱い砂・陽炎）／フィールドオブジェクト＝左右の崖と岩の階段・祈りの台／サブオブジェクト＝小さい墓守の石像と橙の火の灯籠／メインオブジェクト＝中央UI左右の巨大な墓守の石像／テーマカラー＝砂金色。揺れは無し。WebGLの面は1つ（層は2Dに写す）。
+// 王家の眠る谷－ネクロバレーの演出（デモ）：フィールド魔法テンプレを写して作った。酷暑の砂漠の谷（強い日差し・熱い砂・陽炎）／フィールドオブジェクト＝左右の崖と岩の階段・祈りの台／サブオブジェクト＝同じ意匠の小さい柱（上にオレンジの炎）／メインオブジェクト＝中央UI左右のエジプトの太い円柱（パピルスの柱頭・ヒエログリフの浮き彫り）／テーマカラー＝砂金色。揺れは無し。WebGLの面は1つ（層は2Dに写す）。
 // 【札ごと】の目印（先輩の呼び名で。検索して替える所）：①背景（砂漠の大地）＝LOOKS（色）・matPlane の sand・HS・sky（床の景色）・光の広がり方／②フィールドオブジェクト（階段と土台）＝stairDecor・階段まわり／③サブオブジェクト（小さいオベリスクと炎）＝TP（置き場）・addRiser（小物の形）／④メインオブジェクト（大きなオベリスク・中央UIの左右）＝OP（置き場）・addRiser（大物の形）／共通＝CARD（札の番号・手札）・STEPS[2]（段の秒数・12秒前後）・夜の色 vec3(.34,.44,.72)（5. 落ち着く）。サブ・メインに当たる物が無さそうな札でも、4つ必ず作る。ホログラムの線はどの札でも青。
 // 変えない所（どの札でも同じ）：窓を閉じる→盤が変わる→ホログラム（線→色）→大物が生える→灯り→夜 の段の作り／gInv・setStairs・hz/cz（ホログラム）／FD（炎のフェード）／matPlane.depthTest=false（盤が青くならない）／shake（小刻み）。
 // 元の陵墓の説明：景色は卓の奥ではなく、プレイマットと同じ座標軸（26度に傾いた面）に描く。
@@ -128,7 +128,7 @@ async function main() {
 
   // ---------- 共通の値 ----------
   const U = { time: { value: 0 }, FD: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
-  const OSW = .82, TS = 1.15, OS = 1.0, OW = .9, TOP_Z = 1.95 * TS, OB_H = 3.8 * OS;   // OS＝オベリスクの高さの倍率・OW＝太さの倍率   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
+  const OSW = .82, TS = 1.15, OS = 1.0, OW = .9, TOP_Z = 1.95 * TS, OB_H = 4.3 * OS;   // OS＝オベリスクの高さの倍率・OW＝太さの倍率   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
   // 小さい塔＝山札とエクストラデッキの置き場の下（自分・相手の4つ）。大きなオベリスク＝中央UI（LPの台とフェイズの帯）のすぐ左右
   const pileAt = q => { const e = root.querySelector('#board [data-pile="' + q + '"]'), rc = e && zoneFlat.get(e); return rc ? toLocal(rc) : null; };
@@ -148,7 +148,7 @@ async function main() {
   const matPlane = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.ShaderMaterial({ uniforms: matU, depthWrite: true,
     vertexShader: `varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec2 q; uniform float time, FD, G, D, flick, gridK, sandK, bh; uniform vec3 tc, wave; uniform vec4 L[7]; uniform vec4 R[6]; ${NOISE}
-      float HS(vec2 p){ p.x += sin(p.y * 4.2 + time * 2.3 + p.x * .7) * .07 * (.4 + .6 * smoothstep(0., 12., p.y)); float v = p.y * .3 + sin(p.x * .21 + 1.) * 1.3 + fbm(p * .11) * 2.6; float f = fract(v);
+            float HS(vec2 p){ p.x += sin(p.y * 4.2 + time * 2.3 + p.x * .7) * .07 * (.4 + .6 * smoothstep(0., 12., p.y)); float v = p.y * .3 + sin(p.x * .21 + 1.) * 1.3 + fbm(p * .11) * 2.6; float f = fract(v);
         float h = f < .78 ? pow(f / .78, 1.5) : pow((1. - f) / .22, .8); h = h * h * (3. - 2. * h);                  // 風上はゆるく・風下は急な、砂丘の稜線
         float rp = sin(p.y * 5. + fbm(p * 1.3 + vec2(-time * .05, 0.)) * 6.); return h * .5 + rp * .03 * (1. - h * .6) + noise(p * 6.) * .03; }
       vec3 lightAt(vec3 N, vec3 P, vec4 l, vec3 col){ vec3 v = l.xyz - P; float d = length(v); v /= d; return col * max(dot(N, v), 0.) * l.w / (1. + d * d * .32); }
@@ -224,14 +224,36 @@ async function main() {
   const stone = (kind, off, tr = 0) => new THREE.ShaderMaterial({ uniforms: { ...stoneU, trk: { value: tr }, hp: holoHp, cq: holoCq, hz: { value: 99 }, cz: { value: 99 }, gInv: gInvU, kind: { value: kind }, off: { value: off }, glowK: { value: 0 }, alp: { value: 1 } },
     vertexShader: `varying vec2 vuv, vwp; varying vec3 n, vl; uniform vec3 off; uniform mat4 gInv; uniform float time, kind; void main(){ vuv = uv; n = normal; vl = position + off; vwp = (gInv * modelMatrix * vec4(position, 1.)).xy; vec4 wp = modelMatrix * vec4(position, 1.); float hzf = (kind > 6.5 && kind < 7.5) || kind > 8.5 ? 1. : 0.; wp.x += sin(time * 2.7 + wp.z * 8. + wp.y * 3.) * .032 * hzf * (.35 + .65 * smoothstep(.0, 2.5, vl.z)); wp.z += sin(time * 2.1 + wp.x * 5.) * .012 * hzf; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `varying vec2 vuv, vwp; varying vec3 n, vl; uniform float time, flick, kind, glowK, alp, hp, cq, hz, cz, trk; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune; uniform vec4 cardR[14]; uniform float ncard; uniform vec3 scr; ${NOISE}
+      float glyphH(vec2 uv){ vec2 id = floor(uv), f = fract(uv) - .5; float h = hash(id), pr = hash(id + 7.3), m = 0.;
+        if (pr < .16 || abs(f.x) > .42 || abs(f.y) > .42) return 0.;
+        if (h < .16) m = 1. - smoothstep(.05, .085, abs(length(f) - .26));                                                     // 円・太陽
+        else if (h < .32) m = max(1. - smoothstep(.05, .08, abs(f.x)) * step(abs(f.y), .36), 0.) * step(abs(f.x), .08) * step(abs(f.y), .34) + step(length(f - vec2(0., .28)), .1);   // 棒と点
+        else if (h < .48) m = max(1. - smoothstep(.04, .075, abs(length(f * vec2(1., 1.9)) - .3)), step(length(f * vec2(1., 1.9)), .12));   // 目
+        else if (h < .62) m = step(abs(f.y - sin(f.x * 11.) * .09 - .14), .05) + step(abs(f.y - sin(f.x * 11.) * .09 + .12), .05) * step(abs(f.x), .34);   // 波
+        else if (h < .76) m = step(abs(f.x), .06) * step(abs(f.y + .08), .3) + step(abs(f.y - .08), .06) * step(abs(f.x), .26) + (1. - smoothstep(.04, .075, abs(length(f - vec2(0., .24)) - .13)));   // アンク
+        else if (h < .88) m = step(abs(f.x) * 1.1, .3 - (f.y + .3) * .5) * step(-.3, f.y) * step(f.y, .3) * (1. - step(abs(f.x), .06) * step(f.y, .1));   // 三角・鳥
+        else m = step(abs(f.x), .26) * step(abs(f.y), .05) + step(abs(f.x), .05) * step(abs(f.y), .3) * step(.0, f.x) + step(abs(f.y + .22), .05) * step(abs(f.x), .16);   // 王のしるし
+        return clamp(m, 0., 1.); }
       void main(){
         if (vl.z < -.002) discard;      // 地面の下は見せない（景色の面と別の層なので、ここで切る）
         vec3 N = normalize(n); vec3 Ld = normalize(vec3(-.45, .55, .62));
-        bool obe = kind > .5 && kind < 2.5, cap = false, gold = kind > 2.5 && kind < 3.5, stp = kind > 3.5 && kind < 4.5, snd = kind > 4.5 && kind < 6.5, rock = kind > 6.5 && kind < 7.5, vdk = kind > 7.5 && kind < 8.5, carv = kind > 8.5;
+        bool obe = kind > .5 && kind < 2.5, cap = false, gold = kind > 2.5 && kind < 3.5, stp = kind > 3.5 && kind < 4.5, snd = kind > 4.5 && kind < 6.5, rock = kind > 6.5 && kind < 7.5, vdk = kind > 7.5 && kind < 8.5, carv = kind > 8.5, colm = kind > 9.5;
         vec2 fu = obe ? vec2(fract(vuv.x * 4.), vuv.y) : vuv; float ed = min(min(fu.x, 1. - fu.x), obe ? 1. : min(fu.y, 1. - fu.y));
         vec3 alb; float rough = 0.; float lnm = 1. - smoothstep(.0, .045, ed);
         if (gold) { alb = vec3(.95, .68, .25); rough = 1.; }
-        else if (carv) {   // 彫った砂岩：きめの細かい黄土色・浅い彫りの帯・石の粒
+        else if (colm) {   // エジプトの柱：砂岩の肌・円周にそった縦の帯・ヒエログリフの浮き彫り（凹凸の陰影）・パピルスの柱頭のひだ
+          float ang = atan(n.y, n.x), rad = kind > 11.5 ? .24 : .41, cell = kind > 11.5 ? .1 : .21, cap = kind > 10.5 && kind < 11.5 ? 1. : 0.;
+          vec2 uv = vec2(ang * rad, vl.z) / cell; float side = step(abs(n.z), .5), e = .06;
+          float band = smoothstep(.0, .1, abs(fract(uv.y / 9. + .5) - .5) - .012) * step(.5, fract(uv.y / 9. + .5) + .6);
+          float hg0 = glyphH(uv), hg1 = glyphH(uv + vec2(e, 0.)), hg2 = glyphH(uv + vec2(0., e)); float inB = side * (1. - cap);
+          float fr = smoothstep(.0, .12, abs(fract(uv.x / 3.) - .5) - .47) ;   // 縦の枠の溝
+          float hh = hg0 * inB; vec3 T = normalize(vec3(-n.y, n.x, 0.)), Bv = vec3(0., 0., 1.);
+          float du = (hg1 - hg0) / e * inB, dv = (hg2 - hg0) / e * inB;
+          float g1 = fbm(vec2(ang * 6., vl.z * 5.)), g2 = noise(vec2(ang * 60., vl.z * 40.));
+          alb = mix(vec3(.78, .62, .42), vec3(.96, .82, .6), g1 * .6 + g2 * .3) * (1. - .5 * hh) * (1. - .3 * fr * inB);
+          float rib = cap * (sin(ang * 14.) * .5 + .5); alb *= 1. - .22 * rib; float rdu = cap * cos(ang * 14.) * 2.2;
+          N = normalize(N - T * (du * .55 + rdu * .3) - Bv * dv * .55 + (vec3(noise(vl.yz * 25.), noise(vl.xz * 25.), noise(vl.xy * 25.)) - .5) * .18);
+        } else if (carv) {   // 彫った砂岩：きめの細かい黄土色・浅い彫りの帯・石の粒
           float g1 = fbm(vl.xy * 5. + vl.z * 3.), g2 = noise(vl.xy * 60. + vl.z * 30.), gv = smoothstep(.42, .5, abs(fract(vl.z * 3.3) - .5)), fd = smoothstep(.0, .05, abs(fract(vl.x * 9. + vl.y * 9.) - .5));
           alb = mix(vec3(.8, .68, .5), vec3(.98, .88, .7), g1 * .6 + g2 * .3) * 1.15 * (1. - .22 * gv) * (.93 + .1 * fd); N = normalize(N + (vec3(noise(vl.yz * 30.), noise(vl.xz * 30.), noise(vl.xy * 30.)) - .5) * .25);
         } else if (rock || vdk) {   // 谷の岩：色の違う地層の帯・縦の割れ・欠け・上面の乾いた砂
@@ -300,18 +322,16 @@ async function main() {
   const rockGeo = (w, d, h, z, dx, dy, seed, rz = 0) => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), zz = p.getZ(i), n = Math.sin(x * 3.1 + seed) * Math.sin(y * 2.7 + seed * 1.7) * .2 + Math.sin(zz * 4.3 + seed * .7 + x * 2.) * .12 + Math.sin((x + y) * 7. + seed) * .06 + Math.sin(zz * 11. + x * 5. + seed) * .03, f = 1 + n; p.setXYZ(i, x * f, y * f, zz * f); }
     g.scale(w / 2, d / 2, h); if (rz) g.rotateZ(rz); g.translate(dx, dy, z); { const nm = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i) - dx, y = p.getY(i) - dy, zq = p.getZ(i), nx = x / (w * w / 4), ny = y / (d * d / 4), nz = (zq - z) / (h * h), l = Math.hypot(nx, ny, nz) || 1; nm[i * 3] = nx / l; nm[i * 3 + 1] = ny / l; nm[i * 3 + 2] = nz / l; } g.setAttribute('normal', new THREE.BufferAttribute(nm, 3)); } return g; };
-  // 墓守の石像：台座・長い衣と金の帯・広い肩と金の首飾り・胸で交差する王のつえ・たれる頭巾（ネメス）・金のひたいと蛇の飾り。正面はプレイヤー側
-  const guardian = (k, lantern) => { const R = (w, d, h, z, dx = 0, dy = 0) => rg(w * k, d * k, h * k, z * k, dx * k, dy * k); const P = [
-    [R(1.05, .72, .2, 0), 9], [R(.84, .52, .26, .2), 9],                                         // 台座（2段）
-    [R(.6, .4, 1.5, .46), 9], [R(.74, .5, .12, .46), 9], [R(.68, .44, .1, 1.5), 3],               // 長い衣・すそ・金の帯
-    [R(.5, .34, .9, 1.96), 9], [R(1.22, .46, .34, 2.56), 9], [R(.84, .5, .1, 2.5), 3],              // 胴・広い肩・金の首飾り
-    [R(.2, .3, .95, 1.74, -.55), 9], [R(.2, .3, .95, 1.74, .55), 9],                              // 両腕
-    [R(.06, .08, .8, 1.98, -.13, -.22), 3], [R(.06, .08, .8, 1.98, .13, -.22), 3],                // 胸で交差する金のつえ
-    [R(.2, .2, .14, 2.9), 9], [R(.36, .3, .44, 3.04), 9], [R(.74, .56, .36, 3.24), 9], [R(.2, .36, .9, 2.5, -.5, .04), 9], [R(.2, .36, .9, 2.5, .5, .04), 9],   // 首・顔・大きな頭巾・たれる布
-    [R(.48, .06, .08, 3.34, 0, -.24), 3], [R(.08, .06, .2, 3.5, 0, -.27), 3], [R(.5, .4, .14, 3.6), 9]];   // 金のひたい・蛇の飾り・かんむり
-    if (lantern) P.push([geoZ(new THREE.CylinderGeometry(.3 * k * 1.6, .2 * k * 1.6, .16 * k * 1.6, 14, 1, true), 3.68 * k + .08 * k * 1.6), 3]); return P; };
-  TP.forEach((p, i) => addRiser(i, guardian(.5, true), p[0], p[1], TOP_Z, i * 160, 1100, TS));   // サブ：小さい石像（頭の上に灯籠）
-  OP.forEach((p, i) => addRiser(4 + i, guardian(1, false), p[0], p[1], OB_H, 0, 4400, 1));         // メイン：中央UI左右の巨大な石像
+  // エジプトの柱（カルナック神殿のような太い円柱）：丸い台座・二段の足・ヒエログリフの浮き彫りの柱身・金の輪・パピルスの柱頭・平らな冠石。k＝大きさ、shaftKind＝柱身の石（10大・12小）
+  const column = (k, shaftKind, bowl) => { const C = (rt, rb, h, z, kind, seg = 28) => [geoZ(new THREE.CylinderGeometry(rt * k, rb * k, h * k, seg, 1, false), (z + h / 2) * k), kind]; const P = [
+    C(.6, .64, .16, 0, 9), C(.54, .58, .16, .16, 9), C(.48, .54, .1, .32, 9),                      // 丸い台座（三段）
+    C(.42, .47, 2.55, .42, shaftKind, 32),                                                          // 太い柱身：全面にヒエログリフの浮き彫り
+    C(.5, .5, .1, 2.97, 9), [geoZ(new THREE.CylinderGeometry(.47 * k, .47 * k, .05 * k, 28, 1, false), 3.06 * k), 3], C(.44, .46, .2, 3.07, 9),   // 柱身の上の帯・金の輪・首
+    C(.8, .44, .78, 3.27, 11, 36),                                                                 // 開いたパピルスの柱頭
+    C(.56, .56, .14, 4.05, 9, 28)];                                                                  // 冠石
+    if (bowl) P.push([geoZ(new THREE.CylinderGeometry(.34 * k * 1.3, .2 * k * 1.3, .16 * k * 1.3, 14, 1, true), 4.2 * k + .08 * k * 1.3), 9]); return P; };
+  TP.forEach((p, i) => addRiser(i, column(.42, 12, true), p[0], p[1], TOP_Z, i * 160, 1100, TS));   // サブ：同じ意匠の小さい柱（上にオレンジの炎）
+  OP.forEach((p, i) => addRiser(4 + i, column(1, 10, false), p[0], p[1], OB_H, 0, 4400, 1));         // メイン：中央UI左右の太い円柱
   // フィールドオブジェクト（崖）：層のある岩肌の岩山。PCは盤の左右、スマホ幅は画面の上の角（左右が画面に入らないため）
   { const BHh = BH, TPtop = Math.max(...TP.map(q => q[1])), narrow = TX < 3.1;
     const cl = (idx, x, y, parts, h, delay) => addRiser(idx, parts, x, y, h, delay, 2600, 1);
