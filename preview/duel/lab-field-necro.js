@@ -125,7 +125,7 @@ async function main() {
 
   // ---------- 共通の値 ----------
   const U = { time: { value: 0 }, FD: { value: 0 }, G: { value: 0 }, D: { value: 0 }, flick: { value: 1 } };
-  const OSW = .82, TS = 1.15, OS = 1.0, OW = .9, TOP_Z = 1.1 * TS, OB_H = 3.9 * OS;   // OS＝オベリスクの高さの倍率・OW＝太さの倍率   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
+  const OSW = .82, TS = 1.15, OS = 1.0, OW = .9, TOP_Z = 1.85 * TS, OB_H = 3.9 * OS;   // OS＝オベリスクの高さの倍率・OW＝太さの倍率   // 小さい塔・大きなオベリスクの大きさ（置き場の枠・端の列にかからない太さ）
   const TX = Math.min(3.15, innerWidth / 2 / K - .2);
   // 小さい塔＝山札とエクストラデッキの置き場の下（自分・相手の4つ）。大きなオベリスク＝中央UI（LPの台とフェイズの帯）のすぐ左右
   const pileAt = q => { const e = root.querySelector('#board [data-pile="' + q + '"]'), rc = e && zoneFlat.get(e); return rc ? toLocal(rc) : null; };
@@ -231,10 +231,10 @@ async function main() {
         else if (rock || vdk) {   // 谷の岩：色の違う地層の帯・縦の割れ・欠け・上面の乾いた砂
           float st = vl.z * 5. + fbm(vl.xy * 1.6) * 3.2, sb = floor(st), band = .62 + .38 * hash(vec2(sb, 3.7)), ln2 = smoothstep(.0, .1, fract(st)) * .35 + .65;
           float g1 = fbm(vl.xy * 3.4 + vl.z * 2.1), g2 = noise(vl.xy * 38. + vl.z * 17.), g3 = fbm(vec2(vl.x * 9. + vl.y * 7., vl.z * 1.4));
-          alb = mix(vec3(.26, .27, .3), vec3(.6, .58, .54), g1 * .6 + g2 * .25 + hash(vec2(sb, 1.3)) * .25) * band * ln2 * (.85 + .3 * g3);
+          alb = mix(vec3(.32, .16, .11), vec3(.8, .54, .3), g1 * .6 + g2 * .25 + hash(vec2(sb, 1.3)) * .25) * band * ln2 * (.85 + .3 * g3);
           alb *= .72 + .5 * smoothstep(.3, .7, fbm(vl.xy * 1.2 + vl.z * .5));
           float crack = smoothstep(.02, .0, abs(fbm(vec2(vl.x * 5. + vl.y * 4., vl.z * .7)) - .5)); alb *= 1. - .55 * crack;
-          alb = mix(alb, vec3(.74, .68, .56) * (.8 + .3 * g2), smoothstep(.6, .92, N.z) * .6);
+          alb = mix(alb, vec3(.88, .7, .44) * (.8 + .3 * g2), smoothstep(.6, .92, N.z) * .6); alb *= .82 + .36 * noise(vec2(vl.x * 45. + vl.y * 33., vl.z * 70.)) * (.7 + .5 * smoothstep(.3, .7, fract(vl.z * 14. + g1 * 2.)));
           N = normalize(N + (vec3(noise(vl.yz * 22.), noise(vl.xz * 22.), noise(vl.xy * 22.)) - .5) * .5); if (vdk) alb = vec3(.02, .03, .05);
         } else if (obe) {   // 砂岩の大きなブロックを積んだ柱：ブロックごとの目地・面取り・欠け・粒
           vec2 q = vec2(fu.x * .9, vl.z); float cz = vl.z * 3.2; float cr = floor(cz), cf = fract(cz);
@@ -252,7 +252,7 @@ async function main() {
         } else if (stp) {   // 階段：明るい踏み面・暗い蹴上げ・石の継ぎ目
           float g1 = fbm(vl.xy * 4. + vl.z * 6.), g2 = noise(vl.xy * 38. + vl.z * 20.);
           float jx = smoothstep(.0, .04, fract(vl.x * 1.1 + floor(vl.y * 1.1) * .5)) * smoothstep(.0, .04, 1. - fract(vl.x * 1.1 + floor(vl.y * 1.1) * .5)), jy = smoothstep(.0, .04, fract(vl.y * 1.1)) * smoothstep(.0, .04, 1. - fract(vl.y * 1.1));
-          alb = mix(vec3(.4, .38, .35), vec3(.66, .62, .56), g1 * .6 + .4 * g2) * (.45 + .55 * jx * jy) * (.9 + .2 * hash(floor(vl.xy * 1.1)));
+          alb = mix(vec3(.5, .38, .27), vec3(.82, .68, .48), g1 * .6 + .4 * g2) * (.45 + .55 * jx * jy) * (.9 + .2 * hash(floor(vl.xy * 1.1)));
         } else {          // 積んだ石：ずらした目地・石ごとの色・欠け
           float rowH = .21; float row = floor(vl.z / rowH); vec2 bp = vec2((vl.x + vl.y) * 2.2 + row * .47, vl.z / rowH); vec2 bid = vec2(floor(bp.x), row);
           float bh = hash(bid); vec2 bf = vec2(fract(bp.x), fract(bp.y)); float md = min(min(bf.x, 1. - bf.x) * .9, min(bf.y, 1. - bf.y));
@@ -265,13 +265,14 @@ async function main() {
         float dif = max(dot(N, Ld), 0.);
         vec3 col = (obe ? alb * (vec3(.2, .12, .09) + vec3(1.55, 1.12, .7) * dif * .95) * ao : alb * (vec3(.3, .21, .13) + vec3(1.5, 1.1, .7) * dif * .95) * ao) + vec3(1., .9, .75) * hi * dif * (gold ? 1.4 : .55);
         if (gold) col += alb * pow(max(dot(reflect(-Ld, N), vec3(0., -.5, .87)), 0.), 8.) * .8;
-        if (!(stp || snd)) col *= vec3(.34, .44, .72);   // 真夜中：月明かりの冷たい青。松明の炎の光だけが暖かく足される
+        if (!(stp || snd)) col *= rock ? vec3(.5, .5, .7) : vec3(.34, .44, .72);   // 真夜中：月明かりの冷たい青。松明の炎の光だけが暖かく足される
         for (int i = 0; i < 7; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; float nd = max(dot(N, v), 0.); col += alb * (i < 4 ? tc : vec3(1., .6, .25)) * (nd + (gold ? pow(nd, 6.) * 1.5 : 0.)) * L[i].w * 1.3 / (1. + d * d * .22); }
         if (snd) col = alb * (.62 + .55 * dif) * ao;
         if (stp) { float tr = step(.7, N.z), dd = fract(vl.z / .3); float lip = (1. - tr) * smoothstep(.86, .99, dd);
           float jn = min(abs(fract(vl.x / .46 + floor(vl.z / .3) * .5) - .5), abs(fract(vl.y / .46 + floor(vl.z / .3) * .5) - .5)); float jnt = 1. - .12 * (1. - smoothstep(.0, .05, jn)) * tr;   // 段の上にも、床と同じレンガの目地
           col = alb * jnt * (tr * (.5 + .52 * smoothstep(-1.5, .0, vl.z - 3.6)) + (1. - tr) * (.07 + .1 * dd)) * (.8 + .2 * ao) + vec3(1., .86, .55) * lip * .55 + vec3(1., .88, .6) * tr * (1. - smoothstep(.0, .06, ed)) * .35; }
-        if (stp || snd) { col *= vec3(.34, .44, .72); for (int i = 0; i < 4; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; col += alb * vec3(.5, .8, 1.3) * (max(dot(N, v), 0.) * .7 + .3) * L[i].w * .55 / (1. + d * d * .45); } }
+        if (rock) col *= .7;
+        if (stp || snd) { col *= vec3(.5, .56, .85); for (int i = 0; i < 4; i++) { vec3 v = L[i].xyz - vl; float d = length(v); v /= d; col += alb * vec3(.5, .8, 1.3) * (max(dot(N, v), 0.) * .7 + .3) * L[i].w * .55 / (1. + d * d * .45); } }
         if (vdk) col = vec3(.012, .03, .07) + vec3(.2, .55, 1.2) * glowK * (.07 + .22 * fbm(vec2(vl.y * 3. + time * .3, vl.z * 2.5 - time * .4)) * smoothstep(.0, 1.6, vl.z) * (1. - smoothstep(1.6, 2.3, vl.z)));
         float alpha = alp;
         if (obe || trk > .5) { float cov = 0.; vec2 fp = vec2(gl_FragCoord.x, scr.x * scr.y - gl_FragCoord.y) / scr.y; for (int i = 0; i < 14; i++) { if (float(i) < ncard) { vec4 rc = cardR[i]; vec2 dd2 = max(rc.xy - fp, fp - rc.zw); cov = max(cov, 1. - smoothstep(-6., 6., max(dd2.x, dd2.y))); } } alpha = alp * .96 * mix(1., obe ? .8 : .62, cov); }
@@ -293,10 +294,14 @@ async function main() {
   // 岩の塊：球を岩のようにでこぼこにゆがめたもの（角ばった板にしない）。下半分は地面の下で切れる
   const rockGeo = (w, d, h, z, dx, dy, seed, rz = 0) => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), zz = p.getZ(i), n = Math.sin(x * 3.1 + seed) * Math.sin(y * 2.7 + seed * 1.7) * .2 + Math.sin(zz * 4.3 + seed * .7 + x * 2.) * .12 + Math.sin((x + y) * 7. + seed) * .06 + Math.sin(zz * 11. + x * 5. + seed) * .03, f = 1 + n; p.setXYZ(i, x * f, y * f, zz * f); }
-    g.scale(w / 2, d / 2, h); if (rz) g.rotateZ(rz); g.translate(dx, dy, z); g.computeVertexNormals(); return g; };
+    g.scale(w / 2, d / 2, h); if (rz) g.rotateZ(rz); g.translate(dx, dy, z); { const nm = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i) - dx, y = p.getY(i) - dy, zq = p.getZ(i), nx = x / (w * w / 4), ny = y / (d * d / 4), nz = (zq - z) / (h * h), l = Math.hypot(nx, ny, nz) || 1; nm[i * 3] = nx / l; nm[i * 3 + 1] = ny / l; nm[i * 3 + 2] = nz / l; } g.setAttribute('normal', new THREE.BufferAttribute(nm, 3)); } return g; };
   // サブオブジェクト：墓守の石像（台座・長い衣・胸と首飾り・頭巾・かかげた腕）と、頭の上の灯籠
-  TP.forEach((p, i) => addRiser(i, [[rg(.7, .7, .14, 0), 7], [rg(.56, .56, .12, .14), 7], [rg(.44, .4, .16, .26), 7], [rg(.38, .34, .16, .42), 7], [rg(.3, .2, .28, .55), 7], [rg(.34, .08, .06, .78, 0, -.06), 3],
-    [rg(.2, .2, .2, .83), 7], [rg(.3, .26, .08, .99), 7], [rg(.1, .12, .3, .8, -.22, 0), 7], [rg(.1, .12, .3, .8, .22, 0), 7], [geoZ(new THREE.CylinderGeometry(.27, .17, .2, 14, 1, true), .86 + .26), 3]], p[0], p[1], TOP_Z, i * 160, 1100, TS));
+  TP.forEach((p, i) => addRiser(i, [[rg(.74, .74, .14, 0), 7], [rg(.6, .6, .1, .14), 7],
+    [rg(.5, .42, .34, .24), 7], [rg(.44, .36, .4, .58), 7], [rg(.6, .05, .05, .52, 0, -.2), 3],                                // 長いローブ（すそ広がり）と金の帯
+    [rg(.54, .28, .16, .98), 7], [rg(.46, .06, .06, .96, 0, -.15), 3],                                                        // 肩と金の首飾り
+    [rg(.22, .2, .22, 1.14), 7], [rg(.36, .3, .12, 1.3), 7], [rg(.09, .26, .36, .98, -.23, .02), 7], [rg(.09, .26, .36, .98, .23, .02), 7],   // 顔・縞の頭巾・左右にたれる布
+    [rg(.11, .13, .5, 1.04, -.33, -.02), 7], [rg(.11, .13, .5, 1.04, .33, -.02), 7],                                           // 上にあげた両腕
+    [geoZ(new THREE.CylinderGeometry(.27, .17, .16, 14, 1, true), 1.56 + .08), 3]], p[0], p[1], TOP_Z, i * 160, 1100, TS));
   // メインオブジェクト：中央UIの左右の岩壁に彫られた、王家の墓の巨大な石の門。正面は手前（プレイヤー側）を向き、柱・まぐさ石・彫りの段で厚みを出す
   OP.forEach((p, i) => addRiser(4 + i, [
       [rg(1.0, .62, .2, 0), 7], [rg(.92, .54, .16, .2), 7],                                          // 岩の台座（2段）
@@ -333,11 +338,14 @@ async function main() {
     fragmentShader: `varying vec2 vp; uniform vec4 bb, pl, Z[32], L[7]; uniform vec3 tc; uniform float alp, hp, cq, time; ${NOISE}
       void main(){ vec2 p = vp; float row = floor(p.y / .62 + fbm(p * .35) * .8); float bxv = p.x / .95 + row * .37 + hash(vec2(row, 2.)) * .9; vec2 id = vec2(floor(bxv), row); vec2 f = vec2(fract(bxv), fract(p.y / .62 + fbm(p * .35) * .8));
         float md = min(min(f.x, 1. - f.x) * .95, min(f.y, 1. - f.y) * .62) * 1.3; float mortar = smoothstep(.0, .03, md); float bh = hash(id); float gr = fbm(p * 5.) * .6 + noise(p * 24.) * .25;
-        vec3 c = mix(vec3(.46, .44, .4), vec3(.78, .74, .66), bh * .5 + gr * .5) * (.8 + .38 * hash(id + 3.)) * (.5 + .5 * mortar) * 1.1; c *= 1. + .35 * (1. - smoothstep(.0, .07, md)) * mortar; { float dr = smoothstep(.2, .42, fbm(p * .5 + vec2(3., 1.))); c = mix(c, mix(vec3(.62, .55, .42), vec3(.86, .78, .62), fbm(p * 6.)) * (.85 + .3 * fbm(p * 18.)), dr * 1.); c *= 1. + .25 * dr; }
+        vec3 c; { float rip = sin(p.y * 11. + fbm(p * 1.4) * 7. + sin(p.x * .8) * 2.) * .5 + .5, rip2 = sin(p.x * .6 + p.y * 9. + fbm(p * 2.) * 5.) * .5 + .5, grain = noise(p * 95.) * .5 + noise(p * 40.) * .5;
+          vec3 sandc = mix(vec3(.66, .5, .32), vec3(.95, .8, .56), fbm(p * 1.8) * .7 + rip * .3) * (.78 + .34 * grain) * (.86 + .22 * rip2) * (1. + .35 * smoothstep(.85, 1., rip) * grain);   // 乾いた砂：粒・風紋
+          float rk = smoothstep(.58, .72, fbm(p * .6 + vec2(3., 1.))); vec3 slab = mix(vec3(.36, .22, .16), vec3(.62, .42, .28), bh * .5 + gr * .5) * (.5 + .5 * mortar);   // 所々に赤茶の岩板
+          c = mix(sandc, slab, rk * .85); }
         float zd = 0.; for (int i = 0; i < 32; i++) { vec2 d = max(abs(p - Z[i].xy) - Z[i].zw, 0.); zd = max(zd, (1. - smoothstep(.0, .1, length(d))) * step(.01, Z[i].z)); } c *= 1. - .42 * zd;
         float ed2 = min(bb.z * .5 - abs(p.x - bb.x), bb.w * .5 - abs(p.y - bb.y)); c *= .72 + .28 * smoothstep(.0, .6, ed2);   // 盤のふちは、段の影で少し暗く（床から階段へ自然につなぐ）
         vec2 q = abs(p - (pl.xy + vec2(0., -.3))) - pl.zw * .5; float sd = length(max(q, 0.)) + min(max(q.x, q.y), 0.); c *= 1. - .78 * (1. - smoothstep(-.1, .7, sd));
-        { vec3 c0 = c; c = c0 * vec3(.5, .62, .95); for (int i = 0; i < 4; i++) { float d = length(vec3(p, 0.) - L[i].xyz); c += c0 * vec3(.5, .8, 1.3) * L[i].w * .4 / (1. + d * d * .55); } }   // 真夜中：床は冷たく暗く、青白い灯籠のまわりだけ明るい
+        { vec3 c0 = c; c = c0 * vec3(.85, .88, 1.05) * 1.25; for (int i = 0; i < 4; i++) { float d = length(vec3(p, 0.) - L[i].xyz); c += c0 * vec3(.5, .8, 1.3) * L[i].w * .4 / (1. + d * d * .55); } }   // 真夜中：床は冷たく暗く、青白い灯籠のまわりだけ明るい
         float hf = hp * 11.7 - length(vp), cf = cq * 11.7 - length(vp); if (hf < 0.) discard; float solid = smoothstep(.0, 2.6, cf), fr = exp(-pow(hf / .08, 2.)) * (1. - solid); float ln = (1. - mortar) * (.55 + .45 * (.5 + .5 * sin(time * 7. + length(vp))));
         c = mix(vec3(.35, 1.3, 2.2) * ln * 1.7, c, solid) + vec3(.6, 1.6, 2.4) * fr * 1.4; float aa = mix(clamp(ln, 0., 1.) * .95, alp, solid); if (aa < .03) discard;
         gl_FragColor = vec4(c * aa, aa); }` })); { let zi = 0; for (const [e, rc] of zoneFlat) { if (!e.dataset || !(e.dataset.zone || e.dataset.pile) || zi >= 32) continue; const l = toLocal(rc); if (Math.abs(l.y) > 3.4) continue; brickU.Z.value[zi++].set(l.x, l.y, l.w / 2, l.h / 2); } }
