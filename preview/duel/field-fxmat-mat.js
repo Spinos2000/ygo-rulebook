@@ -69,7 +69,7 @@ const FRAG = `precision highp float; varying vec3 vN; varying vec2 vU, vCell, vP
     if (cov < .01) discard;
     { vec2 ed2 = min(vCell, 1. - vCell) * size / (size.y * vec2(.3, .3)); float ee = smoothstep(0., 1., min(ed2.x, ed2.y)); cov *= mix(1., ee * ee, uFxA); if (cov < .01) discard; }      // 演出の間：電子盤のふちは、四角く切れずに、卓へ溶けて消える
     if (uDis > .001) { float dth = hash(floor(vCell * grid) + vec2(3.7, 1.3)); if (dth < uDis * 1.3 - .14 + .14 * vSw) discard; }      // 案1：点が1つずつ消えて、今までの卓が現れる
-    if (uFloor > .001) { float dth2 = hash(floor(vCell * grid) + vec2(5.1, 2.9)); if (dth2 < uFloor * 1.35 - .1 + .12 * vSw) discard; }      // 陵墓の見本：床の点だけが1つずつ消える（枠・中央の板は残す）
+    if (uFloor > .001) { float rr = length((vCell - .5) * size) / (length(size) * .5); float dth2 = rr + .06 * hash(floor(vCell * grid) + vec2(5.1, 2.9)); if (dth2 < uFloor * 1.12 - .04) discard; }      // 燃える縁に合わせて：床の点は、真ん中から外へ順に消える（ばらばらに消えるとモザイクに見える）      // 陵墓の見本：床の点だけが1つずつ消える（枠・中央の板は残す）
     vec4 sa = uFixed < 0. ? sideAt(vCell.x, vSide, 2. / grid.y) : vec4(uFixed, 0., 0., 0.);
     float own = sa.x, gap = sa.y, trail = sa.z, tOwn = sa.w;
     vec3 area = mix(cOpp, cOwn, own); area = mix(area, vec3(.55, .6, .7), gap * .4);

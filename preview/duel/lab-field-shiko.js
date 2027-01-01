@@ -392,7 +392,7 @@ async function main() {
   const clones = [];
   const placeCard = (zone, srcSel) => { const src = root.querySelector(srcSel); if (!zone || !src) return null; const c = src.cloneNode(true); c.dataset.uid = String(99100 + clones.length); c.style.visibility = 'hidden'; zone.appendChild(c); clones.push(c); return c; };
   const resetClones = () => { clones.forEach(c => c.remove()); clones.length = 0; };
-  const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); win.__fxmatApi?.setFloor?.(Math.max(g, d)); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#10132a 0%,#2a2540 45%,#4a3836 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
+  const setF = (g, d) => { if (hdr) hdr.style.opacity = String(1 - g); win.__fxmatApi?.setFloor?.(Math.min(1, Math.max(g * 1.9, d))); low.r.domElement.style.background = g > .01 || d > .01 ? 'linear-gradient(#10132a 0%,#2a2540 45%,#4a3836 100%)' : ''; root.host.style.setProperty('--fF', Math.max(g * .6, d).toFixed(3)); };
   // 大きなオベリスク：電子盤の中央の板（本物の動き：角度で起き上がる）の左右の端が画面のどこに見えるかを毎コマ読み、そのすぐ外の床（卓の面）に立てる
   const rayC = new THREE.Raycaster(), ndcV = new THREE.Vector2(), invM = new THREE.Matrix4(), oV = new THREE.Vector3(), dV = new THREE.Vector3();
   const placeObelisks = () => { const g = win.__plateGeo; if (!g) return;   // 電子盤の板の位置（卓の面の座標）をそのまま読む：板と同じ高さの段で、板の左右のすぐ横の床
@@ -400,6 +400,19 @@ async function main() {
       r.x = gx; r.y = gy; r.g.position.x = gx; r.g.position.y = gy; r.off.copy(r.g.position); r.sh.position.set(gx, gy, .015); RV[4 + i].x = gx; RV[4 + i].y = gy; LV[4 + i].x = gx; LV[4 + i].y = gy; }); };
   const riseK = i => risers.find(r => r.idx === i);
   const setRise = (i, p) => { if (i === 4) { if (p > .001) buildStairs(); stairG.visible = p > .001; brick.visible = p > .001; mat.style.display = p > .001 ? 'none' : ''; brickU.alp.value = Math.min(1, p * 1.5); stairMats.forEach(m => { m.uniforms.alp.value = Math.min(1, p * 1.5); }); } const r = riseK(i); if (!r) return; RV[i].z = p; r.g.visible = p > .001; r.sh.visible = p > .001; r.sh.material.opacity = Math.min(1, p * 1.5); r.g.position.z = -r.h * (1 - p); r.off.copy(r.g.position); };
+  // 燃える縁の火の粉（先輩 01-01：炎っぽく）：縁の半径のまわりから、細かい火の粉が立ちのぼって消える（全部 GPU で動く）
+  const EMN = 240, emSd = new Float32Array(EMN * 4); for (let i = 0; i < EMN * 4; i++) emSd[i] = Math.random();
+  const emG = new THREE.BufferGeometry(); emG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(EMN * 3), 3)); emG.setAttribute('sd', new THREE.BufferAttribute(emSd, 4));
+  const emU = { time: U.time, rg: { value: 0 }, on: { value: 0 } };
+  const embers = new THREE.Points(emG, new THREE.ShaderMaterial({ uniforms: emU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec4 sd; uniform float time, rg, on; varying float va, vh;
+      void main(){ float life = fract(time * (.32 + .5 * sd.z) + sd.w), ang = sd.x * 6.2832, rad = rg + (sd.y - .5) * 2.4 - life * .5;
+        vec3 p = vec3(cos(ang) * rad, sin(ang) * rad * .95, .08 + life * (.9 + sd.z * 1.3)); p.xy += vec2(sin(time * 2. + sd.w * 30.), cos(time * 1.7 + sd.x * 20.)) * .28 * life;
+        va = (1. - life) * smoothstep(0., .07, life) * on * step(.4, rg); vh = life; gl_PointSize = (2.5 + 7. * sd.z) * (1. - life * .55);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+    fragmentShader: `varying float va, vh; void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, .05, d) * va; if (a < .01) discard;
+      gl_FragColor = vec4(mix(vec3(1., .88, .45), vec3(1., .3, .04), vh) * a * 1.8, a); }` }));
+  embers.frustumCulled = false; embers.renderOrder = 9; tableH.add(embers);
   const setFlame = (i, s) => { LV[i].w = s; torches[i].visible = s > .01; torches[i].material.uniforms.str.value = s * 1.3; };
   const hideAll = () => { risers.forEach(r => setRise(r.idx, 0)); torches.forEach((_, i) => setFlame(i, 0)); LV[4].w = LV[5].w = LV[6].w = 0; summonFlame.visible = false; ringBig.visible = false; ringMe.visible = false; tombCard.visible = false; matPlane.visible = false; mist.forEach(m => { m.visible = false; }); dust.visible = false; risers.forEach(r => r.mats.forEach(m => { m.uniforms.glowK.value = 0; })); };
   const STEPS = {
@@ -409,7 +422,7 @@ async function main() {
       matPlane.visible = true; dust.visible = true; mist.forEach(m => { m.visible = true; });
       // 先輩 01-01：魔法陣と、フィールド魔法の札がもう一度出る所は無し。窓を閉じたら：① 盤の中心から水がにじむように赤い光が広がる → ② どんどん砂漠になる → ③ 画面が大きく揺れながら、オベリスクがゆっくり生える
       fxBurst(0, 0, 0, 1.2, 14);
-      tween(4200, p => { U.G.value = p; U.D.value = Math.max(0, (p - .2) / .8); setF(U.G.value, U.D.value); matU.wave.value.z = -9; }, () => { U.G.value = 1; U.D.value = 1; });
+      tween(4200, p => { U.G.value = p; emU.rg.value = p * 9; emU.on.value = p < .85 ? 1 : Math.max(0, 1 - (p - .85) / .15); U.D.value = Math.max(0, (p - .2) / .8); setF(U.G.value, U.D.value); matU.wave.value.z = -9; }, () => { U.G.value = 1; U.D.value = 1; emU.on.value = 0; });
       setTimeout(() => {
         const fe = win.frameElement; if (fe) fe.animate(Array.from({ length: 40 }, (_, k) => { const a = Math.pow(1 - k / 39, 1.3) * 16, ph = k * 2.4; return { transform: `translate(${Math.sin(ph * 1.7) * a}px, ${Math.cos(ph * 2.3) * a * .8}px) scale(1.04)` }; }), { duration: 3600, easing: 'linear' });   // 大きな揺れ（だんだん静まる）
         risers.forEach(r => { setTimeout(() => {
