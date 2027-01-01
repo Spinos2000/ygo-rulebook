@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-1317-a2a59d5f62';
-import { CARD_POOL } from '../data/cardpool.js?v=20270101-1317-a2a59d5f62';
-import { DECKS } from '../data/decks.js?v=20270101-1317-a2a59d5f62';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-2229-5d49359714';
+import { CARD_POOL } from '../data/cardpool.js?v=20270101-2229-5d49359714';
+import { DECKS } from '../data/decks.js?v=20270101-2229-5d49359714';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -32,7 +32,7 @@ const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草
                                                                     
                                                    
                                                                  
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
                                                                                    
                         
                                                                     
@@ -952,6 +952,42 @@ export const SCENES          = [
     first: 1, turn: 4, chainWait: 'wait', sides: [{ hand: [FILLER] }, { hand: ['6759', FILLER] }],
     cpu: [{ code: '6759', zone: 'hand' }], // 3D演出のあとに残る「演出の間は楕円を下げる」style（#fxmat-lower）は、門・点検が開いた直後に足す（ずれる操作）
     steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 3000, 8000, 14000, 20000] }],
+  },
+  {
+    id: 'own-tomb', title: '自分が死皇帝の陵墓を発動：燃える→ホログラム→オベリスク→夜まで最後まで（陵墓の演出・対戦つなぎ）', say: '01-01 先輩：陵墓の演出を対戦につなぐ。止まり・コマ落ちを通し遊びより先に、決めた場面で毎回見る',
+    check: '発動→窓の［処理へ］→燃える縁が広がる→階段と土台→松明→オベリスク→夜まで流れ、カード・LP・ボタンが読める。止まり0・エラー0',
+    first: 0, turn: 3, sides: [{ hand: ['6759', FILLER] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '死皇帝の陵墓を発動', spec: { do: 'activate', code: '6759' }, shots: [0, 1500, 4000, 7000, 10000, 13000, 16000, 20000] }],
+  },
+  {
+    id: 'own-tomb-skip', title: '自分が死皇帝の陵墓を発動して、演出の途中でダブルタップで飛ばす（すぐ最後の形）', say: '01-01 先輩：画面を押すと飛ばせる（すぐ最後の形になる。止まり0）',
+    check: '演出の途中で下の OK（またはダブルタップ）→約0.5秒で階段・オベリスク・松明・夜の最後の形になり、止まりなく先へ進む',
+    first: 0, turn: 3, sides: [{ hand: ['6759', FILLER] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '死皇帝の陵墓を発動', spec: { do: 'activate', code: '6759' }, shots: [0, 2500, 5000, 7500] },
+      { name: '下の真ん中の OK を押して飛ばす（スマホの楕円。同じ働きがダブルタップ）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]', optional: true }, shots: [200, 500, 1000, 2000, 4000] },
+      { name: '画面をダブルタップ（演出が終わっていれば何も起きない）', spec: { do: 'click', fx: .5, fy: .42, twice: true, three: true }, shots: [500], soft: true }],
+  },
+  {
+    id: 'own-tomb-summon', title: '陵墓が場にいる間に、高い召喚の3D演出を出す（WebGL の面の数・エラー0）', say: '監査室 01-01：陵墓が場に出ている間に高い召喚などの3D演出が重なると、WebGL の面が上限に近づき「null の trim」が出た',
+    check: '陵墓の演出のあと、ブラック・マジシャンをアドバンス召喚しても、生きている WebGL の面が増えすぎない（12以下）・エラー0・召喚の演出が最後まで出る',
+    first: 0, turn: 3, sides: [{ hand: ['6759', '4041', FILLER], mzone: ['6118', '7094'] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '死皇帝の陵墓を発動', spec: { do: 'activate', code: '6759' }, shots: [0, 9000, 14000] },
+      { name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: [300, 3000, 6000, 9000, 12000, 16000] }],
+  },
+  {
+    id: 'own-tomb-break', title: '死皇帝の陵墓が壊されて、全てがガラスのように割れて元のマットに戻る', say: '01-01 先輩：場から除かれた時（破壊・張り替え）は、全てが一瞬にしてガラスのように割れる',
+    check: '陵墓の演出が出たあと、サイクロンで陵墓が壊れると、3Dの景色が三角の破片になって砕け落ち、元のマットが出る。止まり0・エラー0',
+    first: 0, turn: 3, sides: [{ hand: ['6759', '4909', FILLER] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '死皇帝の陵墓を発動', spec: { do: 'activate', code: '6759' }, shots: [0, 6000, 12000, 16000] },
+      { name: 'サイクロンで陵墓を壊す', spec: { do: 'activate', code: '4909' }, shots: [300, 800, 1300, 2000, 3500, 6000] }],
+  },
+  {
+    id: 'opp-tomb-fx', title: 'CPUが死皇帝の陵墓を発動：自分の時と同じ演出が最後まで流れる', say: '01-01 先輩：相手（CPU）が発動した時も、自分と全く同じ演出にする',
+    check: 'CPUの発動で、自分の時と同じ流れ（燃える→ホログラム→オベリスク→夜）が出る。下のボタンが押せる。止まり0・エラー0',
+    first: 1, turn: 4, sides: [{ hand: [FILLER] }, { hand: ['6759', FILLER] }],
+    cpu: [{ code: '6759', zone: 'hand' }],
+    steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 3000, 6000, 9000, 12000, 15000, 19000, 24000] },
+      { name: '窓があれば［処理へ］を押す', spec: { do: 'tap', sel: '#askDlg:not([hidden]) [data-askok]', optional: true }, shots: [600, 3000] }],
   },
   {
     id: 'own-set3', title: '自分が魔法・罠を3枚伏せる（手札あり）', say: '自分の番に、手札から魔法・罠を3枚続けて伏せる。着いた札が立体の手札の上に重ならない',

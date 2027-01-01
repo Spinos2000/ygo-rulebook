@@ -37,4 +37,6 @@ export default {
   '光の護封剣': { part: 'lab-bt-swordmid.js', v: '20270311000000', hold: true, slow: 8000, cast: true },
   'ブラック・ホール': { part: 'lab-bt-holemid.js', v: '20270311000000', cast: true },
   '激流葬': { part: 'lab-bt-torrentmid.js', v: '20270311000000', slow: 6000 },
+  // フィールド魔法：死皇帝の陵墓（先輩が完成にした 37fda312 を対戦につないだ版。stays＝札は場に残る。景色は部品が自分で保ち、場を離れたかも自分で見張る）。電子盤の部品 lab-fxmat-mat.js の setFloor・setField が要る
+  '死皇帝の陵墓': { part: 'lab-field-tomb.js', v: '20270405010000', stays: true, cast: true },
 };
