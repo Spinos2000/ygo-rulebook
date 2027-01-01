@@ -50,7 +50,13 @@ async function run(host, ctl) {
 
   // ---------- 描く面：下（札より奥）と上（札より手前） ----------
   const surface = z => { const c = doc.createElement('canvas'); c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:' + z; board.parentNode.insertBefore(c, board); return c; };
-  const mk = z => { const r = new THREE.WebGLRenderer({ canvas: surface(z), alpha: true, antialias: false, powerPreference: 'high-performance' }); r.setClearColor(0x000000, 0); r.outputColorSpace = THREE.SRGBColorSpace; return r; };
+  // WebGL の面は1つだけ持つ（上限16に近づけない・先輩の端末の重さ）。下・中・上の3枚の層は、見える2D の面に、この1つの面から毎コマ写して出す
+  const GLc = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'high-performance' }); GLc.setClearColor(0x000000, 0); GLc.outputColorSpace = THREE.SRGBColorSpace;
+  const mk = z => { const cv = surface(z), cx = cv.getContext('2d'); let pr = 1;
+    return { domElement: cv, setPixelRatio(v) { pr = v; },
+      setSize(w, h) { cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); GLc.setPixelRatio(pr); GLc.setSize(w, h, false); },
+      render(sc, cam) { GLc.render(sc, cam); cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(GLc.domElement, 0, 0); },
+      compileAsync(sc, cam) { return GLc.compileAsync(sc, cam); }, dispose() {}, forceContextLoss() {} }; };
   const low = { r: mk(0), scene: new THREE.Scene() }, mid = { r: mk(0), scene: new THREE.Scene() }, high = { r: mk(3), scene: new THREE.Scene() };
   { const pm = root.querySelector('canvas.panelmat'); if (pm) pm.parentNode.insertBefore(low.r.domElement, pm); { board.parentNode.insertBefore(mid.r.domElement, board.nextSibling); mid.r.domElement.style.zIndex = 3; } /* 柱・炎は枠の上（先輩：柱の位置は完璧）。階段・砂の山・地面は低い面（枠の下）：サイドの枠を埋めない */ }   // 奥から：砂岩のマット・階段・塔・炎 → 置き場の枠 → 札（枠と札がレンガの上に来る）   // 塔・炎・影は、置き場の枠（board の中）より手前。札と重ならない所に立てる   // 塔・炎は電子盤の枠より手前（札・LPの板の入った board より奥）   // 景色の面は本番の電子盤（枠・LP・フェイズの板）より下。床の点が消えると景色が見える
   const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000);
@@ -581,7 +587,7 @@ async function run(host, ctl) {
     if (ctl.stop) return; ctl.stop = true; tw.length = 0; fzOn = false;
     try { win.__fxmatApi?.setFloor?.(0); win.__fxmatApi?.setField?.(false); root.host.style.removeProperty('--fF'); } catch { /* 片付けは任意 */ }
     for (const f of undo) { try { f(); } catch { /* 任意 */ } }
-    const dropGL = () => { for (const x of [low, mid, high]) { try { x.r.dispose(); x.r.forceContextLoss(); x.r.domElement.remove(); } catch { /* 任意 */ } } };
+    const dropGL = () => { for (const x of [low, mid, high]) { try { x.r.domElement.remove(); } catch { /* 任意 */ } } try { GLc.dispose(); GLc.forceContextLoss(); } catch { /* 任意 */ } };
     for (const x of [low, mid, high]) { try { x.r.domElement.style.display = 'none'; } catch { /* 任意 */ } }
     if (compiling) compiling.then(dropGL, dropGL); else dropGL();
     ctl.handle.alive = false; ctl.resolveDone(); if (active === ctl) active = null;

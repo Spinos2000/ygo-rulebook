@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-2032-3d0ef7f86a';
-import { CARD_POOL } from '../data/cardpool.js?v=20270101-2032-3d0ef7f86a';
-import { DECKS } from '../data/decks.js?v=20270101-2032-3d0ef7f86a';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-2229-dd82378f51';
+import { CARD_POOL } from '../data/cardpool.js?v=20270101-2229-dd82378f51';
+import { DECKS } from '../data/decks.js?v=20270101-2229-dd82378f51';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -966,6 +966,13 @@ export const SCENES          = [
     steps: [{ name: '死皇帝の陵墓を発動', spec: { do: 'activate', code: '6759' }, shots: [0, 2500, 5000, 7500] },
       { name: '下の真ん中の OK を押して飛ばす（スマホの楕円。同じ働きがダブルタップ）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]', optional: true }, shots: [200, 500, 1000, 2000, 4000] },
       { name: '画面をダブルタップ（演出が終わっていれば何も起きない）', spec: { do: 'click', fx: .5, fy: .42, twice: true, three: true }, shots: [500], soft: true }],
+  },
+  {
+    id: 'own-tomb-summon', title: '陵墓が場にいる間に、高い召喚の3D演出を出す（WebGL の面の数・エラー0）', say: '監査室 01-01：陵墓が場に出ている間に高い召喚などの3D演出が重なると、WebGL の面が上限に近づき「null の trim」が出た',
+    check: '陵墓の演出のあと、ブラック・マジシャンをアドバンス召喚しても、生きている WebGL の面が増えすぎない（12以下）・エラー0・召喚の演出が最後まで出る',
+    first: 0, turn: 3, sides: [{ hand: ['6759', '4041', FILLER], mzone: ['6118', '7094'] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '死皇帝の陵墓を発動', spec: { do: 'activate', code: '6759' }, shots: [0, 9000, 14000] },
+      { name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: [300, 3000, 6000, 9000, 12000, 16000] }],
   },
   {
     id: 'own-tomb-break', title: '死皇帝の陵墓が壊されて、全てがガラスのように割れて元のマットに戻る', say: '01-01 先輩：場から除かれた時（破壊・張り替え）は、全てが一瞬にしてガラスのように割れる',
