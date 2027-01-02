@@ -393,6 +393,12 @@ async function main() {
   const stopT = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); const SR = +(new URLSearchParams(location.search).get('sr') || 67.5); g.translate(256, 256); g.rotate(SR * Math.PI / 180); g.scale(SR >= 1000 ? -1 : 1, 1); g.translate(-256, -256); g.fillStyle = '#c4161c'; g.fillRect(-256, -256, 1024, 1024);
     g.strokeStyle = '#fff'; g.lineWidth = 16; g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + .5) / 8 * Math.PI * 2, x = 256 + Math.cos(a) * 222 * 1.0824 * .92, y = 256 + Math.sin(a) * 222 * 1.0824 * .92; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.stroke();
     g.fillStyle = '#fff'; g.font = '900 150px "Arial Black","Yu Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 256, 262);
+    let rs = 91; const rr = () => (rs = (rs * 16807) % 2147483647) / 2147483647; g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = .14; g.fillStyle = '#7a6a5a'; g.fillRect(0, 0, 512, 512);   // 色あせ（くすんだ赤）
+    for (let k = 0; k < 70; k++) { g.globalAlpha = .2 + rr() * .4; g.fillStyle = rr() < .6 ? '#6b3514' : '#8a4a1c'; const x = rr() * 512, y = rr() < .5 ? 380 + rr() * 132 : rr() * 512, r = 6 + rr() * 34; g.beginPath(); g.ellipse(x, y, r, r * (.4 + rr() * .6), rr() * 3, 0, 7); g.fill(); }   // 錆
+    for (let k = 0; k < 40; k++) { g.globalAlpha = .5; g.fillStyle = '#d8d0c0'; g.fillRect(rr() * 512, rr() * 512, 3 + rr() * 30, 2 + rr() * 5); }   // 白い塗りのはげ
+    [[150, 170], [320, 120], [385, 300], [210, 360]].forEach(([x, y]) => { g.globalAlpha = .9; g.fillStyle = '#1a1210'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.globalAlpha = .7; g.strokeStyle = '#cfc6b8'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 13, 0, 7); g.stroke(); });   // 弾の跡
+    g.globalAlpha = .35; g.fillStyle = '#000'; g.beginPath(); g.moveTo(60, 440); g.lineTo(180, 360); g.lineTo(200, 380); g.lineTo(90, 470); g.fill(); g.globalAlpha = 1;   // へこみの影
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
   stoneU.stopT = { value: stopT };
   const lampList = [];   // 信号の光の玉（赤→黄→青）：{ sprite, idx, id }
@@ -408,20 +414,20 @@ async function main() {
       const hp = new THREE.Vector3(lx, -(HD / 2 + .08), 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), -TL); lampList.push({ idx, id: k, x: (hp.x + ox) * OSW, y: hp.y * OSW, z: hp.z + ZC }); });
     return P; };
   const stopSign = i => { const P = [], fw = i === 0 ? 1 : -1, TL = 34 * Math.PI / 180, Cy = (rt, rb, h, z, kind, seg = 24) => [geoZ(new THREE.CylinderGeometry(rt, rb, h, seg, 1, false), z + h / 2), kind];
-    P.push(Cy(.48, .54, .14, 0, 17, 8), Cy(.34, .42, .26, .14, 17, 8), Cy(.13, .15, 3.2, .4, 15, 16), Cy(.2, .2, .08, 1.0, 15, 16));   // 台座・鉄の柱
-    const RD = 1.05, ZC = 3.75; const sg = new THREE.CylinderGeometry(RD, RD, .12, 8); sg.rotateY(Math.PI / 8); sg.rotateX(-TL); sg.translate(0, 0, ZC); P.push([sg, 20, 1]);   // 赤い八角形の「STOP」：手前・上向きに傾ける
-    const bk = new THREE.BoxGeometry(.2, .2, .5).translate(0, .16, ZC - .12); P.push([bk, 15, 1]); if (innerWidth < 700) P.forEach(e => e[0].scale(.72, .72, .72));
+    P.push(Cy(.48, .54, .14, 0, 17, 8), Cy(.34, .42, .26, .14, 17, 8), Cy(.13, .15, 2.3, .4, 15, 16), Cy(.2, .2, .08, 1.0, 15, 16));   // 台座・鉄の柱
+    const RD = 1.05, ZC = 2.85; const sg = new THREE.CylinderGeometry(RD, RD, .12, 8); sg.rotateY(Math.PI / 8); sg.rotateX(-TL); sg.translate(0, 0, ZC); P.push([sg, 20, 1]);   // 赤い八角形の「STOP」：手前・上向きに傾ける
+    const bk = new THREE.BoxGeometry(.2, .2, .5).translate(0, .16, ZC - .12); P.push([bk, 15, 1]); const K = innerWidth < 700 ? .5 : .6, lean = fw * .12; P.forEach((e, n) => { if (n >= 2) e[0].rotateZ(lean * (n === 2 ? 1.4 : 1)); e[0].scale(K, K, K); });   // 小さく低く。柱は少し曲がり、標識は傾く
     return P; };
-  const NW = innerWidth < 700; OP.forEach((p, i) => addRiser(4 + i, stopSign(i), p[0] * (NW ? .8 : 1), p[1], OB_H, 0, 4400, NW ? .68 : 1));         // メイン：中央UI左右の向かい合う信号機のタワー
+  const NW = innerWidth < 700; OP.forEach((p, i) => addRiser(4 + i, stopSign(i), p[0] * (NW ? .88 : 1), p[1], OB_H, 0, 4400, 1));         // メイン：中央UI左右の向かい合う信号機のタワー
   { const sp = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     for (const l of lampList) { l.sprite = new THREE.Sprite(sp.clone()); l.sprite.material.color.set(l.id === 0 ? 0xff2a18 : l.id === 1 ? 0xffc21a : 0x22ffc0); l.sprite.position.set(l.x, l.y, l.z); l.sprite.scale.set(1.7, 1.7, 1); l.sprite.visible = false; l.sprite.renderOrder = 8; risers.find(r => r.idx === l.idx).g.add(l.sprite); } }
   // フィールドオブジェクト（崖）：層のある岩肌の岩山。PCは盤の左右、スマホ幅は画面の上の角（左右が画面に入らないため）
   { const BHh = BH, TPtop = Math.max(...TP.map(q => q[1])), narrow = TX < 3.1, BACK = +(new URLSearchParams(location.search).get('back') ?? 2.2);
     const cl = (idx, x, y, parts, h, delay) => addRiser(idx, parts, x, y, h, delay, 2600, 1);
-    if (!narrow) { const XC = TX + 1.95;   // 崖は盤（置き場・山札・EX）の外側：置き場・LPの枠にかぶらない
+    if (false) { const XC = TX + 1.95;   // 崖は盤（置き場・山札・EX）の外側：置き場・LPの枠にかぶらない
       cl(8, -XC, 0, [[rockGeo(1.25, BHh + 2.2, 1.7, 0, 0, 0, 1.3), 7], [rockGeo(1.2, BHh * .6, 1.5, 1.2, -.1, .7, 4.1), 7], [rockGeo(1.0, BHh * .5, 1.2, 1.4, -.15, -.9, 7.7), 7], [rockGeo(.8, 1.3, .8, .2, .8, 1.8, 2.2), 7]], 3.4, 0);
       cl(9, XC, 0, [[rockGeo(1.25, BHh + 2.2, 1.8, 0, 0, 0, 5.3), 7], [rockGeo(1.2, BHh * .6, 1.4, 1.3, .1, -.6, 8.1), 7], [rockGeo(1.0, BHh * .5, 1.3, 1.5, .15, .9, 3.3), 7], [rockGeo(.8, 1.3, .8, .2, -.8, -1.8, 9.2), 7]], 3.6, 200);
-    } else { const X = TX + .15, Y = TPtop + .9 + BACK;   // スマホ幅：奥の左右の角に岩山
+    } else if (false) { const X = TX + .15, Y = TPtop + .9 + BACK;   // スマホ幅：奥の左右の角に岩山
       cl(8, -X, Y, [[rockGeo(2.0, 1.8, 1.7, 0, 0, 0, 1.3), 7], [rockGeo(1.2, 1.2, 1.6, 1.1, .1, .1, 4.1), 7], [rockGeo(.9, .9, 1.2, .2, .9, -.7, 6.2), 7]], 3.2, 0);
       cl(9, X, Y, [[rockGeo(2.0, 1.8, 1.8, 0, 0, 0, 5.3), 7], [rockGeo(1.2, 1.2, 1.5, 1.2, -.1, .1, 8.1), 7], [rockGeo(.9, .9, 1.1, .2, -.9, -.7, 3.3), 7]], 3.4, 200); }
     // 奥（相手側）：道が途切れる崖の縁。壊れた柵・「危険」の看板・崩れた路面のかけら（相手の手札にかぶらない所まで後ろ）
