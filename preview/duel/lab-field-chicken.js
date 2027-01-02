@@ -145,10 +145,10 @@ async function main() {
   const tcU = { value: new THREE.Vector3(...look.torch) };
 
   // ---------- マット（床）：方眼 → 砂丘。マットと同じ面（26度）に描く ----------
-  const matU = { ...U, L: lightU, R: riseU, tc: tcU, gridK: { value: look.grid }, sandK: { value: look.sand }, wave: { value: new THREE.Vector3(0, 0, -9) }, bh: { value: BH / 2 }, yc: { value: YC }, sigC: sigCU };
+  const matU = { ...U, L: lightU, R: riseU, tc: tcU, gridK: { value: look.grid }, sandK: { value: look.sand }, wave: { value: new THREE.Vector3(0, 0, -9) }, bh: { value: BH / 2 }, yc: { value: YC }, xp: { value: 5.6 }, sigC: sigCU };
   const matPlane = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.ShaderMaterial({ uniforms: matU, depthWrite: true,
     vertexShader: `varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec2 q; uniform float time, FD, G, D, flick, gridK, sandK, bh, yc; uniform vec3 tc, wave, sigC; uniform vec4 L[7]; uniform vec4 R[6]; ${NOISE}
+    fragmentShader: `varying vec2 q; uniform float time, FD, G, D, flick, gridK, sandK, bh, yc, xp; uniform vec3 tc, wave, sigC; uniform vec4 L[7]; uniform vec4 R[6]; ${NOISE}
             float HS(vec2 p){ p.x += sin(p.y * 4.2 + time * 2.3 + p.x * .7) * .07 * (.4 + .6 * smoothstep(0., 12., p.y)); float v = p.y * .3 + sin(p.x * .21 + 1.) * 1.3 + fbm(p * .11) * 2.6; float f = fract(v);
         float h = f < .78 ? pow(f / .78, 1.5) : pow((1. - f) / .22, .8); h = h * h * (3. - 2. * h);                  // 風上はゆるく・風下は急な、砂丘の稜線
         float rp = sin(p.y * 5. + fbm(p * 1.3 + vec2(-time * .05, 0.)) * 6.); return h * .5 + rp * .03 * (1. - h * .6) + noise(p * 6.) * .03; }
@@ -173,7 +173,7 @@ async function main() {
         float rd = D * 9.3 - 1.6 + smoothstep(.8, 1., D) * 400., rde = r + (fbm(q * .45 + 7.) - .5) * 7.; float inD = smoothstep(rd, rd - 1.6, r + (fbm(q * 1.4 + 7.) - .5) * 3.2 + (tl2 - .5) * .8);
         vec3 col = gridCol;
         if (inD > .002) {
-          float RWd = 5.0; vec3 sunC = vec3(1.05, .6, .28), sunD = normalize(vec3(-.8, .3, .32));
+          float RWd = 4.2; vec3 sunC = vec3(1.05, .6, .28), sunD = normalize(vec3(-.8, .3, .32));
           // 夕焼けの荒野：起伏・低い日差しの横からの光・長い影（岩と起伏が影を落とす）
           float h0 = WH(q), e = .09; vec3 Nw = normalize(vec3(-(WH(q + vec2(e, 0.)) - h0) / e * 1.1, -(WH(q + vec2(0., e)) - h0) / e * 1.1, 1.));
           float dw = max(dot(Nw, sunD), 0.), shw = 1.; for (int k = 1; k < 9; k++) { float occ = WH(q + sunD.xy * float(k) * .45) - h0 - float(k) * .45 * .38; shw = min(shw, 1. - smoothstep(0., .22, occ)); }
@@ -192,13 +192,19 @@ async function main() {
           vec3 litR = asp * (vec3(.9, .55, .6) + sunC * (.9 + .6 * smoothstep(-2., 12., q.y))) + vec3(1., .5, .2) * pow(max(0., 1. - abs(q.x) / 4.), 2.) * smoothstep(-2., 12., q.y) * .22;   // 夕日が濡れたように道の真ん中を光らせる
           vec3 sand = mix(litD, litR, onRoad);
           vec3 P = vec3(q, 0.); for (int i = 0; i < 7; i++) sand += mix(dirt, asp, onRoad) * lightAt(vec3(0., 0., 1.), P, L[i], i < 4 ? tc * .9 : sigC * 2.6);
-          float ycn = yc + (fbm(vec2(q.x * .7, 1.)) - .5) * .5, dth = q.y - ycn, past = smoothstep(-.05, .05, dth);   // 崖の縁より奥：谷と遠い岩山と夕焼けの空
-          float rid = .35 + fbm(vec2(q.x * .33, 4.)) * 1.7 + .4 * fbm(vec2(q.x * 1.3, 8.));
-          vec3 skyc = mix(vec3(1., .85, .5), vec3(.96, .46, .36), smoothstep(0., 7., dth)); skyc = mix(skyc, vec3(.5, .24, .46), smoothstep(5., 16., dth));
-          skyc += vec3(1., .72, .32) * exp(-pow(length(vec2((q.x + 1.3) * .5, (dth - 1.4) * .8)), 2.) * .8) * .9;   // 地平の低い太陽の光
-          vec3 mesa = vec3(.24, .09, .17) * (.7 + .5 * fbm(q * vec2(1., 2.))); float inM = 1. - smoothstep(rid - .05, rid + .05, dth);
-          vec3 valley = mix(skyc, mesa, inM) + vec3(1., .6, .25) * exp(-pow((dth - rid) * 7., 2.)) * .45; valley *= mix(.3, 1., smoothstep(0., .8, dth));
-          sand = mix(sand, valley, past); sand += vec3(1., .6, .3) * smoothstep(.2, .0, abs(dth)) * .3;
+          float XP = xp, ycn = yc + (fbm(vec2(q.x * .7, 1.)) - .5) * .6, xe = XP + (fbm(vec2(q.y * .6, 5.)) - .5) * .7;   // 自分の側は崖の上の台地。奥と左右は切り立った崖で、はるか下に森
+          float dE = max(abs(q.x) - xe, q.y - ycn), past = smoothstep(-.03, .03, dE), dth = max(dE, 0.);
+          sand *= 1. - .5 * smoothstep(.0, 1.3, -dE) * 0. + 0.; sand *= 1. - .55 * smoothstep(1.4, 0., -dE) * smoothstep(.2, 1., fbm(q * vec2(3., 1.2) + 4.) * 1.6) * .6;   // 縁の近くの割れ・欠け
+          vec2 fq = q * 2.3; float bl = smoothstep(.34, .7, fbm(fq * 1.5 + 3.)), tp = smoothstep(.55, .85, fbm(fq * 3.4 + 7.));   // 崖下の森：細かい木の群れ（遠いので小さい）
+          vec3 forest = mix(vec3(.04, .09, .08), vec3(.14, .25, .13), bl) + vec3(.55, .3, .1) * tp * bl * .3;
+          forest = mix(forest, vec3(.95, .55, .4) * .85, smoothstep(.0, 11., dth) * .75);   // 遠いほど夕焼けの霞
+          forest *= mix(.12, 1., smoothstep(.0, 1.7, dth));   // 崖の面の影（縁のすぐ下は暗い）
+          float rid = .35 + fbm(vec2(q.x * .33, 4.)) * 1.7;   // はるか遠くの岩山と空
+          vec3 skyc = mix(vec3(1., .85, .5), vec3(.96, .46, .36), smoothstep(8., 15., dth)); skyc = mix(skyc, vec3(.5, .24, .46), smoothstep(13., 24., dth));
+          skyc += vec3(1., .72, .32) * exp(-pow(length(vec2((q.x + 1.3) * .5, (dth - 10.) * .6)), 2.) * .8) * .8;
+          vec3 mesa = vec3(.24, .09, .17); float inM = 1. - smoothstep(rid + 8.6, rid + 8.7, dth);
+          vec3 valley = mix(forest, mix(skyc, mesa, inM * smoothstep(7., 9., dth)), smoothstep(8., 12., dth));
+          sand = mix(sand, valley, past); sand += vec3(1., .6, .3) * smoothstep(.22, .0, abs(dE)) * .35;
           col = mix(gridCol * (1. - .45 * inD), sand, inD);
         }
         // 影（月の光で塔の影が砂に落ちる）／生える時の地割れの光
@@ -241,7 +247,7 @@ async function main() {
     // 階段・土台のホログラム（0＝まだ無い／1＝できあがり）：真ん中から外へ光の縁が広がり、光の線→石になる
   const stone = (kind, off, tr = 0) => new THREE.ShaderMaterial({ uniforms: { ...stoneU, trk: { value: tr }, hp: holoHp, cq: holoCq, hz: { value: 99 }, cz: { value: 99 }, gInv: gInvU, kind: { value: kind }, off: { value: off }, glowK: { value: 0 }, alp: { value: 1 }, lamp: { value: -1 } },
     vertexShader: `varying vec2 vuv, vwp; varying vec3 n, vl; uniform vec3 off; uniform mat4 gInv; uniform float time, kind; void main(){ vuv = uv; n = normal; vl = position + off; vwp = (gInv * modelMatrix * vec4(position, 1.)).xy; vec4 wp = modelMatrix * vec4(position, 1.); float hzf = (kind > 6.5 && kind < 7.5) ? 1. : 0.; wp.x += sin(time * 2.7 + wp.z * 8. + wp.y * 3.) * .032 * hzf * (.35 + .65 * smoothstep(.0, 2.5, vl.z)); wp.z += sin(time * 2.1 + wp.x * 5.) * .012 * hzf; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-    fragmentShader: `varying vec2 vuv, vwp; varying vec3 n, vl; uniform float time, flick, kind, glowK, alp, hp, cq, hz, cz, trk; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune, sign; uniform float lamp; uniform vec3 sigC; uniform vec4 cardR[14]; uniform float ncard; uniform vec3 scr; ${NOISE}
+    fragmentShader: `varying vec2 vuv, vwp; varying vec3 n, vl; uniform float time, flick, kind, glowK, alp, hp, cq, hz, cz, trk; uniform vec3 tc; uniform vec4 L[7]; uniform sampler2D rune, sign, stopT; uniform float lamp; uniform vec3 sigC; uniform vec4 cardR[14]; uniform float ncard; uniform vec3 scr; ${NOISE}
       float glyphH(vec2 uv){ vec2 id = floor(uv), f = fract(uv) - .5; float h = hash(id), pr = hash(id + 7.3), m = 0.;
         if (pr < .16 || abs(f.x) > .42 || abs(f.y) > .42) return 0.;
         if (h < .16) m = 1. - smoothstep(.05, .085, abs(length(f) - .26));                                                     // 円・太陽
@@ -276,6 +282,7 @@ async function main() {
           else if (kind < 16.5) alb = vec3(.05);
           else if (kind < 17.5) alb = mix(vec3(.26, .25, .25), vec3(.5, .47, .44), g1 * .6 + g2 * .3);
           else if (kind < 18.5) { float sb = smoothstep(.0, .06, abs(fract(vl.z * 4.4) - .5) - .44); alb = mix(vec3(.75, .2, .07), vec3(.5, .13, .06), smoothstep(.4, .8, g1)) * (.8 + .3 * g2) * (.55 + .45 * sb); alb = mix(alb, vec3(.5, .26, .12), smoothstep(.55, .85, sx) * .6); alb *= 1. - .6 * smoothstep(.8, 1.1, vl.z) ; }
+          else if (kind > 19.5) { vec3 tx = texture2D(stopT, vuv).rgb; float fc = step(.5, abs(N.y) + abs(N.z) * .0) * step(N.y, -.3); alb = mix(vec3(.5, .52, .54) * (.8 + .3 * g2), tx * (.9 + .15 * g1), fc); }
           else { vec3 ys = vec3(.96, .72, .1); float fc = step(.7, -N.y); vec3 tx = texture2D(sign, vuv).rgb; alb = mix(ys * (.8 + .2 * g1), tx, fc) * (.85 + .15 * g2); alb = mix(alb, vec3(.4, .26, .12), smoothstep(.6, .9, sx) * .4); }
           N = normalize(N + (vec3(noise(vl.yz * 20.), noise(vl.xz * 20.), noise(vl.xy * 20.)) - .5) * .22);
         } else if (gold) { alb = vec3(.95, .68, .25); rough = 1.; }
@@ -383,6 +390,11 @@ async function main() {
   const barrel = () => { const Cy = (rt, rb, h, z, kind, seg = 32) => [geoZ(new THREE.CylinderGeometry(rt, rb, h, seg, 1, false), z + h / 2), kind]; return [
     Cy(.3, .3, 1.14, 0, 18), Cy(.335, .335, .07, .2, 18), Cy(.335, .335, .07, .55, 18), Cy(.335, .335, .07, .9, 18), Cy(.325, .325, .07, 1.1, 14), Cy(.27, .27, .02, 1.15, 15, 24)]; };   // 赤さびの縦長のドラム缶（横の帯の凸・上のふち・炎で焦げた口）
   TP.forEach((p, i) => addRiser(i, barrel(), p[0], p[1], TOP_Z, i * 160, 1100, TS));   // サブ：道の脇のドラム缶（上にオレンジの炎）
+  const stopT = (() => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); const SR = +(new URLSearchParams(location.search).get('sr') || 67.5); g.translate(256, 256); g.rotate(SR * Math.PI / 180); g.scale(SR >= 1000 ? -1 : 1, 1); g.translate(-256, -256); g.fillStyle = '#c4161c'; g.fillRect(-256, -256, 1024, 1024);
+    g.strokeStyle = '#fff'; g.lineWidth = 16; g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + .5) / 8 * Math.PI * 2, x = 256 + Math.cos(a) * 222 * 1.0824 * .92, y = 256 + Math.sin(a) * 222 * 1.0824 * .92; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.stroke();
+    g.fillStyle = '#fff'; g.font = '900 150px "Arial Black","Yu Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 256, 262);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+  stoneU.stopT = { value: stopT };
   const lampList = [];   // 信号の光の玉（赤→黄→青）：{ sprite, idx, id }
   const signalTower = (i, idx) => { const fw = i === 0 ? 1 : -1, P = [], ox = fw * .95, TL = 42 * Math.PI / 180;   // 黒い鉄の柱＋内側へ横に張り出した灯りの箱（灯りは手前・上向き＝上から見ても赤・黄・青の丸が見える）
     const Cy = (rt, rb, h, z, kind, seg = 28) => [geoZ(new THREE.CylinderGeometry(rt, rb, h, seg, 1, false), z + h / 2), kind];
@@ -395,7 +407,12 @@ async function main() {
       const hd = B(.6, .26, .05, lx, -(HD / 2 + .13), .3); tilt(hd); P.push([hd, 15, 1]);   // ひさし
       const hp = new THREE.Vector3(lx, -(HD / 2 + .08), 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), -TL); lampList.push({ idx, id: k, x: (hp.x + ox) * OSW, y: hp.y * OSW, z: hp.z + ZC }); });
     return P; };
-  OP.forEach((p, i) => addRiser(4 + i, signalTower(i, 4 + i), p[0], p[1], OB_H, 0, 4400, 1));         // メイン：中央UI左右の向かい合う信号機のタワー
+  const stopSign = i => { const P = [], fw = i === 0 ? 1 : -1, TL = 34 * Math.PI / 180, Cy = (rt, rb, h, z, kind, seg = 24) => [geoZ(new THREE.CylinderGeometry(rt, rb, h, seg, 1, false), z + h / 2), kind];
+    P.push(Cy(.48, .54, .14, 0, 17, 8), Cy(.34, .42, .26, .14, 17, 8), Cy(.13, .15, 3.2, .4, 15, 16), Cy(.2, .2, .08, 1.0, 15, 16));   // 台座・鉄の柱
+    const RD = 1.05, ZC = 3.75; const sg = new THREE.CylinderGeometry(RD, RD, .12, 8); sg.rotateY(Math.PI / 8); sg.rotateX(-TL); sg.translate(0, 0, ZC); P.push([sg, 20, 1]);   // 赤い八角形の「STOP」：手前・上向きに傾ける
+    const bk = new THREE.BoxGeometry(.2, .2, .5).translate(0, .16, ZC - .12); P.push([bk, 15, 1]); if (innerWidth < 700) P.forEach(e => e[0].scale(.72, .72, .72));
+    return P; };
+  const NW = innerWidth < 700; OP.forEach((p, i) => addRiser(4 + i, stopSign(i), p[0] * (NW ? .8 : 1), p[1], OB_H, 0, 4400, NW ? .68 : 1));         // メイン：中央UI左右の向かい合う信号機のタワー
   { const sp = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     for (const l of lampList) { l.sprite = new THREE.Sprite(sp.clone()); l.sprite.material.color.set(l.id === 0 ? 0xff2a18 : l.id === 1 ? 0xffc21a : 0x22ffc0); l.sprite.position.set(l.x, l.y, l.z); l.sprite.scale.set(1.7, 1.7, 1); l.sprite.visible = false; l.sprite.renderOrder = 8; risers.find(r => r.idx === l.idx).g.add(l.sprite); } }
   // フィールドオブジェクト（崖）：層のある岩肌の岩山。PCは盤の左右、スマホ幅は画面の上の角（左右が画面に入らないため）
@@ -644,7 +661,7 @@ async function main() {
   const frameFn = now => {
     U.time.value = now / 1000; const t = performance.now(), s = now / 1000;
     { const T6 = (now / 1000) % 7.2; for (const l of lampList) { const a0 = l.id === 0 ? 0 : l.id === 1 ? 2.7 : 4.0, a1 = l.id === 0 ? 2.7 : l.id === 1 ? 4.0 : 6.8, on = T6 >= a0 && T6 < a1 ? 1 : 0, r = risers.find(q => q.idx === l.idx), vis = r && r.g.visible && RV[l.idx].z > .97; l.sprite.visible = !!vis; if (vis) l.sprite.material.opacity = on * (.85 + .15 * Math.sin(now / 90)); }
-      const lit = risers.some(q => q.idx === 4 && q.g.visible && RV[4].z > .97), tg = !lit ? [1, .55, .22] : T6 < 2.7 ? [1.7, .12, .08] : T6 < 4.0 ? [1.6, 1.0, .12] : T6 < 6.8 ? [.08, 1.2, .75] : [.4, .3, .2]; sigCU.value.x += (tg[0] - sigCU.value.x) * .25; sigCU.value.y += (tg[1] - sigCU.value.y) * .25; sigCU.value.z += (tg[2] - sigCU.value.z) * .25; }
+      const lit = risers.some(q => q.idx === 4 && q.g.visible && RV[4].z > .97), tg = !lit ? [1, .55, .22] : T6 < 2.7 ? [1.4, .2, .12] : [1.4, .2, .12]; sigCU.value.x += (tg[0] - sigCU.value.x) * .25; sigCU.value.y += (tg[1] - sigCU.value.y) * .25; sigCU.value.z += (tg[2] - sigCU.value.z) * .25; }
     U.flick.value = .86 + .1 * Math.sin(s * 11) * Math.sin(s * 7.3) + .08 * Math.sin(s * 23.7);
     for (let i = tw.length - 1; i >= 0; i--) { const a = tw[i], p = clamp((now - a.t0) / a.dur); a.fn(p); if (p >= 1) { tw.splice(i, 1); a.done?.(); } }
     // 松明の揺れ（1本ずつ別の揺れ）
