@@ -157,12 +157,15 @@ async function main() {
           vec3 cR = vec3(2.0, .5, .1), cB = vec3(.2, 1.3, 1.8), cc = mix(cR, cB, sd);
           vec3 baseC = mix(vec3(.05, .016, .008), vec3(.008, .03, .07), sd) * (.8 + .5 * fbm(q * .7 + time * .1));
           float far = exp(-ad * .07);
-          float nearK = exp(-ad * 1.1); vec3 sc = baseC + cc * (ln * 1.15 + trail * .5) * (.03 + .05 * far + .9 * nearK * nearK);   // 地の波はごく暗く・真ん中の線のまわりだけ光る
+          float nearK = exp(-ad * 1.1);
+          vec2 dq = q * 4.6 + vec2(0., .5); vec2 df = fract(dq) - .5; float dm = smoothstep(.5, .14, length(df)), dmh = smoothstep(.56, .3, length(df));   // 電光掲示板の点（LED）の並び：地ぜんたいが点で光る
+          float sweep = exp(-pow((q.y - (fract(time * .09) * 2. - 1.) * 11.) / .45, 2.));
+          vec3 sc = baseC * (.45 + .55 * dm) + cc * (ln * 1.15 + trail * .5) * (.03 + .05 * far + .9 * nearK * nearK) * (.3 + .7 * dm) + cc * dm * (.05 + .06 * far) * (.6 + .4 * sin(time * 2.2 + floor(dq.x) * .7 + floor(dq.y) * 1.3)) + cc * sweep * dmh * .22;   // 地の波はごく暗く・真ん中の線のまわりだけ光る
           float band2 = fract(ad2 * 3.7 + time * sp * 1.6 + .3); sc += cc * pow(1. - band2, 5.) * smoothstep(.0, .05, band2) * .12 * nearK;
-          vec2 gq = q * 1.6; vec2 gl = abs(fract(gq) - .5); sc += cc * (smoothstep(.47, .5, max(gl.x, gl.y))) * .022 * (.6 + .4 * sin(time * 1.5 - ad * 1.2)); sc += cc * .012 * (.5 + .5 * sin(q.y * 90. + time * 3.));   // かすかな電子の格子と走査線
+          vec2 gq = q * 1.6; vec2 gl = abs(fract(gq) - .5); sc += cc * (smoothstep(.47, .5, max(gl.x, gl.y))) * .05 * (.6 + .4 * sin(time * 1.5 - ad * 1.2)); sc += cc * .02 * (.5 + .5 * sin(q.y * 90. + time * 3.));   // かすかな電子の格子と走査線
           float core = exp(-pow(d / .09, 2.)), halo = exp(-pow(d / .9, 2.));
           float d2 = q.y - (ub + jag(q.x + 2.7, time * 1.4, k * 1.1)), d3 = q.y - (ub + jag(q.x - 4.1, time * .8, k * .9)), thin = exp(-pow(d2 / .05, 2.)) + exp(-pow(d3 / .05, 2.)) * .7;
-          float dR = q.y - (ub + jag(q.x, time, k) - .13), dB = q.y - (ub + jag(q.x, time, k) + .13); sc += cR * exp(-pow(dR / .11, 2.)) * 1.6 + cB * exp(-pow(dB / .11, 2.)) * 1.6; sc += vec3(2.6, 2.3, 2.0) * core * (.85 + .35 * flick) + mix(cR, cB, step(0., d)) * halo * .5 * (1. + hit) + mix(cR, cB, step(0., d)) * exp(-pow(d / 2.2, 2.)) * .16 + vec3(1.7, 1.6, 1.5) * thin * .8;   // ぶつかる線：白く熱い
+          float dR = q.y - (ub + jag(q.x, time, k) - .13), dB = q.y - (ub + jag(q.x, time, k) + .13); sc += cR * exp(-pow(dR / .11, 2.)) * 1.6 + cB * exp(-pow(dB / .11, 2.)) * 1.6; sc += vec3(2.6, 2.3, 2.0) * core * (.85 + .35 * flick) + mix(cR, cB, step(0., d)) * halo * .5 * (1. + hit) * (.55 + .45 * dm) + mix(cR, cB, step(0., d)) * exp(-pow(d / 2.2, 2.)) * .16 + vec3(1.7, 1.6, 1.5) * thin * .8;   // ぶつかる線：白く熱い
           float ws = mix(warn.x, warn.y, sd); sc = mix(sc, vec3(1.8, .08, .04) * (.7 + .3 * sin(time * 20.)) * .5, ws * .3 * (.5 + .5 * sin(time * 14.)));   // 警告のとき：払う側が赤く点滅
           sc *= 1. - .3 * smoothstep(7., 17., length(q * vec2(.8, .6)));
           col = mix(gridCol * (1. - .45 * inD), sc, inD);
@@ -204,9 +207,9 @@ async function main() {
           float hf = su.x < .5 ? 0. : 1., wr = hf < .5 ? warn.x : warn.y, dm = smoothstep(.5, .16, length(f)), bl = .4 + .6 * step(0., sin(time * 9.));
           vec3 baseC = mix(vec3(2.1, .5, .1), vec3(.2, 1.4, 1.9), hf);
           vec3 nc = wr > .01 ? mix(baseC, vec3(2.1, 1.6, .3), wr) : baseC, gc = vec3(2.3, .06, .03) * mix(1., bl, wr);
-          vec3 leds = (tx.r * nc + tx.g * gc) * dm + baseC * .045 * dm;
+          vec3 leds = (tx.r * nc + tx.g * gc) * dm + baseC * .11 * dm;
           vec3 bg = mix(vec3(.01, .012, .02), vec3(.7, .0, .0) * (.35 + .65 * bl), wr * .85);
-          col = bg + leds * (ledOn * (.85 + .15 * hash(vec2(floor(g.x * .1), floor(time * 9.))))) + nc * max(tx.r, tx.g) * .1 * ledOn;
+          col = bg + leds * (ledOn * (.85 + .15 * hash(vec2(floor(g.x * .1), floor(time * 9.))))) + nc * max(tx.r, tx.g) * .16 * ledOn + nc * max(tx.r, tx.g) * exp(-pow(fract(time * .35) * 1.4 - su.x * .7 - .1, 2.) * 90.) * .5 * ledOn;
           if (abs(su.x - .5) < .0035) col = vec3(.5, .52, .6) * (.4 + .6 * step(.5, fract(su.y * 14.)));
           ln = max(ln, (1. - smoothstep(.0, .06, min(fract(g.x / 12.), 1. - fract(g.x / 12.)) * 12. / 12.)) * .5 + (1. - smoothstep(.0, .06, min(fract(g.y / 8.), 1. - fract(g.y / 8.)))) * .5);
         }
