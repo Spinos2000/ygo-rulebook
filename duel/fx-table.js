@@ -39,4 +39,6 @@ export default {
   '激流葬': { part: 'lab-bt-torrentmid.js', v: '20270311000000', slow: 6000 },
   // フィールド魔法：死皇帝の陵墓（先輩が完成にした 37fda312 を対戦につないだ版。stays＝札は場に残る。景色は部品が自分で保ち、場を離れたかも自分で見張る）。電子盤の部品 lab-fxmat-mat.js の setFloor・setField が要る
   '死皇帝の陵墓': { part: 'lab-field-tomb.js', v: '20270405010000', stays: true, cast: true },
+  // フィールド魔法：王家の眠る谷－ネクロバレー（先輩OK 01-02。陵墓と同じつなぎ方：stays・cast・発動で流れ・場から離れたらガラスの割れ）
+  '王家の眠る谷－ネクロバレー': { part: 'lab-field-necro-part.js', v: '20270502000000', stays: true, cast: true },
 };
