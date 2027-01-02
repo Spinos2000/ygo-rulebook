@@ -141,7 +141,7 @@ async function main() {
   const RV = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 1));                                    // 生える物：x, y, 生えた割合, 高さ
   TP.forEach((p, i) => RV[i].set(p[0], p[1], 0, TOP_Z)); OP.forEach((p, i) => RV[4 + i].set(p[0], p[1], 0, OB_H));
   const lightU = { value: LV }, riseU = { value: RV }, sigCU = { value: new THREE.Vector3(1, .6, .25) };   // sigC＝いま灯っている信号の色（まわりの地面・柱に映る）
-  const BACK = +(new URLSearchParams(location.search).get('back') ?? 2.2), TPtop0 = Math.max(...TP.map(q => q[1])), YC = TPtop0 + .4 + BACK;   // 道が切れて崖になる位置（相手の手札にかぶらない所まで後ろへ）
+  const BACK = +(new URLSearchParams(location.search).get('back') ?? 2.2), TPtop0 = Math.max(...TP.map(q => q[1])), EDGE = .3, YC = EDGE - .02;   // 道が切れて崖になる位置（相手の手札にかぶらない所まで後ろへ）
   const tcU = { value: new THREE.Vector3(...look.torch) };
 
   // ---------- マット（床）：方眼 → 砂丘。マットと同じ面（26度）に描く ----------
@@ -204,6 +204,8 @@ async function main() {
           skyc += vec3(1., .72, .32) * exp(-pow(length(vec2((q.x + 1.3) * .5, (dth - 10.) * .6)), 2.) * .8) * .8;
           vec3 mesa = vec3(.24, .09, .17); float inM = 1. - smoothstep(rid + 8.6, rid + 8.7, dth);
           vec3 valley = mix(forest, mix(skyc, mesa, inM * smoothstep(7., 9., dth)), smoothstep(8., 12., dth));
+          valley *= vec3(.86, .9, .96); float rf = smoothstep(.0, .04, dE) * (1. - smoothstep(.62, .7, dE)); vec3 rockF = mix(vec3(.28, .11, .08), vec3(.78, .4, .2), .5 + .5 * sin(q.y * 46. + fbm(q * 7.) * 6.)) * (1. - .6 * smoothstep(.0, .7, dE)); valley = mix(valley, rockF, rf);   // 切り立った岩の面の縞と、崖下の暗い霞
+          sand *= 1. - .5 * smoothstep(.04, .0, abs(dE + .2 + .07 * sin(q.x * 9. + q.y * 5.))) * smoothstep(.01, .04, -dE);   // 縁の割れ目
           sand = mix(sand, valley, past); sand += vec3(1., .6, .3) * smoothstep(.22, .0, abs(dE)) * .35;
           col = mix(gridCol * (1. - .45 * inD), sand, inD);
         }
@@ -434,12 +436,13 @@ async function main() {
     { const P = []; let sd = 7741; const rnd = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const B = (w, d, h, x, y, z, lx = 0, ly = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, d, h).translate(0, 0, h / 2); if (lx) g.rotateX(lx); if (ly) g.rotateY(ly); if (rz) g.rotateZ(rz); return g.translate(x, y, z); };
       const XS = [-3.9, -3.2, -2.5, -1.8, -1.1, -.4, .3, 1.0, 1.7, 2.4, 3.1, 3.8];
-      XS.forEach((x, i) => { if (i === 4 || i === 5 || i === 9) return; const lean = (rnd() - .5) * (i % 3 === 0 ? .7 : .22); P.push([B(.1, .1, .66 - (i % 4 === 1 ? .2 : 0), x, 0, 0, lean, 0), 14]);   // 柵の柱（抜けたり、傾いたりしている）
+      XS.forEach((x, i) => { if (i >= 4 && i <= 7 || i === 9) return; const lean = (rnd() - .5) * (i % 3 === 0 ? .7 : .22); P.push([B(.1, .1, .66 - (i % 4 === 1 ? .2 : 0), x, 0, 0, lean, 0), 14]);   // 柵の柱（抜けたり、傾いたりしている）
         const nx = XS[i + 1]; if (nx !== undefined && i !== 3 && i !== 8 && i !== 10) { const L = nx - x - .08; P.push([B(L, .05, .09, (x + nx) / 2, 0, .4 - (i % 2 ? .1 : 0), 0, (i % 5 === 2) ? .5 : (rnd() - .5) * .05), 14]); } });
-      P.push([B(.85, .05, .09, -.7, .06, .06, 0, -.16), 14], [B(.7, .05, .09, 2.75, .12, .05, 0, .2, .3), 14]);   // 落ちた横木
-      [[-2.3, .28, .5, 0, .4], [-.9, .12, .42, .3, 1.2], [.6, .3, .6, -.2, .7], [3.0, .2, .5, .5, 2.2], [1.9, .36, .34, .2, 2.7]].forEach(([x, y, w, r1, r2]) => P.push([B(w, .4, .14, x, -y, -.04, r1 * .3, 0, r2), 17]));   // 崩れた路面のかけら
+      P.push([B(.7, .05, .09, -3.0, .06, .06, 0, -.16), 14], [B(.7, .05, .09, 2.85, .12, .05, 0, .2, .3), 14]);   // 落ちた横木
+      [[-2.9, .28, .5, 0, .4], [-3.7, .12, .42, .3, 1.2], [3.0, .3, .6, -.2, .7], [3.7, .2, .5, .5, 2.2]].forEach(([x, y, w, r1, r2]) => P.push([B(w, .4, .14, x, -y, -.04, r1 * .3, 0, r2), 17]));   // 崩れた路面のかけら
       const sign = (x, w, lean) => { P.push([B(.08, .08, .8, x, 0, 0, lean * .5, 0), 14]); P.push([B(w, .05, w * .7, x, -.03, .55, 0, 0, lean), 19]); };   // 「危険」の看板
-      sign(-1.95, .95, .12); sign(1.9, .85, -.1);
+      sign(-3.3, .95, .12); sign(3.2, .85, -.1);
+      [[-2.7, -.12, .16, .4], [-3.5, -.2, .1, 1.3], [2.8, -.1, .14, 2.2], [3.6, -.16, .11, .6], [-3.0, .32, .13, 5.0], [3.1, .4, .1, 2.7], [-3.8, .6, .12, 1.7], [3.9, .7, .09, .2]].forEach(([x, y, r, sd2]) => P.push([rockGeo(r * 2, r * 1.8, r * 1.4, 0, x, y, sd2), 7]));   // 縁に落ちかけた小石と、崖の下へ落ちた石
       cl(10, 0, YC, P, 1.4, 400); } }
 
   // ---------- 盤の四方から外へ下りる石の階段（盤を高い台に見せる）：盤と同じ座標・同じ組（tableM）に付く ----------
@@ -461,10 +464,16 @@ async function main() {
           float cl = (1. - smoothstep(.05, .085, abs(p.x))) * step(.0, sin(p.y * 2.6 - .3)) + (1. - smoothstep(.04, .07, abs(abs(p.x) - 3.))) * step(.0, sin(p.y * 2.6 - .3)), wear = smoothstep(.25, .7, fbm(p * 6. + 2.)); c = mix(c, vec3(.9, .86, .78) * (.7 + .3 * grn), clamp(cl, 0., 1.) * (1. - .45 * wear));
           float sk = 0.; for (int k = 0; k < 2; k++) { float off = (k == 0 ? -1. : 1.) * .62 + sin(p.y * .32 + float(k) * 2.) * .5 + sin(p.y * .8) * .12; sk += smoothstep(.13, .04, abs(p.x - off)) * (.55 + .45 * fbm(vec2(p.y * 2.4, float(k) * 7.))); }
           c *= 1. - .5 * clamp(sk, 0., 1.); c *= 1. - .45 * smoothstep(.02, .0, abs(fbm(p * 2.1 + 3.) - .5)); }
+        float eJ = p.y - (${EDGE.toFixed(2)} + (fbm(vec2(p.x * .9, 5.)) - .5) * .32), zd0 = 0.;
+        c *= 1. - .5 * smoothstep(.05, .0, abs(eJ + .2 + .06 * sin(p.x * 9.))) * smoothstep(.0, -.04, eJ);   // 道の縁の割れ目
+        if (eJ > 0.) { vec2 fq = p * 2.3; float bl = smoothstep(.34, .7, fbm(fq * 1.5 + 3.)), g2 = fbm(p * 3.1); vec3 fg = mix(vec3(.2, .12, .07), vec3(.14, .24, .08), smoothstep(.35, .65, g2)); fg = mix(fg, vec3(.55, .28, .1), step(.975, hash(floor(p * 11.))) * .5); fg = mix(fg, vec3(.07, .16, .06), .35); fg *= .45 + .6 * noise(p * 28.);   // 土・草・落ち葉
+          fg *= 1. - .5 * bl; float fr = smoothstep(.0, 1.7, eJ); fg *= mix(.18, .8, fr); fg = mix(fg, vec3(.42, .26, .3), .22); fg *= 1.35;   // 崖の影＋少し暗く霞む
+          float rf = smoothstep(.0, .04, eJ) * (1. - smoothstep(.62, .7, eJ)); vec3 rockF = mix(vec3(.28, .11, .08), vec3(.78, .4, .2), .5 + .5 * sin(p.y * 46. + fbm(p * 7.) * 6.)) * (1. - .6 * smoothstep(.0, .7, eJ)) * 1.3;   // 切り立った岩の面の縞
+          c = mix(fg, rockF, rf); }
         float zd = 0.; for (int i = 0; i < 32; i++) { vec2 d = max(abs(p - Z[i].xy) - Z[i].zw, 0.); zd = max(zd, (1. - smoothstep(.0, .1, length(d))) * step(.01, Z[i].z)); } c *= 1. - .42 * zd;
         float ed2 = min(bb.z * .5 - abs(p.x - bb.x), bb.w * .5 - abs(p.y - bb.y)); c *= .72 + .28 * smoothstep(.0, .6, ed2);   // 盤のふちは、段の影で少し暗く（床から階段へ自然につなぐ）
         vec2 q = abs(p - (pl.xy + vec2(0., -.3))) - pl.zw * .5; float sd = length(max(q, 0.)) + min(max(q.x, q.y), 0.); c *= 1. - .78 * (1. - smoothstep(-.1, .7, sd));
-        { vec3 c0 = c; c = c0 * vec3(1.2, .8, .62) * 2.1; for (int i = 0; i < 6; i++) { float d = length(vec3(p, 0.) - L[i].xyz); c += c0 * (i < 4 ? vec3(1.2, .66, .32) : sigC * 2.6) * L[i].w * .4 / (1. + d * d * .55); } }   // 酷暑の昼：床は明るく熱い。灯籠のまわりは橙
+        if (eJ <= 0.) { vec3 c0 = c; c = c0 * vec3(1.2, .8, .62) * 2.1; for (int i = 0; i < 6; i++) { float d = length(vec3(p, 0.) - L[i].xyz); c += c0 * (i < 4 ? vec3(1.2, .66, .32) : sigC * 2.6) * L[i].w * .4 / (1. + d * d * .55); } }   // 酷暑の昼：床は明るく熱い。灯籠のまわりは橙
         float hf = hp * 11.7 - length(vp), cf = cq * 11.7 - length(vp); if (hf < 0.) discard; float solid = smoothstep(.0, 2.6, cf), fr = exp(-pow(hf / .08, 2.)) * (1. - solid); float ln = (1. - mortar) * (.55 + .45 * (.5 + .5 * sin(time * 7. + length(vp))));
         c = mix(vec3(.35, 1.3, 2.2) * ln * 1.7, c, solid) + vec3(.6, 1.6, 2.4) * fr * 1.4; float aa = mix(clamp(ln, 0., 1.) * .95, alp, solid); if (aa < .03) discard;
         gl_FragColor = vec4(c * aa, aa); }` })); { let zi = 0; for (const [e, rc] of zoneFlat) { if (!e.dataset || !(e.dataset.zone || e.dataset.pile) || zi >= 32) continue; const l = toLocal(rc); if (Math.abs(l.y) > 3.4) continue; brickU.Z.value[zi++].set(l.x, l.y, l.w / 2, l.h / 2); } }

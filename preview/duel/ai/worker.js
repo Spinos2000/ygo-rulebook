@@ -1,7 +1,7 @@
 // 理想のCPUを画面とは別の場所（Web Worker）で考えさせる。考えている間も画面が固まらない
-import { setPool } from '../engine/game.js?v=20270102-1038-cd2c1b0cb2';
-import { CARD_POOL } from '../data/cardpool.js?v=20270102-1038-cd2c1b0cb2';
-import { fullThink,               } from './levels.js?v=20270102-1038-cd2c1b0cb2';
+import { setPool } from '../engine/game.js?v=20270102-1038-126854c18e';
+import { CARD_POOL } from '../data/cardpool.js?v=20270102-1038-126854c18e';
+import { fullThink,               } from './levels.js?v=20270102-1038-126854c18e';
                                                     
 
 setPool(CARD_POOL);
