@@ -350,18 +350,18 @@ async function main() {
   TP.forEach((p, i) => addRiser(i, column(.42, 12, true), p[0], p[1], TOP_Z, i * 160, 1100, TS));   // サブ：同じ意匠の小さい柱（上にオレンジの炎）
   OP.forEach((p, i) => addRiser(4 + i, column(1, 10, false), p[0], p[1], OB_H, 0, 4400, 1));         // メイン：中央UI左右の太い円柱
   // フィールドオブジェクト（崖）：層のある岩肌の岩山。PCは盤の左右、スマホ幅は画面の上の角（左右が画面に入らないため）
-  { const BHh = BH, TPtop = Math.max(...TP.map(q => q[1])), narrow = TX < 3.1;
+  { const BHh = BH, TPtop = Math.max(...TP.map(q => q[1])), narrow = TX < 3.1, BACK = +(new URLSearchParams(location.search).get('back') ?? 2.2);
     const cl = (idx, x, y, parts, h, delay) => addRiser(idx, parts, x, y, h, delay, 2600, 1);
     if (!narrow) { const XC = TX + 1.95;   // 崖は盤（置き場・山札・EX）の外側：置き場・LPの枠にかぶらない
       cl(8, -XC, 0, [[rockGeo(1.25, BHh + 2.2, 1.7, 0, 0, 0, 1.3), 7], [rockGeo(1.2, BHh * .6, 1.5, 1.2, -.1, .7, 4.1), 7], [rockGeo(1.0, BHh * .5, 1.2, 1.4, -.15, -.9, 7.7), 7], [rockGeo(.8, 1.3, .8, .2, .8, 1.8, 2.2), 7]], 3.4, 0);
       cl(9, XC, 0, [[rockGeo(1.25, BHh + 2.2, 1.8, 0, 0, 0, 5.3), 7], [rockGeo(1.2, BHh * .6, 1.4, 1.3, .1, -.6, 8.1), 7], [rockGeo(1.0, BHh * .5, 1.3, 1.5, .15, .9, 3.3), 7], [rockGeo(.8, 1.3, .8, .2, -.8, -1.8, 9.2), 7]], 3.6, 200);
-    } else { const X = TX + .15, Y = TPtop + .9;   // スマホ幅：奥の左右の角に岩山
+    } else { const X = TX + .15, Y = TPtop + .9 + BACK;   // スマホ幅：奥の左右の角に岩山
       cl(8, -X, Y, [[rockGeo(2.0, 1.8, 1.7, 0, 0, 0, 1.3), 7], [rockGeo(1.2, 1.2, 1.6, 1.1, .1, .1, 4.1), 7], [rockGeo(.9, .9, 1.2, .2, .9, -.7, 6.2), 7]], 3.2, 0);
       cl(9, X, Y, [[rockGeo(2.0, 1.8, 1.8, 0, 0, 0, 5.3), 7], [rockGeo(1.2, 1.2, 1.5, 1.2, -.1, .1, 8.1), 7], [rockGeo(.9, .9, 1.1, .2, -.9, -.7, 3.3), 7]], 3.4, 200); }
     // 奥（相手側）：神殿の塔門。少しすぼまる2つの大きな塔・中央の低い門と入口・軒・小窓。壁一面に浮き彫り
     { const tw = TX * .66, gw = TX * .58, td = .62, th = 1.7, tx = gw / 2 + tw / 2 + .02;
       const tower = (dx) => { const g = new THREE.BoxGeometry(tw, td, th), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getZ(i) + th / 2) / th, f = 1 - .13 * t; p.setX(i, p.getX(i) * f); p.setY(i, p.getY(i) * f); } g.translate(dx, 0, th / 2); g.computeVertexNormals(); return g; };
-      cl(10, 0, TPtop + .72, [[tower(-tx), 13], [tower(tx), 13], [rg(tw * .92, td * 1.06, .16, th, -tx), 9], [rg(tw * .92, td * 1.06, .16, th, tx), 9],
+      cl(10, 0, TPtop + .72 + BACK, [[tower(-tx), 13], [tower(tx), 13], [rg(tw * .92, td * 1.06, .16, th, -tx), 9], [rg(tw * .92, td * 1.06, .16, th, tx), 9],
         [rg(gw + .06, td * .78, 1.0, 0), 13], [rg(gw + .12, td * .84, .12, 1.0), 9], [rg(gw * .42, .08, .74, 0, 0, -td * .4), 8], [rg(gw * .5, .1, .07, .76, 0, -td * .4), 3],
         [rg(.14, .08, .16, 1.45, -tx * 1.1, -td * .4), 8], [rg(.14, .08, .16, 1.45, tx * 1.1, -td * .4), 8]], 3.3, 400); } }
 
