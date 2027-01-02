@@ -1,8 +1,8 @@
 // 場面の撮影台（web/scene-check.html?case=名前）：決めた盤面から始めて、決めた手を自動で進める。ふだんの対戦では使わない（試作版の duel/ の中だけ）。
 // 盤面と手は「札の番号（code）」で書く。同じ盤面は、エンジンだけでも（ブラウザなしで）最後まで進められる（test/scenes.test.ts が確かめる）。
-import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270101-2229-538b5c4fa4';
-import { CARD_POOL } from '../data/cardpool.js?v=20270101-2229-538b5c4fa4';
-import { DECKS } from '../data/decks.js?v=20270101-2229-538b5c4fa4';
+import { createGame, moveCard, legalActions } from '../engine/game.js?v=20270102-1038-5c5bb6990e';
+import { CARD_POOL } from '../data/cardpool.js?v=20270102-1038-5c5bb6990e';
+import { DECKS } from '../data/decks.js?v=20270102-1038-5c5bb6990e';
                                                                       
 
 const FILLER = '4739'; // 千眼の邪教神（効果を使わせない埋め草）
@@ -986,6 +986,42 @@ export const SCENES          = [
     check: 'CPUの発動で、自分の時と同じ流れ（燃える→ホログラム→オベリスク→夜）が出る。下のボタンが押せる。止まり0・エラー0',
     first: 1, turn: 4, sides: [{ hand: [FILLER] }, { hand: ['6759', FILLER] }],
     cpu: [{ code: '6759', zone: 'hand' }],
+    steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 3000, 6000, 9000, 12000, 15000, 19000, 24000] },
+      { name: '窓があれば［処理へ］を押す', spec: { do: 'tap', sel: '#askDlg:not([hidden]) [data-askok]', optional: true }, shots: [600, 3000] }],
+  },
+  {
+    id: 'own-necro', title: '自分が王家の眠る谷－ネクロバレーを発動：燃える→ホログラム→柱→夜まで最後まで（ネクロバレーの演出・対戦つなぎ）', say: '01-02 先輩：ネクロバレーの演出を対戦につなぐ。止まり・コマ落ちを通し遊びより先に、決めた場面で毎回見る',
+    check: '発動→窓の［処理へ］→燃える縁が広がる→階段と土台→小さな柱の炎→柱→夜まで流れ、カード・LP・ボタンが読める。止まり0・エラー0',
+    first: 0, turn: 3, sides: [{ hand: ['5533', FILLER] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '王家の眠る谷－ネクロバレーを発動', spec: { do: 'activate', code: '5533' }, shots: [0, 1500, 4000, 7000, 10000, 13000, 16000, 20000] }],
+  },
+  {
+    id: 'own-necro-skip', title: '自分が王家の眠る谷－ネクロバレーを発動して、演出の途中でダブルタップで飛ばす（すぐ最後の形）', say: '01-01 先輩：画面を押すと飛ばせる（すぐ最後の形になる。止まり0）',
+    check: '演出の途中で下の OK（またはダブルタップ）→約0.5秒で階段・柱・小さな柱の炎・夜の最後の形になり、止まりなく先へ進む',
+    first: 0, turn: 3, sides: [{ hand: ['5533', FILLER] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '王家の眠る谷－ネクロバレーを発動', spec: { do: 'activate', code: '5533' }, shots: [0, 2500, 5000, 7500] },
+      { name: '下の真ん中の OK を押して飛ばす（スマホの楕円。同じ働きがダブルタップ）', spec: { do: 'tap', sel: '#ovBar .ov-c[data-ovc]', optional: true }, shots: [200, 500, 1000, 2000, 4000] },
+      { name: '画面をダブルタップ（演出が終わっていれば何も起きない）', spec: { do: 'click', fx: .5, fy: .42, twice: true, three: true }, shots: [500], soft: true }],
+  },
+  {
+    id: 'own-necro-summon', title: 'ネクロバレーが場にいる間に、高い召喚の3D演出を出す（WebGL の面の数・エラー0）', say: '監査室 01-01：ネクロバレーが場に出ている間に高い召喚などの3D演出が重なると、WebGL の面が上限に近づき「null の trim」が出た',
+    check: 'ネクロバレーの演出のあと、ブラック・マジシャンをアドバンス召喚しても、生きている WebGL の面が増えすぎない（12以下）・エラー0・召喚の演出が最後まで出る',
+    first: 0, turn: 3, sides: [{ hand: ['5533', '4041', FILLER], mzone: ['6118', '7094'] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '王家の眠る谷－ネクロバレーを発動', spec: { do: 'activate', code: '5533' }, shots: [0, 9000, 14000] },
+      { name: 'ブラック・マジシャンをアドバンス召喚', spec: { do: 'summon', code: '4041', tributes: ['6118', '7094'] }, shots: [300, 3000, 6000, 9000, 12000, 16000] }],
+  },
+  {
+    id: 'own-necro-break', title: '王家の眠る谷－ネクロバレーが壊されて、全てがガラスのように割れて元のマットに戻る', say: '01-01 先輩：場から除かれた時（破壊・張り替え）は、全てが一瞬にしてガラスのように割れる',
+    check: 'ネクロバレーの演出が出たあと、サイクロンでネクロバレーが壊れると、3Dの景色が三角の破片になって砕け落ち、元のマットが出る。止まり0・エラー0',
+    first: 0, turn: 3, sides: [{ hand: ['5533', '4909', FILLER] }, { hand: [FILLER, FILLER] }],
+    steps: [{ name: '王家の眠る谷－ネクロバレーを発動', spec: { do: 'activate', code: '5533' }, shots: [0, 6000, 12000, 16000] },
+      { name: 'サイクロンでネクロバレーを壊す', spec: { do: 'activate', code: '4909' }, shots: [300, 800, 1300, 2000, 3500, 6000] }],
+  },
+  {
+    id: 'opp-necro-fx', title: 'CPUが王家の眠る谷－ネクロバレーを発動：自分の時と同じ演出が最後まで流れる', say: '01-01 先輩：相手（CPU）が発動した時も、自分と全く同じ演出にする',
+    check: 'CPUの発動で、自分の時と同じ流れ（燃える→ホログラム→柱→夜）が出る。下のボタンが押せる。止まり0・エラー0',
+    first: 1, turn: 4, sides: [{ hand: [FILLER] }, { hand: ['5533', FILLER] }],
+    cpu: [{ code: '5533', zone: 'hand' }],
     steps: [{ name: 'CPUの発動を見る', spec: { do: 'wait' }, shots: [0, 3000, 6000, 9000, 12000, 15000, 19000, 24000] },
       { name: '窓があれば［処理へ］を押す', spec: { do: 'tap', sel: '#askDlg:not([hidden]) [data-askok]', optional: true }, shots: [600, 3000] }],
   },
