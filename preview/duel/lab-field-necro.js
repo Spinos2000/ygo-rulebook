@@ -70,7 +70,7 @@ async function main() {
   if (win.getComputedStyle(board).position === 'static') board.style.position = 'relative';
   const panel = root.querySelector('canvas.panelmat');   // 本番の電子盤のマット（全画面の面）。景色の間はこれを薄くして、方眼・砂丘の面に入れかえる
   // 景色の間は盤の枠線も青く（案で変える）。--fF は景色の変わり具合
-  const sty = doc.createElement('style'); root.appendChild(sty);
+  const sty = doc.createElement('style'); root.appendChild(sty); { const sp = doc.createElement('style'); sp.textContent = 'aside.sidecol{z-index:6!important}'; root.appendChild(sp); }   // 説明の窓・記録の窓は、岩山・柱より上（枠は必要な所だけ上に出す）
   const setLine = () => { sty.textContent = ''; return; `#board [data-zone],#board [data-pile]{border-color:color-mix(in srgb,${look.line === 2 ? '#9fd0ff' : '#6fb0ff'} calc(var(--fF,0)*85%),var(--d-mat-line))!important}`; };
   setLine();
 
