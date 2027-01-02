@@ -154,15 +154,16 @@ async function main() {
           float zz = (tri(q.x * .8 + ad * .34 - sd * .5) - .5) * amp * 1.25, ad2 = ad + zz;            // 尖った折れ線のうねり（ぶつかる線へ向かう矢印の形）
           float sp = 1.1 + hit * 1.5 + (warn.x + warn.y) * 1.2, band = fract(ad2 * 1.15 + time * sp * .8);
           float ln = smoothstep(.0, .07, band) * (1. - smoothstep(.07, .22, band)), trail = pow(1. - band, 2.5) * .45;
-          vec3 cR = vec3(1.9, .04, .06), cB = vec3(.1, .45, 2.0), cc = mix(cR, cB, sd);
-          vec3 baseC = mix(vec3(.26, .0, .02), vec3(.0, .04, .3), sd) * (.8 + .5 * fbm(q * .7 + time * .1));
+          vec3 cR = vec3(2.0, .5, .1), cB = vec3(.2, 1.3, 1.8), cc = mix(cR, cB, sd);
+          vec3 baseC = mix(vec3(.05, .016, .008), vec3(.008, .03, .07), sd) * (.8 + .5 * fbm(q * .7 + time * .1));
           float far = exp(-ad * .07);
-          vec3 sc = baseC + cc * (ln * 1.15 + trail * .5) * (.32 + .68 * far);
-          float band2 = fract(ad2 * 3.7 + time * sp * 1.6 + .3); sc += cc * pow(1. - band2, 5.) * smoothstep(.0, .05, band2) * .12 * far;
+          float nearK = exp(-ad * 1.1); vec3 sc = baseC + cc * (ln * 1.15 + trail * .5) * (.03 + .05 * far + .9 * nearK * nearK);   // 地の波はごく暗く・真ん中の線のまわりだけ光る
+          float band2 = fract(ad2 * 3.7 + time * sp * 1.6 + .3); sc += cc * pow(1. - band2, 5.) * smoothstep(.0, .05, band2) * .12 * nearK;
+          vec2 gq = q * 1.6; vec2 gl = abs(fract(gq) - .5); sc += cc * (smoothstep(.47, .5, max(gl.x, gl.y))) * .022 * (.6 + .4 * sin(time * 1.5 - ad * 1.2)); sc += cc * .012 * (.5 + .5 * sin(q.y * 90. + time * 3.));   // かすかな電子の格子と走査線
           float core = exp(-pow(d / .09, 2.)), halo = exp(-pow(d / .9, 2.));
           float d2 = q.y - (ub + jag(q.x + 2.7, time * 1.4, k * 1.1)), d3 = q.y - (ub + jag(q.x - 4.1, time * .8, k * .9)), thin = exp(-pow(d2 / .05, 2.)) + exp(-pow(d3 / .05, 2.)) * .7;
-          sc += vec3(2.3, 1.9, 1.4) * core * (.8 + .4 * flick) + mix(cR, cB, .5) * halo * .35 * (1. + hit) + vec3(1.6, 1.4, 1.2) * thin * .8;   // ぶつかる線：白く熱い
-          float ws = mix(warn.x, warn.y, sd); sc = mix(sc, vec3(1.8, .08, .04) * (.7 + .3 * sin(time * 20.)), ws * .35 * (.5 + .5 * sin(time * 14.)));   // 警告のとき：払う側が赤く点滅
+          float dR = q.y - (ub + jag(q.x, time, k) - .13), dB = q.y - (ub + jag(q.x, time, k) + .13); sc += cR * exp(-pow(dR / .11, 2.)) * 1.6 + cB * exp(-pow(dB / .11, 2.)) * 1.6; sc += vec3(2.6, 2.3, 2.0) * core * (.85 + .35 * flick) + mix(cR, cB, step(0., d)) * halo * .5 * (1. + hit) + mix(cR, cB, step(0., d)) * exp(-pow(d / 2.2, 2.)) * .16 + vec3(1.7, 1.6, 1.5) * thin * .8;   // ぶつかる線：白く熱い
+          float ws = mix(warn.x, warn.y, sd); sc = mix(sc, vec3(1.8, .08, .04) * (.7 + .3 * sin(time * 20.)) * .5, ws * .3 * (.5 + .5 * sin(time * 14.)));   // 警告のとき：払う側が赤く点滅
           sc *= 1. - .3 * smoothstep(7., 17., length(q * vec2(.8, .6)));
           col = mix(gridCol * (1. - .45 * inD), sc, inD);
         }
@@ -174,9 +175,9 @@ async function main() {
   const mkDigits = (col, lite) => { const c = document.createElement('canvas'); c.width = 512; c.height = 224; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return { c, g: c.getContext('2d'), tex, col, lite, last: '' }; };
   const drawDigits = (d, n) => { const s = String(Math.max(0, Math.round(n))); if (d.last === s) return; d.last = s; const g = d.g; g.clearRect(0, 0, 512, 224); g.font = '900 176px "Arial Black","Yu Gothic","Hiragino Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const w = Math.min(1, 452 / g.measureText(s).width); g.save(); g.translate(256, 114); g.scale(w, 1); g.lineJoin = 'round'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 30; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 44; g.strokeText(s, 0, 0); g.shadowColor = d.col; g.shadowBlur = 34; g.strokeStyle = d.col; g.lineWidth = 26; g.strokeText(s, 0, 0); g.shadowBlur = 0; const gr = g.createLinearGradient(0, -80, 0, 80); gr.addColorStop(0, '#fff'); gr.addColorStop(1, d.lite); g.fillStyle = gr; g.fillText(s, 0, 0); g.restore(); d.tex.needsUpdate = true; };
-  const DG = { me: mkDigits('#ff2a16', '#ffc9c0'), op: mkDigits('#2e80ff', '#c6dcff') }, digU = { alp: { value: 0 }, tint: { value: 1 } };
+  const DG = { me: mkDigits('#ff7a2a', '#ffd9b8'), op: mkDigits('#3ccfff', '#cdf3ff') }, digU = { alp: { value: 0 }, tint: { value: 1 } };
   const digitMesh = (d, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.97), new THREE.ShaderMaterial({ uniforms: { map: { value: d.tex }, alp: digU.alp, tint: digU.tint, time: U.time, flick: U.flick }, transparent: true, depthWrite: false, depthTest: false, ...GL,
-    vertexShader: VERT_UV, fragmentShader: `varying vec2 vuv; uniform sampler2D map; uniform float alp, tint, time, flick; void main(){ vec4 t = texture2D(map, vuv); float a = t.a * alp * (.86 + .14 * sin(vuv.y * 220.)); vec3 c = mix(t.rgb, vec3(.35, 1.3, 2.2) * max(t.r, max(t.g, t.b)), tint) * (.94 + .2 * flick); gl_FragColor = vec4(c * a, a); }` })); m.position.set(0, y, .02); m.renderOrder = -8; m.visible = false; tableG.add(m); return m; };
+    vertexShader: VERT_UV, fragmentShader: `varying vec2 vuv; uniform sampler2D map; uniform float alp, tint, time, flick; void main(){ vec4 t = texture2D(map, vuv); float a = t.a * alp * .2 * (.86 + .14 * sin(vuv.y * 220.)); vec3 c = mix(t.rgb, vec3(.35, 1.3, 2.2) * max(t.r, max(t.g, t.b)), tint) * (.94 + .2 * flick); gl_FragColor = vec4(c * a, a); }` })); m.position.set(0, y, .02); m.renderOrder = -8; m.visible = false; tableG.add(m); return m; };
   const digMe = digitMesh(DG.me, -BH * .26), digOp = digitMesh(DG.op, BH * .26);
 
   // ---------- 電光掲示板（メイン）：奥に大きく1枚。左半分＝自分のLP・右半分＝相手のLP（点の光の文字） ----------
@@ -201,7 +202,7 @@ async function main() {
         } else {
           vec2 su = (p + sz * .5) / sz, g = su * vec2(${LW}., ${LH}.), f = fract(g) - .5; vec3 tx = texture2D(led, (floor(g) + .5) / vec2(${LW}., ${LH}.)).rgb;
           float hf = su.x < .5 ? 0. : 1., wr = hf < .5 ? warn.x : warn.y, dm = smoothstep(.5, .16, length(f)), bl = .4 + .6 * step(0., sin(time * 9.));
-          vec3 baseC = mix(vec3(2., .12, .08), vec3(.15, .55, 2.1), hf);
+          vec3 baseC = mix(vec3(2.1, .5, .1), vec3(.2, 1.4, 1.9), hf);
           vec3 nc = wr > .01 ? mix(baseC, vec3(2.1, 1.6, .3), wr) : baseC, gc = vec3(2.3, .06, .03) * mix(1., bl, wr);
           vec3 leds = (tx.r * nc + tx.g * gc) * dm + baseC * .045 * dm;
           vec3 bg = mix(vec3(.01, .012, .02), vec3(.7, .0, .0) * (.35 + .65 * bl), wr * .85);
